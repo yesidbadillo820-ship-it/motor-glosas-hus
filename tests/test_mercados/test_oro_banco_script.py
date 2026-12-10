@@ -17,6 +17,10 @@ pruebas que con un solo scritp ya estemos seguros de que va a funcionar». Esto 
    salida a las 5 velas), las mismas semanas salen con problemas.
 5. **Las fotos son casos.** Los números de las capturas de TradingView (desde el 04-12) salen en el banco
    (``tests/golden/oro_capturas_tradingview.json``), con los centavos de diferencia entre Dukascopy y Tickmill.
+6. **Las noticias (09-12-2026).** Las fechas oficiales de la Fed y del BLS son las mismas en el script y en la copia,
+   caen el día y a la hora que dicen sus páginas, y el renglón de la noticia y la frase «Ahora: …» dicen lo esperado en
+   minutos reales (la Fed del 09-12, el empleo del 04-12, el IPC del 10-11) y en los bordes (en punto, una hora
+   después, antes y después de las fechas cargadas). Yesid, 09-12: «si agregue el renglon de noticias y la frase».
 
 No es una recomendación (G-47).
 """
@@ -205,6 +209,12 @@ def test_la_copia_escribe_los_mismos_textos_que_el_script():
         "_tablero",
         "_en_r",
         "_texto_ruptura",
+        "_nombre_noticia",
+        "_corto_noticia",
+        "_fila_noticia",
+        "_noticia_en_frase",
+        "_proxima_noche",
+        "_frase",
     ):
         for texto in _textos_de(funciones[nombre]):
             en_pine = (
@@ -232,6 +242,7 @@ def test_los_ajustes_de_fabrica_y_las_constantes_son_los_del_script():
         "verNoche": aj.ver_noche,
         "verDia": aj.ver_dia,
         "verCono": aj.ver_cono,
+        "verNoticias": aj.ver_noticias,
         "verAhora": aj.ver_ahora,
     }.items():
         assert _defecto(variable) == str(valor).lower(), variable
@@ -244,6 +255,12 @@ def test_los_ajustes_de_fabrica_y_las_constantes_son_los_del_script():
     pine = _pine()
     assert re.search(rf"^LARGO_ETIQUETA = {M.LARGO_ETIQUETA}$", pine, re.M)
     assert re.search(rf"^VELAS_VISTA = {M.VELAS_VISTA}$", pine, re.M)
+    assert re.search(rf"^ANCHO_FRASE = {M.ANCHO_FRASE}$", pine, re.M)
+    assert re.search(rf"^VENTANA_NOTICIA = {M.VENTANA_NOTICIA}$", pine, re.M)
+    for nombre in ("FED", "IPC", "EMPLEO"):
+        assert re.search(rf"^{nombre} = {getattr(M, nombre)}$", pine, re.M), nombre
+    dias = ", ".join(f'"{d}"' for d in M.DIAS_CORTOS)
+    assert f"var array<string> DIAS_CORTOS = array.from({dias})" in pine
     assert f"int largo = verAhora ? LARGO_ETIQUETA : {100_000}" in pine
     assert "LARGO_ETIQUETA if ver_ahora else 100_000" in Path(M.__file__).read_text(
         encoding="utf-8"
@@ -273,6 +290,161 @@ def test_el_renglon_de_los_filtros_cabe_con_los_cuatro_que_pueden_frenar():
     assert M._frenos(g, 0, 1, 99.0, corto=True).startswith(
         "la EMA, "
     )  # solo si el precio queda del otro lado
+
+
+# ───────────────────────────── Las noticias y la frase «Ahora: …» (09-12-2026) ─────────────────────────────
+
+
+def _vela(texto: str) -> int:
+    """La vela de 1 minuto que abre a esa hora de Nueva York («2026-12-09T13:54»), como la cuenta mapa.py."""
+    return int(datetime.fromisoformat(texto).replace(tzinfo=UTC).timestamp())
+
+
+def test_las_fechas_de_las_noticias_son_las_mismas_del_script():
+    """Las 38 fechas de la sección 7.8 del script, en el mismo orden que las de mapa.py."""
+    codigos = {"FED": M.FED, "IPC": M.IPC, "EMPLEO": M.EMPLEO}
+    en_pine = [
+        (codigos[q], *(int(x) for x in resto))
+        for q, *resto in re.findall(
+            r"^    noticia\((FED|IPC|EMPLEO), (\d{4}), (\d{1,2}), (\d{1,2}), (\d{1,2}), (\d{1,2})\)$",
+            _pine(),
+            re.M,
+        )
+    ]
+    assert en_pine == list(M.NOTICIAS)
+
+
+def test_las_fechas_de_las_noticias_son_las_oficiales():
+    """Lo que dicen las páginas de la Fed y del BLS, bajadas el 09-12-2026: la Fed decide un miércoles a las 14:00, el
+    informe de empleo sale un viernes a las 8:30 y el IPC un día hábil a las 8:30. Del 28-10-2026 al 10-12-2027."""
+    previa = 0
+    cuantas = {M.FED: 0, M.IPC: 0, M.EMPLEO: 0}
+    for q, a, me, d, h, mi in M.NOTICIAS:
+        t = int(datetime(a, me, d, h, mi, tzinfo=UTC).timestamp())
+        assert t > previa, (a, me, d)  # en orden y sin dos a la misma hora
+        previa = t
+        dia = M.dia_pine(t)
+        if q == M.FED:
+            assert (dia, h, mi) == (4, 14, 0), (a, me, d)  # miércoles
+        elif q == M.EMPLEO:
+            assert (dia, h, mi) == (6, 8, 30), (a, me, d)  # viernes
+        else:
+            assert 2 <= dia <= 6 and (h, mi) == (8, 30), (a, me, d)
+        cuantas[q] += 1
+    assert cuantas == {M.FED: 10, M.IPC: 14, M.EMPLEO: 14}
+    assert M.NOTICIAS[0] == (M.FED, 2026, 10, 28, 14, 0)
+    assert M.NOTICIAS[-1] == (M.IPC, 2027, 12, 10, 8, 30)
+    for fecha in (
+        (M.IPC, 2026, 12, 10, 8, 30),
+        (M.EMPLEO, 2027, 1, 8, 8, 30),
+        (M.FED, 2027, 1, 27, 14, 0),
+    ):
+        assert fecha in M.NOTICIAS
+
+
+@pytest.mark.parametrize(
+    "vela, renglon, en_frase",
+    [
+        # Antes de la primera fecha cargada no se sabe si hubo otra noticia.
+        (
+            "2026-10-28T13:59",
+            ("Próxima noticia", "no hay fechas cargadas antes del 28-10-2026"),
+            "",
+        ),
+        # Al cierre de la vela de las 13:59 (las 14:00 del título) todavía es la próxima; desde el minuto
+        # siguiente, la última.
+        (
+            "2026-12-09T13:59",
+            ("Próxima noticia", "Fed (tasas) hoy 14:00 · en 0 min"),
+            "Fed en 0 min",
+        ),
+        (
+            "2026-12-09T14:00",
+            ("Última noticia", "Fed (tasas) salió 14:00 · hace 1 min"),
+            "Fed salió hace 1 min",
+        ),
+        # Una hora después todavía habla de ella; un minuto más, de la siguiente.
+        (
+            "2026-12-09T14:59",
+            ("Última noticia", "Fed (tasas) salió 14:00 · hace 1 h 0 min"),
+            "Fed salió hace 1 h 0 min",
+        ),
+        (
+            "2026-12-09T15:00",
+            ("Próxima noticia", "IPC (inflación) mañana 08:30 · en 17 h 29 min"),
+            "IPC mañana 08:30",
+        ),
+        # Hoy, a más de una hora: en la frase va la hora.
+        (
+            "2026-12-10T06:00",
+            ("Próxima noticia", "IPC (inflación) hoy 08:30 · en 2 h 29 min"),
+            "IPC hoy 08:30",
+        ),
+        # A más de un día va el día de la semana y la fecha, y en la frase nada. El 01-11 cambió la hora de Nueva
+        # York, y del 02-11 al 06-11 siguen siendo 4 días.
+        (
+            "2026-11-02T10:00",
+            ("Próxima noticia", "Empleo de EE. UU. vie 06-11 08:30 · en 4 días"),
+            "",
+        ),
+        # Después de la última fecha cargada.
+        (
+            "2027-12-10T09:31",
+            ("Próxima noticia", "no hay fechas cargadas después del 10-12-2027"),
+            "",
+        ),
+    ],
+)
+def test_el_renglon_de_la_noticia_y_su_parte_de_la_frase(vela, renglon, en_frase):
+    t = _vela(vela)
+    assert M._fila_noticia(t) == renglon
+    assert M._noticia_en_frase(t) == en_frase
+    assert len(renglon[1]) <= M.ANCHO_TABLERO
+
+
+def _un_minuto(vela: str, lado: int = 0, ruptura: str = "") -> types.SimpleNamespace:
+    """Lo que la frase «Ahora: …» mira de la vela que abre a esa hora: el lado de Oro PRO y la Ruptura («comprada»,
+    «orden» o nada)."""
+    t = _vela(vela)
+    estado = M.EstadoRuptura(nivel=3800.0, atr_o=10.0) if ruptura == "orden" else M.SIN_RUPTURA
+    ru = {
+        "tocada": ruptura == "comprada",
+        "fuera": False,
+        "sigue": False,
+        "salio": False,
+        "viernes": False,
+        "estado": estado,
+    }
+    return types.SimpleNamespace(
+        t=[t], lado=[lado], dia=[M.dia_pine(t)], minuto=[(t % 86400) // 60], rup=[ru]
+    )
+
+
+@pytest.mark.parametrize(
+    "g, frase",
+    [
+        # El ejemplo de la propuesta del 09-12, con «Noche a las 19:00» (con «la Noche entra a las 19:00» no cabía).
+        (_un_minuto("2026-12-09T15:00"), "Ahora: nada · IPC mañana 08:30 · Noche a las 19:00"),
+        (_un_minuto("2026-12-09T13:54"), "Ahora: nada · Fed en 5 min · Noche a las 19:00"),
+        # Justo 54 caracteres: cabe en un renglón. Con uno más, la Noche baja al de abajo.
+        (_un_minuto("2026-12-09T14:06"), "Ahora: nada · Fed salió hace 7 min · Noche a las 19:00"),
+        (_un_minuto("2026-12-09T14:09"), "Ahora: nada · Fed salió hace 10 min\nNoche a las 19:00"),
+        # El viernes no hay Noche; de noche, la Noche está comprada.
+        (_un_minuto("2026-12-04T08:20", lado=-1), "Ahora: Oro PRO vendido · Empleo en 9 min"),
+        (
+            _un_minuto("2026-12-09T20:00", ruptura="comprada"),
+            "Ahora: Ruptura comprada y Noche comprada\nIPC mañana 08:30",
+        ),
+        # Las tres a la vez (solo con otro horario de Oro PRO): la Noche va sin «comprada».
+        (
+            _un_minuto("2026-12-08T20:00", lado=1, ruptura="orden"),
+            "Ahora: Oro PRO comprado, orden de la Ruptura y Noche\nFed mañana 14:00",
+        ),
+    ],
+)
+def test_la_frase_ahora(g, frase: str):
+    assert M._frase(g, 0) == frase
+    assert all(len(renglon) <= M.ANCHO_FRASE for renglon in frase.split("\n"))
 
 
 # ───────────────────────────── 3. Nada se ve mal en ningún minuto ─────────────────────────────
@@ -445,6 +617,16 @@ def test_el_banco_ve_la_compra_que_vuelve_despues_de_salir():
     assert any("ya había salido" in texto for _, texto in problemas)
 
 
+def test_el_banco_ve_la_frase_que_no_cabe(velas_reales):
+    """Un error puesto a propósito: si lo que no cabe no bajara al renglón de abajo, la frase de las 14:10 del 09-12
+    («Ahora: nada · Fed salió hace 10 min · Noche a las 19:00») tendría 55 caracteres, uno más de los que caben, y
+    ensancharía el tablero."""
+    viejo = _mapa_con([("if largo + 3 + len(p) <= ANCHO_FRASE:", "if True:")])
+    g = viejo.preparar(*velas_reales, viejo.Ajustes())
+    m = viejo.dibujar(g, g.t.index(_vela("2026-12-09T14:09")))
+    assert any("la frase de 55 caracteres" in p for p in viejo.revisar(g, m))
+
+
 # ───────────────────────────── 5. Las fotos son casos ─────────────────────────────
 
 
@@ -483,7 +665,10 @@ def grafico_real(velas_reales):
 
 def _comparar_con_la_foto(grafico: M.Grafico, foto: dict) -> None:
     """El tablero «Ahora» y las etiquetas del banco en el minuto de la foto, contra lo que se leía en ella."""
-    tol = CAPTURAS["tolerancias"]
+    # Una foto tomada en plena noticia trae sus propias tolerancias, con el porqué en «se_leia».
+    propias = foto.get("tolerancias", {})
+    assert set(propias) <= set(CAPTURAS["tolerancias"]), "tolerancia que no existe"
+    tol = {**CAPTURAS["tolerancias"], **propias}
     g = copy.copy(grafico)
     g.aj = M.Ajustes(saldo=foto["saldo"])  # el saldo solo cambia el lote
     hora = datetime.fromisoformat(foto["ultima_vela"]).replace(tzinfo=UTC)
@@ -536,10 +721,11 @@ def _comparar_con_la_foto(grafico: M.Grafico, foto: dict) -> None:
 
     if "fila_noche" in esperado:
         assert tablero[6] == esperado["fila_noche"]
-    assert _numeros(tablero[7]) == [esperado["media_hora"]]
-    for de_banco, de_foto in zip(_numeros(tablero[8]), esperado["proxima_hora"], strict=True):
+    # tablero[7] es el renglón de la noticia (desde el 09-12): las fotos son de antes y no lo traen.
+    assert _numeros(tablero[8]) == [esperado["media_hora"]]
+    for de_banco, de_foto in zip(_numeros(tablero[9]), esperado["proxima_hora"], strict=True):
         assert de_banco == pytest.approx(de_foto, rel=tol["cono_relativo"])
-    ayer_y_noche = _numeros(tablero[9]) + _numeros(tablero[10])
+    ayer_y_noche = _numeros(tablero[10]) + _numeros(tablero[11])
     for de_banco, de_foto in zip(ayer_y_noche, esperado["ayer"] + esperado["noche"], strict=True):
         assert de_banco == pytest.approx(de_foto, abs=tol["precio"])
 
@@ -567,6 +753,58 @@ def test_las_fotos_salen_en_el_banco(grafico_real, foto: dict):
     _comparar_con_la_foto(grafico_real, foto)
 
 
+_NOMBRES_NOTICIAS = tuple(M._nombre_noticia(q) for q in (M.FED, M.IPC, M.EMPLEO))
+
+
+@pytest.mark.parametrize(
+    "vela, noticia, frase, lineas",
+    [
+        # Los minutos de las dos fotos del 09-12, antes y después de la decisión de la Fed. Las fotos son del script de
+        # antes: esto es lo que ahora dicen el renglón y la frase en esos minutos.
+        (
+            "2026-12-09T13:54",
+            ("Próxima noticia", "Fed (tasas) hoy 14:00 · en 5 min"),
+            "Ahora: nada · Fed en 5 min · Noche a las 19:00",
+            ["14:00 · Fed (tasas)"],
+        ),
+        (
+            "2026-12-09T14:06",
+            ("Última noticia", "Fed (tasas) salió 14:00 · hace 7 min"),
+            "Ahora: nada · Fed salió hace 7 min · Noche a las 19:00",
+            ["14:00 · Fed (tasas)"],
+        ),
+        # El dato de empleo del 04-12 (la vela de las 08:30 se movió 55,59 USD, la que más desde el 25-10) y el IPC del
+        # 10-11, con la orden de la Ruptura puesta.
+        (
+            "2026-12-04T08:20",
+            ("Próxima noticia", "Empleo de EE. UU. hoy 08:30 · en 9 min"),
+            "Ahora: orden de la Ruptura · Empleo en 9 min",
+            ["08:30 · Empleo de EE. UU."],
+        ),
+        (
+            "2026-11-10T08:39",
+            ("Última noticia", "IPC (inflación) salió 08:30 · hace 10 min"),
+            "Ahora: orden de la Ruptura · IPC salió hace 10 min\nNoche a las 19:00",
+            ["08:30 · IPC (inflación)"],
+        ),
+        # La víspera de la Fed, con la compra de Oro PRO de las 09:52 del 08-12 abierta.
+        (
+            "2026-12-08T10:00",
+            ("Próxima noticia", "Fed (tasas) mañana 14:00 · en 27 h 59 min"),
+            "Ahora: Oro PRO comprado · Fed mañana 14:00\nNoche a las 19:00",
+            [],
+        ),
+    ],
+    ids=["09-12 13:55", "09-12 14:07", "04-12 08:21", "10-11 08:40", "08-12 10:01"],
+)
+def test_la_noticia_y_la_frase_en_minutos_reales(grafico_real, vela, noticia, frase, lineas):
+    m = M.dibujar(grafico_real, grafico_real.t.index(_vela(vela)))
+    assert m.tablero[7] == noticia
+    assert m.frase == frase
+    assert [e.texto for e in m.etiquetas if e.texto.endswith(_NOMBRES_NOTICIAS)] == lineas
+    assert M.revisar(grafico_real, m) == []
+
+
 def _alterada(hora: str, cambio) -> dict:
     foto = copy.deepcopy(next(f for f in CAPTURAS["capturas"] if f["foto"] == hora))
     cambio(foto)
@@ -587,6 +825,16 @@ def _con_la_venta_frenada(foto: dict) -> None:
     next(e for e in foto["etiquetas"] if e["nombre"] == "Venta posible <")["frenada"] = True
 
 
+def _con_la_venta_sin_frenar(foto: dict) -> None:
+    """A las 08:36 del 09-12 la temporalidad mayor frenaba: la etiqueta de la venta sí decía «frenada»."""
+    del next(e for e in foto["etiquetas"] if e["nombre"] == "Venta posible <")["frenada"]
+
+
+def _con_la_ruptura_como_a_las_13_55(foto: dict) -> None:
+    """A las 14:07 la salida de las 13:05 ya era de una hora anterior: el renglón ya no decía la hora."""
+    foto["tablero"]["ruptura"] = {"estado": "salió", "precio": 3780.08, "hora": "13:05", "r": -1.00}
+
+
 @pytest.mark.parametrize(
     "foto",
     [
@@ -596,6 +844,9 @@ def _con_la_venta_frenada(foto: dict) -> None:
         _alterada("13:50", lambda f: f["tablero"].update(filtros=["temporalidad mayor"])),
         _alterada("10:58", lambda f: f["etiquetas"].append({"nombre": "TP1", "precio": 3700.0})),
         _alterada("08:47", _con_la_venta_frenada),
+        _alterada("08:36", _con_la_venta_sin_frenar),
+        _alterada("13:55", lambda f: f["tablero"]["ruptura"].update(hora="13:06")),
+        _alterada("14:07", _con_la_ruptura_como_a_las_13_55),
     ],
     ids=[
         "14:30 como el script viejo",
@@ -604,10 +855,14 @@ def _con_la_venta_frenada(foto: dict) -> None:
         "13:50 sin el horario",
         "10:58 con un TP1 que no hay",
         "07-12 08:47 con la venta frenada",
+        "09-12 08:36 con la venta sin frenar",
+        "09-12 13:55 con la salida de la Ruptura un minuto después",
+        "09-12 14:07 con la Ruptura como a las 13:55",
     ],
 )
 def test_con_lo_que_mostraba_el_script_viejo_las_fotos_fallan(grafico_real, foto: dict):
     """La prueba de las fotos no pasa «por pasar»: con lo que mostraban los scripts viejos a las 14:30 y a las
-    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que no decía), falla."""
+    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que decía o no decía, o
+    la salida de la Ruptura en otro minuto), falla."""
     with pytest.raises(AssertionError):
         _comparar_con_la_foto(grafico_real, foto)

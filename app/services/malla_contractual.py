@@ -800,7 +800,22 @@ def _como_se_llama_el_vinculo(c: "Contrato") -> str:
     return f"EL CONTRATO {c.numero}" if (c.numero or "").strip() else "EL VÍNCULO CONTRACTUAL"
 
 
-def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
+# 09-12-2026 — P-71 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Sin la fecha del
+# servicio, el párrafo no dice que el contrato no regía: dice que falta la fecha. Con el
+# RIPS del servidor de facturación, el caso baja». Con la fecha del formulario (la
+# radicación), la premisa decía «…CUYO PLAZO CORRIÓ HASTA EL…; A LA FECHA DE PRESTACIÓN DEL
+# SERVICIO FACTURADO NO OBRABA ADICIÓN VIGENTE…» (M128, M136, M144, M154 y M196 de la tanda 2
+# de la batería masiva; M239, M253, M258, M295 y M300 de la tanda 3): si el servicio fue
+# antes del vencimiento, eso es falso y va en contra del hospital.
+def _premisa_sin_la_fecha(c: Contrato) -> str:
+    return (
+        f"ENTRE LAS PARTES EXISTE {_como_se_llama_el_vinculo(c)}, SUSCRITO CON "
+        f"{c.nombre_malla}. SIN LA FECHA DE PRESTACIÓN DEL SERVICIO NO SE SABE SI SU PLAZO "
+        "LA CUBRÍA NI QUÉ TARIFA REGÍA. "
+    )
+
+
+def premisa_contractual(pagador: str, fecha_hecho: date | None, fecha_cierta: bool = True) -> str:
     """Qué decirle a la entidad sobre el contrato, sin negar lo que existe.
 
     16-09-2026. En el cargue del 16-09 al Dispensario le salieron 22 renglones
@@ -822,6 +837,12 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
     Devuelve la frase que corresponde al caso, o cadena vacía si el pagador no
     tiene ningún contrato en la malla (ahí sí es cierto que no hay contrato y el
     texto de siempre aplica).
+
+    `fecha_cierta` (09-12-2026, P-71): False cuando `fecha_hecho` no es la del RIPS
+    sino la del formulario. Entonces, si con esa fecha el plazo ya había corrido o
+    todavía no empezaba, no se dice que el contrato no regía: se dice que falta la
+    fecha (`_premisa_sin_la_fecha`). El texto del Dispensario (DS-09) no dice que no
+    regía, y se queda.
     """
     contratos = contratos_de(pagador)
     if not contratos:
@@ -844,6 +865,8 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
     # El contrato existe pero el servicio quedó fuera del plazo: se dice así,
     # que es lo cierto, y la tarifa se resuelve por el manual supletorio.
     c = max(contratos, key=lambda x: x.hasta or date.min)
+    # P-71: sin la fecha cierta se nombra el mismo contrato que sin ninguna fecha.
+    c_sin_la_fecha = c
     if fecha_hecho is not None:
         # 30-09-2026 (revisión de la batería): si el servicio es ANTERIOR al
         # plazo —FAMISANAR el 01-03-2026, con un contrato que empieza el
@@ -871,6 +894,8 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
                 )
         elif por_empezar:
             p = min(por_empezar, key=lambda x: x.desde)
+            if not fecha_cierta:
+                return _premisa_sin_la_fecha(c_sin_la_fecha)
             return (
                 f"ENTRE LAS PARTES EXISTE {_como_se_llama_el_vinculo(p)}, SUSCRITO CON "
                 f"{p.nombre_malla}, CUYO PLAZO INICIÓ EL {p.desde.strftime('%d/%m/%Y')}, "
@@ -887,6 +912,8 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
             f"CON {c.nombre_malla}, QUE FIJA LA TARIFA APLICABLE "
             f"({c.tarifa_texto}). "
         )
+    if not fecha_cierta:
+        return _premisa_sin_la_fecha(c_sin_la_fecha)
     hasta = c.hasta.strftime("%d/%m/%Y") if c.hasta else "SIN FECHA DE CIERRE REGISTRADA"
     agotar = " Y QUE OPERA HASTA AGOTAR EL RECURSO ASIGNADO" if c.hasta_agotar_recurso else ""
     return (

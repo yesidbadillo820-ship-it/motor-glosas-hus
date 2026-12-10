@@ -32,11 +32,13 @@ from app.services.frenos_del_escrito import (
     MARCA_CODIGO_SIN_FUENTE,
     MARCA_DESCUENTO_DE_FOMAG,
     MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+    MARCA_EXCEDENTE_Y_PIDE_TODO,
     MARCA_FILA_QUE_NO_NOMBRA,
     MOTIVO_CODIGO_DE_LA_ENTIDAD,
     MOTIVO_CODIGO_SIN_FUENTE,
     MOTIVO_DESCUENTO_DE_FOMAG,
     MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO,
+    MOTIVO_EXCEDENTE_Y_PIDE_TODO,
     MOTIVO_FILA_QUE_NO_NOMBRA,
 )
 
@@ -170,6 +172,9 @@ MARCAS_DE_BLOQUEO = (
     (MARCA_FILA_QUE_NO_NOMBRA, MOTIVO_FILA_QUE_NO_NOMBRA),
     # 27-11-2026 (FOMAG HUS0000580849, P-44): el descuento de FOMAG no está decidido.
     (MARCA_DESCUENTO_DE_FOMAG, MOTIVO_DESCUENTO_DE_FOMAG),
+    # 09-12-2026 (P-43): reconoce que lo facturado supera la tarifa de referencia y
+    # pide todo.
+    (MARCA_EXCEDENTE_Y_PIDE_TODO, MOTIVO_EXCEDENTE_Y_PIDE_TODO),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
@@ -330,6 +335,11 @@ MARCAS_DE_BLOQUEO = (
     (
         "CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL ART. 279",
         "Cita el art. 168 de la Ley 100 a un régimen que el art. 279 deja por fuera de esa ley",
+    ),
+    # 09-12-2026 — P-141 (G-73; Yesid: «No se cita en ARL: manda MG-09»).
+    (
+        "CITA EL ART. 168 DE LA LEY 100 A UNA ARL",
+        "Cita el art. 168 de la Ley 100 a una ARL, donde no se cita",
     ),
     # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid: «el escrito no afirma
     # qué incluye el plan de la Policía mientras no tengamos su texto»). Solo la

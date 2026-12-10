@@ -3540,8 +3540,15 @@ def exportar_pdfs_radicables_zip(
         for g in glosas:
             # 25-11-2026 (HUS0000577566): el mismo PDF de la Bandeja. Con la glosa
             # del libro, el de sus conceptos; antes, su dictamen viejo.
+            # P-158: con las iniciales para quien no ve al paciente, como el PDF suelto.
+            ve = _puede_ver_paciente(current_user, g)
             try:
-                hecho = _pdf_radicable(db, g, elaborado=elaborado)
+                hecho = _pdf_radicable(
+                    db,
+                    g,
+                    elaborado=elaborado,
+                    paciente_visible=None if ve else (_paciente_visible(current_user, g) or ""),
+                )
             except Exception as e:
                 logger.warning(f"[pdf-zip] glosa {g.id}: PDF falló: {e}")
                 hecho = None
@@ -3555,6 +3562,7 @@ def exportar_pdfs_radicables_zip(
                 fname = fname[: -len(".pdf")] + f"_{g.id}.pdf"
             zf.writestr(fname, pdf_bytes)
             con_pdf.append(fname)
+            _anotar_la_descarga_del_pdf(db, current_user, g, ve)
         indice = (
             f"PDFs RADICABLES — RESPUESTA A GLOSA / OBJECIÓN\n"
             f"Generado: {ahora_utc().isoformat()}\n"
@@ -4573,7 +4581,9 @@ class EnviarCorreoInput(BaseModel):
     confirmó el reenvío de algo que ya salió.
 
     27-11-2026: `para`, las direcciones que el gestor dejó marcadas (sin ellas, todas),
-    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha."""
+    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha (desde el
+    09-12-2026, P-264, ya no destraba el envío real: esas no salen hasta que Cartera
+    las confirme)."""
 
     consecutivo: str = Field(..., min_length=1, max_length=40)
     prueba: bool = False
@@ -8275,6 +8285,8 @@ async def _reanalizar_impl(
         "soportes_leidos": soportes_leidos,
         "soportes_en_el_indice": soportes_en_el_indice,
         "avisos": avisos_de_los_soportes,
+        # P-89 (G-73): lo objetado guardado manda; si el texto dice otra cifra, se avisa.
+        "aviso_objetado": plata.get("aviso_objetado", ""),
     }
 
 
@@ -8615,7 +8627,15 @@ def descargar_dictamen_pdf_radicable(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    hecho = _pdf_radicable(db, glosa, elaborado=(current_user.nombre or current_user.email or ""))
+    # P-158 (Yesid, 09-12-2026, G-73): quien no ve al paciente (E00) lo baja con las
+    # iniciales, y cada descarga queda en el registro de actividad.
+    ve = _puede_ver_paciente(current_user, glosa)
+    hecho = _pdf_radicable(
+        db,
+        glosa,
+        elaborado=(current_user.nombre or current_user.email or ""),
+        paciente_visible=None if ve else (_paciente_visible(current_user, glosa) or ""),
+    )
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
     if hecho is None:
@@ -8625,6 +8645,7 @@ def descargar_dictamen_pdf_radicable(
             "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
     pdf_bytes, fname = hecho
+    _anotar_la_descarga_del_pdf(db, current_user, glosa, ve)
     return StreamingResponse(
         iter([pdf_bytes]),
         media_type="application/pdf",
@@ -8632,7 +8653,25 @@ def descargar_dictamen_pdf_radicable(
     )
 
 
-def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
+def _anotar_la_descarga_del_pdf(db: Session, usuario: UsuarioRecord, glosa, ve: bool) -> None:
+    """P-158: cada descarga del PDF radicable queda en el registro de actividad,
+    con quién, de qué glosa y si llevaba el nombre del paciente o sus iniciales."""
+    AuditRepository(db).registrar(
+        usuario_email=usuario.email,
+        usuario_rol=usuario.rol,
+        accion="DESCARGAR_PDF_RADICABLE",
+        tabla="historial",
+        registro_id=glosa.id,
+        detalle=(
+            f"factura {glosa.factura or 's/n'} · "
+            + ("con el nombre del paciente" if ve else "con las iniciales del paciente")
+        ),
+    )
+
+
+def _pdf_radicable(
+    db: Session, glosa, elaborado: str = "", paciente_visible: Optional[str] = None
+) -> Optional[tuple[bytes, str]]:
     """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
 
     El mismo para el botón «PDF radicable» de la Bandeja, el paquete de «Radicar
@@ -8640,7 +8679,7 @@ def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[by
     Vive en `app/services/pdf_radicable.py` desde el 26-11-2026."""
     from app.services.pdf_radicable import pdf_radicable
 
-    return pdf_radicable(db, glosa, elaborado=elaborado)
+    return pdf_radicable(db, glosa, elaborado=elaborado, paciente_visible=paciente_visible)
 
 
 @router.get("/stats/por-codigo-respuesta")

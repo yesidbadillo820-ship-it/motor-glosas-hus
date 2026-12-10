@@ -277,6 +277,8 @@ def _filas_y_alias(datos: dict) -> tuple[list[dict], dict[str, str]]:
                 "valor": x.get("valor") if x.get("valor") is not None else x.get("valor_xml"),
                 "f_factura": _iso(f_factura),
                 "dias_desde_factura": x.get("dias_desde_factura"),
+                # P-184: de qué envío es (en Y: y en el DGH el trabajo va por envío).
+                "envio": str(x.get("envios") or x.get("envio_dgh") or ""),
                 "codigos": x.get("codigos", ""),
                 "falta_en_net22": x.get("falta_en_net22", ""),
                 # Para el paso 2 (armar el paquete). Nunca sale a la pantalla.
@@ -308,6 +310,7 @@ def _filas_y_alias(datos: dict) -> tuple[list[dict], dict[str, str]]:
                 "valor": x.get("valor_xml"),
                 "f_factura": _iso(f_factura),
                 "dias_desde_factura": x.get("dias_desde_factura"),
+                "envio": "",
                 "codigos": "",
                 "falta_en_net22": x.get("falta_en_net22", ""),
                 "carpeta": "",
@@ -468,6 +471,20 @@ def al_dia(fila: dict, dia: date, memo: Optional[dict] = None) -> dict:
     return nueva
 
 
+#: P-184 (Yesid, 09-12-2026, G-73): las LISTAS a 2 o 3 días de pasar los 22 días
+#: hábiles salen primero y en amarillo. Cuenta también la que vence hoy o mañana.
+DIAS_DE_AVISO = 3
+
+
+def dias_que_le_quedan(fila: dict) -> Optional[int]:
+    """Los días hábiles que le quedan a la factura antes de pasar los 22 (DE56), o
+    None si no se sabe la fecha de la factura."""
+    dias = fila.get("dias_desde_factura")
+    if dias is None:
+        return None
+    return inf.PLAZO_DIAS_HABILES - int(dias)
+
+
 def _grupo(fila: dict, suyo: dict) -> str:
     if suyo.get("marca"):
         return "marcada"
@@ -496,13 +513,17 @@ def filas_vivas(
         fila = al_dia(cruda, dia, memo)
         suyo = trabajo.get(inf.clave_factura(fila.get("factura"))) or {}
         marca = suyo.get("marca") or {}
+        grupo = _grupo(fila, suyo)
+        quedan = dias_que_le_quedan(fila)
         salida.append(
             dict(
                 fila,
-                grupo=_grupo(fila, suyo),
+                grupo=grupo,
                 armado=suyo.get("armado") or None,
                 marca_fecha=marca.get("fecha") or None,
                 marca_radicado=marca.get("radicado") or "",
+                quedan=quedan,
+                urgente=grupo == "lista" and quedan is not None and 0 <= quedan <= DIAS_DE_AVISO,
             )
         )
     return salida
@@ -582,6 +603,9 @@ _PUBLICOS = (
     "valor",
     "f_factura",
     "dias_desde_factura",
+    "envio",
+    "quedan",
+    "urgente",
     "codigos",
     "falta_en_net22",
     "grupo",
@@ -595,6 +619,7 @@ _TOTALES_EN_CERO = {
     "armadas": 0,
     "marcadas": 0,
     "no_listas": 0,
+    "urgentes": 0,
     "valor": 0.0,
     "valor_listas": 0.0,
 }
@@ -649,7 +674,15 @@ def revisar(
         for f in filas_vivas(contenido, dia, trabajo)
         if (not clave or _clave(f["entidad"]) == clave) and (not mes or f["mes"] == mes)
     ]
-    elegidas.sort(key=lambda f: (GRUPOS.index(f["grupo"]), f["factura"]))
+    # P-184: dentro de cada grupo, primero las urgentes y después por envío.
+    elegidas.sort(
+        key=lambda f: (
+            GRUPOS.index(f["grupo"]),
+            not f.get("urgente"),
+            f.get("envio") or "~",
+            f["factura"],
+        )
+    )
     listas = [f for f in elegidas if f["grupo"] == "lista"]
     totales = {
         "facturas": len(elegidas),
@@ -657,6 +690,7 @@ def revisar(
         "armadas": sum(1 for f in elegidas if f["grupo"] == "armada"),
         "marcadas": sum(1 for f in elegidas if f["grupo"] == "marcada"),
         "no_listas": sum(1 for f in elegidas if f["grupo"] == "no_lista"),
+        "urgentes": sum(1 for f in elegidas if f.get("urgente")),
         "valor": float(sum(f.get("valor") or 0 for f in elegidas)),
         "valor_listas": float(sum(f.get("valor") or 0 for f in listas)),
     }
@@ -728,9 +762,11 @@ def excel(revisado: dict, ver: str = "", buscar: str = "", dia: Optional[date] =
         "N°",
         "Factura",
         "Entidad",
+        "Envío",
         "Mes",
         "Fecha de la factura",
         "Días hábiles desde la factura",
+        "Días hábiles que le quedan",
         "Valor",
         "Estado",
         "Por qué",
@@ -751,9 +787,11 @@ def excel(revisado: dict, ver: str = "", buscar: str = "", dia: Optional[date] =
                 i,
                 f.get("factura"),
                 f.get("entidad"),
+                f.get("envio") or None,
                 mes_texto(f.get("mes") or ""),
                 _a_fecha(f.get("f_factura")),
                 f.get("dias_desde_factura"),
+                f.get("quedan"),
                 f.get("valor"),
                 _EN_PALABRAS.get(f.get("grupo") or "", f.get("estado")),
                 motivos or ("Completa y a tiempo" if f.get("estado") == LISTA else ""),
@@ -763,12 +801,19 @@ def excel(revisado: dict, ver: str = "", buscar: str = "", dia: Optional[date] =
                 f.get("marca_radicado") or None,
             ]
         )
-    for fila in hoja.iter_rows(min_row=2):
-        for c in (fila[4], fila[10], fila[11]):
+    # P-184: las LISTAS a 3 días hábiles o menos de pasar los 22, en amarillo.
+    amarillo = PatternFill("solid", fgColor="FFF2CC")
+    for fila, f in zip(hoja.iter_rows(min_row=2), revisado.get("filas") or []):
+        for c in (fila[5], fila[12], fila[13]):
             c.number_format = "DD/MM/YYYY"
-        fila[6].number_format = "#,##0"
-        fila[8].alignment = Alignment(wrap_text=True, vertical="top")
-    for col, ancho in zip("ABCDEFGHIJKLM", (6, 16, 38, 18, 13, 12, 14, 30, 70, 44, 13, 16, 22)):
+        fila[8].number_format = "#,##0"
+        fila[10].alignment = Alignment(wrap_text=True, vertical="top")
+        if f.get("urgente"):
+            for c in fila:
+                c.fill = amarillo
+    for col, ancho in zip(
+        "ABCDEFGHIJKLMNO", (6, 16, 38, 14, 18, 13, 12, 12, 14, 30, 70, 44, 13, 16, 22)
+    ):
         hoja.column_dimensions[col].width = ancho
     hoja.freeze_panes = "A2"
     t = revisado.get("totales") or {}
@@ -790,6 +835,8 @@ def excel(revisado: dict, ver: str = "", buscar: str = "", dia: Optional[date] =
         f"listas por armar, {t.get('armadas', 0)} con paquete armado, {t.get('marcadas', 0)} que el "
         f"radicador ya marcó radicadas y {t.get('no_listas', 0)} que no están listas.",
         QUE_ES_LISTA,
+        f"En amarillo y primero: las LISTAS a {DIAS_DE_AVISO} días hábiles o menos de pasar los "
+        f"{inf.PLAZO_DIAS_HABILES} ({t.get('urgentes', 0)}). Dentro de cada grupo van por envío.",
         "ARMADA: está lista y ya tiene su paquete armado (paso 2). RADICADA SEGÚN EL RADICADOR: el "
         "radicador ya la marcó (paso 3) y falta que el informe de Y: la vea radicada.",
         "Nada de esto se envió a ninguna entidad.",

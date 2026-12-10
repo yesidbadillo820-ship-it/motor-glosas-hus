@@ -118,13 +118,13 @@ class TestLiquidarManual:
         assert d["valor_pesos"] == 68_200
 
     def test_propia_hus(self, client):
-        # 3.94 SMDLV × 58375 = 229997.5 → centena = 230000
+        # 3.94 SMDLV × 58364 = 229954 → centena = 230000 (P-100: el SMDLV del decreto)
         r = client.post(
             "/tarifa-liquidador/liquidar-manual", json={"factor": 3.94, "modalidad": "PROPIA"}
         )
         d = r.json()
         assert d["valor_pesos"] == 230_000
-        assert d["smdlv_vigente"] == 58_375
+        assert d["smdlv_vigente"] == 58_364
 
     def test_factor_invalido(self, client):
         r = client.post(
@@ -139,7 +139,7 @@ class TestInfoUnidades:
         assert r.status_code == 200
         d = r.json()
         assert d["uvb"] == 12_110
-        assert d["smdlv"] == 58_375
+        assert d["smdlv"] == 58_364
         assert d["total_codigos_propios"] > 0
         assert d["total_codigos_soat"] > 0
 

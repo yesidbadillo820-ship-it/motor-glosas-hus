@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.db import GlosaEliminadaRecord, GlosaRecord, UsuarioRecord
-from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
+from app.api.deps import get_admin, get_auditor_o_superior, get_coordinador_o_admin
 from app.services import papelera as servicio
 
 router = APIRouter(prefix="/papelera", tags=["papelera"])
@@ -254,10 +254,14 @@ def restaurar(
 def purgar(
     papelera_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+    current_user: UsuarioRecord = Depends(get_admin),
 ):
     """Elimina DEFINITIVAMENTE el registro de la papelera. Queda anotado con
-    la factura y con quién había borrado la glosa."""
+    la factura y con quién había borrado la glosa.
+
+    Solo administración (P-201, Yesid el 09-12-2026, G-73: «Borrar para siempre» solo
+    de administración). Restaurar sigue siendo de coordinación y de administración, y
+    lo que pasa de 30 días lo saca el motor cada noche."""
     try:
         servicio.purgar(db, papelera_id, current_user)
     except servicio.NoEsta:

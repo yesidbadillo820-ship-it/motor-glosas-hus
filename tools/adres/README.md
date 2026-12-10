@@ -34,6 +34,12 @@ correr **desde cualquier PC**: rutas por parámetro, sin nada hardcodeado.
   porque se sube tal cual (AD-29, 07-12-2026): una sola hoja, «Hoja»; los títulos
   en la fila 1 y los servicios desde la fila 2; todo como texto; sin colores de
   más. El campo de la descripción va sin tilde (AD-28).
+- **Antes de subirlo, el motor lo revisa** (09-12-2026, AD-31): página
+  «Validadores», pestaña «ADRES (FURIPS)», cuadro «Revisar el FUR y el FUR de
+  servicios (Excel)». Revisa los dos Excel: la forma, las fechas, las cuentas, el
+  SOAT de la tabla y, si alcanza net22, que sume lo mismo que el RIPS. Lo que
+  revisa y lo que no está en la guía de uso, sección 4.19
+  (`app/services/prevalidador_fur.py`).
 
 **FUR** (62 campos, accidente de tránsito):
 - AUTO desde RIPS: NIT, factura, tipo/número doc víctima, fecha nac., municipio.

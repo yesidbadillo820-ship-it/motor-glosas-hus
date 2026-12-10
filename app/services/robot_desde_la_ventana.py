@@ -49,7 +49,12 @@ from app.models.db import (
 SEGUNDOS_SIN_LATIDO = 90
 
 #: Cómo se llama el portal en la ventana.
-NOMBRE_DEL_PORTAL = {"FOMAG": "Horus (FOMAG)", "SIMED": "SIMED (Dispensario)"}
+NOMBRE_DEL_PORTAL = {
+    "FOMAG": "Horus (FOMAG)",
+    "SIMED": "SIMED (Dispensario)",
+    "DUSAKAWI": "SIE (DUSAKAWI)",
+    "GENESIS": "GENESIS (PROTEGER)",
+}
 
 #: Lo que la persona tiene que hacer mientras corre el robot, por portal.
 LO_QUE_HACE_LA_PERSONA = {
@@ -61,6 +66,22 @@ LO_QUE_HACE_LA_PERSONA = {
         "El robot entra al SIMED con el usuario y la clave guardados en el PC (SIMED_USER y "
         "SIMED_PASSWORD): no hay que hacer nada en la ventana. Si una objeción acepta plata, "
         "no la radica: en el SIMED eso pide la nota crédito."
+    ),
+    "DUSAKAWI": (
+        "El robot entra a SIE con el usuario y la clave guardados en el PC (DUSAKAWI_USER y "
+        "DUSAKAWI_PASSWORD): no hay que hacer nada en la ventana. Hoy radica la extemporánea "
+        "(RE9502, «Glosa 996 (GI = 0)» en SIE), con la misma observación en todos los "
+        "renglones; otra respuesta queda para una persona."
+    ),
+    # P-263 (09-12-2026): el robot no tiene la clave de GENESIS. Usa la sesión del Chrome
+    # que la persona abrió con ABRIR_CHROME_GENESIS.cmd, como el piloto del 25-11.
+    "GENESIS": (
+        "Antes de oprimir el botón, abra en el PC el Chrome de GENESIS (tools\\"
+        "ABRIR_CHROME_GENESIS.cmd, sesión normal) y entre con su usuario: el robot usa esa "
+        "sesión y nunca ve la clave. El robot busca la NG de la factura, llena «Gestionar "
+        "Glosa» con el escrito, lo aceptado, el CUV, el PDF y el RIPS que le da el motor, y "
+        "guarda. Hoy radica las glosas de un solo servicio en GENESIS; las demás quedan para "
+        "una persona."
     ),
 }
 
@@ -110,7 +131,8 @@ def portal_de_la_glosa(glosa: Any) -> str:
 def robot_de_la_glosa(db: Any, glosa: Any, *, con_como_va: bool = True) -> Optional[dict]:
     """El robot que puede radicar esta glosa desde la ventana, o None.
 
-    Solo donde el robot escribe la respuesta: FOMAG y, desde el 03-12-2026, SIMED. En
+    Solo donde el robot escribe la respuesta: FOMAG, SIMED desde el 03-12-2026, y DUSAKAWI
+    (SIE) y GENESIS (PROTEGER, P-263) desde el 09-12-2026. En
     COOSALUD y Mutual Ser el robot cierra la respuesta que ya cargó el bot de
     respuestas, en paquete: desde la ventana no tendría qué cerrar."""
     from app.services.radicacion_eps import BOT_DEL_PORTAL, PORTALES_QUE_ESCRIBEN_LA_RESPUESTA
@@ -323,7 +345,7 @@ def pedir_al_robot(
         # 27-11-2026 (auditoría del día): la que quedó para una persona (el captcha que
         # nadie marcó, o la que entró cuando FOMAG no tenía robot) vuelve a la cola, porque
         # la pide una persona. La dudosa no: esa se resuelve mirando el portal.
-        volver_a_mandar_al_robot(db, fila, str(getattr(usuario, "email", "") or ""))
+        volver_a_mandar_al_robot(db, fila, str(getattr(usuario, "email", "") or ""), glosa)
         if fila is None or fila.estado != RAD_PENDIENTE:
             estado = (fila.estado if fila is not None else "") or "sin fila"
             raise NoSePuede(

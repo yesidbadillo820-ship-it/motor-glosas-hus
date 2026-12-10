@@ -1181,6 +1181,10 @@ body.dark .rd-morado { --rd-color: #c4b5fd; }
 .rf-casilla { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: calc(.9rem * var(--letra, 1)); cursor: pointer; }
 .rf-casilla input { width: 16px; height: 16px; flex: none; }
 .rf-leyenda { margin: -4px 0 12px; font-size: calc(.84rem * var(--letra, 1)); line-height: 1.45; }
+/* P-184: las LISTAS a 3 días hábiles o menos de pasar los 22, en amarillo. */
+.rf-urgente td { background: var(--st-ambar-fondo, #fef3c7); }
+.rf-quedan { color: var(--st-ambar, #b45309); font-weight: 600; font-size: calc(.8rem * var(--letra, 1)); }
+.rf-urgentes { margin: -4px 0 12px; padding: 6px 10px; border-left: 3px solid var(--st-ambar-borde, #fde68a); border-radius: 6px; background: var(--st-ambar-fondo, #fef3c7); font-size: calc(.86rem * var(--letra, 1)); }
 
 /* ── Validadores (11-11-2026): RIPS y ADRES ─────────────────────────── */
 .vd-dos { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
@@ -1641,6 +1645,9 @@ body.v2-con-marco #v2-reportar { display: none; }
 
 /* ── Radicación y plazos: qué cuenta «en riesgo» y el VENCE de Cartera
    (prueba en vivo del 10-11-2026). ─────────────────────────────────── */
+/* P-182: «Lo que vence» dice de quién cuenta y, a coordinación, le deja escoger. */
+.pl-de-quien { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pl-de-quien-dice { margin: -4px 0 10px; }
 .pl-cuenta { margin: 12px 0 0; }
 .pl-cuenta:empty { display: none; }
 .pl-cuenta-texto { margin: 0 0 8px; font-size: calc(.9rem * var(--letra, 1)); color: var(--text2); }
@@ -1653,6 +1660,8 @@ body.v2-con-marco #v2-reportar { display: none; }
 .pl-estado[aria-pressed="true"] { background: var(--sinac-blue-700); border-color: var(--sinac-blue-700); color: #fff; }
 .pl-estado[aria-pressed="true"] b { color: #fff; }
 .pl-cartera { display: block; font-size: calc(.72rem * var(--letra, 1)); color: var(--text3); white-space: nowrap; }
+/* P-95 (G-73): el plazo de esta glosa no se contó desde la recepción. */
+.pl-sin-recep { display: block; font-size: calc(.72rem * var(--letra, 1)); font-weight: 600; color: var(--text3); white-space: nowrap; }
 
 /* ── «Radicar respuestas a glosas» como asistente por tareas (20-11-2026, PN-66)
    static/v2/v2-radicar-tareas.js. Letra de 14 px o más en lo que se lee: la

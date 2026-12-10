@@ -151,8 +151,9 @@ _SIN_SUBCARPETAS = _c(
 )
 
 
-def _radicador(*extra: CampoBot) -> tuple[CampoBot, ...]:
-    """Los datos de los tres radicadores autónomos (radicador_comun)."""
+def _radicador(*extra: CampoBot, con_navegador: bool = True) -> tuple[CampoBot, ...]:
+    """Los datos de los radicadores autónomos (radicador_comun). Sin `con_navegador`
+    donde el navegador es el de la persona y siempre se ve (GENESIS)."""
     return (
         _c(
             "limite",
@@ -169,7 +170,7 @@ def _radicador(*extra: CampoBot) -> tuple[CampoBot, ...]:
             "--piloto-ok",
             ayuda="Márquela solo después de mirar en el portal que la primera quedó bien.",
         ),
-        _NAVEGADOR,
+        *((_NAVEGADOR,) if con_navegador else ()),
         *extra,
     )
 
@@ -242,6 +243,90 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             "SIMED_PASSWORD). Si una objeción acepta plata, o el SIMED y el motor no tienen "
             "las mismas objeciones, no la radica: queda para una persona. PRIMERO el "
             "ensayo, después el PILOTO de 1 factura."
+        ),
+    ),
+    _b(
+        # 09-12-2026 (G-63): «no, la idea es que se radique todo desde el motor como ya se
+        # habia quedado claro en la bitacora». Lo que hace sale de la grabación de Yesid.
+        id="dusakawi-radicar",
+        nombre="Radicar respuestas en DUSAKAWI (SIE)",
+        sistema="DUSAKAWI",
+        que_hace=(
+            "Contesta en SIE, la plataforma de DUSAKAWI EPS-I, las glosas que ya están listas "
+            "en el motor: en «Respuesta Glosa 1» abre la factura, pone en cada renglón la "
+            "respuesta y la observación del motor, sube el PDF radicable en «Soportes "
+            "Adicionales» y oprime «Enviar»; toma el pantallazo y deja la glosa radicada en "
+            "el motor."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/radicar_glosas_dusakawi.py",
+        comando_pc="py tools/radicar_glosas_dusakawi.py",
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar el primer renglón SIN enviar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y sale sin subir el PDF ni oprimir "
+                "«Enviar». No toca el libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000566059. Solo para el ensayo.",
+            ),
+        ),
+        riesgo=(
+            "Usa el usuario y la clave de SIE guardados en el PC (DUSAKAWI_USER y "
+            "DUSAKAWI_PASSWORD). Hoy solo radica la extemporánea (RE9502, «Glosa 996 (GI = "
+            "0)»), con la misma observación en todos los renglones; si el motor trae otra "
+            "respuesta, plata aceptada o renglones que no cuadran con SIE, queda para una "
+            "persona. PRIMERO el ensayo, después el PILOTO de 1 factura."
+        ),
+    ),
+    _b(
+        # 09-12-2026 (P-263, G-73): «Se construye, como el de Horus». Las piezas del portal
+        # son las del robot de consola que radicó la NG-454-68001 el 25-11-2026.
+        id="genesis-radicar",
+        nombre="Radicar respuestas en GENESIS (PROTEGER)",
+        sistema="PROTEGER",
+        que_hace=(
+            "Contesta en GENESIS, el portal de PROTEGER EPS, las glosas que ya están listas en "
+            "el motor: busca la NG de la factura en «Notificación Glosa», abre «Gestionar "
+            "Glosa», pone lo aceptado y el escrito del motor, el CUV, el .zip con el PDF "
+            "radicable y el .json del RIPS, y guarda. Comprueba que la NG salió de "
+            "pendientes, toma el pantallazo y deja la glosa radicada en el motor."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/radicar_glosas_genesis.py",
+        comando_pc="py tools/radicar_glosas_genesis.py",
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar «Gestionar Glosa» SIN guardar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y recarga la página sin guardar. "
+                "No toca el libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000574344. Solo para el ensayo.",
+            ),
+            con_navegador=False,
+        ),
+        riesgo=(
+            "No tiene la clave de GENESIS: antes, una persona abre en el PC el Chrome de "
+            "GENESIS con tools\\ABRIR_CHROME_GENESIS.cmd (sesión normal) y entra con su "
+            "usuario; el robot usa esa sesión. Sin ese Chrome, la glosa queda en «La radica "
+            "una persona». Radica las glosas de un solo servicio en GENESIS, con un solo "
+            "escrito; si el valor de GENESIS no es el del motor o la factura sale en dos NG, "
+            "queda para una persona. PRIMERO el ensayo, después el PILOTO de 1 factura."
         ),
     ),
     _b(
@@ -1484,9 +1569,10 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "carpeta",
                 "--raiz-z",
                 ayuda=(
-                    "Casi nunca hace falta: si se deja vacío, el bot la busca por el nombre de "
-                    "red (\\\\Prime\\servidor_cartera_glosas), que sirve en cualquier PC, y si "
-                    "no, por la Z:."
+                    "Casi nunca hace falta: si se deja vacío, el bot la busca por la Z:, y si "
+                    "este PC no la tiene, por el nombre de red "
+                    "(\\\\Prime\\servidor_cartera_glosas) en su forma larga, que no se corta "
+                    "en las 259 letras de Windows."
                 ),
             ),
             _c("copiar", "Dejarla en Z:", "casilla", "--copiar"),

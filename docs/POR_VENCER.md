@@ -106,12 +106,12 @@ para toda la factura, y hay que abrirla para ver si contesta todos los renglones
 | Dice | Sale con un botón de la ventana |
 |---|---|
 | correo desde el motor (con el Excel, si es SANITAS) | Sí |
-| robot de Horus o del SIMED, desde «Marcar radicada» | Sí |
+| robot de Horus, del SIMED, de SIE o de GENESIS, desde «Marcar radicada» | Sí |
 | «Subir a Salud Total», desde «Marcar radicada» | Sí |
 | en su plataforma; por correo desde el motor si la plataforma no deja | No |
 | robot con el Excel, desde «Radicar respuestas» (COOSALUD, Mutual Ser) | No |
 | a mano en su portal | No |
-| GENESIS: su robot todavía corre aparte | No |
+| a mano en GENESIS: el nombre de la entidad no dice PROTEGER | No |
 
 ## El orden
 

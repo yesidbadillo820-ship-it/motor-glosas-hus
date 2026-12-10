@@ -240,3 +240,19 @@ class LiquidacionGrupo(BaseModel):
     nota: str
     advertencia: Optional[str] = None
     por_anio: list[GrupoDelAnio]
+
+
+class PorcentajeDelContrato(BaseModel):
+    """P-120: el porcentaje SOAT del contrato que la malla da por vigente para una
+    entidad en el año del servicio. `pct` es None si no hay un porcentaje que usar."""
+
+    entidad: str
+    anio: int
+    dia: str
+    pct: Optional[float] = None
+    contrato: Optional[str] = None
+    pagador: Optional[str] = None
+    desde: Optional[str] = None
+    hasta: Optional[str] = None
+    tarifa_texto: Optional[str] = None
+    nota: Optional[str] = None

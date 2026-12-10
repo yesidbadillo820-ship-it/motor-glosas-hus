@@ -26,9 +26,12 @@ def _funcion(nombre: str) -> str:
 def _cabecera(d: dict) -> str:
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
+    # P-105 (09-12-2026): la cabecera pinta el aviso de la etapa con
+    # `_avisoDeLaEtapa`; sin ella, Node no encuentra la función.
     guion = (
         "var window = {USER_ROL: ''};"
         + _funcion("escHtml")
+        + _funcion("_avisoDeLaEtapa")
         + _funcion("pintarCabeceraResultado")
         + f"console.log(JSON.stringify(pintarCabeceraResultado({json.dumps(d)})));"
     )

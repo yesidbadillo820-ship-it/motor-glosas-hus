@@ -10,7 +10,8 @@ sesión, cambiar la clave o que administración la cambie sube la vuelta, y los 
 anteriores dejan de servir en cualquier equipo. No cambia:
 
 - la duración de la sesión (480 minutos), que decide Yesid (P-311, punto 3);
-- las llaves de integración de los programas, que se anulan desactivando la cuenta;
+- las llaves de integración de los programas: desde el 09-12-2026 ya no existen ni
+  entran (P-199, punto 4; `tests/test_api/test_auth_token_integracion.py`);
 - los tokens de antes de este cambio, que siguen sirviendo hasta vencer.
 
 Aquí se usan tokens de verdad: se entra por `/token`, sin reemplazar al usuario.
@@ -177,24 +178,6 @@ class TestCambiarLaClave:
 
 
 class TestLoQueNoSeToca:
-    def test_la_llave_de_integracion_no_se_anula_al_cerrar_sesion(self, client):
-        admin = _entrar(client, "admin@hus.gov.co", CLAVE_ADMIN)
-        r = client.post(
-            "/auth/token-integracion",
-            data={"email": "sincronizador@hus.gov.co", "dias": "30"},
-            headers={"Authorization": f"Bearer {admin}"},
-        )
-        assert r.status_code == 200, r.text
-        llave = r.json()["access_token"]
-        datos = _datos(llave)
-        assert datos.get("tipo") == "integracion" and "ses" not in datos
-        humano = _entrar(client, "sincronizador@hus.gov.co")
-        client.post("/auth/logout", headers={"Authorization": f"Bearer {humano}"})
-        assert _yo(client, humano).status_code == 401
-        assert _yo(client, llave).status_code == 200, (
-            "el programa que sincroniza los soportes no se cae porque alguien cerró sesión"
-        )
-
     def test_un_token_de_antes_sigue_sirviendo_hasta_vencer(self, client, db_session):
         viejo = create_access_token({"sub": "gestor@hus.gov.co"})  # sin «ses»
         db_session.query(UsuarioRecord).filter_by(id=1).update({"version_de_sesion": 3})

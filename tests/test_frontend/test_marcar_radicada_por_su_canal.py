@@ -10,7 +10,8 @@ La ventana de «Marcar radicada» de la Bandeja nueva ahora:
 - en las que se contestan por correo con las direcciones de la ficha de Cartera, cada
   dirección va con su casilla, y «Copiar» y el envío llevan solo las marcadas;
 - donde el motor todavía no envía solo, dice por dónde se radica y por qué
-  (`canal.texto`): un portal sin robot, GENESIS (PROTEGER), una persona, FTP.
+  (`canal.texto`): un portal sin robot, una persona, FTP;
+- en PROTEGER, desde el 09-12-2026 (P-263), trae el robot de GENESIS, como el de Horus.
 
 Se prueba en el código de la pantalla, la línea de cómo va con node, y la ventana en
 el navegador contra el motor de prueba (glosas inventadas, sin pacientes).
@@ -62,6 +63,20 @@ def test_las_dos_pantallas_mandan_solo_las_direcciones_marcadas():
         "para: losMarcados(div, cr), confirmo_direcciones: !prueba && cr.origen === 'FICHA'"
         in RADICACION
     )
+
+
+def test_con_las_direcciones_de_la_ficha_el_envio_real_esta_apagado():
+    """P-264 (G-73, 09-12-2026): «Cartera revisa las ocho direcciones antes del primer
+    envío real. No se manda nada "como está".» En las dos pantallas el botón de verdad sale
+    apagado con el motivo a la vista; la prueba al buzón queda prendida."""
+    for js in (BANDEJA, RADICACION):
+        assert "var sinRevisar = cr.origen === 'FICHA';" in js
+        assert "no se manda nada como está (P-264)" in js
+        assert "La prueba al buzón sí se puede." in js
+    assert "(noListo || borrador || sinRevisar ? ' disabled' : '')" in BANDEJA
+    assert "data-enviar=\"real\"' + (sinRevisar ? ' disabled' : apagado)" in RADICACION
+    # El aviso de la ventana de confirmación ya no ofrece mandarlas «revisadas».
+    assert "var deLaFicha" not in BANDEJA
 
 
 def _funcion(nombre: str) -> str:
@@ -273,12 +288,13 @@ let n = 0;
     await abrir(ids.seguros);
     salida.seguros = await leer();
 
-    // 3. PROTEGER: GENESIS.
+    // 3. PROTEGER: el robot de GENESIS (P-263).
     await abrir(ids.proteger);
     salida.proteger = await leer();
 
-    // 4. ASMET SALUD: el correo con las direcciones de la ficha, cada una con su casilla.
-    //    (Hasta el 30-11 era SANITAS, que ya tiene su plantilla: PN-92.)
+    // 4. CAPITAL SALUD: el correo con las direcciones de la ficha, cada una con su casilla.
+    //    (Hasta el 30-11 era SANITAS, y hasta el 09-12 ASMET: ya tienen su plantilla,
+    //    PN-92 y PN-98.)
     await abrir(ids.ficha);
     salida.ficha = await leer();
     await page.click('.v2-ventana [data-para]');
@@ -414,9 +430,13 @@ def test_un_portal_sin_robot_dice_por_donde_se_radica(salida):
     assert s["numero"] and s["botones"] == [] and s["casillas"] == 0
 
 
-def test_proteger_dice_genesis(salida):
-    c = salida["proteger"]["canal"] or ""
-    assert "GENESIS" in c and "genesis.protegereps.com" in c
+def test_proteger_trae_el_robot_de_genesis(salida):
+    """09-12-2026 (P-263, G-73): «Se construye, como el de Horus». Hasta ese día la
+    ventana decía que se contestaba en GENESIS y pedía el pantallazo; ahora trae el robot,
+    con su ensayo, y no el texto de «radíquela allí»."""
+    p = salida["proteger"]
+    assert p["botones"] == ["🧪 Ensayo sin guardar", "🤖 Radicar en GENESIS (PROTEGER)"]
+    assert not p["canal"]
 
 
 def test_la_respondida_no_dice_que_falte_nada(salida):
@@ -438,11 +458,14 @@ def test_en_borrador_dice_que_falta_y_se_marca_ahi_mismo(salida):
 
 def test_el_correo_de_la_ficha_trae_casillas_y_copia_solo_las_marcadas(salida):
     s = salida["ficha"]
-    assert s["casillas"] == 2
+    assert s["casillas"] == 3
     assert s["para"] == (
-        "notificacionglosasydevoluciones@asmetsalud.com; enfermero20@caresolutions.com.co"
+        "siscog@capitalsalud.gov.co; glosasyconciliaciones@capitalsalud.gov.co; "
+        "analistaconciliacion9@capitalsalud.gov.co"
     )
-    assert salida["ficha_una_menos"]["para"] == "enfermero20@caresolutions.com.co"
+    assert salida["ficha_una_menos"]["para"] == (
+        "glosasyconciliaciones@capitalsalud.gov.co; analistaconciliacion9@capitalsalud.gov.co"
+    )
 
 
 def test_sanitas_va_con_su_plantilla_y_su_excel(salida):

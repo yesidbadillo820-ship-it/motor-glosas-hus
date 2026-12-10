@@ -693,6 +693,26 @@ def _nota_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool = 
     return inicio + "no afirmes lo que dice.)"
 
 
+#: P-87 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»; lo propuesto: «La
+#: lectura de pago del servidor solo en el caso complejo (PN-44); en lo demás, lo
+#: subido y la lectura gratuita»). Lo que se le dice a la IA de un escaneado del
+#: servidor que no se mandó a leer (`_nota_de_lo_que_no_se_leyo`).
+_LECTURA_SOLO_EN_EL_CASO_DIFICIL = "se paga, y este análisis no es un caso difícil"
+
+
+def _aviso_de_lo_que_no_se_pago(nombres: list[str]) -> str:
+    """Para «Revisado»: los escaneados del servidor que no se mandaron a leer
+    porque la lectura se paga y el caso no es difícil (P-87)."""
+    lista = ", ".join(f"«{n}»" for n in nombres[:5]) + (" y otros" if len(nombres) > 5 else "")
+    cuantos = "un escaneado" if len(nombres) == 1 else f"{len(nombres)} escaneados"
+    return (
+        f"Del servidor de radicación no se leyó el texto de {cuantos} ({lista}): esa "
+        "lectura se paga, y la IA de pago es solo para el caso difícil (decisión del "
+        "09-12-2026, P-87). Si lo necesita, súbalo usted en «Analizar glosa», o pida a "
+        "administración el análisis con «IA de pago». El escrito no afirma lo que dice."
+    )
+
+
 def _aviso_de_lo_que_no_se_leyo(nombre: str, motivo: str, con_el_forense: bool = False) -> str:
     """Lo mismo, para «Revisado» (ver `_nota_de_lo_que_no_se_leyo`)."""
     inicio = (
@@ -817,9 +837,14 @@ async def _extraer_soportes_del_servidor(
     avisos: Optional[list[str]] = None,
     no_leidos: Optional[list[tuple[str, str]]] = None,
     huellas_de_lo_subido: Optional[dict[str, str]] = None,
+    con_lectura_de_pago: bool = False,
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
-    inyecta al contexto IA. Se SUMAN a lo que subió el gestor: Yesid, 19-10,
+    inyecta al contexto IA.
+
+    `con_lectura_de_pago` (P-87, 09-12-2026): el OCR de los escaneados se paga,
+    y solo se manda a leer en el caso difícil (PN-44). En lo demás se lee el
+    texto que ya traen, y lo que no se leyó se dice a la IA y en «Revisado». Se SUMAN a lo que subió el gestor: Yesid, 19-10,
     «P-75 - se suma» (MP-04). Antes, con más de 1.000 letras subidas, la IA
     dejaba de leer los del servidor.
 
@@ -897,6 +922,8 @@ async def _extraer_soportes_del_servidor(
     tipos_subidos = frozenset(t for n in subidos_con_texto if (t := _tipo_de_lo_subido(n)))
     tipos_leidos: set[str] = set(tipos_subidos)
     sin_leer: list[tuple[str, str]] = []
+    # Los escaneados que no se mandaron a leer porque se paga (P-87).
+    sin_pagar: list[str] = []
     # Lo que no se pudo abrir porque el motor no alcanza el servidor (nombre y
     # lo que contestó Windows). Se le dice al gestor en «Revisado» (18-11-2026).
     sin_servidor: list[tuple[str, str]] = []
@@ -1008,7 +1035,18 @@ async def _extraer_soportes_del_servidor(
             # le cierra el paso al XML de respaldo. Las marcas de página no son
             # texto; un escaneado de 20 páginas pasaba el umbral solo con ellas
             # (revisión del 28-09).
-            if s.get("se_le_paga_ocr") and tipo_ia not in tipos_subidos:
+            if s.get("se_le_paga_ocr") and tipo_ia not in tipos_subidos and not con_lectura_de_pago:
+                # P-87: en lo corriente, sin la lectura de pago. Lo que ya se leyó
+                # de este archivo en otro análisis sí sirve: no se vuelve a pagar.
+                texto, metodo = await pdf_svc.extraer_con_ocr(contenido_bytes, con_pago=False)
+                if metodo == "vacio":
+                    sin_pagar.append(nombre)
+                    logger.info(
+                        f"[{req_id}] Soporte auto sin leer (escaneado; la lectura se paga "
+                        f"y el caso no es difícil, P-87): {nombre}"
+                    )
+                    continue
+            elif s.get("se_le_paga_ocr") and tipo_ia not in tipos_subidos:
                 lectura = pdf_svc.extraer_con_ocr(
                     contenido_bytes,
                     anthropic_api_key=cfg.anthropic_api_key,
@@ -1094,6 +1132,11 @@ async def _extraer_soportes_del_servidor(
             avisos.append(_aviso_de_lo_que_no_se_leyo(nombre, motivo))
     if no_leidos is not None:
         no_leidos.extend(sin_leer)
+    if sin_pagar:
+        if avisos is not None:
+            avisos.append(_aviso_de_lo_que_no_se_pago(sin_pagar))
+        if no_leidos is not None:
+            no_leidos.extend((n, _LECTURA_SOLO_EN_EL_CASO_DIFICIL) for n in sin_pagar)
 
     if contexto:
         logger.info(
@@ -2034,8 +2077,13 @@ def _plata_del_escrito(
     # Si el motor leyó otra cifra, su plantilla de «Aceptar 100 %» la nombra, y
     # ese papel no se queda (abajo).
     _el_motor_leyo_otra = False
+    aviso_objetado = ""
     if objetado_guardado and float(objetado_guardado) > 0:
         _el_motor_leyo_otra = val_obj > 0 and abs(val_obj - float(objetado_guardado)) > 0.5
+        # P-89 (Yesid, 09-12-2026, G-73): manda lo guardado, y se avisa cuando el
+        # texto dice otra cifra. Lo guardado es lo que va al Excel del DGH.
+        if _el_motor_leyo_otra:
+            aviso_objetado = aviso_de_otra_cifra_en_el_texto(float(objetado_guardado), val_obj)
         val_obj = float(objetado_guardado)
         val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
     # Lo que no se adivina (MP-08), con la misma regla de re-analizar: acepta
@@ -2129,7 +2177,19 @@ def _plata_del_escrito(
         "desc_resp_acept": desc_resp_acept,
         "dictamen_final": dictamen_final,
         "tipo_final": tipo_final,
+        "aviso_objetado": aviso_objetado,
     }
+
+
+def aviso_de_otra_cifra_en_el_texto(guardado: float, del_texto: float) -> str:
+    """P-89: el aviso cuando lo objetado guardado y el del texto de la glosa no son
+    la misma cifra. Manda lo guardado; el gestor decide si lo corrige."""
+    return (
+        f"La glosa tiene guardados {_pesos_col(guardado)} objetados, y el texto dice "
+        f"{_pesos_col(del_texto)}. El escrito y la plata se hicieron con lo guardado, que "
+        "es lo que va al Excel del DGH: si la cifra guardada está mal, corríjala en la "
+        "ficha de la glosa y vuelva a analizar."
+    )
 
 
 def aviso_de_choque_de_radicacion(guardada, del_formulario) -> str:
@@ -2763,6 +2823,18 @@ def _fijar_preferencia_ia(
             "El motor no tiene configurada la IA de pago (falta la clave de Anthropic). "
             "El análisis no se lanzó: escoja «Automático» o configure la clave.",
         )
+    # 09-12-2026 (P-295, G-73): «tope de gasto de Anthropic en US$ 50 al mes». Con el tope
+    # alcanzado, Claude no contesta, y la IA de pago no se lanza callada con la gratis.
+    if pidio_pago and admin:
+        from app.services import gasto_de_claude
+
+        tope = gasto_de_claude.tope_alcanzado()
+        if tope:
+            raise HTTPException(
+                409,
+                f"{gasto_de_claude.mensaje_del_tope(tope)} El análisis con la IA de pago no se "
+                "lanzó y no se gastó nada. Con «Automático» sale como siempre, con la IA gratis.",
+            )
     # 18-11-2026 (PN-44, respuesta de Yesid a P-225): «solo se debe aplicar el
     # concepto de pago cuando sea un caso super complicado o dicifil de analizar
     # y se necesita que vea el soporte y saque un buen concepto». Si el motor no
@@ -3847,6 +3919,47 @@ def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
     }
 
 
+def _se_ve_dificil(tabla_excel: str, *, num_pdfs: int = 0, num_codigos: int = 0) -> bool:
+    """¿Es de los casos difíciles que van a Claude? Con el mismo detector del
+    reparto de modelos (`routing_complejidad.detectar_complejidad_critica`) y lo
+    que se sabe antes de leer los soportes: el valor y el texto de la glosa, sus
+    códigos y cuántos PDF subió el gestor.
+
+    Lo usan la captura de los PDF subidos para leerlos nativos (jul-2026; con
+    `num_codigos=0`, como siempre) y la lectura de pago de los escaneados del
+    servidor (P-87, 09-12-2026). Si no se puede evaluar, no es difícil: no se paga.
+    """
+    try:
+        from app.services.auto_pilot_decision import _parse_valor
+        from app.services.routing_complejidad import detectar_complejidad_critica
+
+        txt = tabla_excel or ""
+        crudos = re.findall(
+            r"\btotal\s+objetado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            txt,
+            flags=re.IGNORECASE,
+        ) + re.findall(
+            r"\bvalor\s+objetado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
+            txt,
+            flags=re.IGNORECASE,
+        )
+        if not crudos:
+            crudos = re.findall(r"\$\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)", txt)
+        valores = [_parse_valor(m) for m in crudos]
+        return bool(
+            detectar_complejidad_critica(
+                valor=int(max(valores)) if valores else 0,
+                num_pdfs=num_pdfs,
+                num_codigos=num_codigos,
+                texto_glosa=txt,
+                contexto_pdf="",
+            ).es_complejo
+        )
+    except Exception as e:  # noqa: BLE001 — si no se puede evaluar, no se paga
+        logger.warning(f"[COMPLEJIDAD] no se pudo evaluar si el caso es difícil: {e}")
+        return False
+
+
 async def _sumar_los_soportes_del_servidor(
     *,
     numero_factura: Optional[str],
@@ -3881,6 +3994,22 @@ async def _sumar_los_soportes_del_servidor(
     # avisos del auditor forense (segunda revisión en contra de MP-04).
     _avisos_de_los_soportes: list[str] = []
     _no_leidos_del_servidor: list[tuple[str, str]] = []
+    # P-87 (Yesid, 09-12-2026, G-73): la lectura de pago del servidor solo en el
+    # caso difícil (PN-44): lo que pide el administrador con «IA de pago», lo que
+    # sube con «Lectura PDF avanzada» (o el caso difícil con PDF subidos: los dos
+    # dejan `pdfs_raw`) y lo que el detector marca difícil (P-295). En lo demás,
+    # lo subido y la lectura que no se paga.
+    from app.services import preferencia_ia as _pref
+
+    _con_lectura_de_pago = (
+        _pref.ia_de_pago()
+        or bool(pdfs_raw)
+        or _se_ve_dificil(
+            tabla_excel,
+            num_pdfs=archivos_procesados,
+            num_codigos=len(causales_del_texto(tabla_excel)),
+        )
+    )
     contexto_soportes_auto = await _extraer_soportes_del_servidor(
         numero_factura=numero_factura,
         contexto_pdf_existente=contexto_pdf,
@@ -3891,6 +4020,7 @@ async def _sumar_los_soportes_del_servidor(
         avisos=_avisos_de_los_soportes,
         no_leidos=_no_leidos_del_servidor,
         huellas_de_lo_subido=_huellas_de_lo_subido,
+        con_lectura_de_pago=_con_lectura_de_pago,
     )
     if contexto_soportes_auto:
         contexto_pdf = (
@@ -3958,9 +4088,18 @@ async def _sumar_los_soportes_del_servidor(
             "Glosa de tarifas o de cobertura: no se leyeron los folios de los soportes, "
             "porque se defiende con el contrato, la tarifa y el plan."
         )
-    if _forense_on and not _pdfs_forense:
+    if _forense_on and not _pdfs_forense and _con_lectura_de_pago:
         _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
-    if _forense_on and _pdfs_forense:
+    # P-87: sin la lectura de pago, los PDF del servidor no se mandan a leer. El
+    # mapa de folios lo arma Groq con el texto que ya se leyó, que no se paga, y
+    # solo si del servidor se leyó algo: sin soportes no hay folios que mapear.
+    _forense_gratis = (
+        _forense_on
+        and not _pdfs_forense
+        and not _con_lectura_de_pago
+        and "═══ SOPORTE AUTO" in (contexto_soportes_auto or "")
+    )
+    if _forense_on and (_pdfs_forense or _forense_gratis):
         try:
             from app.services.auditor_forense import (
                 ENCABEZADO_MAPA_CON_TEXTO,
@@ -3977,6 +4116,7 @@ async def _sumar_los_soportes_del_servidor(
                 texto_glosa=tabla_excel or "",
                 pdfs_raw=_pdfs_forense,
                 contexto_pdf_texto=contexto_pdf or "",
+                solo_gratis=_forense_gratis,
             )
             if _ev.get("evidencia"):
                 # El mapa de Groq sale del mismo texto de los soportes: su
@@ -4009,7 +4149,14 @@ async def _sumar_los_soportes_del_servidor(
                     f"(cache_hit={_ev.get('cache_hit')}, {len(_ev['evidencia'])} chars, "
                     f"{_ev.get('modelo')})"
                 )
-                if _ev.get("respaldo_texto"):
+                if _ev.get("respaldo_texto") and _forense_gratis:
+                    _avisos_forense.append(
+                        "El mapa de folios lo armó Groq con el texto de los PDF: leer los "
+                        "PDF con la IA de pago es solo para el caso difícil (P-87). No "
+                        "incluye los documentos escaneados, y sus páginas son las del PDF, "
+                        "no folios: compruebe en los soportes las que cite antes de radicar."
+                    )
+                elif _ev.get("respaldo_texto"):
                     _avisos_forense.append(
                         "El mapa de folios lo armó Groq con el texto de los PDF, porque "
                         f"no respondieron los que leen el PDF ({motivo_legible(_ev.get('error') or '')}). "
@@ -4192,38 +4339,7 @@ async def _analizar_impl(
         )
         _capturar_raw = bool(usar_pdf_nativo_soportes)
         if not _capturar_raw and _mm_auto_env and archivos:
-            try:
-                from app.services.auto_pilot_decision import _parse_valor as _pv_mm
-                from app.services.routing_complejidad import (
-                    detectar_complejidad_critica as _det_mm,
-                )
-
-                _txt_mm = tabla_excel or ""
-                _crudos_mm = re.findall(
-                    r"\btotal\s+objetado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-                    _txt_mm,
-                    flags=re.IGNORECASE,
-                ) + re.findall(
-                    r"\bvalor\s+objetado[:\s]*\$?\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)",
-                    _txt_mm,
-                    flags=re.IGNORECASE,
-                )
-                if not _crudos_mm:
-                    _crudos_mm = re.findall(r"\$\s*([\d][\d\.,]{2,})(?![\d\.,]*\s*%)", _txt_mm)
-                _vals_mm = [_pv_mm(m) for m in _crudos_mm]
-                _valor_mm = int(max(_vals_mm)) if _vals_mm else 0
-                _capturar_raw = bool(
-                    _det_mm(
-                        valor=_valor_mm,
-                        num_pdfs=len(archivos),
-                        num_codigos=0,
-                        texto_glosa=tabla_excel or "",
-                        contexto_pdf="",
-                    ).es_complejo
-                )
-            except Exception as _e_mm:
-                logger.warning(f"[MULTIMODAL] captura predictiva no evaluada: {_e_mm}")
-                _capturar_raw = False
+            _capturar_raw = _se_ve_dificil(tabla_excel or "", num_pdfs=len(archivos))
         # La huella de los bytes de cada PDF subido: el mismo archivo en el
         # servidor no se vuelve a pagar por OCR (tercera revisión, MP-04).
         _huellas_de_lo_subido: dict[str, str] = {}
@@ -4628,7 +4744,10 @@ async def preview_glosa(
     # 28-10-2026 (prueba a mano de Yesid, caso 2): «$ 640.00» para una resonancia
     # se lee $ 640. La cifra no se cambia; si parece que le faltan los miles para
     # ese CUPS (o frente a lo facturado), la pantalla lo avisa. No va al papel.
-    from app.services.tarifas_oficiales import aviso_valor_objetado_bajo
+    from app.services.tarifas_oficiales import (
+        aviso_valor_objetado_bajo,
+        aviso_valor_objetado_negativo,
+    )
 
     # P-133 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor, 28-10-2026): en una glosa de tarifa (TA) lo objetado suele ser la
     # diferencia, y un valor bajo no es señal de que falten los miles: ahí no avisa.
@@ -4643,6 +4762,11 @@ async def preview_glosa(
         )
     except Exception:  # noqa: BLE001 — un aviso nunca tumba la vista previa
         aviso_valor = ""
+    # P-143 (G-73): lo objetado en negativo se avisa primero, como en la importación.
+    try:
+        aviso_valor = aviso_valor_objetado_negativo(texto) or aviso_valor
+    except Exception as _e_neg:  # noqa: BLE001 — un aviso nunca tumba la vista previa
+        logger.warning(f"[PREVIEW] no se pudo mirar si lo objetado es negativo: {_e_neg}")
 
     contrato_info = None
     eps_para_contrato = eps_form or eps_detectada

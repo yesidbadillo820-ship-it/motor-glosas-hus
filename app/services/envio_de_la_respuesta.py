@@ -264,6 +264,16 @@ def con_los_datos(plantilla: str, gi: str, facturas: str, glosado: Any, aceptado
     )
 
 
+def el_texto(cr: dict, cuantas: int) -> str:
+    """El texto de la plantilla. Con una sola factura, el que la nombra en singular, si
+    la plantilla lo trae (`texto_una_factura`): «de la factura HUS…» y no «de las
+    facturas HUS…». Lo pidió Yesid el 09-12-2026 (P-269, G-73). Es el mismo de
+    `V2.textoDelCorreo` (static/v2/v2-base.js): lo que ve el gestor es lo que sale."""
+    if cuantas == 1 and cr.get("texto_una_factura"):
+        return str(cr["texto_una_factura"])
+    return str(cr.get("texto", "") or "")
+
+
 def nombre_del_adjunto(glosa: Any, plantilla: str = "", gi: str = "") -> str:
     """El PDF va con el número de la factura por nombre (P-160), como en la ventana
     (`adjuntoDelCorreo`). Si la plantilla de la entidad dice otro nombre
@@ -350,6 +360,7 @@ def armar_el_correo(
         glosado=glosado,
         aceptado=aceptado,
         otros=otros,
+        cuantas=1,
     )
 
 
@@ -387,6 +398,7 @@ def armar_el_correo_del_paquete(
         ahora=ahora,
         glosado=glosado,
         aceptado=aceptado,
+        cuantas=len(cuantas),
     )
 
 
@@ -402,10 +414,11 @@ def _armar(
     glosado: Any,
     aceptado: Any,
     otros: Optional[list[tuple[str, bytes, str]]] = None,
+    cuantas: int = 0,
 ) -> Correo:
     otros = list(otros or [])
     asunto = con_los_datos(cr.get("asunto", ""), gi, facturas, glosado, aceptado)
-    texto = con_los_datos(cr.get("texto", ""), gi, facturas, glosado, aceptado)
+    texto = con_los_datos(el_texto(cr, cuantas), gi, facturas, glosado, aceptado)
     de_la_entidad = [p.strip() for p in (cr.get("para") or []) if p and str(p).strip()]
     if not de_la_entidad:
         raise NoSeEnvia(
@@ -931,7 +944,9 @@ def enviar_la_respuesta(
     la evidencia y, si es de verdad, la deja radicada con el GI y arma su carpeta.
 
     `para`: las direcciones que el gestor dejó marcadas (`a_quienes`); sin ellas, todas.
-    `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha.
+    `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha. Desde
+    el 09-12-2026 (P-264) ya no destraba el envío real: esas no salen hasta que Cartera
+    las confirme y pasen a la plantilla del correo.
     `excel`: el Excel que mandó la entidad, si su plantilla lo pide (SANITAS, PN-92):
     el motor lo llena con lo de la Bandeja y lo pega al correo.
 
@@ -1285,14 +1300,20 @@ def _enviar(
                 f"{'contesta' if len(de_otra) == 1 else 'contestan'} por correo. No salió nada.",
                 motivo="ENTIDADES",
             )
-    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas; y las de la ficha
-    # de Cartera, que ningún correo ha confirmado, solo si dijo que las revisó.
+    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas.
+    # 09-12-2026 (P-264, G-73). Yesid: «Cartera revisa las ocho direcciones antes del primer
+    # envío real. No se manda nada "como está".» Las de la ficha de Cartera, que ningún
+    # correo ha confirmado, ya no salen aunque el gestor diga que las revisó
+    # (`confirmo_direcciones` ya no destraba nada): primero Cartera las confirma y se pasan
+    # a la plantilla del correo (app/data/correo_de_respuesta_de_glosas.json), como las de
+    # FAMISANAR. La prueba al buzón sí se puede.
     cr = {**cr, "para": a_quienes(cr, para)}
-    if not prueba and cr.get("por_confirmar") and not confirmo_direcciones:
+    if not prueba and cr.get("por_confirmar"):
         raise NoSeEnvia(
-            f"Las direcciones de {entidad} salen de la ficha de Cartera, y ningún correo las "
-            "ha confirmado. Revíselas en la ventana (desmarque las que no sean de respuesta de "
-            "glosas) y confirme el envío. No salió nada. La prueba al buzón sí se puede.",
+            f"Las direcciones de {entidad} salen de la ficha de Cartera, y Cartera todavía no "
+            "las ha revisado. No se manda nada como está (P-264): cuando Cartera las confirme, "
+            "se pasan a la plantilla del correo y ahí sí sale. No salió nada. La prueba al "
+            "buzón sí se puede.",
             motivo="DIRECCIONES_POR_CONFIRMAR",
         )
     b = _el_buzon_listo(buzon, prueba)

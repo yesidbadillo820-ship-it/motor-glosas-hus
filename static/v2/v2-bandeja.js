@@ -1516,7 +1516,7 @@
   function liberarBorrador(cont, f) {
     formulario(
       'Liberar el borrador',
-      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Auditoría».</p>',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Registro de actividad».</p>',
       'Liberar',
       function () {
         return api('/autopilot/liberar/' + f.id, { method: 'POST' }).then(function () {
@@ -2097,7 +2097,8 @@
       if (l && l.estado === 'EN_PORTAL_SIN_CONFIRMAR') return '🤖 El robot ya oprimió guardar en el portal: esperando que confirme…';
       return '🤖 El robot está en el portal' + (c.progreso ? ': ' + c.progreso : '…');
     }
-    if (c.estado === 'ERROR') return '❌ El robot falló: ' + (c.error || 'sin detalle') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
+    // 09-12-2026: el motivo del robot ya trae su punto final; se quita para no dejar «..».
+    if (c.estado === 'ERROR') return '❌ El robot falló: ' + String(c.error || 'sin detalle').replace(/\.+\s*$/, '') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
     if (c.estado === 'CANCELADO') return 'La corrida se canceló.';
     if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
     if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';
@@ -2431,6 +2432,10 @@
     var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
     // El motor tampoco lo envía (P-258): la pantalla lo dice antes del clic.
     var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
+    // P-264 (G-73, 09-12-2026). Yesid: «Cartera revisa las ocho direcciones antes del primer
+    // envío real. No se manda nada "como está".» Las de la ficha de Cartera no salen de verdad
+    // hasta que Cartera las confirme y pasen a la plantilla del correo; el motor lo frena igual.
+    var sinRevisar = cr.origen === 'FICHA';
     return (
       '<div class="fx-envio-motor">' +
       '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF' +
@@ -2438,9 +2443,10 @@
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
       (real
-        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador || sinRevisar ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
         : '') +
       '</div>' +
+      (sinRevisar && real ? '<p class="fx-aviso-motivo">Las direcciones de ' + esc(cr.entidad) + ' salen de la ficha de Cartera, y Cartera todavía no las ha revisado: no se manda nada como está (P-264). La prueba al buzón sí se puede. Cuando Cartera las confirme, pasan a la plantilla del correo y ahí sí sale.</p>' : '') +
       (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
       (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
       (real
@@ -2476,14 +2482,12 @@
           err.classList.remove('oculto');
           return;
         }
-        var deLaFicha = cr.origen === 'FICHA'
-          ? '\n\nEsas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado. Si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.'
-          : '';
+        // Las de la ficha de Cartera no llegan aquí de verdad: su botón está apagado (P-264).
         if (
           !prueba &&
           !window.confirm(
             'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
-              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' + deLaFicha +
+              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' +
               '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
@@ -2560,7 +2564,7 @@
     var factura = f.caso.factura || '';
     return {
       asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.glosado, v.aceptado),
-      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.glosado, v.aceptado),
+      texto: V2.correoConLosDatos(V2.textoDelCorreo(cr, 1), gi, factura, v.glosado, v.aceptado),
     };
   }
 
@@ -2874,7 +2878,7 @@
           function (form) {
             var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
             if (motivo.length < minimo) {
-              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
+              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Registro de actividad».');
             }
             if (!esElMismoNumero(form.confirmar.value, numero)) {
               throw new Error('El número no coincide: para eliminar esta glosa escriba ' + numero + '. No se borró nada.');

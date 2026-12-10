@@ -1224,6 +1224,16 @@ def dictamen_pendiente(nota_observacion: str = "") -> str:
     )
 
 
+def _nota_del_tecnico(observacion_tecnico: str) -> str:
+    """La observación del técnico, en el aviso del escrito pendiente."""
+    if not observacion_tecnico:
+        return ""
+    return (
+        f'<div style="margin-top:10px;padding:10px;background:#fef3c7;border-left:3px solid #eab308;border-radius:6px;font-size:12px">'
+        f"<b>⚠ Observación técnico:</b> {observacion_tecnico}</div>"
+    )
+
+
 def _dictamen_ratificada(eps: str, factura: str, radicado_info: str) -> str:
     return f"""
     <div style="background:#ede9fe;border-left:4px solid #7c3aed;padding:20px;margin:15px 0;border-radius:8px;">
@@ -1308,7 +1318,9 @@ def glosa_ya_trabajada(glosa) -> bool:
     es uno de espera. No, si sigue tal como la dejó la importación: el letrero,
     o el texto fijo de la ratificada o la extemporánea que nadie ha tocado. Ese
     texto lo rehace la importación, como siempre (si la fecha corregida dice que
-    ya no es extemporánea, vuelve a quedar pendiente).
+    ya no es extemporánea, vuelve a quedar pendiente). Desde el 09-12-2026 (P-92)
+    eso vale también cuando lo único corregido es la FECHA RADICACION o la FECHA
+    DOCUMENTO DGH.
     """
     from app.services.auto_responder_service import (
         decision_ya_tomada,
@@ -1331,6 +1343,74 @@ def glosa_ya_trabajada(glosa) -> bool:
         )
         return not sin_tocar
     return True
+
+
+# ── P-92: las fechas nuevas que vuelven extemporánea una glosa contestada ────
+# Yesid, 09-12-2026 (G-73): «Manda el guardado y se muestra el cambio (hoy), y
+# que también se avise cuando unas fechas nuevas la vuelven extemporánea». El
+# plazo de la entidad para glosar va de la FECHA RADICACION a la FECHA
+# DOCUMENTO DGH. A una glosa ya contestada la importación solo le corrige esas
+# fechas, y su respuesta puede no alegar que la entidad glosó fuera de término.
+
+
+def _el_dia(valor) -> Optional[date]:
+    """La fecha sola, sin la hora: así se comparan la guardada y la del archivo."""
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    return None
+
+
+def _texto_del_dia(valor) -> str:
+    dia = _el_dia(valor)
+    return dia.strftime("%d/%m/%Y") if dia else ""
+
+
+def fechas_del_plazo_cambiaron(glosa, fecha_rad, fecha_dgh) -> bool:
+    """¿El archivo trae otra FECHA RADICACION u otra FECHA DOCUMENTO DGH?
+
+    Son las dos fechas que cuentan el plazo de la entidad para glosar. Una celda
+    vacía en el archivo no cuenta como cambio, porque no borra lo guardado."""
+    for guardada, nueva in (
+        (glosa.fecha_radicacion_factura, fecha_rad),
+        (glosa.fecha_documento_dgh, fecha_dgh),
+    ):
+        if _el_dia(nueva) is not None and _el_dia(guardada) != _el_dia(nueva):
+            return True
+    return False
+
+
+def extemporanea_por_las_fechas_nuevas(
+    glosa, fecha_rad, fecha_dgh, es_extemporanea: bool
+) -> Optional[dict]:
+    """P-92: ¿las fechas nuevas del archivo vuelven extemporánea esta glosa
+    ya contestada?
+
+    Avisa solo si se cumplen las cuatro cosas:
+    - con las fechas del archivo pasa de los 20 días hábiles. Lo dice
+      `es_extemporanea`, que ya excluye a las aseguradoras, a las ARL y la
+      marca del técnico;
+    - cambió alguna de las dos fechas del plazo;
+    - con las fechas guardadas no pasaba;
+    - la respuesta no lo alega ya: ni tiene el código RE9502 ni está en el
+      estado EXTEMPORANEA.
+
+    Si avisa, devuelve `{"dias_antes": n}`, los días que daban las fechas
+    guardadas (None si no las tenía). Si no, devuelve None."""
+    if not es_extemporanea or not fechas_del_plazo_cambiaron(glosa, fecha_rad, fecha_dgh):
+        return None
+    if (glosa.codigo_respuesta or "").strip().upper().startswith("RE9502"):
+        return None
+    if (glosa.estado or "").strip().upper() == "EXTEMPORANEA":
+        return None
+    rad = _el_dia(glosa.fecha_radicacion_factura)
+    dgh = _el_dia(glosa.fecha_documento_dgh)
+    dias_antes = _dias_habiles(rad, dgh) if rad and dgh else None
+    if dias_antes is not None and dias_antes > DIAS_HABILES_LIMITE_EXTEMPORANEA:
+        # Con las fechas guardadas ya pasaba: no son las nuevas las que la vuelven.
+        return None
+    return {"dias_antes": dias_antes}
 
 
 # ── Lo que la importación guarda en el historial de versiones ────────────────
@@ -1694,7 +1774,17 @@ class ResumenImportacion:
             + ("revísela antes de enviarla." if n == 1 else "revíselas antes de enviarlas.")
         )
 
-    def registrar_contestada_para_revisar(self, glosa, motivo: str, valor_del_archivo) -> None:
+    def registrar_contestada_para_revisar(
+        self,
+        glosa,
+        motivo: str,
+        valor_del_archivo,
+        *,
+        dias_antes: Optional[int] = None,
+        dias_ahora: Optional[int] = None,
+        fecha_radicacion=None,
+        fecha_documento_dgh=None,
+    ) -> None:
         """Anota una glosa ya trabajada que el gestor tiene que revisar.
 
         `motivo`:
@@ -1706,6 +1796,11 @@ class ResumenImportacion:
             glosa no tiene anotado por cuál hoja entró (se cargó antes del
             20-10-2026 o se hizo en /analizar). No se sabe si es la misma
             ratificación vuelta a subir: se dejó como estaba.
+          · «extemporanea» (P-92, Yesid, 09-12-2026): con las fechas nuevas del
+            archivo la glosa pasa de los 20 días hábiles, y su respuesta no lo
+            alega. Se corrigieron las fechas; la respuesta no se tocó. Lleva
+            los días con las fechas guardadas (`dias_antes`, None si no las
+            tenía), los de ahora y las dos fechas nuevas.
         """
         # Con los centavos: dos valores que difieren en centavos no pueden salir
         # escritos iguales en el aviso. La pantalla muestra estos mismos textos.
@@ -1720,24 +1815,49 @@ class ResumenImportacion:
         archivo = float(valor_del_archivo or 0)
         aceptado = float(glosa.valor_aceptado or 0)
         cambio_el_valor = abs(guardado - archivo) >= 0.01
-        self.contestadas_para_revisar.append(
-            {
-                "glosa_id": glosa.id,
-                "factura": factura,
-                "consecutivo_dgh": consecutivo,
-                "estado": glosa.estado or "",
-                "codigo_respuesta": glosa.codigo_respuesta or "",
-                "valor_aceptado": aceptado,
-                "motivo": motivo,
-                "valor_guardado": guardado,
-                "valor_del_archivo": archivo,
-                "valor_guardado_texto": pesos_del_texto(guardado),
-                "valor_del_archivo_texto": pesos_del_texto(archivo),
-                "valor_aceptado_texto": pesos_del_texto(aceptado),
-            }
-        )
+        entrada = {
+            "glosa_id": glosa.id,
+            "factura": factura,
+            "consecutivo_dgh": consecutivo,
+            "estado": glosa.estado or "",
+            "codigo_respuesta": glosa.codigo_respuesta or "",
+            "valor_aceptado": aceptado,
+            "motivo": motivo,
+            "valor_guardado": guardado,
+            "valor_del_archivo": archivo,
+            "valor_guardado_texto": pesos_del_texto(guardado),
+            "valor_del_archivo_texto": pesos_del_texto(archivo),
+            "valor_aceptado_texto": pesos_del_texto(aceptado),
+        }
+        if motivo == "extemporanea":
+            entrada.update(
+                {
+                    "dias_antes": dias_antes,
+                    "dias_ahora": dias_ahora,
+                    "fecha_radicacion_texto": _texto_del_dia(fecha_radicacion),
+                    "fecha_documento_dgh_texto": _texto_del_dia(fecha_documento_dgh),
+                }
+            )
+        self.contestadas_para_revisar.append(entrada)
         cual = f"Factura {factura}" + (f" (consecutivo {consecutivo})" if consecutivo else "")
-        if motivo == "valor":
+        if motivo == "extemporanea":
+            if dias_antes is None:
+                antes = "; antes no tenía esas dos fechas"
+            elif dias_antes == 1:
+                antes = "; con las fechas guardadas era 1"
+            else:
+                antes = f"; con las fechas guardadas eran {dias_antes}"
+            self.advertencias.append(
+                f"{cual}: con las fechas que trae ahora el archivo, una glosa ya "
+                f"contestada queda extemporánea: {dias_ahora} días hábiles entre la "
+                f"radicación de la factura ({_texto_del_dia(fecha_radicacion)}) y el "
+                f"documento del DGH ({_texto_del_dia(fecha_documento_dgh)}){antes}. "
+                f"Está {glosa.estado or 'sin estado'}"
+                + (f" con {glosa.codigo_respuesta}" if glosa.codigo_respuesta else "")
+                + ": revísela. Se corrigieron las fechas; la respuesta, lo aceptado y el "
+                "estado no se tocaron."
+            )
+        elif motivo == "valor":
             self.advertencias.append(
                 f"{cual}: la entidad cambió el valor de una glosa ya contestada: "
                 f"revísela. Se dejó el valor guardado, {pesos_del_texto(guardado)}; el "
@@ -2348,11 +2468,20 @@ class RecepcionService:
                 # quema tokens y tiempo (directiva Yesid 2026-05-19). Igual
                 # se incluyen en glosas_ids_todas para que salgan en el
                 # Excel-respuesta con su texto fijo.
-                if ratificada:
+                # P-275 (Yesid, 09-12-2026, G-73): la ratificada de una aseguradora o
+                # una ARL no lleva la plantilla: entra RATIFICADA y la contesta el
+                # motor, que analiza el motivo (DS-13), como la extemporánea (MG-30).
+                ratificada_al_motor = ratificada and es_aseguradora_o_arl(entidad, eps_canonica)
+                con_texto_fijo = (ratificada and not ratificada_al_motor) or es_extemporanea
+                if ratificada and not ratificada_al_motor:
                     estado = "RATIFICADA"
                     texto_ref = radicado_info or referencia
                     dictamen = _dictamen_ratificada(eps_canonica, factura, texto_ref)
                     requiere_ia = False
+                elif ratificada_al_motor:
+                    estado = "RATIFICADA"
+                    requiere_ia = True
+                    dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
                 elif es_extemporanea:
                     estado = "EXTEMPORANEA"
                     dictamen = _dictamen_extemporanea(eps_canonica, factura, dias_transcurridos)
@@ -2360,16 +2489,7 @@ class RecepcionService:
                 else:
                     estado = "RADICADA"
                     requiere_ia = True
-                    nota_obs = (
-                        (
-                            f'<div style="margin-top:10px;padding:10px;background:#fef3c7;border-left:3px solid #eab308;border-radius:6px;font-size:12px">'
-                            f"<b>⚠ Observación técnico:</b> {observacion_tecnico}</div>"
-                        )
-                        if observacion_tecnico
-                        else ""
-                    )
-
-                    dictamen = dictamen_pendiente(nota_obs)
+                    dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
 
                 # 24-10-2026: sin la columna del valor la IA respondería una glosa
                 # de $0 que no es de $0. No se manda; entra igual, con su letrero.
@@ -2431,10 +2551,15 @@ class RecepcionService:
                 correo_antes = (getattr(existente, "auditor_email", "") or "") if existente else ""
                 if existente:
                     # Detectar duplicado exacto (misma factura+consecutivo+valor+fecha)
+                    # P-92 (09-12-2026): tampoco es duplicado si cambió la FECHA
+                    # RADICACION o la FECHA DOCUMENTO DGH, las dos que cuentan el
+                    # plazo para glosar. Antes la fila con solo esas fechas
+                    # corregidas se saltaba como repetida y la corrección no entraba.
                     es_duplicado_exacto = (
                         abs(float(existente.valor_objetado or 0) - float(valor)) < 0.01
                         and (existente.fecha_recepcion == fecha_rec)
                         and ((existente.consecutivo_dgh or "") == (consecutivo or ""))
+                        and not fechas_del_plazo_cambiaron(existente, fecha_rad, fecha_dgh)
                     )
                     if es_duplicado_exacto:
                         # PN-65: el renglón idéntico que trae otro gestor sí cambia
@@ -2455,7 +2580,10 @@ class RecepcionService:
                                 "consecutivo_dgh": consecutivo,
                                 "valor": valor,
                                 "glosa_existente_id": existente.id,
-                                "motivo": "Misma factura + consecutivo + valor + fecha recepción",
+                                "motivo": (
+                                    "Misma factura + consecutivo + valor + fecha recepción"
+                                    " (y las mismas fechas de radicación y del DGH)"
+                                ),
                             }
                         )
                         if existente.id is not None:
@@ -2509,6 +2637,24 @@ class RecepcionService:
                             # no es que la entidad lo haya cambiado a $0
                             # (24-10-2026).
                             resumen.registrar_contestada_para_revisar(existente, "valor", valor)
+                        # P-92 (Yesid, 09-12-2026, G-73): si las fechas nuevas la
+                        # vuelven extemporánea, se avisa. Se mira con las fechas
+                        # guardadas, antes de copiar las nuevas. A la ratificada
+                        # no: su plazo no se cuenta con estas fechas.
+                        if not ratificada:
+                            aviso_plazo = extemporanea_por_las_fechas_nuevas(
+                                existente, fecha_rad, fecha_dgh, es_extemporanea
+                            )
+                            if aviso_plazo:
+                                resumen.registrar_contestada_para_revisar(
+                                    existente,
+                                    "extemporanea",
+                                    valor,
+                                    dias_antes=aviso_plazo["dias_antes"],
+                                    dias_ahora=dias_transcurridos,
+                                    fecha_radicacion=fecha_rad,
+                                    fecha_documento_dgh=fecha_dgh,
+                                )
                         for k in DATOS_DE_LA_RECEPCION:
                             if k in campos and campos[k] is not None:
                                 setattr(existente, k, campos[k])
@@ -2544,9 +2690,9 @@ class RecepcionService:
                             setattr(existente, k, v)
                         if sin_valor:
                             valor = float(existente.valor_objetado or 0)
-                        if respuesta_guardada:
+                        if respuesta_guardada and not ratificada_al_motor:
                             _guardar_el_texto_de_ratificada(self.db, existente)
-                        if ratificada or es_extemporanea:
+                        if con_texto_fijo:
                             _calificar_el_texto_fijo(existente)
                     resumen.actualizadas += 1
                     self._anotar_asignacion(
@@ -2558,7 +2704,7 @@ class RecepcionService:
                         resumen.glosas_ids_todas.append(existente.id)
                 else:
                     nueva = GlosaRecord(**campos)
-                    if ratificada or es_extemporanea:
+                    if con_texto_fijo:
                         _calificar_el_texto_fijo(nueva)
                     self.db.add(nueva)
                     self.db.flush()  # asignar nueva.id antes del commit final

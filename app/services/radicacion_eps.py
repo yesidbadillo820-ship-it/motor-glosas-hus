@@ -196,7 +196,10 @@ MAX_INTENTOS_RESCATE = 3
 # sesión guardada en su perfil y, si Horus pide el «No soy un robot», abre la
 # ventana con el usuario y la clave puestos y espera a que una persona lo marque.
 # Si nadie lo marca, la fila pasa a HUMANO_REQUERIDO con el motivo.
-PORTALES_AUTOMATIZABLES = {"COOSALUD", "SIMED", "MUTUAL_SER", "FOMAG"}
+# 09-12-2026 (P-263, G-73): GENESIS (PROTEGER). Yesid: «Se construye, como el de Horus».
+# La persona abre el Chrome de GENESIS en el PC y entra con su usuario; el robot usa esa
+# sesión. Si ese Chrome no está abierto, la fila pasa a HUMANO_REQUERIDO con el porqué.
+PORTALES_AUTOMATIZABLES = {"COOSALUD", "SIMED", "MUTUAL_SER", "FOMAG", "DUSAKAWI", "GENESIS"}
 # Captcha o token dinámico: NO son automatizables. Sus filas nacen en
 # HUMANO_REQUERIDO — no se promete autonomía donde técnicamente no la hay.
 PORTALES_HUMANO_REQUERIDO = {"DGH", "NUEVA_EPS"}
@@ -207,7 +210,16 @@ PORTALES_HUMANO_REQUERIDO = {"DGH", "NUEVA_EPS"}
 # «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
 # motor». En el SIMED el robot escribe cada objeción (el escrito, aceptado 0 y el PDF)
 # y oprime el botón verde (`tools/radicar_glosas_simed.py`).
-PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG", "SIMED"}
+# 09-12-2026 (G-63, DUSAKAWI): Yesid, con la HUS0000566059: «no, la idea es que se radique
+# todo desde el motor como ya se habia quedado claro en la bitacora». En SIE el robot pone
+# en cada renglón la respuesta y la observación, sube el PDF y oprime «Enviar»
+# (`tools/radicar_glosas_dusakawi.py`).
+# 09-12-2026 (P-263, G-73, GENESIS): en «Gestionar Glosa» el robot pone lo aceptado, el
+# escrito, el CUV, el .zip con el PDF y el .json del RIPS, y guarda
+# (`tools/radicar_glosas_genesis.py`).
+PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG", "SIMED", "DUSAKAWI", "GENESIS"}
+#: Los que además piden el CUV y el .json del RIPS de la factura (`cuv_y_rips`).
+PORTALES_QUE_PIDEN_CUV_Y_RIPS = {"GENESIS"}
 
 # Cómo se reconoce el portal en el nombre que trae la glosa.
 _PISTAS_PORTAL = (
@@ -225,6 +237,13 @@ _PISTAS_PORTAL = (
     # radica una persona, como antes. Lo que cambia es que el motor la nombra:
     # antes caía en «DESCONOCIDO», como si no la conociera.
     ("SALUD TOTAL", "SALUD_TOTAL"),
+    # 09-12-2026 (G-63): la Asociación de Cabildos Indígenas del Cesar y Guajira, que DGH
+    # trae como «… DUSAKAWI EPS-I». Su plataforma es SIE.
+    ("DUSAKAWI", "DUSAKAWI"),
+    # 09-12-2026 (P-263): PROTEGER EPS (antes CAJACOPI, NIT 901543211) se contesta en
+    # GENESIS (P-252). En el motor se llama «PROTEGER EPS S.A.S.», «… SUBSIDIADO»,
+    # «PROTEGER - CAJACOPI»… «CAJACOPI» solo no se toma: no se sabe si es la misma.
+    ("PROTEGER", "GENESIS"),
 )
 
 
@@ -531,6 +550,8 @@ BOT_DEL_PORTAL = {
     "SIMED": "simed-radicar",
     "MUTUAL_SER": "mutualser-radicar",
     "FOMAG": "fomag-radicar",
+    "DUSAKAWI": "dusakawi-radicar",
+    "GENESIS": "genesis-radicar",
 }
 
 
@@ -786,6 +807,11 @@ def lo_que_lleva_el_robot(db: Any, glosa: Any, portal: str) -> dict:
         from app.services.respuesta_del_concepto import renglones_para_el_portal
 
         datos["renglones"] = renglones_para_el_portal(db, glosa)
+    if portal in PORTALES_QUE_PIDEN_CUV_Y_RIPS:
+        # P-263: el 25-11 se le daban a mano, con su ruta de Z:. El motor los busca.
+        from app.services.cuv_y_rips import de_la_glosa
+
+        datos["archivos"] = de_la_glosa(glosa)
     return datos
 
 
@@ -988,7 +1014,7 @@ def marcar_humano_requerido(db: Any, radicacion_id: int, motivo: str) -> dict:
     return {"estado": fila.estado}
 
 
-def volver_a_mandar_al_robot(db: Any, fila: Any, quien: str) -> bool:
+def volver_a_mandar_al_robot(db: Any, fila: Any, quien: str, glosa: Any = None) -> bool:
     """La que quedó para una persona vuelve a la cola del robot, cuando una persona lo
     pide desde la ventana de «Marcar radicada» (27-11-2026, auditoría del día).
 
@@ -1003,6 +1029,12 @@ def volver_a_mandar_al_robot(db: Any, fila: Any, quien: str) -> bool:
     PENDIENTES y sin contestar. Solo en un portal con robot. Devuelve si la devolvió."""
     if fila is None or fila.estado != RAD_HUMANO_REQUERIDO:
         return False
+    if (fila.portal or "") not in PORTALES_AUTOMATIZABLES and glosa is not None:
+        # 09-12-2026 (P-263): la de PROTEGER que entró al libro antes de que el motor
+        # supiera que su portal es GENESIS quedó sin portal. Se le pone el de hoy.
+        hoy = portal_de(getattr(glosa, "eps", "") or "")
+        if hoy in PORTALES_AUTOMATIZABLES:
+            fila.portal = hoy
     if (fila.portal or "") not in PORTALES_AUTOMATIZABLES:
         return False
     antes = (fila.ultimo_error or "").strip() or "la radicaba una persona"

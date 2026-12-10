@@ -269,7 +269,8 @@ if os.environ.get("BANDEJA_PAQUETE_FAMISANAR") == "1":
 if os.environ.get("BANDEJA_CON_CANALES") == "1":
     # 27-11-2026 («no solo fomag quiere que todas las entidades quden como proteger»):
     # una de FOMAG con su concepto contestado, lista para el robot de Horus desde la
-    # ventana; una de SEGUROS DEL ESTADO (portal sin robot) y una de PROTEGER (GENESIS).
+    # ventana; una de SEGUROS DEL ESTADO (portal sin robot) y una de PROTEGER (GENESIS,
+    # con su robot desde el 09-12-2026, P-263).
     # Los números quedan en canales.json (`test_marcar_radicada_por_su_canal.py`).
     import json
 
@@ -286,8 +287,9 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
     _glosa("HUS0000970002", "SEGUROS DEL ESTADO S.A.", "CO4601", hoy)
     _glosa("HUS0000970003", "PROTEGER EPS", "TA0101", hoy, tercero_nit="901543211")
     # 30-11-2026 (PN-92): SANITAS ya tiene su plantilla, confirmada con el correo del
-    # 03-11. El correo con las direcciones de la ficha se prueba con ASMET SALUD.
-    _glosa("HUS0000970007", "ASMET SALUD EPS S.A.S", "TA0201", hoy, tercero_nit="900935126")
+    # 03-11, y ASMET SALUD desde el 09-12 (PN-98, el correo del 05-10). El correo con las
+    # direcciones de la ficha se prueba con CAPITAL SALUD.
+    _glosa("HUS0000970007", "CAPITAL SALUD EPS-S", "TA0201", hoy, tercero_nit="900298372")
     # La del ensayo del 27-11 (HUS0000580849): en BORRADOR, con su escrito. La ventana
     # tiene que decir que falta marcarla respondida, y dejar hacerlo ahí mismo.
     _glosa(

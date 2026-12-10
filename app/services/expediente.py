@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.models.db import ROL_COORDINADOR, ROL_SUPER_ADMIN, GlosaRecord, UsuarioRecord
 from app.services import papelera, registro_actividad
+from app.services.estado_ia_modelos import es_admin
 
 #: Cuántas facturas muestra la búsqueda. Si hay más, lo dice.
 TOPE_DE_FACTURAS = 20
@@ -65,6 +66,10 @@ def ve_todo(usuario: Optional[UsuarioRecord]) -> bool:
 
 #: Lo que solo ve quien ve «Auditoría»: el equipo y lo que costó la IA.
 _SOLO_COORDINACION = ("ip", "tokens_in", "tokens_out", "cost_usd")
+
+#: Lo que solo ve administración: con qué proveedor y qué modelo escribió la IA
+#: (regla del 06-10; P-208 la llevó a la línea de tiempo el 09-12-2026, G-73).
+_SOLO_ADMINISTRACION = ("proveedor", "modelo")
 
 # ─── En claro ──────────────────────────────────────────────────────────────
 
@@ -244,9 +249,11 @@ def eventos_para(
 
     A todos: qué pasó en palabras, quién por su nombre y los datos en renglones.
     Al gestor y al de consulta, además, sin el equipo, sin el costo de la IA y
-    sin los renglones de quién miró documentos.
+    sin los renglones de quién miró documentos. El proveedor y el modelo de la
+    IA solo le llegan a administración (P-208).
     """
     completo = ve_todo(usuario)
+    con_modelos = es_admin(getattr(usuario, "rol", None))
     eventos = [dict(e) for e in eventos]
     nombres = _nombres(db, (e.get("actor") for e in eventos))
     salida: list[dict[str, Any]] = []
@@ -261,8 +268,17 @@ def eventos_para(
         if e.get("tipo") == "AI_CALL":
             # «proveedor/modelo · 2500ms · $0.04500» → en claro, y sin lo que
             # costó: eso va en los datos, y solo para quien lo puede ver.
-            en_claro = _llamada_a_la_ia(e.get("metadata") or {})
-            e["detalle"] = en_claro or str(e.get("detalle") or "").rsplit(" · $", 1)[0]
+            # P-208 (G-73): el proveedor y el modelo, solo para administración
+            # (regla del 06-10); los demás leen cuánto tardó.
+            meta = dict(e.get("metadata") or {})
+            if not con_modelos:
+                meta = {k: v for k, v in meta.items() if k not in _SOLO_ADMINISTRACION}
+                e["metadata"] = meta
+            en_claro = _llamada_a_la_ia(meta)
+            if con_modelos:
+                e["detalle"] = en_claro or str(e.get("detalle") or "").rsplit(" · $", 1)[0]
+            else:
+                e["detalle"] = en_claro
         if not completo:
             e["metadata"] = {
                 k: v for k, v in (e.get("metadata") or {}).items() if k not in _SOLO_COORDINACION

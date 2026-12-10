@@ -1225,7 +1225,9 @@ class TestLaSugerenciaDelMotor:
         self._glosa_del_motor(db, codigo_respuesta="RE9702", estado="ACEPTADA", valor_aceptado=100)
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
         d = cliente.get(f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}").json()
-        assert d["sugerencia"]["accion"] == "ACEPTAR"
+        # P-260 (09-12-2026): la glosa ya aceptada en el trámite se «revisa».
+        assert d["sugerencia"]["accion"] == "REVISAR"
+        assert d["sugerencia"]["aceptado_en_el_tramite"] > 0
 
     def test_la_factura_vecina_no_se_enlaza(self, cliente, db):
         """El enlace buscaba «por parecido»: `%51588%` también trae la

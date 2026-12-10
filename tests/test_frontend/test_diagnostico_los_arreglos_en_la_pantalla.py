@@ -474,6 +474,7 @@ def _gasto(datos: dict) -> str:
     return (
         _COMUN
         + _funcion("_usd")
+        + _funcion("topeDelMesHtml")
         + _funcion("gastoDeIaHtml")
         + f"console.log(JSON.stringify({{ html: gastoDeIaHtml({json.dumps(datos)}) }}));\n"
     )
@@ -516,6 +517,19 @@ def test_el_gasto_sin_ninguna_llamada(tmp_path):
     assert _sin_etiquetas(d["html"]) == (
         "Gasto de la IA · últimos 30 días En estos días el motor no anotó ninguna llamada a la IA."
     )
+
+
+@con_node
+def test_el_gasto_dice_cuanto_va_del_tope_de_claude(tmp_path):
+    """P-295 (Yesid, 09-12-2026, G-73): tope de gasto de Anthropic en US$ 50 al mes."""
+    tope = {"gastado_usd": 12.5, "tope_usd": 50, "alcanzado": False, "desde": "2026-12-01"}
+    d = _correr(_gasto(dict(_GASTO, tope_del_mes=tope)), tmp_path)
+    texto = _sin_etiquetas(d["html"])
+    assert "Claude este mes" in texto and "US$ 12,50 de US$ 50,00" in texto
+    assert "Se llegó al tope" not in texto
+    lleno = dict(tope, gastado_usd=50.2, alcanzado=True)
+    d = _correr(_gasto(dict(_GASTO, tope_del_mes=lleno)), tmp_path)
+    assert "Se llegó al tope" in _sin_etiquetas(d["html"])
 
 
 @con_node

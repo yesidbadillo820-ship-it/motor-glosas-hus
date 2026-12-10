@@ -21,10 +21,16 @@ solo agregan razones:
    escrito ante la EPS:
      - RE9502 o estado EXTEMPORANEA → no aceptar: la glosa fue extemporánea
        (art. 57 de la Ley 1438 de 2011, aceptación tácita de la factura);
-     - RE9702 / RE9701, estado ACEPTADA o nota crédito → aceptar: ya se
-       aceptó;
+     - RE9702 / RE9701, estado ACEPTADA o nota crédito → revisar: en el
+       trámite ya se aceptó;
      - RE9801, estado PARCIALMENTE_ACEPTADA o un valor aceptado menor que
-       lo objetado → aceptar en parte, por lo que ya se aceptó;
+       lo objetado → revisar: en el trámite se aceptó una parte.
+     Hasta el 09-12-2026 esas dos decían «Aceptar» y «Aceptar solo $X». P-260
+     (Yesid, G-73: «E: de acuerdo con la propuesta de cada una»; lo propuesto:
+     «la sugerencia dice REVISAR en vez de aceptar. Para que el motor diga lo
+     mismo en todas partes; la cifra la pone el gestor»), como MG-25 en la
+     respuesta a la glosa. Lo que se aceptó en el trámite va en las razones y
+     en `aceptado_en_el_tramite`, que no es una cifra sugerida;
      - RE9901 / RE9602 / RE9501 / RE9601 → no aceptar: el hospital ya la
        defendió;
      - sin código de respuesta, pero con su escrito, sin nada aceptado y
@@ -67,6 +73,11 @@ TITULOS = {
     REVISAR: "Revisar antes de decidir",
 }
 
+#: P-260: lo que dice la mesa cuando en el trámite ya se aceptó la glosa, o una
+#: parte. Sigue siendo REVISAR: lo que se acepte en la mesa lo escribe el gestor.
+TITULO_YA_ACEPTADA = "Revisar: en el trámite ya se aceptó"
+TITULO_ACEPTADA_EN_PARTE = "Revisar: en el trámite se aceptó una parte"
+
 # Los códigos de respuesta, del catálogo oficial (catalogo_glosas.py y
 # salud_total_service.py).
 _RE_EXTEMPORANEA = {"RE9502", "RE9501"}
@@ -85,8 +96,12 @@ class Sugerencia:
     accion: str
     titulo: str
     razones: list[str] = field(default_factory=list)
-    # Cuánto aceptar, cuando la sugerencia sale del trámite (aceptó $X).
+    # Cuánto aceptar. Desde P-260 (09-12-2026) la mesa no sugiere cifras: queda en
+    # 0, y el campo se conserva para quien lo lea.
     valor_aceptado: float = 0.0
+    # Lo que el hospital ya aceptó en el trámite de la glosa: un dato, no una
+    # sugerencia. Lo usa la radiografía de cartera para contar lo ya aceptado.
+    aceptado_en_el_tramite: float = 0.0
 
     def a_dict(self) -> dict:
         return asdict(self)
@@ -123,20 +138,24 @@ def _desde_el_tramite(glosa: dict, objetado: float) -> Optional[Sugerencia]:
     ):
         detalle = f", con la nota crédito {nota}" if nota else ""
         return Sugerencia(
-            ACEPTAR,
-            TITULOS[ACEPTAR],
-            [f"En el trámite, el hospital YA ACEPTÓ esta glosa{con_codigo}{detalle}, {gl}."],
-            valor_aceptado=aceptado or objetado,
+            REVISAR,
+            TITULO_YA_ACEPTADA,
+            [
+                f"En el trámite, el hospital YA ACEPTÓ esta glosa{con_codigo}{detalle}, {gl}. "
+                "Lo que se acepte en la mesa lo escribe usted."
+            ],
+            aceptado_en_el_tramite=aceptado or objetado,
         )
     if codigo in _RE_PARCIAL or estado == "PARCIALMENTE_ACEPTADA" or 0 < aceptado < objetado:
         return Sugerencia(
-            ACEPTAR_PARCIAL,
-            f"Aceptar solo {_cop(aceptado)}" if aceptado else TITULOS[ACEPTAR_PARCIAL],
+            REVISAR,
+            TITULO_ACEPTADA_EN_PARTE,
             [
                 f"En el trámite, el hospital aceptó una parte{con_codigo}: {_cop(aceptado)} de "
-                f"{_cop(objetado)}, {gl}. El resto lo defendió."
+                f"{_cop(objetado)}, {gl}. El resto lo defendió. Lo que se acepte en la mesa "
+                "lo escribe usted."
             ],
-            valor_aceptado=aceptado,
+            aceptado_en_el_tramite=aceptado,
         )
     if codigo in _RE_NO_ACEPTADA:
         return Sugerencia(
@@ -239,7 +258,7 @@ def _desde_el_tipo_de_glosa(cod: str, soportes: dict) -> Sugerencia:
             [
                 "Glosa de tarifa: compare el valor facturado con la tarifa pactada en el "
                 "contrato (pantalla «Contratos»). Si se facturó por encima de lo pactado, "
-                "se acepta la diferencia; si no, se defiende."
+                "lo que se acepte lo decide usted; si no, se defiende."
             ],
         )
     return Sugerencia(

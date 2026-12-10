@@ -42,13 +42,39 @@ def usuario_coord():
 
 
 @pytest.fixture
-def client(db_session, usuario_coord):
+def usuario_admin():
+    # P-208: el desglose por modelo lo ve administración (regla del 06-10).
+    return UsuarioRecord(
+        id=2,
+        email="admin@hus.gov.co",
+        rol="SUPER_ADMIN",
+        activo=1,
+    )
+
+
+def _cliente(db_session, usuario):
     from app.api.deps import get_coordinador_o_admin
     from app.main import app
 
     app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
-    app.dependency_overrides[get_coordinador_o_admin] = lambda: usuario_coord
-    with TestClient(app) as c:
+    app.dependency_overrides[get_coordinador_o_admin] = lambda: usuario
+    return TestClient(app)
+
+
+@pytest.fixture
+def client(db_session, usuario_admin):
+    from app.main import app
+
+    with _cliente(db_session, usuario_admin) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client_coord(db_session, usuario_coord):
+    from app.main import app
+
+    with _cliente(db_session, usuario_coord) as c:
         yield c
     app.dependency_overrides.clear()
 
@@ -137,3 +163,25 @@ class TestMetricasIaPorModelo:
         r = client.get("/sistema/metricas-ia/por-modelo")
         d = r.json()
         assert d["calls_totales"] == 1
+
+
+class TestCoordinacionSinLosModelos:
+    """P-208 (G-73): coordinación ve cuántas veces y cuánto costó, no con qué modelo."""
+
+    def test_coordinacion_ve_los_totales_sin_el_desglose(self, client_coord, db_session):
+        _seed(db_session, "anthropic", "claude-sonnet-4-6", cost=0.02)
+        _seed(db_session, "groq", "llama-3.3-70b", cost=0.001)
+        r = client_coord.get("/sistema/metricas-ia/por-modelo")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["calls_totales"] == 2
+        assert d["cost_usd_total"] == 0.021
+        assert d["items"] == []
+        assert d["ve_los_modelos"] is False
+        assert "claude" not in r.text and "llama" not in r.text and "groq" not in r.text
+
+    def test_administracion_ve_el_desglose(self, client, db_session):
+        _seed(db_session, "anthropic", "claude-sonnet-4-6")
+        d = client.get("/sistema/metricas-ia/por-modelo").json()
+        assert d["items"][0]["modelo"] == "claude-sonnet-4-6"
+        assert d["ve_los_modelos"] is True

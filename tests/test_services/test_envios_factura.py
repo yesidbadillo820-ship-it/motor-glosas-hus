@@ -514,3 +514,116 @@ def test_la_evidencia_se_guarda_en_el_motor(db, tmp_path, monkeypatch):
         envios_factura.guardar_evidencia(db, factura=F1, nombre="x.png", contenido=b"\x89PNG")
     with pytest.raises(envios_factura.ResultadoInvalido, match="factura"):
         envios_factura.guardar_evidencia(db, factura="../../x", nombre="x.pdf", contenido=b"%PDF-")
+
+
+# ── P-192: la factura enviada completa deja radicadas sus glosas ─────────────
+
+
+def _glosa(db, factura, **extra):
+    from app.models.db import GlosaRecord
+
+    datos = dict(
+        eps="MUTUAL SER EPS",
+        paciente="N/A",
+        factura=factura,
+        valor_objetado=100000,
+        estado="RESPONDIDA",
+        workflow_state="RESPONDIDA",
+    )
+    datos.update(extra)
+    g = GlosaRecord(**datos)
+    db.add(g)
+    db.commit()
+    return g
+
+
+class TestEnviadaCompletaDejaRadicadasSusGlosas:
+    """P-192 (Yesid, 09-12-2026, G-73): «Sí, cuando quedó enviada completa»."""
+
+    FOTO = ["C:\\\\motor\\\\evidencia\\\\HUS0000572027_aviso.pdf"]
+
+    def test_las_glosas_de_la_factura_quedan_radicadas_con_la_fecha(self, db):
+        a, b = _glosa(db, F1), _glosa(db, "HUS572027")  # la misma factura, escrita corta
+        otra = _glosa(db, F2)
+        hecho = envios_factura.aplicar_resultado(
+            db, _resultado([_factura(F1, "ENVIADA", evidencia=self.FOTO)], modo="enviar")
+        )
+        db.commit()
+        assert hecho["glosas_radicadas"] == 2
+        for g in (a, b):
+            db.refresh(g)
+            assert g.workflow_state == "RADICADA_EN_EPS"
+            assert g.radicado_en is not None
+            assert "enviada completa" in g.nota_workflow
+        db.refresh(otra)
+        assert otra.workflow_state == "RESPONDIDA" and otra.radicado_en is None
+        rastro = db.query(AuditLogRecord).filter_by(accion="MARCAR_RADICADA").all()
+        assert {r.registro_id for r in rastro} == {a.id, b.id}
+        assert all("HUS0000572027_aviso.pdf" in r.detalle for r in rastro)
+
+    def test_enviada_parcialmente_no_las_toca(self, db):
+        g = _glosa(db, F1)
+        envios_factura.aplicar_resultado(
+            db,
+            _resultado([_factura(F1, "ENVIADA_PARCIALMENTE", evidencia=self.FOTO)], modo="enviar"),
+        )
+        db.commit()
+        db.refresh(g)
+        assert g.workflow_state == "RESPONDIDA" and g.radicado_en is None
+
+    def test_sin_la_foto_no_las_toca(self, db):
+        g = _glosa(db, F1)
+        envios_factura.aplicar_resultado(db, _resultado([_factura(F1, "ENVIADA")], modo="enviar"))
+        db.commit()
+        db.refresh(g)
+        assert g.workflow_state == "RESPONDIDA" and g.radicado_en is None
+
+    def test_la_ya_radicada_conserva_su_fecha_y_la_cerrada_no_se_toca(self, db):
+        from datetime import datetime, timezone
+
+        antes = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)
+        ya = _glosa(db, F1, workflow_state="RADICADA_EN_EPS", radicado_en=antes)
+        anulada = _glosa(db, F1, estado="ANULADA", workflow_state="ANULADA")
+        hecho = envios_factura.aplicar_resultado(
+            db, _resultado([_factura(F1, "ENVIADA", evidencia=self.FOTO)], modo="enviar")
+        )
+        db.commit()
+        assert hecho["glosas_radicadas"] == 0
+        db.refresh(ya)
+        db.refresh(anulada)
+        assert ya.radicado_en.replace(tzinfo=timezone.utc) == antes
+        assert anulada.workflow_state == "ANULADA" and anulada.radicado_en is None
+
+    def test_varias_facturas_se_buscan_de_una_vez(self, db, monkeypatch):
+        """Pilar 3: las glosas de todas las facturas enviadas se buscan juntas, no una
+        consulta por factura; y «…1572027» termina igual que «572027», pero no es ella."""
+        a, b = _glosa(db, F1), _glosa(db, F2)
+        vecina = _glosa(db, "HUS1572027")
+        consultas = []
+        real = envios_factura._dejar_radicadas_sus_glosas
+
+        def contar(*args, **kwargs):
+            consultas.append(sorted(args[1]))
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(envios_factura, "_dejar_radicadas_sus_glosas", contar)
+        hecho = envios_factura.aplicar_resultado(
+            db,
+            _resultado(
+                [
+                    _factura(F1, "ENVIADA", evidencia=self.FOTO),
+                    _factura(F2, "ENVIADA", evidencia=["aviso_2.png"]),
+                ],
+                modo="enviar",
+            ),
+        )
+        db.commit()
+        assert consultas == [sorted([F1, F2])]
+        assert hecho["glosas_radicadas"] == 2
+        for g in (a, b):
+            db.refresh(g)
+            assert g.workflow_state == "RADICADA_EN_EPS"
+        db.refresh(b)
+        assert "aviso_2.png" in b.nota_workflow
+        db.refresh(vecina)
+        assert vecina.workflow_state == "RESPONDIDA" and vecina.radicado_en is None

@@ -270,6 +270,9 @@ def clausulas_para_codigo(
             que dice que pedirlo es exigir documentación adicional
             (`niega_exigibilidad`): la IA la escribía sobre la orden médica y
             el resultado de un hemograma (13-10-2026, batería 9c39ebc3, N08).
+            Desde P-54 (09-12-2026), el prompt lo pasa también cuando el motor
+            no SABE que el documento falta en la lista
+            (`anexos_soportes.se_sabe_que_no_esta_en_la_lista`).
 
     Ejemplo:
         clausulas_para_codigo("TA0801", 2)  # → 2 cláusulas TA más relevantes

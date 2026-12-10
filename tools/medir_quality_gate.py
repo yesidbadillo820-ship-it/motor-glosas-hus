@@ -16,8 +16,14 @@ Pone lado a lado dos tramos de días: por defecto, los últimos 7 y los 7 de ant
 
 No decide nada: los números son para que Yesid decida si la bandera se queda (P-295).
 Solo lee: la base del motor se abre en modo de solo lectura, y las grabaciones se leen
-con las mismas funciones de la repetición. No saca nombres, facturas ni textos: solo
-cuentas.
+con las mismas funciones de la repetición. No saca nombres ni textos.
+
+09-12-2026 (P-295, G-73). Yesid: «Que la medición diga en qué glosa salió cada cita
+frenada». Por cada cita que el gate dio por inválida, la medición dice la factura, el
+código y la entidad de las glosas donde salió, con el número de su grabación, para poder
+revisarlas. Sale de las grabaciones de los análisis: las de desde ese día traen lo que el
+gate frenó en cada intento (`grabadora_glosas.anotar_corrida_del_gate`); las de antes,
+solo las citas que dejaron el escrito NO LISTO, que el recuadro del freno nombra.
 
 Uso, en el PC del motor, PowerShell normal, sin administrador:
     cd C:\\motor-glosas\\repo
@@ -62,6 +68,12 @@ _ES_UNA_NORMA = re.compile(
 )
 _LARGO_MAXIMO_DE_UNA_CITA = 80
 CITAS_QUE_SE_NOMBRAN = 8
+#: Cuántas glosas se nombran por cita en pantalla; con --guardar, el JSON las trae todas.
+GLOSAS_POR_CITA_EN_PANTALLA = 10
+# El recuadro del freno (`quality_gate_adapter.recuadro_no_aprobado`) y el aviso de una
+# sección de varios códigos copian el motivo de la revisión de citas sin la etiqueta
+# «[citas]»: «2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art. 57 Ley 1438/2011».
+_CITAS_DEL_RECUADRO = re.compile(r"cita\(s\) GRAVE\(s\) inv[aá]lida\(s\):\s*([^<;\n]+)")
 
 
 def citas_del_motivo(razon: str) -> list[str]:
@@ -72,6 +84,48 @@ def citas_del_motivo(razon: str) -> list[str]:
         return []
     citas = [c.strip() for c in razon.split(": ", 1)[1].split(", ")]
     return [c for c in citas if _ES_UNA_NORMA.match(c) and len(c) <= _LARGO_MAXIMO_DE_UNA_CITA]
+
+
+def citas_del_recuadro(dictamen: str) -> list[str]:
+    """Las citas que nombra el recuadro del freno del gate en un escrito NO LISTO.
+
+    Sirve para las grabaciones de antes del 09-12-2026, que no traen las corridas del gate:
+    ahí solo queda lo que el escrito entregado no pasó.
+    """
+    from html import unescape
+
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    texto = unescape(str(dictamen or ""))
+    if MARCA_QUALITY_GATE_NO_APROBO not in texto:
+        return []
+    citas: list[str] = []
+    for hallado in _CITAS_DEL_RECUADRO.finditer(texto):
+        for cita in hallado.group(1).split(", "):
+            cita = cita.strip().rstrip(".").strip()
+            if _ES_UNA_NORMA.match(cita) and len(cita) <= _LARGO_MAXIMO_DE_UNA_CITA:
+                citas.append(cita)
+    return citas
+
+
+def citas_frenadas_de(grabada: Any) -> set[str]:
+    """Las citas que el gate frenó en un análisis grabado: las de sus corridas (desde el
+    09-12-2026) y las que nombra el recuadro del freno, si el escrito quedó NO LISTO."""
+    citas: set[str] = set()
+    for corrida in (grabada.entradas or {}).get("quality_gate") or []:
+        for razon in corrida.get("razones") or []:
+            citas.update(citas_del_motivo(str(razon)))
+    res = grabada.resultado if isinstance(grabada.resultado, dict) else {}
+    citas.update(citas_del_recuadro(res.get("dictamen") or ""))
+    return citas
+
+
+def la_glosa(grabada: Any) -> str:
+    """Cómo se nombra la glosa: factura, código y entidad, y el número de la grabación
+    (`tools/repetir_glosas_grabadas.py` la vuelve a pasar con ese número)."""
+    partes = [p for p in (grabada.codigo_glosa, grabada.eps) if p]
+    detalle = f" ({', '.join(partes)})" if partes else ""
+    return f"{grabada.factura or 'sin factura'}{detalle}, grabación {grabada.id}"
 
 
 @dataclass
@@ -111,6 +165,8 @@ class Medicion:
     lo_que_mas_falla: list = field(default_factory=list)
     #: Las citas que el gate dio por inválidas, de la que más sale: [(cita, veces)].
     citas_invalidas: list = field(default_factory=list)
+    #: 09-12-2026 (P-295): en qué glosa salió cada cita frenada, según las grabaciones.
+    glosas_por_cita: dict = field(default_factory=dict)
     analisis: int = 0
     analisis_con_bandera: int = 0
     no_listo: int = 0
@@ -239,6 +295,8 @@ def analisis_grabados(ruta: Path, tramo: Tramo, m: Medicion) -> None:
             m.no_listo += 1
         if MOTIVO_QUALITY_GATE_NO_APROBO in defectos:
             m.no_listo_por_el_gate += 1
+        for cita in sorted(citas_frenadas_de(g)):
+            m.glosas_por_cita.setdefault(cita, []).append(la_glosa(g))
         m.llamadas_grabadas += len(g.llamadas)
         segundos.append(seg)
     if segundos:
@@ -331,6 +389,20 @@ def en_pantalla(antes: Medicion, durante: Medicion) -> str:
                 f"Las citas que el gate dio por inválidas ({titulo}), de la que más sale: "
                 f"{citas}. El gate nombra hasta tres por motivo; ver si son normas de verdad "
                 "que le faltan al corpus o normas inventadas."
+            )
+        if m.glosas_por_cita:
+            lineas.append(
+                f"\nEn qué glosa salió cada cita frenada ({titulo}), según las grabaciones "
+                "de los análisis:"
+            )
+            for cita, glosas in sorted(m.glosas_por_cita.items(), key=lambda x: (-len(x[1]), x[0])):
+                vistas = "; ".join(glosas[:GLOSAS_POR_CITA_EN_PANTALLA])
+                resto = len(glosas) - GLOSAS_POR_CITA_EN_PANTALLA
+                mas = f"; y {resto} más (todas en el JSON, con --guardar)" if resto > 0 else ""
+                lineas.append(f"  · {cita} ({len(glosas)}): {vistas}{mas}.")
+            lineas.append(
+                "  Las grabaciones de antes del 09-12-2026 solo traen las citas que dejaron el "
+                "escrito NO LISTO; las de después, también las que la IA corrigió al reescribir."
             )
         if not m.grabaciones:
             lineas.append(

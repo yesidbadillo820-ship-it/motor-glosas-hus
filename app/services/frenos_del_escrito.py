@@ -55,6 +55,14 @@ MARCA_FILA_QUE_NO_NOMBRA = "EL ESCRITO NO NOMBRA LA FILA DEL PLAN QUE LE DIO EL 
 MOTIVO_FILA_QUE_NO_NOMBRA = (
     "No nombra la fila del Anexo 1 (Res. 2765 de 2025) que el motor encontró para lo objetado"
 )
+# 09-12-2026 (P-43, G-73): el escrito que reconoce que lo facturado supera la tarifa de
+# referencia y aun así pide el pago completo.
+MARCA_EXCEDENTE_Y_PIDE_TODO = (
+    "EL ESCRITO RECONOCE QUE LO FACTURADO SUPERA LA TARIFA DE REFERENCIA Y PIDE TODO"
+)
+MOTIVO_EXCEDENTE_Y_PIDE_TODO = (
+    "Reconoce que lo facturado supera la tarifa de referencia y aun así pide el pago completo"
+)
 
 
 def _plano(texto: str) -> str:
@@ -221,6 +229,68 @@ def descuento_de_fomag_que_afirma(escrito: str, eps: str) -> str:
             _RE_PORCENTAJE_DE_DESCUENTO.search(frase)
             and _RE_EL_CONTRATO.search(frase)
             and not _RE_LO_HIZO_LA_ENTIDAD.search(frase)
+        ):
+            return frase.strip()[:200]
+    return ""
+
+
+# ── 2c · El escrito que reconoce el excedente y pide todo (P-43) ──────────
+#
+# Yesid, 09-12-2026 (G-73: «E: de acuerdo con la propuesta de cada una»); lo propuesto:
+# «Se frena (NO LISTO), para que el auditor lo mire. Un escrito que se contradice en la
+# cifra le da a la entidad el argumento para ratificar». Salió de la batería 9c39ebc3
+# (13-10-2026, N17): el escrito reconocía que lo facturado supera la tarifa de
+# referencia (MG-06) y pedía el pago íntegro, y salía LISTO.
+
+_RE_LO_FACTURADO = re.compile(
+    r"\b(?:LO\s+FACTURADO|(?:EL\s+)?VALOR\s+FACTURADO|LO\s+COBRADO|(?:EL\s+)?VALOR\s+COBRADO)\b"
+)
+_RE_SUPERA = re.compile(
+    r"\b(?:SUPERA|EXCEDE|SOBREPASA|ES\s+SUPERIOR\s+A|ES\s+MAYOR\s+(?:A|QUE)|"
+    r"ESTA\s+POR\s+ENCIMA\s+DE)\b"
+)
+_RE_LA_REFERENCIA = re.compile(
+    r"\bTARIFA\s+(?:INSTITUCIONAL\s+)?(?:DE\s+)?REFERENCIA\b|\bVALOR\s+DE\s+REFERENCIA\b|"
+    r"\bTARIFA\s+INSTITUCIONAL\b"
+)
+#: «La entidad afirma que lo facturado supera…» cuenta lo que dice la entidad, y el
+#: escrito lo está refutando: no lo reconoce el HUS.
+_RE_LO_DICE_LA_ENTIDAD = re.compile(
+    r"\b(?:LA\s+ENTIDAD|LA\s+EPS|EL\s+PAGADOR)\b[^.;]{0,40}?"
+    r"\b(?:AFIRMA|SENALA|ALEGA|ARGUMENTA|SOSTIENE|INDICA|MANIFIESTA|CONSIDERA|GLOSA|OBJETA)"
+)
+_RE_LO_NIEGA = re.compile(
+    r"\bNO\s+(?:SUPERA|EXCEDE|SOBREPASA|ES\s+SUPERIOR|ES\s+MAYOR|ESTA\s+POR\s+ENCIMA)\b|"
+    r"\bSIN\s+SUPERAR\b"
+)
+#: El escrito que acepta algo (la diferencia, una parte) no pide todo.
+_RE_ACEPTA_ALGO = re.compile(
+    r"\bACEPTA(?:\s+LA)?\s+(?:DIFERENCIA|PARCIAL|EL\s+EXCEDENTE|EL\s+MAYOR\s+VALOR)|"
+    r"\bACEPTA\s+GLOSA\s+\$|\bRE9801\b|\bRE970[12]\b"
+)
+_RE_PIDE_TODO = re.compile(
+    r"\bNO\s+ACEPTA\b|\bRE9901\b|\bRE9602\b|\bPAGO\s+(?:TOTAL|INTEGRO|INTEGRAL|COMPLETO)\b|"
+    r"\bLEVANTAMIENTO\s+(?:TOTAL|INTEGRAL|DE\s+LA\s+TOTALIDAD)\b"
+)
+
+
+def reconoce_el_excedente_y_pide_todo(escrito: str) -> str:
+    """La frase con que el escrito reconoce que lo facturado supera la tarifa de
+    referencia, si además pide el pago completo; "" si no hay (P-43).
+
+    No cuenta la frase que cuenta lo que afirma la entidad, la que lo niega («NO
+    SUPERA»), ni el escrito que acepta algo: la diferencia, una parte o el excedente.
+    """
+    plano = _plano(escrito)
+    if _RE_ACEPTA_ALGO.search(plano) or not _RE_PIDE_TODO.search(plano):
+        return ""
+    for frase in re.split(r"(?<=[.;])\s+(?!\d)|\n+", plano):
+        if (
+            _RE_LO_FACTURADO.search(frase)
+            and _RE_SUPERA.search(frase)
+            and _RE_LA_REFERENCIA.search(frase)
+            and not _RE_LO_DICE_LA_ENTIDAD.search(frase)
+            and not _RE_LO_NIEGA.search(frase)
         ):
             return frase.strip()[:200]
     return ""

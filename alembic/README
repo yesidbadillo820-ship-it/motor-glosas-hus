@@ -23,6 +23,13 @@ versions/base_08122026_esquema_base_08_12_2026.py
     Alembic no sabe generar en SQLite. NO SE EDITA y NO SE DESHACE (su
     downgrade se niega: borraría todas las tablas).
 
+versions/indices_pc_09122026_indices_que_le_faltaban_a_la_base_del_pc.py
+    La primera encima de la base (09-12-2026). Crea, si no están, cuatro
+    índices del modelo que la base del PC nunca tuvo: create_all no le
+    agrega un índice a una tabla que ya existe, y el sello los daba por
+    hechos. Lo mostró COMPARAR_LA_BASE.cmd en el PC. En una base nueva no
+    hace nada.
+
 env.py
     Usa la conexión del motor (app/database.py): la misma base, con la
     misma regla para encontrarla, y nunca un glosas.db suelto en la carpeta
@@ -37,7 +44,8 @@ Solo. Cada vez que el motor arranca, app/arranque/esquema_alembic.py:
 1. Si la base nunca tuvo Alembic (así estaba la del PC el 08-12-2026), la
    SELLA en base_08122026: anota en la tabla alembic_version en qué punto
    está. No toca ninguna tabla ni ningún dato. Los ALTER viejos del arranque,
-   que corren antes, ya la dejaron en ese punto.
+   que corren antes, ya la dejaron en ese punto, menos cuatro índices que la
+   del PC nunca tuvo: los pone la migración indices_pc_09122026 (09-12-2026).
 2. Aplica las migraciones que estén encima de la que tiene la base.
 
 Si algo falla, el motor arranca igual, el error queda en el registro del

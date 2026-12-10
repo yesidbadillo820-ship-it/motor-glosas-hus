@@ -25,12 +25,17 @@ Lo que no copia:
 
 Los tiempos van en segundos de la hora de Nueva York contados como si fueran UTC, como en ``ruptura.py``. No
 predice el precio ni da órdenes: dice qué dibujaría el script. No es una recomendación (G-47).
+
+Desde el 09-12-2026 copia también las noticias (sección 7.8 del script): las fechas oficiales de la Fed y del BLS,
+el renglón de la próxima noticia del tablero «Ahora» y la frase «Ahora: …» de arriba del tablero. Yesid, 09-12:
+«si agregue el renglon de noticias y la frase».
 """
 
 from __future__ import annotations
 
 import gzip
 import math
+from bisect import bisect_left
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -86,6 +91,7 @@ class Ajustes:
     ver_noche: bool = True
     ver_dia: bool = True
     ver_cono: bool = True
+    ver_noticias: bool = True
     ver_ahora: bool = True
     riesgo_pct: float = 1.0
     onzas_por_lote: float = 100.0
@@ -133,6 +139,16 @@ def hora_tradingview(t: int) -> int:
 def hhmm(t: int) -> str:
     """``str.format_time(t, "HH:mm", NY)``."""
     return _fecha(t).strftime("%H:%M")
+
+
+def dd_mm(t: int) -> str:
+    """``str.format_time(t, "dd-MM", NY)``."""
+    return _fecha(t).strftime("%d-%m")
+
+
+def dd_mm_aaaa(t: int) -> str:
+    """``str.format_time(t, "dd-MM-yyyy", NY)``."""
+    return _fecha(t).strftime("%d-%m-%Y")
 
 
 def _redondear(x: float, decimales: int) -> float:
@@ -191,6 +207,179 @@ def _maximo_movil(x: Sequence[float], n: int) -> list[float]:
 
 def _minimo_movil(x: Sequence[float], n: int) -> list[float]:
     return [-v for v in _maximo_movil([-v for v in x], n)]
+
+
+# ───────────────────────────── Las noticias (sección 7.8 del script, 09-12-2026) ─────────────────────────────
+
+FED, IPC, EMPLEO = 1, 2, 3
+#: Los minutos que el tablero sigue hablando de una noticia que ya salió («Fed salió hace 7 min»).
+VENTANA_NOTICIA = 60
+#: Los caracteres de cada renglón de la frase «Ahora: …», que va arriba del tablero en una celda del ancho de las dos
+#: columnas. Es lo angosto que el tablero ya tiene seguro en cualquier minuto: «Esta media hora» (15 caracteres) en la
+#: columna de los nombres y, en la de los valores, el de ese renglón, que siempre mide 39 («se mueve 0,59 veces el
+#: promedio del día»). Así la frase no ensancha el tablero ni le quita espacio a las etiquetas (``LARGO_ETIQUETA``).
+#: Lo que no cabe en un renglón va en otro, debajo.
+ANCHO_FRASE = 54
+#: ``dayofweek`` de Pine menos 1: «dom» es el 1.
+DIAS_CORTOS = ("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
+#: Las fechas oficiales, en hora de Nueva York: (cuál, año, mes, día, hora, minuto). Bajadas el 09-12-2026 de las
+#: páginas oficiales:
+#:
+#: - la Reserva Federal (federalreserve.gov/monetarypolicy/fomccalendars.htm): la decisión sobre las tasas sale a
+#:   las 14:00 del segundo día de cada reunión. Las de 2027 son tentativas hasta la reunión anterior, y a la de
+#:   octubre de 2027 la Fed la llama «reunión de estrategia de política monetaria»;
+#: - la Oficina de Estadísticas Laborales (bls.gov/schedule/news_release/cpi.htm y empsit.htm): el IPC y el informe
+#:   de empleo salen a las 8:30.
+#:
+#: Empiezan con la Fed del 28-10-2026. Antes de esa fecha el tablero dice que no hay fechas cargadas, porque no se
+#: sabe si antes hubo otra. El script tiene la misma lista, en los ``noticia(…)`` de su sección 7.8.
+NOTICIAS: tuple[tuple[int, int, int, int, int, int], ...] = (
+    (FED, 2026, 10, 28, 14, 0),
+    (EMPLEO, 2026, 11, 6, 8, 30),
+    (IPC, 2026, 11, 10, 8, 30),
+    (EMPLEO, 2026, 12, 4, 8, 30),
+    (FED, 2026, 12, 9, 14, 0),
+    (IPC, 2026, 12, 10, 8, 30),
+    (EMPLEO, 2027, 1, 8, 8, 30),
+    (IPC, 2027, 1, 13, 8, 30),
+    (FED, 2027, 1, 27, 14, 0),
+    (EMPLEO, 2027, 2, 5, 8, 30),
+    (IPC, 2027, 2, 11, 8, 30),
+    (EMPLEO, 2027, 3, 5, 8, 30),
+    (IPC, 2027, 3, 10, 8, 30),
+    (FED, 2027, 3, 17, 14, 0),
+    (EMPLEO, 2027, 4, 2, 8, 30),
+    (IPC, 2027, 4, 13, 8, 30),
+    (FED, 2027, 4, 28, 14, 0),
+    (EMPLEO, 2027, 5, 7, 8, 30),
+    (IPC, 2027, 5, 12, 8, 30),
+    (EMPLEO, 2027, 6, 4, 8, 30),
+    (FED, 2027, 6, 9, 14, 0),
+    (IPC, 2027, 6, 10, 8, 30),
+    (EMPLEO, 2027, 7, 2, 8, 30),
+    (IPC, 2027, 7, 14, 8, 30),
+    (FED, 2027, 7, 28, 14, 0),
+    (EMPLEO, 2027, 8, 6, 8, 30),
+    (IPC, 2027, 8, 11, 8, 30),
+    (EMPLEO, 2027, 9, 3, 8, 30),
+    (IPC, 2027, 9, 14, 8, 30),
+    (FED, 2027, 9, 15, 14, 0),
+    (EMPLEO, 2027, 10, 8, 8, 30),
+    (IPC, 2027, 10, 14, 8, 30),
+    (FED, 2027, 10, 27, 14, 0),
+    (EMPLEO, 2027, 11, 5, 8, 30),
+    (IPC, 2027, 11, 10, 8, 30),
+    (FED, 2027, 11, 17, 14, 0),
+    (EMPLEO, 2027, 12, 3, 8, 30),
+    (IPC, 2027, 12, 10, 8, 30),
+)
+#: Las mismas, en orden, con su hora en segundos (la de Nueva York contada como UTC, como las velas): (hora, cuál).
+_NOTICIAS_T: list[tuple[int, int]] = sorted(
+    (int(datetime(a, me, d, h, mi, tzinfo=UTC).timestamp()), q) for q, a, me, d, h, mi in NOTICIAS
+)
+_TIEMPOS = [tn for tn, _ in _NOTICIAS_T]
+
+
+def _nombre_noticia(q: int) -> str:
+    """``nombreNoticia()`` del script: el nombre del renglón del tablero y de la línea del mapa."""
+    return "Fed (tasas)" if q == FED else "IPC (inflación)" if q == IPC else "Empleo de EE. UU."
+
+
+def _corto_noticia(q: int) -> str:
+    """``cortoNoticia()``: el nombre corto, el de la frase «Ahora: …»."""
+    return "Fed" if q == FED else "IPC" if q == IPC else "Empleo"
+
+
+def noticia_del_tablero(t: int) -> int:
+    """``noticiaAhora()``: de qué noticia habla el tablero con la vela t como la última (su lugar en ``_NOTICIAS_T``).
+
+    La que salió hace menos de ``VENTANA_NOTICIA`` minutos, contados desde el cierre de la vela (el «ahora» del título
+    del tablero), o si no, la próxima. -1 si no se sabe: antes de la primera fecha cargada (no se sabe si antes hubo
+    otra) o después de la última.
+    """
+    ahora = t + 60
+    if ahora <= _TIEMPOS[0]:
+        return -1
+    k = bisect_left(_TIEMPOS, ahora - VENTANA_NOTICIA * 60)
+    return k if k < len(_TIEMPOS) else -1
+
+
+def _minutos_a(t: int, k: int) -> int:
+    """``minutosA()``: los minutos del cierre de la vela t a la noticia k (negativos si ya salió)."""
+    return (_TIEMPOS[k] - (t + 60)) // 60
+
+
+def _dias_hasta(t: int, tn: int) -> int:
+    """``diasHasta()``: los días de calendario de Nueva York del cierre de la vela t a tn (0 hoy, 1 mañana)."""
+    return tn // 86400 - (t + 60) // 86400
+
+
+def noticias_de_hoy(t: int) -> list[tuple[int, int]]:
+    """Las noticias del día del cierre de la vela t, las que el mapa marca con una línea en su hora: (hora, cuál)."""
+    return [(tn, q) for tn, q in _NOTICIAS_T if _dias_hasta(t, tn) == 0]
+
+
+def _fila_noticia(t: int) -> tuple[str, str]:
+    """``filaNoticia()``: el renglón de la noticia del tablero «Ahora», con la vela t como la última.
+
+    «Próxima noticia · IPC (inflación) mañana 08:30 · en 17 h 29 min»; a más de un día, «… vie 04-12 08:30 · en 4
+    días». Durante la hora siguiente a la noticia: «Última noticia · Fed (tasas) salió 14:00 · hace 7 min».
+    """
+    k = noticia_del_tablero(t)
+    if k < 0:
+        if t + 60 <= _TIEMPOS[0]:
+            return "Próxima noticia", "no hay fechas cargadas " + "antes del " + dd_mm_aaaa(
+                _TIEMPOS[0]
+            )
+        return "Próxima noticia", "no hay fechas cargadas " + "después del " + dd_mm_aaaa(
+            _TIEMPOS[-1]
+        )
+    tn, q = _NOTICIAS_T[k]
+    mins = _minutos_a(t, k)
+    if mins < 0:
+        return (
+            "Última noticia",
+            _nombre_noticia(q) + " salió " + hhmm(tn) + " · hace " + horas_y_minutos(-mins),
+        )
+    dias = _dias_hasta(t, tn)
+    if dias == 0:
+        cuando = "hoy"
+    elif dias == 1:
+        cuando = "mañana"
+    else:
+        cuando = DIAS_CORTOS[dia_pine(tn) - 1] + " " + dd_mm(tn)
+    falta = horas_y_minutos(mins) if dias <= 1 else str(dias) + " días"
+    return "Próxima noticia", _nombre_noticia(q) + " " + cuando + " " + hhmm(tn) + " · en " + falta
+
+
+def _noticia_en_frase(t: int) -> str:
+    """``noticiaEnFrase()``: la noticia en la frase «Ahora: …» si sale en la próxima hora, hoy o mañana, o si salió hace
+    menos de una hora («Fed salió hace 7 min», «IPC en 25 min», «Empleo mañana 08:30»). Si no, nada."""
+    k = noticia_del_tablero(t)
+    if k < 0:
+        return ""
+    tn, q = _NOTICIAS_T[k]
+    mins = _minutos_a(t, k)
+    dias = _dias_hasta(t, tn)
+    if mins < 0:
+        return _corto_noticia(q) + " salió hace " + horas_y_minutos(-mins)
+    if mins <= VENTANA_NOTICIA:
+        return _corto_noticia(q) + " en " + horas_y_minutos(mins)
+    if dias == 0:
+        return _corto_noticia(q) + " hoy " + hhmm(tn)
+    if dias == 1:
+        return _corto_noticia(q) + " mañana " + hhmm(tn)
+    return ""
+
+
+def _en_noche_regla(dia: int, minuto: int) -> bool:
+    """``enNocheRegla``: la regla Noche compra a las 19:00 de lunes a jueves y vende a las 3:00."""
+    return (minuto >= 19 * 60 and 2 <= dia <= 5) or (minuto < 3 * 60 and 3 <= dia <= 6)
+
+
+def _proxima_noche(dia: int, minuto: int) -> str:
+    """``proximaNoche()``: lo que la frase dice de la Noche que viene (de lunes a jueves, de las 3:00 a las 19:00)."""
+    return "Noche a las 19:00" if 2 <= dia <= 5 and 3 * 60 <= minuto < 19 * 60 else ""
 
 
 # ───────────────────────────── La regla Ruptura en las velas de 1 hora ─────────────────────────────
@@ -595,7 +784,7 @@ class Etiqueta:
 
     texto: str
     y: float
-    donde: str  # "columna", "encima" (la Ruptura, encima de su línea) o "hora" (Noche, 8:30 y punta del cono)
+    donde: str  # "columna", "encima" (la Ruptura, encima de su línea) o "hora" (Noche, noticias y punta del cono)
     precios: list[float] = field(default_factory=list)
     ayuda: str = ""
     ocultos: list[str] = field(default_factory=list)
@@ -613,7 +802,9 @@ class Mapa:
     ultima_vela: int | None = None
     tablero: list[tuple[str, str]] = field(
         default_factory=list
-    )  # (nombre, valor) de los renglones 1 a 11
+    )  # (nombre, valor) de los renglones 2 a 13
+    #: La frase «Ahora: …» del renglón 1 del tablero (con «\n» si va en dos renglones). Vacía sin el tablero.
+    frase: str = ""
 
     @property
     def columna(self) -> list[Etiqueta]:
@@ -844,12 +1035,13 @@ def dibujar(g: Grafico, i: int) -> Mapa:
             nivel_del_dia(noche_max, "Máx. de la noche")
             nivel_del_dia(noche_min, "Mín. de la noche")
 
-    # Noche: la próxima compra de las 19:00; el dato de empleo (primer viernes del mes).
+    # Noche: la próxima compra de las 19:00. Las noticias de hoy (7.8): una línea en su hora, con su nombre.
     dia, minuto = g.dia[i], g.minuto[i]
     if aj.ver_noche and 2 <= dia <= 5 and 3 * 60 <= minuto < 19 * 60:
         m.etiquetas.append(Etiqueta("Noche: compra 19:00 · vende 3:00", g.c[i], "hora"))
-    if dia == 6 and _fecha(g.t[i]).day <= 7 and minuto < 12 * 60:
-        m.etiquetas.append(Etiqueta("8:30 · empleo de EE. UU. (probable)", g.c[i], "hora"))
+    if aj.ver_noticias:
+        for tn, q in noticias_de_hoy(g.t[i]):
+            m.etiquetas.append(Etiqueta(hhmm(tn) + " · " + _nombre_noticia(q), g.c[i], "hora"))
 
     # El cono, hasta la última vela de la sesión.
     t0 = g.t[i] + 60
@@ -881,7 +1073,49 @@ def dibujar(g: Grafico, i: int) -> Mapa:
     if aj.ver_ahora:
         fr_corto = _frenos(g, i, lado_plan, nivel_ent + lado_plan * MINTICK, corto=True)
         m.tablero = _tablero(g, i, lado_plan, nivel_plan, nivel_ent, ema_pide, dist_plan, fr_corto)
+        m.frase = _frase(g, i)
     return m
+
+
+def _frase(g: Grafico, i: int) -> str:
+    """``fraseAhora()``: la frase de arriba del tablero «Ahora» (sección 7.8 del script).
+
+    Primero lo que está abierto: Oro PRO, la Ruptura (comprada o con la orden puesta) y la Noche, o «nada». Después la
+    noticia de la próxima hora, de hoy o de mañana (o la que salió hace menos de una hora) y, de lunes a jueves antes
+    de las 19:00, la Noche que viene. «Ahora: nada · IPC mañana 08:30 · Noche a las 19:00». Lo que no cabe en los
+    ``ANCHO_FRASE`` caracteres de un renglón va en otro, debajo: nada se queda por fuera.
+    """
+    ru = g.rup[i]
+    r: EstadoRuptura = ru["estado"]
+    partes: list[str] = []
+    if g.lado[i] == 1:
+        partes.append("Oro PRO comprado")
+    elif g.lado[i] == -1:
+        partes.append("Oro PRO vendido")
+    if (ru["tocada"] and not ru["fuera"]) or (ru["sigue"] and not ru["salio"]):
+        partes.append("Ruptura comprada")
+    elif not ru["tocada"] and not math.isnan(r.nivel) and r.atr_o > 0 and not ru["viernes"]:
+        partes.append("orden de la Ruptura")
+    if _en_noche_regla(g.dia[i], g.minuto[i]):
+        partes.append("Noche comprada")
+    estado = ""
+    for k, x in enumerate(partes):
+        estado += ("" if k == 0 else " y " if k == len(partes) - 1 else ", ") + x
+    # Las tres a la vez solo pasa si se cambia el horario de Oro PRO (de fábrica, de 8:00 a 12:00, no llega a la
+    # noche): «Ahora: Oro PRO comprado, orden de la Ruptura y Noche comprada» no cabe, y la Noche va sin «comprada».
+    if len("Ahora: " + estado) > ANCHO_FRASE:
+        estado = estado.replace("Noche comprada", "Noche", 1)
+    f = "Ahora: " + ("nada" if estado == "" else estado)
+    largo = len(f)
+    for p in (_noticia_en_frase(g.t[i]), _proxima_noche(g.dia[i], g.minuto[i])):
+        if p != "":
+            if largo + 3 + len(p) <= ANCHO_FRASE:
+                f += " · " + p
+                largo += 3 + len(p)
+            else:
+                f += "\n" + p
+                largo = len(p)
+    return f
 
 
 def _tablero(
@@ -894,7 +1128,8 @@ def _tablero(
     dist_plan: float,
     fr_corto: str,
 ) -> list[tuple[str, str]]:
-    """Los renglones 1 a 11 del tablero «Ahora» (el 0 es el título y el 12, la nota del pie)."""
+    """Los renglones 2 a 13 del tablero «Ahora» (el 0 es el título; el 1, la frase «Ahora: …», y el 14, la nota del
+    pie)."""
     aj = g.aj
     filas: list[tuple[str, str]] = []
     st_sube = g.st_dir[i] < 0
@@ -946,15 +1181,15 @@ def _tablero(
     )
     filas.append(("Ruptura (1 h)", _texto_ruptura(g.rup[i])))
     dia, minuto = g.dia[i], g.minuto[i]
-    en_noche = (minuto >= 19 * 60 and 2 <= dia <= 5) or (minuto < 3 * 60 and 3 <= dia <= 6)
     min_cierre = ((g.t[i] + 60) % 86400) // 60
-    if en_noche:
+    if _en_noche_regla(dia, minuto):
         noche = "comprada hasta las 3:00"
     elif 2 <= dia <= 5 and minuto < 19 * 60:
         noche = "compra a las 19:00 (en " + horas_y_minutos(max(0, 19 * 60 - min_cierre)) + ")"
     else:
         noche = "hoy no: solo de lunes a jueves"
     filas.append(("Noche", noche))
+    filas.append(_fila_noticia(g.t[i]))
     filas.append(
         (
             "Esta media hora",
@@ -1055,6 +1290,12 @@ def revisar(g: Grafico, m: Mapa) -> list[str]:
                 problemas.append(
                     f"etiqueta de {len(e.texto)} caracteres (caben {cabe}): «{e.texto}»"
                 )
+        # La frase «Ahora: …» va en una celda del ancho de las dos columnas: más larga, ensancharía el tablero.
+        for linea in m.frase.split("\n"):
+            if len(linea) > ANCHO_FRASE:
+                problemas.append(
+                    f"tablero: la frase de {len(linea)} caracteres (caben {ANCHO_FRASE}): «{linea}»"
+                )
     # Ninguna etiqueta se monta en otra, y cada texto que se lee queda a menos de un renglón de su línea.
     ys = sorted(e.y for e in columna)
     for a, b in zip(ys, ys[1:]):
@@ -1072,7 +1313,10 @@ def revisar(g: Grafico, m: Mapa) -> list[str]:
             problemas.append("el cono pasa del cierre de la sesión")
     # Ningún texto sale con «NaN» ni con un número vacío.
     textos = (
-        [e.texto for e in m.etiquetas] + [v for _, v in m.tablero] + [e.ayuda for e in m.etiquetas]
+        [e.texto for e in m.etiquetas]
+        + [v for _, v in m.tablero]
+        + [e.ayuda for e in m.etiquetas]
+        + [m.frase]
     )
     for texto in textos:
         if "NaN" in texto or "nan" in texto.split():
