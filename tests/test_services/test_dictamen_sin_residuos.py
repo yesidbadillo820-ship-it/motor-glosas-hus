@@ -26,6 +26,7 @@ from app.services.glosa_service import (
     _quitar_signos_vacios,
     _rechazar_sancion_eps_ilegal,
 )
+from tests.el_analisis import fuente_del_analisis
 
 RAIZ = Path(__file__).resolve().parent.parent.parent
 
@@ -67,11 +68,8 @@ class TestSignosVacios:
         assert _quitar_signos_vacios(None) is None
 
     def test_esta_enchufado_al_final_de_la_cadena(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_quitar_signos_vacios(dictamen)" in src
         i = src.index("_quitar_signos_vacios(dictamen)")
         assert "SIGNOS-VACIOS" in src[i : i + 600]

@@ -22,6 +22,7 @@ No se «controvierte» un valor.
 from __future__ import annotations
 
 from app.services.glosa_service import GlosaService
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_DEVOLUCION = "DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO DE LA ENTIDAD."
 
@@ -60,9 +61,8 @@ class TestSeClasificaComoDevolucion:
 
 class TestElAvisoDeTramite:
     def test_el_dictamen_advierte_que_el_tramite_es_otro(self):
-        import inspect
 
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("ESTO ES UNA")
         bloque = src[i - 400 : i + 2000]
         assert "DEVOLUCIÓN, NO UNA GLOSA" in bloque
@@ -71,8 +71,7 @@ class TestElAvisoDeTramite:
         assert "radicarla de nuevo" in bloque
 
     def test_solo_se_agrega_a_las_devoluciones(self):
-        import inspect
 
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("ESTO ES UNA")
         assert 'startswith("DE")' in src[i - 600 : i]

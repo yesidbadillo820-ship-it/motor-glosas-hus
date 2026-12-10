@@ -32,6 +32,7 @@ import pytest
 
 from app.services import glosa_service
 from app.services.glosa_service import _glosa_sin_elementos
+from tests.el_analisis import fuente_del_analisis
 
 
 class TestLaGuardaHaceLoQueDice:
@@ -63,7 +64,7 @@ class TestElCupsLlegaAntesDeDecidir:
         cambió y por qué. Buscándolas sobre el texto completo, la prueba se
         encontraría a sí misma y fallaría por su propia documentación.
         """
-        fuente = inspect.getsource(glosa_service.GlosaService.analizar)
+        fuente = fuente_del_analisis()
         return "\n".join(ln for ln in fuente.splitlines() if not ln.lstrip().startswith("#"))
 
     def test_ya_no_se_lee_con_locals(self):
@@ -100,7 +101,7 @@ class TestElCodigoMuertoQueSeRetiro:
     @staticmethod
     def _codigo() -> str:
         """Sin comentarios, por lo mismo que arriba."""
-        fuente = inspect.getsource(glosa_service.GlosaService.analizar)
+        fuente = fuente_del_analisis()
         return "\n".join(ln for ln in fuente.splitlines() if not ln.lstrip().startswith("#"))
 
     def test_ya_no_esta(self):

@@ -28,6 +28,7 @@ from app.services.glosa_service import (
     _glosa_anterior_a_la_factura,
 )
 from app.services.subconceptos_glosa import detectar_subconceptos
+from tests.el_analisis import fuente_del_analisis
 
 RAIZ = Path(__file__).resolve().parent.parent.parent
 
@@ -124,11 +125,8 @@ class TestDosLaGlosaEsAnteriorALaFactura:
         )
 
     def test_el_aviso_esta_enchufado(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_glosa_anterior_a_la_factura(texto_base" in src
         i = src.index("_glosa_anterior_a_la_factura(texto_base")
         assert "GLOSA-ANTES-DE-LA-FACTURA" in src[i : i + 1800]
@@ -157,11 +155,8 @@ class TestTresElMismoItemObjetadoDosVeces:
         assert _doble_glosa_sobre_el_mismo_item("") is False
 
     def test_el_aviso_esta_enchufado(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_doble_glosa_sobre_el_mismo_item(texto_base" in src
         i = src.index("_doble_glosa_sobre_el_mismo_item(texto_base")
         assert "DOBLE-GLOSA-MISMO-ITEM" in src[i : i + 1800]
@@ -204,10 +199,7 @@ class TestCuatroLasCuatroObjecionesSeVen:
     def test_la_plantilla_del_codigo_no_contesta_por_todas(self):
         """Con varias objeciones, la plantilla genérica ya no corta el paso
         al motor: contestaría una y dejaría mudas las demás."""
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("usa_plantilla = plantilla is not None")
         assert "len(self._subconceptos_actuales) < 2" in src[i : i + 120]

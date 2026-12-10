@@ -95,9 +95,14 @@ class TestElSelloSeRecalculaTrasLimpiarElTexto:
     def test_todas_las_revisiones_llevan_la_evidencia(self):
         """La prueba que atajó el error del 26-08 sigue mandando: revisar sin
         evidencia deja pasar un folio inventado."""
+        # 10-12-2026 (Fase 2 de la auditoría): las revisiones se mudaron con sus etapas. Se
+        # recorre cada función del análisis (`tests/el_analisis.py`), no solo `analizar`.
+        from tests.el_analisis import arboles_del_analisis
+
         llamadas = [
             n
-            for n in ast.walk(self._analizar())
+            for _nombre, arbol, _protegida in arboles_del_analisis()
+            for n in ast.walk(arbol)
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_vc"
         ]
         assert len(llamadas) >= 3

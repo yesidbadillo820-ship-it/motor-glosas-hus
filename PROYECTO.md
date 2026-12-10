@@ -253,9 +253,15 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
   - 10-12: **etapa 4 hecha**, en la rama `opencode/auditoria-fase-2-etapa-4`: la entidad,
     los ejemplos, los códigos, los subconceptos y el valor (260 renglones, entre la 2 y
     la 3) mudados tal cual a `_la_entidad_y_los_codigos`. La red notó los 11 daños de 11.
-    - Siguen: el final de `analizar` y el bloque gigante del medio, por partes, una por PR.
+  - 10-12: **etapa 5 hecha**, en la rama `opencode/auditoria-fase-2-etapa-5`: el final de
+    `analizar` (233 renglones: lo que bloquea, los avisos, el resultado, la memoria y el
+    registro de uso) mudado tal cual a `_armar_el_resultado`. Las 26 pruebas que leen el
+    código del análisis lo leen completo, con cada etapa en su sitio
+    (`tests/el_analisis.py`): las de «esto ya no está» pasaban solas cuando el código se
+    mudaba.
+    - Siguen: las etapas 6 a 14, ya mudadas en ramas locales, una por PR.
     - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y 3j).
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i, 3j y 3k).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).

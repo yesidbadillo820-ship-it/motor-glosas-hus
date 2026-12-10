@@ -17871,6 +17871,305 @@ class GlosaService:
             soat_de_la_entidad=_soat_de_la_entidad,
         )
 
+    def _armar_el_resultado(
+        self,
+        data: GlosaInput,
+        hint_gestor: str,
+        *,
+        dictamen: str,
+        verif_citas,
+        _dosis_duda,
+        _revisiones_fallidas,
+        riesgo,
+        confianza,
+        auto_pilot,
+        score,
+        valor_raw,
+        _pidio_la_cifra,
+        _soat_de_la_entidad,
+        _nota_fecha_rips,
+        cod_res,
+        pac_ia,
+        codigo_det,
+        valor_de_la_glosa,
+        msg_tiempo,
+        color_tiempo,
+        dias,
+        modelo_usado,
+        accion_ia,
+        valor_aceptar_ia,
+        valor_defender_ia,
+        _fecha_servicio,
+        _rips_servicio,
+        tipo_glosa,
+        _fijo_compra,
+        _citas_puestas,
+        _ubicacion,
+        es_extemporanea,
+        es_ratificacion,
+        tiene_pdf,
+        modo_resp,
+        _correcciones=None,
+        _etapa_procesal=None,
+        _campos_finales=None,
+    ) -> "GlosaResult":
+        """Etapa 5 de `analizar`: qué deja el escrito NO LISTO, los avisos del final, el
+        resultado, la memoria y el registro de uso.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los últimos renglones de `analizar`, los que siguen a los retoques del texto final,
+        movidos tal cual, con sus comentarios y en el mismo orden:
+
+        - lo que bloquea el escrito (NO LISTO) y lo que falta antes de radicar, aparte;
+        - el riesgo, la confianza, el piloto y el porcentaje, que no contradicen al bloqueo;
+        - los avisos del valor objetado que el escrito no dice y del código SOAT de la entidad;
+        - la nota de la fecha del RIPS, primero entre lo que corrigió el motor;
+        - el `GlosaResult` que devuelve `analizar`;
+        - la memoria que dejó el análisis se libera;
+        - el registro de uso en PostHog: solo métricas, nunca texto del paciente.
+
+        No escribe en `self`, no espera nada (no lleva `await`) y termina con el mismo
+        `return`. Tres valores se leen con `locals().get`, porque hay caminos que no los
+        crean: `_correcciones`, `_etapa_procesal` y `_campos_finales`. `analizar` los pasa
+        también con `locals().get`, y aquí se leen igual: un parámetro es una variable
+        local, y si no venía, llega en None, que es lo que `locals().get` leía. Con
+        `verif_citas`, que siempre existe aquí, pasa lo mismo: se lee con `locals().get` y
+        encuentra el parámetro.
+        """
+        # `verif_citas` va también: un hallazgo de severidad ALTA es un
+        # bloqueo aunque no haya dejado marca en el texto (caso 2).
+        #
+        # 07-10-2026 (pedido de Yesid: «que ya se deje de salir respuestas con
+        # NO LISTO»). NO LISTO es solo el defecto del escrito. Lo que falta y
+        # completa el auditor —el soporte en la carpeta, la fecha, la cifra de
+        # la tarifa— va aparte, en `faltan_datos`: el escrito sale
+        # «LISTO — antes de radicar, complete…». Con la IA de prueba que contesta
+        # la objeción (`tools/medir_bateria_sin_ia.py`), 51 de los 58 casos de la
+        # batería salían NO LISTO solo por esto; ahora, 2 (sin entidad).
+        _motivos_bloqueo, _faltan_datos = separar_datos_y_defectos(
+            _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
+        )
+        if _dosis_duda:
+            _motivos_bloqueo = [
+                motivo_dosis_en_duda(_dosis_duda) if m == MOTIVO_DOSIS_EN_DUDA else m
+                for m in _motivos_bloqueo
+            ]
+        if _revisiones_fallidas:
+            # A3 (27-11-2026): una revisión que se cayó deja el escrito sin comprobar.
+            # Va antes del riesgo, la confianza y el piloto, que leen esta lista.
+            from app.services.marcas_de_bloqueo import motivo_revision_fallida
+
+            _motivos_bloqueo = [*_motivos_bloqueo, motivo_revision_fallida(_revisiones_fallidas)]
+        # 04-12-2026 (P-307: la lectura del PC dio 362 glosas con el texto cortado). Si al
+        # texto de la importación no le cupieron todos los conceptos, la IA no leyó esos, y
+        # el escrito no lo decía. Va con lo que se completa antes de radicar, que se ve en
+        # la pantalla y en el Excel de los robots, y el piloto no lo radica solo. No es un
+        # defecto del escrito: volver a analizar no lo arregla, lo revisa el auditor. No
+        # toca el escrito.
+        from app.services.recepcion_service import avisos_del_texto_de_la_glosa
+
+        _faltan_datos = [
+            *_faltan_datos,
+            *avisos_del_texto_de_la_glosa(str(getattr(data, "tabla_excel", "") or "")),
+        ]
+
+        # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
+        # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
+        # rojo de «NO RADICAR». Si el motor no deja radicar el escrito, la
+        # entidad va a encontrar el mismo defecto: el riesgo no puede quedar
+        # en verde. Manda el bloqueo, y cada motivo entra como factor a la
+        # vista para que se vea POR QUÉ subió.
+        try:
+            from app.services.riesgo_ratificacion import elevar_por_bloqueo
+
+            riesgo = elevar_por_bloqueo(riesgo, _motivos_bloqueo)
+        except Exception as _e_rb:
+            logger.debug(f"[RIESGO-BLOQUEO] no elevado: {_e_rb}")
+
+        # 28-09-2026 — lo mismo con la confianza, el auto-pilot y el porcentaje
+        # de éxito: con «NO LISTO» ninguno dice ENVIAR, enviable ni 95 %. Se
+        # calculaban antes de saber del bloqueo (corrida de la tarde de la 538275).
+        try:
+            from app.services.auto_pilot_decision import frenar_por_bloqueo
+            from app.services.confidence_scorer import bajar_por_bloqueo
+
+            confianza = bajar_por_bloqueo(confianza, _motivos_bloqueo)
+            # El piloto automático no radica solo con un dato pendiente: lo
+            # tiene que completar una persona. Pero sin decir que «no deja
+            # radicar» ni subir a «intervenir»: el escrito está listo.
+            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo, datos=_faltan_datos)
+            _conf_bloq = (confianza or {}).get("score") if isinstance(confianza, dict) else None
+            if _motivos_bloqueo and isinstance(_conf_bloq, (int, float)):
+                # Solo el techo de «confianza + 10». Sin volver a descontar las
+                # citas, que ya se descontaron, y sin el piso de 15: un porcentaje
+                # que ya estaba en 7 no puede subir por estar bloqueado.
+                score = round(min(float(score), _conf_bloq * 100.0 + 10.0), 1)
+        except Exception as _e_cb:
+            logger.debug(f"[CONFIANZA-BLOQUEO] no aplicado: {_e_cb}")
+
+        # 14-10-2026 (batería b5dd0fd1, H06). El segundo intento que pide el valor
+        # objetado («valor_no_textual») puede volver sin él, y el motor se queda con
+        # la primera respuesta sin decir nada: N12-3 y N08-1 salieron sin la cifra.
+        # Es un aviso, no un NO LISTO: endurecerlo es decisión de Yesid.
+        #
+        # Solo cuando el motor pidió ese segundo intento (`_pidio_la_cifra`; R-02 de
+        # la revisión en contra). Antes salía en cualquier escrito sin la cifra, y le
+        # pedía al auditor editar a mano textos fijos aprobados que no pasan por la
+        # IA —la ratificación (N20) y la extemporánea (N21)— y las plantillas del
+        # banco, que P-47 deja como están mientras Yesid decide.
+        try:
+            _dig_obj = re.sub(r"[^\d]", "", str(valor_raw or ""))
+            _arg_final = _solo_texto_argumento(dictamen or "") or ""
+            if (
+                _pidio_la_cifra
+                and len(_dig_obj) >= 4
+                and not str(valor_raw or "").upper().startswith("EL VALOR")
+                and _arg_final.strip()
+                and _dig_obj not in re.sub(r"[^\d]", "", _arg_final)
+            ):
+                _correcciones = list(locals().get("_correcciones") or []) + [
+                    f"OJO: el escrito no dice el valor objetado ({valor_raw}). La entidad "
+                    "lee primero la cifra: escríbala en el párrafo de la glosa antes de "
+                    "radicar."
+                ]
+        except Exception as _e_vo:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[VALOR-AUSENTE] aviso no aplicado: {_e_vo}")
+
+        # 09-12-2026 (P-60, G-73): si el motor halló con qué código SOAT liquidó la
+        # entidad y el escrito no lo dice, se avisa con la frase para pegarla. Es un
+        # aviso, no un NO LISTO: el escrito no queda mal por callarlo.
+        try:
+            if _soat_de_la_entidad is not None:
+                from app.services.codigo_soat_de_la_entidad import (
+                    el_escrito_lo_dice,
+                    frase_para_el_escrito,
+                )
+
+                _arg_p60 = _solo_texto_argumento(dictamen or "") or ""
+                if _arg_p60.strip() and not el_escrito_lo_dice(_arg_p60, _soat_de_la_entidad):
+                    _correcciones = list(locals().get("_correcciones") or []) + [
+                        "OJO: el escrito no dice con qué código SOAT liquidó la entidad. "
+                        "La tabla del motor lo halló; agréguelo con «✍ Corregir a mano»: «"
+                        + frase_para_el_escrito(_soat_de_la_entidad)
+                        + "»"
+                    ]
+        except Exception as _e_p60a:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[SOAT-DE-LA-ENTIDAD] aviso no aplicado: {_e_p60a}")
+
+        # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
+        # también los de salida temprana: el texto fijo y el dictamen directo
+        # escogen el contrato con esa fecha. No es una corrección inventada:
+        # es de dónde salió un dato.
+        if _nota_fecha_rips:
+            _correcciones = [_nota_fecha_rips] + list(locals().get("_correcciones") or [])
+
+        resultado = GlosaResult(
+            tipo=f"RESPUESTA {cod_res}",
+            resumen=f"DEFENSA TÉCNICA: {pac_ia}",
+            dictamen=dictamen,
+            codigo_glosa=codigo_det,
+            valor_objetado=valor_raw,
+            valor_objetado_glosa=(valor_de_la_glosa if valor_de_la_glosa != valor_raw else None),
+            paciente=pac_ia,
+            mensaje_tiempo=msg_tiempo,
+            color_tiempo=color_tiempo,
+            etapa_procesal=(locals().get("_etapa_procesal") or "INICIAL"),
+            score=score,
+            dias_restantes=max(0, DIAS_HABILES_LIMITE_EXTEMPORANEA - dias),
+            modelo_ia=modelo_usado,
+            riesgo_ratificacion=riesgo,
+            accion_ia=(accion_ia or None),
+            valor_aceptar_ia=(valor_aceptar_ia if valor_aceptar_ia > 0 else None),
+            valor_defender_ia=(valor_defender_ia if valor_defender_ia > 0 else None),
+            verificacion_citas=verif_citas,
+            # Lo que las redes arreglaron solas. locals().get porque hay
+            # caminos de salida temprana que no pasan por el bloque de redes:
+            # en esos el campo va vacío, que es la verdad, no una lista falsa.
+            correcciones=(locals().get("_correcciones") or None),
+            # La misma fecha, para la constancia contractual del expediente:
+            # así no vuelve al share ni puede salir con otra.
+            fecha_servicio_rips=(_fecha_servicio if _rips_servicio is not None else None),
+            confianza=confianza,
+            auto_pilot=auto_pilot,
+            # Mejora #3: campos estructurados confirmados (None si flag OFF o
+            # la IA no emitió el bloque). locals().get evita NameError si el
+            # flujo no pasó por el bloque de extracción (p.ej. early-return).
+            campos_estructurados=locals().get("_campos_finales"),
+            bloqueado_para_radicar=bool(_motivos_bloqueo),
+            motivos_bloqueo=(_motivos_bloqueo or None),
+            faltan_datos=(_faltan_datos or None),
+            no_exigibles_contestados=(
+                list(_fijo_compra.get("no_exigibles") or []) or None
+                if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra
+                else None
+            ),
+            # 27-10-2026 (MP-13): lo que el escrito cita de los soportes, para la
+            # pantalla. Solo si el escrito pasó por `con_las_citas`.
+            soportes_citados=(
+                SoportesCitados.model_validate(_ubicacion)
+                if _citas_puestas and _ubicacion
+                else None
+            ),
+        )
+        # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
+        # decodificados, prompts grandes, y caché de respuestas IA. Si no
+        # forzamos GC ahora, varios análisis seguidos llegan al límite y
+        # disparan OOM kill (~90s downtime). Llamada explícita reduce
+        # picos de heap entre 50-80 MB en pruebas locales.
+        try:
+            import gc as _gc
+
+            _gc.collect()
+        except Exception:
+            pass  # adorno: si falla, no pasa nada (liberar memoria)
+
+        # PostHog event tracking. Best-effort, no falla si está down.
+        # OJO: solo enviamos métricas, NUNCA texto del paciente / dictamen.
+        # 08-09-2026: esto era `float(re.sub(r"[^\d.]", "", valor_raw))`, que lee
+        # el punto de MILES como decimal: «$ 19.500» daba 19.5, y con dos puntos
+        # («$ 1.240.000») reventaba y caía en el except con 0.0. O sea que TODA
+        # glosa de más de un millón se contaba en el cajón «<100K».
+        # `parse_valor_cop` entiende el formato colombiano y existe justo para esto.
+        try:
+            from app.utils.moneda import parse_valor_cop as _pvc_tel
+
+            _valor_num = float(_pvc_tel(valor_raw) or 0)
+        except Exception:
+            _valor_num = 0.0
+        try:
+            from app.services.posthog_service import capture
+
+            capture(
+                event="glosa_analizada",
+                distinct_id=hint_gestor or "anonimo",
+                properties={
+                    "eps": (data.eps or "").upper()[:80],
+                    "codigo_glosa": codigo_det,
+                    "codigo_respuesta": cod_res,
+                    "tipo_glosa": tipo_glosa,
+                    "modelo_ia": modelo_usado,
+                    "score": score,
+                    "es_extemporanea": bool(es_extemporanea),
+                    "es_ratificacion": bool(es_ratificacion),
+                    "tiene_pdf": bool(tiene_pdf),
+                    "valor_objetado_bucket": (
+                        "<100K"
+                        if _valor_num < 100_000
+                        else "<1M"
+                        if _valor_num < 1_000_000
+                        else "<10M"
+                        if _valor_num < 10_000_000
+                        else ">=10M"
+                    ),
+                    "primary_ai_config": self.primary_ai,
+                    "modo_resp": modo_resp,
+                },
+            )
+        except Exception:
+            pass  # adorno: si falla, no pasa nada (el registro de uso no debe romper el análisis)
+
+        return resultado
+
     @_grab.grabar_analisis
     async def analizar(
         self,
@@ -26600,239 +26899,49 @@ class GlosaService:
                 logger.info(f"[QG] freno al día con el texto final: {_frenos_levantados}")
         except Exception as _e_fg:  # noqa: BLE001 — el freno se queda como lo puso el gate
             logger.warning(f"[QG] no se pudo volver a mirar el freno del gate: {_e_fg}")
-        # `verif_citas` va también: un hallazgo de severidad ALTA es un
-        # bloqueo aunque no haya dejado marca en el texto (caso 2).
-        #
-        # 07-10-2026 (pedido de Yesid: «que ya se deje de salir respuestas con
-        # NO LISTO»). NO LISTO es solo el defecto del escrito. Lo que falta y
-        # completa el auditor —el soporte en la carpeta, la fecha, la cifra de
-        # la tarifa— va aparte, en `faltan_datos`: el escrito sale
-        # «LISTO — antes de radicar, complete…». Con la IA de prueba que contesta
-        # la objeción (`tools/medir_bateria_sin_ia.py`), 51 de los 58 casos de la
-        # batería salían NO LISTO solo por esto; ahora, 2 (sin entidad).
-        _motivos_bloqueo, _faltan_datos = separar_datos_y_defectos(
-            _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
-        )
-        if _dosis_duda:
-            _motivos_bloqueo = [
-                motivo_dosis_en_duda(_dosis_duda) if m == MOTIVO_DOSIS_EN_DUDA else m
-                for m in _motivos_bloqueo
-            ]
-        if _revisiones_fallidas:
-            # A3 (27-11-2026): una revisión que se cayó deja el escrito sin comprobar.
-            # Va antes del riesgo, la confianza y el piloto, que leen esta lista.
-            from app.services.marcas_de_bloqueo import motivo_revision_fallida
-
-            _motivos_bloqueo = [*_motivos_bloqueo, motivo_revision_fallida(_revisiones_fallidas)]
-        # 04-12-2026 (P-307: la lectura del PC dio 362 glosas con el texto cortado). Si al
-        # texto de la importación no le cupieron todos los conceptos, la IA no leyó esos, y
-        # el escrito no lo decía. Va con lo que se completa antes de radicar, que se ve en
-        # la pantalla y en el Excel de los robots, y el piloto no lo radica solo. No es un
-        # defecto del escrito: volver a analizar no lo arregla, lo revisa el auditor. No
-        # toca el escrito.
-        from app.services.recepcion_service import avisos_del_texto_de_la_glosa
-
-        _faltan_datos = [
-            *_faltan_datos,
-            *avisos_del_texto_de_la_glosa(str(getattr(data, "tabla_excel", "") or "")),
-        ]
-
-        # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
-        # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
-        # rojo de «NO RADICAR». Si el motor no deja radicar el escrito, la
-        # entidad va a encontrar el mismo defecto: el riesgo no puede quedar
-        # en verde. Manda el bloqueo, y cada motivo entra como factor a la
-        # vista para que se vea POR QUÉ subió.
-        try:
-            from app.services.riesgo_ratificacion import elevar_por_bloqueo
-
-            riesgo = elevar_por_bloqueo(riesgo, _motivos_bloqueo)
-        except Exception as _e_rb:
-            logger.debug(f"[RIESGO-BLOQUEO] no elevado: {_e_rb}")
-
-        # 28-09-2026 — lo mismo con la confianza, el auto-pilot y el porcentaje
-        # de éxito: con «NO LISTO» ninguno dice ENVIAR, enviable ni 95 %. Se
-        # calculaban antes de saber del bloqueo (corrida de la tarde de la 538275).
-        try:
-            from app.services.auto_pilot_decision import frenar_por_bloqueo
-            from app.services.confidence_scorer import bajar_por_bloqueo
-
-            confianza = bajar_por_bloqueo(confianza, _motivos_bloqueo)
-            # El piloto automático no radica solo con un dato pendiente: lo
-            # tiene que completar una persona. Pero sin decir que «no deja
-            # radicar» ni subir a «intervenir»: el escrito está listo.
-            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo, datos=_faltan_datos)
-            _conf_bloq = (confianza or {}).get("score") if isinstance(confianza, dict) else None
-            if _motivos_bloqueo and isinstance(_conf_bloq, (int, float)):
-                # Solo el techo de «confianza + 10». Sin volver a descontar las
-                # citas, que ya se descontaron, y sin el piso de 15: un porcentaje
-                # que ya estaba en 7 no puede subir por estar bloqueado.
-                score = round(min(float(score), _conf_bloq * 100.0 + 10.0), 1)
-        except Exception as _e_cb:
-            logger.debug(f"[CONFIANZA-BLOQUEO] no aplicado: {_e_cb}")
-
-        # 14-10-2026 (batería b5dd0fd1, H06). El segundo intento que pide el valor
-        # objetado («valor_no_textual») puede volver sin él, y el motor se queda con
-        # la primera respuesta sin decir nada: N12-3 y N08-1 salieron sin la cifra.
-        # Es un aviso, no un NO LISTO: endurecerlo es decisión de Yesid.
-        #
-        # Solo cuando el motor pidió ese segundo intento (`_pidio_la_cifra`; R-02 de
-        # la revisión en contra). Antes salía en cualquier escrito sin la cifra, y le
-        # pedía al auditor editar a mano textos fijos aprobados que no pasan por la
-        # IA —la ratificación (N20) y la extemporánea (N21)— y las plantillas del
-        # banco, que P-47 deja como están mientras Yesid decide.
-        try:
-            _dig_obj = re.sub(r"[^\d]", "", str(valor_raw or ""))
-            _arg_final = _solo_texto_argumento(dictamen or "") or ""
-            if (
-                _pidio_la_cifra
-                and len(_dig_obj) >= 4
-                and not str(valor_raw or "").upper().startswith("EL VALOR")
-                and _arg_final.strip()
-                and _dig_obj not in re.sub(r"[^\d]", "", _arg_final)
-            ):
-                _correcciones = list(locals().get("_correcciones") or []) + [
-                    f"OJO: el escrito no dice el valor objetado ({valor_raw}). La entidad "
-                    "lee primero la cifra: escríbala en el párrafo de la glosa antes de "
-                    "radicar."
-                ]
-        except Exception as _e_vo:  # noqa: BLE001 — sin el aviso, como antes
-            logger.debug(f"[VALOR-AUSENTE] aviso no aplicado: {_e_vo}")
-
-        # 09-12-2026 (P-60, G-73): si el motor halló con qué código SOAT liquidó la
-        # entidad y el escrito no lo dice, se avisa con la frase para pegarla. Es un
-        # aviso, no un NO LISTO: el escrito no queda mal por callarlo.
-        try:
-            if _soat_de_la_entidad is not None:
-                from app.services.codigo_soat_de_la_entidad import (
-                    el_escrito_lo_dice,
-                    frase_para_el_escrito,
-                )
-
-                _arg_p60 = _solo_texto_argumento(dictamen or "") or ""
-                if _arg_p60.strip() and not el_escrito_lo_dice(_arg_p60, _soat_de_la_entidad):
-                    _correcciones = list(locals().get("_correcciones") or []) + [
-                        "OJO: el escrito no dice con qué código SOAT liquidó la entidad. "
-                        "La tabla del motor lo halló; agréguelo con «✍ Corregir a mano»: «"
-                        + frase_para_el_escrito(_soat_de_la_entidad)
-                        + "»"
-                    ]
-        except Exception as _e_p60a:  # noqa: BLE001 — sin el aviso, como antes
-            logger.debug(f"[SOAT-DE-LA-ENTIDAD] aviso no aplicado: {_e_p60a}")
-
-        # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
-        # también los de salida temprana: el texto fijo y el dictamen directo
-        # escogen el contrato con esa fecha. No es una corrección inventada:
-        # es de dónde salió un dato.
-        if _nota_fecha_rips:
-            _correcciones = [_nota_fecha_rips] + list(locals().get("_correcciones") or [])
-
-        resultado = GlosaResult(
-            tipo=f"RESPUESTA {cod_res}",
-            resumen=f"DEFENSA TÉCNICA: {pac_ia}",
+        # Fase 2 de la auditoría, etapa 5 (10-12-2026): lo que bloquea, los avisos del
+        # final, el resultado, la memoria y el registro de uso, en `_armar_el_resultado`.
+        # Los tres de `locals().get` van igual: hay caminos que no los crean.
+        return self._armar_el_resultado(
+            data,
+            hint_gestor,
             dictamen=dictamen,
-            codigo_glosa=codigo_det,
-            valor_objetado=valor_raw,
-            valor_objetado_glosa=(valor_de_la_glosa if valor_de_la_glosa != valor_raw else None),
-            paciente=pac_ia,
-            mensaje_tiempo=msg_tiempo,
-            color_tiempo=color_tiempo,
-            etapa_procesal=(locals().get("_etapa_procesal") or "INICIAL"),
-            score=score,
-            dias_restantes=max(0, DIAS_HABILES_LIMITE_EXTEMPORANEA - dias),
-            modelo_ia=modelo_usado,
-            riesgo_ratificacion=riesgo,
-            accion_ia=(accion_ia or None),
-            valor_aceptar_ia=(valor_aceptar_ia if valor_aceptar_ia > 0 else None),
-            valor_defender_ia=(valor_defender_ia if valor_defender_ia > 0 else None),
-            verificacion_citas=verif_citas,
-            # Lo que las redes arreglaron solas. locals().get porque hay
-            # caminos de salida temprana que no pasan por el bloque de redes:
-            # en esos el campo va vacío, que es la verdad, no una lista falsa.
-            correcciones=(locals().get("_correcciones") or None),
-            # La misma fecha, para la constancia contractual del expediente:
-            # así no vuelve al share ni puede salir con otra.
-            fecha_servicio_rips=(_fecha_servicio if _rips_servicio is not None else None),
+            verif_citas=verif_citas,
+            _dosis_duda=_dosis_duda,
+            _revisiones_fallidas=_revisiones_fallidas,
+            riesgo=riesgo,
             confianza=confianza,
             auto_pilot=auto_pilot,
-            # Mejora #3: campos estructurados confirmados (None si flag OFF o
-            # la IA no emitió el bloque). locals().get evita NameError si el
-            # flujo no pasó por el bloque de extracción (p.ej. early-return).
-            campos_estructurados=locals().get("_campos_finales"),
-            bloqueado_para_radicar=bool(_motivos_bloqueo),
-            motivos_bloqueo=(_motivos_bloqueo or None),
-            faltan_datos=(_faltan_datos or None),
-            no_exigibles_contestados=(
-                list(_fijo_compra.get("no_exigibles") or []) or None
-                if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra
-                else None
-            ),
-            # 27-10-2026 (MP-13): lo que el escrito cita de los soportes, para la
-            # pantalla. Solo si el escrito pasó por `con_las_citas`.
-            soportes_citados=(
-                SoportesCitados.model_validate(_ubicacion)
-                if _citas_puestas and _ubicacion
-                else None
-            ),
+            score=score,
+            valor_raw=valor_raw,
+            _pidio_la_cifra=_pidio_la_cifra,
+            _soat_de_la_entidad=_soat_de_la_entidad,
+            _nota_fecha_rips=_nota_fecha_rips,
+            cod_res=cod_res,
+            pac_ia=pac_ia,
+            codigo_det=codigo_det,
+            valor_de_la_glosa=valor_de_la_glosa,
+            msg_tiempo=msg_tiempo,
+            color_tiempo=color_tiempo,
+            dias=dias,
+            modelo_usado=modelo_usado,
+            accion_ia=accion_ia,
+            valor_aceptar_ia=valor_aceptar_ia,
+            valor_defender_ia=valor_defender_ia,
+            _fecha_servicio=_fecha_servicio,
+            _rips_servicio=_rips_servicio,
+            tipo_glosa=tipo_glosa,
+            _fijo_compra=_fijo_compra,
+            _citas_puestas=_citas_puestas,
+            _ubicacion=_ubicacion,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            tiene_pdf=tiene_pdf,
+            modo_resp=modo_resp,
+            _correcciones=locals().get("_correcciones"),
+            _etapa_procesal=locals().get("_etapa_procesal"),
+            _campos_finales=locals().get("_campos_finales"),
         )
-        # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
-        # decodificados, prompts grandes, y caché de respuestas IA. Si no
-        # forzamos GC ahora, varios análisis seguidos llegan al límite y
-        # disparan OOM kill (~90s downtime). Llamada explícita reduce
-        # picos de heap entre 50-80 MB en pruebas locales.
-        try:
-            import gc as _gc
-
-            _gc.collect()
-        except Exception:
-            pass  # adorno: si falla, no pasa nada (liberar memoria)
-
-        # PostHog event tracking. Best-effort, no falla si está down.
-        # OJO: solo enviamos métricas, NUNCA texto del paciente / dictamen.
-        # 08-09-2026: esto era `float(re.sub(r"[^\d.]", "", valor_raw))`, que lee
-        # el punto de MILES como decimal: «$ 19.500» daba 19.5, y con dos puntos
-        # («$ 1.240.000») reventaba y caía en el except con 0.0. O sea que TODA
-        # glosa de más de un millón se contaba en el cajón «<100K».
-        # `parse_valor_cop` entiende el formato colombiano y existe justo para esto.
-        try:
-            from app.utils.moneda import parse_valor_cop as _pvc_tel
-
-            _valor_num = float(_pvc_tel(valor_raw) or 0)
-        except Exception:
-            _valor_num = 0.0
-        try:
-            from app.services.posthog_service import capture
-
-            capture(
-                event="glosa_analizada",
-                distinct_id=hint_gestor or "anonimo",
-                properties={
-                    "eps": (data.eps or "").upper()[:80],
-                    "codigo_glosa": codigo_det,
-                    "codigo_respuesta": cod_res,
-                    "tipo_glosa": tipo_glosa,
-                    "modelo_ia": modelo_usado,
-                    "score": score,
-                    "es_extemporanea": bool(es_extemporanea),
-                    "es_ratificacion": bool(es_ratificacion),
-                    "tiene_pdf": bool(tiene_pdf),
-                    "valor_objetado_bucket": (
-                        "<100K"
-                        if _valor_num < 100_000
-                        else "<1M"
-                        if _valor_num < 1_000_000
-                        else "<10M"
-                        if _valor_num < 10_000_000
-                        else ">=10M"
-                    ),
-                    "primary_ai_config": self.primary_ai,
-                    "modo_resp": modo_resp,
-                },
-            )
-        except Exception:
-            pass  # adorno: si falla, no pasa nada (el registro de uso no debe romper el análisis)
-
-        return resultado
 
     def _calcular_score(
         self,
