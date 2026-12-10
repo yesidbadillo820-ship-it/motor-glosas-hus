@@ -125,4 +125,9 @@ queda como estaba: llamar «unilateral» el descuento del contrato sigue NO LIST
     `test_los_regimenes_propios_sin_el_plan_de_las_eps.py` y
     `test_la_arl_sin_el_regimen_de_salud.py`;
   - P-54: `test_bateria_9c39ebc3_exigible.py`;
-  - P-70: `test_el_plan_de_sanidad_sin_su_texto.py` (los de PP-4).
+  - P-70: `test_el_plan_de_sanidad_sin_su_texto.py` (los de PP-4);
+  - P-66: `test_la_autocritica_no_mete_citas.py`. La primera batería completa salió
+    ROJA con una sola falla, de este lote: el espía de la guarda de citas tenía la firma
+    vieja y no recibía `texto_glosa`. La autocrítica fallaba con `TypeError`, y la guarda
+    se quedaba sin el pedido. Ahora el espía pasa lo que le llegue de más, y la prueba
+    mira también que la guarda reciba el texto de la glosa.
