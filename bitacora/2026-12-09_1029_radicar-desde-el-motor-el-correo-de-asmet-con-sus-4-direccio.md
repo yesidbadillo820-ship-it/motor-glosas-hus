@@ -161,6 +161,22 @@ piloto: el tipo del soporte se escribe letra por letra, como en la grabación, y
 oprimir «Enviar» SIE pregunta en cualquier cuadro, el robot contesta que sí y deja el
 pantallazo «PREGUNTA».
 
+**Radicada en SIE el 10-12-2026, a las 8:19 a. m., con el GI-33-5829-2026.** El tercer
+piloto llenó los 13 renglones, subió el PDF y oprimió «Enviar». SIE no dio ningún aviso y
+volvió a la búsqueda; el robot la dejó dudosa porque «Trazabilidad» no traía la fecha. Los
+pantallazos que mandó Yesid lo aclararon: en la búsqueda, la columna «Envio Respuesta» decía
+«2026/12/10 00:00» (el día antes estaba vacía), y la pestaña «Trazabilidad» trae vacíos
+todos sus campos, hasta la fecha de radicación. Yesid: «pero el del primer pantallazo es la
+evidencia que necesitamos que si ya esta la respuesta». La marcó «Sí quedó» con ese
+pantallazo. La carpeta del GI que mandó trae el PDF de 13 páginas (carátula: $ 140.500
+objetado, $ 0 aceptado; los 5 conceptos con RE9502 y 34 días hábiles; la relación de
+soportes; y el pantallazo de SIE) y, en SOPORTES, el PDF radicable y el mismo pantallazo. El
+zip no se sube al repo, porque trae el nombre del paciente.
+
+Desde ahí, lo que dice si la respuesta salió es «Envio Respuesta»: antes de escribir, para
+no enviar dos veces, y después de «Enviar», para dejarla radicada sola con el pantallazo de
+la búsqueda. Se quitó la lectura de «Trazabilidad».
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -170,14 +186,10 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
   «Analizar glosa».
 
 #### PENDIENTE
-- **La HUS0000566059 por el robot de DUSAKAWI, con el GI-33-5829-2026.** La clave ya está
-  guardada en el PC, el escrito ya dice 34 días y el ensayo de las 4:41 p. m. quedó «Listo
-  para el piloto». Los pilotos de las 4:43 y las 5:17 pararon sin enviar nada (el
-  desplegable del renglón 2 y «Seleccione»). Falta marcar «✕ No quedó» en la ventana,
-  fusionar el arreglo de «Seleccione», actualizar el motor y volver a oprimir «🤖 Radicar en
-  SIE (DUSAKAWI)» en «Marcar radicada». El
-  primer envío dirá el aviso real de SIE (P-313); la observación entera ya cupo en el
-  ensayo. SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
+- Anotar el GI-33-5829-2026 de la HUS0000566059 (Cabildos, radicada en SIE el 10-12) en el
+  control de Cartera y en el registro de GI de Yesid.
+- Fusionar el arreglo de «Envio Respuesta» y actualizar el motor del PC, para que la próxima
+  de DUSAKAWI quede radicada sola.
 - Que Yesid cambie la clave de SIE, que llegó al chat en la grabación, y la vuelva a
   guardar en el PC (el comando está en `tools/README_radicar_glosas_dusakawi.md`).
 - Que Cartera cambie en la ficha la dirección de DUSAKAWI: `homeIps.xhtml` abre sin sesión;
@@ -214,8 +226,8 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 La lista A, por margen de Cartera (el plazo del motor va entre paréntesis):
 - **11-12 (15-12):**
   - ASMET 565486, por correo;
-  - Cabildos 566059, con el robot de SIE (DUSAKAWI), y CAPRESOCA 580908, con el suyo,
-    que falta hacer (G-63). Según la ficha, CAPRESOCA también es SIE
+  - ~~Cabildos 566059~~ radicada el 10-12 con el robot de SIE (GI-33-5829-2026), y
+    CAPRESOCA 580908, con el suyo, que falta hacer (G-63). Según la ficha, CAPRESOCA también es SIE
     (`prestadores.capresoca.gov.co/app_sie/loginIps.xhtml`): puede que le sirva el mismo
     robot con su dirección (sin comprobar);
   - FAMISANAR 580254, por correo;
@@ -349,3 +361,15 @@ entidad»).
     cuadro cualquiera (`pregunta`). Hay 66 pruebas (27 en el navegador);
   - `tools/README_radicar_glosas_dusakawi.md` (pasos 7 y 8) y
     `docs/DECISIONES_DEL_AUDITOR.md` (G-63).
+- **«Envio Respuesta» (después del tercer piloto, que sí envió):**
+  - `tools/radicar_glosas_dusakawi.py`: `envio_respuesta` lee la columna «Envio Respuesta»
+    de la fila de la factura en la búsqueda. `buscar_la_factura` la devuelve con la forma en
+    que salió, y `editar_la_factura` abre el lápiz; `abrir_la_factura` hace las dos.
+    `por_que_no_se_envia` y `enviar` deciden con esa columna. Se quitaron
+    `respuesta_en_trazabilidad` y `fecha_de_respuesta`;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: en el SIE imitado, la búsqueda trae
+    «Envio Respuesta» (`ya_enviada`, `envio_no_cambia`, `sin_columna_envio`) y, después de
+    «Enviar», vuelve a la búsqueda como el de verdad. Hay 66 pruebas (28 en el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 3 y 9, lo que todavía no hace y el
+    ensayo), `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2) y `docs/DECISIONES_DEL_AUDITOR.md`
+    (G-63 y P-313).

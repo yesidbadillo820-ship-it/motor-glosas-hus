@@ -1297,6 +1297,19 @@ decida (mandamiento 9 de `CLAUDE.md`).
         contesta «Sí», «Aceptar» o «Confirmar» y deja antes el pantallazo «PREGUNTA». Antes
         solo contestaba en el cuadro de confirmar de PrimeFaces. El envío de SIE todavía no
         se ha visto (P-313).
+    - *El tercer piloto, el 10-12-2026 a las 8:19 a. m.: radicada.* El robot llenó los 13
+      renglones, subió el PDF y oprimió «Enviar». SIE no dio ningún aviso y volvió a la
+      búsqueda, y el robot la dejó dudosa porque «Trazabilidad» no traía la fecha. Los
+      pantallazos que mandó Yesid lo aclararon: en la búsqueda, la columna «Envio Respuesta»
+      decía «2026/12/10 00:00» (el día antes, vacía), y «Trazabilidad» trae vacíos todos sus
+      campos, hasta la fecha de radicación. Yesid, con el primero: «pero el del primer
+      pantallazo es la evidencia que necesitamos que si ya esta la respuesta». La marcó «Sí
+      quedó» con ese pantallazo, y la carpeta del GI-33-5829-2026 quedó con 13 páginas.
+      - → *Lo aplicó Claude:* lo que dice si la respuesta salió es «Envio Respuesta», antes
+        de escribir (si ya tiene fecha, no se envía otra vez) y después de «Enviar» (con
+        fecha queda radicada, y el comprobante es el pantallazo de la búsqueda). Se quitó
+        la lectura de «Trazabilidad». *Corrige lo de arriba:* la «Trazabilidad» vacía del
+        09-12 no decía nada, porque esa pestaña sale vacía siempre.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
@@ -12622,11 +12635,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     del 09-12-2026 (5:18 p. m.) mostró las cuatro del desplegable: «Glosa 996 (GI = 0)»,
     «Glosa 997 (GTA = 100)», «Glosa 998 (GPA > 0 < 100)» y «Glosa 999 (GNA = 0)». Cuál va
     con cada código del motor lo decide Yesid;
-  - el aviso de SIE al enviar. Hasta verlo, manda «Trazabilidad» (la fecha de respuesta
-    de la Glosa 1), y el aviso solo cuenta si esa pestaña no se puede leer. Entonces el
-    robot lo lee por sus palabras («con éxito», «guardado», «radicado»…);
-  - cuántas letras admite la observación. El escrito de la extemporánea tiene unas
-    770; si SIE lo corta, el robot para antes de enviar;
+  - el aviso de SIE al enviar. → *Visto el 10-12-2026:* SIE no da ninguno; vuelve a la
+    búsqueda con la fecha en «Envio Respuesta», que es lo que manda;
+  - cuántas letras admite la observación. → *Visto el 10-12-2026:* el escrito de la
+    extemporánea (unas 770 letras) cupo entero en los 13 renglones;
   - si SIE guarda la respuesta apenas se escoge en un renglón, sin «Enviar». Después de
     la grabación, la HUS566059 mostraba «Glosa 996» en los 13 renglones. El ensayo también
     escoge la del primer renglón.
