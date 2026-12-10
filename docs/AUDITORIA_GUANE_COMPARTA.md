@@ -859,13 +859,16 @@ nuevo:
 
 Detalle y correcciones: `bitacora/2026-12-10_1210_auditoria-guane-comparta-el-informe-ejecutivo-version-5.md`.
 
-**La versión 6 (10-12, tarde).** Sale con lo que mostró el diagnóstico de las 12:43 (abajo,
-en «Lo que mostró el diagnóstico»). Es `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`,
-con las mismas reglas, para guardarlo junto al v5 sin reemplazarlo. Cambia la parte 5.4, la
-caja de lo esencial, el paso 2 del plan y el anexo:
-- el sello y el escáner van desfasados de forma ordenada, de 4 a 27 días por lote;
-- falta saber de quién es el sello;
-- «con "Comparta" cerca» no dice de quién es el sello.
+**La versión 6 (10-12, tarde).** Sale con lo que mostraron el diagnóstico de las 12:43 y la
+revisión del Excel de los sellos (abajo, en «Lo que mostró el diagnóstico…»). Es
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`, con las mismas reglas, para guardarlo
+junto al v5 sin reemplazarlo. Se entregó dos veces. La primera decía que la fecha leída era
+la del sello y que iba de 4 a 27 días antes que el escáner; el Excel mostró que no. Vale la
+segunda, que cambia la parte 5.4, la caja de lo esencial, un riesgo, el paso 2 del plan y el
+anexo:
+- la fecha que tomó el detector casi nunca es la del sello, sino una fecha impresa;
+- donde se lee la fecha propia del sello, coincide con el escáner en 165 de 203 (81 %);
+- por su forma, lo más probable es que el sello sea de Comparta.
 
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
@@ -1503,46 +1506,46 @@ cd C:\motor-glosas\repo
 
 Sesión normal, sin administrador. Un par de minutos.
 
-### Lo que mostró el diagnóstico (10-12, 12:43)
+### Lo que mostró el diagnóstico (10-12, 12:43) y la revisión del Excel
 
-Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt`, de la versión 2026-12-10.3. Las
-cifras del cruce son las mismas de las 11:45. Todo es preliminar.
+Fuentes: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt` y el Excel
+`SELLOS_DE_RADICACION_20261210_124314.xlsx`, que Yesid subió al chat. El Excel se revisó
+con un filtro que deja ver solo las palabras de sello o de entidad, las fechas y los
+números cortos. Lo demás sale como «…», nombres de pacientes incluidos. Todo es preliminar.
 
-- **La fecha que toma el detector es la del sello, no la de la factura.**
-  - A 917 de los 958 sellos los marcó la palabra «RADICADO».
-  - En al menos 142, justo después dice «CUENTAS MEDICAS».
-  - En al menos 429, la fecha va justo después de «FECHA :».
-  - Frente a la factura, 851 son de 8 días a 12 meses posteriores, 38 son del mismo día y
-    36 son anteriores. Esos 36 no pueden ser la radicación de esa factura: se miran a mano.
-- **El sello y el escáner no se contradicen al azar: van desfasados.**
-  - De los 830 que se pueden comparar, 728 tienen el sello de 1 a 30 días antes que la
-    fecha del escáner: 481 de 8 a 30 días y 247 de 1 a 7.
-  - 62 son del mismo día, 20 son de 1 a 12 meses antes y solo 20 son posteriores.
-  - En los 14 lotes con 10 sellos o más, la fecha de sello que más se repite es siempre de
-    4 a 27 días antes que la del lote, y reúne 587 de sus 822 sellos. Por ejemplo:
+- **Primero se leyó mal.** Con el resumen solo, parecía que la fecha leída era la del sello
+  y que el sello iba de 4 a 27 días antes que el escáner, lote por lote. Así lo dijo la
+  primera v6 del informe. Las frases del Excel mostraron que no.
+- **La fecha que tomó el detector casi nunca es la del sello.** Cerca del sello hay otras
+  fechas impresas:
+  - el encabezado de impresión del sistema, «USUARIO: … FECHA: dd/mm/aaaa HORA: … PAGINA:
+    #»: 393 de los 958;
+  - la factura electrónica, «DOCUMENTO GENERADO EL dd/mm/aaaa … POR EL PROVEEDOR
+    TECNOLOGICO … SAS CON NIT …»: 281;
+  - otra «FECHA:», casi siempre del mismo encabezado: 99.
 
-    | Lote del escáner | Sellos | La fecha que más se repite | Cuántas | Días |
-    |---|---:|---|---:|---:|
-    | 13/05/2021 | 135 | 16/04/2021 | 126 | −27 |
-    | 11/06/2021 | 88 | 25/05/2021 | 87 | −17 |
-    | 15/07/2021 | 59 | 02/07/2021 | 57 | −13 |
-    | 09/11/2020 | 48 | 31/10/2020 | 44 | −9 |
-    | 08/10/2020 | 73 | 03/10/2020 | 44 | −5 |
-- **Lo que quiere decir** (lo dedujo Claude, sin comprobar): el sello y el escáner hablan
-  de los mismos lotes en dos momentos distintos. La duda de las 11:45 se resuelve a medias.
-  Los sellos sí se repiten por lote, pero unos días antes de la fecha del escáner.
-- **Falta saber de quién es el sello.**
-  - Si es de Comparta (de su oficina de cuentas médicas), la fecha del sello sería la del
-    recibido, y la del escáner una posterior.
-  - Si es de la propia Clínica, la del escáner sería la del envío.
-  - En la tabla, «sello de Comparta» quiere decir que «COMPARTA» está a menos de 150 letras
-    de la palabra de recibido. Como toda factura va dirigida a Comparta, ese nombre puede
-    ser el del cliente: la tabla no dice de quién es el sello.
-  - Se resuelve de dos maneras: mirando 2 o 3 sellos en el PDF, y preguntándole a la
-    Clínica qué fecha anota la columna FECHA RADICACION de su hoja ESCANER.
-- Mientras tanto, sigue igual: ni el sello ni el escáner se usan como prueba de la fecha
-  (GC-06).
-- Con esto salió la versión 6 del informe ejecutivo, que cambia la parte 5.4.
+  Eso explica el desfase ordenado: la Clínica imprimía o generaba las facturas de un lote
+  unos días antes de radicarlo.
+- **La fecha del sello va con el mes en letras**, como la pone un fechador («10 MAR 2020»,
+  «09 JUL 2020»).
+  - Muchas veces el OCR lee el año como «2070»; el detector la descarta por imposible y
+    toma la fecha impresa más cercana.
+  - A veces el día pierde el «1» («4 ABR» por «14 ABR»).
+- **Por su forma, lo más probable es que el sello sea de Comparta** (lo dedujo Claude;
+  falta verlo en la imagen): «COMPARTA … 10 MAR 2020 … RADICADO … CUENTAS MEDICAS».
+  - En 148 de los 153 casos en que se leen los dos, «COMPARTA» va a 40 letras o menos
+    antes de la fecha del sello.
+  - En 200 de 232, «RADICADO» va justo después.
+- **Con la fecha propia del sello, el escáner cuadra.** En 232 de los 958 se lee la fecha
+  del sello con el mes en letras. De las 203 que tienen fecha en el escáner:
+  - 141 son la misma;
+  - otras 24 también, si se le devuelve el «1» al día;
+  - en total 165 de 203 (81 %), en 16 de los 18 lotes donde se pudo comparar. Las otras 38
+    se miran a mano.
+- **Lo que sigue:** corregir el detector (versión 2026-12-10.4) para que no tome la fecha
+  del encabezado de impresión ni la de la factura electrónica, y lea como «202x» el año
+  «207x» del fechador. Después, correrlo otra vez en el PC.
+- Con esto se corrigió la versión 6 del informe ejecutivo.
 
 ## Qué sale del PC y qué no (GC-03)
 
