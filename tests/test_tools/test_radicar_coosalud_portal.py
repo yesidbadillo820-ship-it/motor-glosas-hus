@@ -14,7 +14,13 @@
   y después el piloto, con el mismo perfil del navegador, bajen el acuse. Ahí
   se cayó el robot el 10-12-2026: el navegador se cerraba solo en la primera
   descarga de la corrida si el perfil guardaba descargas de una corrida
-  anterior.
+  anterior;
+- que el detalle de la factura se abra aunque el «Ver» no reciba el clic. En el
+  portal real el número de la factura es un enlace estirado sobre toda la fila,
+  y el simulacro de Yesid del 10-12-2026 se cayó esperando el clic del «Ver»;
+- que el soporte con la extensión en mayúscula (CRC_900006037_HUS590704.PDF, de
+  la primera corrida real) no deje la factura en REVISAR: se sube como .pdf y en
+  la carpeta no se cambia nada.
 """
 
 from __future__ import annotations
@@ -88,6 +94,7 @@ class TestNombresDeLosSoportes:
         "nombre, esperado",
         [
             (f"FEV_{NIT}_HUS1.pdf", "TIPIFICADO"),
+            (f"CRC_{NIT}_HUS1.PDF", "TIPIFICADO"),  # extensión en mayúscula (corrida del 10-12)
             (f"EPI_{NIT}_HUS1_CC_1000000.pdf", "TIPIFICADO"),  # factura de varios usuarios
             ("HUS1.pdf", "COPIA"),
             ("HUS0001.pdf", "COPIA"),  # los ceros de adelante no hacen otra factura
@@ -123,6 +130,43 @@ class TestArmarElPaquete:
         )
         assert f.env == env
         assert f.gestor == "KARIN"
+
+    def test_el_pdf_con_la_extension_en_mayuscula_se_sube_y_no_va_a_revisar(self, tmp_path):
+        """El caso real del 10-12: CRC_900006037_HUS590704.PDF salía «PDF sin tipificar»."""
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-239872-"
+        carpeta = _factura(
+            env, "HUS590704", extra=(f"CRC_{NIT}_HUS590704.PDF", f"PDE_{NIT}_HUS590704.PDF")
+        )
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert f"CRC_{NIT}_HUS590704.PDF" in _nombres(f)
+        assert any("minuscula" in n and "CRC_" in n for n in f.notas)
+        assert rc.nombre_portal(f"CRC_{NIT}_HUS590704.PDF") == f"CRC_{NIT}_HUS590704.pdf"
+        assert rc.nombre_portal("HUS1.XML") == "HUS1.xml"
+        assert rc.nombre_portal(f"FEV_{NIT}_HUS1.pdf") == f"FEV_{NIT}_HUS1.pdf"
+
+    def test_se_sube_una_copia_en_minuscula_y_el_original_no_se_toca(self, tmp_path):
+        carpeta = tmp_path / "HUS1"
+        carpeta.mkdir()
+        mayus = carpeta / f"CRC_{NIT}_HUS1.PDF"
+        mayus.write_bytes(b"%PDF-1.4 crc")
+        normal = carpeta / f"FEV_{NIT}_HUS1.pdf"
+        normal.write_bytes(b"%PDF-1.4 fev")
+        portal = rc.Portal(None, "http://127.0.0.1:1", tmp_path / "salida")
+        rutas = portal.rutas_para_subir([normal, mayus])
+        assert rutas[0] == str(normal)  # el que ya está bien se sube desde su carpeta
+        copia = Path(rutas[1])
+        assert copia.name == f"CRC_{NIT}_HUS1.pdf"
+        assert copia.parent == tmp_path / "salida" / "tmp" / "renombrados"
+        assert copia.read_bytes() == b"%PDF-1.4 crc"
+        assert mayus.exists() and sorted(p.name for p in carpeta.iterdir()) == [
+            f"CRC_{NIT}_HUS1.PDF",
+            f"FEV_{NIT}_HUS1.pdf",
+        ]
+        # Si el navegador no lee del servidor, todo va a tmp\subir con el nombre del portal.
+        todo = [Path(r) for r in portal.rutas_para_subir([normal, mayus], todo_local=True)]
+        assert [p.name for p in todo] == [f"FEV_{NIT}_HUS1.pdf", f"CRC_{NIT}_HUS1.pdf"]
+        assert all(p.parent.name == "subir" for p in todo)
 
     def test_la_copia_con_solo_el_numero_no_se_sube_si_hay_fev(self, tmp_path):
         env = _coosalud(tmp_path) / "KARIN" / "ENV-239689-"
@@ -531,7 +575,8 @@ class TestContraLaReplicaDelPortal:
         coo = _coosalud(tmp_path)
         env1 = coo / "KARIN" / "ENV-700-"
         env2 = coo / "SOFIA" / "ENV-701-"
-        _factura(env1, "HUS700001", pdfs=("FEV", "CRC"))
+        # PDE con la extensión en mayúscula, como en el servidor (corrida del 10-12-2026).
+        _factura(env1, "HUS700001", pdfs=("FEV", "CRC"), extra=(f"PDE_{NIT}_HUS700001.PDF",))
         _factura(env1, "HUS700002")  # el portal la rechaza (CUV no válido)
         _factura(env1, "HUS700003")  # ya estaba radicada en el portal
         _factura(env2, "HUS700004", pdfs=("FEV",), extra=(f"EPI_{NIT}_HUS700004_CC_1000000.pdf",))
@@ -565,6 +610,11 @@ class TestContraLaReplicaDelPortal:
             assert (bajados / f"Acuse_{fac}.pdf").read_bytes().startswith(b"%PDF"), fac
             assert ultimos[fac]["Numero_radicacion"].startswith("RAD-"), fac
         assert not (bajados / "Acuse_HUS700002.pdf").exists()
+        # El .PDF del servidor llegó al portal como .pdf, y en la carpeta sigue igual.
+        intento1 = next(x for x in estado["intentos"] if x["numero"] == "HUS700001" and x["envio"])
+        assert f"PDE_{NIT}_HUS700001.pdf" in {a[0] for a in intento1["archivos"]}
+        assert (env1 / "IMG" / "HUS700001" / f"PDE_{NIT}_HUS700001.PDF").exists()
+        assert f"PDE_{NIT}_HUS700001.pdf" in ultimos["HUS700001"]["Archivos_subidos"]
         enviados = sorted(x["numero"] for x in estado["intentos"] if x["envio"])
         assert enviados == [
             "HUS700001",

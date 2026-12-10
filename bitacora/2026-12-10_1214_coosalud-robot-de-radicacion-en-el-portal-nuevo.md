@@ -96,3 +96,46 @@ la primera prueba real, y toma fotos de cada paso.
   la versión que salga del simulacro real.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 2.7, con CO-34 y CO-35. El CO-33 ya lo
   había tomado otro chat («lo que no entra por plano va a mano en DGH»).
+
+### 10-12-2026, tarde — lo que salió en las primeras corridas reales
+
+**La opción 1 (REVISAR CARPETAS) sobre el servidor de verdad** contó 4.430 facturas:
+- 2 ya con su acuse;
+- 3.755 listas para enviar;
+- 673 a REVISAR.
+
+En la muestra de 25 que mostró la pantalla, la mayoría solo tenía la extensión en
+mayúscula (`CRC_900006037_HUS590704.PDF`). Los demás motivos sí necesitan una persona:
+- falta el XML o el CUV;
+- el NIT mal escrito (`FEV_9000060347_HUS587651.pdf`);
+- un espacio (`FEV_900006037_ HUS591133.pdf`);
+- un guion bajo de más (`HEV_900006037_HUS589094_.pdf`);
+- un número de factura mal copiado (`FEV_900006037_HUS5900693.pdf`);
+- una carpeta HUS590692 con los archivos de HUS590642.
+
+**La opción 2 (SIMULACRO) se cayó en el portal real.** La búsqueda de HUS587764 sí
+funcionó: salió radicada, con RAD-33917_20261210_112403. Pero el clic en «Ver» esperó
+30 segundos y paró el robot. En el portal real, el número de la factura es un enlace
+que se estira sobre toda la fila con una capa invisible; el «Ver» queda debajo y no
+recibe el clic. El mismo clic se usaba después de enviar, para bajar el acuse.
+
+Arreglos, con sus pruebas:
+- El detalle se abre yendo a la dirección del enlace de la factura (`/facturas/<id>`),
+  tanto en «Mis facturas» como en el resumen del envío. Si una capa tapa un botón, el
+  clic se le manda directo al botón.
+- El simulacro ya no se cae si el acuse de prueba falla: lo dice, saca la foto y sigue.
+  Un error inesperado termina con un aviso claro, no con la pantalla de Python.
+- Un soporte `.PDF`, `.XML` o `.JSON` en mayúscula se sube como una copia con la
+  extensión en minúscula (`tmp\renombrados`); en `\\prime` no se cambia nada. Ya no
+  manda la factura a REVISAR. Lo propuso Claude; el portal pide
+  `PREFIJO_900006037_FACTURA.pdf`.
+- La réplica ahora tiene la misma fila del portal real: un `<th scope="row">` con el
+  enlace estirado, y el «Ver» como texto. Con la réplica nueva, el robot de antes se
+  cae con el mismo mensaje del portal real (`... subtree intercepts pointer events`).
+  Se comprobó corriéndolo. El de ahora pasa las 46 pruebas.
+
+#### PENDIENTE
+- Que Yesid copie el robot arreglado y repita la opción 2 (simulacro), y después la 3
+  (piloto de 1 factura).
+- Las tres mejoras que pidió: la huella SHA-256 del acuse contra la carpeta, la
+  revisión previa con el Excel de «Mis facturas» y la tarjeta en la página Robots.

@@ -70,9 +70,22 @@ def estado_de(it: dict) -> tuple[str, str]:
     )
 
 
+# Como en el portal real (simulacro de Yesid, 10-12-2026): el numero de la factura va
+# en un <th scope="row"> con un enlace que se estira sobre toda la fila con una capa
+# invisible (::after), y el "Ver" es solo un texto. Un clic sobre el "Ver" lo recibe
+# la capa del enlace: "<a href="/facturas/33917"> ... subtree intercepts pointer events".
 CSS = """body{font-family:sans-serif;margin:0} .app{display:flex} nav{width:200px;padding:10px} main{flex:1;padding:16px}
 .kpi{display:inline-block;border:1px solid #ccc;padding:8px;margin:4px;width:150px} .bdg{background:#eef;padding:2px 6px}
-table{border-collapse:collapse} td,th{border:1px solid #ddd;padding:4px}"""
+table{border-collapse:collapse} td,th{border:1px solid #ddd;padding:4px} tr{position:relative}
+.data-table-link::after{content:"";position:absolute;inset:0} .text-link{color:#06c;text-decoration:underline}"""
+
+
+def celda_factura(iid: int, numero: str, debajo: str = "") -> str:
+    """La primera celda de la fila, como en el portal real."""
+    return (
+        f'<th scope="row" class="data-table-cell"><a href="/facturas/{iid}" class="data-table-link">'
+        f"{numero}</a>{debajo}</th>"
+    )
 
 
 def shell(cuerpo: str, titulo: str = "Radicación") -> str:
@@ -158,7 +171,7 @@ def pag_envio(uid: str) -> str:
         if est.startswith("Radicada"):
             cuenta["Pendientes de auditoría"] += 1
             rad_filas.append(
-                f'<tr class="rad" style="display:none"><td><a href="/facturas/{it["id"]}">{it["numero"]}</a></td><td>$333.500</td><td>{rad}</td><td>10/12/2026</td><td><span class="bdg">{est}</span></td><td>—</td></tr>'
+                f'<tr class="rad" style="display:none">{celda_factura(it["id"], it["numero"])}<td>$333.500</td><td>{rad}</td><td>10/12/2026</td><td><span class="bdg">{est}</span></td><td>—</td></tr>'
             )
         else:
             if est.startswith("Rechazada"):
@@ -168,7 +181,7 @@ def pag_envio(uid: str) -> str:
                 cuenta["En validación"] += 1
                 motivo = ""
             filas.append(
-                f'<tr><td><a href="/facturas/{it["id"]}">{it["numero"]}</a></td><td>$333.500</td><td>–</td><td>10/12/2026</td><td><span class="bdg">{est}</span></td><td>{motivo}</td></tr>'
+                f'<tr>{celda_factura(it["id"], it["numero"])}<td>$333.500</td><td>–</td><td>10/12/2026</td><td><span class="bdg">{est}</span></td><td>{motivo}</td></tr>'
             )
     kpis = f'<div class="kpi"><div>{len(its)}</div><div>Total del envío</div></div>' + "".join(
         f'<div class="kpi"><div>{v}</div><div>{k}</div></div>' for k, v in cuenta.items()
@@ -211,7 +224,7 @@ def pag_facturas() -> str:
 <table id="t"><thead><tr><th>Factura</th><th>Estado</th><th>Recibida</th><th>Radicada</th><th>Número único</th><th></th></tr></thead><tbody id="tb"></tbody></table>
 <script>
 async function cargar(q){const r=await fetch('/api/buscar?q='+encodeURIComponent(q||''));const j=await r.json();
- document.getElementById('tb').innerHTML=j.length?j.map(x=>'<tr><td><b>'+x.numero+'</b><br><span>'+x.intento+'</span></td><td><span class="bdg">'+x.estado+'</span></td><td>'+x.recibida+'</td><td>'+(x.rad?'10/12/2026':'—')+'</td><td>'+(x.rad||'—')+'</td><td><a href="/facturas/'+x.id+'">Ver</a></td></tr>').join(''):'<tr><td colspan="6">No se encontraron facturas</td></tr>';}
+ document.getElementById('tb').innerHTML=j.length?j.map(x=>'<tr><th scope="row" class="data-table-cell"><a href="/facturas/'+x.id+'" class="data-table-link">'+x.numero+'</a><br><span>'+x.intento+'</span></th><td><span class="bdg">'+x.estado+'</span></td><td>'+x.recibida+'</td><td>'+(x.rad?'10/12/2026':'—')+'</td><td>'+(x.rad||'—')+'</td><td><span class="text-link">Ver</span></td></tr>').join(''):'<tr><td colspan="6">No se encontraron facturas</td></tr>';}
 document.getElementById('b').onclick=()=>setTimeout(()=>cargar(document.getElementById('q').value),400);cargar('');
 </script>""")
 

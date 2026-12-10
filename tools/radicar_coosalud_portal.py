@@ -72,6 +72,7 @@ import time
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urljoin
 
 PORTAL = "https://ctamedicas.coosalud.com"
 NIT = "900006037"
@@ -328,6 +329,19 @@ def gestor_de(carpeta: Path) -> str:
     return carpeta_env(carpeta).parent.name
 
 
+def nombre_portal(nombre: str) -> str:
+    """El nombre con que el archivo se sube al portal: la extension en minuscula.
+
+    En el servidor hay soportes con la extension en mayuscula
+    (CRC_900006037_HUS590704.PDF). En la primera corrida del 10-12-2026 muchas
+    facturas salieron a REVISAR solo por eso. El portal pide
+    PREFIJO_900006037_FACTURA.pdf, asi que se sube una copia con .pdf; en la
+    carpeta del servidor no se cambia nada.
+    """
+    tronco, ext = os.path.splitext(nombre)
+    return tronco + ext.lower()
+
+
 def clasificar_pdf(nombre: str, fac: str) -> str:
     """TIPIFICADO, ACUSE, COPIA (solo el numero), u otro motivo para revisar."""
     if nombre.lower().startswith("acuse_"):
@@ -335,7 +349,7 @@ def clasificar_pdf(nombre: str, fac: str) -> str:
     tronco = nombre[:-4] if nombre.lower().endswith(".pdf") else nombre
     if re.match(r"^[A-Za-z]+0*\d+$", tronco) and norm(tronco) == norm(fac):
         return "COPIA"
-    m = RE_TIPIFICADO.match(nombre)
+    m = RE_TIPIFICADO.match(nombre_portal(nombre))
     if not m:
         return "SIN_TIPIFICAR"
     if norm(m.group("fac")) != norm(fac):
@@ -441,6 +455,12 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
     f.subir = [x for x in (xml, rips, cuv) if x is not None] + sorted(
         pdfs, key=lambda p: p.name.lower()
     )
+    cambian = [p.name for p in f.subir if nombre_portal(p.name) != p.name]
+    if cambian:
+        f.notas.append(
+            "se sube con la extension en minuscula (en la carpeta no se cambia nada): "
+            + ", ".join(cambian)
+        )
     return f
 
 
@@ -530,7 +550,7 @@ class Registro:
             "Envio_portal": envio,
             "Archivos_subidos": ""
             if subidos is None
-            else f"{len(subidos)}: " + " | ".join(p.name for p in subidos),
+            else f"{len(subidos)}: " + " | ".join(nombre_portal(p.name) for p in subidos),
             "Acuse": acuse,
             "Detalle": compacto(detalle, 900),
         }
@@ -842,6 +862,48 @@ class Portal:
                     filas.append(trozo)
         return [{"estado": estado_de(t), "rad": rad_de(t), "texto": compacto(t)} for t in filas]
 
+    def _clic(self, loc) -> None:
+        """Clic normal; si otra capa lo tapa, el clic se le manda directo al elemento."""
+        try:
+            loc.click(timeout=10000)
+        except Exception:
+            loc.dispatch_event("click")
+
+    def _enlace_detalle(self, zona):
+        """El enlace al detalle de la factura (/facturas/<id>) dentro de una fila."""
+        try:
+            enlaces = zona.locator("a[href]")
+            for i in range(enlaces.count()):
+                a = enlaces.nth(i)
+                href = a.get_attribute("href") or ""
+                if re.search(r"/facturas/(?!envios(?:/|$))[^/?#]+", href):
+                    return a
+        except Exception:
+            pass
+        return None
+
+    def _abrir_enlace(self, enlace) -> None:
+        """Abre el detalle yendo a la direccion del enlace, no con un clic.
+
+        En el portal real (simulacro de Yesid, 10-12-2026) el numero de la
+        factura es un enlace que se estira sobre toda la fila con una capa
+        invisible: el "Ver" queda debajo y el clic nunca le llega
+        ("... subtree intercepts pointer events"). La direccion no depende de eso.
+        """
+        href = ""
+        try:
+            href = enlace.get_attribute("href") or ""
+        except Exception:
+            pass
+        if not href or href.startswith(("#", "javascript:")):
+            self._clic(enlace)
+            return
+        destino = urljoin(self.page.url, href)
+        if destino.startswith(self.base + "/"):
+            self.ir(destino[len(self.base) :])
+        else:
+            self.page.goto(destino, wait_until="domcontentloaded", timeout=90000)
+
     def abrir_ver(self, fac: str) -> bool:
         """En Mis facturas (ya buscada), abre el detalle de la fila radicada."""
         pat = patron(fac)
@@ -851,19 +913,21 @@ class Portal:
         orden.sort(key=lambda i: 0 if rad_de(filas.nth(i).inner_text()) else 1)
         for i in orden:
             fila = filas.nth(i)
-            ver = primero(
-                fila.get_by_role("link", name=re.compile(r"^\s*Ver\s*$", re.I)),
-                fila.get_by_role("button", name=re.compile(r"^\s*Ver\s*$", re.I)),
-                fila.get_by_text(re.compile(r"^\s*Ver\s*$")),
-                fila.get_by_role("link", name=pat),
-            )
-            if ver is not None:
-                ver.click()
+            enlace = self._enlace_detalle(fila)
+            if enlace is None:
+                enlace = primero(
+                    fila.get_by_role("link", name=re.compile(r"^\s*Ver\s*$", re.I)),
+                    fila.get_by_role("button", name=re.compile(r"^\s*Ver\s*$", re.I)),
+                    fila.get_by_text(re.compile(r"^\s*Ver\s*$")),
+                )
+            if enlace is not None:
+                self._abrir_enlace(enlace)
                 return self._esperar_detalle()
         return False
 
     def _boton_acuse(self):
-        exacto = re.compile(r"^\s*Descargar acuse\s*$", re.I)
+        # "Descargar acuse", aunque lleve un icono delante; no el de JSON ni el de TXT.
+        exacto = re.compile(r"Descargar acuse(?!\s*en\b)", re.I)
         return primero(
             self.page.get_by_role("button", name=exacto),
             self.page.get_by_role("link", name=exacto),
@@ -889,7 +953,7 @@ class Portal:
             raise CambioPortal("no encontre el boton Descargar acuse")
         rad = rad_de(self.texto())
         with self.page.expect_download(timeout=120000) as info:
-            b.click()
+            self._clic(b)
         descarga = info.value
         tmp = self.tmp / f"Acuse_{f.numero}.pdf"
         if tmp.exists():
@@ -965,25 +1029,38 @@ class Portal:
         self.ir("/cargar-paquete", esperar="Seleccionar archivos")
         self._limpiar_cargue()
         self._asegurar_sede()
-        rutas = [str(p) for p in archivos]
+        rutas = self.rutas_para_subir(archivos)
         try:
             self._escoger(rutas)
         except Exception:
             # Si el navegador no lee del servidor, se copian a una carpeta local.
-            local = self.tmp / "subir"
-            if local.exists():
-                shutil.rmtree(local, ignore_errors=True)
-            local.mkdir(parents=True, exist_ok=True)
-            rutas = []
-            for p in archivos:
-                d = local / p.name
-                shutil.copyfile(p, d)
-                rutas.append(str(d))
+            rutas = self.rutas_para_subir(archivos, todo_local=True)
             self.ir("/cargar-paquete", esperar="Seleccionar archivos")
             self._limpiar_cargue()
             self._asegurar_sede()
             self._escoger(rutas)
         return self._esperar_lectura(facturas, len(archivos))
+
+    def rutas_para_subir(self, archivos: list[Path], todo_local: bool = False) -> list[str]:
+        """Las rutas que se le dan al navegador, con el nombre que pide el portal.
+
+        El que tiene la extension en mayuscula (.PDF, .XML, .JSON) se copia con la
+        extension en minuscula a tmp\\renombrados; con todo_local se copia todo a
+        tmp\\subir. En la carpeta del servidor no se toca nada.
+        """
+        carpeta = self.tmp / ("subir" if todo_local else "renombrados")
+        if carpeta.exists():
+            shutil.rmtree(carpeta, ignore_errors=True)
+        rutas = []
+        for p in archivos:
+            nombre = nombre_portal(p.name)
+            if todo_local or nombre != p.name:
+                destino = carpeta / nombre
+                copiar_entero(p, destino)
+                rutas.append(str(destino))
+            else:
+                rutas.append(str(p))
+        return rutas
 
     def _escoger(self, rutas: list[str]) -> None:
         boton = primero(
@@ -1170,14 +1247,16 @@ class Portal:
             self.page.goto(envio_url, wait_until="domcontentloaded", timeout=90000)
         self._expandir_lotes()
         exacto = re.compile(r"^\s*" + re.escape(fac) + r"\s*$", re.I)
-        enlace = primero(
-            self.page.get_by_role("link", name=exacto),
-            self.page.locator("a", has_text=patron(fac)),
-        )
+        enlace = self._enlace_detalle(self.page.locator("tr", has_text=patron(fac)))
+        if enlace is None:
+            enlace = primero(
+                self.page.get_by_role("link", name=exacto),
+                self.page.locator("a", has_text=patron(fac)),
+            )
         if enlace is None:
             return False
         try:
-            enlace.click()
+            self._abrir_enlace(enlace)
         except Exception:
             return False
         return self._esperar_detalle()
@@ -1349,17 +1428,25 @@ def autoprueba(portal: Portal, fac: str) -> bool:
         log(
             f"      {fac}: {NOMBRE_ESTADO.get(x['estado'], x['estado'] or 'sin estado')}  {x['rad']}"
         )
-    if not portal.abrir_ver(fac):
-        cap = portal.captura("autoprueba_detalle")
-        log(f"  [!] No pude abrir el detalle de {fac} (foto: {cap}).")
+    try:
+        if not portal.abrir_ver(fac):
+            cap = portal.captura("autoprueba_detalle")
+            log(f"  [!] No pude abrir el detalle de {fac} (foto: {cap}).")
+            return False
+        prueba = Factura(
+            numero=fac, carpeta=portal.tmp, env=portal.salida / "PRUEBA_ACUSE", gestor="PRUEBA"
+        )
+        prueba.env.mkdir(parents=True, exist_ok=True)
+        if prueba.acuse.exists():
+            prueba.acuse.unlink()
+        rad, ruta, aviso = portal.bajar_acuse(prueba)
+    except Exception as e:  # noqa: BLE001 - el simulacro sigue y lo cuenta
+        if portal.cerrado():
+            raise
+        cap = portal.captura("autoprueba_error")
+        log(f"  [!] El acuse de prueba fallo: {type(e).__name__}: {str(e)[:300]}")
+        log(f"      Mandele a Claude este texto y la foto: {cap}")
         return False
-    prueba = Factura(
-        numero=fac, carpeta=portal.tmp, env=portal.salida / "PRUEBA_ACUSE", gestor="PRUEBA"
-    )
-    prueba.env.mkdir(parents=True, exist_ok=True)
-    if prueba.acuse.exists():
-        prueba.acuse.unlink()
-    rad, ruta, aviso = portal.bajar_acuse(prueba)
     log(f"  [OK] Busqueda y acuse funcionan: {rad} -> {ruta} {aviso}")
     return True
 
@@ -1899,6 +1986,12 @@ def main(argv=None) -> int:
         return correr(args)
     except SystemExit as e:
         log(f"[ERROR] {e}")
+        return 1
+    except Exception as e:  # noqa: BLE001 - mejor un aviso claro que la pantalla de Python
+        log(traceback.format_exc(limit=4))
+        log(f"[ERROR] El robot se detuvo: {type(e).__name__}: {str(e)[:300]}")
+        log("        Lo hecho quedo anotado en el registro: vuelva a correrlo y sigue donde")
+        log("        quedo. Mandele a Claude este texto.")
         return 1
 
 
