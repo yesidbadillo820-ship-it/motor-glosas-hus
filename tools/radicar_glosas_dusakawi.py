@@ -106,7 +106,7 @@ MENU_RESPUESTA = "Respuesta Glosa 1"
 #: Lo que se espera a que SIE responda (es una IP en http, a veces lenta).
 ESPERA_MS = 30_000
 #: Lo que se espera a ver si SIE pregunta «¿Está seguro…?» después de «Enviar».
-ESPERA_PREGUNTA_MS = 3_000
+ESPERA_PREGUNTA_MS = 5_000
 #: Lo que se espera a que un desplegable muestre sus opciones.
 ESPERA_OPCIONES_MS = 5_000
 #: Lo que se espera a ver dónde escribir la clave antes de probar con «Salir».
@@ -547,20 +547,41 @@ def revisar_observacion(campo, escrito: Escrito, n: int) -> None:
         )
 
 
+def el_seleccione(page):
+    """Dónde se escoge el PDF: el «Seleccione» de la grabación del 09-12-2026
+    (`get_by_role("button", name="Seleccione")`), solo el que se ve. Una entrada de archivo
+    cualquiera no sirve: el piloto de ese día, a las 5:17 p. m., escogió el PDF con la
+    primera de la página y «Importar» nunca salió."""
+    return page.get_by_role("button", name="Seleccione", exact=True)
+
+
 def subir_el_soporte(page, pdf: Path) -> None:
-    """«Soportes Adicionales»: el PDF radicable, «Importar» y el tipo «Detalles de cargos»."""
+    """«Soportes Adicionales»: el PDF radicable en «Seleccione», «Importar» (que sale después
+    de escogerlo) y el tipo «Detalles de cargos»."""
     page.get_by_role("link", name="Soportes Adicionales").first.click()
-    entrada = page.locator(".ui-fileupload-choose input[type=file]")
-    if not entrada.count():
-        entrada = page.locator("input[type=file]")
-    entrada.first.set_input_files(str(pdf))
-    page.get_by_role("button", name=re.compile(r"Importar")).first.click()
+    seleccione = el_seleccione(page)
+    seleccione.first.wait_for(state="visible", timeout=ESPERA_MS)
+    try:  # como una persona: «Seleccione» abre el cuadro de escoger el archivo
+        with page.expect_file_chooser(timeout=ESPERA_ENTRADA_MS) as cuadro:
+            seleccione.first.click()
+        cuadro.value.set_files(str(pdf))
+    except Exception as e:  # noqa: BLE001 — sin el cuadro, el archivo va directo a su entrada
+        logger.info(f"  («Seleccione» no abrió el cuadro de escoger archivo: {_que_paso(e)})")
+        seleccione.first.set_input_files(str(pdf))
+    logger.info(f"  Escogió el PDF {pdf.name} en «Soportes Adicionales».")
+    importar = page.get_by_role("button", name=re.compile(r"Importar"))
+    importar.first.wait_for(state="visible", timeout=ESPERA_MS)
+    importar.first.click()
+    logger.info("  Oprimió «Importar».")
     radio = page.locator(".ui-radiobutton-icon")
     radio.first.wait_for(state="visible", timeout=ESPERA_MS)
     radio.first.click()
     tipo = page.get_by_role("textbox").first
     tipo.click()
-    tipo.fill(TIPO_DEL_SOPORTE_BUSCA)
+    tipo.fill("")
+    # Letra por letra, como en la grabación: la lista de tipos sale al ir escribiendo.
+    escribir = getattr(tipo, "press_sequentially", None) or tipo.type
+    escribir(TIPO_DEL_SOPORTE_BUSCA, delay=120)
     opcion = page.get_by_role("option", name=re.compile(rf"^{re.escape(TIPO_DEL_SOPORTE)}"))
     opcion.first.wait_for(state="visible", timeout=ESPERA_MS)
     opcion.first.click()
@@ -574,7 +595,12 @@ def hay_donde_subir_el_soporte(page) -> bool:
     pestaña solo traía «Seleccione» y «Ningún archivo seleccionado» (lo que pegó Yesid), y en
     su grabación oprimió «Importar» después de escogerlo. `subir_el_soporte` lo espera."""
     page.get_by_role("link", name="Soportes Adicionales").first.click()
-    hay = bool(page.locator("input[type=file]").count())
+    try:
+        el_seleccione(page).first.wait_for(state="visible", timeout=ESPERA_ENTRADA_MS)
+        hay = True
+    except Exception as e:  # noqa: BLE001 — se dice en el aviso del ensayo
+        logger.info(f"  (no se vio «Seleccione» en «Soportes Adicionales»: {_que_paso(e)})")
+        hay = False
     page.get_by_role("link", name="Cuentas Médica").first.click()
     return hay
 
@@ -645,20 +671,28 @@ def _aviso_nuevo(page, antes: list[str]) -> str:
     return ""
 
 
-def _si_pregunta_se_confirma(page) -> None:
-    """Si SIE pregunta «¿Está seguro…?» después de «Enviar», se dice que sí. Solo en su
-    cuadro de confirmar: nunca en otro cuadro de la pantalla."""
-    dialogo = page.locator(".ui-confirm-dialog")
-    try:
-        dialogo.first.wait_for(state="visible", timeout=ESPERA_PREGUNTA_MS)
-    except Exception:  # noqa: BLE001 — no preguntó
-        return
-    si = dialogo.first.get_by_role(
-        "button", name=re.compile(r"^\s*(s[ií]|aceptar|confirmar)\s*$", re.IGNORECASE)
+#: El «sí» de un cuadro de SIE: «Sí», «Si», «Aceptar» o «Confirmar».
+_RE_SI_DEL_CUADRO = re.compile(r"^\s*(s[ií]|aceptar|confirmar)\s*$", re.IGNORECASE)
+
+
+def _si_pregunta_se_confirma(page, corta: str = "", evidencias: Optional[Path] = None) -> str:
+    """Si SIE pregunta «¿Está seguro…?» después de «Enviar», se dice que sí («Sí», «Aceptar»
+    o «Confirmar»). Sirve el cuadro de confirmar de PrimeFaces o cualquier cuadro que se vea
+    con ese botón: el envío de SIE no se ha visto todavía (P-313). Antes de contestar queda
+    el pantallazo «PREGUNTA». Devuelve lo que decía el cuadro, o "" si no preguntó."""
+    cuadro = page.locator(".ui-confirm-dialog:visible, .ui-dialog:visible").filter(
+        has=page.get_by_role("button", name=_RE_SI_DEL_CUADRO)
     )
-    if si.count():
-        logger.info("  SIE preguntó si enviar: se dijo que sí.")
-        si.first.click()
+    try:
+        cuadro.first.wait_for(state="visible", timeout=ESPERA_PREGUNTA_MS)
+    except Exception:  # noqa: BLE001 — no preguntó
+        return ""
+    dice = en_un_renglon(cuadro.first.inner_text())[:300]
+    if evidencias is not None and corta:
+        pantallazo(page, corta, evidencias, "PREGUNTA")
+    logger.info(f"  SIE preguntó: «{dice}». Se dijo que sí.")
+    cuadro.first.get_by_role("button", name=_RE_SI_DEL_CUADRO).first.click()
+    return dice
 
 
 def pantallazo(page, corta: str, evidencias: Path, etapa: str) -> str:
@@ -748,7 +782,8 @@ def enviar(page, corta: str, evidencias: Path) -> tuple[str, str]:
     que quedó, levanta: la glosa queda dudosa y la mira una persona."""
     antes = avisos_de_sie(page)
     page.get_by_role("button", name=re.compile(r"Enviar")).first.click()
-    _si_pregunta_se_confirma(page)
+    logger.info("  Oprimió «Enviar».")
+    pregunta = _si_pregunta_se_confirma(page, corta, evidencias)
     mensaje = _aviso_nuevo(page, antes)
     ruta = pantallazo(page, corta, evidencias, "ENVIO")
     try:
@@ -765,8 +800,9 @@ def enviar(page, corta: str, evidencias: Path) -> tuple[str, str]:
         return radicado_de(mensaje, corta), ruta
     raise RuntimeError(
         f"SIE no confirmó el envío: «Trazabilidad» no trae la fecha de respuesta "
-        f"(aviso: {mensaje or 'ninguno'}). Mírela en SIE y diga en la ventana si quedó. "
-        f"Pantallazo: {ruta}"
+        f"(aviso: {mensaje or 'ninguno'}"
+        + (f"; había preguntado: {pregunta}" if pregunta else "")
+        + f"). Mírela en SIE y diga en la ventana si quedó. Pantallazo: {ruta}"
     )
 
 

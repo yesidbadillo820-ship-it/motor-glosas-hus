@@ -64,11 +64,13 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
    quedó escrito: si SIE lo cortó, no sigue.
 6. Avisa al motor. Desde aquí, lo que falle deja la glosa **dudosa**.
-7. En **«Soportes Adicionales»** escoge el PDF radicable («Seleccione»), oprime
+7. En **«Soportes Adicionales»** escoge el PDF radicable en **«Seleccione»**, el de esa
+   pestaña, como una persona: lo oprime y escoge el archivo en el cuadro que se abre. Oprime
    **«Importar»**, que sale después de escoger el archivo, marca el archivo y le pone el
-   tipo **«Detalles de cargos»**.
+   tipo **«Detalles de cargos»** (escribe «det» letra por letra, para que salga la lista).
 8. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
-   **«Enviar»**. Si SIE pregunta si está seguro, dice que sí.
+   **«Enviar»**. Si SIE pregunta si está seguro, en cualquier cuadro que se vea, dice que
+   sí («Sí», «Aceptar» o «Confirmar») y antes deja el pantallazo `…_PREGUNTA_….png`.
 9. Toma el pantallazo y vuelve a **«Trazabilidad»** (si SIE regresó a la lista, abre otra
    vez la factura). Si ya trae la fecha de respuesta, quedó: la glosa queda radicada con el
    GI y su carpeta, y el comprobante es el pantallazo de esa pestaña. Si la trae vacía, no
@@ -103,7 +105,7 @@ Desde la ventana de «Marcar radicada»: **«🧪 Ensayo sin guardar»** y, desp
 (`tools\AGENTE_BOTS.cmd`, sesión normal).
 
 El ensayo hace los pasos 1 a 5 en el **primer** renglón, mira que en «Soportes
-Adicionales» esté dónde escoger el PDF («Seleccione»), y sale sin escoger ni subir nada y
+Adicionales» se vea «Seleccione», y sale sin escoger ni subir nada y
 sin oprimir «Enviar». No busca «Importar», porque sale después de escoger el archivo. Deja un pantallazo y un archivo con la observación entera. Después vuelve a
 abrir la factura para comprobar que SIE no guardó la observación que escribió. Si
 «Trazabilidad» dice que la factura ya se respondió, el ensayo para ahí y lo dice.
