@@ -232,7 +232,10 @@ def test_el_prompt_de_un_regimen_propio(eps, glosa):
 
 def test_el_prompt_de_una_eps_sigue_igual():
     prompt = _prompt("FAMISANAR EPS", GLOSA_EPS)
-    assert "BANCO DE RESPUESTAS DEL HUS" in prompt
+    # 09-12-2026 (P-56, G-73): la respuesta tipo de cobertura que queda en el banco, la de la
+    # BDUA, dice «OBLIGACIÓN CONTRACTUAL Y LEGAL DE PAGAR», y en una causal que no es de
+    # contrato ya no se sirve, ni otra en su lugar (decisión de Yesid). Lo demás, igual.
+    assert "BANCO DE RESPUESTAS DEL HUS" not in prompt
     assert "PBS ANTE LA ADRES" in prompt
     assert "Las EPS no pueden negar" in prompt
 

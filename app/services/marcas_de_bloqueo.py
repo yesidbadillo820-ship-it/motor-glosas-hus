@@ -336,6 +336,11 @@ MARCAS_DE_BLOQUEO = (
         "CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL ART. 279",
         "Cita el art. 168 de la Ley 100 a un régimen que el art. 279 deja por fuera de esa ley",
     ),
+    # 09-12-2026 — P-141 (G-73; Yesid: «No se cita en ARL: manda MG-09»).
+    (
+        "CITA EL ART. 168 DE LA LEY 100 A UNA ARL",
+        "Cita el art. 168 de la Ley 100 a una ARL, donde no se cita",
+    ),
     # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid: «el escrito no afirma
     # qué incluye el plan de la Policía mientras no tengamos su texto»). Solo la
     # Policía: para el Dispensario Yesid no lo ha decidido (revisión en contra, PP-4).

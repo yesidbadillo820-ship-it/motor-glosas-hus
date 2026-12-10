@@ -321,7 +321,10 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     # GRAVE que nadie podía quitar (prueba en el navegador, 26-11).
     try:
         revision_citas = verificar_citas(
-            gs._sin_la_voz_del_motor(dictamen), eps=getattr(glosa, "eps", None)
+            gs._sin_la_voz_del_motor(dictamen),
+            eps=getattr(glosa, "eps", None),
+            # P-66 (09-12-2026): lo que copia de la glosa no es cita falsa.
+            texto_glosa=texto_glosa,
         )
     except Exception as e:  # noqa: BLE001 — sin la revisión de citas, solo las marcas
         logger.warning(f"[ESCRITO-CAMBIADO] revisión de citas no corrió: {e}")

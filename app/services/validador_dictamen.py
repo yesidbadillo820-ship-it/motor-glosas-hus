@@ -1337,6 +1337,7 @@ def defectos_de_la_revision_de_citas(
     documentos_recibidos: Optional[set[str]] = None,
     documento_que_precisa: str = "",
     regla_del_caso: bool = False,
+    texto_glosa: Optional[str] = None,
 ) -> list[dict]:
     """Los hallazgos graves (ALTA) del revisor de citas, como defectos del reintento.
 
@@ -1359,6 +1360,8 @@ def defectos_de_la_revision_de_citas(
             eps=eps,
             evidencia=evidencia,
             documentos_recibidos=documentos_recibidos,
+            # P-66 (09-12-2026): lo que copia de la glosa no es cita falsa.
+            texto_glosa=texto_glosa,
         )
     except Exception as e:  # noqa: BLE001 — sin revisión, el reintento sigue como antes
         logger.debug(f"[REINTENTO-CITAS] revisión de citas no disponible: {e}")

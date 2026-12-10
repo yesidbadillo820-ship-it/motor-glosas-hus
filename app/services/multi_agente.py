@@ -176,7 +176,9 @@ def agente_juridico(
             la_urgencia_viene_al_caso,
         )
 
-        if es_regimen_del_art_279(regimen):
+        # 09-12-2026 — P-141 (G-73): a la ARL, lo mismo que a los regímenes del art. 279
+        # («No se cita en ARL: manda MG-09»).
+        if es_arl or es_regimen_del_art_279(regimen):
             if texto_glosa is not None and la_urgencia_viene_al_caso(texto_glosa):
                 resultado["normas_primarias"].append(
                     "Art. 14 Ley 1751 de 2015 (Estatutaria: la atención de urgencia no "

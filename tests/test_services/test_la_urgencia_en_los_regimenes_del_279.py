@@ -300,9 +300,19 @@ def test_el_freno_marca_los_tres_escritos_de_n12(escrito, eps):
     assert regimen and "168" in frase[:260], frase
 
 
-@pytest.mark.parametrize("eps", ["NUEVA EPS", "PPL", "POSITIVA"])
-def test_control_el_freno_no_marca_a_una_eps_al_ppl_ni_a_la_arl(eps):
+@pytest.mark.parametrize("eps", ["NUEVA EPS", "PPL"])
+def test_control_el_freno_no_marca_a_una_eps_ni_al_ppl(eps):
     assert _freno(eps, N12_2) == ("", "")
+
+
+def test_desde_p141_el_freno_marca_a_la_arl():
+    """09-12-2026 (P-141, G-73). Yesid: «No se cita en ARL: manda MG-09, que es la regla
+    de esas entidades». Antes la ARL estaba en el control de arriba."""
+    from app.services.glosa_service import REGIMEN_ARL_SIN_EL_168
+
+    regimen, frase = _freno("POSITIVA", N12_2)
+    assert regimen == REGIMEN_ARL_SIN_EL_168
+    assert "168" in frase[:260], frase
 
 
 def test_control_el_freno_no_marca_el_escrito_con_el_14():
