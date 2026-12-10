@@ -77,6 +77,17 @@ los PDF, 1.620 de tarifas y liquidador (P-121), 7.914 del art. 168 y el juego do
 (P-55), 1.544 de tarifas (P-211), 1.544 del párrafo del contrato (P-71) y 6.518 del
 liquidador y la pantalla (P-120). La batería completa va en el PR.
 
+**La primera batería completa salió ROJA, con 2 fallas de este lote.** Las dos pruebas
+miraban el código del texto fijo de tarifas con una ventana fija de letras:
+- una, 1.500 antes de `tipo_glosa = "TA_TARIFA"`, para ver la condición del `elif`;
+- la otra, 300 después de `generar_texto_injustificada(`, para ver `fecha_hecho`.
+
+El dato de P-71 (`fecha_cierta`, con su comentario) empujó las dos cosas fuera de la
+ventana, aunque seguían ahí. La condición estaba a 1.371 letras; con el dato de P-60 (lote
+E3) quedaba a 1.462, y con el de P-71 a 1.521. Ahora las dos pruebas miran el bloque de
+verdad: el `elif` con su llamada, y la llamada entera. Comprueban lo mismo de antes. Se
+corrieron también con E3 y R6 juntos, y pasan las 810 pruebas de los dos lotes.
+
 #### PENDIENTE
 - **P-315 (decide Yesid):** la plantilla CO-G08 del banco cita la Res. 1043 de 2006, que
   no rige desde 2013. Desde el lote 7 está en el catálogo como derogada y el revisor de
