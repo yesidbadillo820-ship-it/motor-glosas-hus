@@ -1,0 +1,125 @@
+"""Pruebas del Excel de facturas COOSALUD por corregir (tools/lista_revisar_coosalud.py).
+
+Lo pidió Yesid el 10-12-2026, para mandarle al equipo las facturas que el robot
+de radicación deja en REVISAR. Lo que se cuida:
+- que salgan las que el robot hoy no enviaría, con qué hay que hacer;
+- que NO salga una factura ya corregida aunque el registro conserve su renglón
+  REVISAR viejo (en la primera corrida real, 450 de las 673 se arreglaron solas
+  con el cambio de los .PDF en mayúscula y su renglón REVISAR quedó en el registro);
+- que no escriba nada en el registro ni en la carpeta de las facturas.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import lista_revisar_coosalud as lr  # noqa: E402
+import radicar_coosalud_portal as rc  # noqa: E402
+
+NIT = rc.NIT
+
+
+def _factura(env: Path, fac: str, nombres=None, xml=True) -> Path:
+    carpeta = env / "IMG" / fac
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for n in nombres or [f"FEV_{NIT}_{fac}.pdf"]:
+        (carpeta / n).write_bytes(b"%PDF-1.4 soporte")
+    rips = env / "RIPS"
+    rips.mkdir(parents=True, exist_ok=True)
+    if xml:
+        (rips / f"{fac}.xml").write_text("<xml/>")
+    (rips / f"{fac}.json").write_text("{}")
+    (rips / f"CUV_{fac}.json").write_text("{}")
+    return carpeta
+
+
+@pytest.fixture
+def arbol(tmp_path):
+    raiz = tmp_path / "COOSALUD"
+    _factura(raiz / "KARIN" / "ENV-1", "HUS1")  # lista: no sale
+    _factura(raiz / "KARIN" / "ENV-1", "HUS2", xml=False)  # le falta el XML
+    _factura(raiz / "SOFIA" / "ENV-2", "HUS3", nombres=["FEV_9000060347_HUS3.pdf"])  # NIT mal
+    _factura(raiz / "SOFIA" / "ENV-2", "HUS4", nombres=[f"FEV_{NIT}_ HUS4.pdf"])  # un espacio
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    # Renglon REVISAR viejo de HUS1, que ya esta bien: no debe salir en el Excel.
+    reg = rc.Registro(salida, "1/1", "revisar")
+    f1 = rc.armar_factura(raiz / "KARIN" / "ENV-1" / "IMG" / "HUS1", False)
+    reg.anotar(f1, rc.R_REVISAR, detalle="CRC_900006037_HUS1.PDF: PDF sin tipificar")
+    rc.olvidar_listados()
+    return raiz, salida
+
+
+def _leer(ruta: Path) -> dict[str, list[list]]:
+    from openpyxl import load_workbook
+
+    libro = load_workbook(ruta)
+    return {h.title: [list(f) for f in h.iter_rows(values_only=True)] for h in libro.worksheets}
+
+
+def test_el_excel_trae_las_que_faltan_por_corregir_con_que_hacer(arbol):
+    raiz, salida = arbol
+    antes = sorted(p.relative_to(raiz) for p in raiz.rglob("*"))
+    registro = (salida / "REGISTRO_RADICACION.csv").read_bytes()
+
+    assert lr.main([str(raiz), "--salida", str(salida), "--no-abrir"]) == 0
+
+    excel = list(salida.glob("REVISAR_COOSALUD_*.xlsx"))
+    assert len(excel) == 1
+    hojas = _leer(excel[0])
+    assert list(hojas) == ["RESUMEN", "TODAS", "KARIN", "SOFIA"]
+    todas = hojas["TODAS"]
+    assert todas[0] == lr.COLUMNAS
+    por_factura = {f[2]: f for f in todas[1:]}
+    assert sorted(por_factura) == ["HUS2", "HUS3", "HUS4"]  # HUS1 ya esta bien
+    assert "Poner el XML" in por_factura["HUS2"][5] and "HUS2.xml" in por_factura["HUS2"][5]
+    assert "sin dígito de verificación" in por_factura["HUS3"][5]
+    assert "Renombrar como PREFIJO_900006037_HUS4.pdf" in por_factura["HUS4"][5]
+    assert por_factura["HUS2"][0] == "KARIN" and por_factura["HUS2"][1] == "ENV-1"
+    assert por_factura["HUS2"][6].endswith("HUS2")
+    assert [f[2] for f in hojas["KARIN"][1:]] == ["HUS2"]
+    assert sorted(f[2] for f in hojas["SOFIA"][1:]) == ["HUS3", "HUS4"]
+    resumen = {f[0]: f[1] for f in hojas["RESUMEN"] if f and f[0]}
+    assert resumen["KARIN"] == 1 and resumen["SOFIA"] == 2 and resumen["TOTAL"] == 3
+    # Solo leyo: ni la carpeta ni el registro cambiaron.
+    assert sorted(p.relative_to(raiz) for p in raiz.rglob("*")) == antes
+    assert (salida / "REGISTRO_RADICACION.csv").read_bytes() == registro
+
+
+def test_las_rechazadas_por_el_portal_salen_con_su_motivo(arbol):
+    raiz, salida = arbol
+    reg = rc.Registro(salida, "1/1", "piloto")
+    f1 = rc.armar_factura(raiz / "KARIN" / "ENV-1" / "IMG" / "HUS1", False)
+    reg.anotar(
+        f1,
+        rc.R_RECHAZADA,
+        "RECHAZADA",
+        detalle="El Ministerio de Salud informó que el CUV no es válido",
+    )
+    rc.olvidar_listados()
+
+    filas = lr.filas_revisar(raiz, salida)
+
+    rechazada = next(x for x in filas if x["Factura"] == "HUS1")
+    assert rechazada["Estado"] == "RECHAZADA POR EL PORTAL"
+    assert "CUV no es válido" in rechazada["Problema"]
+    assert rechazada["Qué hacer"] == lr.RECHAZADA
+
+
+def test_que_hacer_no_repite_la_misma_accion():
+    texto = lr.que_hacer(
+        "HUS9",
+        [
+            "FEV_900006037_ HUS9.pdf: PDF sin tipificar (el portal pide PREFIJO_900006037_FACTURA.pdf)",
+            "PDE_900006037_ HUS9.pdf: PDF sin tipificar (el portal pide PREFIJO_900006037_FACTURA.pdf)",
+            "algo nuevo que el robot no conocia",
+        ],
+    )
+    assert texto.count("Renombrar como") == 1
+    assert "Revisar: algo nuevo" in texto
