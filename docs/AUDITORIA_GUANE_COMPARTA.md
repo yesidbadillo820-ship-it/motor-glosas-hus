@@ -1304,9 +1304,11 @@ herramienta es `tools\SELLOS_RADICACION_AUDITORIA.cmd` (`sellos_radicacion.py`, 
     URGENCIAS», «MUESTRA RECIBIDA»).
   - Lee la fecha como 15/02/2019, 15-02-19, 2019-02-15, 15 FEB 2019, FEB 15 2019, 15 DE
     FEBRERO DE 2019, FEBRERO 15 DE 2019 y 2019 FEB 15. Una fecha con su propio rótulo
-    (vencimiento, emisión, impresión, ingreso, egreso…) no es la del sello.
-  - Acepta el cero y el uno que el OCR pone en vez de la O y la I. Solo cuentan fechas de
-    2018 a 2024.
+    (vencimiento, emisión, impresión, ingreso, egreso, fecha de atención, fecha del
+    servicio…) no es la del sello.
+  - Acepta los cambios del OCR: el cero y el uno en vez de la O y la I en la palabra, y la O
+    y la I en vez del cero y el uno dentro de la fecha («15/O2/2O19»). Solo cuentan fechas
+    de 2018 a 2024.
 - **Qué dice de cada factura:**
   - el sello y su fecha;
   - en qué PDF y en qué página está, y qué es esa página;

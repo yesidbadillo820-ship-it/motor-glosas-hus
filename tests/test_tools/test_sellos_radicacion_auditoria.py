@@ -153,6 +153,31 @@ def test_la_fecha_con_su_rotulo_no_es_la_del_sello():
     texto = "COMPARTA RECIBIDO FECHA DE VENCIMIENTO: 01/03/2019 Y MAS TEXTO 15/02/2019"
     assert sr.sello_en(texto)["fecha"] == dt.date(2019, 2, 15)
     assert sr.sello_en("COMPARTA FECHA DE EMISION 02/01/2019 RECIBIDO POR ____") is None
+    assert sr.sello_en("COMPARTA RECIBIDO VENCE: 01/03/2019") is None
+    assert sr.sello_en("COMPARTA RECIBIDO FECHA DE ATENCIÓN: 02/01/2019") is None
+    assert sr.sello_en("COMPARTA RECIBIDO FECHA DEL SERVICIO 02/01/2019") is None
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["COMPARTA RECIBIDO OFICINA DE ATENCIÓN 15/02/2019", "COMPARTA SERVICIO 15/02/2019 RECIBIDO"],
+)
+def test_atencion_y_servicio_sin_fecha_delante_no_son_rotulo(texto):
+    """Pueden ser parte del sello: solo «FECHA DE ATENCIÓN» y «FECHA DEL SERVICIO» son rótulo."""
+    assert sr.sello_en(texto)["fecha"] == dt.date(2019, 2, 15)
+
+
+@pytest.mark.parametrize(
+    "texto, fecha",
+    [
+        ("15/O2/2O19", dt.date(2019, 2, 15)),  # la O por el cero
+        ("1I/02/20I9", dt.date(2019, 2, 11)),  # la I por el uno
+        ("2O19-O2-15", dt.date(2019, 2, 15)),
+        ("15OCT2019", dt.date(2019, 10, 15)),  # la O de OCT no se toca
+    ],
+)
+def test_la_o_y_la_i_del_ocr_dentro_de_una_fecha(texto, fecha):
+    assert [f for _d, _h, f in sr.fechas_en(texto)] == [fecha]
 
 
 def test_la_fecha_es_la_mas_cercana_a_la_palabra():

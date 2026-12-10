@@ -129,11 +129,17 @@ _NO_ES_SELLO = re.compile(
 # «NO RADICADO» justo antes de la palabra: puede ser lo contrario de un sello.
 _NO_ANTES = re.compile(r"(^|\s)N[O0]\s+(FUE\s+)?$")
 _DEVOLUCION = re.compile(r"DEVOL|DEVUEL|RECHAZ|ANULAD")
-# Una fecha con su rótulo no es la del sello: «FECHA DE VENCIMIENTO: 01/03/2019».
+# Una fecha con su rótulo no es la del sello: «FECHA DE VENCIMIENTO: 01/03/2019». ATENCIÓN y
+# SERVICIO solo con «FECHA» delante: sueltos pueden ser del sello («OFICINA DE ATENCIÓN»).
 _ROTULO = re.compile(
-    r"\b(EMISION|EXPEDICION|VENCIMIENTO|IMPRESION|NACIMIENTO|NAC|INGRESO|EGRESO|GENERACION"
-    r"|ELABORACION|FACTURA|FACTURACION|ATENCION|SERVICIO)\.?\s*[:.\-]?\s*$"
+    r"(\b(EMISION|EXPEDICION|VENCIMIENTO|VENCE|IMPRESION|NACIMIENTO|NAC|INGRESO|EGRESO"
+    r"|GENERACION|ELABORACION|FACTURA|FACTURACION)"
+    r"|\bFECHA\s+(DE\s+|DEL\s+)?(LA\s+)?(ATENCION|SERVICIO))\.?\s*[:.\-]?\s*$"
 )
+# El OCR lee a veces una O por un cero y una I o una L por un uno dentro de una fecha
+# («15/O2/2O19»). Se cambian solo entre cifras o separadores, y sin mover nada de sitio.
+_CERO_DEL_OCR = re.compile(r"(?<=[\d/.\-])[OQ](?=[\d/.\-])")
+_UNO_DEL_OCR = re.compile(r"(?<=[\d/.\-])[IL](?=[\d/.\-])")
 MESES = {
     "ENE": 1,
     "FEB": 2,
@@ -184,8 +190,9 @@ def _fecha(a: int, m: int, d: int) -> dt.date | None:
 def fechas_en(texto: str) -> list[tuple[int, int, dt.date]]:
     """Las fechas que se dejan leer en un texto ya normalizado, con dónde empiezan y
     terminan: 15/02/2019, 15-02-19, 2019-02-15, 15 FEB 2019, 15 DE FEBRERO DE 2019,
-    FEB 15 2019, FEBRERO 15 DE 2019 y 2019 FEB 15. Solo las de `ANOS` y que existan en el
-    calendario."""
+    FEB 15 2019, FEBRERO 15 DE 2019 y 2019 FEB 15, también con la O o la I que el OCR pone
+    en vez de un cero o un uno. Solo las de `ANOS` y que existan en el calendario."""
+    texto = _UNO_DEL_OCR.sub("1", _CERO_DEL_OCR.sub("0", texto))
     salida: list[tuple[int, int, dt.date]] = []
     formas = (
         (_FECHA_DMA, lambda m: (_ano(m[3]), int(m[2]), int(m[1]))),
