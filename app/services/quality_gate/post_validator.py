@@ -26,10 +26,25 @@ from typing import Literal
 # AFIRMACIÓN…" o "EL ART. EN ESTE SENTIDO"). Sólo cuenta como problema si
 # tras el "Art." NO viene un dígito (con tolerancia de hasta 3 caracteres
 # de puntuación/espacio).
+#
+# 10-12-2026 (HUS0000580254, FAMISANAR). Entre el nombre de la norma y su número
+# puede ir otra palabra sin que la cita quede colgando: «LEY ESTATUTARIA 1751»,
+# «DECRETO LEY 1281», «DECRETO ÚNICO REGLAMENTARIO 780», «CIRCULAR EXTERNA 047»,
+# «CIRCULAR EXTERNA CONJUNTA 34», y el «NÚMERO», «No.» o «N.°» de los textos
+# oficiales («DECRETO NÚMERO 780 DE 2016»). Y «el acuerdo de voluntades» o «el
+# acuerdo contractual» es el contrato, no una norma sin número. Hasta ese día «DE LA
+# LEY ESTATUTARIA 1751 DE 2015» contaba como colgante: el gate pedía el escrito tres
+# veces, ninguna versión pasaba y el CL0101 de esa factura quedó NO LISTO.
+_ANTES_DEL_NUMERO = (
+    r"(?:(?:estatutaria|org[áa]nica|ley|[úu]nico|reglamentario|legislativo"
+    r"|externa|conjunta)\s+){0,3}"
+    r"(?:(?:n[úu]mero|nro\.?|no\.|n\.?\s?[°º])\s*)?"
+)
 _PAT_REFERENCIA_COLGANTE = re.compile(
     r"\b(?:el|la|del|de\s+la)\s+"
-    r"(?:Art(?:[íi]culo)?\.?|Ley|Decreto|Resoluci[óo]n|Acuerdo|Circular)"
-    r"[\.\,\;:\s]{1,3}(?![0-9])(?:[A-ZÁÉÍÓÚÑa-záéíóúñ]|$)",
+    r"(?:Art(?:[íi]culo)?\.?|Ley|Decreto|Resoluci[óo]n"
+    r"|Acuerdo(?!\s+(?:de\s+voluntades|contractual)\b)|Circular)"
+    r"[\.\,\;:\s]{1,3}(?!" + _ANTES_DEL_NUMERO + r"[0-9])(?:[A-ZÁÉÍÓÚÑa-záéíóúñ]|$)",
     re.IGNORECASE,
 )
 
