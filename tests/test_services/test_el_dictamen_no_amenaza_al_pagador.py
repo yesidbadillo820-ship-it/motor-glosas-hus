@@ -74,7 +74,9 @@ class TestNoSeLlevaLoLegitimo:
 
     def test_el_levantamiento_por_falta_de_respuesta_sigue_en_pie(self):
         # 09-10-2026: la NOTA ya no está en TEXTO_RATIFICADA (aprobado por Yesid),
-        # pero los textos reales de Salud Total la traen y la red no la toca.
+        # pero los textos reales de Salud Total la traían y la red no la toca.
+        # Desde el 09-12-2026 (P-48) tampoco está en esos textos; sigue en los
+        # escritos guardados, y la red los deja como están.
         nota = (
             "NOTA: DE ACUERDO AL ARTÍCULO 57 DE LA LEY 1438 DE 2011, DE NO OBTENERSE "
             "RATIFICACIÓN DE LA RESPUESTA A LA GLOSA EN LOS TÉRMINOS ESTABLECIDOS, "

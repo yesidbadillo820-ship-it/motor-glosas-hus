@@ -841,7 +841,9 @@ decisión de Yesid (G-47).
   los ETF de oro: faltan esas series.
 - Las estrategias de minutos de FBS y LiteFinance: el comando `videos` ya puede
   medirlas, pero falta escribirlas como reglas.
-- El calendario de noticias (IPC, empleo, Reserva Federal).
+- El calendario de noticias (IPC, empleo, Reserva Federal) en el bot de
+  Python. El script de TradingView lo trae desde el 09-12-2026 (sección 19,
+  «Las noticias y la frase «Ahora»»).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).
 - El «planificador»: que el auditor escriba su entrada, su stop y su objetivo
@@ -1348,8 +1350,8 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
 | Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
 | El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
-| 8:30 del primer viernes | La línea del dato de empleo de EE. UU. | Ese rato se mueve 2,7 veces lo normal (sección 18) |
-| Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha | — |
+| Noticias (desde el 09-12) | Una línea ámbar en la hora de la Fed (14:00) y de los datos de EE. UU. de hoy (IPC y empleo, 8:30), con las fechas oficiales. Hasta el 09-12 era solo la línea de las 8:30 del primer viernes | Se sabe cuándo, no hacia dónde. El rato del empleo se mueve 2,7 veces lo normal (sección 18) |
+| Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha. Desde el 09-12, arriba va la frase «Ahora: …» y, después de la Noche, la próxima noticia | — |
 
 **Cuando la entrada dice «(EMA)».** La estrategia entra en la vela que hace dar
 la vuelta al Supertrend, y solo si esa misma vela cierra también del lado bueno
@@ -1652,8 +1654,8 @@ entregarlo, y una foto se vuelve un caso del banco, no un script.
 |---|---|
 | Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
 | Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
-| Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica y las mismas constantes del script |
-| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 41.900 minutos, del 27-10 al 09-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica, las mismas constantes y las mismas fechas de las noticias del script |
+| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 41.900 minutos, del 27-10 al 09-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún renglón de la frase «Ahora» de más de 54, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
 | Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
 | Las fotos | Los números de las 9 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47 y las del 09-12 a las 08:36, 13:55 y 14:07) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
 
@@ -1835,6 +1837,100 @@ el Probador no cambió. El renglón «Esta media hora» dijo 1,06 aunque el oro 
 movía como pocas veces: no mide el día, sino el factor de esa media hora en 17
 años (el del cono, más arriba).
 
+**Las noticias y la frase «Ahora» (09-12-2026).** Yesid, 09-12, después de la
+Fed: «si agregue el renglon de noticias y la frase». Fue lo que se le propuso:
+un renglón con la próxima noticia y cuánto falta, con las fechas oficiales de la
+Fed y del BLS, y arriba del tablero una frase con lo que pasa ahora. El tablero
+«Ahora» quedó así:
+
+| Renglón | Qué dice | Ejemplo |
+|---|---|---|
+| La frase (arriba) | Qué está abierto: Oro PRO, la Ruptura (comprada o con la orden puesta) y la Noche, o «nada». Después, la noticia de la próxima hora, de hoy o de mañana (o la que salió hace una hora o menos) y, de lunes a jueves entre las 3:00 y las 19:00, la Noche que viene | Ahora: nada · IPC mañana 08:30 · Noche a las 19:00 |
+| Próxima noticia (después de «Noche») | Cuál, qué día, a qué hora y cuánto falta. A más de un día, el día de la semana y la fecha | IPC (inflación) mañana 08:30 · en 17 h 29 min |
+| Última noticia (en su lugar) | Durante la hora siguiente a la noticia: cuál salió y hace cuánto | Fed (tasas) salió 14:00 · hace 7 min |
+
+- La frase y el renglón van en ámbar desde una hora antes de la noticia hasta
+  una hora después.
+- En el gráfico, cada noticia de hoy lleva una línea ámbar en su hora, con su
+  nombre («14:00 · Fed (tasas)»). Reemplaza la de «8:30 · empleo de EE. UU.
+  (probable)», que salía todos los primeros viernes del mes aunque ese mes el
+  dato saliera otro día. Se apaga en Configuración → Entradas → «6 · El mapa» →
+  «Noticias».
+- Al pasar el mouse por el renglón o por la línea sale quién publica la
+  noticia y a qué hora, y que se sabe cuándo sale, no hacia dónde se mueve el
+  oro.
+
+En los minutos de las dos fotos de la tarde del 09-12, el tablero nuevo dice:
+
+| Foto | Frase | Renglón de la noticia |
+|---|---|---|
+| 13:55 | Ahora: nada · Fed en 5 min · Noche a las 19:00 | Próxima noticia · Fed (tasas) hoy 14:00 · en 5 min |
+| 14:07 | Ahora: nada · Fed salió hace 7 min · Noche a las 19:00 | Última noticia · Fed (tasas) salió 14:00 · hace 7 min |
+
+**Por qué la frase tiene a lo sumo 54 caracteres por renglón.** Va en una celda
+del ancho de las dos columnas del tablero, y 54 es lo que el tablero ya mide en
+cualquier minuto:
+
+- en la columna de los nombres, «Esta media hora» (15);
+- en la de los valores, el de ese renglón, que siempre mide 39 («se mueve 0,59
+  veces el promedio del día»).
+
+Más larga, ensancharía el tablero y le quitaría espacio a las etiquetas de la
+derecha. Lo que no cabe baja a un segundo renglón, y no se pierde nada. En las
+semanas reales, la frase fue de dos renglones en 4.045 de los 41.930 minutos:
+en 3.752 de ellos estaba puesta la orden de la Ruptura, y en 3.815 iba una
+noticia de hoy o de mañana. La frase de la propuesta decía «la Noche entra a
+las 19:00», que no cabía junto a la noticia; por eso dice «Noche a las 19:00».
+
+**Las fechas.** Son las oficiales, bajadas el 09-12-2026:
+
+| Noticia | Quién la publica | Hora de Nueva York | Fechas cargadas |
+|---|---|---|---|
+| Fed (tasas) | La Reserva Federal (federalreserve.gov) | 14:00 | 10, del 28-10-2026 al 17-11-2027 |
+| IPC (inflación) | La Oficina de Estadísticas Laborales de EE. UU., el BLS (bls.gov) | 8:30 | 14, del 10-11-2026 al 10-12-2027 |
+| Empleo de EE. UU. | El mismo BLS | 8:30 | 14, del 06-11-2026 al 03-12-2027 |
+
+- Las de la Fed de 2027 son tentativas: la Fed confirma cada una en la reunión
+  anterior. A la de octubre de 2027 la llama «reunión de estrategia de política
+  monetaria»; se cargó igual, a las 14:00.
+- El dato de empleo no siempre sale el primer viernes del mes: el 08-01-2027 y
+  el 08-10-2027 sale el segundo.
+- Antes del 28-10-2026 el renglón dice «no hay fechas cargadas antes del
+  28-10-2026», porque no se sabe si antes hubo otra noticia. Después del
+  10-12-2027 dice «no hay fechas cargadas después del 10-12-2027»: hay que
+  cargar las nuevas.
+
+**Lo que no hace.** No deja de entrar antes de una noticia: la estrategia y el
+Probador siguen igual. Así se le propuso: «Que el script deje de entrar antes de
+una noticia es decisión suya, y antes se mide en 17 años». Tampoco dice hacia
+dónde se va a mover el oro (sección 18).
+
+**Cómo se cargan las fechas nuevas** (antes del 10-12-2027, o si la Fed o el
+BLS cambian una):
+
+1. Se bajan de las mismas páginas: federalreserve.gov/monetarypolicy/fomccalendars.htm,
+   bls.gov/schedule/news_release/cpi.htm y bls.gov/schedule/news_release/empsit.htm.
+2. Se escriben igual en los dos lados: la lista `NOTICIAS` de
+   `mercados/oro/tradingview/mapa.py` y los renglones `noticia(…)` de la
+   sección 7.8 del script.
+3. Se corre el banco y se compila el script, como se explica más arriba. El
+   banco revisa que las dos listas sean iguales y que cada fecha caiga donde
+   debe: la Fed un miércoles a las 14:00, el empleo un viernes a las 8:30 y el
+   IPC un día hábil a las 8:30.
+
+**Lo que revisa el banco de las noticias**, además de lo de siempre en cada
+minuto de las semanas reales y armadas:
+
+- que ningún renglón de la frase pase de 54 caracteres ni el de la noticia de 48
+  (el más largo midió 47);
+- el renglón, la frase y la línea del gráfico en 5 minutos reales: la Fed del
+  09-12 antes y después, el empleo del 04-12, el IPC del 10-11 y la víspera de
+  la Fed del 09-12, con Oro PRO comprado;
+- los bordes: la noticia en punto, una hora después y un minuto más, antes y
+  después de las fechas cargadas, y el cambio de hora de Nueva York del 01-11;
+- que el banco vea el error: sin el segundo renglón, la frase de las 14:10 del
+  09-12 tendría 55 caracteres, y el banco lo marca.
+
 **Cómo se pone.** Igual que en la sección 14:
 
 1. Copie el `oro_pro_estrategia.pine` nuevo en el editor de Pine.
@@ -1863,8 +1959,10 @@ años (el del cono, más arriba).
   Tickmill, y las del robot, en punto: la orden, el stop y la salida de la
   Ruptura pueden salir algo distintos (ver «Las horas de la Ruptura en
   TradingView no son las del robot»).
-- **El dato de empleo** casi siempre es el primer viernes del mes, pero no
-  siempre: por eso dice «probable».
+- **Las fechas de las noticias van cargadas en el script,** del 28-10-2026 al
+  10-12-2027. Las de la Fed de 2027 son tentativas hasta la reunión anterior.
+  Si la Fed o el BLS cambian una, o después del 10-12-2027, hay que cargarlas de
+  nuevo (más arriba, «Cómo se cargan las fechas nuevas»).
 
 ---
 

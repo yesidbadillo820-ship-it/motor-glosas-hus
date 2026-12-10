@@ -50,11 +50,18 @@ def _la_tabla_soat(soat_2026: dict | None, factor_pct: float) -> str:
     from app.services.generador.tarifas import _uvb
 
     pleno = float(soat_2026["valor_pleno"])
+    if soat_2026.get("cuenta"):
+        # P-121 (09-12-2026): la radiografía comparativa, sumada a su región.
+        cual = f"la de la radiografía comparativa: {soat_2026['cuenta']}"
+    else:
+        cual = (
+            f"el código {soat_2026['codigo_soat']}: {_uvb(soat_2026['uvb'])} UVB × $12.110 = "
+            f"{_pesos(pleno)}, a la centena"
+        )
     return (
-        f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es el código "
-        f"{soat_2026['codigo_soat']}: {_uvb(soat_2026['uvb'])} UVB × $12.110 = "
-        f"{_pesos(pleno)}, a la centena; con el {_pct(factor_pct)} pactado, otra vez a la "
-        f"centena, {_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
+        f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es {cual}; con el "
+        f"{_pct(factor_pct)} pactado, otra vez a la centena, "
+        f"{_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
     )
 
 
@@ -636,6 +643,11 @@ def evaluar_glosa_tarifa(
     Cuando el tipo es SOAT_PORCENTAJE y no conocemos el SOAT base, lo pactado
     queda en cero —no se sabe— y la tarifa SOAT 2026 del CUPS viaja como dato
     en `soat_2026`. Ver «LA BASE SOAT YA NO SALE DE LO FACTURADO» abajo.
+
+    09-12-2026 (P-211): si el anexo trae un precio por resolución (cada uno con la
+    vigencia de la suya), la evaluación va con la más nueva y en `por_vigencia` van
+    todas, evaluadas igual; el análisis escoge la que regía el día del servicio
+    (`la_de_la_fecha_del_servicio`).
     """
     tarifa = _buscar(db, eps, cups)
     if tarifa is None:
@@ -648,6 +660,108 @@ def evaluar_glosa_tarifa(
             "valor_pactado_calc": 0.0,
             "recomendacion": None,
         }
+    cifras = dict(
+        valor_facturado=valor_facturado,
+        valor_objetado=valor_objetado,
+        valor_soat_base=valor_soat_base,
+        valor_reconocido=valor_reconocido,
+        motivo_glosa=motivo_glosa,
+    )
+    filas = las_de_cada_vigencia(db, tarifa)
+    if len(filas) == 1:
+        return _evaluar_la_fila(db, tarifa, eps, cups, **cifras)
+    evaluadas = [_evaluar_la_fila(db, f, eps, cups, **cifras) for f in filas]
+    principal = dict(evaluadas[-1])
+    principal["por_vigencia"] = [
+        {
+            "vigencia_desde": f.vigencia_desde.isoformat() if f.vigencia_desde else None,
+            "vigencia_hasta": f.vigencia_hasta.isoformat() if f.vigencia_hasta else None,
+            "info": info,
+        }
+        for f, info in zip(filas, evaluadas)
+    ]
+    return principal
+
+
+def las_de_cada_vigencia(db: Session, tarifa: TarifaContratadaRecord) -> list:
+    """La fila y las de las otras resoluciones del mismo código, de la más vieja a la más
+    nueva; solo la fila si no las hay.
+
+    09-12-2026 (P-211). Son las de la misma entidad, el mismo código y el mismo
+    contrato, activas, cada una con su vigencia (el lector se la pone por el año de la
+    hoja de su resolución). Una fila sin vigencia no es de esas: queda sola, como antes.
+    """
+    if tarifa.vigencia_desde is None:
+        return [tarifa]
+    try:
+        otras = (
+            db.query(TarifaContratadaRecord)
+            .filter(TarifaContratadaRecord.activa == 1)
+            .filter(TarifaContratadaRecord.eps == tarifa.eps)
+            .filter(TarifaContratadaRecord.codigo_cups == tarifa.codigo_cups)
+            .filter(TarifaContratadaRecord.contrato_numero == tarifa.contrato_numero)
+            .filter(TarifaContratadaRecord.vigencia_desde.isnot(None))
+            .order_by(TarifaContratadaRecord.creado_en.desc())
+            .limit(30)
+            .all()
+        )
+    except Exception as e:  # noqa: BLE001 — sin las otras, la fila que se encontró
+        logging.getLogger("motor_glosas.tarifa_lookup").warning(
+            f"[TARIFA] {tarifa.eps} / {tarifa.codigo_cups}: no pude leer las otras "
+            f"resoluciones del código: {e}"
+        )
+        return [tarifa]
+    por_inicio: dict = {}
+    for f in [tarifa, *otras]:
+        por_inicio.setdefault(f.vigencia_desde, f)
+    if len(por_inicio) < 2:
+        return [tarifa]
+    return [por_inicio[k] for k in sorted(por_inicio)]
+
+
+def _a_dia(valor):
+    """Una fecha (date, datetime o texto ISO) como date, o None."""
+    from datetime import date, datetime
+
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    try:
+        return datetime.fromisoformat(str(valor)[:19]).date() if valor else None
+    except ValueError:
+        return None
+
+
+def la_de_la_fecha_del_servicio(info_tarifa: dict | None, fecha_servicio) -> dict | None:
+    """La evaluación de la resolución que regía el día del servicio (P-211).
+
+    Si `info_tarifa` no trae `por_vigencia`, no hay fecha o ninguna resolución cubre
+    ese día, queda la misma (la más nueva). La escogida conserva `por_vigencia`.
+    """
+    variantes = (info_tarifa or {}).get("por_vigencia") or []
+    dia = _a_dia(fecha_servicio)
+    if not variantes or dia is None:
+        return info_tarifa
+    for v in variantes:
+        desde, hasta = _a_dia(v.get("vigencia_desde")), _a_dia(v.get("vigencia_hasta"))
+        if (desde is None or desde <= dia) and (hasta is None or dia <= hasta):
+            return {**v["info"], "por_vigencia": variantes}
+    return info_tarifa
+
+
+def _evaluar_la_fila(
+    db: Session,
+    tarifa: TarifaContratadaRecord,
+    eps: str,
+    cups: str,
+    valor_facturado: float = 0.0,
+    valor_objetado: float = 0.0,
+    valor_soat_base: float = 0.0,
+    valor_reconocido: float = 0.0,
+    motivo_glosa: str = "",
+) -> dict:
+    """La evaluación de `evaluar_glosa_tarifa` con una fila ya escogida."""
 
     # Sanity check: si el facturado es absurdamente mayor al objetado
     # (>50×), es señal de que el parser leyó mal el PDF (concatenó
@@ -1030,6 +1144,8 @@ def tarifa_pactada_de(
     """
     tarifa = _buscar(db, eps, cups)
     if tarifa is not None:
+        # P-211: sin glosa no hay fecha del servicio: la resolución más nueva.
+        tarifa = las_de_cada_vigencia(db, tarifa)[-1]
         pactado = calcular_valor_pactado(tarifa, valor_soat_base=valor_soat_base)
         if pactado > 0:
             return {

@@ -267,6 +267,8 @@ def _lo_que_dice_la_version(
             f"dice {codigo}: acepta una parte, {_pesos(aceptado)} de {_pesos(objetado)} objetados"
         )
     if codigo in _NO_ACEPTA:
+        if objetado is not None:
+            return f"dice {codigo}: no acepta la glosa y defiende {_pesos(objetado)} objetados"
         return f"dice {codigo}: no acepta la glosa ($0 aceptados)"
     return f"dice {codigo}"
 
@@ -328,6 +330,14 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
             codigo_version, _texto(papel_de_la_version)
         ):
             objetado_version = 0.0
+    elif codigo_version in _NO_ACEPTA:
+        # P-91 (Yesid, 09-12-2026, G-73: «Frenarlo también: la cifra defendida tiene
+        # que cuadrar»). Una versión que defiende $804.000 se restauraba aunque la
+        # glosa hoy tenga $80.400 objetados: se comparaba solo el código. Ahora la
+        # celda VALOR OBJETADO del cuadro tiene que decir lo objetado de hoy. Un
+        # papel que no trae la cifra no defiende ninguna: se compara el código, como
+        # antes.
+        objetado_version = _la_celda_valor_objetado(_texto(papel_de_la_version))
 
     def _igual(del_papel: Optional[float], de_hoy: float) -> bool:
         # Hasta un peso de diferencia: el papel escribe las cifras sin centavos, y
@@ -343,6 +353,11 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
                 objetado_version is None or _igual(objetado_version, objetado_hoy)
             ):
                 return None
+        elif codigo_version in _NO_ACEPTA:
+            if objetado_version is None or objetado_hoy <= 0:
+                return None
+            if _igual(objetado_version, objetado_hoy):
+                return None
         else:
             return None
 
@@ -354,6 +369,9 @@ def por_que_no_se_restaura(glosa, papel_de_la_version: Optional[str]) -> Optiona
         se_sabe = True
     elif codigo_version == _PARCIAL:
         se_sabe = aceptado_version is not None and objetado_version is not None
+    elif codigo_version in _NO_ACEPTA:
+        # Solo se llega aquí con la cifra defendida leída y distinta (P-91).
+        se_sabe = True
     else:
         se_sabe = aceptado_version is not None
     if not se_sabe:

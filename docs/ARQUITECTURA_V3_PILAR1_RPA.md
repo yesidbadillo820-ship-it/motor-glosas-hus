@@ -377,8 +377,10 @@ de su GI (la radicó a mano), no se vuelve a marcar ni se repite la carpeta
 (`CARPETA_GI_YA_ESTABA`).
 
 En COOSALUD, SIMED y Mutual Ser el robot cierra lo que cargó el bot de respuestas, en
-paquete: la ventana no lo ofrece y dice por dónde se radica. GENESIS (PROTEGER) tiene su
-robot, pero corre desde la consola: lo que falta para la ventana está en P-263.
+paquete: la ventana no lo ofrece y dice por dónde se radica. GENESIS (PROTEGER) radica
+desde la ventana desde el 09-12-2026 (P-263, `tools/radicar_glosas_genesis.py`): busca la
+NG de la factura, y el motor le da el CUV y el RIPS (`app/services/cuv_y_rips.py`). No
+tiene la clave: usa el Chrome que abre una persona con `ABRIR_CHROME_GENESIS.cmd`.
 
 **Lo que salió en el primer ensayo de verdad (27-11-2026, 12:28, HUS0000580849):**
 - **El código de respuesta de cada renglón** sale de `codigo_de_respuesta.para_el_portal`:

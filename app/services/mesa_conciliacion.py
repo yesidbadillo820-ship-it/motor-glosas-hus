@@ -209,22 +209,50 @@ def _palabra(quien: Optional[str]) -> str:
 # SEGUROS, LA PREVISORA S.A. COMPAÑÍA DE SEGUROS, SEGUROS DEL ESTADO,
 # ASEGURADORA SOLIDARIA… La EPS de SURA («EPS SURAMERICANA») no las tiene;
 # sus seguros («SEGUROS GENERALES SURAMERICANA») sí.
-_PISTAS_DE_ASEGURADORA = re.compile(r"\bSEGUROS?\b|\bASEGURADORA\b")
+def sugerencia_del_tipo_de_entidad(razon_social: str, nit: str = "") -> dict:
+    """ASEGURADORA o EPS para la frase del acta (MC-15), y de dónde salió.
+
+    09-12-2026 (P-73, G-73). Yesid: «R: de acuerdo con las 54»; lo propuesto:
+    «Que la sugerencia salga del NIT de la ficha de entidades (como OT-13), con las
+    ARL y las aseguradoras; el gestor la sigue pudiendo cambiar». Antes solo se
+    miraba SEGUROS o ASEGURADORA en la razón social: las ARL escritas sin esa
+    palabra (ARL SURA, ARL COLMENA, POSITIVA) y los nombres cortos (LA PREVISORA
+    S.A., MAPFRE, MUNDIAL, BOLÍVAR, LA EQUIDAD) quedaban como EPS, y el INSTITUTO DE
+    SEGUROS SOCIALES salía ASEGURADORA. Ahora manda el nombre que la ficha de
+    entidades tiene para ese NIT; si la ficha no lo tiene, la razón social. Las
+    dos con la regla única del motor para aseguradoras y ARL
+    (`glosa_service.es_aseguradora_o_arl`, MG-30).
+
+    Devuelve {"tipo", "por": "ficha" | "razon_social", "nombre_en_la_ficha"}.
+    """
+    from app.services.glosa_service import es_aseguradora_o_arl
+    from app.services.radicacion_entidades import entidad_por_nit
+
+    de_la_ficha = entidad_por_nit(nit) if (nit or "").strip() else None
+    nombre = de_la_ficha or razon_social or ""
+    plano = armador._sin_tildes(re.sub(r"\s+", " ", str(nombre)).strip())
+    return {
+        "tipo": ENTIDAD_ASEGURADORA if es_aseguradora_o_arl(plano) else ENTIDAD_EPS,
+        "por": "ficha" if de_la_ficha else "razon_social",
+        "nombre_en_la_ficha": de_la_ficha or "",
+    }
 
 
-def tipo_de_entidad_sugerido(razon_social: str) -> str:
-    """ASEGURADORA si la razón social lo dice; si no, EPS (MC-15)."""
-    plano = armador._sin_tildes(re.sub(r"\s+", " ", str(razon_social or "")).strip().upper())
-    return ENTIDAD_ASEGURADORA if _PISTAS_DE_ASEGURADORA.search(plano) else ENTIDAD_EPS
+def tipo_de_entidad_sugerido(razon_social: str, nit: str = "") -> str:
+    """ASEGURADORA o EPS (MC-15): por el NIT en la ficha de entidades y, si no
+    está, por la razón social (P-73, `sugerencia_del_tipo_de_entidad`)."""
+    return sugerencia_del_tipo_de_entidad(razon_social, nit)["tipo"]
 
 
 def tipo_de_entidad(mesa: Any) -> str:
     """El que escogió el gestor en «Datos del acta»; si no escogió, el que
-    sugiere la razón social."""
+    sugiere el motor (por el NIT en la ficha de entidades o la razón social)."""
     escogido = (getattr(mesa, "tipo_entidad", None) or "").strip().upper()
     if escogido in TIPOS_DE_ENTIDAD:
         return escogido
-    return tipo_de_entidad_sugerido(getattr(mesa, "razon_social", "") or "")
+    return tipo_de_entidad_sugerido(
+        getattr(mesa, "razon_social", "") or "", getattr(mesa, "nit", "") or ""
+    )
 
 
 def _sin_puntuacion(texto: str) -> str:
@@ -1437,11 +1465,16 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
 
 
 def datos_del_tipo_de_entidad(mesa: Any) -> dict:
-    """Lo que la pantalla muestra en la casilla EPS / ASEGURADORA."""
+    """Lo que la pantalla muestra en la casilla EPS / ASEGURADORA, y de dónde salió
+    la sugerencia (P-73)."""
+    sugerencia = sugerencia_del_tipo_de_entidad(
+        mesa.razon_social or "", getattr(mesa, "nit", "") or ""
+    )
     return {
         "tipo_entidad": (mesa.tipo_entidad or "") if mesa.tipo_entidad in TIPOS_DE_ENTIDAD else "",
         "tipo_entidad_efectivo": tipo_de_entidad(mesa),
-        "tipo_entidad_sugerido": tipo_de_entidad_sugerido(mesa.razon_social or ""),
+        "tipo_entidad_sugerido": sugerencia["tipo"],
+        "tipo_entidad_sugerido_por": sugerencia["por"],
     }
 
 

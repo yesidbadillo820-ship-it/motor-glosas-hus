@@ -38,6 +38,10 @@ que el robot siga con el PC apagado se alquila un servidor: el de MetaQuotes, de
 u otro servidor Windows. Quedó escrito en la guía (sección 16), con sus fuentes y con lo que no se pudo
 comprobar: si el de MetaQuotes acepta cuentas demo y si manda los avisos al celular.
 
+**Después dijo que sí** al renglón de noticias y a la frase del tablero (09-12): «si agregue el renglon de
+noticias y la frase». Se hicieron, y quedaron en su propia nota: «oro: el renglón de noticias y la frase
+Ahora».
+
 #### PENDIENTE
 
 - Que Yesid diga cuál es el bot que conoce (nombre o enlace).
@@ -45,18 +49,12 @@ comprobar: si el de MetaQuotes acepta cuentas demo y si manda los avisos al celu
   - Si sus reglas son públicas, se miden con 17 años y con los precios reales de Dukascopy.
 - Que Yesid compile OroBot en la cuenta demo (guía, sección 16) y mande los archivos de
   `MQL5\Files\OroBot`.
-- Que diga si se agrega al script el renglón de la próxima noticia, con las fechas oficiales de la Fed y
-  del BLS, y una frase arriba del tablero con qué hacer ahora. Lo propuso Claude.
-  - El filtro que no deja entrar antes de una noticia sigue siendo decisión suya, y antes se mide en 17
-    años.
+- El filtro que no deja entrar antes de una noticia sigue siendo decisión de Yesid, y antes se mide en
+  17 años.
 
 #### LO QUE SIGUE
 
 - Con el nombre del bot, medirlo como se midieron las 1.172 estrategias y las de los videos.
-- Si dice que sí al renglón de noticias:
-  - sacar las fechas de 2026 y 2027 de los calendarios oficiales (la Fed y el BLS);
-  - ponerlo en `oro_pro_estrategia.pine` y en `mapa.py`, con su caso en el banco;
-  - entregar un solo script cuando todo pase (G-72).
 
 #### CHANGELOG
 

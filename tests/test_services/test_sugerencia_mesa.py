@@ -59,9 +59,15 @@ class TestLoQueElHospitalYaRespondioEnElTramite:
             {"valor_aceptado": 25100},
         ],
     )
-    def test_lo_ya_aceptado_se_sugiere_aceptar(self, como):
+    def test_lo_ya_aceptado_se_revisa(self, como):
+        """P-260 (Yesid, 09-12-2026, G-73): decía «Aceptar». Ahora «Revisar», con lo
+        que se aceptó en el trámite como dato: la cifra la pone el gestor."""
         s = sm.sugerir("TA0201", 25100, _glosa(**como), CON)
-        assert s.accion == sm.ACEPTAR
+        assert s.accion == sm.REVISAR
+        assert s.titulo == sm.TITULO_YA_ACEPTADA
+        assert s.valor_aceptado == 0
+        assert s.aceptado_en_el_tramite == 25100
+        assert "YA ACEPTÓ" in s.razones[0] and "lo escribe usted" in s.razones[0]
 
     def test_la_nota_credito_se_nombra(self):
         s = sm.sugerir("TA0201", 25100, _glosa(numero_nota_credito="NC-123"), CON)
@@ -71,14 +77,18 @@ class TestLoQueElHospitalYaRespondioEnElTramite:
         s = sm.sugerir(
             "TA0201", 25100, _glosa(codigo_respuesta="RE9801", valor_aceptado=10000), CON
         )
-        assert s.accion == sm.ACEPTAR_PARCIAL
-        assert s.valor_aceptado == 10000
-        assert "$10.000" in s.titulo and "$25.100" in s.razones[0]
+        # P-260: «Revisar», y lo aceptado en el trámite va en la razón, no en el título.
+        assert s.accion == sm.REVISAR
+        assert s.titulo == sm.TITULO_ACEPTADA_EN_PARTE
+        assert s.valor_aceptado == 0
+        assert s.aceptado_en_el_tramite == 10000
+        assert "$10.000" in s.razones[0] and "$25.100" in s.razones[0]
+        assert "Aceptar" not in s.titulo
 
     def test_el_tramite_manda_sobre_el_tipo_de_glosa(self):
         """Una pertinencia que el hospital ya aceptó no es «decide el médico»."""
         s = sm.sugerir("CL0301", 25100, _glosa(codigo_respuesta="RE9702"), CON)
-        assert s.accion == sm.ACEPTAR
+        assert s.accion == sm.REVISAR and s.titulo == sm.TITULO_YA_ACEPTADA
 
     def test_un_tramite_sin_respuesta_cae_a_la_regla_del_tipo(self):
         s = sm.sugerir("CL0301", 25100, _glosa(), CON)
@@ -134,8 +144,41 @@ class TestLasRazonesDicenDeDondeSalen:
 
 
 def test_la_sugerencia_no_trae_valores_para_escribir_solos():
-    """Mandamiento 9: sugiere, no decide. Solo «aceptar en parte» dice el
-    valor, y es para leerlo, no para llenarlo."""
+    """Mandamiento 9: sugiere, no decide. Desde P-260 ninguna sugerencia trae una
+    cifra para aceptar; lo aceptado en el trámite es un dato aparte."""
     s = sm.sugerir("CO0801", 25100, None, CON).a_dict()
-    assert set(s) == {"accion", "titulo", "razones", "valor_aceptado"}
-    assert s["valor_aceptado"] == 0
+    assert set(s) == {"accion", "titulo", "razones", "valor_aceptado", "aceptado_en_el_tramite"}
+    assert s["valor_aceptado"] == 0 and s["aceptado_en_el_tramite"] == 0
+
+
+@pytest.mark.parametrize(
+    "glosa",
+    [
+        {"codigo_respuesta": "RE9702"},
+        {"estado": "ACEPTADA"},
+        {"numero_nota_credito": "NC-9"},
+        {"valor_aceptado": 25100},
+        {"codigo_respuesta": "RE9801", "valor_aceptado": 10000},
+        {"estado": "PARCIALMENTE_ACEPTADA", "valor_aceptado": 5000},
+    ],
+)
+def test_la_mesa_ya_no_sugiere_aceptar(glosa):
+    """P-260: «la sugerencia dice REVISAR en vez de aceptar. Para que el motor diga lo
+    mismo en todas partes; la cifra la pone el gestor» (como MG-25)."""
+    s = sm.sugerir("TA0201", 25100, _glosa(**glosa), CON)
+    assert s.accion not in (sm.ACEPTAR, sm.ACEPTAR_PARCIAL)
+    assert not s.titulo.upper().startswith("ACEPTAR")
+    assert s.valor_aceptado == 0
+
+
+def test_la_insignia_de_la_mesa_no_pone_cifra():
+    """P-260: la insignia corta de la mesa dice «Revisar (ya se aceptó)» sin cifra."""
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        "if(s.accion === 'REVISAR' && s.aceptado_en_el_tramite) corto = 'Revisar (ya se aceptó)';"
+        in html
+    )

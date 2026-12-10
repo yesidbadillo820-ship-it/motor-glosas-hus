@@ -1280,6 +1280,23 @@ decida (mandamiento 9 de `CLAUDE.md`).
       - → *Lo aplicó Claude:* cada renglón escoge en el panel de su propio desplegable (las
         opciones cuyo id empieza por el del desplegable). El aviso de un fallo trae el
         motivo de verdad («… intercepts pointer events»), no el «waiting 500ms» del final.
+    - *El segundo piloto, a las 5:17 p. m.* Llenó los renglones, avisó al motor y en
+      «Soportes Adicionales» se quedó esperando «Importar», que nunca salió. No oprimió
+      «Enviar»: la glosa quedó dudosa en el motor sin que se hubiera enviado nada. El
+      pantallazo del fallo, que mandó Yesid, mostró el cuadro de «Seleccione» vacío: el
+      robot había puesto el PDF en la primera entrada de archivo de la página, no en esa. Al
+      fondo de la página se veían los paneles de los desplegables que SIE deja abiertos
+      («Glosa 996 (GI = 0)», «Glosa 997 (GTA = 100)», «Glosa 998 (GPA > 0 < 100)», «Glosa 999
+      (GNA = 0)»).
+      - → *Lo aplicó Claude:* el PDF se escoge en el «Seleccione» que se ve, el de la
+        grabación, como una persona: lo oprime y escoge el archivo en el cuadro que se abre.
+        El ensayo mira que se vea ese «Seleccione».
+      - → *Lo aplicó Claude, revisando lo que sigue después de «Importar»:* el tipo del
+        soporte se escribe letra por letra («det»), como en la grabación, para que salga la
+        lista; y si al oprimir «Enviar» SIE pregunta en cualquier cuadro que se vea, el robot
+        contesta «Sí», «Aceptar» o «Confirmar» y deja antes el pantallazo «PREGUNTA». Antes
+        solo contestaba en el cuadro de confirmar de PrimeFaces. El envío de SIE todavía no
+        se ha visto (P-313).
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
@@ -12605,7 +12622,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   salió de la grabación del 09-12-2026 (G-63), que llegó hasta el formulario sin
   «Enviar». Faltan cuatro cosas, y las dice el ensayo o el primer envío de verdad:
   - las opciones de respuesta de SIE para los demás códigos. Hoy sabe una, RE9502 →
-    «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona;
+    «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona. El pantallazo
+    del 09-12-2026 (5:18 p. m.) mostró las cuatro del desplegable: «Glosa 996 (GI = 0)»,
+    «Glosa 997 (GTA = 100)», «Glosa 998 (GPA > 0 < 100)» y «Glosa 999 (GNA = 0)». Cuál va
+    con cada código del motor lo decide Yesid;
   - el aviso de SIE al enviar. Hasta verlo, manda «Trazabilidad» (la fecha de respuesta
     de la Glosa 1), y el aviso solo cuenta si esa pestaña no se puede leer. Entonces el
     robot lo lee por sus palabras («con éxito», «guardado», «radicado»…);
@@ -12627,6 +12647,45 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   así que quien entre por ahí cae en lo mismo. *Mientras tanto:* el robot ya entra por
   `loginIps.xhtml`. *(09-12-2026 · lo vio Claude con los pantallazos · lo corrige Cartera
   en la ficha)*
+
+- **P-315 · La plantilla CO-G08 del banco cita la Res. 1043 de 2006, que no rige.** Dice
+  «…CONFORME AL ART. 11 LITERAL g DE LA LEY 1562 DE 2012 … Y A LA RESOLUCIÓN 1043 DE
+  2006». La Res. 1043 de 2006 quedó derogada el 11-05-2013 por el art. 19 de la Res. 1441
+  de 2013 (que a su vez derogó la 2003 de 2014; hoy rige la 3100 de 2019), según la nota
+  de vigencia del normograma de la Supersalud. Desde P-189 está en el catálogo como
+  derogada, así que un escrito que la copie sale NO LISTO, como pasa con la Res. 3047 de
+  2008 en SO-G01. ¿Qué va en su lugar? *Lo propone Claude:* quitar esa cita; si hace
+  falta la norma de habilitación del traslado asistencial, la Res. 3100 de 2019. Qué
+  norma se cita es decisión del auditor. *Mientras tanto:* la plantilla queda igual y el
+  revisor de citas la frena. *(09-12-2026 · lo vio Claude al cargar las normas de P-189
+  · decide Yesid)*
+
+- **P-316 · Las radiografías comparativas sin región y los demás códigos que «se
+  agregan».** Con P-121 la comparativa (SOAT 21106) va sumada a su región cuando el
+  nombre del CUPS la dice: cadera (21105), rodillas (21102) y pies con apoyo (21103).
+  Quedan dos cosas:
+  - tres CUPS no dicen la región: 873123 (extremidades superiores), 873202
+    (articulaciones acromioclaviculares) y 873443 (extremidades inferiores). Caben en la
+    21101 (mano, codo, antebrazo, pie, tobillo, clavícula…) o en la 21102 (brazo,
+    pierna, rodilla, fémur, hombro). ¿Hay una regla de Cartera para escoger, o se
+    quedan «sin base» como hoy?
+  - otros códigos de la Circular también dicen «agregar»: el 21107 (tomografía
+    osteoarticular), el 21108 (proyección adicional, CUPS 873444), el 21205
+    (apicograma, CUPS 871202), el 21516 (fistulografía, cinco CUPS), el 21721 y el 21722
+    (guía y reconstrucción tridimensional en tomografía) y el 31125 (guía ecográfica).
+    Varios de esos CUPS son el adicional mismo y se facturan en su propio renglón. ¿Se
+    deja cada uno suelto, como hoy, o alguno se suma a su examen?
+  *Mientras tanto:* los tres CUPS sin región quedan sin base SOAT y el motor dice por qué;
+  los demás códigos, sueltos. Es plata. *(09-12-2026 · lo vio Claude al hacer P-121 ·
+  decide Yesid)*
+
+- **P-317 · Las resoluciones de tarifas del HUS: desde cuándo rige cada una.** Con P-211,
+  en un libro con una hoja por año («RESOLUCIONES CONSOLIDADAS HUS»), cada precio entra
+  con la vigencia de su resolución, y el análisis escoge la que regía el día del servicio.
+  El archivo real no estaba en este chat, así que la vigencia se tomó del año de la hoja:
+  desde el 1.° de enero. Si cada resolución trae su fecha (en la hoja o en una columna),
+  hay que leerla de ahí. *Mientras tanto:* el 1.° de enero del año de la hoja. *(09-12-2026
+  · lo propuso Claude · se comprueba con el archivo real en el PC)*
 
 - **P-42 · Art. 168 cuando la glosa no nombra la urgencia.** (a) Una glosa que
   solo dice «sin autorización»: ¿el escrito puede citar el art. 168? (b) El aviso

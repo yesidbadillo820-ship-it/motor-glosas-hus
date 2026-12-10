@@ -427,22 +427,26 @@ def canal_de(
     en_el_portal = se_contesta_en_el_portal(fila)
     direccion = fila["direccion"] if fila else ""
     aviso = ""
+    if en_el_portal and portal in ("", en_el_portal["portal"]):
+        # P-252: PROTEGER se contesta en GENESIS. Desde el 09-12-2026 (G-73: «B: confirmo
+        # todas») la ficha ya lo dice («PLATAFORMA»); el aviso queda para una ficha que
+        # diga otro medio. La dirección es la del portal, no la de la ficha.
+        direccion = en_el_portal["link"]
+        if "PLATAFORMA" not in medio:
+            aviso = (
+                f"La ficha dice «{medio}», pero se contesta en {en_el_portal['portal']} "
+                f"({direccion}): lo muestran las fotos del 24-11-2026 (P-252)."
+            )
     if portal in PORTALES_AUTOMATIZABLES:
+        # Desde el 09-12-2026 (P-263) también GENESIS: PROTEGER tiene su robot.
         modo = "ROBOT"
     elif portal in PORTALES_HUMANO_REQUERIDO:
         modo = "PERSONA"
     elif en_el_portal:
-        # P-252: PROTEGER se contesta en GENESIS. Desde el 09-12-2026 (G-73: «B: confirmo
-        # todas») la ficha ya lo dice («PLATAFORMA»); el aviso queda para una ficha que
-        # diga otro medio.
+        # La de PROTEGER cuyo nombre no dice PROTEGER (la ficha salió por el NIT): se
+        # contesta en GENESIS, pero el robot no la toma (`radicacion_eps.portal_de`).
         modo = "PORTAL"
         portal = en_el_portal["portal"]
-        direccion = en_el_portal["link"]
-        if "PLATAFORMA" not in medio:
-            aviso = (
-                f"La ficha dice «{medio}», pero se contesta en {portal} ({direccion}): lo "
-                "muestran las fotos del 24-11-2026 (P-252)."
-            )
     elif "CORREO" in medio and se_envia_por_ftp(fila):
         modo = "CORREO"
         aviso = (

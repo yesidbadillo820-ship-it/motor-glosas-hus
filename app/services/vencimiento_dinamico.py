@@ -214,6 +214,33 @@ def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     return dias_restantes_hoy(base, hoy)
 
 
+# Desde dónde contó el motor el plazo de una glosa (P-95).
+CONTADO_DESDE_LA_RECEPCION = "recepcion"
+CONTADO_DESDE_LA_RADICACION = "radicacion"
+CONTADO_CON_LO_GUARDADO = "guardado"
+
+
+def desde_donde_se_conto(glosa: Any) -> str:
+    """De qué fecha salió el plazo de `dias_restantes_de` (P-95).
+
+    - «recepcion»: la regla, desde que el hospital recibió la glosa (CO-03).
+    - «radicacion»: la glosa no tiene fecha de recepción y se contó desde la
+      radicación de la factura. Es del lado prudente: puede salir CRÍTICA antes de
+      tiempo, nunca tarde.
+    - «guardado»: no tiene ninguna de las dos, y manda el plazo guardado.
+
+    Yesid, 09-12-2026 (G-73): «R: de acuerdo con las 54». P-95 se queda así
+    (contando desde la radicación), con el rótulo «sin fecha de recepción» en
+    Vencimientos. Esta función es la que le dice a la pantalla cuándo ponerlo; mira
+    las mismas dos fechas, en el mismo orden, que `dias_restantes_de`.
+    """
+    if getattr(glosa, "fecha_recepcion", None):
+        return CONTADO_DESDE_LA_RECEPCION
+    if getattr(glosa, "fecha_radicacion_factura", None):
+        return CONTADO_DESDE_LA_RADICACION
+    return CONTADO_CON_LO_GUARDADO
+
+
 def dias_vivos(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     """El plazo vivo, y el valor guardado solo si la glosa no tiene fechas.
 

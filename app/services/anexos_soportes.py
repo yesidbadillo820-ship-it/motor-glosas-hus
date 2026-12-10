@@ -545,6 +545,50 @@ def lo_que_pide_es_exigible(texto_glosa: str, documento: str) -> bool:
     return not tipo_de_servicio(texto_glosa) and _figura_en_todas_las_listas(documento)
 
 
+def se_sabe_que_no_esta_en_la_lista(texto_glosa: str, documento: str) -> bool:
+    """¿El motor SABE que lo que pide la entidad no figura en la lista? (P-54)
+
+    09-12-2026 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Darlo solo cuando el
+    motor sabe que el documento no está: es la opción que no inventa». Solo entonces la IA
+    recibe el argumento de que es un soporte adicional (MG-04,
+    `clausulas_anti_rebatimiento`). Lo sabe cuando reconoce el documento
+    (`_DOCUMENTOS_DEL_ANEXO`), no figura en la lista y:
+      · conoce el servicio y el documento no está en la lista de ese servicio, o
+      · no conoce el servicio, pero el documento no está en ninguna lista del anexo.
+    Si no reconoce el documento, o no sabe el servicio y el documento está en alguna
+    lista, no lo sabe (N21).
+    """
+    if not documento or not anexo_cargado():
+        return False
+    pedido = _mayusculas_sin_tildes(documento)
+    if not any(patron.search(pedido) for _c, patron, _d in _DOCUMENTOS_DEL_ANEXO):
+        return False
+    if lo_que_pide_es_exigible(texto_glosa, documento):
+        return False
+    servicio = tipo_de_servicio(texto_glosa)
+    if servicio and soportes_exigidos(servicio):
+        return True
+    return not _figura_en_alguna_lista(documento)
+
+
+def _figura_en_alguna_lista(documento: str) -> bool:
+    """¿Lo que pide la entidad figura, con o sin condición, en alguna lista del anexo?
+    (P-54; el mismo criterio de `_figura_en_todas_las_listas`)."""
+    servicios = ((_cargar().get("anexos") or {}).get("1885-2024-A1") or {}).get("servicios") or {}
+    pedido = _mayusculas_sin_tildes(documento)
+    for _concepto, patron, del_anexo in _DOCUMENTOS_DEL_ANEXO:
+        if not patron.search(pedido):
+            continue
+        if any(
+            p.search(_mayusculas_sin_tildes(str(r)))
+            for lista in servicios.values()
+            for r in (lista or [])
+            for p, _ in del_anexo
+        ):
+            return True
+    return False
+
+
 def _figura_en_todas_las_listas(documento: str) -> bool:
     """¿Lo que pide la entidad figura, con o sin condición, en cada una de las
     listas del anexo? (14-10-2026, H13). El RIPS figura en las doce; en la de

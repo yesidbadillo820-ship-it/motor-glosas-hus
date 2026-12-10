@@ -208,7 +208,7 @@ class GlosaEnRiesgo:
         # mostrando como dato (PN-23), pero la fecha de la tabla es la del
         # plazo que cuenta el motor, la misma de `dias_restantes`. La regla vive
         # en `vence_para_mostrar` (02-12-2026: la usa también la Bandeja).
-        from app.services.vencimiento_dinamico import vence_para_mostrar
+        from app.services.vencimiento_dinamico import desde_donde_se_conto, vence_para_mostrar
 
         vence, vence_cartera = vence_para_mostrar(g)
         return {
@@ -226,6 +226,10 @@ class GlosaEnRiesgo:
             # el plazo se cuenta con lo guardado, y la fecha es la de Cartera.
             "fecha_vencimiento": vence,
             "vence_cartera": vence_cartera,
+            # P-95 (G-73): de qué fecha salió el plazo. Sin la de recepción se cuenta
+            # desde la radicación de la factura, y la pantalla le pone el rótulo
+            # «sin fecha de recepción» para que se complete.
+            "plazo_contado_desde": desde_donde_se_conto(g),
             # El nombre del paciente NO viaja acá: este mismo diccionario
             # alimenta los correos, que se reenvían (Ley 1581/2012).
         }

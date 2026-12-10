@@ -221,7 +221,10 @@ def _encabezado(cliente, m, datos):  # noqa: F811
 
 
 class TestEnLaMesa:
-    def test_la_aseguradora_cambia_la_frase_de_toda_la_mesa(self, cliente, db):  # noqa: F811
+    def test_la_aseguradora_cambia_la_frase_de_toda_la_mesa(self, cliente, db, monkeypatch):  # noqa: F811
+        # P-73: la sugerencia sale del NIT en la ficha de entidades. Aquí el NIT
+        # no está en la ficha, así que manda la razón social, como antes.
+        monkeypatch.setattr("app.services.radicacion_entidades.entidad_por_nit", lambda nit: None)
         m = _mesa(cliente)
         _patch(cliente, m, 0, {"levanta_entidad": "999.999.999"})
         assert _linea(cliente, m, 0)["texto_conciliacion"] == mesa.FRASE_EPS_LEVANTA
@@ -313,8 +316,11 @@ class TestEnLaMesa:
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
 class TestElActa:
-    def test_el_acta_y_la_nota_credito_dicen_aseguradora(self, cliente):  # noqa: F811
+    def test_el_acta_y_la_nota_credito_dicen_aseguradora(self, cliente, monkeypatch):  # noqa: F811
         """Con una aseguradora: acepta el hospital y levanta la ASEGURADORA."""
+        # P-73: la sugerencia sale del NIT en la ficha de entidades. Aquí el NIT
+        # no está en la ficha, así que manda la razón social, como antes.
+        monkeypatch.setattr("app.services.radicacion_entidades.entidad_por_nit", lambda nit: None)
         m = _mesa(cliente)
         _encabezado(cliente, m, {"razon_social": "LA PREVISORA S.A. COMPAÑIA DE SEGUROS"})
         _patch(

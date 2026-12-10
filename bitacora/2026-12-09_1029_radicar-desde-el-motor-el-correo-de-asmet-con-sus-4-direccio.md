@@ -147,6 +147,20 @@ se abrió, y el robot tomaba la primera opción con ese nombre; el ensayo solo l
 para volver a mandar. Ahora cada renglón escoge en su propio desplegable, y el aviso del
 fallo trae el motivo de verdad.
 
+**El segundo piloto, a las 5:17 p. m.: tampoco envió nada.** Llenó los renglones, avisó al
+motor y en «Soportes Adicionales» se quedó esperando «Importar», que nunca salió. No oprimió
+«Enviar»: la glosa quedó dudosa en el motor sin haberse enviado, y se le dijo a Yesid que la
+marque «✕ No quedó». El pantallazo del fallo, que mandó Yesid, mostró vacío el cuadro de
+«Seleccione»: el robot había puesto el PDF en la primera entrada de archivo de la página, no
+en esa. Ahora lo escoge en el «Seleccione» que se ve, como una persona. El mismo pantallazo
+mostró las cuatro respuestas del desplegable de SIE (Glosa 996, 997, 998 y 999), y quedaron
+en P-313.
+
+Revisando lo que viene después de «Importar», se arreglaron dos cosas más antes del tercer
+piloto: el tipo del soporte se escribe letra por letra, como en la grabación, y si al
+oprimir «Enviar» SIE pregunta en cualquier cuadro, el robot contesta que sí y deja el
+pantallazo «PREGUNTA».
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -158,9 +172,10 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 #### PENDIENTE
 - **La HUS0000566059 por el robot de DUSAKAWI, con el GI-33-5829-2026.** La clave ya está
   guardada en el PC, el escrito ya dice 34 días y el ensayo de las 4:41 p. m. quedó «Listo
-  para el piloto». El piloto de las 4:43 paró sin enviar nada (el desplegable del renglón
-  2). Falta fusionar ese arreglo, actualizar el motor y volver a oprimir «🤖 Radicar en SIE
-  (DUSAKAWI)» en «Marcar radicada». El
+  para el piloto». Los pilotos de las 4:43 y las 5:17 pararon sin enviar nada (el
+  desplegable del renglón 2 y «Seleccione»). Falta marcar «✕ No quedó» en la ventana,
+  fusionar el arreglo de «Seleccione», actualizar el motor y volver a oprimir «🤖 Radicar en
+  SIE (DUSAKAWI)» en «Marcar radicada». El
   primer envío dirá el aviso real de SIE (P-313); la observación entera ya cupo en el
   ensayo. SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
 - Que Yesid cambie la clave de SIE, que llegó al chat en la grabación, y la vuelva a
@@ -314,3 +329,23 @@ entidad»).
     renglón 1, como el piloto. Hay 64 pruebas (25 en el navegador);
   - `tools/README_radicar_glosas_dusakawi.md` (paso 5) y `docs/DECISIONES_DEL_AUDITOR.md`
     (G-63).
+- **«Seleccione» (después del segundo piloto):**
+  - `tools/radicar_glosas_dusakawi.py`: `el_seleccione` (el de la grabación, el que se ve).
+    `subir_el_soporte` lo oprime y escoge el PDF en el cuadro que se abre
+    (`expect_file_chooser`); si no se abre, lo pone directo. El ensayo mira que se vea;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado puede tener otra
+    entrada de archivo antes, en otra pestaña (`otras_entradas_de_archivo`). Con el robot de
+    antes, esa prueba se queda esperando «Importar», como el piloto. Hay 65 pruebas (26 en
+    el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (paso 7 y el ensayo) y
+    `docs/DECISIONES_DEL_AUDITOR.md` (G-63 y P-313).
+- **El tipo del soporte y la pregunta de «Enviar» (antes del tercer piloto):**
+  - `tools/radicar_glosas_dusakawi.py`: `subir_el_soporte` escribe «det» letra por letra
+    (`press_sequentially`). `_si_pregunta_se_confirma` contesta en `.ui-confirm-dialog` o en
+    cualquier `.ui-dialog` que se vea con «Sí», «Aceptar» o «Confirmar», deja el pantallazo
+    «PREGUNTA» y devuelve lo que decía; si el envío no se confirma, el motivo lo trae.
+    `ESPERA_PREGUNTA_MS` pasa de 3 a 5 segundos;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado puede preguntar en un
+    cuadro cualquiera (`pregunta`). Hay 66 pruebas (27 en el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 7 y 8) y
+    `docs/DECISIONES_DEL_AUDITOR.md` (G-63).

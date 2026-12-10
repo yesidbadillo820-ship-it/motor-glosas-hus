@@ -100,6 +100,8 @@ def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
         F.MARCA_CODIGO_DE_LA_ENTIDAD,
         F.MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
         F.MARCA_DESCUENTO_DE_FOMAG,
+        # 09-12-2026 (P-43): reconoce el excedente y pide todo.
+        F.MARCA_EXCEDENTE_Y_PIDE_TODO,
         F.MARCA_CODIGO_SIN_FUENTE,
         # 01-12-2026 (HUS0000577048): el escrito que no contesta lo que objeta la entidad.
         gs.MARCA_NO_CONTESTA,
@@ -319,7 +321,10 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     # GRAVE que nadie podía quitar (prueba en el navegador, 26-11).
     try:
         revision_citas = verificar_citas(
-            gs._sin_la_voz_del_motor(dictamen), eps=getattr(glosa, "eps", None)
+            gs._sin_la_voz_del_motor(dictamen),
+            eps=getattr(glosa, "eps", None),
+            # P-66 (09-12-2026): lo que copia de la glosa no es cita falsa.
+            texto_glosa=texto_glosa,
         )
     except Exception as e:  # noqa: BLE001 — sin la revisión de citas, solo las marcas
         logger.warning(f"[ESCRITO-CAMBIADO] revisión de citas no corrió: {e}")

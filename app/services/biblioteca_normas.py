@@ -295,10 +295,13 @@ def _ambito(clave: str, norma: dict) -> str:
 
     11-11-2026. Las sentencias se verificaron contra la relatoría de la Corte
     el 24-08-2026 y se les corrigió el título, la regla y a qué aplican, pero
-    a varias les quedó el «ámbito» de antes: la T-385 de 2023 dice todavía
+    a varias les quedó el «ámbito» de antes: la T-385 de 2023 decía
     «Defensa de prestadores frente a EPS» y es un caso de nacionalidad de una
     niña. Aquí ese campo no se muestra ni se usa para buscar: de una
     sentencia valen el título, la regla y el «aplica a».
+
+    09-12-2026 (P-189): el ámbito de esas once ya se corrigió en las normas del
+    motor, con el título verificado. Aquí sigue igual: no se muestra.
     """
     return "" if _es_sentencia(clave) else str(norma.get("ambito") or "")
 

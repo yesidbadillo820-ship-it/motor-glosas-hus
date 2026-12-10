@@ -1031,11 +1031,15 @@ def mesa_por_pagador(
             # en disputa. La aceptada en parte cuenta como glosa en «ya aceptadas», y el
             # resto de su plata, que el HUS defendió, va a «defender».
             aceptada = 0.0
-            if sug.accion in (sm.ACEPTAR, sm.ACEPTAR_PARCIAL):
-                # Lo que el HUS de verdad aceptó. Con una nota crédito por menos de lo
-                # objetado, la mesa sugiere «aceptar», pero el resto no se aceptó.
+            if sug.aceptado_en_el_tramite > 0 or sug.accion in (sm.ACEPTAR, sm.ACEPTAR_PARCIAL):
+                # Lo que el HUS de verdad aceptó en el trámite. Desde P-260 (09-12-2026)
+                # la mesa dice «Revisar» y no sugiere cifras: el dato viene aparte. Con
+                # una nota crédito por menos de lo objetado, el resto no se aceptó.
                 fila.aceptadas += 1
-                aceptada = min(sug.valor_aceptado or x.aceptado or x.valor, x.valor)
+                aceptada = min(
+                    sug.aceptado_en_el_tramite or sug.valor_aceptado or x.aceptado or x.valor,
+                    x.valor,
+                )
                 fila.plata_defender += x.valor - aceptada
             elif sug.accion == sm.NO_ACEPTAR:
                 fila.defender += 1

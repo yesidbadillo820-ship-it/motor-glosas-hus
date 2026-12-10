@@ -36,7 +36,7 @@ from app.models.db import (
     PlantillaRecord,
     UsuarioRecord,
 )
-from app.services.estado_ia_modelos import EstadoIAModelos, armar_estado
+from app.services.estado_ia_modelos import EstadoIAModelos, armar_estado, es_admin
 from app.services.health_monitor import checar_salud
 
 router = APIRouter(prefix="/sistema", tags=["sistema"])
@@ -274,6 +274,7 @@ def metricas_ia(
             "latency_ms": {"p50": 0, "p95": 0, "max": 0},
             "cache_hit_rate_pct": 0.0,
             "por_modelo": [],
+            "ve_los_modelos": es_admin(current_user.rol),
         }
 
     cost_total = sum(c.cost_usd or 0 for c in calls)
@@ -323,7 +324,11 @@ def metricas_ia(
             "max": latencias[-1],
         },
         "cache_hit_rate_pct": round(cache_hit_rate, 1),
-        "por_modelo": desglose,
+        # P-208 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»; la regla del
+        # 06-10: el proveedor y el modelo de la IA solo los ve administración).
+        # Coordinación ve el gasto y las veces, sin el nombre del modelo.
+        "por_modelo": desglose if es_admin(current_user.rol) else [],
+        "ve_los_modelos": es_admin(current_user.rol),
     }
 
 
@@ -354,15 +359,18 @@ def metricas_ia_por_glosa(
         }
 
     cost_total = sum(c.cost_usd or 0 for c in calls)
+    # P-208: el proveedor y el modelo, solo para administración.
+    con_modelos = es_admin(current_user.rol)
     return {
         "glosa_id": glosa_id,
         "total_calls": len(calls),
         "cost_usd_total": round(cost_total, 6),
+        "ve_los_modelos": con_modelos,
         "calls": [
             {
                 "id": c.id,
-                "proveedor": c.proveedor,
-                "modelo": c.modelo,
+                "proveedor": c.proveedor if con_modelos else None,
+                "modelo": c.modelo if con_modelos else None,
                 "latency_ms": c.latency_ms,
                 "input_tokens": c.input_tokens,
                 "cache_creation_input_tokens": c.cache_creation_input_tokens,
@@ -2480,12 +2488,16 @@ def metricas_ia_por_modelo(
         )
     items.sort(key=lambda x: x["cost_usd_total"], reverse=True)
 
+    # P-208: el desglose lleva el proveedor y el modelo, que solo ve
+    # administración (regla del 06-10). Coordinación ve los totales.
+    con_modelos = es_admin(current_user.rol)
     return {
         "ventana_dias": int(dias),
         "total_modelos_usados": len(items),
         "calls_totales": sum(it["calls"] for it in items),
         "cost_usd_total": round(sum(it["cost_usd_total"] for it in items), 4),
-        "items": items,
+        "items": items if con_modelos else [],
+        "ve_los_modelos": con_modelos,
     }
 
 

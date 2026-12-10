@@ -290,13 +290,32 @@ class TestElCanalEnLaVentana:
         CanalDeLaVentanaOut(**canal)  # el modelo de la ficha lo acepta tal cual
         return canal
 
-    def test_proteger_se_contesta_en_genesis(self, db):
+    def test_proteger_se_contesta_en_genesis_con_su_robot(self, db):
+        """09-12-2026 (P-263, G-73): «Se construye, como el de Horus». La ventana ya no
+        dice «falta conectarlo»: trae el robot de GENESIS, y la dirección sigue siendo
+        la del portal (P-252), no la de la ficha."""
         c = self._canal(
             db, eps="PROTEGER EPS", tercero_nombre="PROTEGER EPS", tercero_nit="901543211"
         )
-        assert c["modo"] == "PORTAL" and c["portal"] == "GENESIS"
+        assert c["modo"] == "ROBOT" and c["portal"] == "GENESIS"
         assert c["direccion"] == "https://genesis.protegereps.com"
-        assert "GENESIS" in c["texto"] and "falta conectarlo" in c["texto"]
+        assert c["robot"]["bot_id"] == "genesis-radicar"
+        assert c["robot"]["nombre"] == "GENESIS (PROTEGER)"
+        assert "ABRIR_CHROME_GENESIS" in c["robot"]["persona"]
+        assert c["texto"] == ""
+
+    def test_la_de_proteger_cuyo_nombre_no_lo_dice_va_a_mano(self, db):
+        """La ficha la halla por el NIT y se contesta en GENESIS, pero el robot toma las
+        glosas por el nombre de la entidad («PROTEGER»): la ventana dice por qué no."""
+        c = self._canal(
+            db,
+            eps="CAJACOPI EPS S.A.S.",
+            tercero_nombre="CAJACOPI EPS S.A.S.",
+            tercero_nit="901543211",
+        )
+        assert c["modo"] == "PORTAL" and c["portal"] == "GENESIS" and c["robot"] is None
+        assert "no dice PROTEGER" in c["texto"] and "CAJACOPI EPS S.A.S." in c["texto"]
+        assert "falta conectarlo" not in c["texto"]
 
     def test_salud_total_dice_que_va_por_ftp(self, db):
         c = self._canal(

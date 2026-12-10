@@ -24,7 +24,7 @@ integridad): este es el documento que se RADICA ante la entidad.
 
 import re
 from io import BytesIO
-from typing import Any
+from typing import Any, Optional
 from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.tz import ahora_bogota
@@ -312,11 +312,15 @@ def _con_su_cierre(
     story.append(KeepTogether(cola + list(cierre)))
 
 
-def generar_pdf_dictamen(glosa) -> bytes:
+def generar_pdf_dictamen(glosa, paciente_visible: Optional[str] = None) -> bytes:
     """Genera el PDF radicable de la respuesta de UNA glosa.
 
     Args:
         glosa: GlosaRecord con dictamen no vacío.
+        paciente_visible: lo que se imprime en «Paciente» en vez del nombre
+            guardado. P-158 (09-12-2026): quien no ve al paciente baja el PDF
+            con sus iniciales. None imprime el nombre guardado, como siempre (lo
+            que se envía a la entidad).
 
     Returns:
         bytes del PDF (empiezan con %PDF).
@@ -489,7 +493,7 @@ def generar_pdf_dictamen(glosa) -> bytes:
         ["Entidad", entidad[:200]],
         ["Factura", factura],
     ]
-    paciente = getattr(glosa, "paciente", None)
+    paciente = getattr(glosa, "paciente", None) if paciente_visible is None else paciente_visible
     if paciente:
         datos.append(["Paciente", str(paciente)[:90]])
     numero_radicado = getattr(glosa, "numero_radicado", None)

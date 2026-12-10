@@ -2311,25 +2311,24 @@ _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
         "11552",  # UVB 2025 — Circ. 026/2024
         "11078",  # UVB 2024
         "10500",  # UVB 2023
-        # Salario mínimo mensual legal vigente (referencia tarifaria SMLV)
-        # OJO (20-10-2026): las etiquetas «2026» de este SMLV y del SMDLV 47.450
-        # no cuadran con uvb.py, que da el SMDLV 2026 en $58.375 (sacado de los
-        # ejemplos de la Res. 124/2026 de la ESE HUS). 1.423.500 / 30 = 47.450,
-        # mientras que 58.375 × 30 da otra cifra (1.751.250). No se cambian:
-        # cuál es el SMLMV 2026 lo confirma Yesid con el área, no se inventa.
-        # Esta lista no pone cifras en el papel: solo hace que la red no cambie
-        # una de estas si la IA la escribe. Ningún prompt del motor enseña el
-        # 47.450 ni el 1.423.500 (solo están aquí).
-        "1423500",  # SMLV 2026 (etiqueta sin confirmar, ver la nota de arriba)
-        "1300000",  # SMLV 2025
-        "1160000",  # SMLV 2024
+        # Salario mínimo mensual legal vigente (referencia tarifaria SMLV).
+        # 09-12-2026 (P-100, G-73): el de 2025 ($1.423.500) y el de 2026 ($1.750.905)
+        # salen de `uvb.SMLMV_POR_VIGENCIA`, con su decreto. Antes el 1.423.500 y su
+        # diario 47.450 estaban aquí con la etiqueta «2026», y son de 2025.
+        "1300000",  # SMLV 2024 (Decreto 2292 de 2023)
+        "1160000",  # SMLV 2023 (Decreto 2613 de 2022)
         # SMDLV (salario mínimo diario)
-        "47450",  # 2026 (etiqueta sin confirmar: uvb.py dice 58.375, ver arriba)
-        "43333",  # 2025
-        # Auxilio de transporte 2026
+        "43333",  # 2024 (1.300.000 / 30)
+        # Auxilio de transporte: 2025, Decreto 1573 de 2024; 2026, Decreto 1470 de 2025.
         "200000",
+        "249095",
     }
     | {str(v) for v in _uvb.UVB_POR_VIGENCIA.values()}
+    | {str(v) for v in _uvb.SMLMV_POR_VIGENCIA.values()}
+    # El diario de cada año, al peso, y el de 2026 también con sus centavos
+    # (1.750.905 / 30 = 58.363,50), por si la IA lo escribe así.
+    | {str(_uvb._smdlv_del_mensual(v)) for v in _uvb.SMLMV_POR_VIGENCIA.values()}
+    | {f"{v / 30:.2f}".replace(".", "") for v in _uvb.SMLMV_POR_VIGENCIA.values()}
     | {str(v) for v in _uvb.SMDLV_POR_VIGENCIA.values()}
 )
 
@@ -2715,7 +2714,8 @@ def _neutralizar_art_168_fuera_de_contexto(
     """
     if not dictamen:
         return dictamen
-    regimen_279 = regimen_del_art_279(eps, texto_glosa) if eps else ""
+    # 09-12-2026 (P-141): la ARL, como los regímenes del art. 279 (`_regimen_sin_el_168`).
+    regimen_279 = _regimen_sin_el_168(eps, texto_glosa) if eps else ""
     if not regimen_279 and el_art_168_viene_al_caso(texto_glosa):
         return dictamen  # cita es aplicable, no tocar
 
@@ -4102,9 +4102,9 @@ _RE_DICE_SOAT_PLENO = re.compile(r"\bSOAT\s+PLEN[AO]\b", re.IGNORECASE)
 #     «SIN ACUERDO …» dice cómo se hizo algo, no si hay contrato: después de
 #     «SIN», el acuerdo cuenta solo si la palabra de atrás habla del contrato
 #     (pactado, suscrito, vigente, contractual, de voluntades, tarifario, de
-#     tarifas). Así tampoco cuenta el cierre que el propio prompt manda en la
-#     ratificación: «DE PERSISTIR LA RATIFICACIÓN SIN ACUERDO EN MESA DE
-#     CONCILIACIÓN…».
+#     tarifas). Así tampoco cuenta el cierre que el propio prompt mandaba en la
+#     ratificación hasta el 09-12-2026 (P-48): «DE PERSISTIR LA RATIFICACIÓN SIN
+#     ACUERDO EN MESA DE CONCILIACIÓN…», que sigue en escritos guardados.
 #   · Después de NO EXISTE, NO MEDIA o NO SE SUSCRIBIÓ, el acuerdo sigue
 #     contando a secas («NO EXISTE ACUERDO ENTRE LAS PARTES SOBRE LA TARIFA»),
 #     menos el mutuo y el modificatorio, que hablan de cambiar lo pactado.
@@ -4976,6 +4976,25 @@ def _con_los_frenos_del_escrito(
             "(P-44). El dictamen quedó marcado como NO listo para radicar."
         )
         logger.warning(f"[FRENOS-DEL-ESCRITO] descuento de FOMAG: {frase}")
+
+    # 09-12-2026 (P-43, G-73): el escrito que reconoce que lo facturado supera la tarifa
+    # de referencia y aun así pide todo se contradice en la cifra.
+    frase = F.reconoce_el_excedente_y_pide_todo(escrito)
+    if frase:
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_EXCEDENTE_Y_PIDE_TODO,
+                f"El escrito dice «{escape(frase)}», y aun así pide el pago completo. Un "
+                "escrito que se contradice en la cifra le da a la entidad el argumento para "
+                "ratificar (P-43). <b>Revíselo: o defiende que lo facturado es lo que rige, "
+                "o decida usted cuánto se acepta.</b>",
+            )
+        )
+        correcciones.append(
+            "OJO: el escrito reconoce que lo facturado supera la tarifa de referencia y pide "
+            "el pago completo. El dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] reconoce el excedente y pide todo: {frase}")
 
     faltan = F.filas_que_no_nombra(escrito, filas_del_plan)
     if faltan:
@@ -6969,6 +6988,22 @@ _RE_RECONOCIDO_UNITARIO = re.compile(
     r"\bUNITARI[OA]\s+(?:CONTRATAD[OA]|RECONOCID[OA]|PACTAD[OA])", re.IGNORECASE
 )
 
+# 09-12-2026 — P-59 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Quitar esas dos
+# frases cuando la glosa trae su liquidación: dicen algo que no es cierto. La de pacta
+# sunt servanda se queda». La glosa que trae el valor unitario que reconoce, con su
+# cifra (N06: «VALOR UNITARIO CONTRATADO … 279,900»), ya dijo cómo liquidó: el párrafo
+# del motor no le dice que «NO IDENTIFICA LA CLÁUSULA NI EL ANEXO» ni le pide «EL
+# DESGLOSE ARITMÉTICO».
+_RE_TRAE_SU_LIQUIDACION = re.compile(
+    r"\bUNITARI[OA]\s+(?:CONTRATAD[OA]|RECONOCID[OA]|PACTAD[OA])\b[^$\d]{0,80}\$?\s*\d",
+    re.IGNORECASE,
+)
+
+
+def _la_glosa_trae_su_liquidacion(texto_glosa: str | None) -> bool:
+    """¿La glosa trae el valor unitario que reconoce, con su cifra? (P-59)"""
+    return bool(_RE_TRAE_SU_LIQUIDACION.search(texto_glosa or ""))
+
 
 def _con_las_unidades(info_tarifa, texto_glosa: str, valor_objetado) -> dict | None:
     """`info_tarifa` con lo que la glosa dice de las unidades, como dato.
@@ -8303,6 +8338,31 @@ _RE_DOSIS_FACTURADAS = re.compile(
 from app.services.dosis_del_escrito import leer_dosis as _leer_dosis  # noqa: E402
 
 
+# 09-12-2026 — P-101 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Solo cuando la glosa
+# habla de falta de registro de la administración; las CL las contestan las médicas (MG-26)».
+# En una glosa de pertinencia (PE) o clínica (CL) que solo dice «POR 14 DOSIS», el párrafo de
+# la partición le atribuía a la entidad «LA AUSENCIA TOTAL DE REGISTRO DE ADMINISTRACIÓN», que
+# esa glosa no dice. Se lee sin tildes y en mayúscula.
+_RE_HABLA_DEL_REGISTRO_DE_ADMINISTRACION = re.compile(
+    r"\bREGISTROS?\s+(?:\w+\s+){0,2}(?:ADMINISTRACION|APLICACION)"
+    r"|\bNO\s+(?:SE\s+)?(?:EVIDENCIA|REGISTRA|CONSTA|APARECE|ENCUENTRA)N?\s+(?:\w+\s+){0,3}"
+    r"(?:ADMINISTRACION|APLICACION)"
+    r"|\bSIN\s+(?:EL\s+)?REGISTRO\b"
+    r"|\bKARDEX\b"
+    r"|\bHOJA\s+DE\s+(?:ADMINISTRACION|MEDICAMENTOS)\b"
+)
+
+
+def _la_glosa_habla_del_registro_de_administracion(texto_glosa: str) -> bool:
+    """¿La glosa reclama la falta de registro de la administración? (P-101)"""
+    import unicodedata
+
+    t = "".join(
+        c for c in unicodedata.normalize("NFKD", texto_glosa or "") if not unicodedata.combining(c)
+    ).upper()
+    return bool(_RE_HABLA_DEL_REGISTRO_DE_ADMINISTRACION.search(t))
+
+
 def _dosis_facturadas(texto_glosa: str) -> "Optional[int]":
     """Las dosis que dice la glosa que se facturaron («FACTURADO POR 18 DOSIS»)."""
     m_fact = _RE_DOSIS_FACTURADAS.search(texto_glosa or "")
@@ -8327,6 +8387,9 @@ def _dosis_en_duda(texto_glosa: str, argumento: str) -> "Optional[dict]":
     cuando la lectura parte, o cuando no hay nada que partir.
     """
     if not texto_glosa or not argumento:
+        return None
+    # P-101 (09-12-2026): sin partición posible, tampoco hay duda que frenar.
+    if not _la_glosa_habla_del_registro_de_administracion(texto_glosa):
         return None
     facturadas = _dosis_facturadas(texto_glosa)
     if not facturadas:
@@ -8360,6 +8423,9 @@ def _particion_por_dosis(
     conciliación, como la fórmula del cobro doble, y no pone plata.
     """
     if not texto_glosa or not argumento or valor_objetado <= 0:
+        return None
+    # P-101 (09-12-2026): solo si la glosa reclama la falta de registro de la administración.
+    if not _la_glosa_habla_del_registro_de_administracion(texto_glosa):
         return None
     facturadas = _dosis_facturadas(texto_glosa)
     if not facturadas:
@@ -9270,7 +9336,8 @@ def _parrafo_tarifario_determinista(
         # El plazo corrió (o no había empezado) pero el contrato existe: la
         # premisa del 16-09 lo dice así. La frase de abajo lo negaba —«NO
         # EXISTE ACUERDO DE VOLUNTADES SUSCRITO»— al Dispensario y a NUEVA EPS.
-        partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
+        # P-71 (09-12-2026): sin la fecha del RIPS dice que falta la fecha.
+        partes.append(_premisa_del_contrato(eps, fecha_hecho, fecha_cierta=fecha_cierta).strip())
     elif sin_contrato:
         # 24-11-2026 (HUS0000574344, PROTEGER): si la entidad ya paga el SOAT
         # pleno, este párrafo le da la razón («a falta de pacto se liquidan a
@@ -9293,11 +9360,20 @@ def _parrafo_tarifario_determinista(
         # muletilla, no a argumento.
         _num_limpio = numero.split(":", 1)[-1].strip() if ":" in numero else numero
         _num_limpio = _num_limpio.split("(")[0].strip() or numero
-        partes.append(
-            f"EL CONTRATO {_num_limpio.upper()} NO SE ENCUENTRA VIGENTE, POR LO QUE "
-            "MAL PUEDE LA ENTIDAD INVOCAR UN TOPE DERIVADO DE ÉL SIN PRECISAR LA "
-            "FECHA DE PRESTACIÓN Y LA CLÁUSULA APLICABLE."
-        )
+        if not fecha_cierta:
+            # P-71 (09-12-2026): la ficha se arma con la fecha del formulario. Sin la
+            # del RIPS no se dice que el contrato no estaba vigente: falta la fecha.
+            partes.append(
+                f"SIN LA FECHA DE PRESTACIÓN DEL SERVICIO NO SE SABE SI EL CONTRATO "
+                f"{_num_limpio.upper()} LA CUBRÍA NI QUÉ TARIFA REGÍA."
+            )
+            tarifa = ""
+        else:
+            partes.append(
+                f"EL CONTRATO {_num_limpio.upper()} NO SE ENCUENTRA VIGENTE, POR LO QUE "
+                "MAL PUEDE LA ENTIDAD INVOCAR UN TOPE DERIVADO DE ÉL SIN PRECISAR LA "
+                "FECHA DE PRESTACIÓN Y LA CLÁUSULA APLICABLE."
+            )
         if tarifa:
             _tar_corta = tarifa.split("—")[0].split(".")[0].strip() or tarifa
             partes.append(f"BASE TARIFARIA APLICABLE: {_tar_corta.upper()}.")
@@ -9326,6 +9402,7 @@ def _parrafo_tarifario_determinista(
         _texto_cuenta = ""
     if _texto_cuenta.strip():
         partes.append(_texto_cuenta.strip())
+    _trae_liquidacion = _la_glosa_trae_su_liquidacion(texto_glosa)
     if habla_de_tope and sin_acuerdo:
         partes.append(
             "LA ENTIDAD TAMPOCO SEÑALA LA NORMA DE LA QUE SALDRÍA EL TOPE QUE ALEGA. "
@@ -9333,18 +9410,26 @@ def _parrafo_tarifario_determinista(
             "LA ENTIDAD EN VÍA DE GLOSA NO ES OPONIBLE AL PRESTADOR."
         )
     elif habla_de_tope:
+        # P-59 (09-12-2026): con la liquidación en la glosa, la entidad sí dijo cómo
+        # liquidó; queda la frase de pacta sunt servanda.
         partes.append(
-            "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
-            "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
-            "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. LA SUSTITUCIÓN "
+            (
+                ""
+                if _trae_liquidacion
+                else "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
+                "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
+                "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. "
+            )
+            + "LA SUSTITUCIÓN "
             "UNILATERAL DE LA TARIFA EN VÍA DE GLOSA VULNERA EL PRINCIPIO PACTA "
             "SUNT SERVANDA (ART. 1602 DEL CÓDIGO CIVIL) Y LA BUENA FE CONTRACTUAL "
             "(ART. 871 DEL CÓDIGO DE COMERCIO), Y REQUIERE ACUERDO MODIFICATORIO "
             "ENTRE LAS PARTES."
         )
-    # Sin cifra no se pide el desglose de «$ 0.00 OBJETADOS» (revisión 30-09).
+    # Sin cifra no se pide el desglose de «$ 0.00 OBJETADOS» (revisión 30-09), ni
+    # cuando la glosa ya trae su liquidación (P-59).
     _hay_valor = str(valor_objetado or "").strip() not in ("", "$ 0.00", "$0.00", "$ 0", "0")
-    if _hay_valor:
+    if _hay_valor and not _trae_liquidacion:
         partes.append(
             f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {valor_objetado} OBJETADOS: "
             + (
@@ -9363,7 +9448,9 @@ def _parrafo_tarifario_determinista(
 # cláusula del tope o con la solicitud del desglose (11-11-2026).
 _RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO = re.compile(
     r"\s*EN\s+CUANTO\s+A\s+LA\s+OBJECI[ÓO]N\s+TARIFARIA:\s+"
-    r"(?:LA\s+ENTIDAD\s+NO\s+IDENTIFICA\s+LA\s+CL[ÁA]USULA|SE\s+SOLICITA\s+EL\s+DESGLOSE)",
+    r"(?:LA\s+ENTIDAD\s+NO\s+IDENTIFICA\s+LA\s+CL[ÁA]USULA|SE\s+SOLICITA\s+EL\s+DESGLOSE"
+    # P-59: con la liquidación en la glosa, arranca con la de pacta sunt servanda.
+    r"|LA\s+SUSTITUCI[ÓO]N\s+UNILATERAL)",
     re.IGNORECASE,
 )
 
@@ -9382,6 +9469,18 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
             + (", y la exigencia de la cláusula del tope" if "TOPE QUE ALEGA" in parrafo else "")
             + " — no redactado por la IA."
         )
+    # 09-12-2026 (P-71): con el contrato fuera de plazo y sin la fecha del RIPS, el
+    # párrafo dice que falta la fecha; la nota no puede decir que lleva el contrato.
+    if "SIN LA FECHA DE PRESTACIÓN DEL SERVICIO NO SE SABE" in (parrafo or ""):
+        return (
+            (
+                "La glosa objetaba el tope tarifario. Agregué la exigencia de la cláusula del tope"
+                if "TOPE QUE ALEGA" in parrafo
+                else "Agregué el párrafo de tarifa"
+            )
+            + ". Sin la fecha del servicio (la del RIPS) el motor no afirma si el contrato "
+            "regía ni qué tarifa: el párrafo dice que falta la fecha — no redactado por la IA."
+        )
     # 11-11-2026: sin la fecha del servicio el párrafo no nombra el contrato ni su
     # tarifa (`_parrafo_tarifario_determinista`), y la nota no puede decir que sí.
     if _RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO.match(parrafo or ""):
@@ -9391,6 +9490,9 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
                 "del tope y la solicitud del desglose"
                 if "TOPE QUE ALEGA" in parrafo
                 else "Agregué la solicitud del desglose de lo objetado"
+                if "DESGLOSE" in parrafo
+                # P-59 (09-12-2026): la glosa traía su liquidación.
+                else "Agregué la frase de pacta sunt servanda (la glosa ya traía su liquidación)"
             )
             + ". Sin la fecha del servicio (la del RIPS) el motor no afirma qué contrato ni "
             "qué tarifa regían — no redactado por la IA."
@@ -11807,10 +11909,15 @@ def generar_texto_tarifa_por_debajo(
         if valor_objetado and valor_objetado > 0
         else "EL PAGO DEL VALOR OBJETADO"
     )
+    # P-59 (09-12-2026): si la glosa ya dijo el valor unitario que reconoce, no se le
+    # pide el desglose (`_con_las_unidades` lo marca en `reconocido_es_unitario`).
+    _ya_trae_su_liquidacion = bool(
+        info_tarifa.get("reconocido_es_unitario") and info_tarifa.get("valor_reconocido")
+    )
     desglose = (
         f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {val_obj_fmt} OBJETADOS: EL VALOR "
         "UNITARIO QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA. "
-        if valor_objetado and valor_objetado > 0
+        if valor_objetado and valor_objetado > 0 and not _ya_trae_su_liquidacion
         else ""
     )
     return (
@@ -12533,7 +12640,14 @@ def _es_dispensario_medico(eps: str) -> bool:
     """
     if not eps:
         return False
-    e = eps.upper().strip()
+    # 09-12-2026 (visto con P-48): se compara sin tildes. «DISPENSARIO MÉDICO»
+    # no contiene «DISPENSARIO MEDICO», y la glosa con tilde se contestaba como
+    # de una entidad sin contrato, con «A FALTA DE CONTRATO». El normalizador
+    # de pagadores ya lo trata como el mismo nombre (`mismos_nombres`).
+    import unicodedata as _ud
+
+    e = "".join(c for c in _ud.normalize("NFKD", str(eps)) if not _ud.combining(c))
+    e = e.upper().strip()
     # P-116: a otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no le cae
     # el texto fijo del de Bucaramanga.
     if _nombra_otra_unidad(e):
@@ -15091,10 +15205,16 @@ def generar_texto_extemporanea(dias: int, fecha_radicacion: str = "", fecha_glos
             f", CONTADOS ENTRE LA RADICACIÓN DE LA FACTURA ({fecha_radicacion}) "
             f"Y LA NOTIFICACIÓN DE LA GLOSA ({fecha_glosa})"
         )
+    # 09-12-2026 (P-48, G-73; Yesid: «E: de acuerdo con la propuesta de cada una»).
+    # Decía «SIN QUE NUESTRA INSTITUCIÓN RECIBIERA NOTIFICACIÓN FORMAL», y dos
+    # renglones antes daba la fecha en que se notificó la glosa: se contradecía
+    # (N21). La glosa sí llegó, pero tarde: lo que no hubo fue notificación
+    # DENTRO DEL PLAZO.
     return (
         "ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL PLAZO LEGAL DE "
         f"20 DÍAS HÁBILES ESTABLECIDO EN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 "
-        f"(HAN TRANSCURRIDO {dias} DÍAS HÁBILES{_computo}) SIN QUE NUESTRA INSTITUCIÓN RECIBIERA "
+        f"(HAN TRANSCURRIDO {dias} DÍAS HÁBILES{_computo}) SIN QUE DENTRO DE ESE PLAZO "
+        f"NUESTRA INSTITUCIÓN RECIBIERA "
         f"NOTIFICACIÓN FORMAL DE LAS OBJECIONES, HA OPERADO DE PLENO DERECHO EL FENÓMENO "
         f"JURÍDICO DE LA ACEPTACIÓN TÁCITA DE LA FACTURA. EN CONSECUENCIA, HA PRECLUIDO "
         f"DEFINITIVAMENTE LA OPORTUNIDAD LEGAL DE LA EPS PARA AUDITAR, GLOSAR O RETENER "
@@ -15210,6 +15330,9 @@ _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN = (
     "FOMAG",
     "MAGISTERIO",
     "FIDUPREVISORA",
+    # 09-12-2026 (P-73, G-73): el ISS era el seguro social público (salud y
+    # pensiones), no una compañía de seguros. Lleva SEGUROS en el nombre.
+    "INSTITUTO DE SEGUROS SOCIALES",
 )
 
 
@@ -15711,7 +15834,7 @@ def _entidad_sin_contrato(eps: str, ficha) -> bool:
     return not (_hay_contrato_en_la_malla(eps) or _hay_contrato_confirmado(eps))
 
 
-def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
+def _premisa_del_contrato(eps: str, fecha_hecho, fecha_cierta: bool = True) -> str:
     """De qué contrato se parte. Nunca se niega uno que existe.
 
     16-09-2026. El texto arrancaba siempre con «NO EXISTE CONTRATO PACTADO ENTRE
@@ -15723,11 +15846,14 @@ def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
     agotar el recurso; lo vencido es el plazo, y la adición que lo revive aún no
     se ha suscrito. Eso se dice tal cual: es cierto, y conserva el argumento de
     que en ausencia de tarifa pactada vigente rige el manual supletorio.
+
+    `fecha_cierta` (09-12-2026, P-71): sin la fecha del RIPS no se dice que el
+    contrato no regía; se dice que falta la fecha (`malla_contractual`).
     """
     try:
         from app.services.malla_contractual import premisa_contractual
 
-        premisa = premisa_contractual(eps or "", fecha_hecho)
+        premisa = premisa_contractual(eps or "", fecha_hecho, fecha_cierta=fecha_cierta)
         if premisa:
             return premisa
     except Exception as _e:  # la malla nunca puede tumbar un dictamen
@@ -15881,14 +16007,29 @@ def _con_el_acuerdo_de_voluntades(
         return argumento, False
 
 
+def _frase_del_codigo_de_la_entidad(dato) -> str:
+    """La frase de P-60 para el texto fijo, o "" sin el dato."""
+    if dato is None:
+        return ""
+    from app.services.codigo_soat_de_la_entidad import frase_para_el_escrito
+
+    return frase_para_el_escrito(dato)
+
+
 def generar_texto_injustificada(
     eps: str,
     codigo: str = "",
     valor: str = "",
     texto_contextual: str = "",
+    fecha_cierta: bool = True,
     fecha_hecho=None,
+    codigo_de_la_entidad: str = "",
 ) -> str:
     """Argumento fijo para glosas de tarifas SIN contrato pactado.
+
+    09-12-2026 (P-60, G-73): `codigo_de_la_entidad` es la frase de
+    `codigo_soat_de_la_entidad.frase_para_el_escrito` (con qué código SOAT liquidó
+    la entidad). Va después del «EN TERCER LUGAR». Vacía, el texto queda como antes.
 
     NOTA (mayo 2026 - directiva Yesid): el nombre de la función se mantiene
     por compatibilidad pero el texto generado YA NO USA la palabra
@@ -15919,7 +16060,11 @@ def generar_texto_injustificada(
     # Sin fecha, con contrato en la malla, no se afirma ningún régimen: decir
     # «SOAT pleno» podría ser la confesión de la glosa, y decir «la tarifa
     # pactada» podría ser falso si el servicio quedó fuera del plazo.
-    _sin_regimen = fecha_hecho is None and _hay_contrato_en_la_malla(eps)
+    # P-71 (09-12-2026): lo mismo con la fecha del formulario (no la del RIPS) que deja
+    # el servicio fuera del plazo: no se sabe si regía, y no se afirma el régimen.
+    _sin_regimen = (
+        fecha_hecho is None or (not fecha_cierta and not _contrato_vivo)
+    ) and _hay_contrato_en_la_malla(eps)
     # ¿El contrato tarifa ESTE servicio? Sin el dato no se afirma que sí.
     _hay_pactada = _hay_tarifa_pactada_para(eps, texto_contextual)
     # 27-10-2026: sin cifra decía «POR VALOR OBJETADO DE EL VALOR INDICADO…».
@@ -15941,7 +16086,7 @@ def generar_texto_injustificada(
         if _sin_regimen
         else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)
     )
-    _premisa = _premisa_del_contrato(eps, fecha_hecho)
+    _premisa = _premisa_del_contrato(eps, fecha_hecho, fecha_cierta=fecha_cierta)
     # 24-11-2026: si el motor no le conoce contrato a la entidad, el párrafo de
     # Cartera no entra y la premisa es cierta: se queda (decisión de Yesid).
     if (
@@ -15952,6 +16097,13 @@ def generar_texto_injustificada(
         and not _adv_tx._REBATE.search(_premisa)
     ):
         _premisa = ""
+
+    # 09-12-2026 (P-48, G-73; Yesid: «E: de acuerdo con la propuesta de cada una»).
+    # En el Dispensario el escrito no dice que falta el contrato: el 440-DIGSA
+    # terminó el 30-07-2026 sin prórroga, y decirlo es darle el argumento a la
+    # entidad (DS-09). El SOAT supletorio se queda. En las demás entidades sin
+    # contrato, «A FALTA DE CONTRATO» sigue (MG-06).
+    _a_falta_de_contrato = "" if _es_dispensario_medico(eps or "") else " A FALTA DE CONTRATO"
 
     # 27-10-2026: cuando el propio escrito dice que no hay contrato, no invoca
     # los principios del contrato (pacta sunt servanda, buena fe contractual).
@@ -15983,6 +16135,7 @@ def generar_texto_injustificada(
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
+        f"{(codigo_de_la_entidad.strip() + ' ') if codigo_de_la_entidad else ''}"
         # 16-09-2026 — LA TARIFA VA ANTES QUE LAS NORMAS. Del acta de
         # conciliación del 2-3 de septiembre: 146 renglones objetados, CERO
         # levantados, y el motivo más repetido del auditor de la EPS es «NO SE
@@ -15992,14 +16145,14 @@ def generar_texto_injustificada(
         # bloquea el dictamen, que es lo correcto: sin la tarifa se pierde.
         f"{_tarifa_propia}"
         f"{_frase_uvb_segun_fecha(fecha_hecho)} Y "
-        f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE "
+        f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE"
         # 06-10-2026 (GL-4961) — decía «EL ARTÍCULO 177 DE LA LEY 100 DE 1993
         # ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA…», y el art. 177 define qué
         # es una EPS. La red del art. 177 lo cambiaba siempre por «EL RÉGIMEN
         # TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602
         # C.C. Y ART. 871 C.CO.)», y el 871 quedaba citado dos veces en la misma
         # oración. Ahora la plantilla dice lo mismo que salía, sin repetirlo.
-        f"CONTRATO. {_principios_del_contrato}"
+        f"{_a_falta_de_contrato}. {_principios_del_contrato}"
         f"EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO "
         f"DE LA GLOSA Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO CONFORME "
         f"AL MANUAL TARIFARIO SOAT. DE PERSISTIR LA OBJECIÓN, SE INVITA A MESA "
@@ -16145,7 +16298,9 @@ def _valor_sin_formato_claro(valor) -> str:
     return cifra
 
 
-def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) -> int:
+def _cuantas_citas_graves(
+    texto: str, *, eps: str, evidencia, user_prompt: str, texto_glosa: str = ""
+) -> int:
     """Cuántos hallazgos graves distintos trae el revisor de citas en `texto`,
     con la evidencia leída y los soportes que la IA recibió (08-10-2026)."""
     from app.services.validador_dictamen import defectos_de_la_revision_de_citas
@@ -16159,7 +16314,11 @@ def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) 
         logger.debug(f"[AUTO-CRITICA] soportes recibidos: {e}")
     return len(
         defectos_de_la_revision_de_citas(
-            texto, eps=eps, evidencia=evidencia, documentos_recibidos=recibidos
+            texto,
+            eps=eps,
+            evidencia=evidencia,
+            documentos_recibidos=recibidos,
+            texto_glosa=texto_glosa,
         )
     )
 
@@ -16366,6 +16525,34 @@ def _oracion_que_usa_el_168(texto: str) -> str:
     return ""
 
 
+# 09-12-2026 — P-141 (G-73; Yesid: «No se cita en ARL: manda MG-09, que es la regla de esas
+# entidades»). La ARL entra en la regla del art. 168 de los regímenes del art. 279: el prompt no
+# se lo ofrece, la red no reescribe el escrito y, si la IA lo cita, hay segundo intento y, si
+# insiste, NO LISTO. Su bloque de régimen ya le prohibía el art. 168 (caso B06, POSITIVA).
+REGIMEN_ARL_SIN_EL_168 = "RIESGOS LABORALES (ARL)"
+
+
+def _regimen_sin_el_168(eps: str | None, texto_glosa: str | None) -> str:
+    """El régimen del pagador en el que el art. 168 de la Ley 100 no se cita: el del art.
+    279 (MG-09) o, desde P-141, el de riesgos laborales. "" si se puede citar."""
+    regimen = regimen_del_art_279(eps or "", texto_glosa or "")
+    if regimen:
+        return regimen
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    return REGIMEN_ARL_SIN_EL_168 if regimen_es_arl(eps or "", texto_glosa or "") else ""
+
+
+def _por_que_no_se_cita_el_168(regimen: str) -> str:
+    """La razón, dicha para el auditor y para el segundo intento."""
+    if regimen == REGIMEN_ARL_SIN_EL_168:
+        return (
+            "es una ARL: en riesgos laborales el art. 168 de la Ley 100 no se cita (decisión "
+            "del auditor del 09-12-2026)"
+        )
+    return f"es del régimen {regimen}, que el art. 279 de la Ley 100 deja por fuera de esa ley"
+
+
 def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
     """(régimen del art. 279 del pagador, primera oración de `texto` que usa el art.
     168 de la Ley 100), o ("", "") si no hay nada que marcar.
@@ -16378,15 +16565,18 @@ def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tupl
     los textos comunes del system prompt dicen que en esos regímenes no se cita.
     Si la IA lo cita de todos modos, es la misma prueba para el segundo intento,
     la guarda de la autocrítica y el freno del final, como
-    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada. El PPL y las ARL no
-    son del art. 279: no entran. Qué cuenta como usarlo lo dice
-    `_oracion_que_usa_el_168` (revisión en contra del 14-10, R279-01 y R279-02).
+    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada. El PPL no es del art.
+    279: no entra. Las ARL sí, desde P-141 (`_regimen_sin_el_168`). Qué cuenta como
+    usarlo lo dice `_oracion_que_usa_el_168` (revisión en contra del 14-10, R279-01 y
+    R279-02).
     """
-    regimen = regimen_del_art_279(eps or "", texto_glosa or "")
-    if not regimen or not texto:
+    if not texto:
         return "", ""
     oracion = _oracion_que_usa_el_168(texto)
-    return (regimen, oracion) if oracion else ("", "")
+    if not oracion:
+        return "", ""
+    regimen = _regimen_sin_el_168(eps, texto_glosa)
+    return (regimen, oracion) if regimen else ("", "")
 
 
 def _lo_que_incluye_el_plan_sin_su_texto(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
@@ -16570,7 +16760,9 @@ def _avisos_de_descarte_de_la_reescritura(
                 "que no se recibió: se queda el escrito anterior"
             )
     graves_antes, graves_despues = (
-        _cuantas_citas_graves(t, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
+        _cuantas_citas_graves(
+            t, eps=eps, evidencia=evidencia, user_prompt=user_prompt, texto_glosa=texto_glosa
+        )
         for t in (antes, despues)
     )
     if graves_despues > graves_antes:
@@ -16589,8 +16781,13 @@ def _avisos_de_descarte_de_la_reescritura(
     regimen_279, frase_168 = _el_168_a_un_regimen_del_279(eps, texto_glosa, despues)
     if frase_168 and not _el_168_a_un_regimen_del_279(eps, texto_glosa, antes)[1]:
         avisos.append(
-            "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 a un régimen "
-            f"del art. 279 ({regimen_279}): se queda el escrito anterior"
+            "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 "
+            + (
+                "a una ARL"
+                if regimen_279 == REGIMEN_ARL_SIN_EL_168
+                else f"a un régimen del art. 279 ({regimen_279})"
+            )
+            + ": se queda el escrito anterior"
         )
     # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10): tampoco se
     # queda la reescritura que dice qué incluye el plan de sanidad, si el escrito
@@ -17094,6 +17291,16 @@ class GlosaService:
         # `info_tarifa`: de ahí para abajo todo el análisis ve la tarifa del
         # catálogo oficial, como referencia (MG-06). El aviso sale más abajo, con
         # las demás notas para el auditor.
+        # 09-12-2026 (P-211, G-73) — si el anexo trae un precio por resolución (una
+        # por año, cada una con su vigencia), rige la que estaba vigente el día del
+        # servicio, no solo la más nueva. Sin fecha, o si ninguna lo cubre, queda la
+        # más nueva, y la revisión de la vigencia de abajo hace lo de siempre.
+        try:
+            from app.services.tarifa_lookup_service import la_de_la_fecha_del_servicio
+
+            info_tarifa = la_de_la_fecha_del_servicio(info_tarifa, _fecha_servicio)
+        except Exception as _e_vig:  # noqa: BLE001 — sin la regla, la más nueva
+            logger.debug(f"[TARIFA-DE-LA-FECHA] no revisada: {_e_vig}")
         _aviso_fila_apartada = ""
         try:
             from app.services.generador.tarifas import (
@@ -17587,6 +17794,51 @@ class GlosaService:
         except Exception as _e_un:  # noqa: BLE001 — sin el dato, como antes
             logger.debug(f"[UNIDADES] no aplicado: {_e_un}")
 
+        # 09-12-2026 (P-60, G-73): con qué código SOAT liquidó la entidad, si la tabla
+        # del motor lo dice sin dudas (`codigo_soat_de_la_entidad`). La IA lo recibe
+        # como dato, y el texto fijo de tarifa lo pega tal cual. No es una red.
+        # Solo con la fecha cierta del servicio (la del RIPS): la del formulario no es
+        # la del servicio (P-45), y con ella el escrito no afirma la tarifa del
+        # contrato (MG-12). La tabla del año y el porcentaje salen de esa fecha.
+        _soat_de_la_entidad = None
+        if prefijo == "TA" and _fecha_servicio_cierta is not None:
+            try:
+                from app.main import _extraer_cups_servicio as _extcups_p60
+                from app.services.codigo_soat_de_la_entidad import para_el_analisis
+
+                _cups_p60, _ = _extcups_p60(_texto_del_cups, "")
+                # Lo reconocido sale de `info_tarifa`; si el motor no halló la fila de
+                # la tarifa, de la glosa misma, con el mismo lector y las mismas unidades.
+                _info_p60 = info_tarifa
+                if not (
+                    isinstance(_info_p60, dict)
+                    and float(_info_p60.get("valor_reconocido") or 0) > 0
+                ):
+                    from app.utils.parsers_glosa import _extraer_valores_glosa as _valores_p60
+
+                    _texto_p60 = tramo_del_principal or texto_base
+                    _vals_p60 = _valores_p60(_texto_p60, cups=_cups_p60)
+                    _info_p60 = _con_las_unidades(
+                        {
+                            "encontrada": True,
+                            "valor_facturado": _vals_p60.get("facturado", 0.0),
+                            "valor_reconocido": _vals_p60.get("reconocido", 0.0),
+                        },
+                        _texto_p60,
+                        valor_raw,
+                    )
+                _soat_de_la_entidad = para_el_analisis(
+                    _info_p60, _cups_p60, data.eps, _fecha_servicio_cierta
+                )
+                if _soat_de_la_entidad is not None:
+                    logger.info(
+                        f"[SOAT-DE-LA-ENTIDAD] {codigo_det}: liquidó con el "
+                        f"{_soat_de_la_entidad.codigo_entidad}; corresponde el "
+                        f"{_soat_de_la_entidad.codigo_hospital}"
+                    )
+            except Exception as _e_p60:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[SOAT-DE-LA-ENTIDAD] no calculado: {_e_p60}")
+
         # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
         # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
         if concepto_sin_glosa(texto_base, codigo_det, valor_raw):
@@ -18075,7 +18327,10 @@ class GlosaService:
                 codigo_det,
                 valor_raw,
                 texto_contextual=texto_base,
+                # P-71 (09-12-2026): sin la fecha del RIPS, no se dice que no regía.
+                fecha_cierta=_fecha_servicio_cierta is not None,
                 fecha_hecho=_fecha_servicio,
+                codigo_de_la_entidad=_frase_del_codigo_de_la_entidad(_soat_de_la_entidad),
             )
             tipo_glosa = "TA_TARIFA"
 
@@ -18653,6 +18908,8 @@ class GlosaService:
                     fecha_hecho=_fecha_hecho,
                     regla_del_caso=bool(_regla_auditor),
                     documento_que_precisa=_documento_precisado,
+                    # P-61 (09-12-2026): el mismo texto que recibe el user prompt.
+                    texto_glosa=texto_ia,
                 )
             # Fase 3: inyectar contexto de tarifa oficial si es TA con CUPS
             # conocido. Le da a la IA el valor EXACTO publicado (Res. 124/2026
@@ -19323,6 +19580,12 @@ class GlosaService:
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
             user_prompt = user_prompt + _instruccion_principal
+            # 09-12-2026 (P-60, G-73): el código SOAT con que liquidó la entidad, como
+            # dato de la tabla del motor, con la frase que la IA copia tal cual.
+            if _soat_de_la_entidad is not None:
+                from app.services.codigo_soat_de_la_entidad import dato_para_la_ia
+
+                user_prompt = user_prompt + dato_para_la_ia(_soat_de_la_entidad)
             # 06-10-2026 (HUS0000538275; decisiones de Yesid) — dos datos que le
             # faltaban a la IA, no redes: cuánto aceptó el auditor, y qué es el
             # servicio glosado cuando es material quirúrgico.
@@ -20431,6 +20694,7 @@ class GlosaService:
                             documentos_recibidos=_recibidos_ia,
                             documento_que_precisa=_documento_precisado,
                             regla_del_caso=bool(_regla_auditor),
+                            texto_glosa=texto_base,
                         )
 
                     _defectos.extend(_defectos_de_citas(res_ia))
@@ -20634,9 +20898,8 @@ class GlosaService:
                                 {
                                     "regla": "art_168_en_regimen_del_279",
                                     "mensaje": (
-                                        f"El pagador es del régimen {_regimen_279}, que el "
-                                        "art. 279 de la Ley 100 deja por fuera de esa ley, y "
-                                        "el escrito cita su art. 168: "
+                                        f"El pagador {_por_que_no_se_cita_el_168(_regimen_279)}, "
+                                        "y el escrito cita el art. 168 de la Ley 100: "
                                         f"«{_frase_168[:260]}»."
                                     ),
                                     # Sin comillas para el art. 14: el motor no
@@ -22939,6 +23202,7 @@ class GlosaService:
                 _texto_revisado,
                 eps=str(data.eps or ""),
                 evidencia=_evidencia_leida,
+                texto_glosa=texto_base,
                 documentos_recibidos=_recibidos,
                 primer_dia_del_servicio=_primer_dia,
             )
@@ -22960,6 +23224,7 @@ class GlosaService:
                         _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
                         documentos_recibidos=_recibidos,
                         primer_dia_del_servicio=_primer_dia,
                     )
@@ -23851,6 +24116,7 @@ class GlosaService:
                             _texto_revisado,
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
+                            texto_glosa=texto_base,
                             documentos_recibidos=_recibidos,
                             primer_dia_del_servicio=locals().get("_primer_dia"),
                         )
@@ -24035,6 +24301,7 @@ class GlosaService:
                         _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
                         documentos_recibidos=_recibidos,
                         primer_dia_del_servicio=locals().get("_primer_dia"),
                     )
@@ -24790,6 +25057,7 @@ class GlosaService:
                         _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
                         documentos_recibidos=_recibidos,
                         primer_dia_del_servicio=locals().get("_primer_dia"),
                     )
@@ -25629,14 +25897,19 @@ class GlosaService:
             if _frase_168:
                 from html import escape as html_escape
 
+                _a_quien_168 = (
+                    "A UNA ARL"
+                    if _reg_279 == REGIMEN_ARL_SIN_EL_168
+                    else "A UN RÉGIMEN DEL ART. 279"
+                )
                 dictamen = dictamen + (
                     '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                     'padding:16px;margin:15px 0;border-radius:8px;">'
                     '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ CITA EL ART. 168 DE LA '
-                    "LEY 100 A UN RÉGIMEN DEL ART. 279</h4>"
+                    f"LEY 100 {_a_quien_168}</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                    f"El pagador es del régimen {html_escape(_reg_279)}, que el art. 279 de "
-                    "la Ley 100 deja por fuera de esa ley, y el escrito cita su art. 168: «"
+                    f"El pagador {html_escape(_por_que_no_se_cita_el_168(_reg_279))}, y el "
+                    "escrito cita el art. 168 de la Ley 100: «"
                     f"{html_escape(_frase_168[:260])}». En una urgencia sin autorización, "
                     "el fundamento es el art. 14 de la Ley Estatutaria 1751 de 2015 "
                     "(decisión del auditor del 14-10-2026). Corrija esa parte antes de "
@@ -26203,6 +26476,7 @@ class GlosaService:
                     _texto_revisado,
                     eps=str(data.eps or ""),
                     evidencia=_evidencia_leida,
+                    texto_glosa=texto_base,
                     documentos_recibidos=locals().get("_recibidos"),
                     primer_dia_del_servicio=locals().get("_primer_dia"),
                 )
@@ -26308,6 +26582,27 @@ class GlosaService:
                 ]
         except Exception as _e_vo:  # noqa: BLE001 — sin el aviso, como antes
             logger.debug(f"[VALOR-AUSENTE] aviso no aplicado: {_e_vo}")
+
+        # 09-12-2026 (P-60, G-73): si el motor halló con qué código SOAT liquidó la
+        # entidad y el escrito no lo dice, se avisa con la frase para pegarla. Es un
+        # aviso, no un NO LISTO: el escrito no queda mal por callarlo.
+        try:
+            if _soat_de_la_entidad is not None:
+                from app.services.codigo_soat_de_la_entidad import (
+                    el_escrito_lo_dice,
+                    frase_para_el_escrito,
+                )
+
+                _arg_p60 = _solo_texto_argumento(dictamen or "") or ""
+                if _arg_p60.strip() and not el_escrito_lo_dice(_arg_p60, _soat_de_la_entidad):
+                    _correcciones = list(locals().get("_correcciones") or []) + [
+                        "OJO: el escrito no dice con qué código SOAT liquidó la entidad. "
+                        "La tabla del motor lo halló; agréguelo con «✍ Corregir a mano»: «"
+                        + frase_para_el_escrito(_soat_de_la_entidad)
+                        + "»"
+                    ]
+        except Exception as _e_p60a:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[SOAT-DE-LA-ENTIDAD] aviso no aplicado: {_e_p60a}")
 
         # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
         # también los de salida temprana: el texto fijo y el dictamen directo
@@ -29086,14 +29381,26 @@ class GlosaService:
         # Groq + Anthropic. Gemini quedo exclusivamente como lector de
         # PDFs escaneados (pdf_service + pdf_fallback_patch) y NO entra
         # aqui; OpenRouter salio del proyecto.
+        #
+        # 09-12-2026 (P-85, G-73). Yesid: «R: de acuerdo con las 54»; lo
+        # propuesto: «No entra de respaldo: la IA de pago solo en el caso
+        # complejo (PN-44)». Claude escribe cuando el caso va a Claude
+        # (`modelo_override`: el caso complejo, o la «IA de pago» que escoge el
+        # administrador) o cuando el servidor lo tiene de principal. En lo demás
+        # («Automático» y «Pensar a fondo»), si Groq no contesta, Claude ya no
+        # entra de respaldo: se pagaba sin que nadie lo escogiera. El respaldo
+        # que no se paga (Gemini, si está) sigue igual.
+        _pago_permitido = bool(modelo_override) or self.primary_ai == "anthropic"
+
         def _agregar_fallbacks(intentos: list, ya_incluido: str) -> None:
             """Agrega los proveedores restantes en orden de preferencia.
 
             Gemini va de último entre los respaldos a propósito: entró al
             dictamen el 10-09-2026 y todavía no tiene historial en producción.
-            Quien lo quiera de primero lo pone en PRIMARY_AI.
+            Quien lo quiera de primero lo pone en PRIMARY_AI. Claude solo entra
+            si este análisis puede pagar (P-85).
             """
-            if ya_incluido != "anthropic" and self.anthropic_key:
+            if ya_incluido != "anthropic" and self.anthropic_key and _pago_permitido:
                 intentos.append(("anthropic", self._llamar_anthropic))
             if ya_incluido != "groq" and self.groq:
                 intentos.append(("groq", self._llamar_groq_con_retry))
@@ -29128,8 +29435,21 @@ class GlosaService:
             intentos = []
             if self.groq:
                 intentos.append(("groq", self._llamar_groq_con_retry))
-            if self.anthropic_key:
+            if self.anthropic_key and _pago_permitido:
                 intentos.append(("anthropic", self._llamar_anthropic))
+
+        # Lo que se le dice al auditor si Claude no entró por P-85.
+        _sin_pago = (
+            " La IA de pago no entra de respaldo: solo escribe el caso complejo o la "
+            "«IA de pago» que escoge el administrador (decisión del 09-12-2026, P-85)."
+            if self.anthropic_key and not _pago_permitido
+            else ""
+        )
+        if not intentos:
+            raise IANoDisponibleError(
+                "Groq no está disponible en este servidor." + _sin_pago + " El análisis "
+                "NO se guardó: avise a administración."
+            )
 
         ultimo_error: Exception = RuntimeError("Sin proveedores IA disponibles")
         # Incidente 04-08-2026 (tercera parte): con Groq como principal y
@@ -29202,7 +29522,7 @@ class GlosaService:
         # crudo del proveedor como <argumento> y el 401 quedó GUARDADO como
         # argumentación jurídica con sello. Un fallo de proveedor ahora es
         # un fallo del análisis: causa legible y NADA se persiste.
-        raise IANoDisponibleError(_mensaje_ia_caida(ultimo_error, fallos_por_proveedor))
+        raise IANoDisponibleError(_mensaje_ia_caida(ultimo_error, fallos_por_proveedor) + _sin_pago)
 
 
 # ─── Caché persistente en BD (optimización #1) ───────────────────────────────
