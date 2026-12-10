@@ -1226,6 +1226,41 @@ está en el repositorio.
 el ZIP de la Clínica todavía no entra en los grupos A a C. Para el grupo D,
 `GLOSADAS_SOPORTES` ya lo busca por el nombre en todos los orígenes.
 
+**Lo que mostraron la etapa 2 (09-12, 17:42, en 12:31) y las glosadas (10-12, 08:13):**
+- Los PDF distintos pasaron de 2.890 a 7.080: los 4.190 del ZIP son todos nuevos. Traen
+  unas 6.800 páginas (de 15.534 a 22.334), todas escaneadas: sin el OCR no se sabe qué
+  traen.
+- La etapa 2 les puso la clase «factura» por la carpeta, a los 4.190.
+- **Se metieron al ZIP en mayo (4.143) y junio de 2026 (47).** Es la fecha que guarda
+  cada archivo dentro del ZIP. Son el archivo actual de la Clínica: no son lo que se
+  envió en 2021.
+- Las copias que se descomprimieron en el origen 2 el 20-11 son 3.030, todas iguales a
+  documentos que ya estaban. No agregan nada.
+- **Las glosadas siguen en los mismos grupos:** A 397, B 98, C 639 y D 607. Pero de las
+  609 sin PDF en la descarga de la acreencia, **544 tienen ya algo con su número**. El
+  20-11 eran 10. Solo en listas quedan 63.
+
+**La versión 2026-12-10 de las herramientas** dice qué trae el PDF de la Clínica sin
+cambiar los grupos (GC-07):
+- `relacionar.py` reconoce el PDF con solo el número de la factura (`139632.pdf`,
+  `CGU183478.pdf`) fuera de la descarga de la acreencia (`pdfs_con_solo_el_numero`).
+- `LEER_SOPORTES_AUDITORIA.cmd --demas` lee primero los de las facturas con la 8.1. Si
+  se corta con Ctrl+C, sigue donde quedó.
+- `GLOSADAS_SOPORTES_AUDITORIA.cmd` agrega cuatro columnas: si hay PDF en el archivo de
+  la Clínica, qué trae, de qué tipo es y dónde está. Suma también la hoja
+  `Archivo_de_la_Clinica` y, en el resumen, la plata por tipo, en todas y en las que hay
+  que buscar (B, C y D).
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --demas
+.\tools\GLOSADAS_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+El OCR de las 6.800 páginas tarda cerca de una hora al ritmo del 19-11: 6.062 páginas en
+49 minutos. Al arrancar, la lectura dice su propio cálculo.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR

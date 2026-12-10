@@ -64,6 +64,25 @@ repositorio, porque trae los datos del caso.
 - La muestra de los PDF de adentro de los ZIP salió toda escaneada, sin texto. Casi toda
   es del origen 1.
 
+**La etapa 2 y las glosadas** las corrió Yesid el 09-12 a las 17:42 (12:31) y el 10-12 a
+las 08:13.
+
+- Los 4.190 PDF del ZIP son todos distintos y nuevos, unas 6.800 páginas, todas
+  escaneadas.
+- **Se metieron al ZIP en mayo y junio de 2026:** son el archivo actual de la Clínica, no
+  lo que se envió en 2021 (GC-07).
+- Los grupos de las glosadas no cambiaron: A 397, B 98, C 639 y D 607.
+- **De las 609 sin PDF en la descarga de la acreencia, 544 ya tienen algo con su número**
+  (el 20-11 eran 10). Solo en listas quedan 63.
+
+**10-12: la versión 2026-12-10 de las herramientas** (lo propuso Claude, con G-68):
+
+- **`relacionar.py`:** reconoce el PDF con solo el número de la factura, fuera de la
+  descarga de la acreencia.
+- **`leer_soportes.py --demas`:** lee primero los PDF de la Clínica de la 8.1.
+- **`glosadas_soportes.py`:** dice por factura qué trae su PDF de la Clínica y suma la
+  plata por tipo. El grupo no cambia.
+
 #### PENDIENTE
 
 - **Lo que sigue con el ZIP, sin cambiar código:** PROCESAR (las huellas y las páginas de
@@ -88,10 +107,25 @@ repositorio, porque trae los datos del caso.
 
 #### LO QUE SIGUE
 
-- El resumen del reconocimiento del ZIP.
+- Con la versión 2026-12-10 ya fusionada: `LEER_SOPORTES_AUDITORIA.cmd --demas`, que tarda
+  cerca de una hora, y después `GLOSADAS_SOPORTES_AUDITORIA.cmd`. Su resumen dice cuánta
+  plata de las facturas por buscar tiene soportes de la atención en el archivo de la
+  Clínica.
 
 #### CHANGELOG
 
-- Sin cambios de código.
+- `tools/auditoria_documental/relacionar.py` (versión 2026-12-10):
+  `factura_con_solo_el_numero` y `pdfs_con_solo_el_numero`.
+- `tools/auditoria_documental/leer_soportes.py` (2026-12-10): `documentos_de`. Con
+  `--demas`, los PDF de la Clínica de la 8.1 van primero, y la corrida los cuenta.
+- `tools/auditoria_documental/glosadas_soportes.py` (2026-12-10):
+  - cuatro columnas nuevas;
+  - la hoja `Archivo_de_la_Clinica`;
+  - en el resumen, la sección «EL ARCHIVO DE LA CLÍNICA».
+- Pruebas en `tests/test_tools/test_glosadas_soportes_auditoria.py` (6 nuevas) y
+  `tests/test_tools/test_relacionar_auditoria.py` (14). Cubren la forma del nombre, que
+  el grupo no cambia, la plata por tipo, lo que falta por leer y el orden de la lectura.
+  De 8 daños hechos a propósito, las pruebas notaron 7. El octavo era una comprobación de
+  más, que se quitó.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección del libro de conciliación y del ZIP.
 - El Excel se armó con un guion de una sola vez, fuera del repositorio.
