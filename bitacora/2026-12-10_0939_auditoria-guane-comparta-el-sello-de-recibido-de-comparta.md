@@ -138,14 +138,25 @@ otra cosa. Se revisaron con un filtro sin nombres.
   fecha.
 - Se le volvió a entregar la v6 corregida (nota de 2026-12-10_1210).
 
+**La versión 2026-12-10.4 (10-12, noche).** Arregla la causa de las fechas equivocadas:
+- no toma las fechas impresas: el encabezado de impresión y la de la factura electrónica;
+- lee como «202x» el año «207x» del fechador;
+- deja como sello, sin fecha y con su aviso, el que va junto a «CUENTAS MÉDICAS» o pegado a
+  «COMPARTA»;
+- entre dos sellos del mismo nivel, prefiere el que trae fecha.
+
+Con las frases reales del Excel, las que coinciden con el escáner pasan de 62 a 142, y las
+de otra fecha, de 766 a 65; 613 quedan como sello sin fecha legible. Pruebas: 138, y de 20
+daños hechos a propósito las pruebas notaron los 20.
+
 #### PENDIENTE
 
 - ~~Correrla en el PC con el caso real~~: hecho el 10-12 a las 10:54 (arriba).
 - ~~Correr la versión 2026-12-10.2 con `--conciliacion`~~: hecho el 10-12 a las 11:45.
 - ~~Correr la versión 2026-12-10.3~~: hecho el 10-12 a las 12:43 (arriba).
-- **Claude: la versión 2026-12-10.4 del detector.** Que no tome la fecha del encabezado de
-  impresión ni la de la factura electrónica, y que lea como «202x» el año «207x» del
-  fechador. Lleva sus pruebas y la batería. Después, Yesid la corre otra vez en el PC.
+- ~~Claude: la versión 2026-12-10.4 del detector~~: hecha (abajo), en su PR.
+- **Yesid: cuando se fusione, correr la versión 2026-12-10.4** en el PC y subir el resumen.
+  Con él se rehace la lista de sellos y se ajustan las cifras del informe del 10-12.
 - **Yesid: confirmar en 2 o 3 PDF que el sello es de Comparta** (en la imagen, no en el
   texto). Basta decir de quién es y qué fecha trae, sin nombres de pacientes.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
@@ -178,3 +189,15 @@ otra cosa. Se revisaron con un filtro sin nombres.
   `--conciliacion`.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección «El sello de recibido de Comparta en el
   PDF de cada factura (10-12)».
+- `tools/auditoria_documental/sellos_radicacion.py` (versión 2026-12-10.4):
+  - `_fecha_impresa`, con `_FECHA_SOLA`, `_USUARIO`, `_PAGINA` y `_PROVEEDOR`;
+  - «GENERADO EL» en `_ROTULO`;
+  - `_ano_del_fechador`, para las tres formas con el mes en letras;
+  - el sello sin fecha legible: `_CUENTAS_MEDICAS`, `PEGADO` y el aviso `SIN_FECHA`;
+  - `_rango` en `sello_en` y en `sello_de_los_pdf`;
+  - el que trae fecha, primero, en `resultado_de_factura`;
+  - el estado `SELLO_SIN_FECHA` en `cruce_con_el_escaner` (con `hay_sello`);
+  - la columna «ilegible» en el cruce y en los lotes (`TITULOS_LOTES`);
+  - las devueltas con sello contadas por el resultado;
+  - el diagnóstico solo con los sellos que traen fecha.
+- `tests/test_tools/test_sellos_radicacion_auditoria.py`: 138 pruebas (19 más).

@@ -1562,6 +1562,55 @@ números cortos. Lo demás sale como «…», nombres de pacientes incluidos. To
   «207x» del fechador. Después, correrlo otra vez en el PC.
 - Con esto se corrigió la versión 6 del informe ejecutivo.
 
+### La fecha del sello, corregida (versión 2026-12-10.4)
+
+Lo que cambia, por lo que mostró el Excel de las 12:43:
+- **No toma las fechas que imprime el sistema de la Clínica:**
+  - la del encabezado de impresión, con «FECHA:» delante y «USUARIO» antes o «PAGINA»
+    después;
+  - la de la factura electrónica, con «GENERADO EL» delante o «PROVEEDOR TECNOLOGICO»
+    después.
+
+  Un sello con sus propios campos «FECHA: … HORA: …» sí se toma.
+- **Lee como «202x» el año «207x» de una fecha con el mes en letras**, la del fechador
+  («10 MAR 2070» es el 10 de marzo de 2020). Una fecha con números («10/03/2070») no se
+  arregla.
+- **El sello cuya fecha no se lee sigue siendo sello** si la palabra va junto a «CUENTAS
+  MÉDICAS» o pegada (a 40 letras o menos) a «COMPARTA». Queda sin fecha y con el aviso «sin
+  fecha legible». En el cruce y en los lotes va en la columna «ilegible». Antes se llevaba
+  la fecha impresa más cercana, o no contaba.
+- **Entre dos sellos del mismo nivel gana el que trae fecha:** en la página, entre las
+  páginas y entre los dos lugares.
+
+**Lo que dio con las frases reales del Excel.** Se probó aquí, sin el PC: el detector nuevo
+leyó la frase de cada uno de los 958 sellos y posibles sellos. En el PC puede dar un poco
+distinto, porque allá lee la página entera y no solo la frase.
+
+| La fecha del sello frente a la hoja ESCANER | 2026-12-10.3 | 2026-12-10.4 |
+|---|---:|---:|
+| la misma fecha | 62 | 142 |
+| otra fecha | 766 | 65 |
+| con fecha, pero sin fecha en el escáner | 128 | 95 |
+| sello sin fecha legible | 0 | 613 |
+| ya no cuenta como sello | 2 | 43 |
+
+Las 43 que dejan de contar tenían solo una fecha impresa cerca, y ni «CUENTAS MÉDICAS» ni
+«COMPARTA» junto a la palabra. Entre las 65 con otra fecha están las del «1» del día que
+perdió el OCR («4 ABR» por «14 ABR»): el detector no lo adivina.
+
+Pruebas: 138 en su archivo, con textos inventados. De 20 daños hechos a propósito a la
+versión nueva, las pruebas notaron los 20.
+
+Cuando se fusione, en el PC:
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+```
+
+Sesión normal, sin administrador. Un par de minutos.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR
