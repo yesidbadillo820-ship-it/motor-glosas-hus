@@ -1922,11 +1922,11 @@ decida (mandamiento 9 de `CLAUDE.md`).
   PARA DGH con ese formato.
   - *Lo propuso Claude:* si la respuesta no termina en punto, se le pone, como
     en su ejemplo.
-  - Sobre cómo empieza el texto, Yesid dijo «dejalo con ESE HUS sin puntos»
-    (10-12-2026). En el texto para DGH, «E.S.E. HUS» del comienzo pasa a «ESE
-    HUS», como en su ejemplo. Dentro del texto se deja como está: su ejemplo dice
-    «RESOLUCIÓN INTERNA DE LA E.S.E. HUS». La columna con lo que se subió a VCO
-    queda igual que en VCO.
+  - **«ESE HUS», sin puntos, en todo el texto para DGH.** Yesid, 10-12-2026:
+    «dejalo con ESE HUS sin puntos» y, sobre el del medio («…RESOLUCIÓN INTERNA
+    DE LA E.S.E. HUS»), «dejalo asi, el del medio tambien sin puntos». La
+    columna con lo que se subió a VCO queda igual que en VCO, porque es la
+    constancia de lo que se subió.
 
   *(10-12-2026 · chat; `bitacora/2026-12-09_1555_masivo-coosalud-de-las-25-…`)*
 

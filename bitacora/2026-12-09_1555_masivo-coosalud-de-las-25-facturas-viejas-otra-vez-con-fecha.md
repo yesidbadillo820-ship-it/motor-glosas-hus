@@ -129,10 +129,16 @@ letra por letra. Ese ejemplo deja con puntos el «E.S.E. HUS» de en medio («�
 RESOLUCIÓN INTERNA DE LA E.S.E. HUS»), y así se dejó. La columna con lo que se
 subió a VCO no se tocó. Se le devolvió el Excel y quedó en CO-33.
 
+**«dejalo asi, el del medio tambien sin puntos» (10-12).** Se cambiaron los 41
+«E.S.E. HUS» que quedaban en medio de los textos de tarifas. Ya no queda ningún
+«E.S.E.» en el texto para DGH de los 90 conceptos. La columna de VCO sigue igual.
+Se le devolvió el Excel.
+
 #### PENDIENTE
 
-- Que Yesid digite a mano en DGH los 90 conceptos, con el Excel del 10-12
-  (RE9901, valor aceptado 0 y la nota de que se subieron a VCO el 22/09/2026).
+- Que Yesid digite a mano en DGH los 90 conceptos con el Excel del 10-12, el
+  último que se le devolvió: RE9901, valor aceptado 0, «ESE HUS» sin puntos y la
+  nota de que se subieron a VCO el 22/09/2026.
 - Si el Ing. dice que alguna ya tenía trámite, o DGH da error: el archivo o el
   pantallazo, y se rehace el MASIVO COMPLETO sin esas (DGH-01).
 
