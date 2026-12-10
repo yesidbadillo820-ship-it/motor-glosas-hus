@@ -202,6 +202,24 @@ Arreglos, con sus pruebas:
       enviar.
 - Se entregó `RADICAR_COOSALUD_v4.zip`. Las huellas SHA-256 están en el mensaje del chat.
 
+**v4 en el portal real (10-12-2026, desde las 14:25 más o menos).** Yesid lo corrió en 4
+ventanas, y cada una toma carpetas ENV distintas (239903, 239872, 239905 y 239841).
+
+Lo que mostraba su pantalla hacia las 14:33:
+- Las 4 listas suman 4.078 facturas por mandar (981, 1.073, 1.040 y 984). En ese momento
+  iban 71 hechas y faltaban 4.007.
+- El promedio por factura en cada ventana era de 35, 43, 25 y 62 segundos. Juntando las
+  71, salen 36 segundos por factura en cada ventana, o sea unas 400 por hora entre las
+  4. Con ese ritmo, terminarían en unas 10 u 11 horas.
+- De las 12 que se ven con resultado, 10 quedaron RADICADAS y todas las que muestran la
+  comparación de huellas salieron HUELLAS IGUALES. Las otras 2 (HUS591509 y HUS587602)
+  quedaron con el acuse pendiente: el portal no terminó de validarlas en los 90 segundos
+  que espera el robot.
+- No volvió a salir el aviso «No se pudo preparar el paquete».
+- Que la sesión dure toda la noche no se ha visto. Si el portal la cierra, cada ventana
+  espera 20 minutos a que alguien entre y después se detiene. Al volver a correrlo,
+  sigue donde iba.
+
 #### PENDIENTE
 - **Yesid:**
   - instalar el v4 y abrir las ventanas;
