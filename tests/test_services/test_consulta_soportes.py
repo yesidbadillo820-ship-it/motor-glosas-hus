@@ -827,13 +827,18 @@ class TestNoApareceSoloSiSeLeyoTodo:
     PREGUNTA = "¿dónde dice que se le aplicó la vacuna antitetánica y en qué fecha?"
 
     def test_con_candidatas_por_fuera_es_incompleto_y_dice_cuales(self, ia):
+        """Cambió a propósito el 09-12-2026 (P-86, G-73): la pág. 27 dice
+        «toxoide tetánico» y, con la lista de sinónimos médicos, es la que
+        más pesa y entra primero. Antes quedaba entre las de por fuera. Las
+        demás páginas del kárdex que nombran «aplicado» y «fecha» siguen sin
+        caber, y la respuesta sigue diciendo cuáles."""
         datos = _kardex(30, {27: ["TOXOIDE TETANICO 0.5 ML IM aplicado en deltoides"] + KARDEX})
         ia.respuestas = [_contenido([], encontrado=False)]
         r = _preguntar(self.PREGUNTA, [("KARDEX.pdf", datos, cs.ORIGEN_SUBIDO)])
         assert r["estado"] == cs.ESTADO_INCOMPLETO
         assert r["respuesta"] != cs.NO_APARECE
         por_fuera = r["paginas_por_fuera"][0]
-        assert por_fuera["archivo"] == "KARDEX.pdf" and 27 in por_fuera["paginas"]
+        assert por_fuera["archivo"] == "KARDEX.pdf" and 27 not in por_fuera["paginas"]
         assert len(por_fuera["paginas"]) + r["paginas_enviadas"] == 30
         assert "no alcanzaron a entrar" in r["respuesta"]
         assert "«KARDEX.pdf», págs." in r["respuesta"]
@@ -1541,10 +1546,19 @@ class TestLoQueNoLeyoElServidor:
         assert "No se pudo consultar" in s["aviso"] and s["sin_leer"]
 
 
-def _historia_p86() -> bytes:
+# Lo mismo con otras palabras que la lista de sinónimos médicos no tiene (la
+# vacuna de tétanos y difteria del adulto se anota «Td adulto»). Desde P-86
+# (09-12-2026) el «toxoide tetánico» ya se encuentra; el aviso de las páginas
+# sin ver se sigue probando con lo que la lista no cubre.
+OTRAS_PALABRAS_FUERA_DE_LA_LISTA = "Se administra Td adulto 0.5 ml IM en deltoides izquierdo"
+
+
+def _historia_p86(
+    otras_palabras: str = "Se administra toxoide tetanico 0.5 ml IM en deltoides izquierdo",
+) -> bytes:
     """El caso de P-86: 12 páginas que no caben enteras; la pág. 2 dice
     «vacunación» y la pág. 10, «toxoide tetánico» (lo mismo con otras
-    palabras)."""
+    palabras), o lo que se le pase."""
     rell = [
         f"Nota de evolucion: paciente en manejo por cirugia general, renglon {i} sin novedad"
         for i in range(45)
@@ -1554,21 +1568,27 @@ def _historia_p86() -> bytes:
         "HISTORIA CLINICA - ANTECEDENTES",
         "Inmunizaciones: refiere vacunacion completa para la edad",
     ] + rell[:40]
-    paginas[9] = [
-        "NOTA DE ENFERMERIA",
-        "Se administra toxoide tetanico 0.5 ml IM en deltoides izquierdo",
-    ] + rell[:40]
+    paginas[9] = ["NOTA DE ENFERMERIA", otras_palabras] + rell[:40]
     return _pdf(paginas)
 
 
 class TestLasQueLoDicenConOtrasPalabras:
     """Hallazgo 20 (P-86): las páginas que no traen las palabras de la
-    pregunta nunca contaban como no leídas, y salía «No aparece»."""
+    pregunta nunca contaban como no leídas, y salía «No aparece».
+
+    Desde el 09-12-2026 la pág. 10 de estas pruebas dice «Td adulto» y no
+    «toxoide tetánico»: lo segundo ya lo encuentra la lista de sinónimos
+    médicos (`test_los_sinonimos_medicos.py`), y el aviso se sigue probando
+    con lo que la lista no tiene."""
 
     PREGUNTA = "¿Dónde se aplicó la vacuna antitetánica?"
 
     def test_el_cupo_que_sobra_se_llena_con_las_demas(self):
-        docs = asyncio.run(cs.leer_documentos([("HC.pdf", _historia_p86(), cs.ORIGEN_SUBIDO)]))
+        docs = asyncio.run(
+            cs.leer_documentos(
+                [("HC.pdf", _historia_p86(OTRAS_PALABRAS_FUERA_DE_LA_LISTA), cs.ORIGEN_SUBIDO)]
+            )
+        )
         sel = cs.escoger_paginas(docs, self.PREGUNTA)
         assert sel.hubo_aciertos and {(0, 0), (0, 1), (0, 2)} <= set(sel.elegidas)
         assert len(sel.elegidas) > 3  # antes iban solo la candidata y sus vecinas
@@ -1579,7 +1599,10 @@ class TestLasQueLoDicenConOtrasPalabras:
 
     def test_si_quedan_paginas_sin_ver_es_incompleto_y_lo_dice(self, ia):
         ia.respuestas = [_contenido([], encontrado=False)]
-        r = _preguntar(self.PREGUNTA, [("HC.pdf", _historia_p86(), cs.ORIGEN_SUBIDO)])
+        r = _preguntar(
+            self.PREGUNTA,
+            [("HC.pdf", _historia_p86(OTRAS_PALABRAS_FUERA_DE_LA_LISTA), cs.ORIGEN_SUBIDO)],
+        )
         assert r["estado"] == cs.ESTADO_INCOMPLETO
         assert r["respuesta"] != cs.NO_APARECE
         sin_ver = r["paginas_sin_ver_otras_palabras"]

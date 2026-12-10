@@ -324,14 +324,15 @@ SIE_IMITADO = r"""<!doctype html>
   <div id="edicion" class="oculto">
     <a href="#" id="tab-cm">Cuentas Médica</a> <a href="#" id="tab-sa">Soportes Adicionales</a>
     <a href="#" id="tab-tz">Trazabilidad</a>
-    <div id="cuentas"><table id="renglones"></table></div>
+    <div id="cuentas"><table id="renglones"></table>
+      <span class="ui-fileupload-choose oculto" id="otra-entrada"><input type="file" aria-label="Adjuntar"></span></div>
     <div id="trazabilidad" class="oculto">
       <div>Usuario IPS Respuesta Glosa 1:</div>
       <div>Fecha Respuesta IPS Glosa 1:</div><div id="fecha-rta"></div>
       <div>Fecha Máxima para responder EPS Glosa 1:</div>
     </div>
     <div id="soportes" class="oculto">
-      <span class="ui-fileupload-choose" role="button">Seleccione<input type="file" id="archivo"></span>
+      <span class="ui-fileupload-choose">Seleccione<input type="file" id="archivo" aria-label="Seleccione"></span>
       <button type="button" id="importar"><span class="ui-icon"></span> Importar</button>
       <div id="importados"></div>
     </div>
@@ -344,18 +345,30 @@ const C = Object.assign({usuario: 'u', clave: 'c', nit: '900006037', facturas: {
   maxlength: 0, respuesta: 'Respuesta enviada con éxito. Radicado No. 7788',
   guarda_sin_enviar: false}, window.SIE_CONF || {});
 const S = window.__sie = {eventos: [], importado: null, tipo: null, enviado: null,
-  guardado: {}, factura: null, respondida: !!C.respondida, sesion: null};
+  guardado: {}, factura: null, respondida: !!C.respondida, sesion: null,
+  envio: C.ya_enviada || ''};
 // La observación del primer renglón que quedó guardada antes (la grabación del 09-12).
 if (C.observacion_previa) S.guardado['tabInvoice:j_idt192:0:j_idt302:0:j_idt333'] = C.observacion_previa;
 const $ = (id) => document.getElementById(id);
 const ver = (id, si) => $(id).classList.toggle('oculto', !si);
-function cerrarPaneles() { document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => p.remove()); }
+// Como PrimeFaces: el panel de cada desplegable es «<id>_panel» y sus opciones «<id>_0»,
+// «<id>_1»… Con `paneles_quedan`, el panel que se cierra se queda en la página, sin dejarse
+// oprimir (así estaba SIE en el piloto del 09-12-2026).
+function cerrarPaneles() {
+  document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => {
+    if (!C.paneles_quedan) { p.remove(); return; }
+    p.style.opacity = '0'; p.style.pointerEvents = 'none';
+  });
+}
 function menu(div, alEscoger) {
   const abrir = (ev) => {
     ev.preventDefault(); cerrarPaneles();
+    if (div.id && document.getElementById(div.id + '_panel')) document.getElementById(div.id + '_panel').remove();
     const ul = document.createElement('ul'); ul.className = 'ui-selectonemenu-panel';
-    div.dataset.opciones.split('|').forEach(o => {
+    if (div.id) ul.id = div.id + '_panel';
+    div.dataset.opciones.split('|').forEach((o, i) => {
       const li = document.createElement('li'); li.setAttribute('role', 'option');
+      if (div.id) li.id = div.id + '_' + i;
       li.textContent = o;
       li.onclick = () => { div.querySelector('label').textContent = o; div.dataset.valor = o;
         cerrarPaneles(); if (alEscoger) alEscoger(o); };
@@ -371,6 +384,12 @@ $('ingresar').onclick = () => {
   const v = n => document.querySelector(`input[name="j_idt19:${n}"]`).value;
   if (v('j_idt23') === C.nit && v('j_idt28') === C.usuario && v('j_idt32') === C.clave) {
     ver('login', false); ver('app', true); S.eventos.push('entro'); S.sesion = 'hus';
+    sessionStorage.setItem('sesion', 'hus');
+    if (C.menu_tapado) {  // algo encima de la página después de entrar
+      const t = document.createElement('div'); t.id = 'tapa';
+      t.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:999';
+      document.body.appendChild(t);
+    }
   } else { $('msg-login').textContent = 'Usuario o clave inválidos'; }
 };
 $('menu-rg1').onclick = (e) => { e.preventDefault(); ver('busqueda', true); ver('edicion', false);
@@ -391,12 +410,18 @@ $('buscar').onclick = () => {
   }
   const quiere = $('j_idt85').dataset.valor === 'Sí';
   if (quiere !== S.respondida) return;
-  if (C.facturas[f]) {
-    $('resultados').innerHTML = '<tr><td>' + f + '</td><td><button type="button" id="editar">' +
-      'Haga [clic] para editar el registro</button></td></tr>';
-    $('editar').onclick = () => abrir(f);
-  }
+  if (C.facturas[f]) pintarResultados(f);
 };
+// La fila de la búsqueda, como en SIE el 10-12-2026: la columna «Envio Respuesta» trae la
+// fecha cuando la respuesta salió. `sin_columna_envio`: un SIE sin esa columna.
+function pintarResultados(f) {
+  const col = C.sin_columna_envio ? '' : '<th>Envio Respuesta</th>';
+  const celda = C.sin_columna_envio ? '' : '<td>' + (S.envio || '') + '</td>';
+  $('resultados').innerHTML = '<thead><tr><th></th><th>Factura</th><th>Valor Glosa</th>' + col +
+    '</tr></thead><tbody><tr><td><button type="button" id="editar">Haga [clic] para editar el ' +
+    'registro</button></td><td>' + f + '</td><td>140.500</td>' + celda + '</tr></tbody>';
+  $('editar').onclick = () => abrir(f);
+}
 function abrir(f) {
   S.factura = f; ver('busqueda', false); ver('edicion', true); ver('cuentas', true);
   ver('soportes', false);
@@ -404,7 +429,8 @@ function abrir(f) {
   for (let k = 0; k < n; k++) {
     const nombre = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:j_idt333`;
     const tr = document.createElement('tr');
-    tr.innerHTML = '<td><div class="ui-selectonemenu" data-opciones="Glosa 996 (GI = 0)|' +
+    const idMenu = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:cmbTipoContrato`;
+    tr.innerHTML = '<td><div class="ui-selectonemenu" id="' + idMenu + '" data-opciones="Glosa 996 (GI = 0)|' +
       'Glosa 998 (GI = 0)"><label class="ui-selectonemenu-label">Seleccione</label>' +
       '<div class="ui-selectonemenu-trigger"><span class="ui-icon ui-icon-triangle-1-s">' +
       '</span></div></div></td><td><input type="text" name="' + nombre + '"' +
@@ -443,6 +469,17 @@ $('importar').onclick = () => {
   };
 };
 $('enviar').onclick = () => {
+  // `pregunta`: SIE pregunta en un cuadro cualquiera, no en el de confirmar de PrimeFaces.
+  if (C.pregunta && !S.confirmo) {
+    S.eventos.push('pregunta');
+    const d = document.createElement('div'); d.className = 'ui-dialog';
+    d.innerHTML = '<div>¿Está seguro de enviar la respuesta? Después no se puede cambiar.</div>' +
+      '<button type="button" id="preg-si">Sí</button> <button type="button" id="preg-no">No</button>';
+    document.body.appendChild(d);
+    $('preg-si').onclick = () => { d.remove(); S.confirmo = true; $('enviar').onclick(); };
+    $('preg-no').onclick = () => { d.remove(); };
+    return;
+  }
   const filas = [...document.querySelectorAll('#renglones tr')].map(tr => ({
     opcion: tr.querySelector('.ui-selectonemenu').dataset.valor || '',
     observacion: tr.querySelector('input').value}));
@@ -452,19 +489,27 @@ $('enviar').onclick = () => {
   }
   S.enviado = {factura: S.factura, filas: filas, archivo: S.importado, tipo: S.tipo};
   S.eventos.push('envio'); g.textContent = C.respuesta;
-  if (!C.trazabilidad_no_cambia) {
-    S.fecha_rta = '2026-12-09 14:30'; $('fecha-rta').textContent = S.fecha_rta;
-    S.respondida = true;
-  }
+  if (!C.envio_no_cambia) { S.envio = '2026/12/10 00:00'; S.respondida = true; }
+  // Como SIE el 10-12-2026: después de «Enviar» vuelve a la búsqueda, con la fila.
+  ver('edicion', false); ver('busqueda', true); pintarResultados(S.factura);
 };
-// Un SIE sin la pestaña «Trazabilidad», por si la quitan o no la deja ver.
-if (C.sin_trazabilidad) $('tab-tz').remove();
+// Otra entrada de archivo antes que la de «Soportes Adicionales», en otra pestaña (el
+// piloto del 09-12-2026 escogió el PDF en la primera de la página y «Importar» no salió).
+if (!C.otras_entradas_de_archivo) $('otra-entrada').remove();
+// Como en SIE el 09-12-2026: «Importar» sale después de escoger el archivo.
+if (C.importar_tras_escoger) {
+  ver('importar', false);
+  $('archivo').addEventListener('change', () => ver('importar', true));
+}
 // 09-12-2026: homeIps.xhtml abría «Respuesta Glosa 1» sin pedir la clave y sin sesión
 // (`directo`). «Salir» lleva a «Sesión Cerrada», con el botón que abre la entrada.
 $('volver').onclick = () => { ver('salida', false); ver('login', true); };
 if (location.search.indexOf('salir') >= 0) {
   ver('login', false); ver('salida', true); S.eventos.push('salio');
   if (C.salida_sin_entrada) $('volver').remove();
+} else if (location.search.indexOf('respuesta') >= 0) {  // la página de «Respuesta Glosa 1»
+  ver('login', false); ver('app', true); ver('busqueda', true); S.eventos.push('pagina');
+  S.sesion = sessionStorage.getItem('sesion') === 'hus' ? 'hus' : 'anonima';
 } else if (C.directo) {  // homeIps no trae el formulario de la clave
   $('login').remove(); ver('app', true); S.sesion = 'anonima';
 }
@@ -480,6 +525,8 @@ def sie(tmp_path, monkeypatch):
     html.write_text(SIE_IMITADO, encoding="utf-8")
     monkeypatch.setattr(rad, "URL_SIE", html.as_uri())
     monkeypatch.setattr(rad, "URL_SALIR", html.as_uri() + "?salir=1")
+    monkeypatch.setattr(rad, "URL_RESPUESTA", html.as_uri() + "?respuesta=1")
+    monkeypatch.setattr(rad, "ESPERA_MENU_MS", 1_000)
     monkeypatch.setattr(rad, "ESPERA_MS", 4_000)
     monkeypatch.setattr(rad, "ESPERA_ENTRADA_MS", 1_000)
     monkeypatch.setattr(rad, "ESPERA_PREGUNTA_MS", 300)
@@ -565,6 +612,59 @@ def test_si_ni_con_salir_pide_la_clave_no_sigue(sie):
         sie(directo=True, salida_sin_entrada=True)
 
 
+def test_si_el_menu_no_se_deja_oprimir_va_directo_a_la_pagina(sie, cola_y_pdf):
+    """09-12-2026, 3:55 p. m.: ya adentro con la clave, un clic se quedó esperando 30 s."""
+    page = sie(menu_tapado=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+    assert _estado(page)["eventos"][0] == "pagina"  # la de «Respuesta Glosa 1», con la sesión
+
+
+def test_que_paso_dice_que_elemento_y_por_que():
+    class TimeoutError(Exception):  # como el de Playwright
+        pass
+
+    e = TimeoutError(
+        "Locator.click: Timeout 30000ms exceeded.\nCall log:\n"
+        '  - waiting for get_by_role("link", name="Respuesta Glosa 1").first\n'
+        '    - locator resolved to <a href="#">Respuesta Glosa 1</a>\n'
+        "  - attempting click action\n"
+        "    59 × waiting for element to be visible, enabled and stable\n"
+        "      - element is outside of the viewport\n"
+    )
+    dice = rad._que_paso(e)
+    assert dice.startswith("TimeoutError: Locator.click: Timeout 30000ms exceeded.")
+    assert "Respuesta Glosa 1</a>" in dice and dice.endswith("element is outside of the viewport")
+    assert "\n" not in dice
+    assert rad._que_paso(ValueError("")) == "ValueError"
+    # El piloto del 09-12-2026: el último renglón era «waiting 500ms», no el motivo.
+    e = TimeoutError(
+        "Locator.click: Timeout 30000ms exceeded.\nCall log:\n"
+        '    - locator resolved to <li role="option" id="x_0">Glosa 996 (GI = 0)</li>\n'
+        "  - attempting click action\n"
+        "    58 × waiting for element to be visible, enabled and stable\n"
+        "       - <td>…</td> intercepts pointer events\n"
+        "     - retrying click action\n"
+        "       - waiting 500ms\n"
+    )
+    assert rad._que_paso(e).endswith("<td>…</td> intercepts pointer events")
+
+
+def test_el_fallo_de_la_pagina_dice_que_paso_y_deja_el_pantallazo(sie, cola_y_pdf, monkeypatch):
+    """Un error del navegador (no del robot) sale con su motivo y el pantallazo de SIE."""
+
+    def falla(page, cuantos):
+        raise ValueError("el renglón se movió")
+
+    monkeypatch.setattr(rad, "campos_de_los_renglones", falla)
+    page = sie()
+    with pytest.raises(RuntimeError, match="ValueError: el renglón se movió") as e:
+        rad.radicar(page, _fila(), lambda: None)
+    assert not isinstance(e.value, rc.RequierePersona)
+    ruta = str(e.value).split("Pantallazo: ")[1]
+    assert Path(ruta).is_file() and "_FALLO_" in ruta
+
+
 def test_el_error_de_sie_al_buscar_no_pasa_por_factura_que_no_esta(sie, cola_y_pdf):
     """No queda para una persona como «no está»: no se envió nada y se puede volver a mandar."""
     page = sie(sesion_cae=True)
@@ -594,6 +694,16 @@ def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf)
     assert all(
         f == {"opcion": "Glosa 996 (GI = 0)", "observacion": PARRAFO} for f in enviado["filas"]
     )
+
+
+def test_cada_renglon_escoge_en_su_propio_desplegable(sie, cola_y_pdf):
+    """09-12-2026, 4:43 p. m., el piloto: SIE deja en la página el panel de cada desplegable
+    que se abrió, y el robot, llenando el renglón 2, se quedó esperando la «Glosa 996» del
+    renglón 1 («cmbTipoContrato_0» del renglón 0). Cada renglón escoge en su propio panel."""
+    page = sie(paneles_quedan=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+    assert [f["opcion"] for f in _estado(page)["enviado"]["filas"]] == ["Glosa 996 (GI = 0)"] * 3
 
 
 def test_si_los_renglones_no_cuadran_no_toca_nada(sie, cola_y_pdf):
@@ -631,7 +741,7 @@ def test_limpia_la_busqueda_y_no_pone_el_filtro_en_no(sie, cola_y_pdf):
 
 
 def test_si_sie_no_dice_que_quedo_queda_dudosa(sie, cola_y_pdf):
-    page = sie(respuesta="Se presentó una novedad, intente más tarde", trazabilidad_no_cambia=True)
+    page = sie(respuesta="Se presentó una novedad, intente más tarde", envio_no_cambia=True)
     with pytest.raises(RuntimeError, match="SIE no confirmó el envío"):
         rad.radicar(page, _fila(), lambda: None)
 
@@ -639,73 +749,70 @@ def test_si_sie_no_dice_que_quedo_queda_dudosa(sie, cola_y_pdf):
 # ─── Lo que se vio en SIE el 09-12-2026, después de la grabación ────────────
 #
 # La HUS566059 ya no salía en la búsqueda pendiente: solo salía con «Respondida = Sí», sin
-# haberse enviado. Sus renglones mostraban «Glosa 996» y la observación vacía, y su
-# «Trazabilidad» tenía vacía la «Fecha Respuesta IPS Glosa 1». Algunas pruebas ponen además
-# una observación guardada, por si SIE guardara también lo escrito: el robot la reemplaza.
-
-
-def _trazabilidad(fecha: str = "") -> str:
-    """El texto de «Trazabilidad» como lo pegó Yesid el 09-12-2026 (solo las etiquetas)."""
-    return (
-        "Glosa 1\nUsuario IPS Respuesta Glosa 1:\n"
-        f"Fecha Respuesta IPS Glosa 1:\n{fecha}\n"
-        "Fecha Máxima para responder EPS Glosa 1:\nAuditor EPS Glosa 1:\n"
-        "Valor Aceptado IPS Glosa 1\n0,00\nVersión Desarrollo - 3.6.10.260422\n"
-    )
-
-
-def test_la_fecha_de_respuesta_de_trazabilidad():
-    assert rad.fecha_de_respuesta(_trazabilidad()) == ""
-    assert rad.fecha_de_respuesta(_trazabilidad("2026-12-10 09:15:02")) == "2026-12-10 09:15:02"
-    # Sin la etiqueta que sigue no se sabe dónde termina la fecha: los «0,00» y la versión
-    # de SIE no se toman por una fecha.
-    sin_la_que_sigue = "Fecha Respuesta IPS Glosa 1:\n\nValor Aceptado IPS Glosa 1\n0,00\n3.6.10"
-    assert rad.fecha_de_respuesta(sin_la_que_sigue) is None
-    assert rad.fecha_de_respuesta("Otra pantalla") is None
+# haberse enviado. Sus renglones mostraban «Glosa 996» y la observación vacía. Algunas
+# pruebas ponen además una observación guardada, por si SIE guardara también lo escrito: el
+# robot la reemplaza.
+#
+# Lo que dice si la respuesta salió es la columna «Envio Respuesta» de la búsqueda: el
+# 10-12-2026, después de «Enviar», SIE volvió a la búsqueda y la fila decía «2026/12/10
+# 00:00» (antes, vacía). «Trazabilidad» traía vacíos todos sus campos, hasta la fecha de
+# radicación: no sirve para esto.
 
 
 @pytest.mark.parametrize(
-    "como, previa, dice",
+    "como, envio, dice",
     [
         ("", "", ""),
-        ("", None, ""),  # pendiente y sin «Trazabilidad»: al enviar manda el aviso
+        ("", None, ""),  # pendiente y sin la columna: al enviar manda el aviso
         ("respondida", "", ""),  # «Respondida = Sí» y sin enviar: se sigue
-        ("respondida", None, "no se pudo leer «Trazabilidad»"),
-        ("", "2026-12-08 10:00", "ya respondió la Glosa 1"),
-        ("respondida", "2026-12-08 10:00", "ya respondió la Glosa 1"),
+        ("respondida", None, "no se pudo leer «Envio Respuesta»"),
+        ("", "2026/12/08 00:00", "ya se envió («Envio Respuesta»: 2026/12/08 00:00)"),
+        ("respondida", "2026/12/08 00:00", "ya se envió"),
     ],
 )
-def test_por_que_no_se_envia(como, previa, dice):
-    motivo = rad.por_que_no_se_envia("HUS566059", como, previa)
+def test_por_que_no_se_envia(como, envio, dice):
+    motivo = rad.por_que_no_se_envia("HUS566059", como, envio)
     assert (dice in motivo) if dice else motivo == ""
+
+
+def test_lee_envio_respuesta_de_la_busqueda(sie):
+    """Como el pantallazo del 10-12-2026: la fila de la HUS566059 en la búsqueda."""
+    page = sie(ya_enviada="2026/12/10 00:00")
+    como, envio = rad.buscar_la_factura(page, "HUS566059")
+    assert (como, envio) == ("", "2026/12/10 00:00")
+    page = sie()
+    assert rad.buscar_la_factura(page, "HUS566059") == ("", "")
+    page = sie(sin_columna_envio=True)
+    assert rad.buscar_la_factura(page, "HUS566059") == ("", None)
 
 
 def test_la_que_sie_guardo_sin_enviar_la_busca_como_respondida_y_la_envia(sie, cola_y_pdf):
     page = sie(respondida=True, observacion_previa="LO QUE QUEDÓ DE LA GRABACIÓN")
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
-    assert radicado == "7788" and "TRAZABILIDAD" in pantallazo and Path(pantallazo).is_file()
+    assert radicado == "7788" and "_ENVIO_" in pantallazo and Path(pantallazo).is_file()
     estado = _estado(page)
     assert estado["eventos"].count("busco") == 2  # pendiente: nada; «Respondida = Sí»: ella
     assert all(f["observacion"] == PARRAFO for f in estado["enviado"]["filas"])
 
 
-def test_si_trazabilidad_dice_que_ya_se_respondio_no_envia_otra_vez(sie, cola_y_pdf):
-    page = sie(respondida=True, ya_enviada="2026-12-08 10:00")
+def test_si_envio_respuesta_ya_tiene_fecha_no_envia_otra_vez(sie, cola_y_pdf):
+    page = sie(respondida=True, ya_enviada="2026/12/08 00:00")
     avisos = []
-    with pytest.raises(rc.RequierePersona, match=r"ya respondió la Glosa 1.*2026-12-08 10:00"):
+    with pytest.raises(rc.RequierePersona, match=r"ya se envió.*2026/12/08 00:00"):
         rad.radicar(page, _fila(), lambda: avisos.append(1))
     assert avisos == [] and _estado(page)["enviado"] is None
 
 
-def test_manda_trazabilidad_aunque_el_aviso_no_se_entienda(sie, cola_y_pdf):
-    page = sie(respuesta="Proceso terminado")
+def test_manda_envio_respuesta_aunque_sie_no_de_aviso(sie, cola_y_pdf):
+    """10-12-2026: SIE no dio ningún aviso al enviar; la fecha de «Envio Respuesta» sí."""
+    page = sie(respuesta="")
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
-    assert radicado == "DUSAKAWI-HUS566059" and "TRAZABILIDAD" in pantallazo
+    assert radicado == "DUSAKAWI-HUS566059" and "_ENVIO_" in pantallazo
 
 
-def test_si_trazabilidad_no_trae_la_fecha_queda_dudosa_aunque_el_aviso_diga_exito(sie, cola_y_pdf):
-    page = sie(trazabilidad_no_cambia=True)
-    with pytest.raises(RuntimeError, match="no trae la fecha de respuesta"):
+def test_si_envio_respuesta_sigue_vacia_queda_dudosa_aunque_el_aviso_diga_exito(sie, cola_y_pdf):
+    page = sie(envio_no_cambia=True)
+    with pytest.raises(RuntimeError, match="«Envio Respuesta» de HUS566059 está vacía"):
         rad.radicar(page, _fila(), lambda: None)
 
 
@@ -716,30 +823,56 @@ def test_el_ensayo_de_la_que_sie_guardo_sin_enviar(sie, tmp_path):
     assert _estado(page)["enviado"] is None
 
 
-def test_el_ensayo_no_sigue_si_ya_se_respondio(sie, tmp_path):
-    page = sie(respondida=True, ya_enviada="2026-12-08 10:00")
+def test_el_ensayo_no_sigue_si_ya_se_envio(sie, tmp_path):
+    page = sie(respondida=True, ya_enviada="2026/12/08 00:00")
     assert rad.ensayar(page, _fila(), tmp_path) == 1
 
 
-def test_la_respondida_sin_trazabilidad_no_se_envia(sie, cola_y_pdf):
-    """Sin «Trazabilidad» no se sabe si la que sale como «Respondida = Sí» ya se envió."""
-    page = sie(respondida=True, sin_trazabilidad=True)
+def test_la_respondida_sin_la_columna_no_se_envia(sie, cola_y_pdf):
+    """Sin «Envio Respuesta» no se sabe si la que sale como «Respondida = Sí» ya se envió."""
+    page = sie(respondida=True, sin_columna_envio=True)
     avisos = []
-    with pytest.raises(rc.RequierePersona, match=r"no se pudo leer «Trazabilidad»"):
+    with pytest.raises(rc.RequierePersona, match=r"no se pudo leer «Envio Respuesta»"):
         rad.radicar(page, _fila(), lambda: avisos.append(1))
     assert avisos == [] and _estado(page)["enviado"] is None
 
 
-def test_el_ensayo_no_sigue_con_la_respondida_sin_trazabilidad(sie, tmp_path):
-    page = sie(respondida=True, sin_trazabilidad=True)
+def test_el_ensayo_no_sigue_con_la_respondida_sin_la_columna(sie, tmp_path):
+    page = sie(respondida=True, sin_columna_envio=True)
     assert rad.ensayar(page, _fila(), tmp_path) == 1
 
 
-def test_la_pendiente_sin_trazabilidad_se_envia_y_manda_el_aviso(sie, cola_y_pdf):
-    page = sie(sin_trazabilidad=True)
+def test_la_pendiente_sin_la_columna_se_envia_y_manda_el_aviso(sie, cola_y_pdf):
+    page = sie(sin_columna_envio=True)
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
     assert radicado == "7788" and "_ENVIO_" in pantallazo
     assert _estado(page)["enviado"]["factura"] == "HUS566059"
+
+
+def test_si_sie_pregunta_en_un_cuadro_se_dice_que_si(sie, cola_y_pdf):
+    """El envío de SIE no se ha visto: si pregunta «¿Está seguro?» en un cuadro cualquiera
+    (no el de confirmar de PrimeFaces), se contesta «Sí» y queda el pantallazo."""
+    page = sie(pregunta=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and "pregunta" in _estado(page)["eventos"]
+    assert list(Path(rad.radicar.evidencias).glob("DUSAKAWI_HUS566059_PREGUNTA_*.png"))
+
+
+def test_escoge_el_pdf_en_el_seleccione_que_se_ve(sie, cola_y_pdf):
+    """09-12-2026, 5:17 p. m., el piloto: escogió el PDF en la primera entrada de archivo de
+    la página, no en el «Seleccione» de «Soportes Adicionales», e «Importar» nunca salió."""
+    page = sie(otras_entradas_de_archivo=True, importar_tras_escoger=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and _estado(page)["enviado"]["archivo"] == "HUS0000566059.pdf"
+
+
+def test_importar_sale_despues_de_escoger_el_pdf(sie, cola_y_pdf, tmp_path):
+    """09-12-2026: «Soportes Adicionales» solo traía «Seleccione» y «Ningún archivo
+    seleccionado»; «Importar» sale después de escoger el archivo. El ensayo no lo exige."""
+    assert rad.ensayar(sie(importar_tras_escoger=True), _fila(), tmp_path) == 0
+    page = sie(importar_tras_escoger=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and _estado(page)["enviado"]["archivo"] == "HUS0000566059.pdf"
 
 
 def test_el_ensayo_llena_el_primero_y_no_envia(sie, tmp_path):

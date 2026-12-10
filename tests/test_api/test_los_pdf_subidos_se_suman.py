@@ -282,6 +282,9 @@ def _servidor_con(monkeypatch, tmp_path, archivos, textos=None, ocr_falla=False)
         texto = await _nativo(self, contenido)
         if len(texto) >= 300:
             return texto, "nativo"
+        # P-87: sin la lectura de pago, solo lo que el PDF ya trae (como el real).
+        if k.get("con_pago") is False:
+            return texto, "vacio"
         con_ocr.append(_nombre(contenido))
         if ocr_falla:
             raise ErrorOCR("OCR de Gemini cortado por red (ReadTimeout)")
@@ -325,7 +328,7 @@ class TestElOcrDelServidorConLoSubido:
         )
         # El OCR de la HEV se corta por red: antes la glosa quedaba detenida.
         contexto = await _extraer_soportes_del_servidor(
-            FACTURA, HISTORIA_SUBIDA, "t", codigo_glosa="CL0101"
+            FACTURA, HISTORIA_SUBIDA, "t", codigo_glosa="CL0101", con_lectura_de_pago=True
         )
         # «Soportes paciente.pdf» no dice que sea una historia clínica, y la
         # causal la pide.
@@ -340,7 +343,9 @@ class TestElOcrDelServidorConLoSubido:
         con_ocr = _servidor_con(
             monkeypatch, tmp_path, [(HEV, "HEV", "historia_clinica")], textos={HEV: ""}
         )
-        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="CL0101")
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, "", "t", codigo_glosa="CL0101", con_lectura_de_pago=True
+        )
         assert con_ocr == [HEV]
         assert "SOPORTE AUTO (HEV)" in contexto
 
@@ -356,7 +361,7 @@ class TestElOcrDelServidorConLoSubido:
         )
         escaneado = "═══ DOCUMENTO: escaneo.pdf ═══\n\n--- PÁG 1 ---\n--- PÁG 2 ---\n"
         contexto = await _extraer_soportes_del_servidor(
-            FACTURA, escaneado, "t", codigo_glosa="CL0101"
+            FACTURA, escaneado, "t", codigo_glosa="CL0101", con_lectura_de_pago=True
         )
         assert con_ocr == [HEV]
         assert "SOPORTE AUTO (HEV)" in contexto

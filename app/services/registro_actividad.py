@@ -153,6 +153,7 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "INFORME_GESTION_EXCEL": "Descargó el informe de gestión",
     "DESCARGAR_REGISTRO": "Descargó este registro",
     "DESCARGAR_DATOS": "Descargó los datos del motor (JSON)",
+    "DESCARGAR_PDF_RADICABLE": "Descargó el PDF radicable",
     # Solo mirar
     "LISTAR_SOPORTES_FACTURA": "Vio la lista de soportes de una factura",
     "VER_SOPORTE_FACTURA": "Abrió un soporte",

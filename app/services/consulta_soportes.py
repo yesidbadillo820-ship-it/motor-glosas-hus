@@ -21,7 +21,9 @@ Cómo contesta, en este orden:
    las páginas («fecha») pesa poco. De una página muy larga va el pedazo
    donde se nombra lo preguntado, y se dice que se recortó. Lo que sobra del
    cupo se llena con las demás páginas enteras: pueden decirlo con otras
-   palabras («vacuna» → «toxoide», P-86).
+   palabras. Una lista corta de sinónimos médicos, a la vista en
+   `_SINONIMOS_MEDICOS`, busca también lo mismo dicho de otra forma
+   («vacuna antitetánica» → «toxoide tetánico», P-86).
 3. **Una sola pregunta a la IA**, que debe contestar en JSON: archivo, página,
    fecha, médico y una cita copiada de la página.
 4. **Python comprueba cada hallazgo** contra el texto de la página que la IA
@@ -703,6 +705,62 @@ _SINONIMOS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     ),
 )
 
+# P-86 (G-73, 09-12-2026): lo mismo dicho con otras palabras. Yesid: «R: de
+# acuerdo con las 54»; lo propuesto era «una lista corta de sinónimos médicos,
+# a la vista en el código». Con ella, «¿Dónde se aplicó la vacuna
+# antitetánica?» encuentra la página que dice «toxoide tetánico». Va aparte de
+# la lista de arriba (que nombra las partes de la historia) para que se vea qué
+# se agregó y por qué. Mismo formato: lo que dispara se compara con el
+# comienzo de cada palabra de la pregunta, y lo que se busca, con el comienzo
+# de cada palabra de la página.
+# Lo que no esté aquí lo sigue cubriendo el aviso de las páginas «sin ver»: si
+# la IA no las vio, la respuesta no puede ser «No aparece». Una sigla de dos
+# letras («Td») no entra: atraparía cualquier palabra que empiece igual.
+_SINONIMOS_MEDICOS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    # La vacuna antitetánica es el toxoide tetánico.
+    (
+        ("antitetan", "tetan", "toxoid"),
+        ("toxoide tetanico", "toxoide", "antitetanic", "tetan"),
+    ),
+    # En enfermería y en el carné la vacuna se anota también como «biológico».
+    (("vacun", "inmuniz"), ("vacun", "inmunizacion", "biologico")),
+    (
+        ("transfus", "transfund", "hemoderiv", "hemocomponent"),
+        (
+            "transfusion",
+            "transfund",
+            "hemoderivado",
+            "hemocomponente",
+            "globulos rojos empaquetados",
+            "plasma fresco",
+            "crioprecipitado",
+        ),
+    ),
+    (("oxigen",), ("oxigeno", "oxigenoterapia", "o2", "canula nasal", "venturi")),
+    (("electrocardiog", "ekg", "ecg"), ("electrocardiograma", "ekg", "ecg")),
+    # En Colombia la tomografía se llama también escanografía.
+    (("tomograf", "escanograf"), ("tomografia", "escanografia")),
+    (
+        ("glucometr", "glucemi", "glicemi"),
+        ("glucometria", "glucemia", "glicemia", "glucosa capilar"),
+    ),
+    (
+        ("nebuliz", "micronebuliz", "inhaloterap"),
+        ("nebulizacion", "micronebulizacion", "inhaloterapia", "terapia respiratoria"),
+    ),
+    # «intuba» atrapa intubación, intubado e intubaron.
+    (
+        ("intuba", "orotraque", "endotraque", "ventilador"),
+        ("intuba", "orotraqueal", "endotraqueal", "ventilacion mecanica", "ventilador"),
+    ),
+    (
+        ("dialisis", "hemodial", "dializ"),
+        ("hemodialisis", "dialisis", "terapia de reemplazo renal"),
+    ),
+    (("hemogram", "hematic"), ("hemograma", "cuadro hematico")),
+    (("uroanal", "orina"), ("uroanalisis", "parcial de orina")),
+)
+
 
 def _raiz(palabra: str) -> str:
     """«quirurgico» → «quirurgic»: así atrapa también «quirúrgica»."""
@@ -728,7 +786,7 @@ def terminos_de_la_pregunta(pregunta: str) -> list[tuple[str, float]]:
         if len(p) >= 3:
             r = _raiz(p)
             terminos[r] = max(terminos.get(r, 0), 2.0)
-    for disparadores, buscados in _SINONIMOS:
+    for disparadores, buscados in _SINONIMOS + _SINONIMOS_MEDICOS:
         if any(p.startswith(d) for p in palabras_pregunta for d in disparadores):
             for b in buscados:
                 peso = 3.0 if " " in b else 1.0
@@ -813,7 +871,7 @@ class Seleccion:
     # Las elegidas de las que solo fue un pedazo.
     recortadas: list[tuple[int, int]] = field(default_factory=list)
     # Páginas con texto que NO nombran lo preguntado y que la IA no vio: lo
-    # pueden decir con otras palabras («vacuna» → «toxoide», P-86). Si
+    # pueden decir con otras palabras que `_SINONIMOS_MEDICOS` no tiene (P-86). Si
     # quedan, la respuesta no puede ser «No aparece».
     sin_ver: list[tuple[int, int]] = field(default_factory=list)
 

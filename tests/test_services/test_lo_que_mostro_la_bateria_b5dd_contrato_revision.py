@@ -8,6 +8,9 @@ R-01 · El párrafo de tarifa del motor dejaba de decirle a FAMISANAR «LA ENTID
        IDENTIFICA LA CLÁUSULA NI EL ANEXO» y de pedirle el desglose aritmético.
        Eso quita argumentos jurídicos de un texto fijo que va al papel: lo decide
        Yesid (N06-F). Se devolvió como estaba; la pregunta va en el informe.
+       → 09-12-2026 (P-59, G-73): Yesid decidió «Quitar esas dos frases cuando la
+       glosa trae su liquidación: dicen algo que no es cierto. La de pacta sunt
+       servanda se queda». N05, N06 y N07 la traen; el tope sin cláusula, no.
 R-02 · El aviso «el escrito no dice el valor objetado» salía en cualquier escrito
        sin la cifra, también en la ratificación (N20) y la extemporánea (N21), que
        son textos fijos aprobados, y en las plantillas del banco (P-47 abierta).
@@ -89,12 +92,16 @@ def _parrafo(glosa, codigo="TA5801", valor="$ 660.300"):
     )
 
 
-class TestElParrafoDeTarifaSigueIgual:
+class TestElParrafoDeTarifa:
     @pytest.mark.parametrize("glosa", [N05, N06, N07])
-    def test_famisanar_sigue_con_la_clausula_y_el_desglose(self, glosa):
+    def test_famisanar_trae_su_liquidacion_y_ya_no_se_le_pide(self, glosa):
+        """P-59 (09-12-2026): FAMISANAR escribe el valor unitario que reconoce, las
+        unidades y la tarifa; decirle que no identifica la cláusula y pedirle el
+        desglose no es cierto. Se queda lo de pacta sunt servanda."""
         p = _parrafo(glosa)
-        assert "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" in p
-        assert "SE SOLICITA EL DESGLOSE ARITMÉTICO" in p
+        assert "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" not in p
+        assert "DESGLOSE ARITMÉTICO" not in p
+        assert "ACUERDO MODIFICATORIO" in p
 
     @pytest.mark.parametrize(
         "glosa,codigo",
@@ -121,7 +128,8 @@ class TestElParrafoDeTarifaSigueIgual:
 
     def test_la_ratificacion_trae_el_mismo_parrafo(self):
         """Decisión del 07-10: la ratificación de tarifa lleva el mismo párrafo, con
-        la fila del anexo de FAMISANAR para el 120B01 (como la tiene el PC)."""
+        la fila del anexo de FAMISANAR para el 120B01 (como la tiene el PC). Desde
+        P-59 (09-12-2026), sin las dos frases, porque la N06 trae su liquidación."""
         info = {
             "encontrada": True,
             "tarifa_verificada": True,
@@ -151,8 +159,9 @@ class TestElParrafoDeTarifaSigueIgual:
             valor_objetado="$ 660.300",
         )
         assert "GLOSA RATIFICADA" in texto and "$ 534.000" in texto
-        assert "NO IDENTIFICA LA CLÁUSULA" in texto
-        assert "DESGLOSE ARITMÉTICO" in texto
+        assert "NO IDENTIFICA LA CLÁUSULA" not in texto
+        assert "DESGLOSE ARITMÉTICO" not in texto
+        assert "ACUERDO MODIFICATORIO" in texto
 
 
 # ═══════════════════════════════════════════════════════════════════════

@@ -158,10 +158,10 @@ _LA_ORDEN = (
     [
         ("POLICIA NACIONAL", True),
         ("POLICÍA NACIONAL", True),
-        # PP-4: para el Dispensario Yesid no lo ha decidido. El «(cobertura
-        # integral)» se le quita también, porque el renglón es el mismo.
-        ("DISPENSARIO MEDICO", False),
-        ("EJERCITO NACIONAL", False),
+        # 09-12-2026 (P-70, G-73): «Aplicarlo también al Dispensario: el plan es el
+        # mismo y el motor no tiene su texto». Antes (PP-4) no llevaban la orden.
+        ("DISPENSARIO MEDICO", True),
+        ("EJERCITO NACIONAL", True),
     ],
 )
 def test_el_bloque_del_regimen_ya_no_dice_cobertura_integral(eps, lleva_la_orden):
@@ -251,7 +251,15 @@ _CENTRAL_DEL_PLAN = "ARGUMENTO CENTRAL: El servicio está incluido en el Plan de
 
 
 @pytest.mark.parametrize(
-    "eps", ["POLICIA NACIONAL", "POLICÍA NACIONAL", "DIRECCION DE SANIDAD POLICIA NACIONAL"]
+    "eps",
+    [
+        "POLICIA NACIONAL",
+        "POLICÍA NACIONAL",
+        "DIRECCION DE SANIDAD POLICIA NACIONAL",
+        # 09-12-2026 (P-70, G-73): el Dispensario y las Fuerzas Militares también.
+        "DISPENSARIO MEDICO",
+        "EJERCITO NACIONAL",
+    ],
 )
 def test_en_cobertura_el_argumento_central_de_la_policia_no_afirma_el_plan(eps):
     from app.services.glosa_ia_prompts import get_system_prompt
@@ -281,14 +289,11 @@ def test_en_cobertura_el_argumento_central_de_la_policia_no_afirma_el_plan(eps):
         "FOMAG",
         "PPL",
         "POSITIVA COMPAÑIA DE SEGUROS ARL",
-        # PP-4: el Dispensario y las Fuerzas Militares, hasta que Yesid decida.
-        "DISPENSARIO MEDICO",
-        "EJERCITO NACIONAL",
     ],
 )
 def test_en_las_demas_entidades_el_argumento_central_sigue_igual(eps):
-    """La decisión es de la Policía. Las EPS, el FOMAG, el PPL, la ARL y, por
-    ahora, el Dispensario, siguen como estaban."""
+    """La decisión es de la Policía y, desde P-70 (09-12-2026), del Dispensario. Las
+    EPS, el FOMAG, el PPL y la ARL siguen como estaban."""
     from app.services.glosa_ia_prompts import get_system_prompt
 
     system = get_system_prompt("CO", eps)
@@ -538,9 +543,9 @@ def test_la_frase_muestra_lo_que_afirma_aunque_vaya_lejos():
     [
         ("POLICIA NACIONAL", GLOSA_N10, True),
         ("POLICÍA NACIONAL", GLOSA_N10, True),
-        # PP-4: el Dispensario no, hasta que Yesid lo decida.
-        ("DISPENSARIO MEDICO", GLOSA_DISPENSARIO, False),
-        ("EJERCITO NACIONAL", GLOSA_DISPENSARIO, False),
+        # 09-12-2026 (P-70, G-73): el Dispensario también. Antes (PP-4), no.
+        ("DISPENSARIO MEDICO", GLOSA_DISPENSARIO, True),
+        ("EJERCITO NACIONAL", GLOSA_DISPENSARIO, True),
         ("NUEVA EPS", GLOSA_N10, False),
         ("FOMAG", GLOSA_N10, False),
         ("PPL", GLOSA_N10, False),
@@ -555,10 +560,10 @@ def test_el_freno_solo_corre_con_un_pagador_de_la_policia(eps, glosa, marca):
     assert bool(regimen) is marca
 
 
-def test_los_escritos_reales_del_dispensario_no_se_frenan_por_esto():
-    """PP-4: B07-1 y B07-2 de la batería del 05-10 (Dispensario) salían LISTOS y,
-    con el freno extendido al Dispensario, quedaban NO LISTO. El detector sí ve
-    la frase; el freno no corre porque Yesid no lo decidió para el Dispensario."""
+def test_los_escritos_reales_del_dispensario_ahora_se_frenan():
+    """B07-1 y B07-2 de la batería del 05-10 (Dispensario) salían LISTOS. Con PP-4
+    el freno no corría para el Dispensario porque Yesid no lo había decidido. Desde
+    P-70 (09-12-2026: «Aplicarlo también al Dispensario»), sí."""
     from app.services.glosa_ia_prompts import frase_que_afirma_lo_que_incluye_el_plan
     from app.services.glosa_service import _lo_que_incluye_el_plan_sin_su_texto
 
@@ -568,9 +573,10 @@ def test_los_escritos_reales_del_dispensario_no_se_frenan_por_esto():
     )
     for escrito in (b07_1, B07_2):
         assert frase_que_afirma_lo_que_incluye_el_plan(escrito, GLOSA_DISPENSARIO)
-        assert _lo_que_incluye_el_plan_sin_su_texto(
+        regimen, frase = _lo_que_incluye_el_plan_sin_su_texto(
             "DISPENSARIO MEDICO", GLOSA_DISPENSARIO, escrito
-        ) == ("", "")
+        )
+        assert regimen and frase
 
 
 def test_la_marca_deja_el_escrito_no_listo():
@@ -713,8 +719,9 @@ async def test_el_acuerdo_002_con_lo_que_incluye_queda_no_listo(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_el_dispensario_no_tiene_segundo_intento_ni_no_listo_por_esto(monkeypatch):
-    """PP-4, de punta a punta: B07-2 (05-10), Dispensario."""
+async def test_el_dispensario_tiene_segundo_intento_y_si_insiste_no_listo(monkeypatch):
+    """P-70 (09-12-2026), de punta a punta: B07-2 (05-10), Dispensario. Antes (PP-4)
+    no tenía ni segundo intento ni NO LISTO por esto."""
     r, pedidos = await _motor(
         monkeypatch,
         respuestas=[B07_2],
@@ -722,9 +729,9 @@ async def test_el_dispensario_no_tiene_segundo_intento_ni_no_listo_por_esto(monk
         eps="DISPENSARIO MEDICO",
         glosa=GLOSA_DISPENSARIO,
     )
-    assert not _pedidos_del_plan(pedidos)
-    assert MOTIVO not in (r.motivos_bloqueo or [])
-    assert MARCA not in (r.dictamen or "")
+    assert _pedidos_del_plan(pedidos), "no hubo segundo intento por lo que incluye el plan"
+    assert MOTIVO in (r.motivos_bloqueo or [])
+    assert MARCA in (r.dictamen or "")
 
 
 def _descartes(antes: str, despues: str, eps: str = "POLICIA NACIONAL") -> list[str]:

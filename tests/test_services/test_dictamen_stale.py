@@ -17,18 +17,24 @@ import pytest
 sqlalchemy = pytest.importorskip("sqlalchemy")  # noqa: F841
 
 from app.services.dictamen_stale import (  # noqa: E402
+    _eps_tiene_tarifas,
     _matchea_eps,
     _texto_dictamen_normalizado,
     _tokens_significativos,
+    habla_de_tarifas,
     motivo_stale,
 )
 
 
 class _StubQuery:
-    """Stub mínimo para emular .filter().limit().all() y .filter().filter().limit().all()."""
+    """Stub mínimo de la consulta de tarifas (no aplica los filtros).
 
-    def __init__(self, resultado):
+    Con el modelo devuelve las tarifas; con columnas, lo que devuelve la base
+    desde P-194: una fila por entidad, `(eps,)` o `(eps, último cargue)`."""
+
+    def __init__(self, resultado, entidades=()):
         self._res = resultado
+        self._entidades = entidades
 
     def filter(self, *_a, **_kw):
         return self
@@ -36,16 +42,32 @@ class _StubQuery:
     def limit(self, _n):
         return self
 
+    def group_by(self, *_a):
+        return self
+
+    def distinct(self):
+        return self
+
+    def first(self):
+        return self._res[0] if self._res else None
+
     def all(self):
-        return self._res
+        if len(self._entidades) == 1 and isinstance(self._entidades[0], type):
+            return self._res
+        ultimo: dict[str, datetime] = {}
+        for t in self._res:
+            ultimo[t.eps] = max(ultimo.get(t.eps, t.creado_en), t.creado_en)
+        if len(self._entidades) == 1:
+            return [(eps,) for eps in ultimo]
+        return list(ultimo.items())
 
 
 class _StubDB:
     def __init__(self, tarifas):
         self._tarifas = tarifas
 
-    def query(self, _model):
-        return _StubQuery(self._tarifas)
+    def query(self, *entidades):
+        return _StubQuery(self._tarifas, entidades)
 
 
 def _glosa(
@@ -361,3 +383,136 @@ class TestPorFecha:
         )
         msg = motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")]))
         assert msg is not None and "NO existe contrato" in msg
+
+
+class TestSoloLasQueHablanDeTarifas:
+    """P-194 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»). Lo propuesto:
+    que el candado frene solo las respuestas que hablan de tarifas, y que mire
+    todas las tarifas cargadas (antes frenaba todas las de la entidad, salvo los
+    textos fijos, y miraba las primeras 80 tarifas de cualquier entidad)."""
+
+    ANTES = datetime(2026, 4, 1, tzinfo=timezone.utc)
+
+    def test_la_respuesta_que_no_habla_de_tarifas_no_se_frena(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA LA GLOSA: SE ADJUNTA LA HISTORIA CLÍNICA COMPLETA.",
+            generado=self.ANTES,
+            codigo_glosa="SO0101",
+        )
+        assert motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")])) is None
+
+    def test_la_que_nombra_la_tarifa_si_se_frena_aunque_el_codigo_no_sea_ta(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA: EL VALOR FACTURADO CORRESPONDE A LA TARIFA PACTADA.",
+            generado=self.ANTES,
+            codigo_glosa="FA0201",
+        )
+        msg = motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")]))
+        assert msg is not None and "tarifas nuevas" in msg
+
+    def test_la_glosa_de_tarifas_siempre_cuenta(self):
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA LA GLOSA, CONFORME A LO SOPORTADO.",
+            generado=self.ANTES,
+            codigo_glosa="TA0801",
+        )
+        assert motivo_stale(glosa, _StubDB([_tarifa("DISPENSARIO MEDICO BUCARAMANGA")]))
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "LA TARIFA COBRADA ES LA PACTADA",
+            "SE LIQUIDA CON EL MANUAL TARIFARIO SOAT",
+            "SOAT UVB 2026",
+            "DEFENSA CON SOAT PLENO",
+            "MANUAL ISS 2001 MAS 30 %",
+            "CONFORME A LOS VALORES PACTADOS",
+        ],
+    )
+    def test_lo_que_cuenta_como_hablar_de_tarifas(self, texto):
+        assert habla_de_tarifas("SO0101", _texto_dictamen_normalizado(texto))
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "SE ADJUNTA LA HISTORIA CLÍNICA",
+            "EL ACCIDENTE ESTÁ CUBIERTO POR LA PÓLIZA SOAT",
+            "DESCRIPCIÓN QUIRÚRGICA FIRMADA",
+            "",
+        ],
+    )
+    def test_lo_que_no_cuenta(self, texto):
+        assert not habla_de_tarifas("SO0101", _texto_dictamen_normalizado(texto))
+
+
+class TestMiraTodasLasTarifas:
+    """P-194: con una base de verdad. Antes, 80 tarifas de otra entidad (o 200,
+    para el chequeo del contrato) tapaban las de esta, y el candado callaba."""
+
+    ANTES = datetime(2026, 4, 1, tzinfo=timezone.utc)
+
+    @pytest.fixture
+    def db(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+
+        from app.database import Base
+
+        engine = create_engine(
+            "sqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(engine)
+        s = sessionmaker(bind=engine)()
+        try:
+            yield s
+        finally:
+            s.close()
+            engine.dispose()
+
+    def _cargar(self, db, eps, n, cuando):
+        from app.models.db import TarifaContratadaRecord
+
+        for i in range(n):
+            db.add(
+                TarifaContratadaRecord(
+                    eps=eps,
+                    codigo_cups=f"{890000 + i}",
+                    descripcion=f"SERVICIO {i}",
+                    valor_pactado=1000.0 + i,
+                    activa=1,
+                    creado_en=cuando,
+                )
+            )
+        db.commit()
+
+    def test_el_candado_ve_la_entidad_aunque_otra_haya_cargado_cientos(self, db):
+        cargue = datetime(2026, 5, 2, tzinfo=timezone.utc)
+        self._cargar(db, "NUEVA EPS S.A.", 250, cargue)
+        self._cargar(db, "DISPENSARIO MEDICO BUCARAMANGA", 1, cargue)
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA: LA TARIFA COBRADA ES LA PACTADA.",
+            generado=self.ANTES,
+            codigo_glosa="TA0201",
+        )
+        msg = motivo_stale(glosa, db)
+        assert msg is not None and "tarifas nuevas cargadas el 02/05/2026" in msg
+
+    def test_el_chequeo_del_contrato_tambien_las_ve_todas(self, db):
+        cargue = datetime(2026, 5, 2, tzinfo=timezone.utc)
+        self._cargar(db, "NUEVA EPS S.A.", 250, cargue)
+        self._cargar(db, "DISPENSARIO MEDICO BUCARAMANGA", 1, cargue)
+        tarifa = _eps_tiene_tarifas(db, "DISPENSARIO MEDICO BUCARAMANGA")
+        assert tarifa is not None and tarifa.eps == "DISPENSARIO MEDICO BUCARAMANGA"
+        assert _eps_tiene_tarifas(db, "ENTIDAD QUE NO TIENE NADA") is None
+
+    def test_sin_tarifas_de_la_entidad_no_frena(self, db):
+        self._cargar(db, "NUEVA EPS S.A.", 5, datetime(2026, 5, 2, tzinfo=timezone.utc))
+        glosa = _glosa(
+            dictamen="ESE HUS NO ACEPTA: LA TARIFA COBRADA ES LA PACTADA.",
+            generado=self.ANTES,
+            codigo_glosa="TA0201",
+        )
+        assert motivo_stale(glosa, db) is None

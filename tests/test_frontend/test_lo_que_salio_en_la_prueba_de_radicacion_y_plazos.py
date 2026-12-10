@@ -121,8 +121,11 @@ class TestQueCuentaEnRiesgo:
 
 class TestLaColumnaVence:
     def _celda(self, g: dict, plazo=15) -> str:
+        # P-95 (09-12-2026): la celda usa `rotuloDelPlazo` para decir «sin fecha
+        # de recepción»; sin ella, Node no encuentra la función.
         guion = (
             _BASE
+            + _funcion("rotuloDelPlazo")
             + _funcion("celdaVence")
             + f"console.log(JSON.stringify(celdaVence({json.dumps(g)}, {json.dumps(plazo)})));"
         )

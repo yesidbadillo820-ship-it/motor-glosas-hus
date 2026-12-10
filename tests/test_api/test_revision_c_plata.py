@@ -150,11 +150,25 @@ class TestElFrenoDeLaFilaVaPrimero:
         assert lo_que_se_lee_antes == []
         assert llamadas_ia == []
 
-    def test_sin_nada_cerrado_si_se_leen(self, client, db_session, lo_que_se_lee_antes):
+    def test_sin_nada_cerrado_si_se_leen(
+        self, client, db_session, lo_que_se_lee_antes, monkeypatch
+    ):
         """El arnés sí ve las llamadas: sin fila cerrada, se lee todo como antes."""
+        # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+        monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
         r = _analizar(client, numero_factura="HUS0000999301")
         assert r.status_code == 200, r.text
         assert lo_que_se_lee_antes == ["soportes_ocr", "pdfs_del_servidor", "forense_ia"]
+
+    def test_en_lo_corriente_no_se_mandan_a_leer_los_pdf_del_servidor(
+        self, client, db_session, lo_que_se_lee_antes
+    ):
+        """P-87 (Yesid, 09-12-2026, G-73): sin caso difícil, los PDF del servidor no
+        van a la lectura de pago del forense. Aquí el servidor no dejó texto, así
+        que tampoco hay mapa de Groq."""
+        r = _analizar(client, numero_factura="HUS0000999301")
+        assert r.status_code == 200, r.text
+        assert lo_que_se_lee_antes == ["soportes_ocr"]
 
 
 # ── 3. Lo aceptado de más y sin objetado, antes de la IA ────────────────────

@@ -256,12 +256,17 @@ class TestLoQueRecibeLaIA:
             return ""
 
         async def _ocr(self, contenido, **k):
+            if k.get("con_pago") is False:  # P-87: sin la lectura de pago
+                return "", "vacio"
             con_ocr.append(_nombre(contenido).split("_")[0])
             return _nombre(contenido) + " " + "x" * 400, "anthropic-vision"
 
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _sin_texto_propio)
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _ocr)
-        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="CL0101")
+        # P-87: en el caso difícil, que es cuando se paga la lectura.
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, "", "t", codigo_glosa="CL0101", con_lectura_de_pago=True
+        )
         assert con_ocr == ["HEV", "EPI", "DQX"]
         assert contexto.count("═══ SOPORTE AUTO") == 3
 
@@ -655,13 +660,55 @@ class TestLoQueAjustoLaRevisionDelXml:
             return ""
 
         async def _ocr(self, contenido, **k):
+            if k.get("con_pago") is False:  # P-87: sin la lectura de pago
+                return "", "vacio"
             pagados.append(_nombre(contenido).split("_")[0])
             return _nombre(contenido) + " " + "x" * 400, "anthropic-vision"
 
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _sin_texto_propio)
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _ocr)
-        await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa=codigo)
+        # P-87: en el caso difícil, que es cuando se paga la lectura.
+        await _extraer_soportes_del_servidor(
+            FACTURA, "", "t", codigo_glosa=codigo, con_lectura_de_pago=True
+        )
         assert pagados == con_ocr
+
+    @pytest.mark.asyncio
+    async def test_en_lo_corriente_no_se_paga_ninguna_lectura(self, monkeypatch, tmp_path):
+        """P-87 (Yesid, 09-12-2026, G-73): «La lectura de pago del servidor solo en el
+        caso complejo (PN-44); en lo demás, lo subido y la lectura gratuita». Todo
+        escaneado y sin caso difícil: no se paga nada, y se dice qué no se leyó."""
+        from app.api.routers.analizar import (
+            _LECTURA_SOLO_EN_EL_CASO_DIFICIL,
+            _extraer_soportes_del_servidor,
+        )
+
+        _indice(monkeypatch, _soportes(tmp_path))
+        pagados: list[str] = []
+        pedidos_sin_pago: list[str] = []
+
+        async def _sin_texto_propio(self, contenido):
+            return ""
+
+        async def _ocr(self, contenido, **k):
+            if k.get("con_pago") is False:
+                pedidos_sin_pago.append(_nombre(contenido).split("_")[0])
+                return "", "vacio"
+            pagados.append(_nombre(contenido).split("_")[0])
+            return _nombre(contenido) + " " + "x" * 400, "anthropic-vision"
+
+        monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _sin_texto_propio)
+        monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _ocr)
+        avisos: list[str] = []
+        no_leidos: list[tuple[str, str]] = []
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, "", "t", codigo_glosa="CL0101", avisos=avisos, no_leidos=no_leidos
+        )
+        assert pagados == []
+        assert pedidos_sin_pago == ["HEV", "EPI", "DQX"]
+        assert "═══ SOPORTE AUTO" not in contexto
+        assert [m for _n, m in no_leidos] == [_LECTURA_SOLO_EN_EL_CASO_DIFICIL] * 3
+        assert len(avisos) == 1 and "P-87" in avisos[0] and "3 escaneados" in avisos[0]
 
     def test_un_fev_en_xml_es_el_respaldo_no_la_factura(self):
         """tools/radicar_facturacion.py nombra el XML FEV_…xml en ADRES y en

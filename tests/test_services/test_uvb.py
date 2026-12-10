@@ -83,9 +83,12 @@ class TestInferirUVB:
 
 
 class TestSMDLV:
-    def test_smdlv_2026_aprox_58375(self):
-        assert SMDLV_2026 == 58_375
-        assert valor_smdlv_vigente(2026) == 58_375
+    def test_smdlv_2026_es_el_del_decreto(self):
+        # P-100 (09-12-2026): SMLMV 2026 = $1.750.905 (Decreto 1469 de 2025);
+        # 1.750.905 / 30 = 58.363,50 → al peso, 58.364. Antes, 58.375 (sacado
+        # de los ejemplos redondeados de la Res. 124/2026 del HUS).
+        assert SMDLV_2026 == 58_364
+        assert valor_smdlv_vigente(2026) == 58_364
 
     def test_factor_zero_retorna_zero(self):
         assert calcular_propia_hus(0) == 0

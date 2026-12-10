@@ -218,19 +218,26 @@ def test_lo_que_la_eps_le_exige_a_la_ips_no_es_una_orden_del_gestor():
 @pytest.mark.asyncio
 async def test_la_guarda_recibe_el_pedido_que_se_le_hizo_a_la_ia(monkeypatch):
     """Dentro de una expresión generadora, locals() es el de la expresión: la
-    guarda recibía un pedido vacío y no sabía qué soportes vio la IA."""
+    guarda recibía un pedido vacío y no sabía qué soportes vio la IA.
+
+    09-12-2026 (P-66, G-73): la guarda recibe también el texto de la glosa, para
+    que copiar la glosa entre comillas no cuente como cita falsa. El espía pasa
+    lo que llegue de más, para no volver a quedar atrás de la firma."""
     import app.services.glosa_service as gs
 
     pedidos_a_la_guarda: list[str] = []
+    glosas_a_la_guarda: list[str] = []
     original = gs._cuantas_citas_graves
 
-    def _espia(texto, *, eps, evidencia, user_prompt):
+    def _espia(texto, *, eps, evidencia, user_prompt, **resto):
         pedidos_a_la_guarda.append(user_prompt)
-        return original(texto, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
+        glosas_a_la_guarda.append(resto.get("texto_glosa") or "")
+        return original(texto, eps=eps, evidencia=evidencia, user_prompt=user_prompt, **resto)
 
     monkeypatch.setattr(gs, "_cuantas_citas_graves", _espia)
     await _motor(monkeypatch, primera=DEBIL, refinada=MEJORADA)
     assert pedidos_a_la_guarda and all("CO0801" in p for p in pedidos_a_la_guarda)
+    assert glosas_a_la_guarda and all("ECOCARDIOGRAMA" in g.upper() for g in glosas_a_la_guarda)
 
 
 @pytest.mark.asyncio

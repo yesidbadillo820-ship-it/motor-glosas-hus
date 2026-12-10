@@ -333,7 +333,9 @@ class TestElTipoDeLoSubidoPorSuNombre:
             textos={HEV: "", EPI: ""},
         )
         texto = f"═══ DOCUMENTO: {subido} ═══\n\n" + "NOTA MEDICA DEL GESTOR. " * 40
-        await _extraer_soportes_del_servidor(FACTURA, texto, "t", "SO3401")
+        await _extraer_soportes_del_servidor(
+            FACTURA, texto, "t", "SO3401", con_lectura_de_pago=True
+        )
         assert con_ocr == pagados
 
     def test_hc_con_guion_bajo_es_historia_clinica(self):
@@ -386,6 +388,7 @@ class TestElMismoArchivoNoSePagaDosVeces:
             "t",
             "SO3401",
             huellas_de_lo_subido={hashlib.sha256(bytes_del_hev).hexdigest(): "Soportes 538275.pdf"},
+            con_lectura_de_pago=True,
         )
         assert con_ocr == [HEV]
 
@@ -421,6 +424,8 @@ ORDEN_DE_7000 = "═══ DOCUMENTO: ORDEN_MEDICA.pdf ═══\n\n" + (
 
 class TestLaNotaDeLoNoLeidoLlegaALaIA:
     def test_con_lo_subido_largo_la_nota_sobrevive_al_recorte(self, client, monkeypatch, tmp_path):
+        # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+        monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
         from app.api.routers import analizar as ruta
         from app.services.glosa_ia_prompts import recortar_soportes_con_reparto
 
@@ -491,6 +496,8 @@ class TestLaNotaSabeQueElForenseLoLeyo:
     def test_la_nota_y_el_aviso_dicen_que_el_forense_lo_recibio(
         self, client, monkeypatch, tmp_path
     ):
+        # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+        monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
         recibidos, contexto, correcciones = self._correr(client, monkeypatch, tmp_path, False)
         assert HEV in recibidos
         nota = contexto[contexto.index(f"no se pudo leer el texto de «{HEV}»") :].split(")")[0]
@@ -502,6 +509,8 @@ class TestLaNotaSabeQueElForenseLoLeyo:
 
     def test_con_el_mapa_de_groq_la_nota_queda_como_antes(self, client, monkeypatch, tmp_path):
         """El mapa que arma Groq sale del texto: no leyó el escaneado."""
+        # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+        monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
         _recibidos, contexto, correcciones = self._correr(client, monkeypatch, tmp_path, True)
         nota = contexto[contexto.index(f"no se pudo leer el texto de «{HEV}»") :].split(")")[0]
         assert "no afirmes lo que dice" in nota

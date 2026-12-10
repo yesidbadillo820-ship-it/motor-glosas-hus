@@ -93,8 +93,19 @@
         : '')
     );
   }
+  // P-95 (Yesid, 09-12-2026, G-73): sin fecha de recepción el plazo se cuenta desde la
+  // radicación de la factura (o, sin ella, con el plazo guardado), y la celda lo dice.
+  function rotuloDelPlazo(g) {
+    if (g.plazo_contado_desde === 'radicacion') {
+      return '<small class="pl-sin-recep" title="La glosa no tiene fecha de recepción: el plazo se contó desde la radicación de la factura. Puede salir antes de tiempo, nunca tarde. Complete la fecha de recepción.">sin fecha de recepción</small>';
+    }
+    if (g.plazo_contado_desde === 'guardado') {
+      return '<small class="pl-sin-recep" title="La glosa no tiene fecha de recepción ni de radicación: se contó con el plazo guardado (el VENCE de Cartera). Complete la fecha de recepción.">sin fecha de recepción</small>';
+    }
+    return '';
+  }
   function celdaVence(g, plazoDias) {
-    var vence = V2.fechaDia(g.fecha_vencimiento);
+    var vence = V2.fechaDia(g.fecha_vencimiento) + rotuloDelPlazo(g);
     var cartera = String(g.vence_cartera || '').slice(0, 10);
     if (!cartera || cartera === String(g.fecha_vencimiento || '').slice(0, 10)) return vence;
     var regla = plazoDias ? plazoDias + ' días hábiles desde la recepción' : 'los días hábiles desde la recepción';

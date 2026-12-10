@@ -959,6 +959,8 @@ async def _generar_seccion_codigo(
         fecha_hecho=fecha_hecho,
         regla_del_caso=bool(_regla),
         documento_que_precisa=_documento,
+        # P-61 (09-12-2026): el mismo texto que recibe el user prompt.
+        texto_glosa=texto_glosa,
     )
     # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
     # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).

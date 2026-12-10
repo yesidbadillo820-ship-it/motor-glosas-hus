@@ -36,6 +36,9 @@ familia (R3-02):
   AUTORIZACION»: si esa urgencia la escribió la entidad o es la del nombre
   oficial de la causal depende del texto del Manual, y el repositorio solo tiene
   un resumen. Quedó la pregunta para Yesid en el informe del grupo.
+  → 09-12-2026 (P-55, G-73): el Anexo Técnico 3 de la Res. 2284 de 2023 no trae
+  la urgencia en el nombre del AU3803: esa urgencia es de la entidad
+  (`test_el_nombre_de_la_causal_en_el_manual.py`).
 
 La regla de fondo es la de Yesid del 13-10-2026: «Una sola regla — Cuenta lo
 que escribe la entidad, en singular o plural, y no el nombre de la causal

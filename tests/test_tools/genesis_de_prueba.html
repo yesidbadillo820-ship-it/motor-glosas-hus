@@ -15,6 +15,9 @@
   Al guardar, como lo mostró ese piloto: la pregunta del correo, después «Confirmar
   ¿Guardar gestion realizada?» (Continuar / Cancelar) y, ya guardada, el detalle vacío
   con «No existen glosas para mostrar» (OK). Con ?sincorreo=1 no sale la del correo.
+  ?paginado=1 (09-12-2026, P-263): una tercera NG y la lista de a 2 por página, como el
+  «limitTo: pageSize» de la lista de verdad, con un angular de mentiras que deja ver su
+  scope (`pageSize`, `listadoNotificacionesTemp`), como el de GENESIS.
 -->
 <html><head><meta charset="utf-8"><title>Portal Genesis - Notificacion Glosa</title></head>
 <body>
@@ -66,11 +69,21 @@
      glosas: [{glosa: 'FD-1140-68001', factura: 'HUS570392'}]}
   ];
   if (q.get('dos')) pendientes[0].glosas.push({glosa: 'FD-1141-68001', factura: 'HUS574344'});
+  if (q.get('paginado')) pendientes.push({ng: 'NG-457-68001', fecha: '12/11/2026', vf: '$900.000,00',
+    vg: '$1.012.500,00', glosas: [{glosa: 'FD-1142-68001', factura: 'HUS580001'}]});
+  var vista = {pageSize: q.get('paginado') ? 2 : 1000, currentPage: 0, listadoNotificacionesTemp: pendientes,
+    $apply: function (f) { f(); pintarLista(filtroActual); }};
+  var filtroActual = '';
+  if (q.get('paginado')) {
+    window.angular = {element: function () { return {scope: function () { return {$parent: vista}; }}; }};
+  }
   window.estado = {guardado: null, correo: null, actual: null};
   function pintarLista(filtro) {
-    filtro = (filtro || '').toUpperCase();
+    filtro = filtroActual = (filtro || '').toUpperCase();
+    var desde = vista.currentPage * vista.pageSize;
     document.getElementById('lista').innerHTML = pendientes
       .filter(function (p) { return !filtro || p.ng.indexOf(filtro) >= 0; })
+      .slice(desde, desde + vista.pageSize)
       .map(function (p) {
         return '<tr ng-repeat="X in listadoNotificacionesTemp | inicio: currentPage * pageSize | limitTo: pageSize">' +
           '<td>' + p.ng + '</td><td>' + p.fecha + '</td><td>' + p.vf + '</td><td>' + p.vg + '</td><td>' + p.glosas.length + '</td>' +
@@ -140,7 +153,7 @@
     document.getElementById('modalGestion').style.display = 'none';
     document.getElementById('toast-container').innerHTML = '<div class="toast">Glosa gestionada correctamente</div>';
     if (q.get('nosequita')) return atras();
-    pendientes = pendientes.filter(function (p) { return p.ng !== estado.actual; });
+    pendientes = vista.listadoNotificacionesTemp = pendientes.filter(function (p) { return p.ng !== estado.actual; });
     // Como el portal: vuelve al detalle de la NG, ya vacío, y lo dice.
     document.getElementById('detalle').innerHTML = '<tr><th>No hay notificaciones para mostrar</th></tr>';
     document.getElementById('mensaje').style.display = '';
