@@ -111,19 +111,10 @@ las 08:13.
 
 #### PENDIENTE
 
-- **Lo que sigue con el ZIP, sin cambiar código:** PROCESAR (las huellas y las páginas de
-  lo nuevo) y GLOSADAS_SOPORTES. Esta última ya busca por el nombre, en todos los
-  orígenes, las glosadas del grupo D, las que no tienen PDF en la descarga de la
-  acreencia. Para las de los grupos B y C, y para pasar por el OCR los PDF de la Clínica,
-  hay que enseñarle a `relacionar.py` los nombres del ZIP. Hay que hacerlo sin mezclar
-  «está en el archivo de la Clínica» con «se envió con la acreencia» (GC-07).
-- **Leer el ZIP como origen 4** (lo que ya decía «LO QUE SIGUE» del 20-11):
-  - se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
-  - se corre el reconocimiento con los cuatro orígenes, que no repite lo ya
-    inventariado;
-  - Yesid sube el `RESUMEN_PARA_EL_CHAT` nuevo, que solo trae cifras.
-  - Si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
-    GLOSADAS_SOPORTES, para rehacer las 1.344 por buscar.
+- ~~Lo que sigue con el ZIP y leerlo como origen 4~~: **hecho el 09-12 y el 10-12.** Se
+  leyó como origen 4, pasaron PROCESAR, LEER_SOPORTES con `--demas` y GLOSADAS_SOPORTES,
+  y la versión 2026-12-10 le enseñó a `relacionar.py` los nombres del ZIP sin mezclar el
+  archivo de la Clínica con lo que se envió (GC-07). Las cifras están arriba.
 - **Para el apoderado** (no lo decide Claude, GC-06):
   - si las 36 facturas del expediente fuera de la lista de la acreencia se reclamaron en
     otra parte;
@@ -140,6 +131,8 @@ las 08:13.
   sistema de la Clínica, o el CD (P-230).
 - Lo propuso Claude: una clase de página para el sello de radicación de Comparta en la
   factura escaneada. Mostraría la radicación factura por factura, sin repetir el OCR.
+  **Hecho el 10-12** («si hazlo»): `SELLOS_RADICACION_AUDITORIA.cmd`. Está en la nota
+  `2026-12-10_0939_auditoria-guane-comparta-el-sello-de-recibido-de-comparta.md`.
 
 #### CHANGELOG
 

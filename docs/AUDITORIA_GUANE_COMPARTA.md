@@ -1283,6 +1283,58 @@ $298.296.348. La clase sale de palabras: se revisa a mano.
 - Que estén ahí no prueba que se enviaran con la acreencia (GC-07).
 - Cómo se usan lo decide la apoderada (GC-06).
 
+## El sello de recibido de Comparta en el PDF de cada factura (10-12)
+
+Claude propuso buscar en las facturas escaneadas el sello de recibido de Comparta, para
+saber factura por factura cuáles quedaron radicadas. Yesid contestó: «si hazlo». La
+herramienta es `tools\SELLOS_RADICACION_AUDITORIA.cmd` (`sellos_radicacion.py`, versión
+2026-12-10).
+
+- **Solo lee la base.** Usa el texto que ya guardaron las etapas 2 y 5: no abre los ZIP
+  ni repite el OCR.
+- **Dónde busca:** en cada página de los dos PDF de cada factura reclamada, el de la
+  descarga de la acreencia y el del archivo de la Clínica.
+- **Qué busca:** una palabra de recibido (RECIBIDO, RADICADO, RADICACIÓN, VENTANILLA) con
+  una fecha a no más de 150 letras.
+  - Si el nombre de Comparta también está cerca, es «SELLO DE COMPARTA».
+  - Si no está, es «POSIBLE SELLO», para mirarlo a mano.
+  - El recibido del paciente no cuenta: «RECIBÍ A SATISFACCIÓN», «COMPROBANTE DE
+    RECIBIDO» y la firma del usuario.
+  - Acepta el cero y el uno que el OCR pone en vez de la O y la I. Solo cuentan fechas de
+    2018 a 2024.
+- **Qué dice de cada factura:**
+  - el sello y su fecha;
+  - en qué PDF y en qué página está, y qué es esa página;
+  - la palabra que lo marcó y la frase donde se vio;
+  - dónde está ese PDF.
+
+  Avisa si la fecha del sello es anterior a la factura, que casi siempre es el OCR. También
+  si es la misma: puede ser la fecha impresa de la factura.
+- **Separa la factura sin PDF de la que tiene el PDF sin leer.** Esa se lee con
+  `LEER_SOPORTES_AUDITORIA.cmd --todas --demas`.
+- **Entrega:**
+  - `SELLOS_DE_RADICACION_<fecha>.xlsx` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`, con las
+    hojas `Todas`, `Con_sello` y `Posible_sello`;
+  - `RESUMEN_PARA_EL_CHAT_SELLOS_<fecha>.txt`, solo con cifras: lo que hay en cada caso,
+    con su plata, en todas y en las de la 8.1, y de los sellos el año, el PDF, qué es la
+    página y la palabra.
+
+Lo que no dice (GC-06 y GC-07):
+- Un sello que el OCR no leyó no aparece. «Sin sello en el texto» no prueba que la factura
+  no se radicó.
+- Las palabras son preliminares hasta la primera corrida con el caso real. Se revisa a mano
+  una muestra, con la frase y la página que trae el Excel.
+- Un sello puede ser de otro trámite, como la acreencia o el recurso: se mira el año.
+- No dice qué se envió con la acreencia.
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Sesión normal, sin administrador. Tarda un par de minutos.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR
