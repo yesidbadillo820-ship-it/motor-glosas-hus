@@ -305,6 +305,10 @@ SIE_IMITADO = r"""<!doctype html>
   <button type="button" id="ingresar"><span class="ui-icon"></span> Ingresar</button>
   <div class="ui-messages" id="msg-login"></div>
 </div>
+<div id="salida" class="oculto">
+  <p>La sesión se ha cerrado correctamente. Será redirigido al inicio.</p>
+  <button type="button" id="volver"><span class="ui-icon"></span><span>ui-button</span></button>
+</div>
 <div id="app" class="oculto">
   <a href="#" id="menu-rg1">Respuesta Glosa 1</a>
   <div id="busqueda" class="oculto">
@@ -340,18 +344,29 @@ const C = Object.assign({usuario: 'u', clave: 'c', nit: '900006037', facturas: {
   maxlength: 0, respuesta: 'Respuesta enviada con éxito. Radicado No. 7788',
   guarda_sin_enviar: false}, window.SIE_CONF || {});
 const S = window.__sie = {eventos: [], importado: null, tipo: null, enviado: null,
-  guardado: {}, factura: null, respondida: !!C.respondida};
+  guardado: {}, factura: null, respondida: !!C.respondida, sesion: null};
 // La observación del primer renglón que quedó guardada antes (la grabación del 09-12).
 if (C.observacion_previa) S.guardado['tabInvoice:j_idt192:0:j_idt302:0:j_idt333'] = C.observacion_previa;
 const $ = (id) => document.getElementById(id);
 const ver = (id, si) => $(id).classList.toggle('oculto', !si);
-function cerrarPaneles() { document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => p.remove()); }
+// Como PrimeFaces: el panel de cada desplegable es «<id>_panel» y sus opciones «<id>_0»,
+// «<id>_1»… Con `paneles_quedan`, el panel que se cierra se queda en la página, sin dejarse
+// oprimir (así estaba SIE en el piloto del 09-12-2026).
+function cerrarPaneles() {
+  document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => {
+    if (!C.paneles_quedan) { p.remove(); return; }
+    p.style.opacity = '0'; p.style.pointerEvents = 'none';
+  });
+}
 function menu(div, alEscoger) {
   const abrir = (ev) => {
     ev.preventDefault(); cerrarPaneles();
+    if (div.id && document.getElementById(div.id + '_panel')) document.getElementById(div.id + '_panel').remove();
     const ul = document.createElement('ul'); ul.className = 'ui-selectonemenu-panel';
-    div.dataset.opciones.split('|').forEach(o => {
+    if (div.id) ul.id = div.id + '_panel';
+    div.dataset.opciones.split('|').forEach((o, i) => {
       const li = document.createElement('li'); li.setAttribute('role', 'option');
+      if (div.id) li.id = div.id + '_' + i;
       li.textContent = o;
       li.onclick = () => { div.querySelector('label').textContent = o; div.dataset.valor = o;
         cerrarPaneles(); if (alEscoger) alEscoger(o); };
@@ -366,7 +381,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarPanele
 $('ingresar').onclick = () => {
   const v = n => document.querySelector(`input[name="j_idt19:${n}"]`).value;
   if (v('j_idt23') === C.nit && v('j_idt28') === C.usuario && v('j_idt32') === C.clave) {
-    ver('login', false); ver('app', true); S.eventos.push('entro');
+    ver('login', false); ver('app', true); S.eventos.push('entro'); S.sesion = 'hus';
+    sessionStorage.setItem('sesion', 'hus');
+    if (C.menu_tapado) {  // algo encima de la página después de entrar
+      const t = document.createElement('div'); t.id = 'tapa';
+      t.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:999';
+      document.body.appendChild(t);
+    }
   } else { $('msg-login').textContent = 'Usuario o clave inválidos'; }
 };
 $('menu-rg1').onclick = (e) => { e.preventDefault(); ver('busqueda', true); ver('edicion', false);
@@ -381,6 +402,10 @@ $('limpiar').onclick = () => { $('j_idt80').value = ''; $('resultados').innerHTM
 $('buscar').onclick = () => {
   const f = $('j_idt80').value.trim(); $('resultados').innerHTML = '';
   S.eventos.push('busco');
+  if (S.sesion !== 'hus' || C.sesion_cae) {  // sin la sesión del hospital, como el 09-12
+    const g = $('growl'); g.style.display = 'block';
+    g.textContent = 'Error no manejado: Error no manejado:'; return;
+  }
   const quiere = $('j_idt85').dataset.valor === 'Sí';
   if (quiere !== S.respondida) return;
   if (C.facturas[f]) {
@@ -396,7 +421,8 @@ function abrir(f) {
   for (let k = 0; k < n; k++) {
     const nombre = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:j_idt333`;
     const tr = document.createElement('tr');
-    tr.innerHTML = '<td><div class="ui-selectonemenu" data-opciones="Glosa 996 (GI = 0)|' +
+    const idMenu = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:cmbTipoContrato`;
+    tr.innerHTML = '<td><div class="ui-selectonemenu" id="' + idMenu + '" data-opciones="Glosa 996 (GI = 0)|' +
       'Glosa 998 (GI = 0)"><label class="ui-selectonemenu-label">Seleccione</label>' +
       '<div class="ui-selectonemenu-trigger"><span class="ui-icon ui-icon-triangle-1-s">' +
       '</span></div></div></td><td><input type="text" name="' + nombre + '"' +
@@ -451,6 +477,23 @@ $('enviar').onclick = () => {
 };
 // Un SIE sin la pestaña «Trazabilidad», por si la quitan o no la deja ver.
 if (C.sin_trazabilidad) $('tab-tz').remove();
+// Como en SIE el 09-12-2026: «Importar» sale después de escoger el archivo.
+if (C.importar_tras_escoger) {
+  ver('importar', false);
+  $('archivo').addEventListener('change', () => ver('importar', true));
+}
+// 09-12-2026: homeIps.xhtml abría «Respuesta Glosa 1» sin pedir la clave y sin sesión
+// (`directo`). «Salir» lleva a «Sesión Cerrada», con el botón que abre la entrada.
+$('volver').onclick = () => { ver('salida', false); ver('login', true); };
+if (location.search.indexOf('salir') >= 0) {
+  ver('login', false); ver('salida', true); S.eventos.push('salio');
+  if (C.salida_sin_entrada) $('volver').remove();
+} else if (location.search.indexOf('respuesta') >= 0) {  // la página de «Respuesta Glosa 1»
+  ver('login', false); ver('app', true); ver('busqueda', true); S.eventos.push('pagina');
+  S.sesion = sessionStorage.getItem('sesion') === 'hus' ? 'hus' : 'anonima';
+} else if (C.directo) {  // homeIps no trae el formulario de la clave
+  $('login').remove(); ver('app', true); S.sesion = 'anonima';
+}
 </script></body></html>
 """
 
@@ -462,7 +505,11 @@ def sie(tmp_path, monkeypatch):
     html = tmp_path / "sie.html"
     html.write_text(SIE_IMITADO, encoding="utf-8")
     monkeypatch.setattr(rad, "URL_SIE", html.as_uri())
+    monkeypatch.setattr(rad, "URL_SALIR", html.as_uri() + "?salir=1")
+    monkeypatch.setattr(rad, "URL_RESPUESTA", html.as_uri() + "?respuesta=1")
+    monkeypatch.setattr(rad, "ESPERA_MENU_MS", 1_000)
     monkeypatch.setattr(rad, "ESPERA_MS", 4_000)
+    monkeypatch.setattr(rad, "ESPERA_ENTRADA_MS", 1_000)
     monkeypatch.setattr(rad, "ESPERA_PREGUNTA_MS", 300)
     monkeypatch.setattr(rad, "ESPERA_OPCIONES_MS", 1_500)
     pw = sync_playwright().start()
@@ -521,6 +568,95 @@ def test_con_clave_mala_no_entra(sie):
         sie(clave="otra")
 
 
+# ─── La entrada, siempre con la clave (09-12-2026) ──────────────────────────
+#
+# Los ensayos de ese día no encontraron la HUS566059: el robot entraba por homeIps.xhtml,
+# que abre «Respuesta Glosa 1» sin pedir la clave y sin sesión, y SIE contestaba «Error no
+# manejado» y «No existen datos para mostrar». Yesid: «ES EL ERROR QUE SALE CUANDO ENTRA
+# DIRECTO SIN COLOCAR PRIMERO LAS CREDENCIALES QUE SON».
+
+
+def test_la_entrada_es_la_de_prestadores():
+    assert rad.URL_SIE.endswith("/sie_dusakawi/loginIps.xhtml")
+    assert rad.URL_SALIR.endswith("/sie_dusakawi/pages/logout.xhtml?entryIps=1")
+
+
+def test_si_sie_abre_sin_pedir_la_clave_sale_y_entra_con_ella(sie, cola_y_pdf):
+    page = sie(directo=True)
+    assert _estado(page)["eventos"][:2] == ["salio", "entro"]
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+
+
+def test_si_ni_con_salir_pide_la_clave_no_sigue(sie):
+    with pytest.raises(rc.SesionNoDisponible, match="ni después de «Salir»"):
+        sie(directo=True, salida_sin_entrada=True)
+
+
+def test_si_el_menu_no_se_deja_oprimir_va_directo_a_la_pagina(sie, cola_y_pdf):
+    """09-12-2026, 3:55 p. m.: ya adentro con la clave, un clic se quedó esperando 30 s."""
+    page = sie(menu_tapado=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+    assert _estado(page)["eventos"][0] == "pagina"  # la de «Respuesta Glosa 1», con la sesión
+
+
+def test_que_paso_dice_que_elemento_y_por_que():
+    class TimeoutError(Exception):  # como el de Playwright
+        pass
+
+    e = TimeoutError(
+        "Locator.click: Timeout 30000ms exceeded.\nCall log:\n"
+        '  - waiting for get_by_role("link", name="Respuesta Glosa 1").first\n'
+        '    - locator resolved to <a href="#">Respuesta Glosa 1</a>\n'
+        "  - attempting click action\n"
+        "    59 × waiting for element to be visible, enabled and stable\n"
+        "      - element is outside of the viewport\n"
+    )
+    dice = rad._que_paso(e)
+    assert dice.startswith("TimeoutError: Locator.click: Timeout 30000ms exceeded.")
+    assert "Respuesta Glosa 1</a>" in dice and dice.endswith("element is outside of the viewport")
+    assert "\n" not in dice
+    assert rad._que_paso(ValueError("")) == "ValueError"
+    # El piloto del 09-12-2026: el último renglón era «waiting 500ms», no el motivo.
+    e = TimeoutError(
+        "Locator.click: Timeout 30000ms exceeded.\nCall log:\n"
+        '    - locator resolved to <li role="option" id="x_0">Glosa 996 (GI = 0)</li>\n'
+        "  - attempting click action\n"
+        "    58 × waiting for element to be visible, enabled and stable\n"
+        "       - <td>…</td> intercepts pointer events\n"
+        "     - retrying click action\n"
+        "       - waiting 500ms\n"
+    )
+    assert rad._que_paso(e).endswith("<td>…</td> intercepts pointer events")
+
+
+def test_el_fallo_de_la_pagina_dice_que_paso_y_deja_el_pantallazo(sie, cola_y_pdf, monkeypatch):
+    """Un error del navegador (no del robot) sale con su motivo y el pantallazo de SIE."""
+
+    def falla(page, cuantos):
+        raise ValueError("el renglón se movió")
+
+    monkeypatch.setattr(rad, "campos_de_los_renglones", falla)
+    page = sie()
+    with pytest.raises(RuntimeError, match="ValueError: el renglón se movió") as e:
+        rad.radicar(page, _fila(), lambda: None)
+    assert not isinstance(e.value, rc.RequierePersona)
+    ruta = str(e.value).split("Pantallazo: ")[1]
+    assert Path(ruta).is_file() and "_FALLO_" in ruta
+
+
+def test_el_error_de_sie_al_buscar_no_pasa_por_factura_que_no_esta(sie, cola_y_pdf):
+    """No queda para una persona como «no está»: no se envió nada y se puede volver a mandar."""
+    page = sie(sesion_cae=True)
+    avisos = []
+    with pytest.raises(RuntimeError, match="Error no manejado") as e:
+        rad.radicar(page, _fila(), lambda: avisos.append(1))
+    assert not isinstance(e.value, rc.RequierePersona)
+    assert avisos == [] and _estado(page)["enviado"] is None
+    assert _estado(page)["eventos"].count("busco") == 1  # no sigue con «Respondida = Sí»
+
+
 def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf):
     page = sie()
     importado_al_avisar = []
@@ -539,6 +675,16 @@ def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf)
     assert all(
         f == {"opcion": "Glosa 996 (GI = 0)", "observacion": PARRAFO} for f in enviado["filas"]
     )
+
+
+def test_cada_renglon_escoge_en_su_propio_desplegable(sie, cola_y_pdf):
+    """09-12-2026, 4:43 p. m., el piloto: SIE deja en la página el panel de cada desplegable
+    que se abrió, y el robot, llenando el renglón 2, se quedó esperando la «Glosa 996» del
+    renglón 1 («cmbTipoContrato_0» del renglón 0). Cada renglón escoge en su propio panel."""
+    page = sie(paneles_quedan=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+    assert [f["opcion"] for f in _estado(page)["enviado"]["filas"]] == ["Glosa 996 (GI = 0)"] * 3
 
 
 def test_si_los_renglones_no_cuadran_no_toca_nada(sie, cola_y_pdf):
@@ -685,6 +831,15 @@ def test_la_pendiente_sin_trazabilidad_se_envia_y_manda_el_aviso(sie, cola_y_pdf
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
     assert radicado == "7788" and "_ENVIO_" in pantallazo
     assert _estado(page)["enviado"]["factura"] == "HUS566059"
+
+
+def test_importar_sale_despues_de_escoger_el_pdf(sie, cola_y_pdf, tmp_path):
+    """09-12-2026: «Soportes Adicionales» solo traía «Seleccione» y «Ningún archivo
+    seleccionado»; «Importar» sale después de escoger el archivo. El ensayo no lo exige."""
+    assert rad.ensayar(sie(importar_tras_escoger=True), _fila(), tmp_path) == 0
+    page = sie(importar_tras_escoger=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and _estado(page)["enviado"]["archivo"] == "HUS0000566059.pdf"
 
 
 def test_el_ensayo_llena_el_primero_y_no_envia(sie, tmp_path):

@@ -1140,6 +1140,36 @@ Para activarlos:
 4. Al poner el robot, el primer aviso dice «OroBot · listo en la cuenta DEMO…».
    Se apagan con el ajuste «Avisar al celular».
 
+**¿Y el robot en el MetaTrader del celular? No se puede** (lo preguntó Yesid
+el 09-12-2026). La app del celular no corre robots (asesores expertos):
+OroBot corre en el MetaTrader 5 de un computador con Windows o de un servidor
+(VPS). Desde el celular sí se puede:
+
+- recibir los avisos de arriba;
+- ver la cuenta demo y sus operaciones, entrando a la misma cuenta;
+- cerrar una operación a mano.
+
+Para que el robot siga con el PC apagado hay que alquilar un servidor:
+
+- **El de MetaQuotes** (hosting virtual). Se alquila desde el MetaTrader 5 del
+  PC: en el Navegador, clic derecho sobre la cuenta (en inglés, «Register a
+  Virtual Server»). Es por un mes como mínimo. El 09-12-2026 su página decía
+  unos 15 USD por un mes, y menos por mes en los planes largos; el precio que
+  vale es el que muestra el terminal al alquilar. OroBot sí se puede subir,
+  porque no usa DLL. Pero:
+  - allá no hay acceso a los archivos, solo a los registros, así que los CSV
+    de la demo no se podrían bajar (se deduce de sus reglas; no se probó);
+  - cuando se cambia un ajuste en el PC, hay que volver a pasarlo al servidor;
+  - no se encontró si acepta cuentas demo ni si manda los avisos al celular.
+- **Otro servidor Windows** alquilado, con MetaTrader 5 instalado como en un
+  PC. Ahí sí se ven los archivos.
+
+Fuentes: [MQL5](https://www.mql5.com/en/blogs/post/777309) y
+[Axi](https://help.axi.com/en-GB/axiv2--axicorp-prod/article/2h1Bj94Q-can-i-use-indicators-and-expert-advisors-on-the-android-mt5-app)
+(el celular no corre robots); los
+[planes](https://www.mql5.com/en/vps/forex-plans) y las
+[reglas](https://www.mql5.com/en/vps/rules) del hosting de MetaQuotes.
+
 **Lo que mide la demo:**
 
 - **El spread real de Tickmill a las 19:00** (`spread.csv`). Si pasa de 0,20,

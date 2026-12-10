@@ -9,12 +9,14 @@ Lo que hace sale de la grabación que hizo Yesid ese día en SIE (`playwright co
 lo que dijo con ella: «la idea es ir colocando la observacion en todos los campos luego
 darle enviar».
 
-  1. Entra a SIE con el NIT del hospital y el usuario y la clave guardados en el PC
-     (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT es DUSAKAWI_NIT, o el del hospital si no
-     se guardó otro). **El motor nunca los ve.**
+  1. Entra por la entrada de prestadores de SIE (`loginIps.xhtml`) con el NIT del hospital
+     y el usuario y la clave guardados en el PC (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT
+     es DUSAKAWI_NIT, o el del hospital si no se guardó otro). **El motor nunca los ve.**
+     Siempre con la clave: `homeIps.xhtml` abre «Respuesta Glosa 1» sin pedirla y sin
+     sesión, y ahí no sale ninguna factura (09-12-2026).
   2. «Respuesta Glosa 1» → «Limpiar» → la factura sin los ceros (HUS0000566059 →
-     HUS566059) → «Buscar» → «Haga [clic] para editar». El filtro no se toca: con «No»,
-     SIE no mostró la factura en el primer ensayo.
+     HUS566059) → «Buscar» → «Haga [clic] para editar». Si no sale, la busca otra vez con
+     «Respondida = Sí». Antes de escribir mira «Trazabilidad»: si ya se respondió, para.
   3. En cada renglón escoge la respuesta y escribe la observación: el escrito del motor,
      en un solo renglón. Hoy sabe una sola respuesta, la de la extemporánea, que fue la
      que escogió Yesid: RE9502 → «Glosa 996 (GI = 0)». Si el motor trae otro código,
@@ -23,8 +25,9 @@ darle enviar».
   4. Avisa al motor y, en «Soportes Adicionales», sube el PDF radicable («Importar») con
      el tipo «Detalles de cargos», como en la grabación.
   5. Vuelve a «Cuentas Médica», revisa que cada observación siga escrita, oprime
-     «Enviar» y toma el pantallazo. Si SIE no dice que quedó, la glosa queda dudosa y la
-     mira una persona: «Sí quedó» o «No quedó» en la misma ventana.
+     «Enviar» y toma el pantallazo. Lo que dice si quedó es la fecha de respuesta de
+     «Trazabilidad». Si no la trae, la glosa queda dudosa y la mira una persona: «Sí
+     quedó» o «No quedó» en la misma ventana.
 
 EL PILOTO ES OBLIGATORIO. Primero el ensayo, que llena el primer renglón, no sube el PDF y
 no oprime «Enviar»; después una factura:
@@ -66,8 +69,21 @@ from radicador_comun import (  # noqa: E402
 )
 
 PORTAL = "DUSAKAWI"
-#: La entrada de SIE, la de la ficha de Cartera (RADICAR FACTURAS ENTIDADES.xlsx).
-URL_SIE = "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml"
+#: La entrada de prestadores de SIE: NIT, usuario y clave (pantallazos de Yesid del
+#: 09-12-2026, 3:14 p. m.). La dirección de la ficha de Cartera, `homeIps.xhtml`, abre
+#: «Respuesta Glosa 1» sin pedir la clave y sin sesión: ahí toda búsqueda da «No existen
+#: datos para mostrar» y «Error no manejado». Por eso los ensayos de ese día no encontraron
+#: la HUS566059.
+URL_SIE = "http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml"
+#: «Salir»: cierra la sesión que haya y muestra «Sesión Cerrada», con un botón que lleva a
+#: la entrada. Es lo que hizo Yesid en la grabación antes de escribir la clave.
+URL_SALIR = "http://141.148.22.87:8080/sie_dusakawi/pages/logout.xhtml?entryIps=1"
+#: La página de «Respuesta Glosa 1» (la dirección de los pantallazos de Yesid del 09-12-2026).
+#: Con la sesión abierta muestra la búsqueda; sin ella, «Error no manejado».
+URL_RESPUESTA = (
+    "http://141.148.22.87:8080/sie_dusakawi/pages/ips/account_medical_conciliacion/"
+    "account_medical_conciliacion.xhtml"
+)
 #: El NIT con que entra el hospital, si en el PC no se guardó otro (DUSAKAWI_NIT).
 NIT_DEL_HOSPITAL = "900006037"
 
@@ -93,6 +109,10 @@ ESPERA_MS = 30_000
 ESPERA_PREGUNTA_MS = 3_000
 #: Lo que se espera a que un desplegable muestre sus opciones.
 ESPERA_OPCIONES_MS = 5_000
+#: Lo que se espera a ver dónde escribir la clave antes de probar con «Salir».
+ESPERA_ENTRADA_MS = 10_000
+#: Lo que se espera a que el menú «Respuesta Glosa 1» se deje oprimir antes de ir directo.
+ESPERA_MENU_MS = 10_000
 
 logger = logging.getLogger("radicador.dusakawi")
 
@@ -257,14 +277,39 @@ def _menu(page):
     return page.get_by_role("link", name=MENU_RESPUESTA)
 
 
+def _hay_donde_poner_la_clave(page, espera_ms: int) -> bool:
+    try:
+        page.locator(CAMPO_CLAVE).first.wait_for(state="visible", timeout=espera_ms)
+    except Exception as e:  # noqa: BLE001 — se dice, y se prueba con «Salir»
+        logger.info(f"  (SIE no mostró dónde escribir la clave: {type(e).__name__})")
+        return False
+    return True
+
+
 def entrar(page, nit: str, usuario: str, clave: str) -> None:
-    """La entrada de SIE: el NIT, el usuario, la clave e «Ingresar»."""
+    """La entrada de prestadores de SIE: el NIT, el usuario, la clave e «Ingresar».
+
+    Siempre con la clave. Si la entrada no muestra dónde escribirla, se cierra la sesión que
+    haya con «Salir» y se vuelve a la entrada, como hizo Yesid en la grabación. Si tampoco,
+    no se sigue: sin la clave, SIE muestra «Respuesta Glosa 1» y no encuentra nada."""
     page.goto(URL_SIE, wait_until="domcontentloaded", timeout=ESPERA_MS)
-    if page.locator(CAMPO_CLAVE).count():
-        page.locator(CAMPO_NIT).fill(nit)
-        page.locator(CAMPO_USUARIO).fill(usuario)
-        page.locator(CAMPO_CLAVE).fill(clave)
-        page.get_by_role("button", name=re.compile(r"Ingresar")).click()
+    if not _hay_donde_poner_la_clave(page, ESPERA_ENTRADA_MS):
+        page.goto(URL_SALIR, wait_until="domcontentloaded", timeout=ESPERA_MS)
+        volver = page.get_by_role("button", name=re.compile(r"ui-button"))
+        try:  # el botón de la persona, en «Sesión Cerrada»
+            volver.first.click(timeout=ESPERA_ENTRADA_MS)
+        except Exception as e:  # noqa: BLE001 — sin el botón, se vuelve a la entrada
+            logger.info(f"  («Sesión Cerrada» sin su botón: {type(e).__name__})")
+            page.goto(URL_SIE, wait_until="domcontentloaded", timeout=ESPERA_MS)
+        if not _hay_donde_poner_la_clave(page, ESPERA_MS):
+            raise SesionNoDisponible(
+                "SIE no mostró dónde escribir el usuario y la clave, ni después de «Salir», y "
+                f"el robot no sigue sin ellos. Pruebe a entrar a mano por {URL_SIE}."
+            )
+    page.locator(CAMPO_NIT).fill(nit)
+    page.locator(CAMPO_USUARIO).fill(usuario)
+    page.locator(CAMPO_CLAVE).fill(clave)
+    page.get_by_role("button", name=re.compile(r"Ingresar")).click()
     try:
         _menu(page).first.wait_for(state="visible", timeout=ESPERA_MS)
     except Exception as e:  # noqa: BLE001 — el porqué va en el mensaje
@@ -273,6 +318,54 @@ def entrar(page, nit: str, usuario: str, clave: str) -> None:
             f"«{MENU_RESPUESTA}»). Revise DUSAKAWI_USER y DUSAKAWI_PASSWORD, o si cambió la "
             "clave."
         ) from e
+    logger.info("  Entró a SIE con el usuario y la clave guardados en el PC.")
+
+
+def ir_a_respuesta_glosa_1(page) -> None:
+    """Abre «Respuesta Glosa 1» desde el menú. Si el menú no se deja oprimir, va directo a
+    su página (`URL_RESPUESTA`), que con la sesión abierta muestra la búsqueda.
+
+    09-12-2026, 3:55 p. m.: ya adentro con la clave, un clic se quedó esperando 30 s. Lo
+    más probable, por el tiempo, es que fuera el del menú; desde ese día el fallo dice qué
+    elemento era y por qué (`_que_paso`) y deja el pantallazo."""
+    try:
+        _menu(page).first.click(timeout=ESPERA_MENU_MS)
+    except Exception as e:  # noqa: BLE001 — se dice y se va directo a la página
+        logger.info(f"  (el menú «{MENU_RESPUESTA}» no se dejó oprimir: {_que_paso(e)})")
+        page.goto(URL_RESPUESTA, wait_until="domcontentloaded", timeout=ESPERA_MS)
+    page.locator(CAMPO_FACTURA).wait_for(state="visible", timeout=ESPERA_MS)
+    logger.info(f"  Abrió «{MENU_RESPUESTA}».")
+
+
+_RE_ESPERA = re.compile(r"^(waiting \d+\s*m?s|retrying .*|\d+ × .*)$")
+
+
+def _que_paso(e: BaseException) -> str:
+    """El error en un renglón: su clase, su primera línea y, si es de Playwright, a qué
+    elemento le estaba haciendo y lo último que esperaba (del «Call log»): eso dice por qué
+    no pudo («element is outside of the viewport», «… intercepts pointer events»…)."""
+    renglones = [r.strip().lstrip("-").strip() for r in str(e).splitlines() if r.strip()]
+    if not renglones:
+        return type(e).__name__
+    dice = renglones[0][:200]
+    if "Call log:" in renglones:
+        log = renglones[renglones.index("Call log:") + 1 :]
+        cual = next((r for r in log if r.startswith("locator resolved to")), "")
+        # El motivo es el último renglón que no es de esperar o reintentar («waiting 500ms»).
+        motivo = next((r for r in reversed(log) if not _RE_ESPERA.match(r)), "")
+        extra = [x[:160] for x in (cual, motivo) if x]
+        if extra:
+            dice += " — " + " · ".join(dict.fromkeys(extra))
+    return f"{type(e).__name__}: {dice}"
+
+
+def _pantallazo_del_fallo(page, corta: str, evidencias: Path) -> str:
+    """«. Pantallazo: <ruta>» con lo que mostraba SIE cuando falló, o "" si no se pudo."""
+    try:
+        return f". Pantallazo: {pantallazo(page, corta, evidencias, 'FALLO')}"
+    except Exception as e:  # noqa: BLE001 — sin pantallazo, el motivo sale igual
+        logger.warning(f"  (no se pudo tomar el pantallazo del fallo: {type(e).__name__})")
+        return ""
 
 
 def abrir_sesion(pw, args):
@@ -287,8 +380,20 @@ def abrir_sesion(pw, args):
     return page, navegador.close
 
 
-def _opcion_visible(page, nombre):
-    """La opción del desplegable abierto: por su nombre exacto, o por una expresión."""
+def _opcion_del_menu(page, menu, nombre):
+    """La opción del panel de ESE desplegable, por su nombre exacto o por una expresión.
+
+    PrimeFaces deja en la página el panel de cada desplegable que se abrió («<id>_panel»,
+    con sus opciones «<id>_0», «<id>_1»…). Con 13 renglones hay 13 «Glosa 996 (GI = 0)», y
+    la primera de la página es la del renglón 1: el piloto del 09-12-2026, a las 4:43 p. m.,
+    llenando el renglón 2 se quedó 30 s esperando esa («cmbTipoContrato_0» del renglón 0).
+    Por eso se buscan las opciones cuyo id empieza por el del desplegable."""
+    menu_id = menu.get_attribute("id") or ""
+    if menu_id:
+        opciones = page.locator(f'[role="option"][id^="{menu_id}_"]')
+        if isinstance(nombre, str):
+            nombre = re.compile(rf"^\s*{re.escape(nombre)}\s*$")
+        return opciones.filter(has_text=nombre)
     if isinstance(nombre, str):
         return page.get_by_role("option", name=nombre, exact=True)
     return page.get_by_role("option", name=nombre)
@@ -298,7 +403,7 @@ def _escoger(page, menu, nombre) -> bool:
     """Abre un menú desplegable de SIE y escoge la opción. False si no la trae."""
     disparador = menu.locator(".ui-selectonemenu-trigger, .ui-selectonemenu-label").first
     (disparador if disparador.count() else menu).click()
-    opcion = _opcion_visible(page, nombre)
+    opcion = _opcion_del_menu(page, menu, nombre)
     try:
         opcion.first.wait_for(state="visible", timeout=ESPERA_OPCIONES_MS)
     except Exception:  # noqa: BLE001 — no la trae: se cierra y se dice
@@ -310,6 +415,8 @@ def _escoger(page, menu, nombre) -> bool:
 
 #: El filtro «Respondida» de la búsqueda (#j_idt85 en la grabación del 09-12-2026).
 FILTRO_RESPONDIDA = "#j_idt85"
+#: Un error de SIE al buscar, como el «Error no manejado» que da sin sesión.
+_RE_ERROR = re.compile(r"\berror\b", re.IGNORECASE)
 _SI = re.compile(r"^\s*s[ií]\s*$", re.IGNORECASE)
 
 
@@ -325,36 +432,43 @@ def _buscar(page, corta: str, respondida=None) -> int:
         if not filtro.count() or not _escoger(page, filtro, respondida):
             return 0
     page.locator(CAMPO_FACTURA).fill(corta)
+    antes = avisos_de_sie(page)
     page.get_by_role("button", name=re.compile(r"Buscar")).click()
     editar = page.get_by_role("button", name=re.compile(r"para editar"))
-    try:
-        editar.first.wait_for(state="visible", timeout=ESPERA_MS)
-    except Exception:  # noqa: BLE001 — no la mostró
-        return 0
-    return editar.count()
+    hasta = datetime.now().timestamp() + ESPERA_MS / 1000
+    while datetime.now().timestamp() < hasta:
+        if editar.count() and editar.first.is_visible():
+            return editar.count()
+        error = next((a for a in avisos_de_sie(page) if a not in antes and _RE_ERROR.search(a)), "")
+        if error:
+            raise RuntimeError(
+                f"SIE contestó «{error}» al buscar la factura {corta}: no buscó. Sin la sesión "
+                "del hospital, SIE contesta así (09-12-2026). No se envió nada; se puede "
+                "volver a mandar."
+            )
+        page.wait_for_timeout(500)
+    return 0
 
 
 def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> str:
     """«Respuesta Glosa 1» → «Limpiar» → la factura → «Buscar» → editar. Devuelve "" si
     SIE la tiene pendiente, o «respondida» si solo salió con el filtro «Respondida = Sí».
 
-    09-12-2026, los ensayos en el PC:
-    - con el filtro en «No», SIE no mostró la HUS566059. En la grabación de Yesid, la
-      búsqueda que la encontró fue la de después de «Limpiar», sin tocar el filtro;
-    - después ya no salía así, y solo salía con «Respondida = Sí», sin haberse enviado: sus
-      renglones mostraban «Glosa 996» y «Trazabilidad» estaba vacía. Puede que SIE guardara
-      la opción que se escogió en la grabación; no está comprobado. Si no sale pendiente, el
-      robot la busca así. Que no se haya enviado lo dice «Trazabilidad»
-      (`respuesta_en_trazabilidad` y `por_que_no_se_envia`).
+    09-12-2026: en los ensayos del PC el robot no la encontraba porque entraba sin la clave
+    (ver `URL_SIE`). Con la sesión abierta, Yesid la encontró con el filtro en blanco. Por la
+    tarde también la vio solo con «Respondida = Sí», y no se sabe si esa vez tenía la sesión
+    abierta: por eso, si no sale pendiente, el robot la busca así. Que no se haya enviado lo
+    dice «Trazabilidad» (`respuesta_en_trazabilidad` y `por_que_no_se_envia`).
 
     Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona, con el
     pantallazo de la búsqueda."""
-    _menu(page).first.click()
-    page.locator(CAMPO_FACTURA).wait_for(state="visible", timeout=ESPERA_MS)
+    ir_a_respuesta_glosa_1(page)
     como = ""
     hay = _buscar(page, corta)
+    logger.info(f"  Búsqueda de {corta}: {hay} resultado(s).")
     if not hay:
         hay = _buscar(page, corta, _SI)
+        logger.info(f"  Búsqueda de {corta} con «Respondida = Sí»: {hay} resultado(s).")
         como = "respondida" if hay else ""
     if not hay:
         ruta = pantallazo(page, corta, evidencias, "BUSQUEDA") if evidencias else ""
@@ -368,6 +482,7 @@ def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> str
             f"SIE muestra {hay} resultados para la factura {corta}: no se sabe cuál editar."
         )
     page.get_by_role("button", name=re.compile(r"para editar")).first.click()
+    logger.info(f"  Abrió la factura {corta} para editarla.")
     try:
         page.locator(OBSERVACIONES).first.wait_for(state="visible", timeout=ESPERA_MS)
     except Exception as e:  # noqa: BLE001
@@ -452,12 +567,14 @@ def subir_el_soporte(page, pdf: Path) -> None:
 
 
 def hay_donde_subir_el_soporte(page) -> bool:
-    """Para el ensayo: «Soportes Adicionales» tiene dónde escoger el PDF y el «Importar».
-    No escoge nada ni importa: vuelve a «Cuentas Médica»."""
+    """Para el ensayo: «Soportes Adicionales» tiene dónde escoger el PDF («Seleccione»). No
+    escoge nada: vuelve a «Cuentas Médica».
+
+    «Importar» no se busca aquí: en SIE sale después de escoger el archivo. El 09-12-2026 la
+    pestaña solo traía «Seleccione» y «Ningún archivo seleccionado» (lo que pegó Yesid), y en
+    su grabación oprimió «Importar» después de escogerlo. `subir_el_soporte` lo espera."""
     page.get_by_role("link", name="Soportes Adicionales").first.click()
-    hay = bool(page.locator("input[type=file]").count()) and bool(
-        page.get_by_role("button", name=re.compile(r"Importar")).count()
-    )
+    hay = bool(page.locator("input[type=file]").count())
     page.get_by_role("link", name="Cuentas Médica").first.click()
     return hay
 
@@ -552,10 +669,10 @@ def pantallazo(page, corta: str, evidencias: Path, etapa: str) -> str:
 
 
 #: «Trazabilidad» dice cuándo respondió el hospital la Glosa 1. Vacía, no se ha enviado:
-#: así estaba la HUS566059 el 09-12-2026, que solo salía con «Respondida = Sí». En lo que
-#: pegó Yesid ese día, a la fecha la sigue «Fecha Máxima para responder EPS Glosa 1:». Sin
-#: esa etiqueta no se sabe dónde termina la fecha, y no se lee: con todo lo que sigue, los
-#: «0,00» y la versión de SIE pasarían por una fecha.
+#: así estaba la HUS566059 el 09-12-2026, con «Envio Respuesta» vacío en la búsqueda. En
+#: lo que pegó Yesid ese día, a la fecha la sigue «Fecha Máxima para responder EPS Glosa
+#: 1:». Sin esa etiqueta no se sabe dónde termina la fecha, y no se lee: con todo lo que
+#: sigue, los «0,00» y la versión de SIE pasarían por una fecha.
 ETIQUETA_FECHA_RESPUESTA = "Fecha Respuesta IPS Glosa 1"
 _RE_FECHA_RESPUESTA = re.compile(
     r"Fecha Respuesta IPS Glosa 1:(.*?)Fecha M[áa]xima para responder EPS Glosa 1:", re.DOTALL
@@ -678,6 +795,16 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
     finally:
         cola.cerrar()
 
+    try:
+        return _radicar_en_sie(page, corta, escrito, cuantos, pdf, evidencias, avisar)
+    except RuntimeError:
+        raise  # los del robot ya dicen qué pasó (RequierePersona, SesionNoDisponible…)
+    except Exception as e:  # noqa: BLE001 — Playwright: en qué elemento y por qué, y el pantallazo
+        raise RuntimeError(f"{_que_paso(e)}{_pantallazo_del_fallo(page, corta, evidencias)}") from e
+
+
+def _radicar_en_sie(page, corta, escrito, cuantos, pdf, evidencias, avisar) -> tuple[str, str]:
+    """En SIE: abre la factura, mira «Trazabilidad», llena, avisa, sube el PDF y envía."""
     como = abrir_la_factura(page, corta, evidencias)
     motivo = por_que_no_se_envia(corta, como, respuesta_en_trazabilidad(page))
     if motivo:
@@ -749,8 +876,8 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     logger.info(f"  Lo que va en cada renglón, con la observación entera: {textos}")
     if not soportes:
         logger.warning(
-            "  ⚠ OJO: en «Soportes Adicionales» no encontré dónde escoger el PDF y el botón "
-            "«Importar» de la grabación. Avísele a Claude antes del piloto."
+            "  ⚠ OJO: en «Soportes Adicionales» no encontré dónde escoger el PDF («Seleccione» "
+            "en la grabación). Avísele a Claude antes del piloto."
         )
         return 1
     if queda != antes:
@@ -799,10 +926,10 @@ def correr_el_ensayo(args) -> int:
             logger.warning(f"\n  ✋ El robot no la radicaría solo: {e}")
             return 1
         except Exception as e:  # noqa: BLE001 — el último renglón es lo que ve la ventana
-            primera = next((r.strip() for r in str(e).splitlines() if r.strip()), "")
+            ruta = _pantallazo_del_fallo(page, factura_corta(args.factura), evidencias)
             logger.warning(
-                f"\n  ✋ El ensayo no terminó ({type(e).__name__}: {primera[:240]}). SIE no "
-                "guardó nada: el ensayo nunca sube el PDF ni oprime «Enviar»."
+                f"\n  ✋ El ensayo no terminó ({_que_paso(e)}){ruta}. SIE no guardó nada: el "
+                "ensayo nunca sube el PDF ni oprime «Enviar»."
             )
             return 1
         finally:
