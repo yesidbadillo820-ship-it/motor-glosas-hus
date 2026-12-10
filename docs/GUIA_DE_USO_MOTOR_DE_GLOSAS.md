@@ -886,7 +886,7 @@ menú (desde el 12-11-2026): no puede analizar.
 | **+** | Abre el menú de herramientas (tabla de abajo). |
 | **La entidad** (por ejemplo, «NUEVA EPS») | La que el motor reconoció en el texto. Un clic para cambiarla. |
 | **El micrófono** | Dicta la glosa con la voz, en Chrome o Edge. |
-| **Automático** | Quién redacta la respuesta. Si dice «La redacción automática no está configurada en este equipo», avise a administración. |
+| **Automático** | Quién redacta la respuesta. Si dice «La redacción automática no está configurada en este equipo», avise a administración. Desde el 09-12-2026, si la redacción que no se paga (Groq) no contesta, la IA de pago ya no escribe de respaldo: solo escribe el caso complejo o la «IA de pago» que escoge el administrador (P-85). El mensaje lo dice; vuelva a intentar en unos minutos. Lo mismo con los escaneados del servidor de radicación: su lectura se paga, y solo se hace en el caso difícil (lo que el administrador pide con «IA de pago», lo que sube con «Lectura PDF avanzada» y la glosa que el motor marca difícil: desde $ 10 millones, tres códigos o más, un texto muy largo o palabras como «tutela»). En lo demás se lee lo que usted sube y el texto que los PDF del servidor ya traen; «Revisado» dice qué escaneados no se leyeron, y el mapa de folios lo arma Groq con ese texto (P-87). |
 | **Que escriba la IA de pago** (dentro de «Automático»; solo el administrador) | **Es para el caso difícil, cuando hace falta que la IA lea el soporte y saque un buen concepto** (así lo pidió Cartera el 18-11-2026). La respuesta de ese análisis la escribe Claude. **Cuesta entre US$ 0,30 y US$ 1 por glosa**, y la pantalla lo pregunta antes de gastar. Vale para un análisis y vuelve sola a «Automático». Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta. «Analizar todos» no la usa. **Si el motor no alcanza el servidor de soportes y usted no adjuntó los PDF, no se lanza y no se gasta:** el aviso dice por qué. Adjunte los PDF del caso, espere, o use «Automático». **Tampoco se lanza si el servidor contesta pero la factura no tiene ningún soporte guardado** (desde el 19-11-2026): no hay nada que leer. |
 | **La flecha naranja** | Analiza la glosa. Atajo: **Ctrl+Enter**. |
 
@@ -1179,6 +1179,14 @@ Desde el 19-11-2026:
   ningún código. Desde el 04-12-2026 el escrito se reconoce por su texto: si el motor
   no guardó su fecha, la razón lo dice, y el letrero de «pendiente de análisis» o
   «requiere soportes» no cuenta como escrito.
+
+Desde el 09-12-2026 (P-73), **la casilla «Tipo de entidad» de «Datos del acta»** (la
+palabra EPS o ASEGURADORA de la frase del acta) la sugiere el motor por el NIT de la
+mesa en la ficha de entidades, y si el NIT no está, por la razón social. Las dos con
+la regla del motor para aseguradoras y ARL: ARL SURA, ARL COLMENA, POSITIVA, LA
+PREVISORA, MAPFRE, MUNDIAL, BOLÍVAR o LA EQUIDAD salen ASEGURADORA, y las EPS siguen
+siendo EPS. La casilla dice de dónde salió («Según la ficha de entidades» o «Según la
+razón social»), y usted la puede cambiar.
 
 **El acta de la mesa (Excel):**
 

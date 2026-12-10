@@ -15210,6 +15210,9 @@ _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN = (
     "FOMAG",
     "MAGISTERIO",
     "FIDUPREVISORA",
+    # 09-12-2026 (P-73, G-73): el ISS era el seguro social público (salud y
+    # pensiones), no una compañía de seguros. Lleva SEGUROS en el nombre.
+    "INSTITUTO DE SEGUROS SOCIALES",
 )
 
 
@@ -29086,14 +29089,26 @@ class GlosaService:
         # Groq + Anthropic. Gemini quedo exclusivamente como lector de
         # PDFs escaneados (pdf_service + pdf_fallback_patch) y NO entra
         # aqui; OpenRouter salio del proyecto.
+        #
+        # 09-12-2026 (P-85, G-73). Yesid: «R: de acuerdo con las 54»; lo
+        # propuesto: «No entra de respaldo: la IA de pago solo en el caso
+        # complejo (PN-44)». Claude escribe cuando el caso va a Claude
+        # (`modelo_override`: el caso complejo, o la «IA de pago» que escoge el
+        # administrador) o cuando el servidor lo tiene de principal. En lo demás
+        # («Automático» y «Pensar a fondo»), si Groq no contesta, Claude ya no
+        # entra de respaldo: se pagaba sin que nadie lo escogiera. El respaldo
+        # que no se paga (Gemini, si está) sigue igual.
+        _pago_permitido = bool(modelo_override) or self.primary_ai == "anthropic"
+
         def _agregar_fallbacks(intentos: list, ya_incluido: str) -> None:
             """Agrega los proveedores restantes en orden de preferencia.
 
             Gemini va de último entre los respaldos a propósito: entró al
             dictamen el 10-09-2026 y todavía no tiene historial en producción.
-            Quien lo quiera de primero lo pone en PRIMARY_AI.
+            Quien lo quiera de primero lo pone en PRIMARY_AI. Claude solo entra
+            si este análisis puede pagar (P-85).
             """
-            if ya_incluido != "anthropic" and self.anthropic_key:
+            if ya_incluido != "anthropic" and self.anthropic_key and _pago_permitido:
                 intentos.append(("anthropic", self._llamar_anthropic))
             if ya_incluido != "groq" and self.groq:
                 intentos.append(("groq", self._llamar_groq_con_retry))
@@ -29128,8 +29143,21 @@ class GlosaService:
             intentos = []
             if self.groq:
                 intentos.append(("groq", self._llamar_groq_con_retry))
-            if self.anthropic_key:
+            if self.anthropic_key and _pago_permitido:
                 intentos.append(("anthropic", self._llamar_anthropic))
+
+        # Lo que se le dice al auditor si Claude no entró por P-85.
+        _sin_pago = (
+            " La IA de pago no entra de respaldo: solo escribe el caso complejo o la "
+            "«IA de pago» que escoge el administrador (decisión del 09-12-2026, P-85)."
+            if self.anthropic_key and not _pago_permitido
+            else ""
+        )
+        if not intentos:
+            raise IANoDisponibleError(
+                "Groq no está disponible en este servidor." + _sin_pago + " El análisis "
+                "NO se guardó: avise a administración."
+            )
 
         ultimo_error: Exception = RuntimeError("Sin proveedores IA disponibles")
         # Incidente 04-08-2026 (tercera parte): con Groq como principal y
@@ -29202,7 +29230,7 @@ class GlosaService:
         # crudo del proveedor como <argumento> y el 401 quedó GUARDADO como
         # argumentación jurídica con sello. Un fallo de proveedor ahora es
         # un fallo del análisis: causa legible y NADA se persiste.
-        raise IANoDisponibleError(_mensaje_ia_caida(ultimo_error, fallos_por_proveedor))
+        raise IANoDisponibleError(_mensaje_ia_caida(ultimo_error, fallos_por_proveedor) + _sin_pago)
 
 
 # ─── Caché persistente en BD (optimización #1) ───────────────────────────────

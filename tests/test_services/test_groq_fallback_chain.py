@@ -360,22 +360,113 @@ class TestLlamarIaRespetaCadenaGroq:
         assert fake.llamadas == [PRIMARIO, FALLBACK_1]
 
     @pytest.mark.asyncio
-    async def test_groq_agotado_recien_ahi_cae_a_anthropic(
+    async def test_groq_agotado_ya_no_cae_a_claude(
         self, svc_factory, esperas, sin_cache_db, monkeypatch
     ):
+        """P-85 (Yesid, 09-12-2026, G-73): «No entra de respaldo: la IA de pago solo
+        en el caso complejo (PN-44)». Antes, con los 4 modelos de Groq agotados,
+        escribía Claude y se pagaba sin que nadie lo escogiera."""
+        from app.services.glosa_service import IANoDisponibleError
+
         svc = svc_factory(anthropic_api_key="sk-ant-test")
         fake = _FakeGroq({m: _err_429() for m in (PRIMARIO, FALLBACK_1, FALLBACK_2, FALLBACK_3)})
         svc.groq = fake
+        pagadas: list[str] = []
+
+        async def _anthropic_ok(system, user, modelo_override=None, temperature_override=None):
+            pagadas.append(user)
+            return ("RESPUESTA DE CLAUDE", "claude-sonnet-4-6")
+
+        monkeypatch.setattr(svc, "_llamar_anthropic", _anthropic_ok)
+
+        with pytest.raises(IANoDisponibleError) as exc:
+            await svc._llamar_ia("sys", _user_unico())
+
+        assert pagadas == []
+        assert "La IA de pago no entra de respaldo" in str(exc.value)
+        assert "P-85" in str(exc.value)
+        # Los 4 modelos Groq se intentaron en orden, como siempre (el último
+        # además con sus retries de backoff).
+        assert fake.llamadas[:4] == [PRIMARIO, FALLBACK_1, FALLBACK_2, FALLBACK_3]
+        assert set(fake.llamadas[4:]) <= {FALLBACK_3}
+
+    @pytest.mark.asyncio
+    async def test_pensar_a_fondo_tampoco_cae_a_claude(
+        self, svc_factory, esperas, sin_cache_db, monkeypatch
+    ):
+        from app.services import preferencia_ia
+        from app.services.glosa_service import IANoDisponibleError
+
+        svc = svc_factory(anthropic_api_key="sk-ant-test")
+        svc.groq = _FakeGroq(
+            {m: _err_429() for m in (PRIMARIO, FALLBACK_1, FALLBACK_2, FALLBACK_3)}
+        )
+        pagadas: list[str] = []
+
+        async def _anthropic_ok(system, user, modelo_override=None, temperature_override=None):
+            pagadas.append(user)
+            return ("RESPUESTA DE CLAUDE", "claude-sonnet-4-6")
+
+        monkeypatch.setattr(svc, "_llamar_anthropic", _anthropic_ok)
+        preferencia_ia.fijar(preferencia_ia.PROFUNDO, None, es_admin=False, cadena=[])
+        try:
+            with pytest.raises(IANoDisponibleError):
+                await svc._llamar_ia("sys", _user_unico())
+        finally:
+            preferencia_ia.fijar(None, None, es_admin=False, cadena=[])
+        assert pagadas == []
+
+    @pytest.mark.asyncio
+    async def test_el_caso_complejo_si_lo_escribe_claude(
+        self, svc_factory, esperas, sin_cache_db, monkeypatch
+    ):
+        """El caso complejo y la «IA de pago» del administrador llegan con
+        `modelo_override`: ahí Claude escribe primero, como siempre."""
+        svc = svc_factory(anthropic_api_key="sk-ant-test")
+        svc.groq = _FakeGroq({})
+
+        async def _anthropic_ok(system, user, modelo_override=None, temperature_override=None):
+            return ("RESPUESTA DE CLAUDE", modelo_override)
+
+        monkeypatch.setattr(svc, "_llamar_anthropic", _anthropic_ok)
+        monkeypatch.setattr(
+            "app.services.glosa_service._anthropic_sigue_sin_red", lambda: False, raising=False
+        )
+
+        content, modelo = await svc._llamar_ia(
+            "sys", _user_unico(), modelo_override="claude-sonnet-4-6"
+        )
+        assert (content, modelo) == ("RESPUESTA DE CLAUDE", "claude-sonnet-4-6")
+
+    @pytest.mark.asyncio
+    async def test_con_claude_de_principal_sigue_escribiendo_claude(
+        self, svc_factory, esperas, sin_cache_db, monkeypatch
+    ):
+        """Si el servidor tiene a Claude de principal (PRIMARY_AI=anthropic), lo
+        escogió administración: no es un respaldo."""
+        svc = svc_factory(anthropic_api_key="sk-ant-test", primary_ai="anthropic")
+        svc.groq = _FakeGroq({})
 
         async def _anthropic_ok(system, user, modelo_override=None, temperature_override=None):
             return ("RESPUESTA DE CLAUDE", "claude-sonnet-4-6")
 
         monkeypatch.setattr(svc, "_llamar_anthropic", _anthropic_ok)
+        monkeypatch.setattr(
+            "app.services.glosa_service._anthropic_sigue_sin_red", lambda: False, raising=False
+        )
 
-        content, modelo = await svc._llamar_ia("sys", _user_unico())
-
+        _, modelo = await svc._llamar_ia("sys", _user_unico())
         assert modelo == "claude-sonnet-4-6"
-        # Los 4 modelos Groq se intentaron en orden antes de Claude
-        # (el último además con sus retries de backoff).
-        assert fake.llamadas[:4] == [PRIMARIO, FALLBACK_1, FALLBACK_2, FALLBACK_3]
-        assert set(fake.llamadas[4:]) <= {FALLBACK_3}
+
+    @pytest.mark.asyncio
+    async def test_sin_groq_y_sin_caso_complejo_dice_por_que(self, svc_factory, sin_cache_db):
+        """Con solo la clave de Claude, lo corriente ya no se paga: el motor lo dice
+        en claro en vez de cobrar."""
+        from app.services.glosa_service import IANoDisponibleError
+
+        svc = svc_factory(anthropic_api_key="sk-ant-test", groq_api_key=None)
+        svc.groq = None
+        with pytest.raises(IANoDisponibleError) as exc:
+            await svc._llamar_ia("sys", _user_unico())
+        assert "Groq no está disponible" in str(exc.value)
+        assert "P-85" in str(exc.value)
