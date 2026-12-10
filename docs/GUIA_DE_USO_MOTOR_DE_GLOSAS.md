@@ -66,6 +66,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas a glosas** | Desde el 20-11-2026 empieza por la pestaña «Qué hacer»: el estado del robot en palabras y lo pendiente, en el orden en que conviene hacerlo. Cada gestor ve solo las facturas que le asignó el libro de recepción y puede mandar al libro las suyas. «✔ La radiqué a mano» y «Volver a enviar» una que falló ya funcionan. | 4.25, 4.13 y 4.14 |
 | **Importar recepción (asignaciones)** | Desde el 20-11-2026 el resumen dice qué renglones no traen gestor, qué gestor se parece a varios usuarios y qué factura llega con dos gestores. Ninguna glosa se asigna a ciegas, y cada cambio de gestor queda en «Registro de actividad». | 3.10 |
 | **Importar recepción (conceptos aparte)** | Desde el 02-12-2026, la exportación del DGH de una sola factura le pone sus conceptos a la glosa que ya está, y subirla otra vez no los repite. El resultado dice «conceptos del DGH», con la factura, en vez de «0 glosas detectadas». | 3.10 |
+| **Importar recepción (fechas corregidas)** | Desde el 09-12-2026, el archivo que se vuelve a subir con la FECHA RADICACION o la FECHA DOCUMENTO DGH corregidas le corrige la glosa; antes la fila se tomaba como repetida. Si con las fechas nuevas una glosa ya contestada queda extemporánea y su respuesta no lo alega, el resultado lo avisa (P-92). | 3.10 |
 | **Centro de robots** | Desde el 04-12-2026, la ficha **Radiografía de cartera**: un Excel con cinco miradas a todas las glosas (los escritos por radicar con su riesgo, la plata escondida, los contratos, la mesa por entidad y los tiempos). Solo lee la base. | 4.12 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
@@ -1339,6 +1340,23 @@ hoja D) para las facturas devueltas. El motor ya las distingue:
   como glosa, porque viene en la hoja de glosas, y el resultado avisa cuántas son para
   que se revisen antes de enviarlas. Desde el 23-11-2026 cuenta como glosa también en
   Inicio y en el informe de Y:: la devolución se reconoce por su causal (DE…).
+
+**Cuando se vuelve a subir el archivo con una celda corregida:**
+- **La glosa que nadie ha contestado** se rehace con los datos nuevos. Si con las fechas
+  corregidas pasan más de 20 días hábiles entre la radicación de la factura y el documento
+  del DGH, queda EXTEMPORÁNEA con su texto fijo; si ya no pasan, vuelve a quedar
+  pendiente.
+- **A la glosa ya contestada** solo se le corrigen las fechas, el gestor, el radicado y
+  los días. La respuesta, lo aceptado y el estado no se tocan. Si la entidad cambió el
+  valor, manda el guardado y el resultado muestra las dos cifras.
+- **Desde el 09-12-2026 (P-92)** cuenta también la corrección de la FECHA RADICACION o
+  de la FECHA DOCUMENTO DGH sola, que antes se tomaba como fila repetida. Una celda vacía
+  no borra la fecha guardada.
+- Si con las fechas nuevas **una glosa ya contestada queda extemporánea** y su respuesta
+  no lo alega (no tiene el código RE9502 ni el estado EXTEMPORÁNEA), el resultado lo dice
+  en ámbar: la factura, los días de antes y los de ahora, y cómo está. La respuesta no
+  cambia sola: el gestor la revisa. A la ratificada no se le hace esta cuenta, porque su
+  plazo no se cuenta con esas dos fechas.
 
 **Cuando una glosa llega ratificada** (desde el 18-11-2026), lo que la hoja RATIFICADA
 no trae **no se borra**: la fecha en que se radicó la factura, el radicado, el tipo de
