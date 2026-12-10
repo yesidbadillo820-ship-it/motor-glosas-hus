@@ -44,10 +44,16 @@ propósito. Encontró siete fallas y las arregló en el mismo PR:
 nuevas. De 43 daños hechos a propósito al programa, las pruebas notaron los 43. En 22.000
 páginas de prueba tardó 22 segundos.
 
+**PR #1494, fusionado el 10-12 a las 15:06.** La batería local sobre ese mismo código dio
+VERDE: 39.281 pruebas pasaron y 259 se saltaron, en 31:02, y la cobertura de
+`glosa_service.py` quedó en 88,08 % (piso: 87,70 %). El CI de GitHub no corrió por la
+falla de pago de la cuenta. Ningún trabajo tuvo máquina, así que el despliegue del PC lo
+aplica como NOCORRIO.
+
 #### PENDIENTE
 
 - **Correrla en el PC con el caso real** y subir el `RESUMEN_PARA_EL_CHAT_SELLOS` (solo
-  cifras). Antes hay que fusionar el PR, para que el autodespliegue la traiga.
+  cifras). El PR ya está fusionado: basta `autodeploy_motor_local.cmd YA` antes.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
   frase y la página. Eso dice si las palabras sirven o hay que afinarlas.
 
