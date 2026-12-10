@@ -111,8 +111,10 @@ Se pasaron por el gate arreglado los escritos reales de la factura, tal como sal
   - los dos arreglos juntos en `post_validar_dictamen`.
 
   Sin el arreglo del gate fallan 10. Comprobado.
-- Batería (`bash scripts/verificar.sh`): VERDE, con 39.216 pruebas pasadas y 263
-  saltadas, en 26 min 52 s.
-  - La cobertura de `glosa_service.py` quedó en 88,10 %, con un piso de 87,70 %, igual
-    que en la batería anterior. El piso no se subió porque la subida no viene de este
-    cambio.
+- Batería (`bash scripts/verificar.sh`): VERDE dos veces.
+  - Sobre el arreglo solo: 39.216 pruebas pasadas y 263 saltadas, en 26 min 52 s.
+  - Después de juntar la principal, que traía el #1493 (el freno del gate sobre el texto
+    final, también al corregir a mano): 39.359 pruebas pasadas y 263 saltadas, en 27 min
+    8 s. Con la principal ya juntada, los textos corregidos que se le dieron a Yesid
+    siguen quedando LISTO con los frenos de «Corregir a mano».
+  - La cobertura de `glosa_service.py` quedó en 88,07 %, con un piso de 87,70 %.
