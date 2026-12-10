@@ -1261,6 +1261,28 @@ cd C:\motor-glosas\repo
 El OCR de las 6.800 páginas tarda cerca de una hora al ritmo del 19-11: 6.062 páginas en
 49 minutos. Al arrancar, la lectura dice su propio cálculo.
 
+**Lo que mostraron (10-12):**
+- La lectura (09:16) pasó por el OCR las 6.800 páginas en 46:52.
+- Las glosadas (09:18) tienen un PDF en el archivo de la Clínica en 1.650 de los 1.741
+  casos. Fuente: `RESUMEN_PARA_EL_CHAT_GLOSADAS_20261210_091844.txt`.
+
+| Lo que trae el PDF de la Clínica | Glosadas | En juego | Por buscar (B, C y D) | En juego |
+|---|---:|---:|---:|---:|
+| con soportes de la atención | 176 | $23.426.308 | 127 | $20.509.607 |
+| solo papeles administrativos | 56 | $4.065.175 | 53 | $3.887.675 |
+| solo la factura | 1.377 | $238.480.990 | 1.038 | $216.834.790 |
+| nada que se reconozca | 41 | $531.725 | 41 | $531.725 |
+| sin PDF en el archivo | 91 | $58.800.641 | 85 | $56.532.551 |
+
+Las cifras suman al peso: 1.741 glosadas y $325.304.839 en juego; 1.344 por buscar y
+$298.296.348. La clase sale de palabras: se revisa a mano.
+- El archivo de la Clínica es casi todo facturas sueltas, que no traen los soportes de
+  la atención.
+- Lo nuevo que sirve son 127 facturas por buscar, con $20.509.607 en juego, que sí los
+  traen.
+- Que estén ahí no prueba que se enviaran con la acreencia (GC-07).
+- Cómo se usan lo decide la apoderada (GC-06).
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR
