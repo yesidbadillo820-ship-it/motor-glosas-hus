@@ -140,14 +140,21 @@ def agente_juridico(
         # HISTORIA CLÍNICA COMO PRUEBA DOCUMENTAL IDÓNEA» (N08-2, N14-1). El
         # art. 1 solo la define; que sea la prueba idónea lo sostiene el
         # hospital (regla 8.quaterdecies d), no la resolución.
-        resultado["normas_primarias"].append(
-            "Resolución 1995 de 1999 Art. 1 (define la historia clínica: documento "
-            "privado, obligatorio y sometido a reserva)"
-        )
-        resultado["normas_primarias"].append(
-            "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
-            "Res. 2275/2023 si el servicio es anterior al 14-05-2026)"
-        )
+        # 09-12-2026 — P-61 (G-73, Yesid: «Ninguna norma, solo el ofrecimiento del
+        # soporte: no se cita lo que no aplica»). Si la glosa pide solo la orden
+        # médica o el resultado (N08), ni la historia clínica ni el RIPS vienen al
+        # caso: no va ninguna. Lo decide la misma función que el prompt.
+        from app.services.glosa_ia_prompts import la_glosa_pide_la_orden_o_el_resultado
+
+        if not la_glosa_pide_la_orden_o_el_resultado(codigo_glosa, texto_glosa):
+            resultado["normas_primarias"].append(
+                "Resolución 1995 de 1999 Art. 1 (define la historia clínica: documento "
+                "privado, obligatorio y sometido a reserva)"
+            )
+            resultado["normas_primarias"].append(
+                "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
+                "Res. 2275/2023 si el servicio es anterior al 14-05-2026)"
+            )
         # 28-10-2026: aquí iba «Circular 030 de 2013 MinSalud (errores formales
         # subsanables…)». Esa circular es de aclaración de cartera y no trata de
         # errores formales (texto oficial, normograma de la Supersalud).
@@ -404,7 +411,7 @@ def agente_tarifario(
       - recomendacion: DEFENDER | REVISAR (desde el 26-11-2026, MG-25, nunca
         ACEPTAR_PARCIAL: desde el motor no se acepta nada)
     """
-    from app.services.uvb import UVB_2026, SMDLV_2026
+    from app.services.uvb import UVB_2026
 
     modalidad_up = (modalidad or "").upper()
     tipo_tarifa = (tipo_tarifa or "VALOR_FIJO").upper()
@@ -476,8 +483,11 @@ def agente_tarifario(
         "PROPIA" in modalidad_up or "MANUAL HUS" in modalidad_up or "INSTITUCIONAL" in modalidad_up
     ):
         resumen += (
+            # 09-12-2026 (P-104, G-73): el escrito dice que el valor sale de la
+            # resolución, sin la multiplicación del factor por el SMDLV.
             f"Marco: Res. 054/2026 ESE HUS (listado unificado) + Res. 124/2026 ESE HUS "
-            f"(nuevos códigos). Fórmula: FACTOR × SMDLV 2026 (${SMDLV_2026:,})\n"
+            f"(nuevos códigos). El valor de cada código está en pesos en la resolución: "
+            f"di que sale de ahí, sin escribir la multiplicación por el SMDLV.\n"
             f"Valor pactado fijo: ${valor_pactado:,.0f}\n"
         )
         interp_hus = valor_facturado

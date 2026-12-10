@@ -404,11 +404,14 @@ class TestElParrafoDelMotor:
     # desglose. Eso quita argumentos jurídicos de un texto fijo que va al papel, y
     # es decisión de Yesid (N06-F, dec=True; precedente P-53). Ahora se fija lo
     # contrario: el párrafo sigue como en 13d9d10b mientras él decide.
+    # 09-12-2026 (P-59, G-73): Yesid decidió «Quitar esas dos frases cuando la glosa
+    # trae su liquidación: dicen algo que no es cierto. La de pacta sunt servanda se
+    # queda». N05, N06 y N07 la traen.
     @pytest.mark.parametrize("glosa", [N05, N06, N07])
-    def test_el_parrafo_sigue_como_estaba_mientras_yesid_decide(self, glosa):
+    def test_con_la_liquidacion_de_la_glosa_no_se_le_pide(self, glosa):
         p = _parrafo(glosa)
-        assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" in p
-        assert "DESGLOSE ARITMÉTICO" in p
+        assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" not in p
+        assert "DESGLOSE ARITMÉTICO" not in p
         assert "PACTA SUNT SERVANDA" in p
         assert "ACUERDO MODIFICATORIO" in p
 
@@ -613,8 +616,9 @@ async def test_n06_el_prompt_y_el_papel(monkeypatch):
     assert "EL VALOR UNITARIO FACTURADO, $ 500.000" in papel
     assert "LO OBJETADO CORRESPONDE A 3 UNIDADES." in papel
     # N06-F (R-01, 14-10-2026): sin decisión de Yesid el párrafo no cambia.
-    assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" in papel
-    assert "DESGLOSE ARITMÉTICO" in papel
+    # P-59 (09-12-2026): la N06 trae su liquidación; esas dos frases ya no salen.
+    assert "NO IDENTIFICA LA CLÁUSULA NI EL ANEXO" not in papel
+    assert "DESGLOSE ARITMÉTICO" not in papel
 
 
 @pytest.mark.asyncio

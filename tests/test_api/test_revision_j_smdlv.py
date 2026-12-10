@@ -1,7 +1,10 @@
 """El SMDLV que el motor le enseña a la IA no se cambia por la frase neutra
 (décima revisión en contra, 20-10-2026).
 
-El motor le da a la IA el SMDLV 2026 de `app/services/uvb.py` ($58.375): en
+Desde el 09-12-2026 el SMDLV 2026 es el del decreto, $58.364 (P-100), y el prompt ya
+no le pide a la IA escribir la multiplicación: cita la resolución (P-104).
+
+El motor le daba a la IA el SMDLV 2026 de `app/services/uvb.py` (entonces $58.375): en
 `SYSTEM_BASE` (glosa_ia_prompts.py) y en el bloque del agente tarifario
 (multi_agente.py, «$58,375»), y le pide escribir la multiplicación de la tarifa
 propia (Res. 124/2026 de la ESE HUS). Pero la red de la Ronda 13
@@ -55,10 +58,10 @@ FIN = (
     ", QUE ES EXACTAMENTE LO FACTURADO. POR LO ANTERIOR SE SOLICITA EL LEVANTAMIENTO TOTAL "
     "DE LA GLOSA."
 )
-MULTIPLICACION = "8,56 SMDLV × $58.375 (SMDLV 2026) = $500.000"
-A_RAZON = "8,56 SMDLV, A RAZÓN DE $58.375 POR SMDLV EN 2026, PARA UN TOTAL DE $500.000"
+MULTIPLICACION = "8,56 SMDLV × $58.364 (SMDLV 2026) = $500.000"
+A_RAZON = "8,56 SMDLV, A RAZÓN DE $58.364 POR SMDLV EN 2026, PARA UN TOTAL DE $500.000"
 # Con coma de miles, como lo escribe el bloque del agente tarifario.
-CON_COMA = "FACTOR 8,56 × SMDLV 2026 ($58,375) = $500.000"
+CON_COMA = "FACTOR 8,56 × SMDLV 2026 ($58,364) = $500.000"
 INVENTADO = "8,56 SMDLV × $61.234 (SMDLV 2026) = $500.000"
 
 
@@ -114,8 +117,11 @@ def test_el_smdlv_del_motor_se_queda_en_el_papel_y_en_el_dgh(
     prompts: list[str] = []
     papel, observacion, g = _holter(client, db_session, monkeypatch, cuenta, prompts)
     assert INICIO.strip().upper() in papel, "no escribió la IA"
-    # El número sale del motor: el prompt de la IA trae el SMDLV de uvb.py.
-    assert any(f"{uvb.SMDLV_2026:,}".replace(",", ".") in p for p in prompts)
+    # 09-12-2026 (P-104): el prompt ya no le enseña la multiplicación; le dice que
+    # cite la resolución sin ella. Si la IA igual escribe el SMDLV del motor (el del
+    # decreto, P-100), la red no lo cambia.
+    assert any("NO escribas la multiplicación del factor por el SMDLV" in p for p in prompts)
+    assert not any("58.375" in p for p in prompts)
     for texto, donde in ((papel, "papel"), (observacion, "OBSERVACION")):
         assert cuenta.upper() in texto, f"{donde}: {texto[:1500]}"
         assert NEUTRA not in texto, f"{donde}: {texto[:1500]}"
@@ -142,9 +148,11 @@ def test_la_lista_tiene_las_unidades_de_uvb_py_y_las_que_ya_tenia():
     de cifras que la red nunca cambia, y las escritas a mano no se quitaron."""
     for valor in (*uvb.UVB_POR_VIGENCIA.values(), *uvb.SMDLV_POR_VIGENCIA.values()):
         assert str(valor) in _DIGITOS_CONSTANTES_LEGITIMOS, valor
-    assert "58375" in _DIGITOS_CONSTANTES_LEGITIMOS
-    a_mano = {"12110", "11552", "11078", "10500", "1423500", "1300000", "1160000"}
-    assert a_mano | {"47450", "43333", "200000"} <= _DIGITOS_CONSTANTES_LEGITIMOS
+    # P-100: el SMDLV 2026 es el del decreto (58.364; con centavos, 58.363,50), y los
+    # salarios de 2025 y 2026 salen de uvb.SMLMV_POR_VIGENCIA.
+    assert {"58364", "5836350", "1750905", "1423500", "47450"} <= _DIGITOS_CONSTANTES_LEGITIMOS
+    a_mano = {"12110", "11552", "11078", "10500", "1300000", "1160000"}
+    assert a_mano | {"43333", "200000", "249095"} <= _DIGITOS_CONSTANTES_LEGITIMOS
 
 
 @pytest.mark.parametrize(

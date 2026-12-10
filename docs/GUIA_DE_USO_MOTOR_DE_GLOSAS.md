@@ -1441,6 +1441,14 @@ que el motor usa al contestar una glosa. **Quién la ve:** todos los roles.
 | **Tarifas más consultadas** | Un clic en un código lo liquida en la calculadora. |
 | **Las guías desplegables** | De dónde salen las tarifas y cuándo se verificaron; los datos clave de 2026 y 2025 (UVB, circulares, topes, redondeo y SMDLV); los topes de cobertura SOAT; UVB y UVT; los errores frecuentes al liquidar; qué incluye y qué no; y las preguntas frecuentes. |
 
+**El salario mínimo que usa el motor** (09-12-2026, P-100 y P-104). Es uno solo, con su
+decreto: $1.423.500 en 2025 (Decreto 1572 de 2024) y $1.750.905 en 2026 (Decreto 1469 de
+2025; el Decreto 0159 de 2026 lo fijó igual mientras se decide su demanda). El diario es
+el mensual entre 30: $58.364 en 2026. Antes el liquidador usaba $58.375, sacado de los
+ejemplos de la Res. 124 de 2026, que están redondeados. Por eso, en las tarifas propias
+del HUS manda el valor en pesos de la resolución: el escrito dice que sale de ahí y no
+muestra la multiplicación del factor por el SMDLV, que no da exacta.
+
 **Pestaña «Normas»:**
 
 Busca en las mismas normas que el motor usa al escribir la respuesta de una glosa. No

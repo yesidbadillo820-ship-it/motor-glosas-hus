@@ -2311,25 +2311,24 @@ _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
         "11552",  # UVB 2025 — Circ. 026/2024
         "11078",  # UVB 2024
         "10500",  # UVB 2023
-        # Salario mínimo mensual legal vigente (referencia tarifaria SMLV)
-        # OJO (20-10-2026): las etiquetas «2026» de este SMLV y del SMDLV 47.450
-        # no cuadran con uvb.py, que da el SMDLV 2026 en $58.375 (sacado de los
-        # ejemplos de la Res. 124/2026 de la ESE HUS). 1.423.500 / 30 = 47.450,
-        # mientras que 58.375 × 30 da otra cifra (1.751.250). No se cambian:
-        # cuál es el SMLMV 2026 lo confirma Yesid con el área, no se inventa.
-        # Esta lista no pone cifras en el papel: solo hace que la red no cambie
-        # una de estas si la IA la escribe. Ningún prompt del motor enseña el
-        # 47.450 ni el 1.423.500 (solo están aquí).
-        "1423500",  # SMLV 2026 (etiqueta sin confirmar, ver la nota de arriba)
-        "1300000",  # SMLV 2025
-        "1160000",  # SMLV 2024
+        # Salario mínimo mensual legal vigente (referencia tarifaria SMLV).
+        # 09-12-2026 (P-100, G-73): el de 2025 ($1.423.500) y el de 2026 ($1.750.905)
+        # salen de `uvb.SMLMV_POR_VIGENCIA`, con su decreto. Antes el 1.423.500 y su
+        # diario 47.450 estaban aquí con la etiqueta «2026», y son de 2025.
+        "1300000",  # SMLV 2024 (Decreto 2292 de 2023)
+        "1160000",  # SMLV 2023 (Decreto 2613 de 2022)
         # SMDLV (salario mínimo diario)
-        "47450",  # 2026 (etiqueta sin confirmar: uvb.py dice 58.375, ver arriba)
-        "43333",  # 2025
-        # Auxilio de transporte 2026
+        "43333",  # 2024 (1.300.000 / 30)
+        # Auxilio de transporte: 2025, Decreto 1573 de 2024; 2026, Decreto 1470 de 2025.
         "200000",
+        "249095",
     }
     | {str(v) for v in _uvb.UVB_POR_VIGENCIA.values()}
+    | {str(v) for v in _uvb.SMLMV_POR_VIGENCIA.values()}
+    # El diario de cada año, al peso, y el de 2026 también con sus centavos
+    # (1.750.905 / 30 = 58.363,50), por si la IA lo escribe así.
+    | {str(_uvb._smdlv_del_mensual(v)) for v in _uvb.SMLMV_POR_VIGENCIA.values()}
+    | {f"{v / 30:.2f}".replace(".", "") for v in _uvb.SMLMV_POR_VIGENCIA.values()}
     | {str(v) for v in _uvb.SMDLV_POR_VIGENCIA.values()}
 )
 
@@ -6988,6 +6987,22 @@ _RE_RECONOCIDO_UNITARIO = re.compile(
     r"\bUNITARI[OA]\s+(?:CONTRATAD[OA]|RECONOCID[OA]|PACTAD[OA])", re.IGNORECASE
 )
 
+# 09-12-2026 — P-59 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Quitar esas dos
+# frases cuando la glosa trae su liquidación: dicen algo que no es cierto. La de pacta
+# sunt servanda se queda». La glosa que trae el valor unitario que reconoce, con su
+# cifra (N06: «VALOR UNITARIO CONTRATADO … 279,900»), ya dijo cómo liquidó: el párrafo
+# del motor no le dice que «NO IDENTIFICA LA CLÁUSULA NI EL ANEXO» ni le pide «EL
+# DESGLOSE ARITMÉTICO».
+_RE_TRAE_SU_LIQUIDACION = re.compile(
+    r"\bUNITARI[OA]\s+(?:CONTRATAD[OA]|RECONOCID[OA]|PACTAD[OA])\b[^$\d]{0,80}\$?\s*\d",
+    re.IGNORECASE,
+)
+
+
+def _la_glosa_trae_su_liquidacion(texto_glosa: str | None) -> bool:
+    """¿La glosa trae el valor unitario que reconoce, con su cifra? (P-59)"""
+    return bool(_RE_TRAE_SU_LIQUIDACION.search(texto_glosa or ""))
+
 
 def _con_las_unidades(info_tarifa, texto_glosa: str, valor_objetado) -> dict | None:
     """`info_tarifa` con lo que la glosa dice de las unidades, como dato.
@@ -9345,6 +9360,7 @@ def _parrafo_tarifario_determinista(
         _texto_cuenta = ""
     if _texto_cuenta.strip():
         partes.append(_texto_cuenta.strip())
+    _trae_liquidacion = _la_glosa_trae_su_liquidacion(texto_glosa)
     if habla_de_tope and sin_acuerdo:
         partes.append(
             "LA ENTIDAD TAMPOCO SEÑALA LA NORMA DE LA QUE SALDRÍA EL TOPE QUE ALEGA. "
@@ -9352,18 +9368,26 @@ def _parrafo_tarifario_determinista(
             "LA ENTIDAD EN VÍA DE GLOSA NO ES OPONIBLE AL PRESTADOR."
         )
     elif habla_de_tope:
+        # P-59 (09-12-2026): con la liquidación en la glosa, la entidad sí dijo cómo
+        # liquidó; queda la frase de pacta sunt servanda.
         partes.append(
-            "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
-            "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
-            "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. LA SUSTITUCIÓN "
+            (
+                ""
+                if _trae_liquidacion
+                else "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
+                "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
+                "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. "
+            )
+            + "LA SUSTITUCIÓN "
             "UNILATERAL DE LA TARIFA EN VÍA DE GLOSA VULNERA EL PRINCIPIO PACTA "
             "SUNT SERVANDA (ART. 1602 DEL CÓDIGO CIVIL) Y LA BUENA FE CONTRACTUAL "
             "(ART. 871 DEL CÓDIGO DE COMERCIO), Y REQUIERE ACUERDO MODIFICATORIO "
             "ENTRE LAS PARTES."
         )
-    # Sin cifra no se pide el desglose de «$ 0.00 OBJETADOS» (revisión 30-09).
+    # Sin cifra no se pide el desglose de «$ 0.00 OBJETADOS» (revisión 30-09), ni
+    # cuando la glosa ya trae su liquidación (P-59).
     _hay_valor = str(valor_objetado or "").strip() not in ("", "$ 0.00", "$0.00", "$ 0", "0")
-    if _hay_valor:
+    if _hay_valor and not _trae_liquidacion:
         partes.append(
             f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {valor_objetado} OBJETADOS: "
             + (
@@ -9382,7 +9406,9 @@ def _parrafo_tarifario_determinista(
 # cláusula del tope o con la solicitud del desglose (11-11-2026).
 _RE_PARRAFO_DE_TARIFA_SIN_EL_CONTRATO = re.compile(
     r"\s*EN\s+CUANTO\s+A\s+LA\s+OBJECI[ÓO]N\s+TARIFARIA:\s+"
-    r"(?:LA\s+ENTIDAD\s+NO\s+IDENTIFICA\s+LA\s+CL[ÁA]USULA|SE\s+SOLICITA\s+EL\s+DESGLOSE)",
+    r"(?:LA\s+ENTIDAD\s+NO\s+IDENTIFICA\s+LA\s+CL[ÁA]USULA|SE\s+SOLICITA\s+EL\s+DESGLOSE"
+    # P-59: con la liquidación en la glosa, arranca con la de pacta sunt servanda.
+    r"|LA\s+SUSTITUCI[ÓO]N\s+UNILATERAL)",
     re.IGNORECASE,
 )
 
@@ -9410,6 +9436,9 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
                 "del tope y la solicitud del desglose"
                 if "TOPE QUE ALEGA" in parrafo
                 else "Agregué la solicitud del desglose de lo objetado"
+                if "DESGLOSE" in parrafo
+                # P-59 (09-12-2026): la glosa traía su liquidación.
+                else "Agregué la frase de pacta sunt servanda (la glosa ya traía su liquidación)"
             )
             + ". Sin la fecha del servicio (la del RIPS) el motor no afirma qué contrato ni "
             "qué tarifa regían — no redactado por la IA."
@@ -11826,10 +11855,15 @@ def generar_texto_tarifa_por_debajo(
         if valor_objetado and valor_objetado > 0
         else "EL PAGO DEL VALOR OBJETADO"
     )
+    # P-59 (09-12-2026): si la glosa ya dijo el valor unitario que reconoce, no se le
+    # pide el desglose (`_con_las_unidades` lo marca en `reconocido_es_unitario`).
+    _ya_trae_su_liquidacion = bool(
+        info_tarifa.get("reconocido_es_unitario") and info_tarifa.get("valor_reconocido")
+    )
     desglose = (
         f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {val_obj_fmt} OBJETADOS: EL VALOR "
         "UNITARIO QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA. "
-        if valor_objetado and valor_objetado > 0
+        if valor_objetado and valor_objetado > 0 and not _ya_trae_su_liquidacion
         else ""
     )
     return (
@@ -18756,6 +18790,8 @@ class GlosaService:
                     fecha_hecho=_fecha_hecho,
                     regla_del_caso=bool(_regla_auditor),
                     documento_que_precisa=_documento_precisado,
+                    # P-61 (09-12-2026): el mismo texto que recibe el user prompt.
+                    texto_glosa=texto_ia,
                 )
             # Fase 3: inyectar contexto de tarifa oficial si es TA con CUPS
             # conocido. Le da a la IA el valor EXACTO publicado (Res. 124/2026

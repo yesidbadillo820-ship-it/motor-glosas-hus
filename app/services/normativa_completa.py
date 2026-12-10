@@ -4118,7 +4118,7 @@ RESOLUCIONES = {
     "RESOLUCION 124 DE 2026": {
         "nombre": "Resolución 124 de marzo 25 de 2026 (ESE HUS)",
         "titulo": "Nuevas tarifas institucionales HUS + modificaciones Res. 054",
-        "ambito": "Laboratorio clínico, quirúrgicos, electrofisiología, patología, gineco-oncológicos. Fórmula: FACTOR × SMDLV 2026 (≈ $58.375)",
+        "ambito": "Laboratorio clínico, quirúrgicos, electrofisiología, patología, gineco-oncológicos. Cada código trae su valor en pesos: el escrito cita la resolución, sin la multiplicación por el SMDLV (P-104)",
         "vigente": True,
         "keywords": [
             "tarifas propias",
@@ -7150,7 +7150,13 @@ JURISPRUDENCIA = {
         "corte": "Consejo de Estado — Sala Contencioso Administrativa, Sección Tercera",
         "titulo": "Silencio positivo en respuesta a glosa (Art. 57 Ley 1438/2011)",
         "ratio": "Si la EPS no responde la respuesta a glosa del prestador dentro de los 10 días hábiles legales, opera el LEVANTAMIENTO TÁCITO de la objeción. La EPS pierde el derecho a discutir y debe pagar.",
-        "ratio_literal": "El silencio de la entidad responsable del pago frente a la respuesta motivada del prestador configura un levantamiento tácito de la glosa, no susceptible de revocatoria posterior.",
+        # 09-12-2026 — P-49 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Quitar la
+        # frase literal de las dos hasta tener el texto; se puede seguir nombrando la
+        # sentencia sin comillas». Aquí había un `ratio_literal` que nadie verificó (no
+        # sale en ninguna búsqueda pública, 01-12-2026): la IA lo recibía entre comillas
+        # y el revisor de citas lo daba por bueno. Se quitó, y la entrada queda sin
+        # verificar, como la T-313 de 2007.
+        "verificada": False,
         "aplica_a": "Defensa cuando la EPS deja vencer el plazo de 10 días tras la respuesta del HUS",
         "keywords": [
             "Consejo de Estado",

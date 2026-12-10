@@ -158,7 +158,14 @@ class TestLaLey1438YaNoVaEnTodaGlosa:
 # ── BA-12 / BB-10: la historia clínica no es «plena prueba» ──────────────
 class TestLaHistoriaClinicaNoEsPlenaPrueba:
     def test_el_agente_juridico_de_soportes(self):
-        jur = agente_juridico("SO0801", "NUEVA EPS", "INICIAL", GLOSA_N08)
+        # 09-12-2026 (P-61, G-73): la N08 pide la orden médica y el resultado, y ya no
+        # recibe ninguna norma (decisión de Yesid; la cubre
+        # test_la_glosa_que_pide_la_orden_y_el_resultado.py). El control va con una
+        # glosa de soportes que pide la historia clínica, donde la Res. 1995 sí aplica.
+        glosa_con_historia = (
+            "SO0801 - NO SE ANEXA LA HISTORIA CLINICA QUE SOPORTE EL HEMOGRAMA - CUPS 902210"
+        )
+        jur = agente_juridico("SO0801", "NUEVA EPS", "INICIAL", glosa_con_historia)
         todo = " | ".join(jur["normas_primarias"])
         assert "plena prueba" not in todo.lower(), todo
         # Control: la Res. 1995 sigue, con lo que de verdad dice su art. 1.
@@ -283,8 +290,11 @@ class TestElArt5DeLa2284SoloSiVieneAlCaso:
         assert "mallas validadoras" not in bloque, bloque
 
     def test_control_la_res_1995_sigue_en_el_bloque(self):
+        # 09-12-2026 (P-61, G-73): con la N08, que pide la orden médica y el resultado,
+        # ya no hay bloque de normas (decisión de Yesid). El control va con la N13, otra
+        # glosa de soportes, que sí lo conserva.
         p = build_user_prompt(
-            texto_glosa=GLOSA_N08, contexto_pdf="", codigo="SO0801", eps="NUEVA EPS"
+            texto_glosa=GLOSA_N13, contexto_pdf="", codigo="SO0101", eps="NUEVA EPS"
         )
         assert "Art. 1 Resolución 1995 de 1999" in _bloque_literal(p)
 
