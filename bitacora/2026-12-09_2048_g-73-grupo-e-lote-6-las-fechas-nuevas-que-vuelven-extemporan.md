@@ -82,3 +82,7 @@ extemporánea. Al volver a subir la recepción:
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: el renglón del resumen y el apartado «Cuando se
   vuelve a subir el archivo con una celda corregida» (3.10).
 - Prueba nueva: `tests/test_api/test_las_fechas_nuevas_la_vuelven_extemporanea.py` (31).
+- `tests/test_frontend/test_glosin_el_robotcito.py`: la prueba de DAN acepta también el saludo de
+  la madrugada («¡Trabajando temprano», de 0 a 5 de Bogotá). No es de este lote: con solo
+  tres saludos, la batería salía ROJA en cualquier rama que corriera a esa hora (le pasó
+  a R8 a las 00:0x). El mismo arreglo, idéntico, va en R8, E5 y E6.
