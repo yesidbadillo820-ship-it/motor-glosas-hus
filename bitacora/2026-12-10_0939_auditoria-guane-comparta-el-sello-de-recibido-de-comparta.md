@@ -111,14 +111,36 @@ no lo encontró la primera búsqueda.
   como «…» y los números como «#».
 
 Pruebas: 119. De 13 daños hechos a propósito al diagnóstico, las pruebas notaron los 13.
+Yesid lo fusionó (PR #1498) y lo corrió a las 12:43.
+
+**Lo que mostró el diagnóstico (12:43).** Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt`.
+Lo que se encontró:
+- **La fecha es la del sello.** A 917 de los 958 los marcó «RADICADO». En al menos 142,
+  justo después dice «CUENTAS MEDICAS», y en al menos 429 la fecha va después de «FECHA :».
+  Frente a la factura, 851 son de 8 días a 12 meses posteriores.
+- **El sello y el escáner van desfasados, no al azar.** En 728 de los 830, el sello es de
+  1 a 30 días anterior al escáner, y solo 20 son posteriores. En los 14 lotes con 10 sellos
+  o más, la fecha que más se repite es siempre de 4 a 27 días antes que la del lote. Reúne
+  587 de sus 822 sellos. En el lote del 13/05/2021, 126 de 135 dicen 16/04/2021.
+- **Lo que se dijo a las 11:45 hay que leerlo así:** que los sellos no se repetían por lote
+  era cierto solo a medias. Sí se repiten, pero unos días antes de la fecha del escáner.
+- **Falta saber de quién es el sello.** «Sello de Comparta» solo quiere decir que
+  «COMPARTA» está a menos de 150 letras de la palabra. Como toda factura va dirigida a
+  Comparta, puede ser el nombre del cliente.
+- Con esto salió la versión 6 del informe ejecutivo (nota de 2026-12-10_1210).
 
 #### PENDIENTE
 
 - ~~Correrla en el PC con el caso real~~: hecho el 10-12 a las 10:54 (arriba).
 - ~~Correr la versión 2026-12-10.2 con `--conciliacion`~~: hecho el 10-12 a las 11:45.
-- **Correr la versión 2026-12-10.3** (el diagnóstico) y, con lo que muestre, decidir de
-  dónde sale la fecha del sello. Mirar a mano 3 o 4 facturas de un lote grande, como el
-  13/05/2021, cuyo sello no coincide con el escáner.
+- ~~Correr la versión 2026-12-10.3~~: hecho el 10-12 a las 12:43 (arriba).
+- **Yesid: mirar 2 o 3 sellos del lote del 13/05/2021**, los que dicen 16/04/2021, en la
+  hoja `Con_sello` de `SELLOS_DE_RADICACION_20261210_124314.xlsx`. Decir de quién es el
+  sello (Comparta o la Clínica) y qué fecha trae, sin nombres de pacientes.
+- **Preguntarle a la Clínica** qué fecha anota la columna FECHA RADICACION de su hoja
+  ESCANER: ¿el envío, el recibido de Comparta o el día en que lo anotó?
+- **Claude, después de eso:** si el sello no es de Comparta, cambiar en el detector la
+  etiqueta «sello de Comparta», o la regla que la pone, con su prueba.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
   frase y la página. Eso dice si las palabras sirven o hay que afinarlas.
 

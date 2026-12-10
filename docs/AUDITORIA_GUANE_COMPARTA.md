@@ -859,6 +859,14 @@ nuevo:
 
 Detalle y correcciones: `bitacora/2026-12-10_1210_auditoria-guane-comparta-el-informe-ejecutivo-version-5.md`.
 
+**La versión 6 (10-12, tarde).** Sale con lo que mostró el diagnóstico de las 12:43 (abajo,
+en «Lo que mostró el diagnóstico»). Es `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`,
+con las mismas reglas, para guardarlo junto al v5 sin reemplazarlo. Cambia la parte 5.4, la
+caja de lo esencial, el paso 2 del plan y el anexo:
+- el sello y el escáner van desfasados de forma ordenada, de 4 a 27 días por lote;
+- falta saber de quién es el sello;
+- «con "Comparta" cerca» no dice de quién es el sello.
+
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y
@@ -1494,6 +1502,47 @@ cd C:\motor-glosas\repo
 ```
 
 Sesión normal, sin administrador. Un par de minutos.
+
+### Lo que mostró el diagnóstico (10-12, 12:43)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt`, de la versión 2026-12-10.3. Las
+cifras del cruce son las mismas de las 11:45. Todo es preliminar.
+
+- **La fecha que toma el detector es la del sello, no la de la factura.**
+  - A 917 de los 958 sellos los marcó la palabra «RADICADO».
+  - En al menos 142, justo después dice «CUENTAS MEDICAS».
+  - En al menos 429, la fecha va justo después de «FECHA :».
+  - Frente a la factura, 851 son de 8 días a 12 meses posteriores, 38 son del mismo día y
+    36 son anteriores. Esos 36 no pueden ser la radicación de esa factura: se miran a mano.
+- **El sello y el escáner no se contradicen al azar: van desfasados.**
+  - De los 830 que se pueden comparar, 728 tienen el sello de 1 a 30 días antes que la
+    fecha del escáner: 481 de 8 a 30 días y 247 de 1 a 7.
+  - 62 son del mismo día, 20 son de 1 a 12 meses antes y solo 20 son posteriores.
+  - En los 14 lotes con 10 sellos o más, la fecha de sello que más se repite es siempre de
+    4 a 27 días antes que la del lote, y reúne 587 de sus 822 sellos. Por ejemplo:
+
+    | Lote del escáner | Sellos | La fecha que más se repite | Cuántas | Días |
+    |---|---:|---|---:|---:|
+    | 13/05/2021 | 135 | 16/04/2021 | 126 | −27 |
+    | 11/06/2021 | 88 | 25/05/2021 | 87 | −17 |
+    | 15/07/2021 | 59 | 02/07/2021 | 57 | −13 |
+    | 09/11/2020 | 48 | 31/10/2020 | 44 | −9 |
+    | 08/10/2020 | 73 | 03/10/2020 | 44 | −5 |
+- **Lo que quiere decir** (lo dedujo Claude, sin comprobar): el sello y el escáner hablan
+  de los mismos lotes en dos momentos distintos. La duda de las 11:45 se resuelve a medias.
+  Los sellos sí se repiten por lote, pero unos días antes de la fecha del escáner.
+- **Falta saber de quién es el sello.**
+  - Si es de Comparta (de su oficina de cuentas médicas), la fecha del sello sería la del
+    recibido, y la del escáner una posterior.
+  - Si es de la propia Clínica, la del escáner sería la del envío.
+  - En la tabla, «sello de Comparta» quiere decir que «COMPARTA» está a menos de 150 letras
+    de la palabra de recibido. Como toda factura va dirigida a Comparta, ese nombre puede
+    ser el del cliente: la tabla no dice de quién es el sello.
+  - Se resuelve de dos maneras: mirando 2 o 3 sellos en el PDF, y preguntándole a la
+    Clínica qué fecha anota la columna FECHA RADICACION de su hoja ESCANER.
+- Mientras tanto, sigue igual: ni el sello ni el escáner se usan como prueba de la fecha
+  (GC-06).
+- Con esto salió la versión 6 del informe ejecutivo, que cambia la parte 5.4.
 
 ## Qué sale del PC y qué no (GC-03)
 

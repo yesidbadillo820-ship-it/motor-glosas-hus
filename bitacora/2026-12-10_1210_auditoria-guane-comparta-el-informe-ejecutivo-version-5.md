@@ -116,6 +116,22 @@ comprobaron:
   - lo que hay que buscar da 1.344 y $298.296.348;
   - los sellos dan 4.395 y 1.741.
 
+**La versión 6 (10-12, tarde).** Yesid corrió el diagnóstico de las fechas a las 12:43. Se
+entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`, de 6 páginas, para
+guardarlo junto al v5 sin reemplazarlo. Cambia:
+- la parte 5.4: la fecha leída es la del sello, y el sello y el registro de la Clínica van
+  desfasados de forma ordenada (728 de 830 con el sello de 1 a 30 días antes; en los
+  lotes grandes, de 4 a 27 días);
+- la caja de lo esencial, que ahora dice que falta saber de quién es el sello;
+- la tabla de sellos, que ahora dice «con "Comparta" cerca», porque toda factura va
+  dirigida a Comparta;
+- el paso 2 del plan: mirar 2 o 3 sellos y preguntarle a la Clínica qué fecha anota su
+  hoja ESCANER;
+- el anexo, con la fuente de las 12:43.
+
+Las cifras se comprobaron contra el resumen que pegó Yesid. La fecha que más se repite en
+cada lote se contó en los 14 lotes con 10 sellos o más: 587 de 822 sellos.
+
 #### PENDIENTE
 
 - Poner en la portada del Word quién lo prepara y para quién: quedaron `[nombre]` y
