@@ -83,21 +83,38 @@ las 08:13.
 - **`glosadas_soportes.py`:** dice por factura qué trae su PDF de la Clínica y suma la
   plata por tipo. El grupo no cambia.
 
+**10-12: la lectura del ZIP y las glosadas con la versión 2026-12-10** (PR #1490).
+
+- **La lectura** (`--demas`, 09:16) pasó por el OCR los 4.190 PDF: 6.800 páginas en
+  46:52, a 0,41 segundos por página.
+- **Las glosadas** (09:18): los grupos no cambian. Las que tienen algo con su número
+  subieron a 555, porque ahora el número también sale en el texto del OCR.
+- **El archivo de la Clínica tiene un PDF de 1.650 de las 1.741 glosadas.** Lo que traen
+  (las cifras suman al peso: 1.741 y $325.304.839; por buscar, 1.344 y $298.296.348):
+
+  | Lo que trae | Glosadas | En juego | Por buscar | En juego |
+  |---|---:|---:|---:|---:|
+  | con soportes de la atención | 176 | $23.426.308 | 127 | $20.509.607 |
+  | solo papeles administrativos | 56 | $4.065.175 | 53 | $3.887.675 |
+  | solo la factura | 1.377 | $238.480.990 | 1.038 | $216.834.790 |
+  | nada que se reconozca | 41 | $531.725 | 41 | $531.725 |
+  | sin PDF en el archivo | 91 | $58.800.641 | 85 | $56.532.551 |
+
+- **Lo que se puede sacar:**
+  - 127 de las que hay que buscar tienen soportes de la atención en el archivo de la
+    Clínica, por $20.509.607 en juego. La clase sale de palabras: se revisa a mano;
+  - en 1.038, por $216.834.790, ese archivo solo trae la factura: los soportes hay que
+    buscarlos en otra parte;
+  - 85, por $56.532.551, no tienen nada en el archivo.
+  - Que estén en el archivo no prueba que se enviaran con la acreencia (GC-07). Cómo se
+    usan lo decide la apoderada (GC-06).
+
 #### PENDIENTE
 
-- **Lo que sigue con el ZIP, sin cambiar código:** PROCESAR (las huellas y las páginas de
-  lo nuevo) y GLOSADAS_SOPORTES. Esta última ya busca por el nombre, en todos los
-  orígenes, las glosadas del grupo D, las que no tienen PDF en la descarga de la
-  acreencia. Para las de los grupos B y C, y para pasar por el OCR los PDF de la Clínica,
-  hay que enseñarle a `relacionar.py` los nombres del ZIP. Hay que hacerlo sin mezclar
-  «está en el archivo de la Clínica» con «se envió con la acreencia» (GC-07).
-- **Leer el ZIP como origen 4** (lo que ya decía «LO QUE SIGUE» del 20-11):
-  - se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
-  - se corre el reconocimiento con los cuatro orígenes, que no repite lo ya
-    inventariado;
-  - Yesid sube el `RESUMEN_PARA_EL_CHAT` nuevo, que solo trae cifras.
-  - Si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
-    GLOSADAS_SOPORTES, para rehacer las 1.344 por buscar.
+- ~~Lo que sigue con el ZIP y leerlo como origen 4~~: **hecho el 09-12 y el 10-12.** Se
+  leyó como origen 4, pasaron PROCESAR, LEER_SOPORTES con `--demas` y GLOSADAS_SOPORTES,
+  y la versión 2026-12-10 le enseñó a `relacionar.py` los nombres del ZIP sin mezclar el
+  archivo de la Clínica con lo que se envió (GC-07). Las cifras están arriba.
 - **Para el apoderado** (no lo decide Claude, GC-06):
   - si las 36 facturas del expediente fuera de la lista de la acreencia se reclamaron en
     otra parte;
@@ -107,10 +124,15 @@ las 08:13.
 
 #### LO QUE SIGUE
 
-- Con la versión 2026-12-10 ya fusionada: `LEER_SOPORTES_AUDITORIA.cmd --demas`, que tarda
-  cerca de una hora, y después `GLOSADAS_SOPORTES_AUDITORIA.cmd`. Su resumen dice cuánta
-  plata de las facturas por buscar tiene soportes de la atención en el archivo de la
-  Clínica.
+- Revisar a mano, en la hoja `Archivo_de_la_Clinica` del Excel de las glosadas del 10-12
+  a las 09:18, las 127 por buscar con soportes en el archivo de la Clínica. Están
+  primero y de más plata a menos.
+- Para las 1.038 con solo la factura y las 85 sin nada: la búsqueda por paciente en el
+  sistema de la Clínica, o el CD (P-230).
+- Lo propuso Claude: una clase de página para el sello de radicación de Comparta en la
+  factura escaneada. Mostraría la radicación factura por factura, sin repetir el OCR.
+  **Hecho el 10-12** («si hazlo»): `SELLOS_RADICACION_AUDITORIA.cmd`. Está en la nota
+  `2026-12-10_0939_auditoria-guane-comparta-el-sello-de-recibido-de-comparta.md`.
 
 #### CHANGELOG
 
