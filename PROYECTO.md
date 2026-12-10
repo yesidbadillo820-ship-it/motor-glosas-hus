@@ -415,17 +415,28 @@ Lo de esta semana, con su fuente:
   sección 7 lleva al pie lo que decidió).
 - Confirmados como quedaron: G-62, PN-90, PN-91 y PN-92; los estados viejos
   «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» se quedan en la lista de éxitos.
-- Lo que falta construir (cada uno con su prueba y en PR en borrador):
-  - [ ] P-295 · el gate sigue revisando y solo el caso difícil va a Claude (PN-44), con
+- Lo que había que construir (cada uno con su prueba y en PR en borrador):
+  - [x] P-295 · el gate sigue revisando y solo el caso difícil va a Claude (PN-44), con
     tope de US$ 50 al mes de Anthropic; la medición dice en qué glosa salió cada cita
-    frenada.
+    frenada (#1460, fusionado el 09-12).
   - [x] P-264 · no se manda nada a las entidades de la ficha hasta que Cartera revise sus
     direcciones (09-12, en el PR de G-73).
-  - [ ] P-262 · listar las 117 de PENDIENTES en Horus (solo lee) y cruzarlas con el motor.
-  - [ ] P-199 (4) · quitar el escritorio remoto y la llave de larga duración.
-  - [ ] P-39 · los datos del caso de NUEVA EPS en la prueba, por inventados.
-  - [ ] P-266, P-268, P-269 y los demás del grupo B que no estaban aplicados; los 54 del
-    grupo R y los del grupo E con obra.
+  - [x] P-262 · listar las 117 de PENDIENTES en Horus (solo lee) y cruzarlas con el motor
+    (#1461, fusionado el 09-12).
+  - [x] P-199 (4) · quitar el escritorio remoto y la llave de larga duración (#1458,
+    fusionado el 09-12).
+  - [x] P-39 · los datos del caso de NUEVA EPS en la prueba, por inventados (#1478,
+    fusionado el 10-12).
+  - [x] Grupo B: los 19 que no estaban aplicados (#1462, #1464, #1465 y #1467, fusionados
+    el 09-12).
+  - [x] Grupo R: de los 54, los 33 con obra (R1 a R8: #1470, #1473, #1474, #1482, #1483,
+    #1484, #1485 y #1487, fusionados el 09-12 y el 10-12). Los otros 21 se quedan como están.
+  - [x] Grupo E con obra: E1 (#1478), E2 (#1480), E3 (#1481), E5 (#1489) y E6 (#1488),
+    fusionados el 10-12.
+  - [ ] Grupo E, lote 4 (#1486, en borrador, VERDE con la base del 10-12): P-81, P-197,
+    P-09, P-16, P-04, P-19 y P-172.
+  - [ ] Lo que depende del PC o de Yesid: P-178 (F8, contar 30 días), P-185, P-210 y P-218
+    (lecturas en el PC), y P-58, P-34 y P-273 (su palabra o su caso).
 - Lo que espera a otros (grupo C, y P-44 y P-284): Contratación (FOMAG −15 % por escrito
   con el Acta 012, y los contratos nuevos de P-274), el abogado de SINAC y después
   Jurídica del HUS (P-285, P-288, P-290 y las demás de normas), Costos, Facturación,
