@@ -33,7 +33,16 @@ QUÉ HACE, con lo que ya guardaron las etapas 1, 2 y 5:
     - si cerca dice devolución, rechazo o anulación;
     - si la página es un soporte de la atención (historia, epicrisis, resultados…),
       donde la palabra puede ser texto clínico.
- 5. Entrega:
+ 5. Con `--conciliacion` (versión 2026-12-10.2) lee la hoja ESCANER del libro de
+    conciliación de la Clínica (CONCILIACION_GUANE.xlsx) y compara la fecha del sello de
+    cada factura con la fecha de radicación que anotó la Clínica. De esa hoja solo toma
+    NRO FACTURA, FECHA RADICACION y OBSERVACION: la columna del paciente no se lee
+    (GC-03), y el libro no se cambia (GC-02). Arma además una tabla por lote (cada fecha
+    de radicación del escáner): dónde el sello coincide, dónde dice otra fecha y dónde no
+    se vio sello. Lo propuso Claude el 10-12-2026, al ver en la primera corrida real que
+    el escáner trae solo 29 fechas de radicación (GC-08: «te autorizo para todo arranca
+    con todo»).
+ 6. Entrega:
     - `08_CRUCE_DEMANDA_FACTURAS_SOPORTES/SELLOS_DE_RADICACION_<fecha>.xlsx`;
     - el resumen para el chat, solo con cifras, y la anotación en la bitácora.
 
@@ -42,7 +51,9 @@ aparece, así que «sin sello en el texto» no prueba que la factura no se radic
 Las palabras son PRELIMINARES: la frase de cada una va en el Excel para revisarla a mano,
 y la primera corrida con el caso real es la que dice si hay que afinarlas. Un sello puede
 ser de otro trámite (la acreencia, el recurso): por eso van la frase y el año. Y nada de
-esto dice qué se envió con la acreencia (GC-07).
+esto dice qué se envió con la acreencia (GC-07). La fecha del escáner es el registro de
+la Clínica, no el recibido de Comparta: donde coincide con el sello, las dos fuentes dicen
+lo mismo.
 
 PRIVACIDAD (GC-03): el resumen para el chat solo trae cifras. Las frases se quedan en el
 Excel, en el PC.
@@ -58,7 +69,9 @@ import re
 import sqlite3
 import sys
 import textwrap
-from collections import Counter
+import warnings
+import zipfile
+from collections import Counter, defaultdict
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -70,7 +83,7 @@ rc.recordar_este_programa(__file__)
 import leer_soportes as ls  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-12-10"
+VERSION = "2026-12-10.2"
 
 SELLO = "SELLO DE COMPARTA"
 POSIBLE = "POSIBLE SELLO"
@@ -93,6 +106,19 @@ LA_MISMA = "la fecha del sello es la misma de la factura: puede ser la fecha imp
 CON_NO = "dice «NO» antes de la palabra: puede ser «no radicado» (queda como posible)"
 DEVOLUCION = "cerca dice devolución, rechazo o anulación: revisar"
 DE_LA_ATENCION = "está en una página de la atención: puede ser texto clínico, no el sello"
+# El cruce con la hoja ESCANER del libro de conciliación de la Clínica (versión
+# 2026-12-10.2): cómo se ve la fecha del sello frente a la fecha de radicación que anotó
+# la Clínica para esa factura.
+COINCIDE = "coincide"
+OTRA_FECHA = "otra fecha"
+SOLO_ESCANER = "sin sello: solo la fecha del escáner"
+SIN_FECHA_ESC = "sin fecha en el escáner"
+NO_ESTA = "no está en el escáner"
+NO_REPORTA = "NO REPORTA"
+MAL_ESCRITA = "mal escrita"
+EN_BLANCO = "en blanco"
+# A cuántos días un sello con otra fecha se cuenta como «cerca» de la del escáner.
+CERCA = 3
 ALERTAS = {
     ANTERIOR: "fecha anterior a la factura",
     LA_MISMA: "la misma fecha de la factura",
@@ -340,6 +366,127 @@ def alerta_de_la_fecha(sello: dt.date | None, factura_iso: str | None) -> str:
     return LA_MISMA if sello.isoformat() == factura_iso else ""
 
 
+def _numero_del_escaner(valor) -> str | None:
+    """El número de una factura de la hoja ESCANER, sin «CGU» ni ceros a la izquierda:
+    183478, «183478» y «CGU183478» son la misma. Lo que no tiene esa forma («1}2149») no se
+    toma: no se adivina el número."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, float):
+        return str(int(valor)) if valor.is_integer() else None
+    m = re.fullmatch(r"[A-Z]{0,4}[\s\-]*(\d+)", str(valor or "").strip().upper())
+    return str(int(m[1])) if m else None
+
+
+def _fecha_del_escaner(valor) -> tuple[dt.date | None, str, str]:
+    """(la fecha de radicación, su estado, lo que dice la celda). El estado es «con
+    fecha» si hay una fecha, NO_REPORTA, MAL_ESCRITA («10-03-202») o EN_BLANCO."""
+    if isinstance(valor, dt.datetime):
+        return valor.date(), "con fecha", ""
+    if isinstance(valor, dt.date):
+        return valor, "con fecha", ""
+    texto = str(valor if valor is not None else "").strip()
+    if not texto:
+        return None, EN_BLANCO, ""
+    if ls.normalizar(texto) == NO_REPORTA:
+        return None, NO_REPORTA, texto
+    m = re.fullmatch(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})", texto)
+    f = _fecha(int(m[3]), int(m[2]), int(m[1])) if m else None
+    return (f, "con fecha", "") if f else (None, MAL_ESCRITA, texto)
+
+
+def leer_escaner(ruta: Path) -> dict[str, list[tuple]] | str:
+    """La hoja ESCANER del libro de conciliación de la Clínica: de cada número de factura,
+    sus renglones (fecha de radicación, estado, lo que dice la celda, observación). Solo
+    lee las columnas NRO FACTURA, FECHA RADICACION y OBSERVACION: la del paciente no se
+    toca (GC-03). Un texto si no se puede leer."""
+    from openpyxl import load_workbook
+    from openpyxl.utils.exceptions import InvalidFileException
+
+    try:
+        with warnings.catch_warnings():
+            # El libro trae formatos condicionales que openpyxl no maneja y lo avisa en
+            # pantalla. No cambia nada de lo que se lee.
+            warnings.simplefilter("ignore", UserWarning)
+            wb = load_workbook(ruta, read_only=True, data_only=True)
+    except (OSError, zipfile.BadZipFile, InvalidFileException, KeyError, ValueError) as e:
+        return f"no se pudo abrir el libro de conciliación ({type(e).__name__}): {ruta}"
+    try:
+        hoja = next(
+            (ws for ws in wb.worksheets if ls.normalizar(ws.title).startswith("ESCANER")), None
+        )
+        if hoja is None:
+            return f"el libro de conciliación no tiene la hoja ESCANER: {ruta}"
+        filas = hoja.iter_rows(values_only=True)
+        titulos = [rl._clave(c) for c in next(filas, ())]
+        if "nrofactura" not in titulos or "fecharadicacion" not in titulos:
+            return "la hoja ESCANER no tiene las columnas NRO FACTURA y FECHA RADICACION"
+        i_fac, i_rad = titulos.index("nrofactura"), titulos.index("fecharadicacion")
+        i_obs = titulos.index("observacion") if "observacion" in titulos else None
+
+        def celda(fila: tuple, i: int | None):
+            return fila[i] if i is not None and i < len(fila) else None
+
+        salida: dict[str, list[tuple]] = defaultdict(list)
+        for fila in filas:
+            n = _numero_del_escaner(celda(fila or (), i_fac))
+            if n:
+                obs = str(celda(fila, i_obs) or "").strip()
+                salida[n].append((*_fecha_del_escaner(celda(fila, i_rad)), obs))
+        return dict(salida)
+    finally:
+        wb.close()
+
+
+def cruce_con_el_escaner(sello: dt.date | None, renglones: list[tuple]) -> dict:
+    """La fecha del sello frente a la de radicación que anotó la Clínica en la hoja ESCANER:
+    {estado, fechas, texto, dias, observacion}. Con varios renglones del mismo número vale
+    la fecha más cercana a la del sello. `dias` es el sello menos el escáner."""
+    observacion = " · ".join(sorted({o for *_r, o in renglones if o}))
+    if not renglones:
+        return {"estado": NO_ESTA, "fechas": [], "texto": NO_ESTA, "dias": None, "observacion": ""}
+    fechas = sorted({f for f, _e, _t, _o in renglones if f})
+    if not fechas:
+        texto = " · ".join(
+            sorted({f"{e}: {t}" if e == MAL_ESCRITA else e for _f, e, t, _o in renglones})
+        )
+        return {
+            "estado": SIN_FECHA_ESC,
+            "fechas": [],
+            "texto": texto,
+            "dias": None,
+            "observacion": observacion,
+        }
+    texto = " · ".join(f"{f:%d/%m/%Y}" for f in fechas)
+    if sello is None:
+        return {
+            "estado": SOLO_ESCANER,
+            "fechas": fechas,
+            "texto": texto,
+            "dias": None,
+            "observacion": observacion,
+        }
+    dias = min(((sello - f).days for f in fechas), key=abs)
+    estado = COINCIDE if dias == 0 else OTRA_FECHA
+    return {
+        "estado": estado,
+        "fechas": fechas,
+        "texto": texto,
+        "dias": dias,
+        "observacion": observacion,
+    }
+
+
+def _coincide(c: dict | None) -> str:
+    """Lo que dice la columna «¿el sello coincide con el ESCANER?»."""
+    if not c or c["dias"] is None:
+        return ""
+    if c["dias"] == 0:
+        return "sí"
+    cuantos = abs(c["dias"])
+    return f"no: el sello es {cuantos} día{'s' if cuantos > 1 else ''} {'después' if c['dias'] > 0 else 'antes'}"
+
+
 TITULOS = [
     "factura",
     "fecha de la factura",
@@ -357,6 +504,9 @@ TITULOS = [
     "en el PDF de la acreencia",
     "en el PDF del archivo de la Clínica",
     "alerta",
+    "radicación según el ESCANER",
+    "¿el sello coincide con el ESCANER?",
+    "observación del ESCANER",
 ]
 _RECLAMADO, _EN_JUEGO, _EN_QUE_PDF, _CLASE, _PALABRA = 3, 4, 7, 9, 10
 
@@ -370,9 +520,11 @@ def armar_filas(
     lugares: dict[tuple[str, int], list[str]],
     folios: dict[int, list[tuple]],
     leidos: set[int],
+    escaner: dict[str, list[tuple]] | None = None,
 ) -> list[dict]:
     """Una fila por factura reclamada, en el orden del CSV de la acreencia. `lugares` es,
-    de cada factura y PDF, dónde están sus copias (de la acreencia y de la Clínica)."""
+    de cada factura y PDF, dónde están sus copias (de la acreencia y de la Clínica).
+    `escaner`, si se dio el libro de conciliación, es lo de su hoja ESCANER."""
     filas = []
     for f in facturas:
         n = f["numero"]
@@ -382,12 +534,14 @@ def armar_filas(
         fecha = r.get("fecha")
         alertas = [*r.get("alertas", []), alerta_de_la_fecha(fecha, f.get("fecha_iso"))]
         alertas = [a for a in alertas if a]
+        cruce = None if escaner is None else cruce_con_el_escaner(fecha, escaner.get(n, []))
         filas.append(
             {
                 "resultado": r["resultado"],
                 "con_81": bool(con_81 and n in con_81),
                 "fecha": fecha,
                 "alertas": alertas,
+                "cruce": cruce,
                 "valores": [
                     ls._factura(f),
                     f["fecha"],
@@ -405,6 +559,9 @@ def armar_filas(
                     _en(acreencia),
                     _en(clinica),
                     "; ".join(alertas),
+                    cruce["texto"] if cruce else "",
+                    _coincide(cruce),
+                    cruce["observacion"] if cruce else "",
                 ],
             }
         )
@@ -419,8 +576,130 @@ def _renglones(titulo: str, cuentas: list[tuple[str, int]]) -> list[str]:
     )
 
 
+TITULOS_LOTES = [
+    "fecha de radicación (ESCANER)",
+    "facturas reclamadas",
+    "con sello o posible que coincide",
+    "con sello o posible de otra fecha",
+    "sin sello ni posible",
+    "valor reclamado",
+    "con la 8.1",
+    "en juego (8.1)",
+]
+
+
+def lotes_del_escaner(filas: list[dict]) -> list[list]:
+    """Una fila por cada fecha de radicación de la hoja ESCANER (cada lote que radicó la
+    Clínica): cuántas facturas reclamadas trae, en cuántas el sello coincide con esa fecha,
+    en cuántas dice otra, cuántas no muestran sello, y su plata. Una factura con dos
+    fechas en el escáner cuenta en los dos lotes."""
+    lotes: dict[dt.date, list] = {}
+    for f in filas:
+        for fecha in (f.get("cruce") or {}).get("fechas", []):
+            lote = lotes.setdefault(fecha, [fecha.strftime("%d/%m/%Y"), 0, 0, 0, 0, 0, 0, 0])
+            lote[1] += 1
+            if f["resultado"] in (SELLO, POSIBLE):
+                lote[2 if f["fecha"] == fecha else 3] += 1
+            else:
+                lote[4] += 1
+            lote[5] += f["valores"][_RECLAMADO] or 0
+            if f["con_81"]:
+                lote[6] += 1
+                lote[7] += f["valores"][_EN_JUEGO] or 0
+    return [lotes[k] for k in sorted(lotes)]
+
+
+def _tabla(titulos: list[str], filas: list[list[str]], primera: int) -> list[str]:
+    """Una tabla de texto: la primera columna a la izquierda, las demás a la derecha."""
+    anchos = [max([len(t)] + [len(f[i]) for f in filas]) + 2 for i, t in enumerate(titulos)]
+    anchos[0] = max(anchos[0], primera)
+
+    def renglon(celdas: list[str]) -> str:
+        return (
+            "  "
+            + f"{celdas[0]:<{anchos[0]}}"
+            + "".join(f"{c:>{a}}" for c, a in zip(celdas[1:], anchos[1:]))
+        )
+
+    return [renglon(titulos)] + [renglon(f) for f in filas]
+
+
+def seccion_del_escaner(filas: list[dict], con_81: set[str] | None) -> list[str]:
+    """Lo del cruce con la hoja ESCANER para el resumen: solo cifras y fechas de lote."""
+    L = [
+        "",
+        "EL CRUCE CON LA HOJA ESCANER (la fecha de radicación que anotó la Clínica)",
+    ]
+    filas_tabla = []
+    for etiqueta, fs in [
+        (ETIQUETAS[e], [f for f in filas if f["resultado"] == e]) for e in ORDEN
+    ] + [("total", filas)]:
+        estados = Counter(f["cruce"]["estado"] for f in fs)
+        con_sello = any(f["resultado"] in (SELLO, POSIBLE) for f in fs) or etiqueta == "total"
+        filas_tabla.append(
+            [
+                etiqueta,
+                rc._miles(len(fs)),
+                rc._miles(sum(1 for f in fs if f["cruce"]["fechas"])),
+                rc._miles(estados[COINCIDE]) if con_sello else "-",
+                rc._miles(estados[OTRA_FECHA]) if con_sello else "-",
+                rc._miles(estados[SIN_FECHA_ESC]),
+                rc._miles(estados[NO_ESTA]),
+            ]
+        )
+    L += _tabla(
+        ["sello", "facturas", "con fecha", "coincide", "otra fecha", "sin fecha", "no está"],
+        filas_tabla,
+        0,
+    )
+    otras = [f for f in filas if f["cruce"]["estado"] == OTRA_FECHA]
+    if otras:
+        fechas_de_lote = {d for f in filas for d in f["cruce"]["fechas"]}
+        cerca = sum(1 for f in otras if abs(f["cruce"]["dias"]) <= CERCA)
+        de_otro_lote = sum(
+            1 for f in otras if abs(f["cruce"]["dias"]) > CERCA and f["fecha"] in fechas_de_lote
+        )
+        L += _renglones(
+            "de los sellos con otra fecha",
+            [
+                (f"a {CERCA} días o menos", cerca),
+                ("en la fecha de otro lote", de_otro_lote),
+                ("el resto", len(otras) - cerca - de_otro_lote),
+            ],
+        )
+    devueltas = [f for f in filas if "DEVOLUCION" in ls.normalizar(f["cruce"]["observacion"])]
+    if devueltas:
+        L += _renglones(
+            "con «DEVOLUCION» en la observación del escáner",
+            [
+                ("facturas", len(devueltas)),
+                ("de ellas con sello o posible", sum(1 for f in devueltas if f["fecha"])),
+            ],
+        )
+    lotes = lotes_del_escaner(filas)
+    if lotes:
+        con_coincidencia = sum(1 for lo in lotes if lo[2])
+        L += [
+            "",
+            f"LOS LOTES DEL ESCÁNER: {rc._miles(len(lotes))} FECHAS DE RADICACIÓN"
+            f" (en {rc._miles(con_coincidencia)} hay al menos un sello que coincide)",
+        ]
+        titulos = ["fecha", "facturas", "coincide", "otra fecha", "sin sello", "reclamado"]
+        if con_81 is not None:
+            titulos += ["con la 8.1", "en juego"]
+        tabla = []
+        for lo in lotes:
+            celdas = [lo[0], *(rc._miles(x) for x in lo[1:5]), ls._plata(lo[5])]
+            if con_81 is not None:
+                celdas += [rc._miles(lo[6]), ls._plata(lo[7])]
+            tabla.append(celdas)
+        L += _tabla(titulos, tabla, 0)
+    return L
+
+
 def armar_resumen(filas: list[dict], con_81: set[str] | None) -> str:
-    """El resumen para el chat: solo cifras (GC-03)."""
+    """El resumen para el chat: solo cifras (GC-03). Con el libro de conciliación, también
+    el cruce con su hoja ESCANER."""
 
     def cifras(fs: list[dict], i: int) -> list[str]:
         return [rc._miles(len(fs)), ls._plata(sum(f["valores"][i] or 0 for f in fs))]
@@ -463,6 +742,8 @@ def armar_resumen(filas: list[dict], con_81: set[str] | None) -> str:
             L += _renglones(titulo, Counter(f["valores"][i] for f in vistos).most_common())
         alertas = Counter(a for f in vistos for a in f["alertas"])
         L += _renglones("con alerta", [(corto, alertas[a]) for a, corto in ALERTAS.items()])
+    if filas and filas[0].get("cruce") is not None:
+        L += seccion_del_escaner(filas, con_81)
     L += [
         "",
         "LO QUE ESTO NO DICE",
@@ -473,11 +754,17 @@ def armar_resumen(filas: list[dict], con_81: set[str] | None) -> str:
         "  - Un sello puede ser de otro trámite (la acreencia, el recurso): se mira el año.",
         "  - No dice qué se envió con la acreencia (GC-07).",
     ]
+    if filas and filas[0].get("cruce") is not None:
+        L += [
+            "  - La fecha del escáner la anotó la Clínica: muestra su registro, no el recibido",
+            "    de Comparta. Donde coincide con el sello, las dos fuentes dicen lo mismo.",
+        ]
     return "\n".join(x.rstrip() for x in L) + "\n"
 
 
 def exportar(carpeta: Path, marca: str, resumen: str, filas: list[dict]) -> Path:
-    """El Excel: Todas, y aparte las de sello y las de posible sello, de más plata a menos."""
+    """El Excel: Todas, y aparte las de sello y las de posible sello, de más plata a menos.
+    Con el libro de conciliación, también la hoja de los lotes del escáner."""
     mem = sqlite3.connect(":memory:")
     consultas = {"Todas": rl._hoja(mem, "todas", TITULOS, [f["valores"] for f in filas])}
     for estado, hoja in ((SELLO, "Con_sello"), (POSIBLE, "Posible_sello")):
@@ -486,6 +773,10 @@ def exportar(carpeta: Path, marca: str, resumen: str, filas: list[dict]) -> Path
             key=lambda f: (-(f["valores"][_RECLAMADO] or 0), f["valores"][0]),
         )
         consultas[hoja] = rl._hoja(mem, hoja.lower(), TITULOS, [f["valores"] for f in de_este])
+    if filas and filas[0].get("cruce") is not None:
+        consultas["Por_lote_del_escaner"] = rl._hoja(
+            mem, "lotes", TITULOS_LOTES, lotes_del_escaner(filas)
+        )
     salida = rc.escribir_excel(mem, carpeta / f"SELLOS_DE_RADICACION_{marca}", resumen, consultas)
     mem.close()
     return salida
@@ -503,6 +794,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--sabana", action="append", default=[], help="una sábana de Comparta (se puede repetir)"
     )
+    ap.add_argument(
+        "--conciliacion",
+        help="el libro CONCILIACION_GUANE.xlsx, para cruzar el sello con su hoja ESCANER",
+    )
     ap.add_argument("--sin-excel", action="store_true", help="no armar el Excel")
     a = ap.parse_args(argv)
     try:
@@ -512,6 +807,23 @@ def main(argv: list[str] | None = None) -> int:
     avance = rc.Avance()
     destino = Path(a.destino).expanduser()
     avance.decir(f"El sello de recibido de Comparta (versión {VERSION}). Solo lee.")
+    escaner = None
+    if a.conciliacion is not None:
+        ruta_libro = Path(a.conciliacion.strip()).expanduser()
+        if not a.conciliacion.strip():
+            escaner = "no se encontró el libro de conciliación: dé su ruta con --conciliacion"
+        elif not ruta_libro.is_file():
+            escaner = f"no existe el libro de conciliación: {ruta_libro}"
+        else:
+            escaner = leer_escaner(ruta_libro)
+        if isinstance(escaner, str):
+            avance.decir(f"[NO SE PUEDE SEGUIR] {escaner}")
+            return 2
+        con_fecha = sum(1 for rs in escaner.values() if any(r[0] for r in rs))
+        avance.decir(
+            f"  La hoja ESCANER: {rc._miles(len(escaner))} números de factura,"
+            f" {rc._miles(con_fecha)} con fecha de radicación."
+        )
     con = rl.abrir_para_consultar(destino)
     if isinstance(con, str):
         avance.decir(f"[NO SE PUEDE SEGUIR] {con}")
@@ -567,7 +879,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         con.close()
     filas = armar_filas(
-        facturas, con_81, recurso, de_la_acreencia, de_la_clinica, lugares, folios, leidos
+        facturas, con_81, recurso, de_la_acreencia, de_la_clinica, lugares, folios, leidos, escaner
     )
     resumen = armar_resumen(filas, con_81)
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")

@@ -1905,6 +1905,30 @@ decida (mandamiento 9 de `CLAUDE.md`).
   Al Ing. va el MASIVO; el OBJECIONES de recepción lo sube el auditor. → *Sin
   preguntar:* entregar el correo con el MASIVO, sin que lo pida (el 23-09 lo tuvo
   que pedir dos veces). *(23-09-2026 · chat L619, L698 y L707)*
+- **CO-33 · Lo que el Ing. no puede cargar por plano va a mano en DGH, con la
+  respuesta que se subió a VCO y la nota de la fecha.** El 09-12-2026 el Ing. Nelson
+  no pudo cargar el MASIVO de 25 facturas viejas: «presentan con el mismo no de
+  Glosa (Anulada y Confirmada) estas se deben cargar manualmente a DGH».
+  - Yesid, 10-12-2026: «hagame un excel con la respuesta misma que se subio al
+    portal y dejar como nota que esas facturas se subieron al portal colocndo la
+    fecha en que se subieron».
+  - Después dijo cómo debe quedar el texto: la respuesta, y debajo
+    «NOTA:» y «RESPUESTA RADICADA EN EL PORTAL VCO DE COOSALUD EL 22/09/2026.».
+  - La fecha es la del pantallazo de cierre de la factura. Él creía que era el 9
+    de septiembre, y los pantallazos dicen 22/09/2026.
+
+  → *Sin preguntar:* un Excel con un renglón por concepto de DGH. Lleva el código
+  y el texto de la planilla de VCO, el valor aceptado en 0 y la columna TEXTO
+  PARA DGH con ese formato.
+  - *Lo propuso Claude:* si la respuesta no termina en punto, se le pone, como
+    en su ejemplo.
+  - **«ESE HUS», sin puntos, en todo el texto para DGH.** Yesid, 10-12-2026:
+    «dejalo con ESE HUS sin puntos» y, sobre el del medio («…RESOLUCIÓN INTERNA
+    DE LA E.S.E. HUS»), «dejalo asi, el del medio tambien sin puntos». La
+    columna con lo que se subió a VCO queda igual que en VCO, porque es la
+    constancia de lo que se subió.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-09_1555_masivo-coosalud-de-las-25-…`)*
 
 ### 2.5 GI (radicado de la notificación)
 
@@ -11287,7 +11311,7 @@ aquí y pasa a su frente.
 
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Sí, se arregla.
-  Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  Hecho: PR #1464, fusionado el 09-12-2026.*
 - **P-12 · La copia del paquete del GI en Z:.** En julio iba en la carpeta del
   mes de `Z:\SERVIDOR GLOSAS\…\RESPUESTA GLOSA INICIAL\`, con la subcarpeta
   EVIDENCIAS SUBIDAS (la ruta completa de julio está en
@@ -11310,8 +11334,7 @@ aquí y pasa a su frente.
     carpetas entra por `Z:\…`, o por `\\?\UNC\Prime\…` si la letra no está.
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Esa es la regla,
-  y los bots entran por Z:\ (o por \\?\UNC\ si no está la letra). Falta hacerlo (lo hace
-  Claude, con su prueba y en PR en borrador).*
+  y los bots entran por Z:\ (o por \\?\UNC\ si no está la letra). Hecho: PR #1464, fusionado el 09-12-2026.*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
   - el 37915AV, que la base trae con un espacio especial pegado y que DGH no
@@ -11973,8 +11996,7 @@ aquí y pasa a su frente.
   *(28-11-2026 · los errores callados de la lista de la guardia ·
   `app/services/objeciones_dgh_service.py`, `renglones_por_aclarar` · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Que entre en la
-  lista «por aclarar», como los de $0. Falta hacerlo (lo hace Claude, con su prueba y en
-  PR en borrador).*
+  lista «por aclarar», como los de $0. Hecho: PR #1462, fusionado el 09-12-2026.*
 
 ### Dispensario / SIMED
 
@@ -12181,8 +12203,7 @@ aquí y pasa a su frente.
   decide Yesid ·
   `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Sí, el comando
-  del GI los copia ya con ese nombre. Falta hacerlo (lo hace Claude, con su prueba y en
-  PR en borrador).*
+  del GI los copia ya con ese nombre. Hecho: PR #1464, fusionado el 09-12-2026.*
 - **P-268 · Notas crédito: si en la carpeta ya hay un PDF con el mismo nombre y otro
   tamaño, ¿se reemplaza o se deja?** `tools/renombrar_y_organizar_notas.py` copia (o
   mueve, con `--mover`) cada nota a `<destino>\<Nota Electrónica>\`. Si ahí ya está un
@@ -12199,8 +12220,7 @@ aquí y pasa a su frente.
   *(28-11-2026 · lo vio Claude al revisar los errores callados · decide Yesid ·
   `bitacora/` del 28-11, «los 253 errores callados que quedaban»)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Que el primero
-  haga como el segundo: «CONFLICTO» sin reemplazar. Falta hacerlo (lo hace Claude, con
-  su prueba y en PR en borrador).*
+  haga como el segundo: «CONFLICTO» sin reemplazar. Hecho: PR #1462, fusionado el 09-12-2026.*
 
 ### ADRES y demás
 
@@ -12379,7 +12399,7 @@ aquí y pasa a su frente.
     Excel y un PNG. El plan está en PRI-26. Desde ahí, el PDF que va es el del motor
     (MG-27).
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así, y se
-  completa la ficha. Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  completa la ficha. Hecho: PR #1462, fusionado el 09-12-2026.*
 - **P-223 · La ficha de PROTEGER y la de PPL 2024 quedaron «por
   confirmar».** Yesid, el 17-11-2026, con 15 facturas del libro del día: «YA
   TENGO LAS FACTURAS A TRABAJAR UNA DE CADA ENTIDAD PARA PROBAR TODO EL
@@ -12780,8 +12800,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   · batería 9c39ebc3, BB-16 · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Se frena (NO LISTO), para que el auditor lo mire. Un escrito que se contradice
-  en la cifra le da a la entidad el argumento para ratificar. Falta hacerlo (lo hace
-  Claude, con su prueba y en PR en borrador).*
+  en la cifra le da a la entidad el argumento para ratificar. Hecho: PR #1480, fusionado el 10-12-2026.*
 - **P-44 · Contratos en fechas de borde.** Lo confirma Contratación:
   - FOMAG: ¿SOAT −15 % (la malla) o −20 % (el catálogo y el Acta 012)?
   - Policía, oncología, del 01-08 al 15-08-2026: el contrato de oncología ya había
@@ -12878,8 +12897,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   Queda: Cambiarlas como propuso Claude. «SIN QUE DENTRO DE ESE PLAZO NUESTRA
   INSTITUCIÓN RECIBIERA NOTIFICACIÓN FORMAL…» en la extemporánea; la frase de MG-07 en
   los cierres de ratificación y de Salud Total; y quitar «a falta de contrato» en el
-  Dispensario (DS-09). Falta hacerlo (lo hace Claude, con su prueba y en PR en
-  borrador).*
+  Dispensario (DS-09). Hecho: PR #1480, fusionado el 10-12-2026.*
 - **P-49 · Fuentes jurídicas sin contrastar.** El motor describe la Circular 030
   de 2013 como «errores formales subsanables» sin tener su texto oficial. La
   sentencia del Consejo de Estado 2018-00154 trae en el corpus una frase literal
@@ -12904,8 +12922,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   sección empieza con «CÓDIGO SO0801:», sin el rótulo «═══» de la pantalla) y el
   valor aceptado como está. *(13-10-2026 · batería 9c39ebc3 · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
-  Queda: Cada concepto con su propio aceptado. Es lo que pide el DGH por renglón. Falta
-  hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  Queda: Cada concepto con su propio aceptado. Es lo que pide el DGH por renglón. Hecho: PR #1481, fusionado el 10-12-2026.*
 - **P-51 · Qué cuenta como afirmar un soporte o un dato clínico.**
   - «El hospital puede aportar el RIPS y la factura que atestiguan la estancia»
     (N23-3): hoy queda NO LISTO, porque ofrece el RIPS diciendo lo que prueba.
@@ -12995,8 +13012,7 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Que lo diga, también en el texto fijo. Es un dato que sale de la tabla del
-  motor, no de la IA. Falta hacerlo (lo hace Claude, con su prueba y en PR en
-  borrador).*
+  motor, no de la IA. Hecho: PR #1481, fusionado el 10-12-2026.*
 - **P-61 · El fundamento de una glosa de soportes que pide la orden médica y el
   resultado.** Hoy la IA recibe la historia clínica (Res. 1995) y el RIPS (Res.
   948 de 2026), que no tratan de eso (N08). ¿Qué fundamento quiere, o ninguno y
@@ -13369,8 +13385,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   la dejen para el motor, como la extemporánea desde MG-30. *Mientras tanto:*
   como está. *(30-11-2026 · revisión de MG-30 · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Que esas dos la
-  dejen para el motor, como la extemporánea (MG-30). Falta hacerlo (lo hace Claude, con
-  su prueba y en PR en borrador).*
+  dejen para el motor, como la extemporánea (MG-30). Hecho: PR #1464, fusionado el 09-12-2026.*
 - **P-276 · El MASIVO para el Ing. que arma el motor: qué va y qué no.** Yesid lo
   pidió el 01-12-2026: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y
   después «dale, hágalo primero». El formato es el suyo (CO-26 a CO-30, DS-22). *Lo
@@ -13759,8 +13774,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Que salgan, con su código y su valor. En una hoja aparte «ACEPTADAS», para que
-  no se pierdan y no se mezclen con lo defendido. Falta hacerlo (lo hace Claude, con su
-  prueba y en PR en borrador).*
+  no se pierdan y no se mezclen con lo defendido. Hecho: PR #1478, fusionado el 10-12-2026.*
 - **P-84 · ¿Se puede aceptar al contestar una glosa ratificada?** En el motor,
   RATIFICADA es también la etapa en que el HUS todavía contesta (así se
   importa la hoja R de recepción). Hoy re-analizar no deja cambiar lo aceptado
@@ -14583,7 +14597,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-11-24_1420_proteger-el-escrito-de-quemados-lo-arma-el-motor-y-su-portal.md`
   *(24-11-2026 · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: La ficha pasa a
-  GENESIS. Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  GENESIS. Hecho: PR #1462, fusionado el 09-12-2026.*
 - **P-250 · El XML de la factura y el ZIP de la DIAN, ¿cuentan como «la factura
   electrónica»?** Salió de la misma HUS0000574344. Para una glosa TA (y FA, DE) el
   motor exige «la factura electrónica», y solo cuenta el PDF `FEV_…`. En la
@@ -14621,8 +14635,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *(25-11-2026 · medición del libro del 17-11 · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Texto fijo de
-  ratificada cuando no trae motivo. Falta hacerlo (lo hace Claude, con su prueba y en PR
-  en borrador).*
+  ratificada cuando no trae motivo. Hecho: PR #1464, fusionado el 09-12-2026.*
 - **P-256 · Cambiar una palabra del escrito sin la IA.** El 26-11, en el TA0201 de
   la HUS0000577566, el escrito del motor tenía un solo dato malo, la vigencia. Hubo
   que corregirlo con «Refinar» y salió mal dos veces:
@@ -14800,8 +14813,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *(26-11-2026 · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Sí: la sugerencia dice REVISAR en vez de aceptar. Para que el motor diga lo
-  mismo en todas partes; la cifra la pone el gestor. Falta hacerlo (lo hace Claude, con
-  su prueba y en PR en borrador).*
+  mismo en todas partes; la cifra la pone el gestor. Hecho: PR #1478, fusionado el 10-12-2026.*
 - **P-261 · Lo que le falta al robot de FOMAG (G-59, 27-11-2026).** El robot ya
   escribe y guarda en Horus la respuesta inicial (pestaña PENDIENTES). Faltan
   cuatro cosas, y cada una se hace cuando llegue un caso de verdad:
@@ -14848,8 +14860,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - *Mientras tanto:* la ventana de una glosa de PROTEGER dice que se contesta en
     GENESIS y pide la evidencia. *(27-11-2026 · lo propuso Claude · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
-  Queda: Se construye, como el de Horus. Falta hacerlo (lo hace Claude, con su prueba y
-  en PR en borrador).*
+  Queda: Se construye, como el de Horus. Hecho: PR #1489, fusionado el 10-12-2026.*
 - **P-264 · Las direcciones de la ficha de Cartera para el correo de la respuesta
   (G-63).** Ocho entidades se contestan por correo con las direcciones de su ficha:
   ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SANITAS, SOS y SSS.
@@ -14924,8 +14935,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-301).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así, y el
-  singular cuando va una sola factura. Falta hacerlo (lo hace Claude, con su prueba y en
-  PR en borrador).*
+  singular cuando va una sola factura. Hecho: PR #1462, fusionado el 09-12-2026.*
 
 - **P-305 · Los días que se le dicen a una persona se cuentan hoy (03-12-2026).** Estaba
   anotado dos veces como pendiente (01-12 y 03-12): la misma factura de POSITIVA
@@ -14959,7 +14969,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *(03-12-2026 · `bitacora/2026-12-03_1223_el-plazo-se-cuenta-hoy-en-analizar-alertas-y-campana.md`
   · `tests/test_api/test_el_plazo_vivo.py`)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así, y la campana
-  con «Las mías». Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  con «Las mías». Hecho: PR #1465, fusionado el 09-12-2026.*
 - **P-306 · «Validar» y «Mi día» de la página de siempre, con las cuentas del motor
   (03-12-2026).** Yesid fusionó el #1402 (P-305) y dijo «sigue con lo de la página».
 
@@ -15518,7 +15528,7 @@ Claude; nada está aprobado.
   como está; no se cambia sin su orden. *(29-10-2026 · chat · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Quien no ve al paciente lo baja con iniciales y cada descarga queda anotada.
-  Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  Hecho: PR #1478, fusionado el 10-12-2026.*
 - **P-159 · Los PDF de Y: (historia clínica, epicrisis): ¿quién los abre?**
   *Hallado el 29-10-2026, comprobado en el código.*
   - `/soportes-auto/archivo` y la lista `/soportes-auto/factura/{numero}`
@@ -15531,8 +15541,7 @@ Claude; nada está aprobado.
   abre, y gestores y coordinación siguen igual, con la auditoría. *Mientras
   tanto:* sigue como está. *(29-10-2026 · chat · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: El de consulta no
-  los abre; gestores y coordinación igual. Falta hacerlo (lo hace Claude, con su prueba
-  y en PR en borrador).*
+  los abre; gestores y coordinación igual. Hecho: PR #1462, fusionado el 09-12-2026.*
 - **P-157 · ¿Al gestor también se le quitan «Mi día» y «Mi desempeño»?** Él no
   tiene «Expediente», así que perdería esas pantallas. Además, «Mi día» es una
   de sus seis pantallas de todos los días (decisión del 06-10). *Mientras
@@ -15679,8 +15688,7 @@ Claude; nada está aprobado.
   como en la bandeja. *Mientras tanto:* todo el hospital, como hoy.
   *(10-11-2026 · prueba y error del menú · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Poner «Las mías /
-  Todas», como en la bandeja. Falta hacerlo (lo hace Claude, con su prueba y en PR en
-  borrador).*
+  Todas», como en la bandeja. Hecho: PR #1465, fusionado el 09-12-2026.*
 - **P-187 · Validadores: lo que falta de la pestaña «RIPS» y la marca «En
   prueba».** Salió en la prueba en vivo del 11-11
   (`bitacora/2026-11-11_0917_prueba-y-error-de-validadores.md`). (En la nota
@@ -15853,7 +15861,7 @@ Claude; nada está aprobado.
   3. las 8.019 glosas que ya están en el PC siguen sin fecha: no se
      inventa.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Sí, cuando quedó
-  enviada completa. Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  enviada completa. Hecho: PR #1465, fusionado el 09-12-2026.*
 - **P-193 · El clic de «Auto-balancear» del 28-09-2026 en el PC: no hay
   nada que devolver; quedan 12 glosas en cuentas que no son de gestores.**
   Yesid corrió en el PC, el 11-11-2026, las dos consultas de solo lectura
@@ -16154,7 +16162,7 @@ Claude; nada está aprobado.
   salió en su prueba está en P-201.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Se queda solo
   para administración, se anotan las entradas y el botón se llama «Registro de
-  actividad». Falta hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  actividad». Hecho: PR #1465, fusionado el 09-12-2026.*
 
 - **P-201 · «Papelera»: lo que hay que decidir.** Salió de la prueba de
   la pantalla, en la copia con datos ficticios y ya con los arreglos del
@@ -16209,8 +16217,7 @@ Claude; nada está aprobado.
     recibirla. Lo que cuenta como «ya se radicó» es la constancia de
     radicación; con esa también se borraban sin preguntar.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Avisar y dejar,
-  solo administración, 30 días, con «Borrar para siempre» solo de administración. Falta
-  hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  solo administración, 30 días, con «Borrar para siempre» solo de administración. Hecho: PR #1465, fusionado el 09-12-2026.*
 
 - **P-203 · «Expediente»: lo que queda por decidir.** Salió de la prueba
   de la pantalla, en la copia con datos ficticios
@@ -16744,8 +16751,7 @@ Claude; nada está aprobado.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «c). El gate sigue revisando y solo el caso
   de verdad difícil va a Claude (PN-44). Mientras se construye, la bandera se queda
   encendida, con tope de gasto de Anthropic en US$ 50 al mes. Que la medición diga en
-  qué glosa salió cada cita frenada.» Falta hacerlo (lo hace Claude, con su prueba y en
-  PR en borrador).*
+  qué glosa salió cada cita frenada.» Hecho: PR #1460, fusionado el 09-12-2026.*
 - **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
   la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
   guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía
@@ -17105,8 +17111,7 @@ suyas. Lo de abajo está pendiente.
 
   *Mientras tanto:* por número de factura, como hoy.
   *(11-11-2026 · prueba y error del menú · decide Yesid)*
-  → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así. Falta
-  hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
+  → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así. Hecho: PR #1465, fusionado el 09-12-2026.*
 - **P-185 · Sin el RIPS, el párrafo de tarifa del motor ya no nombra el contrato
   vigente.** Salió en la tanda 2 completa de la batería masiva
   (`bitacora/2026-11-11_0935_tanda-2-completa-de-la-bateria-masiva-y-sus-arreglos.md`).
@@ -17275,8 +17280,7 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* el motor exporta como siempre.
   *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
   llamaba P-265; otro chat tomó ese número primero en la rama principal.
-  → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Sí. Falta hacerlo
-  (lo hace Claude, con su prueba y en PR en borrador).*
+  → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Sí. Hecho: PR #1467, fusionado el 09-12-2026.*
 - **P-271 · ¿Se corrige VANESSA por VANESA en la base del motor?** Los
   registros de julio y agosto guardan VANESSA OSPINA (PA-03). Corregirlos es
   escribir en la base del PC de cartera, con una copia antes.
@@ -17285,8 +17289,7 @@ suyas. Lo de abajo está pendiente.
   *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
   llamaba P-266; otro chat tomó ese número primero en la rama principal.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Corregir con una
-  herramienta con piloto. Falta hacerlo (lo hace Claude, con su prueba y en PR en
-  borrador).*
+  herramienta con piloto. Hecho: PR #1462, fusionado el 09-12-2026.*
 - **P-273 · El número del final del archivo de Salud Total.** La pantalla de Salud
   Total y la ventana nueva (PN-90) lo nombran `RTAGLOSA_900006037_<fecha>_1.txt`: `_2`
   para la ratificada y, en la pantalla, `_3` para lo demás. ¿Ese número dice el tipo de

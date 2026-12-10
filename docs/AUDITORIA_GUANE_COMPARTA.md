@@ -1288,7 +1288,7 @@ $298.296.348. La clase sale de palabras: se revisa a mano.
 Claude propuso buscar en las facturas escaneadas el sello de recibido de Comparta, para
 saber factura por factura cuáles quedaron radicadas. Yesid contestó: «si hazlo». La
 herramienta es `tools\SELLOS_RADICACION_AUDITORIA.cmd` (`sellos_radicacion.py`, versión
-2026-12-10).
+2026-12-10; la 2026-12-10.2 suma el cruce con la hoja ESCANER, abajo).
 
 - **Solo lee la base.** Usa el texto que ya guardaron las etapas 2 y 5: no abre los ZIP
   ni repite el OCR.
@@ -1349,6 +1349,78 @@ cd C:\motor-glosas\repo
 ```
 
 Sesión normal, sin administrador. Tarda un par de minutos.
+
+### Lo que mostró la primera corrida con el caso real (10-12, 10:54)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_105407.txt`. Las cifras suman al peso, y la
+plata de la 8.1 es la misma de las glosadas: 1.741 facturas y $325.304.839 en juego.
+
+| Lo que muestra el texto | Reclamadas | Reclamado | Con la 8.1 | En juego |
+|---|---:|---:|---:|---:|
+| sello de Comparta | 617 | $58.363.004 | 173 | $28.878.561 |
+| posible sello | 341 | $67.148.954 | 163 | $54.956.444 |
+| sin sello en el texto | 3.299 | $367.879.032 | 1.340 | $187.417.933 |
+| PDF sin leer | 0 | $0 | 0 | $0 |
+| sin PDF | 138 | $92.437.611 | 65 | $54.051.901 |
+| total | 4.395 | $585.828.601 | 1.741 | $325.304.839 |
+
+- **De los 958 con sello o posible sello:**
+  - las fechas son de 2019 (41), 2020 (588) y 2021 (329): ninguna de 2022 en adelante,
+    así que no salieron sellos de la acreencia ni del recurso;
+  - 559 están en el archivo de la Clínica y 399 en la acreencia;
+  - 817 están en la página de la factura;
+  - casi todos los marcó la palabra RADICADO (917).
+- **Los avisos, para revisar a mano primero:**
+  - 36 con la fecha antes de la factura y 38 con la misma fecha de la factura;
+  - 23 con devolución o rechazo cerca;
+  - 58 en una página de la atención;
+  - 1 con «NO» antes de la palabra.
+- «Sin sello en el texto» no prueba que no se radicó (GC-06): el OCR no siempre lee un
+  sello.
+
+**La hoja ESCANER trae su propia fecha de radicación.** En el libro que subió Yesid el
+09-12 hay fecha en 3.606 de sus 4.248 renglones, y son solo 29 fechas distintas: la Clínica
+radicó por lotes. Por ejemplo, 759 facturas el 13-05-2021 y 385 el 22-01-2020. Por eso la
+versión 2026-12-10.2 trae el cruce con esa hoja.
+
+### El cruce con la hoja ESCANER (versión 2026-12-10.2)
+
+Con `--conciliacion "<ruta de CONCILIACION_GUANE.xlsx>"`, la herramienta lee la hoja
+ESCANER del libro. Solo toma las columnas NRO FACTURA, FECHA RADICACION y OBSERVACION; la
+del paciente no se toca (GC-03). El libro no se cambia (GC-02).
+
+- **De cada factura dice la fecha de radicación del escáner** y si coincide con la del
+  sello. Si no coincide, dice cuántos días antes o después. Lo que dice la celda cuando no
+  hay fecha («NO REPORTA», «10-03-202») también se muestra. Con dos renglones del mismo
+  número vale la fecha más cercana al sello.
+- **En el resumen:**
+  - una tabla de lo que muestra el texto contra lo que dice el escáner: con fecha,
+    coincide, otra fecha, sin fecha y no está;
+  - de los sellos con otra fecha, cuántos están a 3 días o menos, cuántos caen en la fecha
+    de otro lote y cuántos no;
+  - cuántas dicen «DEVOLUCION» en el escáner, y cuántas de ellas tienen sello;
+  - **una fila por cada lote** (cada fecha de radicación): cuántas facturas, en cuántas el
+    sello coincide, cuántas dicen otra fecha, cuántas no muestran sello, y su plata.
+- **En el Excel:** tres columnas más en cada fila y la hoja `Por_lote_del_escaner`.
+
+Para qué sirve:
+- donde coinciden, el sello de Comparta y el registro de la Clínica dicen lo mismo;
+- un lote con al menos un sello que coincide tiene su fecha confirmada por Comparta;
+- para las facturas sin sello en el texto, el lote dice qué oficio de radicación hay que
+  buscar.
+
+La fecha del escáner la anotó la Clínica: es su registro, no el recibido de Comparta.
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+$libro = Get-ChildItem "D:\USUARIO CARTERA\Downloads","D:\USUARIO CARTERA\Desktop","D:\AUDITORIA_GUANE_COMPARTA_2026" -Recurse -Filter "CONCILIACION_GUANE*.xlsx" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+if ($libro) { "Libro: $libro"; .\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "$libro" } else { "No encontré CONCILIACION_GUANE.xlsx: hay que dar su ruta a mano." }
+```
+
+Sesión normal, sin administrador. La búsqueda mira Descargas, el Escritorio y la carpeta
+de la auditoría. Si no lo encuentra, lo dice y no corre: se le da la ruta del libro a mano
+con `--conciliacion`.
 
 ## Qué sale del PC y qué no (GC-03)
 

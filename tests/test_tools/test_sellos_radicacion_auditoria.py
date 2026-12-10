@@ -367,9 +367,9 @@ _ARCHIVO = {
 _EXCEL = "SELLOS_DE_RADICACION_*.xlsx"
 
 
-def _sellos(destino: Path) -> tuple[str, dict[str, list[dict]]]:
+def _sellos(destino: Path, *mas: str) -> tuple[str, dict[str, list[dict]]]:
     """Corre la herramienta y devuelve (el resumen para el chat, las hojas del Excel)."""
-    assert sr.main(["--destino", str(destino)]) == 0
+    assert sr.main(["--destino", str(destino), *mas]) == 0
     r = sorted((destino / "00_CONTROL_Y_BITACORA").glob("RESUMEN_PARA_EL_CHAT_SELLOS_*.txt"))
     texto = r[-1].read_text(encoding="utf-8")
     excel = sorted((destino / "08_CRUCE_DEMANDA_FACTURAS_SOPORTES").glob(_EXCEL))
@@ -441,6 +441,10 @@ def test_cada_factura_con_su_sello_su_pagina_y_su_pdf(tmp_path, ocr):
         assert todas[n]["dónde está ese PDF"] is None
     assert [str(f["factura"]) for f in hojas["Con_sello"]] == ["150000"]
     assert [str(f["factura"]) for f in hojas["Posible_sello"]] == ["139632"]
+    # Sin el libro de conciliación no hay cruce: sus columnas van vacías y no hay lotes.
+    assert all(f["radicación según el ESCANER"] is None for f in hojas["Todas"])
+    assert "Por_lote_del_escaner" not in hojas
+    assert "EL CRUCE CON LA HOJA ESCANER" not in _texto
 
 
 def test_el_pdf_de_la_clinica_sin_leer_no_es_sin_pdf(tmp_path, ocr):
@@ -497,3 +501,272 @@ def test_sin_la_etapa_5_no_sigue(tmp_path, capsys):
     assert sr.main(["--destino", str(destino)]) == 2
     assert "falta la etapa 5" in capsys.readouterr().out
     assert not list((destino / "08_CRUCE_DEMANDA_FACTURAS_SOPORTES").glob(_EXCEL))
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  El cruce con la hoja ESCANER del libro de conciliación (versión 2026-12-10.2)
+# ═══════════════════════════════════════════════════════════════════════
+
+_NO_DEBE_SALIR = "PACIENTE DE PRUEBA QUE NO DEBE SALIR"
+
+
+def _libro(ruta: Path, renglones: list[tuple], hoja: str = "ESCANER ", titulos=None) -> Path:
+    """Un libro de conciliación inventado, con la hoja ESCANER como la de la Clínica (con
+    el espacio al final del nombre y la columna del paciente)."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = hoja
+    ws.append(
+        titulos
+        or [
+            "NRO FACTURA",
+            "USUARIO",
+            "VALOR",
+            "FECHA EMISION",
+            "FECHA RADICACION",
+            "ANEXOS",
+            "OBSERVACION",
+        ]
+    )
+    for numero, radicacion, observacion in renglones:
+        ws.append(
+            [numero, _NO_DEBE_SALIR, 1000, dt.datetime(2019, 1, 1), radicacion, "NO", observacion]
+        )
+    wb.save(ruta)
+    return ruta
+
+
+@pytest.mark.parametrize(
+    "valor, numero",
+    [
+        (183478, "183478"),
+        (183478.0, "183478"),
+        ("CGU183478", "183478"),
+        (" cgu-0183478 ", "183478"),
+        ("183478", "183478"),
+        ("1}2149", None),  # no se adivina el número
+        (183478.5, None),
+        (True, None),
+        (None, None),
+    ],
+)
+def test_el_numero_de_la_hoja_escaner(valor, numero):
+    assert sr._numero_del_escaner(valor) == numero
+
+
+@pytest.mark.parametrize(
+    "valor, fecha, estado, crudo",
+    [
+        (dt.datetime(2020, 1, 22, 0, 0), dt.date(2020, 1, 22), "con fecha", ""),
+        (dt.date(2020, 1, 22), dt.date(2020, 1, 22), "con fecha", ""),
+        ("22/01/2020", dt.date(2020, 1, 22), "con fecha", ""),
+        ("NO REPORTA", None, sr.NO_REPORTA, "NO REPORTA"),
+        (" no reporta ", None, sr.NO_REPORTA, "no reporta"),
+        ("10-03-202", None, sr.MAL_ESCRITA, "10-03-202"),
+        ("11/0/2019", None, sr.MAL_ESCRITA, "11/0/2019"),
+        (None, None, sr.EN_BLANCO, ""),
+        ("  ", None, sr.EN_BLANCO, ""),
+    ],
+)
+def test_la_fecha_de_radicacion_de_la_hoja_escaner(valor, fecha, estado, crudo):
+    assert sr._fecha_del_escaner(valor) == (fecha, estado, crudo)
+
+
+def test_el_cruce_de_una_factura():
+    d = dt.date
+    con = [(d(2020, 1, 22), "con fecha", "", "")]
+    assert sr.cruce_con_el_escaner(d(2020, 1, 22), con)["estado"] == sr.COINCIDE
+    c = sr.cruce_con_el_escaner(d(2020, 1, 24), con)
+    assert (c["estado"], c["dias"], sr._coincide(c)) == (
+        sr.OTRA_FECHA,
+        2,
+        "no: el sello es 2 días después",
+    )
+    c = sr.cruce_con_el_escaner(d(2020, 1, 21), con)
+    assert sr._coincide(c) == "no: el sello es 1 día antes"
+    c = sr.cruce_con_el_escaner(None, con)
+    assert (c["estado"], c["texto"], sr._coincide(c)) == (sr.SOLO_ESCANER, "22/01/2020", "")
+    sin = [
+        (None, sr.NO_REPORTA, "NO REPORTA", ""),
+        (None, sr.MAL_ESCRITA, "10-03-202", "DEVOLUCION"),
+    ]
+    c = sr.cruce_con_el_escaner(d(2020, 1, 22), sin)
+    assert (c["estado"], c["texto"], c["observacion"]) == (
+        sr.SIN_FECHA_ESC,
+        "NO REPORTA · mal escrita: 10-03-202",
+        "DEVOLUCION",
+    )
+    c = sr.cruce_con_el_escaner(d(2020, 1, 22), [])
+    assert (c["estado"], c["texto"]) == (sr.NO_ESTA, sr.NO_ESTA)
+    # Con dos renglones del mismo número vale la fecha más cercana al sello.
+    dos = [(d(2020, 1, 22), "con fecha", "", ""), (d(2020, 3, 10), "con fecha", "", "")]
+    c = sr.cruce_con_el_escaner(d(2020, 3, 10), dos)
+    assert (c["estado"], c["texto"]) == (sr.COINCIDE, "22/01/2020 · 10/03/2020")
+    assert sr.cruce_con_el_escaner(d(2020, 3, 8), dos)["dias"] == -2
+    assert sr.cruce_con_el_escaner(d(2020, 1, 23), dos)["dias"] == 1, "la más cercana, no la menor"
+
+
+def test_leer_la_hoja_escaner_sin_tocar_la_del_paciente(tmp_path):
+    ruta = _libro(
+        tmp_path / "libro.xlsx",
+        [
+            (150000, dt.datetime(2021, 5, 10), None),
+            ("CGU183132", "NO REPORTA", None),
+            (150000, dt.datetime(2021, 5, 13), "DEVOLUCION"),
+            ("1}2149", dt.datetime(2021, 5, 10), None),
+        ],
+    )
+    e = sr.leer_escaner(ruta)
+    assert set(e) == {"150000", "183132"}, "el número que no se entiende no se toma"
+    assert e["150000"] == [
+        (dt.date(2021, 5, 10), "con fecha", "", ""),
+        (dt.date(2021, 5, 13), "con fecha", "", "DEVOLUCION"),
+    ]
+    assert e["183132"] == [(None, sr.NO_REPORTA, "NO REPORTA", "")]
+    assert _NO_DEBE_SALIR not in repr(e)
+
+
+def test_un_libro_que_no_sirve_se_dice(tmp_path):
+    sin_hoja = _libro(tmp_path / "a.xlsx", [(1, None, None)], hoja="ACREENCIA")
+    assert "no tiene la hoja ESCANER" in sr.leer_escaner(sin_hoja)
+    sin_columna = _libro(tmp_path / "b.xlsx", [], titulos=["NRO FACTURA", "VALOR"])
+    assert "no tiene las columnas" in sr.leer_escaner(sin_columna)
+    no_es_excel = tmp_path / "c.xlsx"
+    no_es_excel.write_text("esto no es un libro de Excel", encoding="utf-8")
+    assert "no se pudo abrir" in sr.leer_escaner(no_es_excel)
+
+
+@pytest.mark.parametrize(
+    "ruta, aviso",
+    [
+        ("", "no se encontró el libro de conciliación: dé su ruta con --conciliacion"),
+        ("  ", "no se encontró el libro de conciliación: dé su ruta con --conciliacion"),
+        ("no_existe.xlsx", "no existe el libro de conciliación: no_existe.xlsx"),
+    ],
+)
+def test_sin_el_libro_no_sigue(tmp_path, ruta, aviso, capsys):
+    """Con la búsqueda del PC vacía llega «» y se dice que no se encontró, no un error."""
+    assert sr.main(["--destino", str(tmp_path), "--conciliacion", ruta]) == 2
+    assert f"[NO SE PUEDE SEGUIR] {aviso}" in capsys.readouterr().out
+
+
+def _con_el_libro(tmp_path: Path) -> tuple[str, dict[str, list[dict]]]:
+    """El caso de la Clínica, leído con --todas y --demas, cruzado con un libro inventado:
+    - 150000: el sello del 10/05/2021 y el escáner dice lo mismo (coincide);
+    - 139632: el posible sello del 02/01/2019 y el escáner dice 15/01/2019, con DEVOLUCION;
+    - CGU-183132: el escáner dice NO REPORTA, con DEVOLUCION;
+    - 139700: no está en el escáner. Un número de más (999999) y uno que no se entiende
+      no cambian nada."""
+    destino, tessdata = _con_la_clinica(tmp_path, _ARCHIVO)
+    assert _correr(destino, tessdata, "--todas", "--demas") == 0
+    libro = _libro(
+        tmp_path / "CONCILIACION_GUANE.xlsx",
+        [
+            (150000, dt.datetime(2021, 5, 10), None),
+            (139632, dt.datetime(2019, 1, 15), "DEVOLUCION"),
+            ("CGU183132", "NO REPORTA", "DEVOLUCION"),
+            (999999, dt.datetime(2020, 1, 22), None),
+            ("1}2149", dt.datetime(2020, 1, 22), None),
+        ],
+    )
+    return _sellos(destino, "--conciliacion", str(libro))
+
+
+def test_el_cruce_con_el_escaner_en_el_excel(tmp_path, ocr):
+    _texto, hojas = _con_el_libro(tmp_path)
+    todas = {str(f["factura"]): f for f in hojas["Todas"]}
+    assert todas["150000"]["radicación según el ESCANER"] == "10/05/2021"
+    assert todas["150000"]["¿el sello coincide con el ESCANER?"] == "sí"
+    p = todas["139632"]
+    assert p["radicación según el ESCANER"] == "15/01/2019"
+    assert p["¿el sello coincide con el ESCANER?"] == "no: el sello es 13 días antes"
+    assert p["observación del ESCANER"] == "DEVOLUCION"
+    assert todas["CGU-183132"]["radicación según el ESCANER"] == sr.NO_REPORTA
+    assert todas["CGU-183132"]["¿el sello coincide con el ESCANER?"] is None
+    assert todas["139700"]["radicación según el ESCANER"] == sr.NO_ESTA
+    lotes = [
+        (f["fecha de radicación (ESCANER)"], f["facturas reclamadas"])
+        for f in hojas["Por_lote_del_escaner"]
+    ]
+    assert lotes == [("15/01/2019", 1), ("10/05/2021", 1)], "solo las reclamadas, por fecha"
+    lote = hojas["Por_lote_del_escaner"][1]
+    assert lote["con sello o posible que coincide"] == 1
+    assert lote["valor reclamado"] == 30000
+
+
+def test_el_cruce_con_el_escaner_en_el_resumen(tmp_path, ocr):
+    texto, hojas = _con_el_libro(tmp_path)
+    lineas = texto.splitlines()
+    i = lineas.index("EL CRUCE CON LA HOJA ESCANER (la fecha de radicación que anotó la Clínica)")
+    tabla = {}
+    for x in lineas[i + 2 : i + 8]:
+        nombre = x[2:].split("  ")[0].strip()
+        tabla[nombre] = x[2 + len(nombre) :].split()
+    assert tabla["sello de Comparta"] == ["1", "1", "1", "0", "0", "0"]
+    assert tabla["posible sello"] == ["1", "1", "0", "1", "0", "0"]
+    assert tabla["sin sello en el texto"] == ["2", "0", "-", "-", "1", "1"]
+    assert tabla["total"] == ["4", "2", "1", "1", "1", "1"]
+    assert _renglon(texto, "de los sellos con otra fecha") == (
+        "de los sellos con otra fecha: a 3 días o menos: 0 · en la fecha de otro lote: 0 · el resto: 1"
+    )
+    assert _renglon(texto, "con «DEVOLUCION» en la observación del escáner") == (
+        "con «DEVOLUCION» en la observación del escáner: facturas: 2 · de ellas con sello o posible: 1"
+    )
+    assert (
+        "LOS LOTES DEL ESCÁNER: 2 FECHAS DE RADICACIÓN (en 1 hay al menos un sello que coincide)"
+        in texto
+    )
+    j = next(n for n, x in enumerate(lineas) if x.startswith("LOS LOTES DEL ESCÁNER"))
+    assert lineas[j + 2].split() == ["15/01/2019", "1", "0", "1", "0", "$51.500", "1", "$51.500"]
+    assert lineas[j + 3].split() == ["10/05/2021", "1", "1", "0", "0", "$30.000", "1", "$30.000"]
+    assert "La fecha del escáner la anotó la Clínica" in texto
+    # GC-03: ni el paciente del libro, ni números de factura, ni nombres de archivo.
+    for prohibido in (_NO_DEBE_SALIR, "139632", "150000", "183132", "CONCILIACION_GUANE", ".xlsx"):
+        assert prohibido not in texto
+    assert all(len(x) <= 100 for x in lineas)
+    assert _NO_DEBE_SALIR not in repr(hojas)
+
+
+def test_los_lotes_y_los_sellos_con_otra_fecha():
+    """Cinco facturas, con la del lote del 10/03/2020 primero en la lista:
+    - A: sello dos días después del lote (cerca);
+    - B: sello en la fecha de otro lote (el de C);
+    - C: sello que coincide con su lote;
+    - D: sello lejos de todo (el resto);
+    - E: sin sello, con DEVOLUCION en el escáner."""
+    sellos = {
+        "A": "COMPARTA RECIBIDO 24/01/2020",
+        "B": "COMPARTA RECIBIDO 10/03/2020",
+        "C": "COMPARTA RECIBIDO 10/03/2020",
+        "D": "COMPARTA RECIBIDO 01/06/2020",
+        "E": "NADA",
+    }
+    orden = ["C", "A", "B", "D", "E"]
+    numeros = {k: str(100000 + i) for i, k in enumerate(orden)}
+    facturas = [_factura(numeros[k], "2/01/2020", 1000) for k in orden]
+    folios = {i: [_pagina(1, sellos[k])] for i, k in enumerate(orden, 1)}
+    de_la_acreencia = {numeros[k]: [i] for i, k in enumerate(orden, 1)}
+    escaner = {
+        numeros[k]: [
+            (
+                dt.date(2020, 3, 10) if k == "C" else dt.date(2020, 1, 22),
+                "con fecha",
+                "",
+                "DEVOLUCION" if k == "E" else "",
+            )
+        ]
+        for k in orden
+    }
+    filas = sr.armar_filas(
+        facturas, None, None, de_la_acreencia, {}, {}, folios, set(folios), escaner
+    )
+    resumen = sr.armar_resumen(filas, None)
+    assert _renglon(resumen, "de los sellos con otra fecha") == (
+        "de los sellos con otra fecha: a 3 días o menos: 1 · en la fecha de otro lote: 1 · el resto: 1"
+    )
+    assert _renglon(resumen, "con «DEVOLUCION» en la observación del escáner") == (
+        "con «DEVOLUCION» en la observación del escáner: facturas: 1 · de ellas con sello o posible: 0"
+    )
+    lotes = sr.lotes_del_escaner(filas)
+    assert [lo[:5] for lo in lotes] == [["22/01/2020", 4, 0, 3, 1], ["10/03/2020", 1, 1, 0, 0]]
+    assert [lo[5] for lo in lotes] == [4000, 1000]

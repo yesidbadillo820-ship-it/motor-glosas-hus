@@ -100,8 +100,43 @@ class PostValidationResult:
         return not self.aprobado or self.score < 70
 
 
+# 27-08-2026 — UNA NORMA QUE NO SE PUDO COMPROBAR NO SE APRUEBA SOLA.
+# Ese día se bajó de ALTA a MEDIA el aviso de «no está en el corpus»,
+# porque decirle al auditor que la Resolución 839 de 2017 «no existe»
+# —cuando existe y es pertinente— le quita credibilidad al sello. Pero el
+# mensaje es una cosa y la puerta es otra: el prompt le dice al modelo qué
+# normas usar, y todas están en el corpus. Citar una de fuera es salirse
+# del guion, y eso merece ojos humanos antes de radicar. Si se dejara pasar
+# como simple aviso, un dictamen con derecho que nadie pudo comprobar
+# saldría aprobado solo — que es exactamente lo que pasó en agosto.
+_SIN_COMPROBAR = frozenset({"NORMA_SIN_VERIFICAR"})
+
+
+def es_cita_grave(issue: dict) -> bool:
+    """Si un hallazgo del revisor de citas frena el escrito en el gate.
+
+    Lo grave es la severidad ALTA y la norma que no se pudo comprobar. Es la regla de
+    `check_citas_verificadas`, y la misma con que el freno se vuelve a mirar sobre el
+    texto final (`quality_gate_adapter.frenos_sobre_el_texto_final`, 10-12-2026).
+    """
+    return issue.get("severidad") == "ALTA" or issue.get("tipo") in _SIN_COMPROBAR
+
+
+def citas_graves(texto: str, eps: str | None = None, texto_glosa: str | None = None) -> list[str]:
+    """Las citas que frenarían este texto en el gate, como las nombra el revisor."""
+    from app.services.citation_verifier import verificar_citas
+
+    reporte = verificar_citas(texto or "", eps=eps, texto_glosa=texto_glosa)
+    return [str(i.get("cita") or "") for i in reporte.get("issues", []) if es_cita_grave(i)]
+
+
+def razon_de_citas_graves(citas: list[str]) -> str:
+    """El motivo de la revisión de citas cuando frena: cuántas y hasta tres de ejemplo."""
+    return f"{len(citas)} cita(s) GRAVE(s) inválida(s): {', '.join(citas[:3])}"
+
+
 def check_citas_verificadas(
-    texto: str, eps: str | None = None
+    texto: str, eps: str | None = None, texto_glosa: str | None = None
 ) -> tuple[PostCheckResult, list[dict]]:
     """Verifica que TODAS las citas existan en el corpus normativo cargado.
 
@@ -119,37 +154,26 @@ def check_citas_verificadas(
             [],
         )
 
-    reporte = verificar_citas(texto or "", eps=eps)
-    # 27-08-2026 — UNA NORMA QUE NO SE PUDO COMPROBAR NO SE APRUEBA SOLA.
-    # Ese día se bajó de ALTA a MEDIA el aviso de «no está en el corpus»,
-    # porque decirle al auditor que la Resolución 839 de 2017 «no existe»
-    # —cuando existe y es pertinente— le quita credibilidad al sello. Pero el
-    # mensaje es una cosa y la puerta es otra: el prompt le dice al modelo qué
-    # normas usar, y todas están en el corpus. Citar una de fuera es salirse
-    # del guion, y eso merece ojos humanos antes de radicar. Si se dejara pasar
-    # como simple aviso, un dictamen con derecho que nadie pudo comprobar
-    # saldría aprobado solo — que es exactamente lo que pasó en agosto.
-    _sin_comprobar = {"NORMA_SIN_VERIFICAR"}
-    issues_graves = [
-        i
-        for i in reporte.get("issues", [])
-        if i.get("severidad") == "ALTA" or i.get("tipo") in _sin_comprobar
-    ]
+    # 10-12-2026: con el texto de la glosa, como el resto del motor desde P-66 (Yesid,
+    # 09-12-2026: «citarla tal cual no es inventar»). Sin él, el gate frenaba como cita
+    # falsa el escrito que copiaba la glosa entre comillas. Solo suma lo que se puede
+    # citar; no es la evidencia (ver `test_no_opinar_cuando_no_se_sabe`).
+    reporte = verificar_citas(texto or "", eps=eps, texto_glosa=texto_glosa)
+    issues_graves = [i for i in reporte.get("issues", []) if es_cita_grave(i)]
     issues_medias = [
         i
         for i in reporte.get("issues", [])
-        if i.get("severidad") == "MEDIA" and i.get("tipo") not in _sin_comprobar
+        if i.get("severidad") == "MEDIA" and not es_cita_grave(i)
     ]
 
     total_problematicas = issues_graves + issues_medias
 
     if issues_graves:
-        ejemplos = ", ".join(i.get("cita", "") for i in issues_graves[:3])
         return (
             PostCheckResult(
                 ok=False,
                 severidad="ERROR",
-                razon=f"{len(issues_graves)} cita(s) GRAVE(s) inválida(s): {ejemplos}",
+                razon=razon_de_citas_graves([i.get("cita", "") for i in issues_graves]),
             ),
             total_problematicas,
         )
@@ -855,7 +879,9 @@ def post_validar_dictamen(
     razones: list[str] = []
 
     # 1. Citas verificadas (crítico)
-    chk_citas, citas_problematicas = check_citas_verificadas(texto, eps=eps)
+    chk_citas, citas_problematicas = check_citas_verificadas(
+        texto, eps=eps, texto_glosa=texto_glosa_input
+    )
     checks["citas"] = chk_citas
 
     # 2. Cierre canónico (crítico)
