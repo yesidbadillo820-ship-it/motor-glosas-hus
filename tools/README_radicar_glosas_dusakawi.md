@@ -53,9 +53,11 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    **«Respondida = Sí»**. Si SIE no la muestra de ninguna de las dos formas, o muestra más
    de una, no sigue, y deja el pantallazo de la búsqueda. Si SIE contesta con un error
    («Error no manejado»), para ahí y lo dice: no se envió nada y se puede volver a mandar.
-3. Abre la pestaña **«Trazabilidad»**. Si la «Fecha Respuesta IPS Glosa 1» tiene fecha, el
-   hospital ya respondió: no envía otra vez, y la glosa queda para una persona. Tampoco
-   sigue si la factura salió con «Respondida = Sí» y no pudo leer esa pestaña.
+3. Mira la columna **«Envio Respuesta»** de la fila de la factura en la búsqueda. Si
+   tiene fecha, la respuesta ya salió: no envía otra vez, y la glosa queda para una
+   persona. Tampoco sigue si la factura salió con «Respondida = Sí» y no pudo leer esa
+   columna. (La pestaña «Trazabilidad» no sirve para esto: trae vacíos todos sus campos,
+   hasta la fecha de radicación.)
 4. Cuenta los renglones de SIE. Tienen que ser tantos como los del motor.
 5. En **cada renglón** escoge la respuesta en el desplegable de ese renglón (SIE deja en
    la página los paneles de los que ya se usaron) y escribe la observación: **solo el párrafo
@@ -71,12 +73,13 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
 8. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
    **«Enviar»**. Si SIE pregunta si está seguro, en cualquier cuadro que se vea, dice que
    sí («Sí», «Aceptar» o «Confirmar») y antes deja el pantallazo `…_PREGUNTA_….png`.
-9. Toma el pantallazo y vuelve a **«Trazabilidad»** (si SIE regresó a la lista, abre otra
-   vez la factura). Si ya trae la fecha de respuesta, quedó: la glosa queda radicada con el
-   GI y su carpeta, y el comprobante es el pantallazo de esa pestaña. Si la trae vacía, no
-   quedó, diga lo que diga el aviso de SIE, y la glosa queda dudosa. Solo si no puede leer
-   «Trazabilidad», se guía por el aviso. La dudosa se resuelve en la misma ventana con
-   **«✔ Sí quedó»** o **«✖ No quedó»**.
+9. Después de «Enviar», SIE vuelve a la búsqueda sin ningún aviso, y la columna
+   **«Envio Respuesta»** de la factura trae la fecha del envío (el 10-12-2026, con la
+   HUS566059: «2026/12/10 00:00»). Si la trae, quedó: la glosa queda radicada con el GI y
+   su carpeta, y el comprobante es el pantallazo `…_ENVIO_….png` de esa búsqueda. Si la
+   trae vacía, no quedó, diga lo que diga el aviso de SIE, y la glosa queda dudosa. Solo si
+   no puede leer la columna, se guía por el aviso. La dudosa se resuelve en la misma
+   ventana con **«✔ Sí quedó»** o **«✖ No quedó»**.
 
 ## 3. Lo que todavía no hace
 
@@ -88,10 +91,10 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
   renglones (CO-04: la extemporánea va igual a todas las glosas de la factura). Si los
   conceptos del motor dicen días distintos, o alguno no trae el párrafo, el robot no
   envía y dice cuál.
-- **El aviso de SIE al enviar** no se ha visto todavía. Por eso manda «Trazabilidad», y
-  el aviso solo cuenta cuando esa pestaña no se puede leer: si dice que se guardó, se
-  envió, se registró o se radicó, o «con éxito». El primer envío de verdad dirá cuál es
-  el aviso real.
+- **El aviso de SIE al enviar.** En el primer envío de verdad (10-12-2026) SIE no dio
+  ninguno: volvió a la búsqueda con la fecha en «Envio Respuesta». El aviso solo cuenta
+  cuando esa columna no se puede leer: si dice que se guardó, se envió, se registró o se
+  radicó, o «con éxito».
 - **Si SIE guarda la respuesta apenas se escoge.** Después de la grabación, la HUS566059
   mostraba «Glosa 996 (GI = 0)» en los 13 renglones, sin haberse enviado. No se sabe si
   fue por la opción que se escogió en la grabación o si SIE la muestra así de entrada. El
@@ -108,7 +111,7 @@ El ensayo hace los pasos 1 a 5 en el **primer** renglón, mira que en «Soportes
 Adicionales» se vea «Seleccione», y sale sin escoger ni subir nada y
 sin oprimir «Enviar». No busca «Importar», porque sale después de escoger el archivo. Deja un pantallazo y un archivo con la observación entera. Después vuelve a
 abrir la factura para comprobar que SIE no guardó la observación que escribió. Si
-«Trazabilidad» dice que la factura ya se respondió, el ensayo para ahí y lo dice.
+«Envio Respuesta» ya tiene fecha, el ensayo para ahí y lo dice.
 
 En la ventana del agente se ve cada paso: «Entró a SIE…», «Abrió «Respuesta Glosa 1»»,
 «Búsqueda de HUS566059: 1 resultado(s)», «Abrió la factura…». Si algo falla, el aviso dice
