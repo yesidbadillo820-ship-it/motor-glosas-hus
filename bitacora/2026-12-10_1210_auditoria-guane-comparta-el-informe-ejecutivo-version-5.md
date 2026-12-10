@@ -116,6 +116,39 @@ comprobaron:
   - lo que hay que buscar da 1.344 y $298.296.348;
   - los sellos dan 4.395 y 1.741.
 
+**La versión 6 (10-12, tarde), entregada dos veces.** Yesid corrió el diagnóstico de las
+fechas a las 12:43.
+- **La primera v6** decía que la fecha leída era la del sello y que iba de 4 a 27 días antes
+  que el registro de la Clínica. Estaba mal.
+- **Yesid subió el Excel de los sellos.** Sus frases mostraron que el detector casi siempre
+  tomó una fecha impresa: el encabezado de impresión o la de la factura electrónica. La
+  fecha del propio sello, con el mes en letras, coincide con el registro en 165 de 203 (81 %).
+- **La segunda v6** (`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`, 6 páginas)
+  reemplaza a la primera. Cambia:
+  - la parte 5.4;
+  - la caja de lo esencial: el sello, por su forma, es casi seguro de Comparta;
+  - un riesgo: en 726 sellos no se lee la fecha;
+  - el paso 2 del plan;
+  - el anexo, con la revisión del Excel.
+
+Lección: una conclusión sacada de un resumen de conteos se comprueba con las frases antes de
+ponerla en un informe. Aquí el Excel lo tenía.
+
+**El informe único (10-12, noche).** Yesid: «une el v6 con v5 y mas la informacion pasada y
+crea el informe como si fuera de hoy todo lo analizado … que salgan todo lo evidenciado nuevo
+y viejo de una vez sin diferencias de esto es nuevo y esto es viejo». Quedó como GC-10 en
+`docs/DECISIONES_DEL_AUDITOR.md`.
+
+Se entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`, de 7 páginas, con la fecha
+del día y sin número de versión. No dice «nuevo», «antes» ni «ahora». Junta todo:
+- lo del v5 y el v6;
+- de las notas de noviembre: el cuadro de la RCG2964, lo que más dice la 8.1, lo que dijo
+  Comparta por factura con la plata, los PDF de la descarga y del FTP, las retenciones, lo
+  que no cuadra en los papeles y las páginas para mirar a mano.
+
+Cada cifra nueva se buscó en la guía antes de ponerla. El programa que lo arma está en la
+carpeta temporal de la sesión y no va al repositorio, porque trae las cifras del caso.
+
 #### PENDIENTE
 
 - Poner en la portada del Word quién lo prepara y para quién: quedaron `[nombre]` y

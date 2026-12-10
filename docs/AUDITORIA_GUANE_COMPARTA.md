@@ -859,6 +859,32 @@ nuevo:
 
 Detalle y correcciones: `bitacora/2026-12-10_1210_auditoria-guane-comparta-el-informe-ejecutivo-version-5.md`.
 
+**La versión 6 (10-12, tarde).** Sale con lo que mostraron el diagnóstico de las 12:43 y la
+revisión del Excel de los sellos (abajo, en «Lo que mostró el diagnóstico…»). Es
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`, con las mismas reglas, para guardarlo
+junto al v5 sin reemplazarlo. Se entregó dos veces. La primera decía que la fecha leída era
+la del sello y que iba de 4 a 27 días antes que el escáner; el Excel mostró que no. Vale la
+segunda, que cambia la parte 5.4, la caja de lo esencial, un riesgo, el paso 2 del plan y el
+anexo:
+- la fecha que tomó el detector casi nunca es la del sello, sino una fecha impresa;
+- donde se lee la fecha propia del sello, coincide con el escáner en 165 de 203 (81 %);
+- por su forma, lo más probable es que el sello sea de Comparta.
+
+**El informe único (10-12, noche).** Yesid pidió juntar el v5, el v6 y lo de noviembre «como
+si fuera de hoy», sin decir qué es nuevo y qué es viejo (GC-10). Se le entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`: 7 páginas en la vista previa, sin
+membrete y en Bookman, sin número de versión. Además de lo del v5 y el v6, trae de las notas
+de noviembre:
+- el cuadro de la RCG2964: lo glosado supera lo reclamado en $75.373.036, sin explicación;
+- lo que más dice la 8.1 (RIPS, contrato, afiliación, autorización y detalle de cargos), y
+  que en las carpetas originales no hay RIPS ni XML;
+- lo que dijo Comparta, por factura y con la plata, y el año de las facturas sin PDF;
+- los 3.026 PDF de la descarga y los 262 del FTP;
+- las retenciones levantadas en el recurso;
+- lo que no cuadra en los papeles: 4.394 contra 4.395, el apoderado, el FUPRR
+  «EXTEMPORÁNEA», las dos RRR0827 y la fecha que cita la demanda;
+- las unas 180 páginas con tinta y sin texto legible, para mirar a mano.
+
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y
@@ -1486,6 +1512,96 @@ Para saber por qué no coinciden, sin mirar nombres, el resumen trae tres cosas 
   y justo después de la palabra. Solo se ven los rótulos de una lista fija (FECHA,
   RADICADO, No, HORA, los meses…). Lo demás sale como «…», un nombre por ejemplo, y cada
   número como «#».
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+```
+
+Sesión normal, sin administrador. Un par de minutos.
+
+### Lo que mostró el diagnóstico (10-12, 12:43) y la revisión del Excel
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt` y el Excel
+`SELLOS_DE_RADICACION_20261210_124314.xlsx`, que Yesid subió al chat. El Excel se revisó
+con un filtro que deja ver solo las palabras de sello o de entidad, las fechas y los
+números cortos. Lo demás sale como «…», nombres de pacientes incluidos. Todo es preliminar.
+
+- **Primero se leyó mal.** Con el resumen solo, parecía que la fecha leída era la del sello
+  y que el sello iba de 4 a 27 días antes que el escáner, lote por lote. Así lo dijo la
+  primera v6 del informe. Las frases del Excel mostraron que no.
+- **La fecha que tomó el detector casi nunca es la del sello.** Cerca del sello hay otras
+  fechas impresas:
+  - el encabezado de impresión del sistema, «USUARIO: … FECHA: dd/mm/aaaa HORA: … PAGINA:
+    #»: 393 de los 958;
+  - la factura electrónica, «DOCUMENTO GENERADO EL dd/mm/aaaa … POR EL PROVEEDOR
+    TECNOLOGICO … SAS CON NIT …»: 281;
+  - otra «FECHA:», casi siempre del mismo encabezado: 99.
+
+  Eso explica el desfase ordenado: la Clínica imprimía o generaba las facturas de un lote
+  unos días antes de radicarlo.
+- **La fecha del sello va con el mes en letras**, como la pone un fechador («10 MAR 2020»,
+  «09 JUL 2020»).
+  - Muchas veces el OCR lee el año como «2070»; el detector la descarta por imposible y
+    toma la fecha impresa más cercana.
+  - A veces el día pierde el «1» («4 ABR» por «14 ABR»).
+- **Por su forma, lo más probable es que el sello sea de Comparta** (lo dedujo Claude;
+  falta verlo en la imagen): «COMPARTA … 10 MAR 2020 … RADICADO … CUENTAS MEDICAS».
+  - En 148 de los 153 casos en que se leen los dos, «COMPARTA» va a 40 letras o menos
+    antes de la fecha del sello.
+  - En 200 de 232, «RADICADO» va justo después.
+- **Con la fecha propia del sello, el escáner cuadra.** En 232 de los 958 se lee la fecha
+  del sello con el mes en letras. De las 203 que tienen fecha en el escáner:
+  - 141 son la misma;
+  - otras 24 también, si se le devuelve el «1» al día;
+  - en total 165 de 203 (81 %), en 16 de los 18 lotes donde se pudo comparar. Las otras 38
+    se miran a mano.
+- **Lo que sigue:** corregir el detector (versión 2026-12-10.4) para que no tome la fecha
+  del encabezado de impresión ni la de la factura electrónica, y lea como «202x» el año
+  «207x» del fechador. Después, correrlo otra vez en el PC.
+- Con esto se corrigió la versión 6 del informe ejecutivo.
+
+### La fecha del sello, corregida (versión 2026-12-10.4)
+
+Lo que cambia, por lo que mostró el Excel de las 12:43:
+- **No toma las fechas que imprime el sistema de la Clínica:**
+  - la del encabezado de impresión, con «FECHA:» delante y «USUARIO» antes o «PAGINA»
+    después;
+  - la de la factura electrónica, con «GENERADO EL» delante o «PROVEEDOR TECNOLOGICO»
+    después.
+
+  Un sello con sus propios campos «FECHA: … HORA: …» sí se toma.
+- **Lee como «202x» el año «207x» de una fecha con el mes en letras**, la del fechador
+  («10 MAR 2070» es el 10 de marzo de 2020). Una fecha con números («10/03/2070») no se
+  arregla.
+- **El sello cuya fecha no se lee sigue siendo sello** si la palabra va junto a «CUENTAS
+  MÉDICAS» o pegada (a 40 letras o menos) a «COMPARTA». Queda sin fecha y con el aviso «sin
+  fecha legible». En el cruce y en los lotes va en la columna «ilegible». Antes se llevaba
+  la fecha impresa más cercana, o no contaba.
+- **Entre dos sellos del mismo nivel gana el que trae fecha:** en la página, entre las
+  páginas y entre los dos lugares.
+
+**Lo que dio con las frases reales del Excel.** Se probó aquí, sin el PC: el detector nuevo
+leyó la frase de cada uno de los 958 sellos y posibles sellos. En el PC puede dar un poco
+distinto, porque allá lee la página entera y no solo la frase.
+
+| La fecha del sello frente a la hoja ESCANER | 2026-12-10.3 | 2026-12-10.4 |
+|---|---:|---:|
+| la misma fecha | 62 | 142 |
+| otra fecha | 766 | 65 |
+| con fecha, pero sin fecha en el escáner | 128 | 95 |
+| sello sin fecha legible | 0 | 613 |
+| ya no cuenta como sello | 2 | 43 |
+
+Las 43 que dejan de contar tenían solo una fecha impresa cerca, y ni «CUENTAS MÉDICAS» ni
+«COMPARTA» junto a la palabra. Entre las 65 con otra fecha están las del «1» del día que
+perdió el OCR («4 ABR» por «14 ABR»): el detector no lo adivina.
+
+Pruebas: 138 en su archivo, con textos inventados. De 20 daños hechos a propósito a la
+versión nueva, las pruebas notaron los 20.
+
+Cuando se fusione, en el PC:
 
 ```
 cd C:\motor-glosas\repo

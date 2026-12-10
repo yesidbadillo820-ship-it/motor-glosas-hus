@@ -9742,6 +9742,21 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - *Lo propone Claude, sin confirmar:* que los demás entregables de esta auditoría
     también vayan sin membrete.
   *(19-11-2026 · chat de ese día)*
+- **GC-10 · El informe ejecutivo sale de una sola pieza, como de hoy (10-12-2026).**
+  - Sus palabras: «une el v6 con v5 y mas la informacion pasada y crea el informe como
+    si fuera de hoy todo lo analizado osea que no salga por partes que no diga el
+    analisis pasado pasaron estas facturas y ahora pasan estas, no, que salgan todo lo
+    evidenciado nuevo y viejo de una vez sin diferencias de esto es nuevo y esto es
+    viejo».
+  - → *Sin preguntar:* el informe ejecutivo junta todo lo evidenciado hasta ese día. No
+    marca lo nuevo, no compara con corridas ni versiones anteriores y no lleva número de
+    versión: lleva la fecha del día. El del 10-12 es
+    `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`.
+  - *Lo aplicó Claude:* sigue GC-06 y GC-09 (sin membrete, en Bookman), y su anexo dice
+    de dónde sale cada cifra.
+  - *Lo propone Claude, sin confirmar:* que los informes siguientes de esta auditoría
+    salgan igual, con la fecha del día en el nombre.
+  *(10-12-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 19-11, en la tarde (lo propuso Claude):**
   - Claude leyó el paquete `RAR_012.zip` que subió Yesid: la RRR0827 en PDF y en
     Word, las sábanas D07 y R07, el CSV de la acreencia, los formularios, la

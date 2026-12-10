@@ -118,18 +118,42 @@ def test_el_recibido_del_paciente_no_es_el_sello(texto):
 @pytest.mark.parametrize(
     "texto",
     [
-        "COMPARTA RECIBIDO",  # sin fecha
-        "COMPARTA RECIBIDO 15/02/2030",  # un año fuera del caso
-        "COMPARTA RECIBIDO 15/02/2017",
-        "COMPARTA RECIBIDO 31/02/2019",  # un día que no existe
-        "COMPARTA RECIBIDO 15/13/2019",
-        "COMPARTA RECIBIDO " + "X" * 200 + " 15/02/2019",  # lejos de la palabra
-        "COMPARTA RECIBIDO NIT 890.208.758-1 TOTAL 51.500.000",  # números que no son fechas
+        "RECIBIDO",  # sin fecha y sin nada del sello de Comparta
+        "RECIBIDO 15/02/2030",  # un año fuera del caso
+        "RECIBIDO 15/02/2017",
+        "RECIBIDO 31/02/2019",  # un día que no existe
+        "RECIBIDO 15/13/2019",
+        "RECIBIDO " + "X" * 200 + " 15/02/2019",  # lejos de la palabra
+        "RECIBIDO NIT 890.208.758-1 TOTAL 51.500.000",  # números que no son fechas
         "COMPARTA 15/02/2019",  # sin palabra de recibido
+        # La plantilla de la factura, con «COMPARTA» lejos de la palabra: no es un sello.
+        "SENORES COMPARTA EPS-S " + "X" * 60 + " RECIBIDO POR: ________ FECHA: ____",
     ],
 )
 def test_sin_fecha_valida_cerca_no_hay_sello(texto):
     assert sr.sello_en(texto) is None
+
+
+@pytest.mark.parametrize(
+    "texto, nivel",
+    [
+        ("COMPARTA RECIBIDO", sr.SELLO),
+        ("COMPARTA RECIBIDO 15/02/2030", sr.SELLO),
+        ("COMPARTA RECIBIDO 15/02/2017", sr.SELLO),
+        ("COMPARTA RECIBIDO 31/02/2019", sr.SELLO),
+        ("COMPARTA RECIBIDO 15/13/2019", sr.SELLO),
+        ("COMPARTA RECIBIDO " + "X" * 200 + " 15/02/2019", sr.SELLO),
+        ("COMPARTA RECIBIDO NIT 890.208.758-1 TOTAL 51.500.000", sr.SELLO),
+        ("RADICADO CUENTAS MEDICAS", sr.POSIBLE),
+        ("RADICADO: CUENTAS", sr.POSIBLE),
+    ],
+)
+def test_el_sello_sin_fecha_legible_no_toma_una_fecha_que_no_vale(texto, nivel):
+    """Con «COMPARTA» pegado a la palabra, o «CUENTAS MÉDICAS» después, es un sello aunque
+    su fecha no se lea (versión 2026-12-10.4): queda sin fecha y con su aviso, nunca con una
+    fecha imposible, de otro año o lejos de la palabra."""
+    s = sr.sello_en(texto)
+    assert (s["nivel"], s["fecha"], s["alertas"]) == (nivel, None, [sr.SIN_FECHA])
 
 
 def test_el_año_de_dos_cifras_es_de_este_siglo():
@@ -152,10 +176,59 @@ def test_la_fecha_con_su_rotulo_no_es_la_del_sello():
     """La de vencimiento queda más cerca de la palabra, pero tiene su rótulo."""
     texto = "COMPARTA RECIBIDO FECHA DE VENCIMIENTO: 01/03/2019 Y MAS TEXTO 15/02/2019"
     assert sr.sello_en(texto)["fecha"] == dt.date(2019, 2, 15)
-    assert sr.sello_en("COMPARTA FECHA DE EMISION 02/01/2019 RECIBIDO POR ____") is None
-    assert sr.sello_en("COMPARTA RECIBIDO VENCE: 01/03/2019") is None
-    assert sr.sello_en("COMPARTA RECIBIDO FECHA DE ATENCIÓN: 02/01/2019") is None
-    assert sr.sello_en("COMPARTA RECIBIDO FECHA DEL SERVICIO 02/01/2019") is None
+    for con_rotulo in (
+        "COMPARTA FECHA DE EMISION 02/01/2019 RECIBIDO POR ____",
+        "COMPARTA RECIBIDO VENCE: 01/03/2019",
+        "COMPARTA RECIBIDO FECHA DE ATENCIÓN: 02/01/2019",
+        "COMPARTA RECIBIDO FECHA DEL SERVICIO 02/01/2019",
+    ):
+        # Con «COMPARTA» pegado es un sello sin fecha legible (2026-12-10.4): la fecha con
+        # rótulo no se le pone. Sin «COMPARTA», no hay sello.
+        assert sr.sello_en(con_rotulo)["fecha"] is None
+        assert sr.sello_en(con_rotulo.replace("COMPARTA ", "")) is None
+
+
+@pytest.mark.parametrize(
+    "texto, fecha",
+    [
+        # El encabezado de impresión del sistema de la Clínica, y el sello después.
+        (
+            "USUARIO: XXX — FECHA: 05/03/2020 HORA: 10:21 PAGINA: 17 COMPARTA 10 MAR 2020"
+            " RADICADO CUENTAS MEDICAS",
+            dt.date(2020, 3, 10),
+        ),
+        ("FECHA: 18/06/2020 HORA 08:00 PAGINA 414 RADICADO CUENTAS MEDICAS", None),
+        ("USUARIO: XXX FECHA: 05/03/2020 COMPARTA RADICADO CUENTAS MEDICAS", None),
+        # La factura electrónica: «DOCUMENTO GENERADO EL …».
+        (
+            "DOCUMENTO GENERADO EL 16/04/2021 10:00:01 POR EL PROVEEDOR TECNOLOGICO XXX SAS"
+            " CON NIT 900123456 COMPARTA RADICADO CUENTAS MEDICAS",
+            None,
+        ),
+        ("16/04/2021 POR EL PROVEEDOR TECNOLOGICO XXX COMPARTA RADICADO", None),
+        # Un sello con sus propios campos FECHA y HORA sí se toma: no es el encabezado.
+        ("COMPARTA RADICADO FECHA: 10/03/2020 HORA: 10:30", dt.date(2020, 3, 10)),
+    ],
+)
+def test_la_fecha_que_imprime_el_sistema_no_es_la_del_sello(texto, fecha):
+    """El Excel del 10-12 mostró que el detector tomaba la fecha del encabezado de impresión
+    o la de la factura electrónica, no la del sello (versión 2026-12-10.4)."""
+    s = sr.sello_en(texto)
+    assert s["fecha"] == fecha
+    assert (sr.SIN_FECHA in s["alertas"]) == (fecha is None)
+
+
+def test_el_ano_del_fechador_que_el_ocr_lee_con_un_7():
+    """El fechador pone «10 MAR 2020», y el OCR lee muchas veces «2070» (versión
+    2026-12-10.4). Solo en la forma con el mes en letras: «10/03/2070» no se arregla."""
+    assert [f for _d, _h, f in sr.fechas_en("10 MAR 2070")] == [dt.date(2020, 3, 10)]
+    assert [f for _d, _h, f in sr.fechas_en("13 DE MAYO DE 2071")] == [dt.date(2021, 5, 13)]
+    assert [f for _d, _h, f in sr.fechas_en("MAR 10 2070")] == [dt.date(2020, 3, 10)]
+    assert sr.fechas_en("10/03/2070") == []
+    assert sr.fechas_en("10 MAR 2080") == []
+    assert sr.fechas_en("10 MAR 70") == [], "dos cifras: no se adivina"
+    s = sr.sello_en("COMPARTA 10 MAR 2070 RADICADO CUENTAS MEDICAS")
+    assert (s["nivel"], s["fecha"]) == (sr.SELLO, dt.date(2020, 3, 10))
 
 
 @pytest.mark.parametrize(
@@ -198,6 +271,23 @@ def test_la_devolucion_cerca_se_avisa():
     s = sr.sello_en("COMPARTA EPS-S DEVOLUCIÓN RADICADO 15/02/2019")
     assert s["nivel"] == sr.SELLO, "el sello sigue: el aviso es para revisarlo"
     assert s["alertas"] == [sr.DEVOLUCION]
+
+
+def test_el_que_trae_fecha_gana_al_sin_fecha():
+    """En la misma página, entre páginas y entre los dos lugares (versión 2026-12-10.4)."""
+    sin, con = "COMPARTA RADICADO CUENTAS MEDICAS", "COMPARTA RECIBIDO 15/02/2019"
+    assert sr.sello_en(sin + " " + "Z" * 200 + " " + con)["fecha"] == dt.date(2019, 2, 15)
+    folios = {1: [_pagina(1, sin), _pagina(2, con)]}
+    r = sr.sello_de_los_pdf([1], folios, {1})
+    assert (r["pagina"], r["fecha"]) == (2, dt.date(2019, 2, 15))
+    acreencia = sr.sello_de_los_pdf([1], {1: [_pagina(1, sin)]}, {1})
+    clinica = sr.sello_de_los_pdf([2], {2: [_pagina(1, con)]}, {2})
+    assert sr.resultado_de_factura(acreencia, clinica)[1] == sr.CLINICA
+    assert sr.resultado_de_factura(clinica, acreencia)[1] == sr.ACREENCIA
+    # El de Comparta sin fecha sigue ganándole al posible con fecha.
+    posible = sr.sello_de_los_pdf([3], {3: [_pagina(1, "RECIBIDO 15/02/2019")]}, {3})
+    assert sr.resultado_de_factura(posible, acreencia) == (acreencia, sr.CLINICA)
+    assert sr._en(acreencia) == "SELLO DE COMPARTA (pág. 1, sin fecha legible)"
 
 
 def test_el_de_comparta_gana_al_posible_de_la_misma_pagina():
@@ -325,7 +415,7 @@ def test_la_columna_de_alerta_junta_todos_los_avisos_y_el_resumen_los_cuenta():
     assert renglon == (
         "con alerta: fecha anterior a la factura: 0 · la misma fecha de la factura: 1 ·"
         " «NO» antes de la palabra: 1 · devolución o rechazo cerca: 0 · en una página de la"
-        " atención: 1"
+        " atención: 1 · sin fecha legible: 0"
     )
 
 
@@ -477,7 +567,7 @@ def test_el_resumen_trae_solo_cifras_y_cuadra_con_el_excel(tmp_path, ocr):
     assert _renglon(texto, "con alerta") == (
         "con alerta: fecha anterior a la factura: 0 · la misma fecha de la factura: 1 ·"
         " «NO» antes de la palabra: 0 · devolución o rechazo cerca: 0 · en una página de la"
-        " atención: 0"
+        " atención: 0 · sin fecha legible: 0"
     )
     # GC-03: ni números de factura, ni nombres de archivo, ni pacientes.
     for prohibido in ("139632", "150000", "183132", "139700", ".pdf", _PACIENTE, "CONSOLIDADO"):
@@ -700,10 +790,10 @@ def test_el_cruce_con_el_escaner_en_el_resumen(tmp_path, ocr):
     for x in lineas[i + 2 : i + 8]:
         nombre = x[2:].split("  ")[0].strip()
         tabla[nombre] = x[2 + len(nombre) :].split()
-    assert tabla["sello de Comparta"] == ["1", "1", "1", "0", "0", "0"]
-    assert tabla["posible sello"] == ["1", "1", "0", "1", "0", "0"]
-    assert tabla["sin sello en el texto"] == ["2", "0", "-", "-", "1", "1"]
-    assert tabla["total"] == ["4", "2", "1", "1", "1", "1"]
+    assert tabla["sello de Comparta"] == ["1", "1", "1", "0", "0", "0", "0"]
+    assert tabla["posible sello"] == ["1", "1", "0", "1", "0", "0", "0"]
+    assert tabla["sin sello en el texto"] == ["2", "0", "-", "-", "-", "1", "1"]
+    assert tabla["total"] == ["4", "2", "1", "1", "0", "1", "1"]
     assert _renglon(texto, "de los sellos con otra fecha") == (
         "de los sellos con otra fecha: a 3 días o menos: 0 · en la fecha de otro lote: 0 · el resto: 1"
     )
@@ -715,8 +805,28 @@ def test_el_cruce_con_el_escaner_en_el_resumen(tmp_path, ocr):
         in texto
     )
     j = next(n for n, x in enumerate(lineas) if x.startswith("LOS LOTES DEL ESCÁNER"))
-    assert lineas[j + 2].split() == ["15/01/2019", "1", "0", "1", "0", "$51.500", "1", "$51.500"]
-    assert lineas[j + 3].split() == ["10/05/2021", "1", "1", "0", "0", "$30.000", "1", "$30.000"]
+    assert lineas[j + 2].split() == [
+        "15/01/2019",
+        "1",
+        "0",
+        "1",
+        "0",
+        "0",
+        "$51.500",
+        "1",
+        "$51.500",
+    ]
+    assert lineas[j + 3].split() == [
+        "10/05/2021",
+        "1",
+        "1",
+        "0",
+        "0",
+        "0",
+        "$30.000",
+        "1",
+        "$30.000",
+    ]
     assert "La fecha del escáner la anotó la Clínica" in texto
     k = next(n for n, x in enumerate(lineas) if x.startswith("LA FECHA DE SELLO QUE MÁS SE REPITE"))
     assert lineas[k + 2].split() == ["15/01/2019", "1", "1", "02/01/2019", "1", "-13"]
@@ -769,8 +879,11 @@ def test_los_lotes_y_los_sellos_con_otra_fecha():
         "con «DEVOLUCION» en la observación del escáner: facturas: 1 · de ellas con sello o posible: 0"
     )
     lotes = sr.lotes_del_escaner(filas)
-    assert [lo[:5] for lo in lotes] == [["22/01/2020", 4, 0, 3, 1], ["10/03/2020", 1, 1, 0, 0]]
-    assert [lo[5] for lo in lotes] == [4000, 1000]
+    assert [lo[:6] for lo in lotes] == [
+        ["22/01/2020", 4, 0, 3, 0, 1],
+        ["10/03/2020", 1, 1, 0, 0, 0],
+    ]
+    assert [lo[6] for lo in lotes] == [4000, 1000]
     # El diagnóstico (2026-12-10.3): A +2, B +48, C 0 y D +131 días frente al escáner, y
     # +22, +68, +68 y +151 frente a la factura (del 2/01/2020).
     assert _renglon(resumen, "el sello frente al escáner") == (
@@ -846,3 +959,49 @@ def test_lo_que_rodea_al_sello_sale_sin_nombres():
     assert lineas[i + 1].split() == ["COMPARTA", "RECIBIDO", "…", "1"]
     i = next(n for n, x in enumerate(lineas) if x.startswith("  justo después de la palabra"))
     assert lineas[i + 1].split() == ["…", "#", "/", "#", "/", "#", "1"]
+
+
+def test_el_sello_sin_fecha_en_el_cruce_los_lotes_y_el_resumen():
+    """Una factura con el sello de Comparta sin fecha legible (versión 2026-12-10.4): no es
+    «sin sello», no cuenta como «otra fecha» y no entra en la fecha más repetida."""
+    facturas = [
+        _factura("100001", "2/01/2020", 1000),
+        _factura("100002", "2/01/2020", 2000),
+    ]
+    folios = {
+        1: [_pagina(1, "DOCUMENTO GENERADO EL 05/03/2020 COMPARTA RADICADO CUENTAS MEDICAS")],
+        2: [_pagina(1, "COMPARTA 10 MAR 2070 RADICADO CUENTAS MEDICAS")],
+    }
+    escaner = {
+        "100001": [(dt.date(2020, 3, 10), "con fecha", "", "DEVOLUCION")],
+        "100002": [(dt.date(2020, 3, 10), "con fecha", "", "")],
+    }
+    filas = sr.armar_filas(
+        facturas, None, None, {"100001": [1], "100002": [2]}, {}, {}, folios, {1, 2}, escaner
+    )
+    sin, con = (dict(zip(sr.TITULOS, f["valores"])) for f in filas)
+    assert (sin["sello"], sin["fecha del sello"]) == (sr.SELLO, "no se lee")
+    assert sin["¿el sello coincide con el ESCANER?"] == "no se sabe: la fecha del sello no se lee"
+    assert sin["alerta"] == sr.SIN_FECHA
+    assert filas[0]["cruce"]["estado"] == sr.SELLO_SIN_FECHA
+    assert (con["fecha del sello"], con["¿el sello coincide con el ESCANER?"]) == (
+        "10/03/2020",
+        "sí",
+    )
+    assert sr.lotes_del_escaner(filas) == [["10/03/2020", 2, 1, 0, 1, 0, 3000, 0, 0]]
+    resumen = sr.armar_resumen(filas, None)
+    assert _renglon(resumen, "la fecha del sello, por año") == (
+        "la fecha del sello, por año: 2020: 1 · sin fecha legible: 1"
+    )
+    assert _renglon(resumen, "con «DEVOLUCION» en la observación del escáner") == (
+        "con «DEVOLUCION» en la observación del escáner: facturas: 1 · de ellas con sello o posible: 1"
+    )
+    lineas = resumen.splitlines()
+    i = lineas.index("EL CRUCE CON LA HOJA ESCANER (la fecha de radicación que anotó la Clínica)")
+    assert lineas[i + 2].split()[-7:] == ["2", "2", "1", "0", "1", "0", "0"]
+    k = next(n for n, x in enumerate(lineas) if x.startswith("LA FECHA DE SELLO QUE MÁS SE REPITE"))
+    assert lineas[k + 2].split() == ["10/03/2020", "1", "1", "10/03/2020", "1", "+0"]
+    assert "«ilegible»: hay sello, pero su fecha no se lee." in " ".join(resumen.split())
+    # Lo de antes de la fecha sale solo de los sellos que la traen: el sin fecha no suma «(nada)».
+    assert "(nada)" not in resumen
+    assert all(len(x) <= 100 for x in lineas)
