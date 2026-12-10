@@ -426,6 +426,10 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
     y los tres lectores del registro.
   - Los tres lectores avisan con `avisar_una_vez()` (nueva), para que un mismo aviso no
     salga en cada paquete toda la noche.
+  - `no_dormir()` toma como falla que Windows conteste 0. Así lo dice la documentación de
+    Microsoft de `SetThreadExecutionState`, y la librería wakepy hace la misma
+    comprobación con el primer llamado de un hilo nuevo; por eso el aviso no debería salir
+    en falso. En Windows no se ha visto.
   - Los otros 23 llevan `# adorno: <razón>`.
   - `tests/test_calidad/test_sin_errores_tragados.py` pasa sin agregar nada a la lista de
     conocidos.
