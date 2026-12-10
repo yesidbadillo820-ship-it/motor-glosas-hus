@@ -60,12 +60,9 @@ DECISIONES.
 5. Marcar la factura respondida y radicar por correo con su GI.
 
 #### PENDIENTE
-- **Yesid:**
-  - actualizar el motor y pegar el texto de la médica en el CL0101;
-  - decidir si los 2 renglones del SO0101 llevan el mismo texto;
-  - revisar el SO5801 ($ 5.251.600), que la médica dejó en $ 0 sin texto;
-  - marcar la factura respondida y radicarla por correo con su GI;
-  - si quiere, cambiar «OCTUBRE» por «SEPTIEMBRE» en el texto de la médica.
+- **Yesid:** el CL0101 ya quedó LISTO con el texto de la médica (10-12, tarde). Lo que le
+  queda de esta factura sigue en
+  `bitacora/2026-12-10_1123_famisanar-580254-los-7-no-listo-y-dos-falsas-alarmas-del-gat.md`.
 - **FAMISANAR objetó dos veces los mismos días 13 y 14.** Su texto dice $ 1.118.600: lo
   objetó con CL0101 por $ 2.237.200 y otra vez con SO0101 por $ 2.237.200. Si eso se
   usa como argumento lo decide Yesid.

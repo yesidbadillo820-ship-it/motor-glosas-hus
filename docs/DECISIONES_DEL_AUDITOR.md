@@ -10336,6 +10336,18 @@ mensaje de Yesid del 01-12-2026.
     `pegar_escritos_en_el_motor.py`. El gate revisa lo que escribe la IA. El texto de
     una persona va tal cual (MG-26) y pasa por los frenos de «Corregir a mano».
     *(10-12-2026 · `bitacora/2026-12-10_0946_famisanar-580254-el-gate-y-la-respuesta-de-la-medica.md`)*
+  - *10-12-2026 (tarde), se anota (lo hizo Claude):* en esa misma factura se puso rojo sin
+    motivo dos veces más:
+    - tomó por inventado el contrato S-13-1-03-1-04958, que es el de FAMISANAR y está en
+      el catálogo del motor. Eso dejó NO LISTO cinco renglones: el TA0101, los dos TA0601,
+      el TA0701 y el SO5801;
+    - tomó por cita colgante el «SEGÚN LA LEY, LA COSTUMBRE O LA EQUIDAD NATURAL» del art.
+      871 del Código de Comercio, que iba entre comillas.
+
+    No se apagó el gate. El contrato que el catálogo le da a la misma entidad ya no cuenta
+    como inventado, con guiones o sin ellos. Lo que va entre comillas ya no cuenta como
+    cita colgante.
+    *(10-12-2026 · `bitacora/2026-12-10_1123_famisanar-580254-los-7-no-listo-y-dos-falsas-alarmas-del-gat.md`)*
 - **PU-11 · Pregunta e: los 480 pendientes no se tocan en bloque.** «Los
   480 pendientes: este plan no los toca en bloque. Cada frente cierra lo suyo y deja
   anotado lo que encontró. No hay pasada de limpieza antes de empezar: una limpieza
