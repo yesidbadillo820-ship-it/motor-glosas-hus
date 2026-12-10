@@ -86,5 +86,13 @@ la primera prueba real, y toma fotos de cada paso.
   Una corre con un navegador de verdad contra la réplica y tarda unos 50 s:
   simulacro, piloto con el mismo perfil, segunda corrida y organizar. Falla con
   el código de antes, sin la limpieza del perfil.
+- Después de mandar el ZIP salieron dos textos viejos en el robot:
+  - la opción 3 del menú decía que el acuse se baja «a la carpeta del ENV», cuando va
+    a DESCARGAS DE ACUSE, como dice el renglón de abajo del menú;
+  - el aviso de cuando un acuse no se puede guardar también nombraba la carpeta del
+    ENV.
+
+  Se corrigieron en el repositorio. No se mandó otro ZIP (G-69): el arreglo viaja con
+  la versión que salga del simulacro real.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 2.7, con CO-34 y CO-35. El CO-33 ya lo
   había tomado otro chat («lo que no entra por plano va a mano en DGH»).

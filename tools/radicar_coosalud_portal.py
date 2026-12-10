@@ -656,7 +656,7 @@ def guardar_sin_pisar(origen: Path, destino: Path, respaldo: Path) -> tuple[str,
         respaldo.mkdir(parents=True, exist_ok=True)
         otro = respaldo / destino.name
         shutil.copyfile(origen, otro)
-        return str(otro), f"no se pudo guardar en la carpeta del ENV ({e}); quedo en {respaldo}"
+        return str(otro), f"no se pudo guardar en {destino.parent} ({e}); quedo en {respaldo}"
 
 
 # ---------------------------------------------------------------------------
@@ -883,7 +883,7 @@ class Portal:
         return False
 
     def bajar_acuse(self, f: Factura) -> tuple[str, str, str]:
-        """En el detalle de la factura: baja el acuse y lo deja en la carpeta del ENV."""
+        """En el detalle de la factura: baja el acuse y lo deja en DESCARGAS DE ACUSE."""
         b = self._boton_acuse()
         if b is None:
             raise CambioPortal("no encontre el boton Descargar acuse")
@@ -1787,7 +1787,7 @@ MENU = """
   [2] SIMULACRO - NO envia nada. Entra al portal, prueba la busqueda y el
       acuse con HUS587764 y arma la primera factura sin enviarla.
   [3] PILOTO Y MASIVO, FACTURA POR FACTURA - SI ENVIA. Radica 1 factura,
-      baja su acuse a la carpeta del ENV, le pregunta, y sigue con las demas.
+      baja su acuse, le pregunta y sigue con las demas.
   [4] PILOTO Y MASIVO, UN ENVIO POR CARPETA ENV - SI ENVIA. Igual, pero
       despues del piloto manda juntas las facturas de cada ENV (mas rapido).
   [5] SOLO BAJAR ACUSES - NO envia nada. Baja el acuse de las que ya estan
