@@ -16,8 +16,8 @@ Lo que se hizo:
   - de dónde sale el CUPS, las unidades y el código SOAT de la entidad;
   - y el «sin glosa no hay dictamen».
 
-  Comparados renglón por renglón con el original: idénticos. `analizar` pasa de 9.170 a
-  8.934 renglones.
+  Comparados renglón por renglón con el original: idénticos. `analizar` pasa de 9.197 a
+  8.961 renglones (con el #1493 ya fusionado).
 - **Las dos trampas de esta etapa,** que la etapa 3 había dejado anotadas: el tramo escribe
   en `self` y trae `import` dentro. Se revisaron con el árbol de Python y no cambian nada
   (detalle en `docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3j).
@@ -29,7 +29,9 @@ Lo que se hizo:
   `analizar` a través de las rutas de la página. Desde aquí cada red los lleva.
 - **Los daños a propósito:** se dañó, uno por uno, cada uno de los 11 valores que devuelve
   la etapa, y la red notó los 11. No hizo falta una prueba nueva.
-- **La batería completa:** {BATERIA}
+- **La batería completa:** VERDE. 39.490 pruebas pasan y 112 se saltan, en 27 min 36 s;
+  el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,11 % y el piso
+  subió de 87,70 % a 87,80 %.
 - **Tablero:** quedaron marcadas o al día cosas que ya estaban hechas:
   - F6: la semana se cerró y Yesid decidió P-295 c) (#1460, fusionado el 09-12);
   - la Fase 1 de la auditoría, fusionada el 09-12 (#1445);
@@ -62,6 +64,7 @@ Lo que se hizo:
   resultado `_LaEntidadYLosCodigos`. `analizar` la llama en el mismo punto.
 - `tests/test_services/test_subobjeciones_en_todos_los_caminos.py`: la marca se busca en la
   etapa, y se mira que la etapa vaya antes del texto fijo.
+- `tests/golden/piso_de_cobertura.json`: el piso de `glosa_service.py` sube a 87,80 %.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md`: la sección 3j y el punto 7 de la sección 4.
 - `PROYECTO.md`: la Fase 2 con la etapa 4, y F6, la Fase 1, la 3, la 4 y la 5 al día; el
   renglón de P-295 dice que el #1493 se fusionó.

@@ -540,11 +540,14 @@ más abajo se vuelve a leer de `self` antes de usarse.
 - Se dañó a propósito, uno por uno, cada uno de los once valores que devuelve la etapa. La
   red notó los once (11 de 11): cada daño hizo fallar al menos una prueba que ya existía, y
   después el archivo volvió a quedar como estaba. Esta vez no hizo falta una prueba nueva.
-- {BATERIA}
+- La batería completa, VERDE: 39.490 pruebas pasan y 112 se saltan, en 27 min 36 s. La
+  cobertura de `glosa_service.py` subió de 88,10 % a 88,11 %, y el piso de la Fase 1.3 subió
+  de 87,70 % a 87,80 %.
 
-`analizar` queda en 8.934 renglones. Eran 9.170 antes de esta etapa: después de la
-etapa 3 quedaron 9.074, y creció 96 con lo que se fusionó después (entre otras cosas, el
-código SOAT de la entidad, P-60, que está en este tramo).
+`analizar` queda en 8.961 renglones. Eran 9.197 antes de esta etapa: después de la
+etapa 3 quedaron 9.074, y creció 123 con lo que se fusionó después (entre otras cosas,
+el código SOAT de la entidad, P-60, que está en este tramo, y el freno del gate sobre el
+texto final, del #1493).
 
 **Lo que sigue de la Fase 2:** el final de `analizar` (el armado del escrito) y el bloque
 gigante del medio, por partes, una etapa por PR.
