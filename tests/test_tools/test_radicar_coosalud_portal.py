@@ -1,0 +1,586 @@
+"""Pruebas del robot de radicación en el portal nuevo de COOSALUD.
+
+`tools/radicar_coosalud_portal.py` (Yesid, 10-12-2026). Lo que se cuida:
+
+- que arme el paquete de cada factura igual que la prueba manual de Yesid:
+  XML, JSON de RIPS, CUV y los PDF tipificados. La copia con solo el número
+  no se sube si la factura tiene FEV_, y lo que no sigue la norma de nombres
+  deja la factura en REVISAR;
+- que el acuse se baje a COOSALUD\\DESCARGAS DE ACUSE, y que ORGANIZAR lo copie
+  a la carpeta de su ENV sin pisar ni borrar nada;
+- que lo que el robot ya mandó una vez se busque en el portal antes de volver
+  a mandarlo;
+- y, con un navegador de verdad contra la réplica del portal, que el simulacro
+  y después el piloto, con el mismo perfil del navegador, bajen el acuse. Ahí
+  se cayó el robot el 10-12-2026: el navegador se cerraba solo en la primera
+  descarga de la corrida si el perfil guardaba descargas de una corrida
+  anterior.
+"""
+
+from __future__ import annotations
+
+import csv
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import radicar_coosalud_portal as rc  # noqa: E402
+
+NIT = rc.NIT
+
+
+@pytest.fixture(autouse=True)
+def _listados_frescos():
+    """El robot guarda el listado de cada carpeta una vez por corrida."""
+    rc.olvidar_listados()
+    yield
+    rc.olvidar_listados()
+
+
+def _coosalud(base: Path) -> Path:
+    c = (
+        base
+        / "prime"
+        / "RADICACION_2026"
+        / "12. DICIEMBRE  2026 - SOPORTES RADICACION"
+        / "COOSALUD"
+    )
+    c.mkdir(parents=True, exist_ok=True)
+    return c
+
+
+def _factura(
+    env: Path, fac: str, pdfs=("FEV",), rips_en: str | None = "RIPS", con_cuv=True, extra=()
+) -> Path:
+    """ENV/IMG/<fac> con sus PDF, y el XML, el RIPS y el CUV en ENV/RIPS (o en la carpeta de la factura)."""
+    carpeta = env / "IMG" / fac
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for pre in pdfs:
+        (carpeta / f"{pre}_{NIT}_{fac}.pdf").write_bytes(b"%PDF-1.4 soporte")
+    for nombre in extra:
+        (carpeta / nombre).write_bytes(b"%PDF-1.4 otro")
+    donde = env / rips_en if rips_en else carpeta
+    donde.mkdir(parents=True, exist_ok=True)
+    (donde / f"{fac}.xml").write_text("<xml/>")
+    (donde / f"{fac}.json").write_text("{}")
+    if con_cuv:
+        (donde / f"CUV_{fac}.json").write_text("{}")
+    return carpeta
+
+
+def _nombres(f: rc.Factura) -> list[str]:
+    return [p.name for p in f.subir]
+
+
+# ---------------------------------------------------------------------------
+# Los nombres de los soportes (guía del portal, paso 2)
+# ---------------------------------------------------------------------------
+
+
+class TestNombresDeLosSoportes:
+    @pytest.mark.parametrize(
+        "nombre, esperado",
+        [
+            (f"FEV_{NIT}_HUS1.pdf", "TIPIFICADO"),
+            (f"EPI_{NIT}_HUS1_CC_1000000.pdf", "TIPIFICADO"),  # factura de varios usuarios
+            ("HUS1.pdf", "COPIA"),
+            ("HUS0001.pdf", "COPIA"),  # los ceros de adelante no hacen otra factura
+            ("Acuse_HUS1.pdf", "ACUSE"),
+            ("RESUMEN DE ATENCION.pdf", "SIN_TIPIFICAR"),
+            (f"FEV_{NIT}_HUS2.pdf", "OTRA_FACTURA"),
+            (f"FEV_{NIT}4_HUS1.pdf", "NIT_DISTINTO"),  # el NIT va sin dígito de verificación
+            (f"XYZ_{NIT}_HUS1.pdf", "PREFIJO_DESCONOCIDO"),
+        ],
+    )
+    def test_clasifica_como_dice_la_guia(self, nombre, esperado):
+        assert rc.clasificar_pdf(nombre, "HUS1") == esperado
+
+    def test_los_17_prefijos_de_la_guia(self):
+        assert len(rc.PREFIJOS) == 17
+        assert {"FEV", "CRC", "PDE", "PDX", "HEV", "EPI"} <= set(rc.PREFIJOS)
+
+
+# ---------------------------------------------------------------------------
+# El paquete de cada factura
+# ---------------------------------------------------------------------------
+
+
+class TestArmarElPaquete:
+    def test_como_la_prueba_manual_de_yesid(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-239689-"
+        carpeta = _factura(env, "HUS588117", pdfs=("FEV", "CRC", "PDE", "PDX"))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert _nombres(f)[:3] == ["HUS588117.xml", "HUS588117.json", "CUV_HUS588117.json"]
+        assert sorted(_nombres(f)[3:]) == sorted(
+            f"{p}_{NIT}_HUS588117.pdf" for p in ("FEV", "CRC", "PDE", "PDX")
+        )
+        assert f.env == env
+        assert f.gestor == "KARIN"
+
+    def test_la_copia_con_solo_el_numero_no_se_sube_si_hay_fev(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-239689-"
+        f = rc.armar_factura(_factura(env, "HUS589221", extra=("HUS589221.pdf",)))
+        assert f.lista
+        assert "HUS589221.pdf" not in _nombres(f)
+        assert any("copia sin tipificar" in n for n in f.notas)
+
+    def test_la_copia_sin_fev_deja_la_factura_en_revisar(self, tmp_path):
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-239606-"
+        f = rc.armar_factura(_factura(env, "HUS588011", pdfs=("CRC",), extra=("HUS588011.pdf",)))
+        assert not f.lista
+        assert any("solo lleva el numero" in r for r in f.revisar)
+
+    def test_un_pdf_sin_tipificar_deja_la_factura_en_revisar(self, tmp_path):
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-239606-"
+        f = rc.armar_factura(_factura(env, "HUS588009", extra=("RESUMEN DE ATENCION.pdf",)))
+        assert not f.lista
+        assert any("RESUMEN DE ATENCION.pdf" in r for r in f.revisar)
+
+    def test_con_la_opcion_si_se_sube_el_pdf_sin_tipificar(self, tmp_path):
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-239606-"
+        f = rc.armar_factura(_factura(env, "HUS588009", extra=("RESUMEN DE ATENCION.pdf",)), True)
+        assert f.lista
+        assert "RESUMEN DE ATENCION.pdf" in _nombres(f)
+
+    def test_sin_cuv_no_se_envia(self, tmp_path):
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-239606-"
+        f = rc.armar_factura(_factura(env, "HUS588010", con_cuv=False))
+        assert not f.lista
+        assert any("CUV" in r for r in f.revisar)
+
+    def test_los_rips_pueden_estar_en_la_carpeta_de_la_factura(self, tmp_path):
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-239606-"
+        f = rc.armar_factura(_factura(env, "HUS588008", rips_en=None))
+        assert f.lista, f.revisar
+        assert _nombres(f)[:3] == ["HUS588008.xml", "HUS588008.json", "CUV_HUS588008.json"]
+
+    def test_lo_que_no_es_pdf_xml_ni_json_va_a_revisar_y_thumbs_no(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-239689-"
+        carpeta = _factura(env, "HUS588180")
+        (carpeta / "nota.docx").write_bytes(b"x")
+        (carpeta / "Thumbs.db").write_bytes(b"x")
+        f = rc.armar_factura(carpeta)
+        assert not f.lista
+        assert [r for r in f.revisar if "nota.docx" in r]
+        assert not [r for r in f.revisar if "Thumbs" in r]
+
+    def test_sin_ningun_pdf_tipificado_no_se_envia(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-239689-"
+        f = rc.armar_factura(_factura(env, "HUS588181", pdfs=()))
+        assert not f.lista
+        assert any("ningun PDF" in r for r in f.revisar)
+
+
+# ---------------------------------------------------------------------------
+# Las carpetas: ENV, gestor y DESCARGAS DE ACUSE
+# ---------------------------------------------------------------------------
+
+
+class TestCarpetas:
+    def test_el_env_y_el_gestor_con_un_nombre_largo(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-239690-VENCE 7-12-dev. la factu"
+        carpeta = _factura(env, "HUS590001")
+        assert rc.carpeta_env(carpeta) == env
+        assert rc.gestor_de(carpeta) == "KARIN"
+
+    def test_descargas_de_acuse_va_en_coosalud_aunque_se_corra_un_gestor_o_un_env(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        env = coo / "KARIN" / "ENV-239689-"
+        carpeta = _factura(env, "HUS588117")
+        esperado = coo / "DESCARGAS DE ACUSE"
+        for raiz in (coo, coo / "KARIN", env, carpeta):
+            assert rc.carpeta_descargas(raiz) == esperado
+
+    def test_sin_coosalud_en_la_ruta_queda_dentro_de_la_carpeta_que_se_corre(self, tmp_path):
+        assert rc.carpeta_descargas(tmp_path / "OTRA") == tmp_path / "OTRA" / "DESCARGAS DE ACUSE"
+
+    def test_buscar_no_entra_a_rips_ni_a_descargas_de_acuse(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        env = coo / "KARIN" / "ENV-239689-"
+        _factura(env, "HUS588117")
+        (env / "RIPS" / "HUS999").mkdir(parents=True)
+        (coo / "DESCARGAS DE ACUSE" / "HUS998").mkdir(parents=True)
+        assert [p.name for p in rc.buscar_facturas(coo)] == ["HUS588117"]
+
+    def test_el_acuse_puede_estar_en_descargas_o_en_el_env(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        env = coo / "KARIN" / "ENV-239688"
+        f = rc.armar_factura(_factura(env, "HUS587764"))
+        f.descargas = coo / "DESCARGAS DE ACUSE"
+        assert f.acuse == coo / "DESCARGAS DE ACUSE" / "Acuse_HUS587764.pdf"
+        assert not f.tiene_acuse()
+        (env / "Acuse_HUS587764.pdf").write_bytes(b"%PDF")
+        rc.olvidar_listados()
+        assert f.tiene_acuse()  # el que Yesid dejó a mano en el ENV
+        (env / "Acuse_HUS587764.pdf").unlink()
+        f.descargas.mkdir()
+        (f.descargas / "acuse_hus587764.PDF").write_bytes(b"%PDF")
+        rc.olvidar_listados()
+        assert f.tiene_acuse()  # sin mirar mayúsculas
+
+
+class TestRepartirYPaquetes:
+    def _facturas(self, tmp_path) -> list[rc.Factura]:
+        coo = _coosalud(tmp_path)
+        salida = []
+        for e in range(3):
+            env = coo / "KARIN" / f"ENV-{e}"
+            for n in range(2):
+                salida.append(rc.armar_factura(_factura(env, f"HUS{e}{n}")))
+        return salida
+
+    def test_cada_env_queda_entero_en_una_sola_ventana(self, tmp_path):
+        todas = self._facturas(tmp_path)
+        partes = [rc.repartir(todas, k, 2) for k in (1, 2)]
+        assert sorted(f.numero for p in partes for f in p) == sorted(f.numero for f in todas)
+        envs = [{str(f.env) for f in p} for p in partes]
+        assert not (envs[0] & envs[1])
+
+    def test_un_envio_por_env_con_tope(self, tmp_path):
+        todas = self._facturas(tmp_path)
+        assert [len(x) for x in rc.paquetes(todas, False)] == [1] * 6
+        assert [len(x) for x in rc.paquetes(todas, True)] == [2, 2, 2]
+        assert [len(x) for x in rc.paquetes(todas, True, tope=1)] == [1] * 6
+
+
+# ---------------------------------------------------------------------------
+# El registro: no mandar dos veces
+# ---------------------------------------------------------------------------
+
+
+class TestRegistro:
+    def test_manda_el_ultimo_renglon_y_lo_enviado_no_se_olvida(self, tmp_path):
+        f = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        reg = rc.Registro(tmp_path, "1/1", "piloto")
+        reg.anotar(f, rc.R_ENVIANDO)
+        reg.anotar(f, rc.R_ERROR, detalle="el navegador se cerro")
+        otra = rc.Registro(tmp_path, "1/1", "piloto")
+        assert otra.ultimos["HUS1"]["Resultado"] == rc.R_ERROR
+        assert "HUS1" in otra.enviadas
+
+    def test_lee_los_registros_de_todas_las_ventanas(self, tmp_path):
+        f1 = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        f2 = rc.Factura(numero="HUS2", carpeta=tmp_path, env=tmp_path, gestor="SOFIA")
+        rc.Registro(tmp_path, "1/2", "masivo").anotar(
+            f1, rc.R_RADICADA, rad="RAD-1_20261210_101010"
+        )
+        rc.Registro(tmp_path, "2/2", "masivo").anotar(f2, rc.R_RECHAZADA)
+        assert (tmp_path / "REGISTRO_RADICACION_ventana2de2.csv").exists()
+        ultimos = rc.leer_registros(tmp_path)
+        assert ultimos["HUS1"]["Numero_radicacion"] == "RAD-1_20261210_101010"
+        assert ultimos["HUS2"]["Resultado"] == rc.R_RECHAZADA
+
+    def test_el_piloto_de_hoy(self, tmp_path):
+        f = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        reg = rc.Registro(tmp_path, "1/1", "piloto")
+        assert not rc.hubo_piloto_hoy(reg)
+        reg.anotar(f, rc.R_RADICADA)
+        assert rc.hubo_piloto_hoy(reg)
+
+    def test_el_csv_abre_en_columnas_en_excel(self, tmp_path):
+        f = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        rc.Registro(tmp_path, "1/1", "piloto").anotar(
+            f, rc.R_REVISAR, detalle="falta el CUV; y algo mas"
+        )
+        crudo = (tmp_path / "REGISTRO_RADICACION.csv").read_bytes()
+        assert crudo.startswith(b"\xef\xbb\xbf")  # utf-8 con BOM: Excel respeta las tildes
+        with open(tmp_path / "REGISTRO_RADICACION.csv", encoding="utf-8-sig", newline="") as fh:
+            filas = list(csv.DictReader(fh, delimiter=";"))
+        assert filas[0]["Detalle"] == "falta el CUV; y algo mas"
+
+
+# ---------------------------------------------------------------------------
+# El perfil del navegador (la falla del 10-12-2026)
+# ---------------------------------------------------------------------------
+
+
+class TestPerfilDelNavegador:
+    def _historia(self, perfil: Path) -> Path:
+        h = perfil / "Default" / "History"
+        h.parent.mkdir(parents=True)
+        con = sqlite3.connect(h)
+        con.execute("CREATE TABLE downloads (id INTEGER PRIMARY KEY, target_path TEXT)")
+        con.execute("CREATE TABLE downloads_url_chains (id INTEGER, chain_index INTEGER, url TEXT)")
+        con.execute("CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT)")
+        con.execute("INSERT INTO downloads VALUES (1, '/tmp/playwright-artifacts-x/viejo')")
+        con.execute("INSERT INTO downloads_url_chains VALUES (1, 0, 'blob:x')")
+        con.execute("INSERT INTO urls VALUES (1, 'https://ctamedicas.coosalud.com/tablero')")
+        con.commit()
+        con.close()
+        return h
+
+    def test_borra_las_descargas_viejas_y_deja_lo_demas(self, tmp_path):
+        h = self._historia(tmp_path / "perfil")
+        rc.limpiar_descargas_del_perfil(tmp_path / "perfil")
+        con = sqlite3.connect(h)
+        assert con.execute("SELECT COUNT(*) FROM downloads").fetchone()[0] == 0
+        assert con.execute("SELECT COUNT(*) FROM downloads_url_chains").fetchone()[0] == 0
+        assert con.execute("SELECT COUNT(*) FROM urls").fetchone()[0] == 1
+        con.close()
+
+    def test_un_perfil_nuevo_no_estorba(self, tmp_path):
+        rc.limpiar_descargas_del_perfil(tmp_path / "no-existe")
+
+
+# ---------------------------------------------------------------------------
+# Guardar y organizar los acuses
+# ---------------------------------------------------------------------------
+
+
+class TestGuardarSinPisar:
+    def test_nunca_pisa_un_acuse(self, tmp_path):
+        origen = tmp_path / "nuevo.pdf"
+        origen.write_bytes(b"%PDF nuevo")
+        destino = tmp_path / "ENV" / "Acuse_HUS1.pdf"
+        destino.parent.mkdir()
+        destino.write_bytes(b"%PDF viejo")
+        ruta, aviso = rc.guardar_sin_pisar(origen, destino, tmp_path / "respaldo")
+        assert "no se piso" in aviso
+        assert destino.read_bytes() == b"%PDF viejo"
+
+    def test_crea_la_carpeta_y_no_deja_parciales(self, tmp_path):
+        origen = tmp_path / "nuevo.pdf"
+        origen.write_bytes(b"%PDF nuevo")
+        destino = tmp_path / "DESCARGAS DE ACUSE" / "Acuse_HUS1.pdf"
+        ruta, aviso = rc.guardar_sin_pisar(origen, destino, tmp_path / "respaldo")
+        assert (ruta, aviso) == (str(destino), "")
+        assert destino.read_bytes() == b"%PDF nuevo"
+        assert not list(destino.parent.glob("*.parcial"))
+
+
+class TestOrganizarAcuses:
+    def _armar(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        env1 = coo / "KARIN" / "ENV-1-"
+        env2 = coo / "KARIN" / "ENV-2-"
+        env3 = coo / "LILIANA" / "ENV-3-"
+        for env, fac in ((env1, "HUS1"), (env2, "HUS2"), (env3, "HUS3")):
+            _factura(env, fac)
+        bajados = coo / "DESCARGAS DE ACUSE"
+        bajados.mkdir()
+        for fac in ("HUS1", "HUS2", "HUS3", "HUS9"):
+            (bajados / f"Acuse_{fac}.pdf").write_bytes(b"%PDF acuse " + fac.encode())
+        (env2 / "Acuse_HUS2.pdf").write_bytes(b"%PDF acuse HUS2")  # ya estaba, igual
+        (env3 / "Acuse_HUS3.pdf").write_bytes(b"%PDF otro acuse distinto")  # ya estaba, distinto
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        return coo, bajados, salida, (env1, env2, env3)
+
+    def _lista(self, salida: Path) -> dict[str, dict]:
+        (ruta,) = salida.glob("ORGANIZAR_ACUSES_*.csv")
+        with open(ruta, encoding="utf-8-sig", newline="") as fh:
+            return {f["Factura"]: f for f in csv.DictReader(fh, delimiter=";")}
+
+    def test_copia_al_env_sin_pisar_ni_borrar(self, tmp_path):
+        coo, bajados, salida, (env1, env2, env3) = self._armar(tmp_path)
+        assert (
+            rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar")) == 0
+        )
+        assert (env1 / "Acuse_HUS1.pdf").read_bytes() == b"%PDF acuse HUS1"
+        assert (bajados / "Acuse_HUS1.pdf").exists()  # se copia: el de DESCARGAS se queda
+        assert (env3 / "Acuse_HUS3.pdf").read_bytes() == b"%PDF otro acuse distinto"
+        lista = self._lista(salida)
+        assert lista["HUS1"]["Resultado"] == "COPIADO AL ENV"
+        assert lista["HUS2"]["Resultado"] == "YA ESTABA EN EL ENV"
+        assert lista["HUS3"]["Resultado"] == "REVISAR - EN EL ENV HAY OTRO DISTINTO"
+        assert lista["HUS9"]["Resultado"] == "SIN CARPETA DE FACTURA"
+
+    def test_correrlo_dos_veces_no_cambia_nada(self, tmp_path):
+        coo, bajados, salida, (env1, _, _) = self._armar(tmp_path)
+        reg = rc.Registro(salida, "1/1", "organizar")
+        rc.organizar_acuses(coo, bajados, salida, reg)
+        for viejo in salida.glob("ORGANIZAR_ACUSES_*.csv"):
+            viejo.unlink()
+        rc.olvidar_listados()
+        rc.organizar_acuses(coo, bajados, salida, reg)
+        assert self._lista(salida)["HUS1"]["Resultado"] == "YA ESTABA EN EL ENV"
+
+    def test_la_factura_en_dos_env_va_al_que_dice_el_registro(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        env_a = coo / "KARIN" / "ENV-A"
+        env_b = coo / "FACTURAS DEVUELTAS" / "ENV-B"
+        _factura(env_a, "HUS5")
+        _factura(env_b, "HUS5")
+        bajados = coo / "DESCARGAS DE ACUSE"
+        bajados.mkdir()
+        (bajados / "Acuse_HUS5.pdf").write_bytes(b"%PDF")
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        reg = rc.Registro(salida, "1/1", "masivo")
+        reg.anotar(
+            rc.Factura(
+                numero="HUS5",
+                carpeta=env_b / "IMG" / "HUS5",
+                env=env_b,
+                gestor="FACTURAS DEVUELTAS",
+            ),
+            rc.R_RADICADA,
+        )
+        rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar"))
+        assert (env_b / "Acuse_HUS5.pdf").exists()
+        assert not (env_a / "Acuse_HUS5.pdf").exists()
+
+    def test_sin_registro_y_en_dos_env_no_adivina(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        _factura(coo / "KARIN" / "ENV-A", "HUS5")
+        _factura(coo / "SOFIA" / "ENV-B", "HUS5")
+        bajados = coo / "DESCARGAS DE ACUSE"
+        bajados.mkdir()
+        (bajados / "Acuse_HUS5.pdf").write_bytes(b"%PDF")
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar"))
+        assert self._lista(salida)["HUS5"]["Resultado"] == "REVISAR - ESTA EN VARIOS ENV"
+
+    def test_sin_carpeta_de_descargas_avisa(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        assert (
+            rc.organizar_acuses(
+                coo, coo / "DESCARGAS DE ACUSE", salida, rc.Registro(salida, "1/1", "o")
+            )
+            == 1
+        )
+
+
+class TestMenu:
+    def _correr(self, monkeypatch, respuestas):
+        entradas = iter(respuestas)
+        monkeypatch.setattr("builtins.input", lambda *_: next(entradas))
+        vistos = {}
+        monkeypatch.setattr(rc, "correr", lambda args: vistos.setdefault("args", args) and 0)
+        return rc.main([]), vistos.get("args")
+
+    def test_salir_cierra_la_ventana_del_lanzador(self, monkeypatch):
+        codigo, args = self._correr(monkeypatch, ["9", "7"])  # un número que no está, y luego Salir
+        assert codigo == rc.SALIR
+        assert args is None
+
+    def test_enter_en_la_carpeta_es_coosalud_completo(self, monkeypatch):
+        codigo, args = self._correr(monkeypatch, ["1", ""])
+        assert args.modo == "revisar"
+        assert args.carpeta == rc.CARPETA_DEF
+        assert "DICIEMBRE  2026" in rc.CARPETA_DEF  # con los dos espacios de la ruta real
+
+    def test_la_ventana_2_de_varias_no_hace_otro_piloto(self, monkeypatch):
+        codigo, args = self._correr(monkeypatch, ["4", r"\\prime\x\COOSALUD\KARIN", "3", "2"])
+        assert (args.modo, args.por_env, args.parte, args.partes) == ("masivo", True, 2, 3)
+        assert args.carpeta == r"\\prime\x\COOSALUD\KARIN"
+
+
+# ---------------------------------------------------------------------------
+# Con un navegador de verdad, contra la réplica del portal
+# ---------------------------------------------------------------------------
+
+
+def _chromium_para_el_robot() -> list[str]:
+    """Los argumentos para que el robot halle un Chromium; salta la prueba si no hay."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    candidatos = [""]
+    base = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "")
+    if base and os.path.exists(os.path.join(base, "chromium")):
+        candidatos.append(os.path.join(base, "chromium"))
+    errores: list[str] = []
+    elegido = None
+    try:
+        motor = sync_api.sync_playwright().start()
+    except Exception as e:  # noqa: BLE001
+        pytest.skip(f"playwright no arranca aquí: {e}")
+    try:
+        for ruta in candidatos:
+            try:
+                nav = (
+                    motor.chromium.launch(executable_path=ruta) if ruta else motor.chromium.launch()
+                )
+                nav.close()
+                elegido = ruta
+                break
+            except Exception as e:  # noqa: BLE001
+                errores.append((str(e).splitlines() or [""])[0])
+    finally:
+        motor.stop()
+    if elegido is None:
+        pytest.skip("sin Chromium para playwright: " + " | ".join(errores))
+    return ["--chromium-ruta", elegido] if elegido else []
+
+
+@pytest.fixture
+def replica():
+    from .replica_portal_coosalud import ESTADO, arrancar
+
+    srv, url = arrancar(rechazar=["HUS700002"], previas=["HUS700003"], validacion_s=0.3)
+    yield url, ESTADO
+    srv.shutdown()
+    srv.server_close()
+
+
+class TestContraLaReplicaDelPortal:
+    def test_simulacro_piloto_masivo_y_organizar_con_el_mismo_perfil(
+        self, tmp_path, replica, capsys
+    ):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica
+        coo = _coosalud(tmp_path)
+        env1 = coo / "KARIN" / "ENV-700-"
+        env2 = coo / "SOFIA" / "ENV-701-"
+        _factura(env1, "HUS700001", pdfs=("FEV", "CRC"))
+        _factura(env1, "HUS700002")  # el portal la rechaza (CUV no válido)
+        _factura(env1, "HUS700003")  # ya estaba radicada en el portal
+        _factura(env2, "HUS700004", pdfs=("FEV",), extra=(f"EPI_{NIT}_HUS700004_CC_1000000.pdf",))
+        salida = tmp_path / "salida"
+        base = [
+            "--carpeta",
+            str(coo),
+            "--salida",
+            str(salida),
+            "--portal",
+            url,
+            "--sin-cabeza",
+            *chromium,
+        ]
+        bajados = coo / "DESCARGAS DE ACUSE"
+
+        # 1) Simulacro: no envía, pero baja el acuse de prueba con el perfil del navegador.
+        assert rc.main(["--modo", "simulacro", *base]) == 0
+        assert (salida / "PRUEBA_ACUSE" / "Acuse_HUS587764.pdf").read_bytes().startswith(b"%PDF")
+        assert len([x for x in estado["intentos"] if x["envio"]]) == 0
+        assert not bajados.exists()
+
+        # 2) Piloto y masivo con el MISMO perfil: antes de arreglarlo, aquí se cerraba el navegador.
+        assert rc.main(["--modo", "piloto", "--si", "--espera", "20", *base]) == 0
+        ultimos = rc.leer_registros(salida)
+        assert ultimos["HUS700001"]["Resultado"] == rc.R_RADICADA
+        assert ultimos["HUS700002"]["Resultado"] == rc.R_RECHAZADA
+        assert ultimos["HUS700003"]["Resultado"] == rc.R_YA_RADICADA
+        assert ultimos["HUS700004"]["Resultado"] == rc.R_RADICADA
+        for fac in ("HUS700001", "HUS700003", "HUS700004"):
+            assert (bajados / f"Acuse_{fac}.pdf").read_bytes().startswith(b"%PDF"), fac
+            assert ultimos[fac]["Numero_radicacion"].startswith("RAD-"), fac
+        assert not (bajados / "Acuse_HUS700002.pdf").exists()
+        enviados = sorted(x["numero"] for x in estado["intentos"] if x["envio"])
+        assert enviados == [
+            "HUS700001",
+            "HUS700002",
+            "HUS700004",
+        ]  # la ya radicada no se volvió a mandar
+
+        # 3) Otra corrida: nada se manda dos veces y ni abre el portal.
+        capsys.readouterr()
+        assert rc.main(["--modo", "piloto", "--si", "--espera", "20", *base]) == 0
+        assert "no abro el portal" in capsys.readouterr().out
+        assert sorted(x["numero"] for x in estado["intentos"] if x["envio"]) == enviados
+
+        # 4) Organizar: cada acuse a la carpeta de su ENV, y el de DESCARGAS se queda.
+        assert rc.main(["--modo", "organizar", *base]) == 0
+        assert (env1 / "Acuse_HUS700001.pdf").exists()
+        assert (env1 / "Acuse_HUS700003.pdf").exists()
+        assert (env2 / "Acuse_HUS700004.pdf").exists()
+        assert (bajados / "Acuse_HUS700001.pdf").exists()

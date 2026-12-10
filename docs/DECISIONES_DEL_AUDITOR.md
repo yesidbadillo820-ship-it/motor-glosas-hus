@@ -1980,6 +1980,51 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(03-12-2026 · chat; `bitacora/2026-12-03_0847_coosalud-en-el-motor-…`)*
 
+### 2.7 Radicación en el portal nuevo de COOSALUD (desde el 10-12-2026)
+
+Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de glosas VCO.**
+
+- **CO-34 · Un robot que radica factura por factura y baja el PDF del acuse.** Yesid,
+  10-12-2026: «necesito un script que me ayude a radicar unos soportes factura por factura y
+  me saque el pdf de que si se envio». Mandó su prueba manual (HUS587764, acuse
+  RAD-33917_20261210_112403), el manual con los pantallazos y las rutas:
+  `\\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD` (con dos
+  espacios), con las carpetas KARIN, LILIANA, SOFIA y FACTURAS DEVUELTAS.
+  → *Sin preguntar:*
+  - se corre con `tools/RADICAR_COOSALUD.cmd`, en sesión normal;
+  - primero el simulacro, después el piloto de 1 factura, y el robot pregunta antes de
+    seguir (G-31);
+  - la clave la escribe él en la ventana del navegador, y el robot no la guarda.
+  - *Lo propuso Claude:*
+    - no se envía la factura a la que le falta el XML, el JSON de RIPS o el CUV, ni la que
+      tiene un PDF fuera de la norma de nombres del portal (`PREFIJO_900006037_HUSnnn.pdf`):
+      queda en REVISAR;
+    - la copia con solo el número (`HUSnnn.pdf`) no se sube si la factura tiene su FEV_;
+    - antes de enviar, se busca en «Mis facturas», para no radicar dos veces;
+    - lo enviado sin acuse se busca primero, y nunca se reenvía a ciegas.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-35 · Los acuses se bajan a `COOSALUD\DESCARGAS DE ACUSE`, y después se organizan en
+  la carpeta de cada ENV.** Yesid, 10-12-2026, primero: «esos PDF LOS VAMOS A DEJAR EN CADA
+  CARPETA DE ENVIOS ASI COMO EN EL PANTALLAZASO». El pantallazo mostraba
+  `KARIN\ENV-239688\Acuse_HUS587764.pdf`, al lado de IMG y RIPS. El mismo día, más tarde:
+  «podemos dejar las descargas en una carpeta ejemplo
+  "`\\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE ACUSE`"
+  Y LUEGO LAS ORGANIZAMOS».
+  → *Sin preguntar:*
+  - el robot baja cada acuse a `DESCARGAS DE ACUSE`, con el nombre que le pone el portal
+    (`Acuse_HUSnnn.pdf`);
+  - la opción ORGANIZAR ACUSES lo copia a la carpeta de su ENV;
+  - es una excepción, dada por él, a G-46 (`\\Prime` de solo lectura para los bots). Vale
+    lo que dice la misma G-46: «Si el auditor pasa una ruta, se usa esa tal cual»;
+  - el registro, las fotos y el perfil del navegador siguen en
+    `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026` (G-46).
+  - *Lo propuso Claude:* ORGANIZAR copia y no mueve (el acuse de DESCARGAS se queda), y
+    nunca pisa el acuse que ya esté en el ENV. Si la factura está en dos ENV, usa el que
+    dice el registro; si el registro no lo dice, no adivina y la deja en REVISAR.
+
+  *(10-12-2026 · chat)*
+
 ### Ya no se hace (cambiado después)
 
 - Contar la extemporaneidad con la radicación del portal VCO hasta la fecha de
