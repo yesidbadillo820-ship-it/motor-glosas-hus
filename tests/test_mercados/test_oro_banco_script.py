@@ -19,8 +19,9 @@ pruebas que con un solo scritp ya estemos seguros de que va a funcionar». Esto 
    (``tests/golden/oro_capturas_tradingview.json``), con los centavos de diferencia entre Dukascopy y Tickmill.
 6. **Las noticias (09-12-2026).** Las fechas oficiales de la Fed y del BLS son las mismas en el script y en la copia,
    caen el día y a la hora que dicen sus páginas, y el renglón de la noticia y la frase «Ahora: …» dicen lo esperado en
-   minutos reales (la Fed del 09-12, el empleo del 04-12, el IPC del 10-11) y en los bordes (en punto, una hora
-   después, antes y después de las fechas cargadas). Yesid, 09-12: «si agregue el renglon de noticias y la frase».
+   minutos reales (la Fed del 09-12, el empleo del 04-12, el IPC del 10-11 y el del 10-12) y en los bordes (en punto,
+   una hora después, antes y después de las fechas cargadas). Yesid, 09-12: «si agregue el renglon de noticias y la
+   frase».
 
 No es una recomendación (G-47).
 """
@@ -794,8 +795,15 @@ _NOMBRES_NOTICIAS = tuple(M._nombre_noticia(q) for q in (M.FED, M.IPC, M.EMPLEO)
             "Ahora: Oro PRO comprado · Fed mañana 14:00\nNoche a las 19:00",
             [],
         ),
+        # El minuto de la foto del IPC del 10-12 (09:03), también del script de antes: lo que Yesid habría leído.
+        (
+            "2026-12-10T09:02",
+            ("Última noticia", "IPC (inflación) salió 08:30 · hace 33 min"),
+            "Ahora: orden de la Ruptura · IPC salió hace 33 min\nNoche a las 19:00",
+            ["08:30 · IPC (inflación)"],
+        ),
     ],
-    ids=["09-12 13:55", "09-12 14:07", "04-12 08:21", "10-11 08:40", "08-12 10:01"],
+    ids=["09-12 13:55", "09-12 14:07", "04-12 08:21", "10-11 08:40", "08-12 10:01", "10-12 09:03"],
 )
 def test_la_noticia_y_la_frase_en_minutos_reales(grafico_real, vela, noticia, frase, lineas):
     m = M.dibujar(grafico_real, grafico_real.t.index(_vela(vela)))
@@ -835,6 +843,16 @@ def _con_la_ruptura_como_a_las_13_55(foto: dict) -> None:
     foto["tablero"]["ruptura"] = {"estado": "salió", "precio": 3780.08, "hora": "13:05", "r": -1.00}
 
 
+def _con_la_ruptura_comprada_en_el_pico_del_ipc(foto: dict) -> None:
+    """A las 09:03 del 10-12 el pico del IPC (3.831,38 a las 08:30) no llegó a la orden: seguía «orden en»."""
+    foto["tablero"]["ruptura"] = {
+        "estado": "compró",
+        "entrada": 3854.05,
+        "hora": "08:30",
+        "stop": 3831.75,
+    }
+
+
 @pytest.mark.parametrize(
     "foto",
     [
@@ -847,6 +865,7 @@ def _con_la_ruptura_como_a_las_13_55(foto: dict) -> None:
         _alterada("08:36", _con_la_venta_sin_frenar),
         _alterada("13:55", lambda f: f["tablero"]["ruptura"].update(hora="13:06")),
         _alterada("14:07", _con_la_ruptura_como_a_las_13_55),
+        _alterada("09:03", _con_la_ruptura_comprada_en_el_pico_del_ipc),
     ],
     ids=[
         "14:30 como el script viejo",
@@ -858,11 +877,12 @@ def _con_la_ruptura_como_a_las_13_55(foto: dict) -> None:
         "09-12 08:36 con la venta sin frenar",
         "09-12 13:55 con la salida de la Ruptura un minuto después",
         "09-12 14:07 con la Ruptura como a las 13:55",
+        "10-12 09:03 con la Ruptura comprada en el pico del IPC",
     ],
 )
 def test_con_lo_que_mostraba_el_script_viejo_las_fotos_fallan(grafico_real, foto: dict):
     """La prueba de las fotos no pasa «por pasar»: con lo que mostraban los scripts viejos a las 14:30 y a las
-    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que decía o no decía, o
-    la salida de la Ruptura en otro minuto), falla."""
+    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que decía o no decía, la
+    salida de la Ruptura en otro minuto, o la Ruptura comprada en un pico que no llegó a la orden), falla."""
     with pytest.raises(AssertionError):
         _comparar_con_la_foto(grafico_real, foto)

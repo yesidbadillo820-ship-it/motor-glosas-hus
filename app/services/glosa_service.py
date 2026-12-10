@@ -23744,13 +23744,13 @@ class GlosaService:
                 and _qg_final.estado != "APROBADO"
             ):
                 try:
-                    from app.services.quality_gate_adapter import recuadro_no_aprobado
+                    from app.services.quality_gate_adapter import (
+                        AVISO_DEL_FRENO,
+                        recuadro_no_aprobado,
+                    )
 
                     dictamen = dictamen.rstrip() + recuadro_no_aprobado(_qg_final)
-                    _correcciones.append(
-                        "OJO: el quality gate no aprobó el escrito (ninguna versión pasó sus "
-                        "revisiones). El dictamen quedó marcado como NO listo para radicar."
-                    )
+                    _correcciones.append(AVISO_DEL_FRENO)
                     logger.warning(
                         f"[QG] escrito no aprobado ({_qg_final.estado}, "
                         f"{_qg_final.score_final}/100): NO LISTO"
@@ -26484,6 +26484,33 @@ class GlosaService:
             # Antes, `logger.debug`: el NO LISTO de abajo leía el reporte viejo (A3).
             logger.warning(f"[COMILLA-SIN-CERRAR] no se pudo re-revisar las citas: {_e_rc}")
             _revisiones_fallidas.append("la última revisión de las citas")
+        # (5) 10-12-2026 — EL FRENO DEL GATE TAMBIÉN HABLA DEL TEXTO FINAL. El gate
+        #     revisa el escrito de la IA y se rinde ANTES de las redes de arriba; la de
+        #     los CUPS le quitaba después el «CUPS 730102» que lo había frenado, y el
+        #     escrito salía NO LISTO por lo que ya no tenía (medición del PC, 02-12 a
+        #     07-12: 23 de los 104 frenos del gate nombraban un código así). Cada freno
+        #     se vuelve a mirar aquí, sobre lo que se entrega. Si no se puede, se queda.
+        try:
+            from app.services.quality_gate_adapter import (
+                AVISO_DEL_FRENO,
+                frenos_sobre_el_texto_final,
+            )
+            from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+            dictamen, _frenos_levantados = frenos_sobre_el_texto_final(
+                dictamen,
+                eps=str(data.eps or ""),
+                texto_del_escrito=_sin_la_voz_del_motor,
+                texto_glosa=texto_base,
+            )
+            if _frenos_levantados:
+                _correcciones = list(locals().get("_correcciones") or [])
+                if MARCA_QUALITY_GATE_NO_APROBO not in dictamen:
+                    _correcciones = [c for c in _correcciones if c != AVISO_DEL_FRENO]
+                _correcciones += _frenos_levantados
+                logger.info(f"[QG] freno al día con el texto final: {_frenos_levantados}")
+        except Exception as _e_fg:  # noqa: BLE001 — el freno se queda como lo puso el gate
+            logger.warning(f"[QG] no se pudo volver a mirar el freno del gate: {_e_fg}")
         # `verif_citas` va también: un hallazgo de severidad ALTA es un
         # bloqueo aunque no haya dejado marca en el texto (caso 2).
         #
