@@ -14,6 +14,13 @@ Desde el v4 del robot salen tambien las facturas de las carpetas con una nota en
 el nombre (por ejemplo «ENV-239690-VENCE 7-12-dev. la factura-sacar del envio»),
 menos las de las notas que Yesid ya autorizo en NOTAS_AUTORIZADAS.txt.
 
+Desde el v5 (10-12-2026) ya no salen los nombres que el robot corrige solo (.PDF,
+NIT con digito, espacios, copias HUSnnn.pdf), y salen las que el robot no mando
+por lo que traen por dentro: el XML o el RIPS de otra factura (como la HUS589652
+con el XML de la HUS589650), un PDF de otra factura, o los avisos de soportes del
+portal. El XML, el RIPS y el CUV se miran aqui mismo; los PDF y los avisos salen
+del registro del robot, porque se miran al mandar.
+
 Solo lee la carpeta de \\\\prime: no cambia, no mueve y no borra nada. Deja
 REVISAR_COOSALUD_<ddmmaaaa_hhmm>.xlsx en la carpeta de salida del robot y lo abre:
 - RESUMEN: cuantas por gestor y por tipo de problema;
@@ -86,6 +93,33 @@ QUE_HACER: list[tuple[str, str]] = [
         "solo lleva el numero",
         "Si es la factura (la representación gráfica), renombrarla FEV_900006037_{fac}.pdf.",
     ),
+    # v5: lo que el robot ve por dentro de los archivos o en los avisos del portal.
+    (
+        "trae por dentro la factura",
+        "Poner el archivo de esta factura: el que está en la carpeta es de otra factura"
+        " (se ve por dentro, aunque el nombre diga {fac}).",
+    ),
+    (
+        "habla de la factura",
+        "Revisar el PDF: por dentro es de otra factura. Poner el soporte de {fac}.",
+    ),
+    (
+        "dos archivos distintos para el mismo",
+        "Dejar uno solo: hay dos archivos distintos para el mismo soporte. Quitar el que no va,"
+        " o unirlos en un solo PDF si los dos sirven.",
+    ),
+    ("no es un PDF", "El archivo está dañado o vacío: ponerlo otra vez desde el original."),
+    ("no se puede leer como JSON", "El JSON está dañado o vacío: ponerlo otra vez."),
+    (
+        "no valido el RIPS",
+        "El CUV dice que el Ministerio no validó el RIPS: validarlo otra vez y poner el CUV nuevo.",
+    ),
+    ("es del NIT", "El RIPS es de otro prestador: poner el RIPS del HUS (NIT 900006037)."),
+    (
+        "Avisos",
+        "Corregir lo que dice el aviso del portal (por ejemplo, un soporte exigido que falta)."
+        " El robot no manda facturas con avisos (Yesid, 10-12-2026).",
+    ),
 ]
 RECHAZADA = "Corregir lo que dice el portal y avisar: el robot no vuelve a enviar las rechazadas."
 COLUMNAS = ["Gestor", "Carpeta ENV", "Factura", "Estado", "Problema", "Qué hacer", "Carpeta"]
@@ -127,6 +161,18 @@ def filas_revisar(raiz: Path, salida: Path) -> list[dict]:
     for f in grupos["rechazadas"]:
         motivo = reg.ultimos.get(f.numero, {}).get("Detalle", "") or "sin motivo en el registro"
         filas.append(_fila(f, "RECHAZADA POR EL PORTAL", [motivo], RECHAZADA))
+    # v5: las que parecen listas pero el robot no las mandaria por lo que traen por dentro.
+    for f in grupos["enviar"]:
+        problemas, _ = rc.revisar_contenido(f, pdfs=False)
+        if problemas:
+            filas.append(_fila(f, "REVISAR", problemas, que_hacer(f.numero, problemas)))
+            continue
+        previo = reg.ultimos.get(f.numero, {})
+        detalle = previo.get("Detalle", "")
+        if previo.get("Resultado") == rc.R_REVISAR and detalle.startswith("NO se envio"):
+            # Un PDF de otra factura o los avisos del portal: se ve al mandar, no aqui.
+            problemas = [detalle[len("NO se envio") :].lstrip(": ")]
+            filas.append(_fila(f, "REVISAR (AL MANDAR)", problemas, que_hacer(f.numero, problemas)))
     filas.sort(key=lambda x: (x["Gestor"], rc.clave_natural(x["Carpeta ENV"]), x["Factura"]))
     return filas
 

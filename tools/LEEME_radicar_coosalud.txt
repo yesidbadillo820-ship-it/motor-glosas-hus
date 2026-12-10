@@ -1,5 +1,60 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 10-12-2026 (v4, tarde). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 10-12-2026 (v5, noche). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v5 (10-12-2026, noche): para dejarlo solo toda la noche sin que se quede pegado.
+- POR QUÉ SE QUEDABA PEGADO EN «ENVIAR PAQUETE»: al primer clic el portal
+  muestra el recuadro «Avisos de soportes: Estas facturas tienen avisos en sus
+  soportes. Puedes enviarlas así...» y espera un segundo clic. La v4 esperaba
+  20 minutos sin verlo. La v5 lo lee al momento y NO manda esa factura: queda
+  en REVISAR con el texto del aviso (Yesid, 10-12-2026: «revisar los avisos y
+  corregirlos»). Tampoco acepta la pregunta del navegador si habla de avisos.
+- Mientras espera «Enviar paquete», mira la página y lo que el navegador
+  manda al portal. Si en 90 segundos no pasa nada, lo dice y sigue: si no
+  salió nada lo repite una vez; si no sabe si salió, espera 20 segundos, la
+  busca en el portal y solo si no está la manda otra vez.
+- CORRIGE LOS NOMBRES EN \\prime antes de mandar (Yesid: «si que los corrija
+  tan en //prime»): .PDF -> .pdf; el NIT con dígito (9000060374,
+  900006037-4) u otro NIT (920000) -> 900006037; minúsculas, espacios,
+  «(1)» o «- copia» de Windows, doble .pdf.pdf, el NIT que falta. Lo que no
+  se entiende sin adivinar (sin prefijo, un prefijo que no está en la lista,
+  el número de otra factura) no se toca: queda en REVISAR.
+- QUITA LAS COPIAS HUSnnn.pdf (solo el número) cuando la factura tiene su
+  FEV_, y los repetidos idénticos («FEV_..._HUS1 (1).pdf» igual a la FEV).
+  No se borran: se guardan en la carpeta de salida, en QUITADOS_DE_PRIME.
+  Si la factura NO tiene FEV_, la copia HUSnnn.pdf no se quita (puede ser la
+  única factura que hay) y queda en REVISAR.
+- Cada cambio queda en CORRECCIONES_EN_PRIME*.csv (antes, después y por
+  qué). La opción 8 los deshace todos. Lo que ya tiene acuse (radicado) y las
+  carpetas con una nota de que no van no se tocan.
+- MIRA POR DENTRO antes de mandar (Yesid: «colocaron un hus56454.xml pero
+  dentro de ese viene es la hus54541»): el número de la factura dentro del
+  XML y del RIPS, que el CUV diga que el Ministerio validó el RIPS, que el
+  RIPS sea del NIT 900006037, que cada PDF abra, y que el PDF no hable de
+  otra factura HUS sin nombrar la suya. Lo de otra factura no se manda:
+  queda en REVISAR con lo que encontró. Los PDF de más de 8 MB (historias
+  escaneadas) no se leen por dentro.
+- Opción 7, CORREGIR LAS CARPETAS: hace las correcciones sin abrir el portal y
+  deja INCONSISTENCIAS_<fecha>.csv con lo que hay que arreglar a mano (mira el
+  XML, el RIPS y el CUV; los PDF los mira al mandar). Opción 8: DESHACER LAS
+  CORRECCIONES. Salir pasa a ser la 9.
+- PARA LA NOCHE: el PC no se suspende mientras el robot trabaja (sin cambiar
+  la configuración de Windows). Tres errores seguidos ya no lo paran: espera
+  5 minutos y sigue (luego 15 y 30); para solo si siguen después de casi una
+  hora. Si el portal cierra la sesión, avisa la hora y espera hasta 14 horas
+  a que usted entre otra vez (no puede entrar solo: pide el código del
+  correo). Si el Excel tiene abierto el registro, el renglón se escribe en
+  REGISTRO_RADICACION_..._EXCEL_LO_TENIA_ABIERTO.csv, que el robot también
+  lee. Al terminar hace una RONDA FINAL: baja los acuses que quedaron
+  validando y repite una vez lo que falló (antes lo busca en el portal).
+- El piloto ya no para si la primera factura queda en REVISAR sin mandarse
+  (por ejemplo, por avisos): sigue con la siguiente, hasta 5.
+- Espera 30 segundos la validación de cada envío (120 en la opción 4); lo que
+  no alcanzó a validar baja su acuse en la ronda final.
+- La opción 4 manda hasta 10 facturas por envío (antes 30). Si un paquete
+  trae avisos, las manda una por una para que salgan las que están bien.
+- Con 4 ventanas, el Excel de «Mis facturas» ya no se daña por lo que otra
+  ventana acaba de radicar (eso hacía buscar todo una por una, «Sin
+  resultados»).
 
 v4 (10-12-2026, después de las 4 ventanas):
 - Lee las notas que el equipo escribe en el nombre de las carpetas (lo que va
@@ -76,13 +131,19 @@ QUÉ HACE, FACTURA POR FACTURA
 LO QUE NO ENVÍA (queda en el registro como REVISAR)
 =====================================================================
 - Le falta el XML, el JSON de RIPS o el CUV.
-- Tiene un PDF fuera de la norma de nombres del portal (por ejemplo
-  «RESUMEN DE ATENCION.pdf»). El portal lo guardaría, pero no lo cuenta como
-  soporte. Se renombra y se vuelve a correr el robot.
+- Tiene un PDF fuera de la norma de nombres del portal que el robot no puede
+  corregir sin adivinar (por ejemplo «RESUMEN DE ATENCION.pdf», sin prefijo,
+  o con el número de otra factura). El portal lo guardaría, pero no lo cuenta
+  como soporte. Se renombra y se vuelve a correr el robot.
 - El PDF que solo lleva el número (HUSnnn.pdf) no se sube si la factura ya
-  tiene su FEV_: es la copia sin tipificar.
-- Ojo: los PDF con la extensión en mayúscula (.PDF) SÍ se envían. El robot
-  sube una copia con la extensión en minúscula, y en la carpeta no cambia nada.
+  tiene su FEV_: es la copia sin tipificar, y desde la v5 se quita del
+  servidor (queda guardada en QUITADOS_DE_PRIME).
+- Ojo: los PDF con la extensión en mayúscula (.PDF), el NIT con dígito y los
+  espacios SÍ se envían. Desde la v5 el robot corrige el nombre en la carpeta
+  (opción 8 para deshacerlo); con --sin-corregir sube una copia corregida y en
+  la carpeta no cambia nada.
+- (v5) El XML, el RIPS o un PDF traen por dentro otra factura, el CUV dice que
+  el Ministerio no validó el RIPS, o el portal mostró «Avisos de soportes».
 - Su carpeta tiene una nota en el nombre (v4): la que dice que no va, nunca;
   las demás, hasta que usted diga que esa nota va.
 - La carpeta cambió mientras corría el robot (la movieron, la renombraron o le

@@ -28,7 +28,16 @@ from urllib.parse import parse_qs, urlparse
 
 LOCK = threading.Lock()
 ESTADO: dict = {"intentos": [], "envios": {}, "sig_id": 40000, "sig_env": 2629, "buscadas": []}
-CONFIG: dict = {"rechazar": set(), "lentas": {}, "validacion_s": 2.0, "auto_login": True}
+CONFIG: dict = {
+    "rechazar": set(),
+    "lentas": {},
+    "validacion_s": 2.0,
+    "auto_login": True,
+    # v5 (10-12-2026): las facturas que muestran el recuadro «Avisos de soportes» al primer
+    # clic en Enviar paquete (el segundo clic las manda), y los clics que el portal no oye.
+    "avisos": set(),
+    "clic_perdido": 0,
+}
 
 PREVIAS = [
     ("HUS587764", "RAD-33917_20261210_112403", "Radicada · pendiente de auditoría"),
@@ -124,9 +133,11 @@ PAG_CARGAR = """<h1>Cargar paquete</h1><div>PRESTADOR ESE HOSPITAL UNIVERSITARIO
 <div id="lista"></div><div id="facs"></div>
 <div id="panel"><h4>Envío</h4><div>Sede 680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER</div>
 <div>Facturas completas <b id="nc">0</b></div><div>Facturas pendientes <b id="np">0</b></div><div>Archivos sin asociar <b id="ns">0</b></div>
-<button id="env" disabled>Enviar paquete</button><div id="aviso"></div></div>
+<button id="env" disabled>Enviar paquete</button><div id="aviso"></div>
+<div>Se habilita cuando eliges la sede, al menos una factura está completa y no hay archivos leyéndose o subiéndose. Los avisos de soportes no impiden enviar.</div></div>
 <script>
 const files=[];const fa=document.getElementById('fa');
+const AVISOS=__AVISOS__;let avisado=false;let perdidos=__PERDIDOS__;
 document.getElementById('selArch').onclick=()=>fa.click();
 fa.onchange=()=>{for(const f of fa.files){const o={file:f,estado:'Leyendo…'};files.push(o);setTimeout(()=>{o.estado='Leído';pintar();},300+Math.random()*500);}fa.value='';pintar();};
 function inv(n){let m;
@@ -149,7 +160,13 @@ function pintar(){
  document.getElementById('nc').textContent=comp;document.getElementById('np').textContent=pend;document.getElementById('ns').textContent=sin;
  const leyendo=files.some(o=>o.estado!=='Leído');document.getElementById('env').disabled=!(comp>0&&!leyendo);}
 document.getElementById('lista').onclick=e=>{const b=e.target.closest('.quitar');if(!b)return;files.splice(+b.dataset.i,1);pintar();};
-document.getElementById('env').onclick=async()=>{const b=document.getElementById('env');b.disabled=true;b.textContent='Enviando…';
+document.getElementById('env').onclick=async()=>{const b=document.getElementById('env');
+ if(perdidos>0){perdidos--;return;}
+ const con=[...new Set(files.map(o=>inv(o.file.name).fac).filter(f=>f&&AVISOS.includes(f)))];
+ if(con.length&&!avisado){avisado=true;
+  document.getElementById('aviso').innerHTML='<h4>Avisos de soportes</h4><div>Estas facturas tienen avisos en sus soportes. Puedes enviarlas así o volver a las facturas para corregirlas.</div>'+con.map(f=>'<div>Factura '+f+': falta el soporte exigido EPI</div>').join('');
+  return;}
+ b.disabled=true;b.textContent='Enviando…';
  // Como el portal real (10-12-2026): si un archivo escogido se borró o cambió, no envía nada.
  try{for(const o of files)await o.file.arrayBuffer();}catch(e){b.disabled=false;b.textContent='Enviar paquete';
   document.getElementById('aviso').textContent='No se pudo preparar el paquete: un archivo elegido ya no se puede leer. Quítalo, vuelve a cargarlo y envía de nuevo.';return;}
@@ -360,7 +377,9 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta in ("/", "/tablero"):
                 return self._enviar(shell("<h1>Tablero</h1><h3>Facturas recientes</h3>"))
             if ruta == "/cargar-paquete":
-                return self._enviar(shell(PAG_CARGAR))
+                perdidos, CONFIG["clic_perdido"] = CONFIG["clic_perdido"], 0  # solo la primera vez
+                pagina = PAG_CARGAR.replace("__AVISOS__", json.dumps(sorted(CONFIG["avisos"])))
+                return self._enviar(shell(pagina.replace("__PERDIDOS__", str(perdidos))))
             if ruta == "/facturas":
                 return self._enviar(pag_facturas())
             m = re.match(r"^/facturas/envios/([0-9a-f-]+)$", ruta)
@@ -456,7 +475,13 @@ class Manejador(BaseHTTPRequestHandler):
 
 
 def configurar(
-    rechazar=(), lentas=None, previas=(), manual: bool = False, validacion_s: float = 2.0
+    rechazar=(),
+    lentas=None,
+    previas=(),
+    manual: bool = False,
+    validacion_s: float = 2.0,
+    avisos=(),
+    clic_perdido: int = 0,
 ) -> None:
     """Deja la replica como recien abierta: sin envios, con las facturas ya radicadas de siempre."""
     with LOCK:
@@ -470,6 +495,8 @@ def configurar(
                 "lentas": {k.strip().upper(): float(v) for k, v in (lentas or {}).items()},
                 "validacion_s": validacion_s,
                 "auto_login": not manual,
+                "avisos": {x.strip().upper() for x in avisos if x.strip()},
+                "clic_perdido": clic_perdido,
             }
         )
         cargar_previas([x.strip().upper() for x in previas if x.strip()])

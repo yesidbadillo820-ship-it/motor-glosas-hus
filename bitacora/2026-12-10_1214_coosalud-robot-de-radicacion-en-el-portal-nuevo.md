@@ -264,3 +264,124 @@ Lo que mostraba su pantalla hacia las 14:33:
     sí, y el archivo que otra ventana borró se vuelve a mandar una sola vez.
 - **`tools/LEEME_radicar_coosalud.txt`:** la sección v4.
 - **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-36, CO-37 y P-318.
+
+### 10-12-2026, noche — v5: no quedarse pegado en «Enviar paquete», corregir en \\prime y dejarlo solo de noche
+
+**Qué pasó.** Con el v4 corriendo en 4 ventanas, Yesid dijo que el robot se seguía quedando
+pegado en «Enviar paquete». Su pantallazo de las 3:07 p. m. mostró la causa:
+- al primer clic, el portal pasa al paso 2 con los archivos en «Subido»;
+- muestra el recuadro «Avisos de soportes: Estas facturas tienen avisos en sus soportes.
+  Puedes enviarlas así…»;
+- y espera un segundo clic.
+
+El robot esperaba 20 minutos sin verlo.
+
+**Lo que pidió Yesid, con sus palabras** (todo el 10-12-2026):
+- «revisar los avisos y corregirlos ejemplo si tienen .PDF pasarlo a .pdf si tiene
+  920000_xxxx_xxxx pasarlo a 900006037_xxxx_xxx osea corregir todos los errores que
+  salgan».
+- Sobre una frase de Claude que decía «sin tocar nada en \prime»: «si que los corrija tan
+  en //prime y de paso buscar todas las inconsistencias ejemplo si salen HUSxxxx.pdf
+  quitarlas».
+- «mirar que los pdf que se estan enviando si sean los de esa factura … colocaron un
+  hus56454.xml pero dentro de ese viene es la hus54541 entonces revisar eso tambien».
+- «la idea es que sin necesidad que yo lo este vigilando lo pueda dejar trabajando todo
+  la noche y que me haga un excelente trabajo».
+- Pegó el texto completo de la página «Cargar paquete». Ahí está la frase fija «Los
+  avisos de soportes no impiden enviar». El robot no la confunde con el recuadro.
+
+**Qué hace el v5:**
+- **El recuadro de avisos.** Lo lee al momento y no manda la factura. La deja en REVISAR
+  con el texto del aviso.
+  - Tampoco acepta la pregunta del navegador si habla de avisos.
+  - Si el aviso sale en un paquete de varias facturas, las manda una por una.
+  - Con la réplica, el aviso se ve en 3 segundos. Antes eran 20 minutos.
+- **«Enviar paquete».** Mira la página y lo que el navegador le manda al portal.
+  - Si en 90 segundos no pasa nada y no salió nada, lo repite una vez.
+  - Si no se sabe si salió, espera 20 segundos y la busca en el portal. Solo la vuelve a
+    mandar si no está.
+- **Nombres en \\prime.** Los corrige antes de mandar:
+  - .PDF → .pdf;
+  - el NIT con dígito o con otro número → 900006037;
+  - minúsculas, espacios, «(1)», doble .pdf y el NIT que falta.
+  - Lo que no se entiende sin adivinar no se toca y queda en REVISAR: un nombre sin
+    prefijo, un prefijo que no está en la lista o el número de otra factura.
+- **Copias.** Quita las copias HUSnnn.pdf cuando la factura tiene su FEV_, y los
+  repetidos idénticos.
+  - Lo quitado no se borra: queda en `QUITADOS_DE_PRIME`, en la carpeta de salida.
+  - Cada cambio queda en `CORRECCIONES_EN_PRIME*.csv`. La opción 8 lo deshace.
+  - No se toca lo que ya tiene acuse ni las carpetas con una nota de que no van.
+- **Por dentro.** Antes de mandar, mira el número de la factura dentro del XML, el RIPS
+  y el CUV, que cada PDF abra, y que el PDF no hable de otra factura.
+  - Así se caza el caso de la HUS589652, que traía el XML de la HUS589650.
+- **Opción 7 «CORREGIR LAS CARPETAS».** Corrige sin abrir el portal y deja
+  `INCONSISTENCIAS_<fecha>.csv`.
+- **Para la noche:**
+  - el PC no se suspende mientras el robot trabaja;
+  - tres errores seguidos ya no lo paran: espera 5, 15 y 30 minutos, y sigue;
+  - si el portal cierra la sesión, espera hasta 14 horas a que alguien entre;
+  - si Excel tiene abierto el registro, el renglón se escribe en un CSV aparte que todos
+    leen;
+  - al terminar, hace una ronda final: baja los acuses pendientes y repite una vez lo que
+    falló;
+  - el piloto ya no para si la primera factura queda en REVISAR sin mandarse.
+- **El Excel de «Mis facturas».** Ya no lo tumba lo que otra ventana acaba de radicar.
+  - Esa era la causa de las búsquedas lentas, una por una, con «Sin resultados».
+  - Ahora solo cuenta lo radicado hace más de 5 minutos.
+
+#### PENDIENTE
+- **Yesid:**
+  - cerrar las 4 ventanas del v4, instalar el v5 y correr la opción 7 una vez;
+  - después, abrir las ventanas para la noche;
+  - mandar el `INCONSISTENCIAS_*.csv` y el resumen de la primera noche.
+- **Claude:**
+  - la batería VERDE y el PR en borrador;
+  - la tarjeta en la página Robots (CO-32).
+- **Sin probar contra el portal real:**
+  - el texto exacto de cada aviso. La réplica usa «falta el soporte exigido EPI»; el
+    registro guarda el texto que salga;
+  - que la sesión dure toda la noche;
+  - el candado de las ventanas en Windows.
+
+#### LO QUE SIGUE
+- Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
+  puede corregir solo, se agrega.
+
+#### CHANGELOG
+- **`tools/radicar_coosalud_portal.py`:**
+  - aviso de soportes y envío:
+    - `ConAvisos`, `EnvioDudoso`, `RE_AVISOS`, `RE_AYUDA_FIJA`, `lineas_de_aviso()` y
+      `atender_dialogo()`;
+    - `enviar()` con `_vigilar_red()` y `_esperar_envio()`;
+  - nombres y correcciones:
+    - `corregir_nombre()` y `armar_factura()` con `nombres`, `correcciones` y `quitar`;
+    - `aplicar_correcciones()`, `deshacer_correcciones()`, `corregir_en_servidor()` e
+      `informe_inconsistencias()`;
+  - por dentro: `revisar_contenido()`;
+  - envío y noche:
+    - `procesar_paquete()` y `leer_resultado()`, con `_uno_por_uno()`;
+    - `ronda_final()`, `no_dormir()`, `PAUSAS_ERRORES_S`, `ESPERA_SESION_MIN` y el CSV
+      aparte del registro;
+  - el menú, con las opciones 7, 8 y 9;
+  - `--sin-corregir`, y `--espera` vacío (30 s, o 120 s si es un paquete);
+  - `TOPE_PAQUETE` 10.
+- **`tools/lista_revisar_coosalud.py`:**
+  - lo que trae otra factura por dentro;
+  - lo que no se mandó por los avisos;
+  - ya no lista lo que el robot corrige solo.
+- **`tests/test_tools/replica_portal_coosalud.py`:** el recuadro de avisos (el segundo clic
+  manda), el clic que el portal no oye y la frase fija de la página.
+- **Pruebas:** 120 del robot y 5 de la lista, todas verdes. Las nuevas cubren:
+  - 17 nombres;
+  - corregir, quitar y deshacer;
+  - el permiso negado al renombrar;
+  - la opción 7;
+  - el XML, el RIPS, el CUV y el PDF de otra factura;
+  - el texto fijo que no es aviso;
+  - la ronda final;
+  - el CSV aparte.
+  - Con navegador de verdad: avisos, XML de otra factura, nombres corregidos y deshacer;
+    el clic perdido; y tres errores con su pausa y la ronda final, sin mandar nada dos
+    veces.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección v5.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-38.

@@ -29,6 +29,7 @@ import csv
 import os
 import sqlite3
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -436,10 +437,12 @@ class TestExcelDeMisFacturas:
         with pytest.raises(ValueError, match="xls"):
             rc.leer_excel_facturas(viejo)
 
-    def test_solo_se_usa_si_trae_lo_que_ya_esta_en_el_portal(self, tmp_path):
+    def test_solo_se_usa_si_trae_lo_que_ya_esta_en_el_portal(self, tmp_path, monkeypatch):
         reg = rc.Registro(tmp_path, "1/1", "piloto")
         f = rc.Factura(numero="HUS9", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        monkeypatch.setattr(rc, "ahora", lambda: "10-12-2026 06:00:00")  # radicada hace rato
         reg.anotar(f, rc.R_RADICADA, rad="RAD-1_20261210_000000")
+        monkeypatch.undo()
         args = type("A", (), {"factura_prueba": "HUS587764"})()
         xl = tmp_path / "mis.csv"
         xl.write_text("Factura;Estado\nHUS587764;Radicada\nHUS1;Radicada\n", encoding="utf-8")
@@ -450,6 +453,19 @@ class TestExcelDeMisFacturas:
         mis = rc.actualizar_mis_facturas(_PortalConExcel(xl), reg, args, tmp_path)
         assert mis.confiable
         assert mis.no_esta("HUS5") and not mis.no_esta("HUS0009")
+
+    def test_lo_que_otra_ventana_acaba_de_radicar_no_lo_tumba(self, tmp_path):
+        """10-12-2026: con 4 ventanas, lo radicado mientras se bajaba el Excel no venia en
+        el, el Excel quedaba "no sirve" y la ventana buscaba todo una por una."""
+        otra = rc.Registro(tmp_path, "2/4", "masivo")
+        f = rc.Factura(numero="HUS9", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        otra.anotar(f, rc.R_RADICADA, rad="RAD-1_20261210_000000")  # hace un instante
+        reg = rc.Registro(tmp_path, "1/4", "masivo")
+        args = type("A", (), {"factura_prueba": "HUS587764"})()
+        xl = tmp_path / "mis.csv"
+        xl.write_text("Factura;Estado\nHUS587764;Radicada\nHUS1;Radicada\n", encoding="utf-8")
+        mis = rc.actualizar_mis_facturas(_PortalConExcel(xl), reg, args, tmp_path)
+        assert mis.confiable and mis.no_esta("HUS5")
 
     def test_una_sola_pagina_o_sin_boton_no_sirve(self, tmp_path):
         mis = rc.MisFacturas(presentes={f"HUS{i}" for i in range(99)} | {"HUS587764"}, filas=100)
@@ -764,6 +780,12 @@ class _PortalQueNoLee:
     def captura(self, nombre):
         return ""
 
+    def en_envio(self):
+        return False
+
+    def _pausa(self, segundos):
+        self.pausas = getattr(self, "pausas", 0) + 1
+
     def buscar(self, fac):
         self.buscadas.append(fac)
         return []
@@ -1035,7 +1057,7 @@ class TestMenu:
         return rc.main([]), vistos.get("args")
 
     def test_salir_cierra_la_ventana_del_lanzador(self, monkeypatch):
-        codigo, args = self._correr(monkeypatch, ["9", "7"])  # un número que no está, y luego Salir
+        codigo, args = self._correr(monkeypatch, ["0", "9"])  # un número que no está, y luego Salir
         assert codigo == rc.SALIR
         assert args is None
 
@@ -1044,6 +1066,12 @@ class TestMenu:
         assert args.modo == "revisar"
         assert args.carpeta == rc.CARPETA_DEF
         assert "DICIEMBRE  2026" in rc.CARPETA_DEF  # con los dos espacios de la ruta real
+
+    def test_las_opciones_7_y_8_corrigen_y_deshacen(self, monkeypatch):
+        codigo, args = self._correr(monkeypatch, ["7", ""])
+        assert args.modo == "corregir" and args.carpeta == rc.CARPETA_DEF
+        codigo, args = self._correr(monkeypatch, ["8"])  # deshacer no pregunta la carpeta
+        assert args.modo == "deshacer"
 
     def test_la_ventana_2_de_varias_no_hace_otro_piloto(self, monkeypatch):
         codigo, args = self._correr(monkeypatch, ["4", r"\\prime\x\COOSALUD\KARIN", "3", "2"])
@@ -1141,10 +1169,15 @@ class TestContraLaReplicaDelPortal:
             assert (bajados / f"Acuse_{fac}.pdf").read_bytes().startswith(b"%PDF"), fac
             assert ultimos[fac]["Numero_radicacion"].startswith("RAD-"), fac
         assert not (bajados / "Acuse_HUS700002.pdf").exists()
-        # El .PDF del servidor llegó al portal como .pdf, y en la carpeta sigue igual.
+        # El .PDF del servidor llegó al portal como .pdf y, desde la v5, también se
+        # corrigió en la carpeta (Yesid, 10-12-2026), con su renglón para deshacerlo.
         intento1 = next(x for x in estado["intentos"] if x["numero"] == "HUS700001" and x["envio"])
         assert f"PDE_{NIT}_HUS700001.pdf" in {a[0] for a in intento1["archivos"]}
-        assert (env1 / "IMG" / "HUS700001" / f"PDE_{NIT}_HUS700001.PDF").exists()
+        assert f"PDE_{NIT}_HUS700001.pdf" in os.listdir(env1 / "IMG" / "HUS700001")
+        assert f"PDE_{NIT}_HUS700001.PDF" not in os.listdir(env1 / "IMG" / "HUS700001")
+        with open(salida / "CORRECCIONES_EN_PRIME.csv", encoding="utf-8-sig") as fh:
+            cambios = list(csv.DictReader(fh, delimiter=";"))
+        assert [(x["Factura"], x["Accion"]) for x in cambios] == [("HUS700001", rc.A_RENOMBRADO)]
         assert f"PDE_{NIT}_HUS700001.pdf" in ultimos["HUS700001"]["Archivos_subidos"]
         # Las huellas SHA-256 del acuse son las de los archivos de la carpeta.
         for fac in ("HUS700001", "HUS700004"):
@@ -1209,7 +1242,9 @@ class TestContraLaReplicaDelPortal:
             return original(self)
 
         monkeypatch.setattr(rc.Portal, "enviar", otra_ventana_borra_la_copia)
+        # Con --sin-corregir, el .PDF se sube con una copia .pdf en tmp (como en la v4).
         base = ["--carpeta", str(coo), "--salida", str(salida), "--portal", url, "--sin-cabeza"]
+        base.append("--sin-corregir")
         assert rc.main(["--modo", "piloto", "--si", "--espera", "20", *base, *chromium]) == 0
         ultimos = rc.leer_registros(salida)
         assert ultimos["HUS700005"]["Resultado"] == rc.R_REVISAR
@@ -1220,3 +1255,370 @@ class TestContraLaReplicaDelPortal:
         enviados = sorted(x["numero"] for x in estado["intentos"] if x["envio"])
         assert enviados == ["HUS700006", "HUS700007"]  # la HUS700007 salió una sola vez
         assert (salida / "tmp" / "ventana_1de1" / "renombrados").is_dir()
+
+
+# ---------------------------------------------------------------------------
+# v5 (10-12-2026): corregir en el servidor, mirar por dentro y no quedarse pegado
+# ---------------------------------------------------------------------------
+# Yesid: «revisar los avisos y corregirlos ejemplo si tienen .PDF pasarlo a .pdf si
+# tiene 920000_xxxx_xxxx pasarlo a 900006037_xxxx_xxx osea corregir todos los
+# errores que salgan»; «si que los corrija tan en //prime y de paso buscar todas
+# las inconsistencias ejemplo si salen HUSxxxx.pdf quitarlas»; «mirar que los pdf
+# que se estan enviando si sean los de esa factura».
+
+
+class TestCorregirNombre:
+    @pytest.mark.parametrize(
+        "nombre, esperado",
+        [
+            (f"CRC_{NIT}_HUS1.PDF", f"CRC_{NIT}_HUS1.pdf"),
+            ("FEV_920000_HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"),  # otro NIT (el ejemplo de Yesid)
+            (f"FEV_{NIT}4_HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"),  # con dígito pegado
+            (f"FEV_{NIT}-4_HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"),  # con dígito y guion
+            (f"fev_{NIT}_hus1.pdf", f"FEV_{NIT}_HUS1.pdf"),
+            (f"FEV_{NIT}_ HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"),  # un espacio
+            (f"FEV {NIT} HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"),
+            (f"FEV_{NIT}_HUS0001.pdf", f"FEV_{NIT}_HUS1.pdf"),  # ceros de adelante
+            (f"FEV_{NIT}_HUS1.pdf.pdf", f"FEV_{NIT}_HUS1.pdf"),
+            ("FEV_HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"),  # sin NIT
+            (f"FEV_{NIT}_HUS1 (1).pdf", f"FEV_{NIT}_HUS1.pdf"),  # copia de Windows
+            (f"EPI_{NIT}_HUS1_cc_1000000.pdf", f"EPI_{NIT}_HUS1_CC_1000000.pdf"),
+        ],
+    )
+    def test_corrige_lo_que_se_puede_sin_adivinar(self, nombre, esperado):
+        nuevo, motivo = rc.corregir_nombre(nombre, "HUS1")
+        assert nuevo == esperado and motivo
+
+    @pytest.mark.parametrize(
+        "nombre",
+        [
+            "RESUMEN DE ATENCION.pdf",  # sin prefijo
+            f"XYZ_{NIT}_HUS1.pdf",  # prefijo que no está en la lista del portal
+            f"FEV_{NIT}_HUS2.pdf",  # de otra factura
+            f"FEV_{NIT}_HUS1_COPIA BUENA.pdf",  # algo de más que no se entiende
+            f"FEV_{NIT}_HUS1.docx",
+        ],
+    )
+    def test_lo_que_no_se_entiende_no_se_toca(self, nombre):
+        assert rc.corregir_nombre(nombre, "HUS1") == ("", "")
+
+    def test_lo_que_ya_esta_bien_no_cambia(self):
+        assert rc.corregir_nombre(f"FEV_{NIT}_HUS1.pdf", "HUS1") == (f"FEV_{NIT}_HUS1.pdf", "")
+
+
+class TestCorregirEnElServidor:
+    def _armar(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        carpeta = _factura(env, "HUS1", pdfs=())
+        (carpeta / "FEV_920000_HUS1.PDF").write_bytes(b"%PDF-1.4 factura")
+        (carpeta / "HUS1.pdf").write_bytes(b"%PDF-1.4 copia de la factura")
+        (carpeta / f"CRC_{NIT}_HUS1.pdf").write_bytes(b"%PDF-1.4 crc")
+        (carpeta / f"CRC_{NIT}_HUS1 (1).pdf").write_bytes(b"%PDF-1.4 crc")  # igual: sobra
+        return env, carpeta
+
+    def test_armar_dice_que_corregir_y_que_quitar(self, tmp_path):
+        env, carpeta = self._armar(tmp_path)
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        cambios = {o.name: nuevo for o, nuevo, _ in f.correcciones}
+        assert cambios == {"FEV_920000_HUS1.PDF": f"FEV_{NIT}_HUS1.pdf"}
+        assert sorted(o.name for o, _ in f.quitar) == [f"CRC_{NIT}_HUS1 (1).pdf", "HUS1.pdf"]
+        assert sorted(f.nombre_de(p) for p in f.subir) == sorted(
+            ["HUS1.xml", "HUS1.json", "CUV_HUS1.json", f"CRC_{NIT}_HUS1.pdf", f"FEV_{NIT}_HUS1.pdf"]
+        )
+
+    def test_dos_archivos_distintos_para_el_mismo_soporte_no_se_adivinan(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        carpeta = _factura(env, "HUS1")
+        (carpeta / f"FEV_{NIT}_HUS1 (1).pdf").write_bytes(b"%PDF-1.4 otra factura distinta")
+        f = rc.armar_factura(carpeta)
+        assert not f.lista and "dos archivos distintos" in f.revisar[0]
+        assert not f.quitar
+
+    def test_corrige_quita_guarda_y_deshace(self, tmp_path):
+        env, carpeta = self._armar(tmp_path)
+        antes = sorted(os.listdir(carpeta))
+        salida = tmp_path / "salida"
+        f = rc.armar_factura(carpeta)
+        r = rc.aplicar_correcciones(f, salida, "1/1")
+        assert (r["renombrados"], r["quitados"], r["fallas"]) == (1, 2, 0)
+        assert sorted(os.listdir(carpeta)) == [
+            f"CRC_{NIT}_HUS1.pdf",
+            f"FEV_{NIT}_HUS1.pdf",
+        ]
+        guardados = salida / rc.NOMBRE_QUITADOS / "KARIN" / "ENV-1-" / "HUS1"
+        assert (guardados / "HUS1.pdf").read_bytes() == b"%PDF-1.4 copia de la factura"
+        # Armada otra vez, ya no hay nada que corregir.
+        rc.olvidar_listados()
+        g = rc.armar_factura(carpeta)
+        assert g.lista and not g.correcciones and not g.quitar
+        # La opción 8 lo deja como estaba.
+        assert rc.deshacer_correcciones(salida) == 0
+        assert sorted(os.listdir(carpeta)) == antes
+        assert list(salida.glob("DESHACER_CORRECCIONES_*.csv"))
+        assert not list(salida.glob("CORRECCIONES_EN_PRIME.csv"))  # ya no se deshace dos veces
+
+    def test_si_no_puede_renombrar_lo_anota_y_la_sube_igual(self, tmp_path, monkeypatch):
+        env, carpeta = self._armar(tmp_path)
+        f = rc.armar_factura(carpeta)
+
+        def sin_permiso(*a, **k):
+            raise PermissionError("Acceso denegado")
+
+        monkeypatch.setattr(rc.os, "rename", sin_permiso)
+        r = rc.aplicar_correcciones(f, tmp_path / "salida", "1/1")
+        assert r["renombrados"] == 0 and r["fallas"] == 1
+        assert "FEV_920000_HUS1.PDF" in os.listdir(carpeta)
+        assert any("no se pudo renombrar" in m for m in r["mensajes"])
+        with open(tmp_path / "salida" / "CORRECCIONES_EN_PRIME.csv", encoding="utf-8-sig") as fh:
+            acciones = [x["Accion"] for x in csv.DictReader(fh, delimiter=";")]
+        assert rc.A_NO_RENOMBRADO in acciones
+
+    def test_opcion_7_corrige_y_hace_la_lista_y_la_1_no_cambia_nada(self, tmp_path, capsys):
+        coo = _coosalud(tmp_path)
+        env, carpeta = self._armar(tmp_path)
+        otra = _factura(coo / "SOFIA" / "ENV-2-", "HUS2")
+        (otra.parent.parent / "RIPS" / "HUS2.xml").write_text(
+            "<Invoice><cbc:ID>HUS589650</cbc:ID></Invoice>"
+        )
+        salida = tmp_path / "salida"
+        foto = sorted(str(p.relative_to(coo)) for p in coo.rglob("*"))
+        base = ["--carpeta", str(coo), "--salida", str(salida)]
+        assert rc.main(["--modo", "revisar", *base]) == 0
+        assert sorted(str(p.relative_to(coo)) for p in coo.rglob("*")) == foto
+        assert "corrigen en el servidor 1 nombre(s) y quitan 2" in capsys.readouterr().out
+
+        assert rc.main(["--modo", "corregir", *base]) == 0
+        assert f"FEV_{NIT}_HUS1.pdf" in os.listdir(carpeta)
+        with open(next(salida.glob("INCONSISTENCIAS_*.csv")), encoding="utf-8-sig") as fh:
+            lista = {x["Factura"]: x for x in csv.DictReader(fh, delimiter=";")}
+        assert lista["HUS2"]["Estado"].startswith("REVISAR")
+        assert "trae por dentro la factura HUS589650" in lista["HUS2"]["Que_hacer"]
+        assert lista["HUS1"]["Estado"] == "LISTA (con notas)"
+        assert "corregido en el servidor" in lista["HUS1"]["Notas"]
+
+
+class TestMirarPorDentro:
+    def test_el_xml_de_otra_factura_no_se_manda(self, tmp_path):
+        """HUS589652, 10-12-2026: su carpeta tenía el XML de la HUS589650."""
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        carpeta = _factura(env, "HUS589652")
+        (env / "RIPS" / "HUS589652.xml").write_text(
+            "<AttachedDocument><cbc:ParentDocumentID>HUS589650</cbc:ParentDocumentID>"
+            "</AttachedDocument>"
+        )
+        f = rc.armar_factura(carpeta)
+        problemas, _ = rc.revisar_contenido(f)
+        assert problemas and "trae por dentro la factura HUS589650" in problemas[0]
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        reg = rc.Registro(salida, "1/1", "masivo")
+        # Sin portal (None): si la cargara o la mandara, fallaría.
+        assert rc.procesar_paquete(None, reg, [f], _args_paquete()) == {"HUS589652": rc.R_REVISAR}
+        assert reg.ultimos["HUS589652"]["Detalle"].startswith("NO se envio")
+        assert "HUS589652" not in reg.enviadas
+
+    def test_rips_cuv_y_pdf_de_otra_factura(self, tmp_path):
+        from .replica_portal_coosalud import pdf_simple
+
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        carpeta = _factura(env, "HUS1")
+        (env / "RIPS" / "HUS1.json").write_text(
+            '{"numFactura": "HUS2", "numDocumentoIdObligado": "900006037"}'
+        )
+        (env / "RIPS" / "CUV_HUS1.json").write_text('{"ResultState": false, "NumFactura": "HUS1"}')
+        (carpeta / f"FEV_{NIT}_HUS1.pdf").write_bytes(pdf_simple(["FACTURA ELECTRONICA HUS589650"]))
+        (carpeta / f"CRC_{NIT}_HUS1.pdf").write_bytes(b"no soy un pdf")
+        f = rc.armar_factura(carpeta)
+        problemas, _ = rc.revisar_contenido(f)
+        texto = " | ".join(problemas)
+        assert "trae por dentro la factura HUS2" in texto
+        assert "no valido el RIPS" in texto
+        assert "habla de la factura HUS589650" in texto
+        assert "no es un PDF" in texto
+        # Sin los PDF (opción 7) solo quedan el RIPS y el CUV.
+        assert len(rc.revisar_contenido(f, pdfs=False)[0]) == 2
+
+    def test_el_pdf_que_nombra_su_propia_factura_esta_bien(self, tmp_path):
+        from .replica_portal_coosalud import pdf_simple
+
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        carpeta = _factura(env, "HUS589652")
+        (carpeta / f"FEV_{NIT}_HUS589652.pdf").write_bytes(
+            pdf_simple(["Factura HUS 589652 - nota credito de la HUS589650"])
+        )
+        assert rc.revisar_contenido(rc.armar_factura(carpeta))[0] == []
+
+
+class TestAvisosDeSoportes:
+    def test_el_texto_fijo_de_la_pagina_no_es_un_aviso(self):
+        fijo = (
+            "Se habilita cuando eliges la sede, al menos una factura está completa y no hay"
+            " archivos leyéndose o subiéndose. Los avisos de soportes no impiden enviar."
+        )
+        assert not rc.RE_AVISOS.search(fijo)
+        assert rc.lineas_de_aviso(fijo) == []
+        recuadro = (
+            "Avisos de soportes\nEstas facturas tienen avisos en sus soportes. Puedes enviarlas"
+            " así o volver a las facturas para corregirlas.\nFactura HUS1: falta el soporte exigido EPI"
+        )
+        assert rc.RE_AVISOS.search(recuadro)
+        assert rc.lineas_de_aviso(recuadro) == ["Factura HUS1: falta el soporte exigido EPI"]
+
+    def test_la_pregunta_del_navegador_con_avisos_no_se_acepta(self):
+        class Dialogo:
+            def __init__(self, tipo, mensaje):
+                self.type, self.message, self.hecho = tipo, mensaje, ""
+
+            def accept(self):
+                self.hecho = "aceptado"
+
+            def dismiss(self):
+                self.hecho = "cancelado"
+
+        con = Dialogo("confirm", "Estas facturas tienen avisos en sus soportes. ¿Enviar así?")
+        rc.atender_dialogo(con)
+        sin = Dialogo("confirm", "¿Enviar el paquete?")
+        rc.atender_dialogo(sin)
+        assert (con.hecho, sin.hecho) == ("cancelado", "aceptado")
+
+
+class _PortalDeLaRondaFinal(_PortalQueNoLee):
+    def __init__(self):
+        super().__init__(fallas=0)
+
+    def buscar(self, fac):
+        self.buscadas.append(fac)
+        return [{"estado": "RADICADA", "rad": "RAD-9", "texto": ""}]
+
+
+def test_la_ronda_final_baja_los_acuses_que_quedaron_validando(tmp_path):
+    f = rc.armar_factura(_factura(_coosalud(tmp_path) / "KARIN" / "ENV-1-", "HUS1"))
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    reg = rc.Registro(salida, "1/1", "masivo")
+    reg.anotar(f, rc.R_ENVIANDO)
+    reg.anotar(f, rc.R_PENDIENTE)
+    cuenta = {rc.R_PENDIENTE: 1}
+    portal = _PortalDeLaRondaFinal()
+    rc.ronda_final(portal, reg, _args_paquete(), None, [f], cuenta)
+    assert portal.buscadas == ["HUS1"] and portal.pausas == 1
+    assert cuenta == {rc.R_RADICADA_SIN_ACUSE: 1}  # el detalle no abre en este portal de mentiras
+
+
+def test_si_excel_tiene_abierto_el_registro_no_se_pierde_el_renglon(tmp_path, monkeypatch):
+    """De noche nadie cierra el Excel: el renglón va a un CSV al lado que todos leen."""
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    reg = rc.Registro(salida, "1/1", "masivo")
+    f = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+    real_open = open
+
+    def abrir(ruta, *a, **k):
+        if Path(ruta) == reg.ruta:
+            raise PermissionError("Excel lo tiene abierto")
+        return real_open(ruta, *a, **k)
+
+    monkeypatch.setattr("builtins.open", abrir)
+    monkeypatch.setattr(rc.time, "sleep", lambda s: None)
+    reg.anotar(f, rc.R_ENVIANDO)
+    monkeypatch.undo()
+    assert "HUS1" in rc.leer_enviadas(salida)
+    assert list(salida.glob("REGISTRO_RADICACION_EXCEL_LO_TENIA_ABIERTO.csv"))
+
+
+@pytest.fixture
+def replica_v5():
+    from .replica_portal_coosalud import ESTADO, arrancar
+
+    srv, url = arrancar(avisos=["HUS700010"], validacion_s=0.3)
+    yield url, ESTADO
+    srv.shutdown()
+    srv.server_close()
+
+
+class TestV5ContraLaReplica:
+    def test_avisos_xml_de_otra_y_nombres_corregidos_sin_quedarse_pegado(
+        self, tmp_path, replica_v5, capsys
+    ):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_v5
+        coo = _coosalud(tmp_path)
+        env = coo / "KARIN" / "ENV-710-"
+        _factura(env, "HUS700010")  # el portal le pone avisos
+        c11 = _factura(env, "HUS700011", pdfs=())
+        (c11 / f"FEV_{NIT}4_HUS700011.PDF").write_bytes(b"%PDF-1.4 factura 11")
+        (c11 / "HUS700011.pdf").write_bytes(b"%PDF-1.4 copia sin tipificar")
+        _factura(env, "HUS700012")
+        (env / "RIPS" / "HUS700012.xml").write_text("<Invoice><cbc:ID>HUS700099</cbc:ID></Invoice>")
+        salida = tmp_path / "salida"
+        base = ["--carpeta", str(coo), "--salida", str(salida), "--portal", url, "--sin-cabeza"]
+        t0 = time.time()
+        assert rc.main(["--modo", "piloto", "--si", *base, *chromium]) == 0
+        assert time.time() - t0 < 120  # antes: 20 minutos en «Enviar paquete»
+        ultimos = rc.leer_registros(salida)
+        # 1) Avisos: no se mandó, y el registro trae el texto del recuadro.
+        assert ultimos["HUS700010"]["Resultado"] == rc.R_REVISAR
+        assert "falta el soporte exigido EPI" in ultimos["HUS700010"]["Detalle"]
+        # 2) El XML de otra factura no llegó ni a cargarse.
+        assert ultimos["HUS700012"]["Resultado"] == rc.R_REVISAR
+        assert "HUS700099" in ultimos["HUS700012"]["Detalle"]
+        # 3) La del NIT con dígito y .PDF: corregida en la carpeta, sin la copia, y radicada.
+        assert ultimos["HUS700011"]["Resultado"] == rc.R_RADICADA
+        assert sorted(os.listdir(c11)) == [f"FEV_{NIT}_HUS700011.pdf"]
+        enviados = sorted(x["numero"] for x in estado["intentos"] if x["envio"])
+        assert enviados == ["HUS700011"]
+        # 4) La opción 8 deja la carpeta como estaba.
+        assert rc.main(["--modo", "deshacer", "--salida", str(salida)]) == 0
+        assert sorted(os.listdir(c11)) == sorted([f"FEV_{NIT}4_HUS700011.PDF", "HUS700011.pdf"])
+
+    def test_el_clic_que_el_portal_no_oye_no_deja_pegado_al_robot(
+        self, tmp_path, replica_v5, monkeypatch
+    ):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_v5
+        from .replica_portal_coosalud import CONFIG
+
+        CONFIG["clic_perdido"] = 1  # el primer clic en «Enviar paquete» no hace nada
+        monkeypatch.setattr(rc, "QUIETO_S", 3)
+        coo = _coosalud(tmp_path)
+        _factura(coo / "KARIN" / "ENV-711-", "HUS700013")
+        salida = tmp_path / "salida"
+        base = ["--carpeta", str(coo), "--salida", str(salida), "--portal", url, "--sin-cabeza"]
+        assert rc.main(["--modo", "piloto", "--si", *base, *chromium]) == 0
+        ultimos = rc.leer_registros(salida)
+        assert ultimos["HUS700013"]["Resultado"] == rc.R_RADICADA
+        assert [x["numero"] for x in estado["intentos"] if x["envio"]] == ["HUS700013"]
+
+    def test_tres_errores_seguidos_espera_sigue_y_los_repite_al_final(
+        self, tmp_path, replica_v5, monkeypatch, capsys
+    ):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_v5
+        coo = _coosalud(tmp_path)
+        env = coo / "KARIN" / "ENV-712-"
+        for fac in ("HUS700020", "HUS700021", "HUS700022", "HUS700023", "HUS700024"):
+            _factura(env, fac)
+        salida = tmp_path / "salida"
+        base = ["--carpeta", str(coo), "--salida", str(salida), "--portal", url, "--sin-cabeza"]
+        # Primero un piloto bien, para que la corrida de prueba sea la masiva de la noche.
+        assert rc.main(["--modo", "piloto", "--si", "--max", "1", *base, *chromium]) == 0
+        original = rc.procesar_paquete
+        fallas = []
+
+        def portal_caido(portal, reg, paquete, args, mis=None, reintento=False):
+            if len(fallas) < 3:
+                fallas.append(paquete[0].numero)
+                raise rc.CambioPortal("el portal no contesta (prueba)")
+            return original(portal, reg, paquete, args, mis, reintento)
+
+        monkeypatch.setattr(rc, "procesar_paquete", portal_caido)
+        monkeypatch.setattr(rc, "PAUSAS_ERRORES_S", (1, 1, 1))
+        assert rc.main(["--modo", "masivo", *base, *chromium]) == 0
+        salida_txt = capsys.readouterr().out
+        assert "Tres errores seguidos" in salida_txt and "RONDA FINAL" in salida_txt
+        ultimos = rc.leer_registros(salida)
+        for fac in ("HUS700020", "HUS700021", "HUS700022", "HUS700023", "HUS700024"):
+            assert ultimos[fac]["Resultado"] == rc.R_RADICADA, (fac, ultimos[fac])
+        enviados = [x["numero"] for x in estado["intentos"] if x["envio"]]
+        assert sorted(enviados) == sorted(set(enviados))  # ninguna dos veces

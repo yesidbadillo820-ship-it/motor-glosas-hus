@@ -2085,6 +2085,36 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
   - Qué quieren decir «V» y «OK-C» quedó para que Yesid lo diga (P-318).
 
   *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-38 · Los avisos de soportes se corrigen, no se mandan así; los nombres se corrigen en
+  `\\prime` y el robot mira por dentro.** Yesid, 10-12-2026:
+  - «revisar los avisos y corregirlos ejemplo si tienen .PDF pasarlo a .pdf si tiene
+    920000_xxxx_xxxx pasarlo a 900006037_xxxx_xxx osea corregir todos los errores que
+    salgan»;
+  - «si que los corrija tan en //prime y de paso buscar todas las inconsistencias ejemplo
+    si salen HUSxxxx.pdf quitarlas»;
+  - «mirar que los pdf que se estan enviando si sean los de esa factura … colocaron un
+    hus56454.xml pero dentro de ese viene es la hus54541 entonces revisar eso tambien»;
+  - «la idea es que sin necesidad que yo lo este vigilando lo pueda dejar trabajando todo
+    la noche».
+  → *Sin preguntar:*
+  - la factura con «Avisos de soportes» no se manda: queda en REVISAR con el texto del
+    aviso;
+  - el robot corrige los nombres en `\\prime` antes de mandar: .PDF, NIT y lo demás que
+    se entiende sin adivinar;
+  - quita las copias HUSnnn.pdf de las facturas que tienen FEV_;
+  - lo que trae otra factura por dentro (XML, RIPS, CUV o PDF) no se manda.
+  - *Lo propuso Claude:*
+    - lo quitado no se borra: se guarda en `QUITADOS_DE_PRIME`, en la carpeta de salida.
+      Cada cambio queda en `CORRECCIONES_EN_PRIME*.csv`, y la opción 8 lo deshace;
+    - sin FEV_, la copia HUSnnn.pdf no se quita (puede ser la única factura): va a REVISAR;
+    - no se toca lo que ya tiene acuse ni las carpetas con una nota de que no van;
+    - las esperas: 90 s sin movimiento en «Enviar paquete», 30 s de validación por
+      factura (120 s por paquete) y 10 facturas por envío en la opción 4;
+    - para la noche: pausas de 5, 15 y 30 minutos tras tres errores seguidos, y hasta 14
+      horas esperando a que alguien entre si el portal cierra la sesión;
+    - los PDF de más de 8 MB no se leen por dentro.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
 ### Ya no se hace (cambiado después)
 

@@ -24,11 +24,24 @@ Que hace, factura por factura
      - los PDF tipificados de la carpeta de la factura, con el nombre que
        pide el portal: PREFIJO_900006037_HUSnnn.pdf (FEV, CRC, PDE, PDX, HEV,
        EPI, DQX, RAN, TAP, TNA, FAT, FMO, OPF, LDP, HAU, HAO, HAM).
+   Desde la v5 (10-12-2026) corrige en el servidor el nombre de los soportes
+   que se puede corregir sin adivinar (.PDF, el NIT, mayusculas, espacios,
+   ceros, doble .pdf, la copia "(1)" de Windows) y quita las copias HUSnnn.pdf
+   de las facturas que ya tienen FEV_ (se guardan en la carpeta de salida,
+   QUITADOS_DE_PRIME). Cada cambio queda en CORRECCIONES_EN_PRIME*.csv y se
+   puede deshacer (opcion 8). Lo pidio Yesid el 10-12-2026: "si que los
+   corrija tan en //prime y de paso buscar todas las inconsistencias ejemplo
+   si salen HUSxxxx.pdf quitarlas".
 3. Revisa en "Mis facturas" que la factura no este ya radicada ni en
    validacion (asi no se radica dos veces lo que alguien subio a mano).
+   Antes de mandarla mira por dentro el XML, el RIPS, el CUV y los PDF: que
+   sean de esa factura (Yesid, 10-12-2026: "colocaron un hus56454.xml pero
+   dentro de ese viene es la hus54541").
 4. La carga en "Cargar paquete", comprueba que el portal la vea completa
    (facturas completas = 1, pendientes = 0, archivos sin asociar = 0) y
-   oprime "Enviar paquete".
+   oprime "Enviar paquete". Si el portal muestra "Avisos de soportes" y pide
+   confirmar, NO la manda asi: queda en REVISAR con los avisos (Yesid,
+   10-12-2026: "revisar los avisos y corregirlos").
 5. Espera el resultado y baja el acuse (Acuse_HUSnnn.pdf) a
    COOSALUD\DESCARGAS DE ACUSE.
 6. Anota todo en REGISTRO_RADICACION*.csv, en la carpeta de salida.
@@ -42,9 +55,12 @@ Cuando NO envia una factura (queda en el registro como REVISAR)
 - El portal ya la tiene radicada (entonces solo baja el acuse) o en
   validacion.
 - Le falta el XML, el JSON de RIPS o el CUV.
-- Tiene un PDF que no sigue la norma de nombres (por ejemplo
-  "RESUMEN DE ATENCION.pdf"). El portal lo guardaria, pero "no cuenta como
-  soporte exigido". Se renombra y se vuelve a correr el robot.
+- Tiene un PDF que no sigue la norma de nombres y que el robot no sabe
+  corregir sin adivinar (por ejemplo "RESUMEN DE ATENCION.pdf", o un nombre
+  con el numero de otra factura). El portal lo guardaria, pero "no cuenta
+  como soporte exigido". Se renombra y se vuelve a correr el robot.
+- Por dentro, el XML, el RIPS, el CUV o un PDF son de otra factura.
+- El portal mostro "Avisos de soportes" al enviarla.
 - Su carpeta tiene una nota en el nombre ("ENV-239690-VENCE 7-12-dev. la
   factura-sacar del envio", "ENV-239778-V"), o hay una carpeta con nombre entre
   la ENV y la de la factura. Las notas que dicen que no va (SACAR, NO ENVIAR,
@@ -56,7 +72,7 @@ Cuando NO envia una factura (queda en el registro como REVISAR)
 - Su carpeta cambio de nombre, se movio o perdio un archivo mientras corria el
   robot (se revisa justo antes de mandarla).
 El PDF que solo lleva el numero (HUSnnn.pdf) no se sube cuando la factura ya
-tiene su FEV_: es la copia sin tipificar que se esta quitando del servidor.
+tiene su FEV_: es la copia sin tipificar, y se quita del servidor (v5).
 
 Seguridad
 ---------
@@ -75,6 +91,7 @@ import argparse
 import csv
 import datetime as dt
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -203,6 +220,104 @@ RE_NO_SALIO = re.compile(
 )
 
 
+class EnvioDudoso(CambioPortal):
+    """Despues de Enviar paquete no se sabe si salio: se busca en el portal antes de repetir."""
+
+
+class ConAvisos(CambioPortal):
+    """El portal mostro "Avisos de soportes" y pide confirmar: no se manda asi."""
+
+    def __init__(self, texto: str, lineas: list[str] | None = None):
+        super().__init__(texto)
+        self.lineas = lineas or []
+
+
+# El recuadro que sale al oprimir Enviar paquete cuando un soporte tiene avisos
+# (pantallazo de Yesid del 10-12-2026, 3:07 p.m.): "Avisos de soportes. Estas
+# facturas tienen avisos en sus soportes. Puedes enviarlas asi: se radican y la
+# auditoria revisara los soportes. Si prefieres agregarlos o reemplazarlos, vuelve
+# a las facturas." El portal espera un segundo clic y el robot se quedaba 20
+# minutos. Yesid decidio ese dia: "revisar los avisos y corregirlos ... osea
+# corregir todos los errores que salgan": no se manda asi, va a REVISAR.
+# Ojo: Cargar paquete dice siempre "Los avisos de soportes no impiden enviar",
+# asi que "avisos de soportes" solo no sirve para saber si salio el recuadro.
+RE_AVISOS = re.compile(r"tienen avisos en sus soportes|Puedes enviarlas as\w", re.I)
+RE_LINEA_AVISO = re.compile(
+    r"(?i)sin identificar|no cuenta como|no corresponde|no coincide|\bfalta|exigid|duplicad"
+    r"|fuera de norma|revisa el nombre|no se reconoce|no se pudo leer|ilegible|\baviso"
+)
+# Lo que Cargar paquete dice siempre (la ayuda de la pagina): no es un aviso.
+RE_AYUDA_FIJA = re.compile(
+    r"(?i)no impiden enviar|se habilita cuando|fuera de norma se guarda|exigidos en toda"
+    r"|tienen avisos en sus soportes|puedes enviarlas|vuelve a las facturas|debe llevar"
+    r"|nombrar los soportes|arrastra aqu|plazo de 22|avisos de soportes\s*$"
+)
+RE_ERROR_ENVIO = re.compile(
+    r"(?:Ocurri\w+ un error|Hubo un error|Error al (?:enviar|subir|cargar|crear)"
+    r"|Algo sali\w+ mal|Int\w+ntalo de nuevo|Intente de nuevo|se perdi\w+ la conexi\w+n)[^\n]*",
+    re.I,
+)
+# Despues de Enviar paquete: si en QUIETO_S segundos la pagina no cambia y no hay
+# nada subiendo ni consultando, el portal no va a seguir solo (antes: 20 minutos).
+QUIETO_S = 90
+TOPE_ENVIO_S = 1200
+PAUSA_DUDOSO_S = 20  # antes de buscar en el portal un envio que no se sabe si salio
+ESPERA_UNA_S = 30  # validacion de un envio de 1 factura (el resto del acuse, al final)
+ESPERA_PAQUETE_S = 120
+TOPE_PAQUETE = 10  # facturas por envio en la opcion 4
+# Para dejarlo solo de noche (Yesid, 10-12-2026: "sin necesidad que yo lo este vigilando lo
+# pueda dejar trabajando toda la noche"). Lo propuso Claude: tres errores seguidos ya no
+# paran el robot; espera y sigue, y solo para si siguen despues de casi una hora.
+PAUSAS_ERRORES_S = (300, 900, 1800)
+ESPERA_SESION_MIN = 14 * 60  # si el portal cierra la sesion de noche, espera a que usted entre
+PDF_MAX_REVISAR = (
+    8 * 1024 * 1024
+)  # los PDF mas grandes (historias escaneadas) no se leen por dentro
+RE_RUIDO = re.compile(
+    r"google-analytics|googletagmanager|doubleclick|clarity\.ms|hotjar|sentry|newrelic"
+    r"|nr-data|datadog|segment\.io|facebook",
+    re.I,
+)
+RE_FACTURA_EN_CARGUE = re.compile(r"Factura\s+([A-Z]{2,6}\d{3,})")
+DIALOGOS: list[tuple[str, str]] = []  # (tipo, mensaje) de las ventanitas del navegador
+
+
+def lineas_de_aviso(texto: str) -> list[str]:
+    """Los renglones de la pagina que dicen que tiene un soporte (sin la ayuda fija)."""
+    vistas: set[str] = set()
+    salida: list[str] = []
+    previo = ""
+    for crudo in (texto or "").splitlines():
+        linea = compacto(crudo, 200)
+        if not linea:
+            continue
+        if RE_LINEA_AVISO.search(linea) and not RE_AYUDA_FIJA.search(linea):
+            if re.search(r"(?i)\.(?:pdf|xml|json)\b", previo) and previo not in linea:
+                linea = f"{previo}: {linea}"
+            if linea.lower() not in vistas:
+                vistas.add(linea.lower())
+                salida.append(linea)
+        previo = linea
+    return salida[:10]
+
+
+def atender_dialogo(d) -> None:
+    """Las ventanitas del navegador: se acepta lo de siempre (salir de la pagina);
+    la que pregunta si se manda con avisos en los soportes, no (Yesid, 10-12-2026)."""
+    try:
+        tipo, mensaje = d.type or "", d.message or ""
+    except Exception:
+        tipo, mensaje = "", ""
+    DIALOGOS.append((tipo, mensaje))
+    try:
+        if tipo != "beforeunload" and (RE_AVISOS.search(mensaje) or RE_LINEA_AVISO.search(mensaje)):
+            d.dismiss()
+        else:
+            d.accept()
+    except Exception:
+        pass
+
+
 def log(msg: str = "") -> None:
     print(msg, flush=True)
 
@@ -296,6 +411,15 @@ class Factura:
     notas: list = field(default_factory=list)
     descargas: Path | None = None  # COOSALUD\DESCARGAS DE ACUSE
     nota: str = ""  # lo que el equipo escribio en el nombre de la carpeta (ver nota_de_carpeta)
+    # v5: el nombre con que se sube cada archivo (str(ruta) -> nombre), los nombres que se
+    # corrigen en el servidor [(ruta, nombre nuevo, por que)] y lo que se quita [(ruta, por que)].
+    nombres: dict = field(default_factory=dict)
+    correcciones: list = field(default_factory=list)
+    quitar: list = field(default_factory=list)
+
+    def nombre_de(self, p: Path) -> str:
+        """El nombre con que el archivo llega al portal."""
+        return self.nombres.get(str(p)) or nombre_portal(p.name)
 
     @property
     def nombre_acuse(self) -> str:
@@ -648,18 +772,92 @@ def nombre_portal(nombre: str) -> str:
     En el servidor hay soportes con la extension en mayuscula
     (CRC_900006037_HUS590704.PDF). En la primera corrida del 10-12-2026 muchas
     facturas salieron a REVISAR solo por eso. El portal pide
-    PREFIJO_900006037_FACTURA.pdf, asi que se sube una copia con .pdf; en la
-    carpeta del servidor no se cambia nada.
+    PREFIJO_900006037_FACTURA.pdf. Desde la v5 el nombre se corrige tambien en
+    el servidor (corregir_nombre); si no se puede, se sube una copia con .pdf.
     """
     tronco, ext = os.path.splitext(nombre)
     return tronco + ext.lower()
+
+
+# La copia que hace Windows al pegar dos veces: "X (1).pdf", "X - copia.pdf".
+RE_COPIA_WINDOWS = re.compile(r"(?:\s*\(\d+\)|\s*-\s*(?:copia|copy)(?:\s*\(\d+\))?)+$", re.I)
+# Tipos de documento del paciente en las facturas multiusuario (_CC_1000000).
+TIPOS_DOC = "CC|TI|RC|CE|PA|PE|PT|CD|CN|SC|MS|AS|DE|SI|NV|NI"
+# Un nombre de soporte escrito "casi" bien: separadores de mas o de menos,
+# minusculas, el NIT con digito de verificacion u otro NIT, o sin NIT.
+RE_FLEX = re.compile(
+    r"^(?P<pre>[A-Za-z]{3})[\s_.\-]*"
+    r"(?:(?P<nit>\d{5,12})(?:-(?P<dv>\d))?[\s_.\-]+)?"
+    r"(?P<letras>[A-Za-z]{2,6})[\s_.\-]*(?P<num>\d+)"
+    r"(?:[\s_.\-]+(?P<tdoc>" + TIPOS_DOC + r")[\s_.\-]*(?P<doc>(?=[0-9A-Za-z]*\d)[0-9A-Za-z]+))?$",
+    re.I,
+)
+
+
+def _tronco_pdf(nombre: str) -> tuple[str, int]:
+    """El nombre sin las extensiones .pdf del final (y cuantas tenia)."""
+    tronco, veces = nombre.strip(), 0
+    while re.search(r"(?i)\.pdf\s*$", tronco):
+        tronco = re.sub(r"(?i)\s*\.pdf\s*$", "", tronco)
+        veces += 1
+    return tronco.strip(), veces
+
+
+def corregir_nombre(nombre: str, fac: str) -> tuple[str, str]:
+    """El nombre que pide el portal para un PDF de soporte de la factura `fac`, y por que cambia.
+
+    Devuelve ("", "") si no se puede corregir sin adivinar: sin prefijo, con un
+    prefijo que no esta en la lista del portal, con el numero de otra factura o
+    con algo de mas que no se entiende. Si ya esta bien, devuelve (nombre, "").
+    Lo pidio Yesid el 10-12-2026: "si tienen .PDF pasarlo a .pdf si tiene
+    920000_xxxx_xxxx pasarlo a 900006037_xxxx_xxx osea corregir todos los errores".
+    """
+    tronco, veces = _tronco_pdf(nombre)
+    if not veces or not tronco:
+        return "", ""
+    motivos: list[str] = []
+    if veces > 1:
+        motivos.append("doble extension .pdf")
+    elif not nombre.endswith(".pdf"):
+        motivos.append("extension en minuscula")
+    sin_copia = RE_COPIA_WINDOWS.sub("", tronco).strip()
+    if sin_copia != tronco:
+        motivos.append('sin el "(1)" o "- copia" de Windows')
+        tronco = sin_copia
+    tronco = tronco.strip(" _.-")
+    m = RE_FLEX.match(tronco)
+    if not m:
+        return "", ""
+    pre = m.group("pre").upper()
+    if pre not in PREFIJOS or norm(m.group("letras") + m.group("num")) != norm(fac):
+        return "", ""
+    nit = m.group("nit")
+    if nit is None:
+        motivos.append("le faltaba el NIT")
+    elif nit != NIT:
+        motivos.append(f"NIT {nit} -> {NIT}")
+    elif m.group("dv"):
+        motivos.append("el NIT va sin digito de verificacion")
+    if m.group("letras") + m.group("num") != fac.upper():
+        motivos.append("numero de la factura como el de la carpeta")
+    if m.group("pre") != pre:
+        motivos.append("prefijo en mayuscula")
+    multi = ""
+    if m.group("tdoc"):
+        multi = f"_{m.group('tdoc').upper()}_{m.group('doc').upper()}"
+    nuevo = f"{pre}_{NIT}_{fac.upper()}{multi}.pdf"
+    if nuevo == nombre:
+        return nombre, ""
+    if not motivos:
+        motivos.append("separadores (espacios, puntos o guiones)")
+    return nuevo, ", ".join(motivos)
 
 
 def clasificar_pdf(nombre: str, fac: str) -> str:
     """TIPIFICADO, ACUSE, COPIA (solo el numero), u otro motivo para revisar."""
     if nombre.lower().startswith("acuse_"):
         return "ACUSE"
-    tronco = nombre[:-4] if nombre.lower().endswith(".pdf") else nombre
+    tronco = RE_COPIA_WINDOWS.sub("", _tronco_pdf(nombre)[0]).strip()
     if re.match(r"^[A-Za-z]+0*\d+$", tronco) and norm(tronco) == norm(fac):
         return "COPIA"
     m = RE_TIPIFICADO.match(nombre_portal(nombre))
@@ -718,8 +916,8 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
     f.nota = nota_de_carpeta(carpeta, env)
     if f.nota:
         f.revisar.append(retencion(f.nota))  # se suelta solo si usted dice que esa nota va
-    pdfs: list[Path] = []
-    hay_fev = False
+    # (ruta, nombre con que se sube, por que se corrige) de cada PDF que se puede subir.
+    candidatos: list[tuple[Path, str, str]] = []
     copias: list[str] = []
     raros: list[tuple[str, str, str]] = []
     for nombre, ruta, es_archivo in listar(carpeta):
@@ -730,21 +928,55 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
         ext = os.path.splitext(low)[1]
         if low in ("thumbs.db", "desktop.ini") or low.startswith(("~$", ".")) or ext in IGNORAR_EXT:
             continue
-        if ext == ".pdf":
+        if ext == ".pdf" or re.search(r"(?i)\.pdf\s*$", nombre):
             c = clasificar_pdf(nombre, fac)
-            if c == "TIPIFICADO":
-                pdfs.append(Path(ruta))
-                hay_fev = hay_fev or low.startswith("fev_")
-            elif c == "ACUSE":
+            if c == "ACUSE":
                 continue
-            elif c == "COPIA":
+            if c == "COPIA":
                 copias.append(nombre)
+                continue
+            if c == "TIPIFICADO" and nombre_portal(nombre) == nombre:
+                candidatos.append((Path(ruta), nombre, ""))
+                continue
+            nuevo, motivo = corregir_nombre(nombre, fac)
+            if not nuevo and c == "TIPIFICADO":
+                nuevo, motivo = nombre_portal(nombre), "extension en minuscula"
+            if nuevo:
+                candidatos.append((Path(ruta), nuevo, motivo))
             else:
                 raros.append((nombre, ruta, c))
         elif ext in (".xml", ".json"):
             continue  # el XML, el RIPS y el CUV se buscan abajo
         else:
             raros.append((nombre, ruta, "TIPO"))
+    pdfs: list[Path] = []
+    # Dos archivos que quedan con el mismo nombre (FEV_..._HUS1.pdf y FEV_..._HUS1 (1).pdf):
+    # si son iguales sobra uno; si son distintos, no se adivina cual es el bueno.
+    por_nombre: dict[str, list[tuple[Path, str, str]]] = {}
+    for c in candidatos:
+        por_nombre.setdefault(c[1].lower(), []).append(c)
+    for grupo in por_nombre.values():
+        grupo.sort(key=lambda c: (c[0].name != c[1], c[0].name.lower()))
+        ruta, nuevo, motivo = grupo[0]
+        for otra, _, _ in grupo[1:]:
+            try:
+                igual = huella(otra) == huella(ruta)
+            except OSError:
+                igual = False
+            if igual:
+                f.quitar.append((otra, f"repetido: es igual a {ruta.name}"))
+                f.notas.append(f"no se sube {otra.name}: es igual a {ruta.name}")
+            else:
+                f.revisar.append(
+                    f"{otra.name} y {ruta.name}: son dos archivos distintos para el mismo"
+                    f" soporte {nuevo} (deje solo el bueno)"
+                )
+        pdfs.append(ruta)
+        if nuevo != ruta.name:
+            f.nombres[str(ruta)] = nuevo
+            f.correcciones.append((ruta, nuevo, motivo))
+            f.notas.append(f"se sube con el nombre corregido: {ruta.name} -> {nuevo} ({motivo})")
+    hay_fev = any(f.nombre_de(p).upper().startswith("FEV_") for p in pdfs)
     xml, rips, cuv = buscar_rips(fac, carpeta, env)
     if xml is None:
         f.revisar.append(f"falta el XML ({fac}.xml)")
@@ -752,8 +984,14 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
         f.revisar.append(f"falta el JSON de RIPS ({fac}.json)")
     if cuv is None:
         f.revisar.append(f"falta el CUV (CUV_{fac}.json)")
+    # El XML, el RIPS y el CUV llegan al portal con el nombre de la prueba de Yesid.
+    for p, bueno in ((xml, f"{fac}.xml"), (rips, f"{fac}.json"), (cuv, f"CUV_{fac}.json")):
+        if p is not None and p.name != bueno:
+            f.nombres[str(p)] = bueno
+            f.notas.append(f"se sube como {bueno}: {p.name}")
     for nombre in copias:
         if hay_fev:
+            f.quitar.append((carpeta / nombre, "copia sin tipificar de la FEV (solo el numero)"))
             f.notas.append(f"no se sube {nombre}: es la copia sin tipificar de la FEV")
         elif enviar_sin_tipificar:
             pdfs.append(carpeta / nombre)
@@ -769,15 +1007,342 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
     if not pdfs:
         f.revisar.append("no tiene ningun PDF de soporte tipificado")
     f.subir = [x for x in (xml, rips, cuv) if x is not None] + sorted(
-        pdfs, key=lambda p: p.name.lower()
+        pdfs, key=lambda p: f.nombre_de(p).lower()
     )
-    cambian = [p.name for p in f.subir if nombre_portal(p.name) != p.name]
-    if cambian:
-        f.notas.append(
-            "se sube con la extension en minuscula (en la carpeta no se cambia nada): "
-            + ", ".join(cambian)
-        )
     return f
+
+
+# ---------------------------------------------------------------------------
+# v5: corregir los nombres en el servidor y quitar las copias (10-12-2026)
+# ---------------------------------------------------------------------------
+# Yesid, 10-12-2026: "si que los corrija tan en //prime y de paso buscar todas
+# las inconsistencias ejemplo si salen HUSxxxx.pdf quitarlas". Lo que se quita
+# no se borra: se guarda en la carpeta de salida (QUITADOS_DE_PRIME). Cada cambio
+# queda en CORRECCIONES_EN_PRIME*.csv, y la opcion 8 lo deshace.
+
+NOMBRE_QUITADOS = "QUITADOS_DE_PRIME"
+A_RENOMBRADO = "RENOMBRADO"
+A_QUITADO = "QUITADO"
+A_NO_RENOMBRADO = "NO SE PUDO RENOMBRAR"
+A_NO_QUITADO = "NO SE PUDO QUITAR"
+CAMPOS_CORRECCION = [
+    "Fecha_hora",
+    "Ventana",
+    "Gestor",
+    "Carpeta_ENV",
+    "Factura",
+    "Accion",
+    "Antes",
+    "Despues",
+    "Motivo",
+]
+
+
+def olvidar_carpeta(carpeta: Path) -> None:
+    """La carpeta cambio: la proxima vez se vuelve a listar."""
+    _LISTADOS.pop(str(carpeta), None)
+
+
+def ruta_correcciones(salida: Path, ventana: str) -> Path:
+    sufijo = f"_ventana{ventana.replace('/', 'de')}" if ventana != "1/1" else ""
+    return salida / f"CORRECCIONES_EN_PRIME{sufijo}.csv"
+
+
+def anotar_correccion(ruta: Path, fila: dict) -> None:
+    nuevo = not ruta.exists()
+    fila = {"Fecha_hora": ahora(), **fila}
+    for _ in range(5):
+        try:
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            with open(ruta, "a", encoding="utf-8-sig", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=CAMPOS_CORRECCION, delimiter=";")
+                if nuevo:
+                    w.writeheader()
+                w.writerow(fila)
+            return
+        except PermissionError:
+            log(f"  [!] No puedo escribir {ruta.name}: cierre el CSV si lo tiene abierto en Excel.")
+            time.sleep(5)
+
+
+def existe_exacto(p: Path) -> bool:
+    """Si hay un archivo con ese nombre exacto (Windows no distingue .PDF de .pdf)."""
+    try:
+        return p.name in os.listdir(p.parent)
+    except OSError:
+        return False
+
+
+def renombrar(origen: Path, destino: Path) -> None:
+    """Le cambia el nombre en la misma carpeta, sin pisar nunca otro archivo."""
+    if origen.name.lower() == destino.name.lower():
+        # Solo cambian mayusculas: en Windows es el mismo archivo, asi que va por un nombre de paso.
+        paso = origen.with_name(origen.name + ".renombrando")
+        os.rename(origen, paso)
+        try:
+            os.rename(paso, destino)
+        except OSError:
+            os.rename(paso, origen)
+            raise
+        return
+    if destino.exists():
+        raise FileExistsError(f"ya hay un archivo {destino.name}")
+    os.rename(origen, destino)
+
+
+def guardar_quitado(salida: Path, f: Factura, origen: Path) -> Path:
+    """Donde se guarda lo que se quita del servidor (nunca pisa lo que ya este)."""
+    carpeta = salida / NOMBRE_QUITADOS / f.gestor / f.env.name / f.numero
+    destino = carpeta / origen.name
+    n = 2
+    while destino.exists():
+        destino = carpeta / f"{origen.stem}_{n}{origen.suffix}"
+        n += 1
+    return destino
+
+
+def aplicar_correcciones(f: Factura, salida: Path, ventana: str) -> dict:
+    """Corrige en el servidor los nombres de la factura y quita lo que sobra.
+
+    Devuelve {"renombrados", "quitados", "fallas", "mensajes"}. Si algo no se puede
+    (sin permiso, el archivo abierto), se anota y la factura se sube igual con el
+    nombre corregido (una copia en tmp)."""
+    cuenta = {"renombrados": 0, "quitados": 0, "fallas": 0, "mensajes": []}
+    ruta_log = ruta_correcciones(salida, ventana)
+    base = {"Ventana": ventana, "Gestor": f.gestor, "Carpeta_ENV": str(f.env), "Factura": f.numero}
+    for origen, nuevo, motivo in f.correcciones:
+        destino = origen.with_name(nuevo)
+        try:
+            renombrar(origen, destino)
+            accion, despues = A_RENOMBRADO, str(destino)
+            cuenta["renombrados"] += 1
+            cuenta["mensajes"].append(f"corregido en el servidor: {origen.name} -> {nuevo}")
+        except OSError as e:
+            accion, despues = A_NO_RENOMBRADO, f"{nuevo} ({type(e).__name__}: {e})"
+            cuenta["fallas"] += 1
+            cuenta["mensajes"].append(
+                f"no se pudo renombrar {origen.name} en el servidor ({type(e).__name__});"
+                f" se sube como {nuevo}"
+            )
+        anotar_correccion(
+            ruta_log,
+            {**base, "Accion": accion, "Antes": str(origen), "Despues": despues, "Motivo": motivo},
+        )
+    for origen, motivo in f.quitar:
+        guardado = guardar_quitado(salida, f, origen)
+        try:
+            copiar_entero(origen, guardado)
+            try:
+                origen.unlink()
+            except OSError:
+                guardado.unlink()  # no se pudo quitar: no se deja una copia que confunda
+                raise
+            accion, despues = A_QUITADO, str(guardado)
+            cuenta["quitados"] += 1
+            cuenta["mensajes"].append(f"quitado del servidor: {origen.name} ({motivo})")
+        except OSError as e:
+            accion, despues = A_NO_QUITADO, f"{type(e).__name__}: {e}"
+            cuenta["fallas"] += 1
+            cuenta["mensajes"].append(
+                f"no se pudo quitar {origen.name} del servidor ({type(e).__name__})"
+            )
+        anotar_correccion(
+            ruta_log,
+            {**base, "Accion": accion, "Antes": str(origen), "Despues": despues, "Motivo": motivo},
+        )
+    olvidar_carpeta(f.carpeta)
+    return cuenta
+
+
+def deshacer_correcciones(salida: Path) -> int:
+    """Devuelve los nombres y las copias como estaban (opcion 8). No pisa nada."""
+    filas: list[dict] = []
+    for ruta in sorted(salida.glob("CORRECCIONES_EN_PRIME*.csv")):
+        try:
+            with open(ruta, encoding="utf-8-sig", newline="") as fh:
+                filas += list(csv.DictReader(fh, delimiter=";"))
+        except OSError as e:
+            log(f"  [aviso] No pude leer {ruta.name} ({e}).")
+    hechas = [x for x in filas if x.get("Accion") in (A_RENOMBRADO, A_QUITADO)]
+    if not hechas:
+        log("  No hay correcciones anotadas en la carpeta de salida: no hay nada que deshacer.")
+        return 0
+    hechas = sorted(reversed(hechas), key=_fecha, reverse=True)  # lo ultimo primero
+    cuenta: dict[str, int] = {}
+    resultado: list[dict] = []
+    for x in hechas:
+        antes, despues = Path(x["Antes"]), Path(x["Despues"])
+        try:
+            if existe_exacto(antes):
+                res = "YA ESTABA COMO ANTES"
+            elif not despues.exists():
+                res = "NO ENCONTRE EL ARCHIVO"
+            elif x["Accion"] == A_RENOMBRADO:
+                renombrar(despues, antes)
+                res = "DESHECHO"
+            else:
+                copiar_entero(despues, antes)
+                despues.unlink()
+                res = "DEVUELTO AL SERVIDOR"
+        except OSError as e:
+            res = f"NO SE PUDO ({type(e).__name__}: {e})"
+        cuenta[res.split(" (")[0]] = cuenta.get(res.split(" (")[0], 0) + 1
+        resultado.append({**x, "Resultado_deshacer": res})
+    ruta_csv = salida / f"DESHACER_CORRECCIONES_{dt.datetime.now():%d%m%Y_%H%M%S}.csv"
+    with open(ruta_csv, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=[*CAMPOS_CORRECCION, "Resultado_deshacer"], delimiter=";")
+        w.writeheader()
+        w.writerows(resultado)
+    for nombre in sorted(salida.glob("CORRECCIONES_EN_PRIME*.csv")):
+        try:  # deshechas: no se vuelven a deshacer
+            nombre.rename(
+                nombre.with_name(nombre.stem + f"_DESHECHO_{dt.datetime.now():%d%m%Y_%H%M%S}.csv")
+            )
+        except OSError:
+            pass
+    log("")
+    log(f"  DESHACER LAS CORRECCIONES - {ahora()}")
+    for k, v in sorted(cuenta.items()):
+        log(f"    {k}: {v}")
+    log(f"  Lista: {ruta_csv}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# v5: mirar por dentro que los archivos sean de la factura (10-12-2026)
+# ---------------------------------------------------------------------------
+# Yesid, 10-12-2026: "mirar que los pdf que se estan enviando si sean los de esa
+# factura ... colocaron un hus56454.xml pero dentro de ese viene es la hus54541".
+# Ese dia el portal rechazo la HUS589652: "El numero de factura del XML
+# (HUS589650) no coincide con el del RIPS (HUS589652)". Se mira el XML (el
+# AttachedDocument de la DIAN), el RIPS (numFactura y el NIT del obligado), el
+# CUV (NumFactura y si el Ministerio lo valido) y las dos primeras hojas de cada
+# PDF. Lo que no se puede leer (un PDF escaneado) no se adivina: se anota.
+
+RE_NUM_HUS = re.compile(r"(?<![A-Za-z0-9])HUS[\s_\-]?0*(\d{5,7})(?!\d)", re.I)
+
+
+def numero_en_xml(ruta: Path) -> str:
+    """El numero de la factura que trae el XML por dentro ("" si no se encuentra)."""
+    with open(ruta, "rb") as fh:
+        texto = fh.read(20_000_000).decode("utf-8", errors="ignore")
+    for pat in (
+        r"<(?:\w+:)?ParentDocumentID\b[^>]*>\s*([^<\s]+)\s*<",
+        r"<(?:\w+:)?ID\b[^>]*>\s*([A-Za-z]{2,6}\d+)\s*</",
+        r"&lt;(?:\w+:)?ID\b.*?&gt;\s*([A-Za-z]{2,6}\d+)\s*&lt;/",
+    ):
+        m = re.search(pat, texto)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
+def leer_json(ruta: Path):
+    with open(ruta, "rb") as fh:
+        datos = fh.read()
+    return json.loads(datos.decode("utf-8-sig", errors="replace"))
+
+
+def campo(obj, *nombres: str) -> str:
+    """Un campo del JSON sin mirar mayusculas ("" si no esta)."""
+    if not isinstance(obj, dict):
+        return ""
+    low = {str(k).lower(): v for k, v in obj.items()}
+    for n in nombres:
+        v = low.get(n.lower())
+        if v not in (None, ""):
+            return str(v).strip()
+    return ""
+
+
+def texto_pdf(ruta: Path, hojas: int = 2) -> str | None:
+    """El texto de las primeras hojas del PDF; None si no se puede leer."""
+    try:
+        import logging
+
+        from pypdf import PdfReader
+
+        logging.getLogger("pypdf").setLevel(logging.ERROR)
+    except ImportError:
+        return None
+    try:
+        lector = PdfReader(str(ruta))
+        return "\n".join((p.extract_text() or "") for p in lector.pages[:hojas])
+    except Exception:  # noqa: BLE001 - un PDF raro no para el robot
+        return None
+
+
+def revisar_contenido(f: Factura, pdfs: bool = True) -> tuple[list[str], list[str]]:
+    """(problemas, notas) de lo que traen por dentro los archivos que se van a subir.
+
+    Con pdfs=False (opcion 7) solo se miran el XML, el RIPS y el CUV, que son pequenos:
+    los PDF se miran justo antes de mandar cada factura."""
+    problemas: list[str] = []
+    notas: list[str] = []
+    nuestro = norm(f.numero)
+    cifras = re.sub(r"^[A-Za-z]+0*", "", nuestro)
+    for p in f.subir:
+        nombre = f.nombre_de(p)
+        low = nombre.lower()
+        try:
+            if low.endswith(".xml"):
+                num = numero_en_xml(p)
+                if not num:
+                    notas.append(f"no encontre el numero de la factura dentro de {p.name}")
+                elif norm(num) != nuestro:
+                    problemas.append(
+                        f"el XML {p.name} trae por dentro la factura {num}, no la {f.numero}:"
+                        " ponga el XML de esta factura"
+                    )
+                continue
+            if low.endswith(".json"):
+                try:
+                    obj = leer_json(p)
+                except ValueError:
+                    problemas.append(f"{p.name} no se puede leer como JSON (esta danado o vacio)")
+                    continue
+                num = campo(obj, "numFactura", "NumFactura")
+                if num and norm(num) != nuestro:
+                    problemas.append(f"{p.name} trae por dentro la factura {num}, no la {f.numero}")
+                if low.startswith("cuv_"):
+                    estado = campo(obj, "ResultState")
+                    if estado.lower() == "false":
+                        problemas.append(
+                            f"{p.name} dice que el Ministerio no valido el RIPS (ResultState false)"
+                        )
+                else:
+                    obligado = re.sub(r"\D", "", campo(obj, "numDocumentoIdObligado"))
+                    if obligado and not obligado.startswith(NIT):
+                        problemas.append(f"el RIPS {p.name} es del NIT {obligado}, no del {NIT}")
+                continue
+            if low.endswith(".pdf"):
+                if not pdfs:
+                    continue
+                with open(p, "rb") as fh:
+                    cabeza = fh.read(1024)
+                if b"%PDF" not in cabeza:
+                    problemas.append(f"{p.name} no es un PDF (esta danado o vacio)")
+                    continue
+                if p.stat().st_size > PDF_MAX_REVISAR:
+                    continue  # una historia clinica escaneada: leerla demora y no trae numero
+                texto = texto_pdf(p)
+                if not texto or not texto.strip():
+                    if low.startswith("fev_"):
+                        notas.append(f"no pude leer el texto de {p.name} (escaneado?)")
+                    continue
+                otros = {"HUS" + m.group(1) for m in RE_NUM_HUS.finditer(texto)} - {nuestro}
+                propio = nuestro in {"HUS" + m.group(1) for m in RE_NUM_HUS.finditer(texto)}
+                propio = propio or bool(re.search(rf"(?<!\d)0*{cifras}(?!\d)", texto))
+                if not propio and otros:
+                    problemas.append(
+                        f"el PDF {p.name} habla de la factura {', '.join(sorted(otros)[:3])}"
+                        f" y no de la {f.numero}: revise que sea de esta factura"
+                    )
+                elif not propio and low.startswith("fev_"):
+                    notas.append(f"no encontre el numero {f.numero} dentro de {p.name}")
+        except OSError as e:
+            problemas.append(f"no pude leer {p.name} ({type(e).__name__})")
+    return problemas, notas
 
 
 def buscar_facturas(raiz: Path) -> list[Path]:
@@ -892,7 +1457,9 @@ def soltar_ventanas() -> None:
             pass
 
 
-def paquetes(facturas: list[Factura], por_env: bool, tope: int = 30) -> list[list[Factura]]:
+def paquetes(
+    facturas: list[Factura], por_env: bool, tope: int = TOPE_PAQUETE
+) -> list[list[Factura]]:
     if not por_env:
         return [[f] for f in facturas]
     grupos: dict[str, list[Factura]] = {}
@@ -977,23 +1544,29 @@ class Registro:
             "Envio_portal": envio,
             "Archivos_subidos": ""
             if subidos is None
-            else f"{len(subidos)}: " + " | ".join(nombre_portal(p.name) for p in subidos),
+            else f"{len(subidos)}: " + " | ".join(f.nombre_de(p) for p in subidos),
             "Acuse": acuse,
             "Detalle": compacto(detalle, 900),
         }
+        ruta = self.ruta
         for intento in range(5):
             try:
-                with open(self.ruta, "a", encoding="utf-8-sig", newline="") as fh:
+                with open(ruta, "a", encoding="utf-8-sig", newline="") as fh:
                     w = csv.DictWriter(fh, fieldnames=CAMPOS, delimiter=";")
                     if nuevo:
                         w.writeheader()
                     w.writerow(fila)
                 break
             except PermissionError:
-                # Excel tiene el archivo abierto: se espera y se reintenta.
+                # Excel tiene el archivo abierto. De noche nadie lo cierra: a la tercera vez el
+                # renglon va a un CSV al lado, que el robot y las otras ventanas tambien leen.
                 log(
                     "  [!] No puedo escribir el registro: cierre el CSV si lo tiene abierto en Excel."
                 )
+                if intento >= 2 and ruta == self.ruta:
+                    ruta = self.ruta.with_name(self.ruta.stem + "_EXCEL_LO_TENIA_ABIERTO.csv")
+                    nuevo = not ruta.exists()
+                    continue
                 time.sleep(5)
         self.ultimos[f.numero] = fila
         if resultado == R_ENVIANDO:
@@ -1173,7 +1746,9 @@ def huella(ruta: Path) -> str:
     return h.hexdigest()
 
 
-def comparar_huellas(info: dict, subidos: list[Path], otros: list[Path] = ()) -> tuple[str, str]:
+def comparar_huellas(
+    info: dict, subidos: list[Path], otros: list[Path] = (), nombres: dict | None = None
+) -> tuple[str, str]:
     """Compara las huellas del acuse con las de los archivos de la carpeta.
 
     `subidos` son los que el robot sube (si uno no esta en el acuse, NO LLEGO);
@@ -1186,13 +1761,18 @@ def comparar_huellas(info: dict, subidos: list[Path], otros: list[Path] = ()) ->
     en_acuse = {n.lower(): h for n, h in info.get("archivos", {}).items()}
     if not en_acuse:
         return HUELLAS_SIN, "el acuse no trae archivos en ARCHIVOS RECIBIDOS"
+    nombres = nombres or {}
+
+    def subido_como(p: Path) -> str:
+        return (nombres.get(str(p)) or nombre_portal(p.name)).lower()
+
     locales: dict[str, str] = {}
     for p in [*subidos, *otros]:
         try:
-            locales.setdefault(nombre_portal(p.name).lower(), huella(p))
+            locales.setdefault(subido_como(p), huella(p))
         except OSError as e:
             return HUELLAS_SIN, f"no pude leer {p.name} ({e})"
-    deben = {nombre_portal(p.name).lower() for p in subidos}
+    deben = {subido_como(p) for p in subidos}
     huellas_locales = set(locales.values())
     iguales, problemas, ilegibles = 0, [], 0
     for n, h in en_acuse.items():
@@ -1324,7 +1904,8 @@ def evaluar_excel(mis: MisFacturas, conocidas: set[str]) -> MisFacturas:
 def actualizar_mis_facturas(portal, reg: Registro, args, salida: Path) -> MisFacturas:
     """Baja el Excel de Mis facturas y dice si sirve para la revision previa."""
     mis = MisFacturas(cuando=time.time())
-    destino = salida / f"MIS_FACTURAS_{dt.datetime.now():%d%m%Y_%H%M%S}.xlsx"
+    inicio = dt.datetime.now()
+    destino = salida / f"MIS_FACTURAS_{inicio:%d%m%Y_%H%M%S}.xlsx"
     try:
         ruta = portal.bajar_excel_facturas(destino)
         mis.ruta = str(ruta)
@@ -1337,8 +1918,14 @@ def actualizar_mis_facturas(portal, reg: Registro, args, salida: Path) -> MisFac
             raise
         mis.motivo = f"no pude bajarlo o leerlo ({type(e).__name__}: {compacto(str(e), 150)})"
         return mis
+    # Solo lo que ya estaba en el portal 5 minutos antes de bajar el Excel. Con 4 ventanas,
+    # lo que otra ventana radicaba mientras se bajaba el Excel no venia en el, y el Excel
+    # quedaba "no sirve": la ventana buscaba todo una por una ("Sin resultados", 10-12-2026).
+    limite = inicio - dt.timedelta(minutes=5)
     conocidas = {
-        norm(fac) for fac, fila in reg.ultimos.items() if fila.get("Resultado") in EN_EL_PORTAL
+        norm(fac)
+        for fac, fila in reg.ultimos.items()
+        if fila.get("Resultado") in EN_EL_PORTAL and _fecha(fila) <= limite
     }
     conocidas.add(norm(args.factura_prueba))
     return evaluar_excel(mis, conocidas)
@@ -1381,6 +1968,7 @@ class Portal:
         self.tmp = salida / "tmp" / ventana if ventana else salida / "tmp"
         self.tmp.mkdir(parents=True, exist_ok=True)
         self.ultimo_acuse: Path | None = None  # el PDF recien bajado, para leer sus huellas
+        self.entro = False  # ya entro una vez: si despues pide la clave, el portal cerro la sesion
 
     # -- utilidades ---------------------------------------------------------
     def _pausa(self, segundos: float) -> None:
@@ -1412,6 +2000,23 @@ class Portal:
         except Exception:
             return ""
 
+    def guardar_texto(self, nombre: str, texto: str) -> str:
+        """El texto de la pagina en CAPTURAS, al lado de la foto (para leer los avisos)."""
+        try:
+            self.capturas.mkdir(parents=True, exist_ok=True)
+            ruta = self.capturas / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{nombre}.txt"
+            ruta.write_text(texto or "", encoding="utf-8")
+            return str(ruta)
+        except OSError:
+            return ""
+
+    def en_envio(self) -> bool:
+        """La ventana esta en el resumen de un envio (/facturas/envios/...)."""
+        try:
+            return "/facturas/envios/" in self.page.url
+        except Exception:
+            return False
+
     def en_login(self) -> bool:
         u = self.page.url.lower()
         if "/login" in u or "verific" in u:
@@ -1426,26 +2031,38 @@ class Portal:
 
     def esperar_login(self, minutos: int = 20) -> None:
         if self.adentro():
+            self.entro = True
             return
         log("")
-        log("  >>> ENTRE AL PORTAL EN LA VENTANA DEL NAVEGADOR QUE SE ABRIO:")
-        log("      correo, contrasena, Ingresar, y el codigo de 6 numeros que le")
-        log("      llega al correo. El robot lo espera hasta 20 minutos y sigue")
-        log("      solo cuando vea el Tablero. Despues no toque esa ventana.")
+        if self.entro:
+            # Ya habia entrado: el portal cerro la sesion (de noche no hay quien entre). El
+            # robot no puede entrar solo, porque pide el codigo que llega al correo.
+            minutos = max(minutos, ESPERA_SESION_MIN)
+            log(f"  >>> {ahora()} - EL PORTAL CERRO LA SESION. El robot no puede entrar solo")
+            log("      (pide el codigo de 6 numeros del correo). Entre otra vez en la ventana")
+            log("      del navegador: el robot sigue donde iba. Espera hasta 14 horas.")
+        else:
+            log("  >>> ENTRE AL PORTAL EN LA VENTANA DEL NAVEGADOR QUE SE ABRIO:")
+            log("      correo, contrasena, Ingresar, y el codigo de 6 numeros que le")
+            log("      llega al correo. El robot lo espera hasta 20 minutos y sigue")
+            log("      solo cuando vea el Tablero. Despues no toque esa ventana.")
         t0 = time.time()
         aviso = t0
         while time.time() - t0 < minutos * 60:
             self._pausa(2)
             try:
                 if self.adentro():
-                    log("  [OK] Ya esta adentro del portal.")
+                    log(f"  [OK] Ya esta adentro del portal ({ahora()}).")
+                    self.entro = True
                     return
             except Exception:
                 pass
-            if time.time() - aviso > 60:
-                log("      ... sigo esperando que entre al portal")
+            if time.time() - aviso > (600 if self.entro else 60):
+                log(f"      ... sigo esperando que entre al portal ({ahora()})")
                 aviso = time.time()
-        raise SystemExit("No se entro al portal en 20 minutos. Vuelva a correr el robot.")
+        raise SystemExit(
+            f"No se entro al portal en {minutos} minutos. Vuelva a correr el robot: sigue donde quedo."
+        )
 
     def ir(self, ruta: str, esperar=None) -> None:
         for intento in range(4):
@@ -1730,34 +2347,39 @@ class Portal:
     def cargar(self, facturas: list[Factura]) -> tuple[list[str], list[str]]:
         """Escoge los archivos y espera a que el portal los lea. Devuelve (problemas, avisos)."""
         archivos = [p for f in facturas for p in f.subir]
+        nombres = {k: v for f in facturas for k, v in f.nombres.items()}
         self.ir("/cargar-paquete", esperar="Seleccionar archivos")
         self._limpiar_cargue()
         self._asegurar_sede()
-        rutas = self.rutas_para_subir(archivos)
+        rutas = self.rutas_para_subir(archivos, nombres=nombres)
         try:
             self._escoger(rutas)
         except Exception:
             # Si el navegador no lee del servidor, se copian a una carpeta local.
-            rutas = self.rutas_para_subir(archivos, todo_local=True)
+            rutas = self.rutas_para_subir(archivos, todo_local=True, nombres=nombres)
             self.ir("/cargar-paquete", esperar="Seleccionar archivos")
             self._limpiar_cargue()
             self._asegurar_sede()
             self._escoger(rutas)
         return self._esperar_lectura(facturas, len(archivos))
 
-    def rutas_para_subir(self, archivos: list[Path], todo_local: bool = False) -> list[str]:
+    def rutas_para_subir(
+        self, archivos: list[Path], todo_local: bool = False, nombres: dict | None = None
+    ) -> list[str]:
         """Las rutas que se le dan al navegador, con el nombre que pide el portal.
 
-        El que tiene la extension en mayuscula (.PDF, .XML, .JSON) se copia con la
-        extension en minuscula a tmp\\renombrados; con todo_local se copia todo a
-        tmp\\subir. En la carpeta del servidor no se toca nada.
+        El que no tiene el nombre que pide el portal (la extension en mayuscula, o un
+        nombre que no se pudo corregir en el servidor) se copia con el nombre bueno a
+        tmp\\renombrados; con todo_local se copia todo a tmp\\subir. Aqui no se
+        cambia nada en la carpeta del servidor.
         """
+        nombres = nombres or {}
         carpeta = self.tmp / ("subir" if todo_local else "renombrados")
         if carpeta.exists():
             shutil.rmtree(carpeta, ignore_errors=True)
         rutas = []
         for p in archivos:
-            nombre = nombre_portal(p.name)
+            nombre = nombres.get(str(p)) or nombre_portal(p.name)
             if todo_local or nombre != p.name:
                 destino = carpeta / nombre
                 copiar_entero(p, destino)
@@ -1790,7 +2412,13 @@ class Portal:
         aviso = time.time()
         t = ""
         habil = False
+        esperadas = {norm(f.numero) for f in facturas}
+        otras_antes: set[str] | None = None
+        otras_desde = 0.0
+        leidos = 0
         while True:
+            if "/cargar-paquete" not in self.page.url:
+                break  # alguien oprimio Enviar paquete, o la ventana se fue a otra pagina
             t = self.texto()
             c = self._contadores(t)
             try:
@@ -1809,12 +2437,33 @@ class Portal:
                 self._pausa(1.5)
                 t = self.texto()
                 break
+            # El portal lee el numero de la factura dentro del XML: si muestra otra factura
+            # (HUS589650 en la carpeta de la HUS589652, 10-12-2026), no se espera 2 minutos.
+            otras = {norm(x) for x in RE_FACTURA_EN_CARGUE.findall(t)} - esperadas
+            if otras and c["completas"] is not None and (leidos >= n or leidos == 0):
+                if otras != otras_antes:
+                    otras_antes, otras_desde = otras, time.time()
+                elif time.time() - otras_desde >= 8:
+                    break
+            else:
+                otras_antes = None
             if time.time() > limite:
                 break
             if time.time() - aviso > 15:
-                log("      ... el portal sigue leyendo los archivos")
+                log(
+                    f"      ... el portal sigue leyendo los archivos ({leidos} de {n} leidos);"
+                    " no toque esta ventana"
+                )
                 aviso = time.time()
             self._pausa(1)
+        if "/cargar-paquete" not in self.page.url:
+            if self.en_envio():
+                return [], []  # alguien la mando a mano: procesar_paquete sigue con el resumen
+            cap = self.captura("cargue_otra_pagina")
+            return [
+                f"la ventana se fue de Cargar paquete a {self.page.url} mientras el portal leia"
+                f" los archivos (alguien la toco?) (foto: {cap})"
+            ], []
         c = self._contadores(t)
         problemas = []
         if c["completas"] != len(facturas):
@@ -1830,6 +2479,12 @@ class Portal:
                 problemas.append(f"el portal no muestra la factura {f.numero}")
         if not habil:
             problemas.append("el boton Enviar paquete no se habilito")
+        otras = {norm(x) for x in RE_FACTURA_EN_CARGUE.findall(t)} - esperadas
+        if otras:
+            problemas.append(
+                "el portal leyo en el paquete la factura " + ", ".join(sorted(otras)) + ": el XML"
+                " (o el RIPS) de la carpeta es de otra factura. Ponga el de esta factura"
+            )
         avisos = []
         if re.search(r"(?i)sin identificar", t):
             avisos.append("el portal marco un soporte sin identificar")
@@ -1838,26 +2493,45 @@ class Portal:
         return problemas, avisos
 
     def _confirmar_si_pregunta(self) -> bool:
+        """Confirma una pregunta simple ("Enviar el paquete?"); una de avisos, nunca."""
         try:
-            dialogo = self.page.locator("[role=dialog], [role=alertdialog], .modal")
+            dialogo = self.page.locator("[role=dialog], [role=alertdialog], .modal, dialog[open]")
             for i in range(dialogo.count()):
                 d = dialogo.nth(i)
                 if not d.is_visible():
                     continue
+                texto = d.inner_text()
+                if RE_AVISOS.search(texto) or RE_LINEA_AVISO.search(texto):
+                    raise self._con_avisos(self.texto())
                 b = primero(
                     d.get_by_role(
                         "button",
-                        name=re.compile(
-                            r"^\s*(Enviar|Confirmar|Aceptar|S\w,? enviar|Enviar as\w)\s*$", re.I
-                        ),
+                        name=re.compile(r"^\s*(Enviar|Confirmar|Aceptar|S\w,? enviar)\s*$", re.I),
                     )
                 )
                 if b is not None:
+                    log(
+                        f"      El portal pregunto: {compacto(texto, 160)} -> {b.inner_text().strip()}"
+                    )
                     b.click()
                     return True
+        except ConAvisos:
+            raise
         except Exception:
             pass
         return False
+
+    def _con_avisos(self, t: str) -> ConAvisos:
+        cap = self.captura("avisos_de_soportes")
+        txt = self.guardar_texto("avisos_de_soportes", t)
+        lineas = lineas_de_aviso(t) + [m for tipo, m in DIALOGOS if m and tipo != "beforeunload"]
+        detalle = "; ".join(lineas[:8]) if lineas else "la pagina no dice cual soporte"
+        return ConAvisos(
+            "el portal mostro Avisos de soportes y pedia confirmar para mandarla asi. NO se mando"
+            f" (Yesid, 10-12-2026: los avisos se corrigen). Avisos: {detalle} (foto: {cap};"
+            f" texto de la pagina: {txt})",
+            lineas,
+        )
 
     def aviso_no_salio(self) -> str:
         """El aviso rojo de "No se pudo preparar el paquete...", o "" si no esta."""
@@ -1872,28 +2546,133 @@ class Portal:
         if antes:
             cap = self.captura("paquete_no_salio")
             raise PaqueteNoSalio(f"antes de enviar, el portal ya decia: {antes} (foto: {cap})")
-        b.click()
-        t0 = time.time()
-        aviso = t0
-        confirmado = False
-        while "/facturas/envios/" not in self.page.url:
-            if time.time() - t0 > 1200:
-                raise CambioPortal("en 20 minutos el portal no mostro el resumen del envio")
-            no_salio = self.aviso_no_salio()
-            if no_salio:
-                cap = self.captura("paquete_no_salio")
-                raise PaqueteNoSalio(f"el portal dijo: {no_salio} (foto: {cap})")
-            if not confirmado and time.time() - t0 > 4:
-                confirmado = self._confirmar_si_pregunta()
-            if time.time() - aviso > 15:
-                log("      ... subiendo el paquete; no cierre la ventana")
-                aviso = time.time()
-            self._pausa(1)
+        del DIALOGOS[:]
+        red = self._vigilar_red()
+        try:
+            b.click()
+            self._esperar_envio(red)
+        finally:
+            self._soltar_red(red)
         try:
             self.page.wait_for_load_state("domcontentloaded", timeout=60000)
         except Exception:
             pass
         return self.page.url
+
+    def _vigilar_red(self) -> dict:
+        """Cuenta lo que la pagina manda y consulta despues de Enviar paquete."""
+        red: dict = {"vuelo": set(), "posts": 0, "ultimo": time.time(), "cbs": []}
+
+        def sale(req) -> None:
+            try:
+                if RE_RUIDO.search(req.url):
+                    return
+                if req.method in ("POST", "PUT", "PATCH"):
+                    red["vuelo"].add(id(req))
+                    red["posts"] += 1
+                    red["ultimo"] = time.time()
+                elif req.resource_type in ("xhr", "fetch", "document"):
+                    red["ultimo"] = time.time()
+            except Exception:
+                pass
+
+        def llega(req) -> None:
+            try:
+                if id(req) in red["vuelo"]:
+                    red["vuelo"].discard(id(req))
+                    red["ultimo"] = time.time()
+                elif req.resource_type in ("xhr", "fetch", "document"):
+                    red["ultimo"] = time.time()
+            except Exception:
+                pass
+
+        for evento, cb in (("request", sale), ("requestfinished", llega), ("requestfailed", llega)):
+            try:
+                self.page.on(evento, cb)
+                red["cbs"].append((evento, cb))
+            except Exception:
+                pass
+        return red
+
+    def _soltar_red(self, red: dict) -> None:
+        for evento, cb in red["cbs"]:
+            try:
+                self.page.remove_listener(evento, cb)
+            except Exception:
+                pass
+
+    def _esperar_envio(self, red: dict) -> None:
+        """Despues del clic: hasta el resumen del envio, o hasta saber que no va a llegar.
+
+        Antes se esperaba 20 minutos a ciegas; el 10-12-2026 las ventanas se quedaban
+        pegadas en el recuadro de "Avisos de soportes", que espera un segundo clic."""
+        t0 = time.time()
+        aviso = t0
+        confirmado = False
+        quieto_desde, huella_t = t0, None
+        while True:
+            url = self.page.url
+            if "/facturas/envios/" in url:
+                return
+            ya = time.time()
+            if self.en_login():
+                cap = self.captura("envio_login")
+                raise EnvioDudoso(
+                    f"el portal pidio entrar de nuevo justo despues de Enviar paquete (foto: {cap})"
+                )
+            if "/cargar-paquete" not in url:
+                self._pausa(3)
+                if "/facturas/envios/" in self.page.url:
+                    return
+                cap = self.captura("envio_otra_pagina")
+                raise EnvioDudoso(
+                    f"la ventana se fue de Cargar paquete a {self.page.url} sin mostrar el resumen"
+                    f" del envio (alguien la toco?) (foto: {cap})"
+                )
+            t = self.texto()
+            if RE_AVISOS.search(t) or any(
+                RE_AVISOS.search(m) for tipo, m in DIALOGOS if tipo != "beforeunload"
+            ):
+                raise self._con_avisos(t)
+            m = RE_NO_SALIO.search(t)
+            if m:
+                cap = self.captura("paquete_no_salio")
+                raise PaqueteNoSalio(f"el portal dijo: {compacto(m.group(0), 240)} (foto: {cap})")
+            m = RE_ERROR_ENVIO.search(t)
+            if m:
+                cap = self.captura("envio_error")
+                raise EnvioDudoso(f"el portal dijo: {compacto(m.group(0), 240)} (foto: {cap})")
+            if not confirmado and ya - t0 > 4:
+                confirmado = self._confirmar_si_pregunta()
+            h = hash(re.sub(r"\d+", "", t))
+            if h != huella_t:
+                huella_t, quieto_desde = h, ya
+            if not red["vuelo"] and ya - max(quieto_desde, red["ultimo"]) > QUIETO_S:
+                cap = self.captura("envio_quieto")
+                txt = self.guardar_texto("envio_quieto", t)
+                if red["posts"] == 0:
+                    raise PaqueteNoSalio(
+                        f"el clic en Enviar paquete no hizo nada en {QUIETO_S} s: no salio nada"
+                        f" (foto: {cap})"
+                    )
+                raise EnvioDudoso(
+                    f"el portal se quedo quieto {QUIETO_S} s despues de Enviar paquete, sin el"
+                    f" resumen del envio (foto: {cap}; texto de la pagina: {txt})"
+                )
+            if ya - t0 > TOPE_ENVIO_S:
+                cap = self.captura("envio_tope")
+                raise EnvioDudoso(
+                    f"en {TOPE_ENVIO_S // 60} minutos el portal no mostro el resumen del envio"
+                    f" (foto: {cap})"
+                )
+            if ya - aviso > 15:
+                sub = f", {len(red['vuelo'])} subiendo" if red["vuelo"] else ""
+                log(
+                    f"      ... esperando el resumen del envio ({ya - t0:.0f} s{sub});"
+                    " no toque esta ventana"
+                )
+                aviso = ya
+            self._pausa(1)
 
     # -- Resumen del envio --------------------------------------------------
     def _expandir_lotes(self) -> None:
@@ -1989,7 +2768,9 @@ def revisar_huellas(portal: Portal, f: Factura, con_otros: bool = False) -> str:
     if portal.ultimo_acuse is None or not f.subir:
         return ""
     otros = otros_de_la_carpeta(f) if con_otros else []
-    veredicto, detalle = comparar_huellas(leer_acuse(portal.ultimo_acuse), f.subir, otros)
+    veredicto, detalle = comparar_huellas(
+        leer_acuse(portal.ultimo_acuse), f.subir, otros, f.nombres
+    )
     marca = "OK" if veredicto == HUELLAS_IGUALES else "!"
     log(f"      [{marca}] {f.numero}: {veredicto} ({compacto(detalle, 160)})")
     return huellas_texto(veredicto, detalle)
@@ -2045,6 +2826,15 @@ def solo_acuse(portal: Portal, reg: Registro, f: Factura) -> str:
     return "NO_ESTA"
 
 
+def _uno_por_uno(portal, reg, facturas, args, mis, reintento, por_que: str) -> dict[str, str]:
+    """Un paquete de varias facturas que no salio bien: se manda cada una sola (opcion 4)."""
+    log(f"      {por_que}: las mando una por una para ver cual es.")
+    salida: dict[str, str] = {}
+    for f in facturas:
+        salida.update(procesar_paquete(portal, reg, [f], args, mis, reintento))
+    return salida
+
+
 def procesar_paquete(
     portal: Portal,
     reg: Registro,
@@ -2066,19 +2856,54 @@ def procesar_paquete(
         # Lo que el robot ya mando una vez se busca siempre antes, para no mandarlo dos veces.
         # Lo que no aparece en un Excel de Mis facturas confiable se manda sin buscarlo.
         no_esta = args.sin_revisar_portal or (mis is not None and mis.no_esta(f.numero))
-        if no_esta and f.numero not in reg.enviadas:
-            a_enviar.append(f)
+        if not (no_esta and f.numero not in reg.enviadas):
+            r = solo_acuse(portal, reg, f)
+            if r != "NO_ESTA":
+                salida[f.numero] = r
+                continue
+        # Por dentro: que el XML, el RIPS, el CUV y los PDF sean de esta factura (v5).
+        problemas, notas = revisar_contenido(f)
+        for n in notas:
+            if n not in f.notas:
+                f.notas.append(n)
+        if problemas:
+            reg.anotar(
+                f, R_REVISAR, detalle="NO se envio: " + "; ".join(problemas), subidos=f.subir
+            )
+            log(f"      [!] {f.numero}: {compacto('; '.join(problemas), 220)}")
+            salida[f.numero] = R_REVISAR
             continue
-        r = solo_acuse(portal, reg, f)
-        if r == "NO_ESTA":
-            a_enviar.append(f)
-        else:
-            salida[f.numero] = r
+        a_enviar.append(f)
     if not a_enviar:
         return salida
 
     problemas, avisos = portal.cargar(a_enviar)
+    if portal.en_envio():
+        # Alguien oprimio Enviar paquete en la ventana del robot mientras el portal leia.
+        log("      [!] Alguien oprimio Enviar paquete en esta ventana: sigo con ese envio.")
+        for f in a_enviar:
+            reg.anotar(
+                f,
+                R_ENVIANDO,
+                subidos=f.subir,
+                detalle="la mando alguien a mano en la ventana del robot",
+            )
+        salida.update(leer_resultado(portal, reg, a_enviar, args, portal.page.url, avisos))
+        return salida
     if problemas:
+        if len(a_enviar) > 1:
+            salida.update(
+                _uno_por_uno(
+                    portal,
+                    reg,
+                    a_enviar,
+                    args,
+                    mis,
+                    reintento,
+                    "El portal no vio completo el paquete",
+                )
+            )
+            return salida
         cap = portal.captura(f"{a_enviar[0].numero}_no_completa")
         for f in a_enviar:
             reg.anotar(
@@ -2106,6 +2931,26 @@ def procesar_paquete(
         reg.anotar(f, R_ENVIANDO, subidos=f.subir, detalle="; ".join(avisos + f.notas))
     try:
         envio_url = portal.enviar()
+    except ConAvisos as e:
+        # Yesid, 10-12-2026: "revisar los avisos y corregirlos". No se manda asi.
+        if len(a_enviar) > 1:
+            salida.update(
+                _uno_por_uno(
+                    portal,
+                    reg,
+                    a_enviar,
+                    args,
+                    mis,
+                    reintento,
+                    "El portal mostro avisos en el paquete",
+                )
+            )
+            return salida
+        for f in a_enviar:
+            reg.anotar(f, R_REVISAR, detalle=f"NO se envio: {e}", subidos=f.subir)
+            salida[f.numero] = R_REVISAR
+        log(f"      [!] {compacto(str(e), 260)}")
+        return salida
     except PaqueteNoSalio as e:
         # El portal lo dice: no salio nada. Se repite una vez, con los archivos escogidos
         # de nuevo; como ya quedo ENVIANDO, antes se busca en el portal (no va dos veces).
@@ -2119,7 +2964,35 @@ def procesar_paquete(
         log("      No salio nada. Escojo los archivos otra vez y lo intento una vez mas.")
         salida.update(procesar_paquete(portal, reg, a_enviar, args, mis, reintento=True))
         return salida
-    envio, estados = portal.resultado(envio_url, a_enviar, args.espera)
+    except EnvioDudoso as e:
+        # No se sabe si salio: se espera, se busca en el portal y solo si no esta se repite.
+        for f in a_enviar:
+            reg.anotar(f, R_ERROR, detalle=f"ENVIO DUDOSO: {e}", subidos=f.subir)
+            salida[f.numero] = R_ERROR
+        log(f"      [!] {compacto(str(e), 220)}")
+        if reintento:
+            log(
+                "      Paso otra vez: queda en ERROR. Al volver a correr, primero la busca en el portal."
+            )
+            return salida
+        log(f"      No se si salio: espero {PAUSA_DUDOSO_S} s, la busco en el portal y solo si no")
+        log("      esta la mando otra vez.")
+        portal._pausa(PAUSA_DUDOSO_S)
+        salida.update(procesar_paquete(portal, reg, a_enviar, args, mis, reintento=True))
+        return salida
+    salida.update(leer_resultado(portal, reg, a_enviar, args, envio_url, avisos))
+    return salida
+
+
+def leer_resultado(
+    portal: Portal, reg: Registro, a_enviar: list[Factura], args, envio_url: str, avisos: list[str]
+) -> dict[str, str]:
+    """El resumen del envio: lo radicado baja su acuse; lo que sigue validando, al final."""
+    salida: dict[str, str] = {}
+    espera = getattr(args, "espera", None) or (
+        ESPERA_UNA_S if len(a_enviar) == 1 else ESPERA_PAQUETE_S
+    )
+    envio, estados = portal.resultado(envio_url, a_enviar, espera)
     for f in a_enviar:
         e, rad, tx = estados.get(f.numero, (None, "", ""))
         notas = "; ".join(avisos + f.notas)
@@ -2328,7 +3201,9 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
         carpeta = de_la_factura.get((fac, str(destinos[0]))) if len(destinos) == 1 else None
         if carpeta is not None:
             f = armar_factura(carpeta)
-            ver, det_h = comparar_huellas(leer_acuse(origen), f.subir, otros_de_la_carpeta(f))
+            ver, det_h = comparar_huellas(
+                leer_acuse(origen), f.subir, otros_de_la_carpeta(f), f.nombres
+            )
             cuenta_huellas[ver] = cuenta_huellas.get(ver, 0) + 1
         cuenta[res] = cuenta.get(res, 0) + 1
         filas.append(
@@ -2373,6 +3248,161 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
     return 0
 
 
+def no_dormir() -> None:
+    """Mientras el robot trabaja, Windows no suspende el PC (para dejarlo solo de noche).
+
+    Vale mientras el robot este abierto; al cerrarlo, Windows vuelve a lo de siempre.
+    No cambia ninguna configuracion del PC."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        es_continuo, es_sistema = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(es_continuo | es_sistema)
+    except Exception:  # noqa: BLE001 - si no se puede, el robot sigue igual
+        pass
+
+
+def corregir_en_servidor(
+    facturas: list[Factura], salida: Path, ventana: str, args, decididas: dict[str, bool]
+) -> tuple[list[Factura], dict[str, int]]:
+    """v5: corrige en \\prime los nombres y quita las copias HUSnnn.pdf (Yesid, 10-12-2026).
+
+    No toca lo que ya tiene acuse (esta radicado) ni las carpetas con una nota de que no
+    van. Cada factura corregida se vuelve a armar con lo que quedo en su carpeta."""
+    total = {"facturas": 0, "renombrados": 0, "quitados": 0, "fallas": 0}
+    nuevas: list[Factura] = []
+    aviso = time.time()
+    for i, f in enumerate(facturas, 1):
+        if not (f.correcciones or f.quitar) or f.tiene_acuse() or (f.nota and nota_no_va(f.nota)):
+            nuevas.append(f)
+            continue
+        r = aplicar_correcciones(f, salida, ventana)
+        total["facturas"] += 1
+        for k in ("renombrados", "quitados", "fallas"):
+            total[k] += r[k]
+        nf = armar_factura(f.carpeta, args.enviar_sin_tipificar)
+        nf.descargas = f.descargas
+        soltar_notas([nf], decididas)
+        nf.notas[:0] = [m for m in r["mensajes"] if m not in nf.notas]
+        nuevas.append(nf)
+        if time.time() - aviso > 10:
+            log(f"      ... corrigiendo en el servidor: {i} de {len(facturas)} facturas")
+            aviso = time.time()
+    return nuevas, total
+
+
+def mostrar_plan_correcciones(facturas: list[Factura]) -> None:
+    """Opcion 1: lo que las opciones 3, 4 y 7 corregirian en el servidor (no cambia nada)."""
+    plan = [f for f in facturas if (f.correcciones or f.quitar) and not f.tiene_acuse()]
+    if not plan:
+        return
+    n_c = sum(len(f.correcciones) for f in plan)
+    n_q = sum(len(f.quitar) for f in plan)
+    log("")
+    log(
+        f"  Las opciones 3, 4 y 7 corrigen en el servidor {n_c} nombre(s) y quitan {n_q}"
+        f" copia(s), en {len(plan)} factura(s). Por ejemplo:"
+    )
+    ejemplos = [
+        f"    {f.numero}: {o.name} -> {nuevo} ({motivo})"
+        for f in plan
+        for o, nuevo, motivo in f.correcciones
+    ] + [f"    {f.numero}: se quita {o.name} ({motivo})" for f in plan for o, motivo in f.quitar]
+    for x in ejemplos[:15]:
+        log(x)
+    if len(ejemplos) > 15:
+        log(f"    ... y {len(ejemplos) - 15} mas.")
+
+
+CAMPOS_INCONSISTENCIAS = ["Gestor", "Carpeta_ENV", "Factura", "Estado", "Que_hacer", "Notas"]
+
+
+def informe_inconsistencias(facturas: list[Factura], salida: Path) -> tuple[Path, int, int]:
+    """Opcion 7: la lista de lo que hay que arreglar a mano en las carpetas.
+
+    Mira los nombres y, por dentro, el XML, el RIPS y el CUV de cada factura sin acuse.
+    Devuelve (ruta, facturas para revisar, facturas corregidas o con nota)."""
+    filas: list[dict] = []
+    revisar = notas_n = 0
+    aviso = time.time()
+    for i, f in enumerate(facturas, 1):
+        if f.tiene_acuse():
+            continue
+        problemas, notas = revisar_contenido(f, pdfs=False)
+        todo = list(f.revisar) + problemas
+        notas = f.notas + notas
+        if not todo and not notas:
+            continue
+        revisar += bool(todo)
+        notas_n += not todo
+        filas.append(
+            {
+                "Gestor": f.gestor,
+                "Carpeta_ENV": str(f.env),
+                "Factura": f.numero,
+                "Estado": "REVISAR - NO SE ENVIA" if todo else "LISTA (con notas)",
+                "Que_hacer": compacto("; ".join(todo), 900),
+                "Notas": compacto("; ".join(notas), 900),
+            }
+        )
+        if time.time() - aviso > 10:
+            log(f"      ... mirando por dentro: {i} de {len(facturas)} facturas")
+            aviso = time.time()
+    filas.sort(key=lambda x: (x["Estado"] != "REVISAR - NO SE ENVIA", x["Gestor"], x["Factura"]))
+    ruta = salida / f"INCONSISTENCIAS_{dt.datetime.now():%d%m%Y_%H%M%S}.csv"
+    with open(ruta, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=CAMPOS_INCONSISTENCIAS, delimiter=";")
+        w.writeheader()
+        w.writerows(filas)
+    return ruta, revisar, notas_n
+
+
+def ronda_final(portal, reg: Registro, args, mis, vistas: list[Factura], cuenta: dict) -> None:
+    """Al terminar (v5): baja los acuses que quedaron validando y repite una vez lo que fallo.
+
+    Lo que fallo se busca primero en el portal, asi que no se manda dos veces."""
+
+    def ultimo(f: Factura) -> str:
+        return reg.ultimos.get(f.numero, {}).get("Resultado", "")
+
+    por_acuse = [f for f in vistas if ultimo(f) in (R_PENDIENTE, R_RADICADA_SIN_ACUSE)]
+    por_repetir = [f for f in vistas if ultimo(f) == R_ERROR]
+    if not por_acuse and not por_repetir:
+        return
+    log("")
+    log(
+        f"  RONDA FINAL ({ahora()}): {len(por_acuse)} acuse(s) por bajar y {len(por_repetir)}"
+        " factura(s) con error para intentar otra vez."
+    )
+    if por_acuse:
+        log("  Espero 1 minuto a que el portal termine de validar los ultimos envios...")
+        portal._pausa(60)
+    trabajo = por_acuse + por_repetir
+    for i, f in enumerate(trabajo, 1):
+        previo = ultimo(f)
+        log(f"  [final {i}/{len(trabajo)}] {f.numero}  ({previo})")
+        try:
+            if previo == R_ERROR:
+                r = procesar_paquete(portal, reg, [f], args, mis, reintento=True).get(f.numero, "?")
+            else:
+                r = solo_acuse(portal, reg, f)
+                if r == "NO_ESTA":
+                    r = previo
+        except Exception as e:  # noqa: BLE001 - se anota y se sigue
+            log(f"      [!] {compacto(str(e), 200)}")
+            if portal.cerrado():
+                break
+            continue
+        if r != previo:
+            cuenta[previo] = cuenta.get(previo, 0) - 1
+            if cuenta[previo] <= 0:
+                cuenta.pop(previo)
+            cuenta[r] = cuenta.get(r, 0) + 1
+        log(f"      -> {r}")
+
+
 def correr(args) -> int:
     olvidar_listados()  # cada corrida mira las carpetas como estan ahora
     raiz = Path(args.carpeta.strip().strip('"'))
@@ -2387,6 +3417,12 @@ def correr(args) -> int:
     log(f"  Acuses:  {descargas}")
     log(f"  Salida:  {salida}")
     log("=" * 72)
+    if args.modo == "deshacer":
+        por_que = tomar_ventana(salida, 1, 1)
+        if por_que:
+            log(f"[ERROR] No deshago nada mientras corre el robot: {por_que}.")
+            return 1
+        return deshacer_correcciones(salida)
     if not raiz.exists():
         log(f"[ERROR] No encuentro la carpeta: {raiz}")
         return 1
@@ -2414,6 +3450,37 @@ def correr(args) -> int:
     else:
         mostrar_notas(todas, decididas, reg)
     facturas = repartir(facturas, args.parte, args.partes)
+
+    if args.modo != "revisar":
+        por_que = tomar_ventana(salida, args.parte, args.partes)
+        if por_que:
+            log("")
+            log(f"[ERROR] No arranco: {por_que}.")
+            log("        Cada ventana lleva un numero distinto, y todas dicen el mismo numero")
+            log("        de ventanas. Si esa otra ventana ya se cerro, vuelva a abrir el robot.")
+            return 1
+    # v5: los nombres se corrigen en \\prime antes de mandar (Yesid, 10-12-2026).
+    if args.modo in ("piloto", "masivo", "corregir") and not args.sin_corregir:
+        log("  Corrijo en el servidor los nombres y quito las copias HUSnnn.pdf...")
+        facturas, hechas_c = corregir_en_servidor(facturas, salida, ventana, args, decididas)
+        log(
+            f"    facturas corregidas: {hechas_c['facturas']} - nombres corregidos:"
+            f" {hechas_c['renombrados']} - copias quitadas: {hechas_c['quitados']}"
+            f" - no se pudo: {hechas_c['fallas']}"
+        )
+        if hechas_c["facturas"]:
+            log(f"    Cada cambio quedo en {ruta_correcciones(salida, ventana)}")
+            log(f"    (lo quitado se guardo en {salida / NOMBRE_QUITADOS}; la opcion 8 lo deshace)")
+    if args.modo == "corregir":
+        log("  Miro por dentro el XML, el RIPS y el CUV de cada factura...")
+        ruta, n_rev, n_notas = informe_inconsistencias(facturas, salida)
+        log("")
+        log(f"  CORREGIR LAS CARPETAS - {ahora()}")
+        log(f"    facturas para arreglar a mano: {n_rev}")
+        log(f"    facturas corregidas o con una nota: {n_notas}")
+        log(f"  Lista: {ruta}")
+        log("  Los PDF se miran por dentro al mandar cada factura (opcion 3 o 4).")
+        return 0
     grupos = resumen_local(facturas, reg, args)
     con_nota = sum(1 for f in grupos["revisar"] if f.nota and retencion(f.nota) in f.revisar)
     log("")
@@ -2444,9 +3511,10 @@ def correr(args) -> int:
             log(f"    ... y {len(grupos['revisar']) - 25} mas: estan todas en {reg.ruta.name}")
 
     if args.modo == "revisar":
+        mostrar_plan_correcciones(facturas)
         log("")
         log(f"  Registro: {reg.ruta}")
-        log("  Modo REVISAR CARPETAS: no se abrio el portal ni se envio nada.")
+        log("  Modo REVISAR CARPETAS: no se abrio el portal, no se envio ni se cambio nada.")
         return 0
 
     trabajo_acuse = list(grupos["buscar_acuse"])
@@ -2467,19 +3535,15 @@ def correr(args) -> int:
             log(f"[ERROR] No puedo crear la carpeta de los acuses: {descargas} ({e})")
             return 1
 
-    por_que = tomar_ventana(salida, args.parte, args.partes)
-    if por_que:
-        log("")
-        log(f"[ERROR] No arranco: {por_que}.")
-        log("        Cada ventana lleva un numero distinto, y todas dicen el mismo numero")
-        log("        de ventanas. Si esa otra ventana ya se cerro, vuelva a abrir el robot.")
-        return 1
-
     from playwright.sync_api import sync_playwright
+
+    no_dormir()  # de noche, el PC no se suspende mientras el robot trabaja
 
     perfil = salida / f"perfil_navegador_v{args.parte}"
     cuenta: dict[str, int] = {}
     errores_seguidos = 0
+    pausas_hechas = 0
+    sin_mandar = 0  # en el piloto: las que quedaron en REVISAR sin mandarse
     t_trabajo = 0.0  # solo lo que tardan los envios: sin la entrada al portal ni el piloto
     hechas = 0
     with sync_playwright() as p:
@@ -2494,7 +3558,7 @@ def correr(args) -> int:
             limpiar_descargas_del_perfil(perfil)
             nav["ctx"] = abrir_navegador(p, perfil, args)
             pg = nav["ctx"].pages[0] if nav["ctx"].pages else nav["ctx"].new_page()
-            pg.on("dialog", lambda d: d.accept())
+            pg.on("dialog", atender_dialogo)  # los avisos de soportes no se aceptan (v5)
             return pg
 
         portal = Portal(abrir_pagina(), args.portal, salida, f"ventana_{args.parte}de{args.partes}")
@@ -2614,8 +3678,20 @@ def correr(args) -> int:
                         mis = actualizar_mis_facturas(portal, reg, args, salida)
                         contar_excel(mis)
                     res = procesar_paquete(portal, reg, lote, args, mis)
-                    todo_error = bool(res) and all(r == R_ERROR for r in res.values())
+                    # Un error, o el portal que no ve lista ninguna: si se repite, algo anda mal.
+                    todo_error = bool(res) and all(
+                        r == R_ERROR
+                        or (
+                            r == R_REVISAR
+                            and reg.ultimos.get(n, {})
+                            .get("Detalle", "")
+                            .startswith("el portal no la vio lista")
+                        )
+                        for n, r in res.items()
+                    )
                     errores_seguidos = errores_seguidos + 1 if todo_error else 0
+                    if not todo_error:
+                        pausas_hechas = 0
                 except Exception as e:  # noqa: BLE001 - se anota y se sigue
                     if revivir():
                         k -= 1  # se repite ese envio; la busqueda previa evita mandarlo dos veces
@@ -2651,7 +3727,26 @@ def correr(args) -> int:
                     break
                 if errores_seguidos >= 3:
                     log("")
-                    log("  [!] Tres errores seguidos: paro para no enredar nada.")
+                    if pausas_hechas < len(PAUSAS_ERRORES_S):
+                        # De noche no hay quien lo vuelva a arrancar: espera y sigue.
+                        espera = PAUSAS_ERRORES_S[pausas_hechas]
+                        pausas_hechas += 1
+                        log(
+                            f"  [!] Tres errores seguidos ({ahora()}): el portal puede estar fallando."
+                        )
+                        log(
+                            f"      Espero {espera // 60} minutos y sigo (pausa {pausas_hechas} de"
+                            f" {len(PAUSAS_ERRORES_S)}). Lo que fallo se repite al final."
+                        )
+                        portal._pausa(espera)
+                        try:
+                            portal.ir("/tablero")
+                        except Exception:  # noqa: BLE001 - el siguiente envio lo dira
+                            pass
+                        errores_seguidos = 0
+                        continue
+                    log("  [!] Siguen los errores despues de esperar casi una hora: paro para no")
+                    log("      enredar nada. Al volver a correrlo sigue donde quedo.")
                     log(f"      Mandele a Claude las fotos de {portal.capturas} y el registro.")
                     break
                 if args.modo == "piloto":
@@ -2660,6 +3755,14 @@ def correr(args) -> int:
                     if r == R_YA_RADICADA:
                         log(
                             "  Esa ya estaba radicada (no se envio nada): el piloto sigue con la siguiente."
+                        )
+                        continue
+                    if r == R_REVISAR and sin_mandar < 5:
+                        # v5: no se mando (avisos, un archivo de otra factura...): nada que
+                        # comprobar todavia. Si no, una factura con avisos paraba toda la noche.
+                        sin_mandar += 1
+                        log(
+                            "  Esa no se mando y quedo en REVISAR: el piloto sigue con la siguiente."
                         )
                         continue
                     if r != R_RADICADA:
@@ -2678,6 +3781,8 @@ def correr(args) -> int:
                     lotes = lotes[:k] + paquetes(restantes, args.por_env)
                 if args.modo == "simulacro":
                     break
+            if args.modo == "masivo" and k >= len(lotes) and not portal.cerrado():
+                ronda_final(portal, reg, args, mis, [f for x in lotes for f in x], cuenta)
         except KeyboardInterrupt:
             log("")
             log("  [!] Lo paro usted (Ctrl+C). Lo hecho quedo anotado; al volver a correr sigue.")
@@ -2705,17 +3810,25 @@ MENU = """
       cuales estan listas y cuales hay que revisar. Es rapido.
   [2] SIMULACRO - NO envia nada. Entra al portal, prueba la busqueda y el
       acuse con HUS587764 y arma la primera factura sin enviarla.
-  [3] PILOTO Y MASIVO, FACTURA POR FACTURA - SI ENVIA. Radica 1 factura,
-      baja su acuse, le pregunta y sigue con las demas. Si hay carpetas
-      con una nota en el nombre, antes le pregunta cuales van.
+  [3] PILOTO Y MASIVO, FACTURA POR FACTURA - SI ENVIA. Antes corrige en el
+      servidor los nombres (.PDF, NIT, copias HUSnnn.pdf) y mira por dentro
+      que el XML, el RIPS y los PDF sean de la factura. Radica 1, baja su
+      acuse, le pregunta y sigue solo con las demas: se puede dejar de noche.
+      Si hay carpetas con una nota en el nombre, antes le pregunta cuales van.
   [4] PILOTO Y MASIVO, UN ENVIO POR CARPETA ENV - SI ENVIA. Igual, pero
-      despues del piloto manda juntas las facturas de cada ENV (mas rapido).
+      despues del piloto manda juntas hasta 10 facturas de cada ENV.
   [5] SOLO BAJAR ACUSES - NO envia nada. Baja el acuse de las que ya estan
       radicadas en el portal y todavia no lo tienen.
   [6] ORGANIZAR ACUSES - NO abre el portal. Copia cada acuse de
       COOSALUD\\DESCARGAS DE ACUSE a la carpeta de su ENV (al lado de IMG y
       RIPS). No borra ni pisa nada.
-  [7] Salir
+  [7] CORREGIR LAS CARPETAS - NO abre el portal. Corrige los nombres en el
+      servidor, quita las copias HUSnnn.pdf (quedan guardadas en
+      QUITADOS_DE_PRIME) y hace la lista INCONSISTENCIAS de lo que hay que
+      arreglar a mano (XML, RIPS o CUV de otra factura, soportes que faltan).
+  [8] DESHACER LAS CORRECCIONES - devuelve los nombres y las copias como
+      estaban antes de las opciones 3, 4 y 7.
+  [9] Salir
 
   Los acuses se bajan a COOSALUD\\DESCARGAS DE ACUSE.
 """
@@ -2730,6 +3843,8 @@ def menu(args) -> bool:
         "4": "piloto",
         "5": "acuses",
         "6": "organizar",
+        "7": "corregir",
+        "8": "deshacer",
     }
     while True:
         try:
@@ -2738,11 +3853,13 @@ def menu(args) -> bool:
             return False
         if op in modos:
             break
-        if op == "7":
+        if op == "9":
             return False
-        print("  Escriba un numero del 1 al 7 y Enter.")
+        print("  Escriba un numero del 1 al 9 y Enter.")
     args.modo = modos[op]
     args.por_env = op == "4"
+    if args.modo == "deshacer":
+        return True
     print("")
     print("  Pegue la ruta de la carpeta: un ENV, un gestor (KARIN, LILIANA, SOFIA,")
     print("  FACTURAS DEVUELTAS) o COOSALUD completo. Enter = COOSALUD completo:")
@@ -2764,7 +3881,17 @@ def main(argv=None) -> int:
         description="Radicacion en el portal nuevo de COOSALUD, factura por factura."
     )
     ap.add_argument(
-        "--modo", choices=["revisar", "simulacro", "piloto", "masivo", "acuses", "organizar"]
+        "--modo",
+        choices=[
+            "revisar",
+            "simulacro",
+            "piloto",
+            "masivo",
+            "acuses",
+            "organizar",
+            "corregir",
+            "deshacer",
+        ],
     )
     ap.add_argument("--carpeta", default=CARPETA_DEF, help="ENV, gestor o COOSALUD completo")
     ap.add_argument(
@@ -2783,7 +3910,15 @@ def main(argv=None) -> int:
     ap.add_argument("--parte", type=int, default=1)
     ap.add_argument("--partes", type=int, default=1)
     ap.add_argument(
-        "--espera", type=int, default=90, help="segundos que espera la validacion de cada envio"
+        "--espera",
+        type=int,
+        default=None,
+        help="segundos que espera la validacion de cada envio (sin esto: 30 s, o 120 s un paquete)",
+    )
+    ap.add_argument(
+        "--sin-corregir",
+        action="store_true",
+        help="no corregir nada en el servidor (los nombres se corrigen solo en la copia que se sube)",
     )
     ap.add_argument(
         "--max", type=int, default=0, help="enviar como maximo N facturas en esta corrida"
