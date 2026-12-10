@@ -107,6 +107,22 @@ fecha en que se subieron el septiembre nueve creo».
 - Todas se subieron a VCO el **22/09/2026**, según el pantallazo de cierre de
   cada factura. No fue el 09-09.
 
+**El texto como lo quiere Yesid (10-12).** Pegó un ejemplo: «pero quiero que
+quede algo asi», con la respuesta de tarifas y debajo «NOTA:» y «RESPUESTA
+RADICADA EN EL PORTAL VCO DE COOSALUD EL 22/09/2026.». Después subió al chat el
+Excel del PC.
+- Ahí mismo se rehízo la columna TEXTO PARA DGH en los 90 conceptos: la respuesta
+  de VCO, y debajo esas dos líneas. La columna NOTA quedó con la segunda línea.
+  Se le devolvió el Excel.
+- Hay dos textos: 49 conceptos de autorización (AU0202) y 41 de tarifas (TA2901
+  y TA0701).
+- El de tarifas es su ejemplo, con dos diferencias:
+  - VCO dice «E.S.E. HUS» y el ejemplo «ESE HUS». Se dejó como está en VCO;
+  - al de VCO le faltaba el punto final y se le puso, como en el ejemplo.
+- Quedó como decisión en el registro (CO-33).
+- Aviso que se le dio: si al pegar en DGH salen comillas, se copia desde la
+  barra de fórmulas. Es lo que hace Excel con una celda de varios renglones.
+
 #### PENDIENTE
 
 - Que Yesid digite a mano en DGH los 90 conceptos, con el Excel del 10-12

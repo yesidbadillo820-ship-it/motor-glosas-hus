@@ -1905,6 +1905,26 @@ decida (mandamiento 9 de `CLAUDE.md`).
   Al Ing. va el MASIVO; el OBJECIONES de recepción lo sube el auditor. → *Sin
   preguntar:* entregar el correo con el MASIVO, sin que lo pida (el 23-09 lo tuvo
   que pedir dos veces). *(23-09-2026 · chat L619, L698 y L707)*
+- **CO-33 · Lo que el Ing. no puede cargar por plano va a mano en DGH, con la
+  respuesta que se subió a VCO y la nota de la fecha.** El 09-12-2026 el Ing. Nelson
+  no pudo cargar el MASIVO de 25 facturas viejas: «presentan con el mismo no de
+  Glosa (Anulada y Confirmada) estas se deben cargar manualmente a DGH».
+  - Yesid, 10-12-2026: «hagame un excel con la respuesta misma que se subio al
+    portal y dejar como nota que esas facturas se subieron al portal colocndo la
+    fecha en que se subieron».
+  - Después dijo cómo debe quedar el texto: la respuesta, y debajo
+    «NOTA:» y «RESPUESTA RADICADA EN EL PORTAL VCO DE COOSALUD EL 22/09/2026.».
+  - La fecha es la del pantallazo de cierre de la factura. Él creía que era el 9
+    de septiembre, y los pantallazos dicen 22/09/2026.
+
+  → *Sin preguntar:* un Excel con un renglón por concepto de DGH. Lleva el código
+  y el texto de la planilla de VCO, el valor aceptado en 0 y la columna TEXTO
+  PARA DGH con ese formato.
+  - *Lo propuso Claude:* si la respuesta no termina en punto, se le pone, como
+    en su ejemplo. Lo demás del texto de VCO no se toca: su ejemplo decía «ESE
+    HUS» y VCO, «E.S.E. HUS».
+
+  *(10-12-2026 · chat; `bitacora/2026-12-09_1555_masivo-coosalud-de-las-25-…`)*
 
 ### 2.5 GI (radicado de la notificación)
 
