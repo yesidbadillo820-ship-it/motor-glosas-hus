@@ -264,17 +264,25 @@ def test_una_grabacion_sin_fecha_legible_se_cuenta_y_se_dice(base, grabaciones):
             "[citas] 2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art. 999 LEY 1438/2011",
             ["Ley 9999 de 2030", "Art. 999 LEY 1438/2011"],
         ),
-        (
-            "[citas] 1 cita(s) con problemas medios: Resolución 77777 de 2031",
-            ["Resolución 77777 de 2031"],
-        ),
+        # 10-12-2026: un aviso («con problemas medios») no frenó nada: no es una cita frenada.
+        ("[citas] 1 cita(s) con problemas medios: Resolución 77777 de 2031", []),
+        ("[citas] 1 cita(s) GRAVE(s) inválida(s): CUPS 730102", ["CUPS 730102"]),
         ("[citas] 1 cita(s) GRAVE(s) inválida(s): PACIENTE DE PRUEBA HUS0000990801", []),
         ("[citas_truncadas] 1 cita(s) literal(es) truncadas: '«… DECRETO 1 …»'", []),
         ("[citas] Todas las citas verificadas", []),
         ("[citas] 1 cita(s) GRAVE(s) inválida(s): Decreto " + "1" * 90, []),
         ("", []),
     ],
-    ids=["dos", "media", "no-es-una-norma", "otra-falla", "sin-lista", "muy-larga", "vacio"],
+    ids=[
+        "dos",
+        "media",
+        "cups",
+        "no-es-una-norma",
+        "otra-falla",
+        "sin-lista",
+        "muy-larga",
+        "vacio",
+    ],
 )
 def test_las_citas_que_nombra_el_motivo(motivo, citas):
     assert mqg.citas_del_motivo(motivo) == citas
@@ -542,3 +550,185 @@ def test_en_pantalla_nombra_diez_por_cita_y_dice_cuantas_mas(base, tmp_path):
     texto = mqg.en_pantalla(durante, durante)
     assert "y 2 más (todas en el JSON, con --guardar)" in texto
     assert "HUS0000990911" not in texto and "HUS0000990909" in texto
+
+
+# ── Lo que mostró la corrida del PC del 02-12 al 07-12 (10-12-2026) ──
+#
+# · Las tres primeras de la lista «las citas que el gate dio por inválidas» (la 2275 de 2023,
+#   la 3047 de 2008 y la 4331 de 2012) eran avisos («con problemas medios»): no frenaron.
+# · Los CUPS frenados no salían en esa lista: no tienen forma de norma.
+# · El recuadro de antes del arreglo decía «código 730102» (la red de los CUPS le cambió el
+#   texto) y la nota de la sección dejaba «. Revísela antes de radicar» pegado: la misma
+#   cita salía en dos grupos.
+
+
+def test_los_avisos_van_aparte_de_los_frenos():
+    medio = (
+        "[citas] 2 cita(s) con problemas medios: Resolución 2275 de 2023, Resolución 3047 de 2008"
+    )
+    assert mqg.citas_del_motivo(medio) == []
+    assert mqg.avisos_del_motivo(medio) == ["Resolución 2275 de 2023", "Resolución 3047 de 2008"]
+    grave = "[citas] 1 cita(s) GRAVE(s) inválida(s): Resolución 2284/2023"
+    assert mqg.avisos_del_motivo(grave) == []
+
+
+@pytest.mark.parametrize(
+    "cita, clave",
+    [
+        ("código 734106", "CUPS 734106"),
+        ("código 734106. Revísela antes de radicar", "CUPS 734106"),
+        ("CÓDIGO FMQ5413. Revísela antes de radicar", "CUPS FMQ5413"),
+        ("código 39143A-10", "CUPS 39143A-10"),
+        ("Resolución 2284/2023", "Resolución 2284/2023"),
+        ("Art. 105 Ley 1438/2011.", "Art. 105 Ley 1438/2011"),
+        ("Código Sustantivo del Trabajo", "Código Sustantivo del Trabajo"),
+    ],
+)
+def test_una_cita_una_clave(cita, clave):
+    assert mqg.clave_de_la_cita(cita) == clave
+
+
+def _nota_vieja(codigo: str, lo_que: str) -> str:
+    """La nota de la sección como quedaba antes del 10-12: con el texto que le dejó la red."""
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    return (
+        '<div style="margin-bottom:10px;">'
+        f"⚠ {MARCA_QUALITY_GATE_NO_APROBO} — sección del {codigo}, 70 de 100 puntos. Lo que no "
+        f"pasó: {lo_que}. Revísela antes de radicar.</div>"
+    )
+
+
+def _recuadro_viejo(*lineas: str) -> str:
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    lo_que = "".join(f"<br/>• {linea}" for linea in lineas)
+    return (
+        f'<div style="background:#fee2e2;"><h4>⛔ {MARCA_QUALITY_GATE_NO_APROBO}</h4><p>La IA lo '
+        f"escribió 2 veces y ninguna versión pasó las revisiones del quality gate. Lo que no "
+        f"pasó:{lo_que}<br/><b>Revíselo antes de radicar, o vuelva a analizar.</b></p></div>"
+    )
+
+
+def test_el_recuadro_viejo_da_la_cita_como_la_freno_el_gate():
+    escrito = '<div style="white-space:pre-wrap">LA ESE HUS NO ACEPTA.</div>'
+    nota = _nota_vieja("TA0201", "1 cita(s) GRAVE(s) inválida(s): código 734106")
+    recuadro = _recuadro_viejo("1 cita(s) GRAVE(s) inválida(s): CÓDIGO FMQ5413")
+    assert mqg.citas_del_recuadro(escrito + nota) == ["CUPS 734106"]
+    assert mqg.citas_del_recuadro(escrito + recuadro) == ["CUPS FMQ5413"]
+
+
+@pytest.mark.parametrize(
+    "freno, sale",
+    [
+        (_recuadro_viejo("1 cita(s) GRAVE(s) inválida(s): código 730102"), True),
+        (_nota_vieja("TA0201", "1 cita(s) GRAVE(s) inválida(s): código 734106"), True),
+        (
+            _recuadro_viejo("2 cita(s) GRAVE(s) inválida(s): código 730102, CÓDIGO FMQ0113"),
+            True,
+        ),
+        # Algo más que el gate encontró: el arreglo no lo quita.
+        (
+            _recuadro_viejo(
+                "1 cita(s) GRAVE(s) inválida(s): código 730102", "cifra inventada $ 99.000"
+            ),
+            False,
+        ),
+        # Una norma, o un CUPS que la red no tocó: sigue en el texto final.
+        (_recuadro_viejo("1 cita(s) GRAVE(s) inválida(s): Resolución 2284/2023"), False),
+        (_recuadro_viejo("1 cita(s) GRAVE(s) inválida(s): CUPS 895100"), False),
+        # Cuenta más de las que nombra (el gate nombra hasta tres): no se sabe.
+        (
+            _recuadro_viejo(
+                "4 cita(s) GRAVE(s) inválida(s): código 730102, código 734106, código 732102"
+            ),
+            False,
+        ),
+        # Sin «Lo que no pasó».
+        (_nota_vieja("TA0201", "x").replace("Lo que no pasó: x.", ""), False),
+        ("<p>sin freno</p>", False),
+    ],
+    ids=[
+        "uno",
+        "seccion",
+        "dos",
+        "con-otra-falla",
+        "norma",
+        "cups-sin-tocar",
+        "cuenta-mas",
+        "sin-motivo",
+        "sin-freno",
+    ],
+)
+def test_cuales_habrian_salido_sin_el_freno(freno, sale):
+    assert mqg.solo_por_codigos_ya_corregidos(freno) is sale
+
+
+def test_la_semana_separa_frenos_cups_y_avisos(base, grabaciones):
+    motor = create_engine(f"sqlite:///{base.as_posix()}")
+    s = sessionmaker(bind=motor)()
+    s.add(
+        QualityGateRunRecord(
+            creado_en=_utc(2026, 12, 5, 17),
+            estado="ESCALAR_HUMANO",
+            creado_por="analizar",
+            score_final=60,
+            n_intentos=2,
+            razones_rechazo=json.dumps(
+                [
+                    "[citas] 2 cita(s) GRAVE(s) inválida(s): Resolución 2284/2023, CUPS 730102",
+                    "[citas] 1 cita(s) con problemas medios: Resolución 2275 de 2023",
+                ],
+                ensure_ascii=False,
+            ),
+        )
+    )
+    s.commit()
+    s.close()
+    motor.dispose()
+    durante = _medir(base, grabaciones, DURANTE)
+    assert durante.citas_invalidas == [("Resolución 2284/2023", 1)]
+    assert durante.cups_frenados == [("CUPS 730102", 1)]
+    assert durante.citas_avisadas == [("Resolución 2275 de 2023", 1)]
+    texto = mqg.en_pantalla(durante, durante)
+    assert "Las citas que el gate dio por inválidas (durante), de la que más sale: " in texto
+    assert "Resolución 2284/2023 (1). Son las que frenan." in texto
+    assert "Los códigos que el escrito llamaba CUPS y no están en el catálogo (durante): " in texto
+    assert "CUPS 730102 (1)" in texto
+    assert (
+        "Las citas que el gate solo avisó, sin frenar (durante): Resolución 2275 de 2023 (1)."
+        in texto
+    )
+
+
+def test_cuenta_los_no_listo_que_hoy_saldrian_sin_el_freno(base, tmp_path):
+    ruta = tmp_path / "grabaciones.db"
+    escrito = '<div style="white-space:pre-wrap">LA ESE HUS NO ACEPTA. SE SOLICITA EL LEVANTAMIENTO.</div>'
+    _grabar_glosa(
+        ruta,
+        _utc(2026, 12, 3, 15),
+        factura="HUS0000990844",
+        codigo="TA0201",
+        eps="EPS UNO",
+        dictamen=escrito + _recuadro_viejo("1 cita(s) GRAVE(s) inválida(s): código 730102"),
+    )
+    _grabar_glosa(
+        ruta,
+        _utc(2026, 12, 3, 16),
+        factura="HUS0000990855",
+        codigo="TA0201",
+        eps="EPS UNO",
+        dictamen=escrito + _recuadro_viejo("1 cita(s) GRAVE(s) inválida(s): Resolución 2284/2023"),
+    )
+    durante = _medir(base, ruta, DURANTE)
+    assert durante.no_listo_por_el_gate == 2
+    assert durante.no_listo_solo_por_codigos_corregidos == 1
+    assert durante.glosas_por_cita["CUPS 730102"] == [
+        "HUS0000990844 (TA0201, EPS UNO), grabación 1"
+    ]
+    texto = mqg.en_pantalla(durante, durante)
+    assert "solo por un código que el motor ya corrigió" in texto
+    assert (
+        "De los 2 NO LISTO por el quality gate (durante), 1 lo fueron solo por un código que "
+        "el motor ya había corregido" in texto
+    )

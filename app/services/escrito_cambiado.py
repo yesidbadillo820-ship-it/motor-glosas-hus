@@ -314,6 +314,24 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         eps=str(getattr(glosa, "eps", "") or ""),
     )
 
+    # 10-12-2026: el freno del quality gate también se vuelve a mirar con el escrito
+    # nuevo, como al final del análisis (`quality_gate_adapter.frenos_sobre_el_texto_final`):
+    # si el cambio quitó las citas que el gate objetó, el freno sale; lo demás que el gate
+    # encontró se queda, y sigue saliendo en «sin revisar».
+    try:
+        from app.services.quality_gate_adapter import frenos_sobre_el_texto_final
+
+        dictamen, levantados = frenos_sobre_el_texto_final(
+            dictamen,
+            eps=getattr(glosa, "eps", None),
+            texto_del_escrito=gs._sin_la_voz_del_motor,
+            texto_glosa=texto_glosa,
+        )
+        if levantados:
+            logger.info(f"[ESCRITO-CAMBIADO] freno del gate con el escrito nuevo: {levantados}")
+    except Exception as e:  # noqa: BLE001 — el freno se queda como estaba
+        logger.warning(f"[ESCRITO-CAMBIADO] no se pudo volver a mirar el freno del gate: {e}")
+
     # El veredicto, como lo saca el análisis: las marcas del dictamen y la revisión de
     # citas contra el corpus de normas. El revisor lee el escrito del hospital, no los
     # avisos del motor (`_sin_la_voz_del_motor`, como el análisis): un recuadro que cita
