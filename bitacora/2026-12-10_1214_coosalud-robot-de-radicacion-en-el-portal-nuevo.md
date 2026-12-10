@@ -291,12 +291,69 @@ archivos tienen otra factura». Se hizo `tools/informe_otra_factura_coosalud.py`
   - Los otros 23 llevan escrita la razón por la que no hace falta avisar.
   - No cambia lo que hace el robot: no hay que volver a instalar el v5.
 
+#### 10-12-2026, noche — el informe corrido sobre las carpetas reales (16:45)
+
+**Lo que salió.** Yesid lo corrió en el PC y mandó el Word
+(`INFORME_OTRA_FACTURA_COOSALUD_10122026_1645.docx`). Revisó 4.432 carpetas y encontró
+26 facturas con 37 archivos de otra factura. Ninguna se había mandado al portal con el
+archivo malo. Los totales del Word cuadran entre sí:
+- por dónde está: 15 en el XML, 17 en el nombre del PDF y 5 dentro del PDF;
+- por gestor: KARIN 8 facturas, LILIANA 7 y SOFIA 11.
+
+**Cómo se reparten, según lo que hay que hacer:**
+- **Poner el XML bueno (15 facturas).** El XML trae otra factura por dentro. Ocho parecen
+  una tecla mal puesta al bajarlo, entre ellas HUS597098→597089, HUS598825→588825 y
+  HUS598831→588831. Las HUS600157 y HUS600158 traen las dos el XML de la HUS600262.
+  Diez de las 15 están «Sin enviar», así que se pueden corregir antes de que llegue el robot.
+- **Corregir solo el nombre (11 archivos de 4 facturas).**
+  - HUS591415: el FEV dice HUS5919415.
+  - HUS600058: dice HUS60058.
+  - HUS595401: 5 archivos dicen HUS565401.
+  - HUS598551: 3 dicen HUS595851.
+
+  En cada una, un PDF con el mismo nombre equivocado trae por dentro el número bueno.
+- **Para una persona (6 archivos de 2 facturas).**
+  - HUS602989: el HAU y el OPF se llaman HUS602988, que es la factura de al lado.
+  - HUS603303: el CRC, el **FEV**, el OPF y el PDE se llaman HUS603288 y no se pudieron
+    leer. Es la más delicada, porque el FEV es la factura misma.
+- **El PDE habla de otra factura (5, todas de KARIN).**
+  - HUS593881 habla de HUS5993881 y HUS595268 de HUS5952668. Parecen el mismo número
+    con un dígito de más, escrito mal por dentro.
+  - HUS590747 habla de HUS590774, con dos cifras volteadas.
+  - HUS599259 y HUS599258, que son seguidas, hablan de HUS575387 y HUS579706.
+
+  El robot no manda un PDF que habla de otra factura (CO-38). Si de verdad es de su
+  factura, renombrar no lo arregla, y hoy no hay cómo autorizarlo.
+
+**Lo que no cuadró y se corrigió en el informe.** El «Qué hacer» se quedaba corto en dos
+casos:
+- al PDF con otro número en el nombre y sin número por dentro, solo le decía «si es de
+  esta factura, corregir el nombre». Faltaba «si es de la otra, cambiarlo»: así quedó
+  el HAU de la HUS602989;
+- al PDF que habla de otra factura, solo le decía «si es de la otra, cambiarlo». Faltaba
+  «si es de esta factura, lo decide el auditor (el robot no lo manda así)»: así quedaron
+  los 5 PDE.
+
+Las dos salidas quedaron escritas, con su prueba. Se comprobó que la prueba nueva falla
+con el código de antes.
+
+**Lo que no se pudo comprobar.** La HUS589652, que tenía el XML de la HUS589650, ya no sale
+en el informe. Se supone que el equipo la corrigió, pero desde la nube no se puede ver.
+Yesid tiene el comando para mirarla en el registro.
+
 #### PENDIENTE
 - **Yesid:**
-  - correr el informe con el comando del chat, pasarle el Word al equipo y mandar el
-    CSV al chat si quiere que se revise;
+  - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
+    salidas de «Qué hacer», es un solo archivo para cambiar en la carpeta de D:;
+  - decidir qué se hace con el PDF que sí es de su factura pero trae el número mal
+    escrito por dentro (los PDE de HUS593881 y HUS595268). O el equipo consigue uno
+    bueno, o se arma una lista de PDF autorizados, como `NOTAS_AUTORIZADAS.txt`. Eso
+    último lo propuso Claude, y no se hace sin su sí;
+  - que una persona mire la HUS603303 (su FEV se llama HUS603288) y la HUS602989;
+  - mirar en el registro qué pasó con la HUS589652;
   - decidir qué se hace con las facturas que ya se mandaron con el archivo de otra
-    factura; en el informe salen como «Ya se mandó»;
+    factura; en el informe salen como «Ya se mandó». En el de las 16:45 no salió
+    ninguna;
   - mandar el `INCONSISTENCIAS_*.csv` y el resumen de la primera noche;
   - decir qué quieren decir «V» y «OK-C» (P-318);
   - decidir qué se hace con las 9 radicadas de la carpeta «sacar del envio». Se le
@@ -313,11 +370,14 @@ archivos tienen otra factura». Se hizo `tools/informe_otra_factura_coosalud.py`
 - **Sin probar todavía:**
   - que la sesión del portal dure toda la noche;
   - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
-  - el informe contra las carpetas reales de `\\prime`.
+  - el informe con `--pdfs` (todos los PDF de las ya mandadas). Sin `--pdfs` ya corrió
+    contra las carpetas reales: el de las 16:45.
 
 #### LO QUE SIGUE
-- Con el CSV real del informe, mirar si sale algo que no es de otra factura (por ejemplo,
-  un número de otra cosa dentro de un PDF) y ajustarlo.
+- Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
+  `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
+- En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
+  número de otra cosa dentro de un PDF). Mirarlo otra vez en el próximo.
 - Con la salida del robot en el PC, revisar las facturas de carpetas con nota que
   quedaron retenidas.
 - Reportar las carpetas de factura con texto de más en el nombre (`HUS123 algo`). Hoy el
@@ -438,3 +498,12 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
 - **`tools/LEEME_radicar_coosalud.txt`:** la sección del informe.
 - **Este archivo:** una sola sección PENDIENTE, LO QUE SIGUE y CHANGELOG. Las partes del
   día van como subtítulos de cuarto nivel en lo hecho.
+
+**El informe después de la corrida real (16:45):**
+- **`tools/informe_otra_factura_coosalud.py`:**
+  - `hacer_pdf()` (nueva) da las dos salidas del PDF que habla de otra factura, en los dos
+    lugares donde sale;
+  - `por_el_nombre()` da las dos salidas también al PDF sin número por dentro, no solo al
+    que no se puede leer.
+- **`tests/test_tools/test_informe_otra_factura_coosalud.py`:** un HEV sin número por
+  dentro, y el «Qué hacer» completo de los dos casos. Siguen siendo 6 pruebas.

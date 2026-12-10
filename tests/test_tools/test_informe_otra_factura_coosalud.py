@@ -68,12 +68,14 @@ def arbol(tmp_path):
         },
     )
     # Un numero mal escrito en el nombre (HUS565401), pero por dentro es de HUS595401.
+    # El HEV, como en el informe real del 10-12, no trae ningun numero por dentro.
     _factura(
         sofia,
         "HUS595401",
         pdfs={
             f"FEV_{NIT}_HUS595401.pdf": "Factura HUS595401",
             f"PDX_{NIT}_HUS565401.pdf": "Resultado de la factura HUS595401",
+            f"HEV_{NIT}_HUS565401.pdf": "Hoja de evolucion del paciente",
         },
     )
     # Ya radicada (tiene el acuse) con el RIPS de otra factura.
@@ -125,6 +127,7 @@ def test_salen_las_que_traen_otra_factura_y_nada_mas(arbol):
         ("HUS589652", "HUS589652.xml"),
         ("HUS603303", f"CRC_{NIT}_HUS603288.pdf"),
         ("HUS595401", f"PDX_{NIT}_HUS565401.pdf"),
+        ("HUS595401", f"HEV_{NIT}_HUS565401.pdf"),
         ("HUS590007", "HUS590007.json"),
         ("HUS590008", f"PDE_{NIT}_HUS590008.pdf"),
     }
@@ -142,6 +145,15 @@ def test_salen_las_que_traen_otra_factura_y_nada_mas(arbol):
     mal_escrito = filas[("HUS595401", f"PDX_{NIT}_HUS565401.pdf")]
     assert mal_escrito["Qué trae por dentro"] == "Es de HUS595401: solo el nombre está mal"
     assert mal_escrito["Qué hacer"] == "Corregir el nombre: cambiar HUS565401 por HUS595401."
+    # Sin numero por dentro puede ser de cualquiera de las dos: van las dos salidas. En el
+    # informe real del 10-12 solo iba la primera, y el HAU de la HUS602989 se llama
+    # HUS602988, que es la factura de al lado.
+    sin_numero = filas[("HUS595401", f"HEV_{NIT}_HUS565401.pdf")]
+    assert sin_numero["Qué trae por dentro"] == "No trae número de factura"
+    assert sin_numero["Qué hacer"] == (
+        "Abrirlo: si es de HUS595401, corregir el nombre (cambiar HUS565401 por HUS595401);"
+        " si es de HUS565401, cambiarlo por el de HUS595401."
+    )
     # Ya radicada con el RIPS de otra factura: lo decide el auditor.
     rips = filas[("HUS590007", "HUS590007.json")]
     assert (rips["Ya se mandó al portal"], rips["Estado"]) == ("SI", "Radicada (tiene el acuse)")
@@ -154,6 +166,13 @@ def test_salen_las_que_traen_otra_factura_y_nada_mas(arbol):
         io.PDF,
         "HUS590088",
         "No se envió (REVISAR)",
+    )
+    # Si el PDF si es de su factura (el numero quedo mal escrito por dentro, como el PDE de
+    # la HUS593881 que habla de la HUS5993881), no se arregla con el nombre: lo decide el
+    # auditor. En el informe real del 10-12 esa salida no estaba.
+    assert pdf["Qué hacer"] == (
+        "Abrirlo: si es de HUS590088, cambiarlo por el de HUS590008; si es de HUS590008, lo"
+        " decide el auditor (el robot no lo manda así)."
     )
     # Solo lee: la carpeta y el registro quedan iguales.
     assert sorted((p.relative_to(raiz), p.stat().st_size) for p in raiz.rglob("*")) == antes

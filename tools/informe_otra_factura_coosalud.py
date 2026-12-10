@@ -195,6 +195,18 @@ def que_es(archivo: str) -> str:
     return "el archivo"
 
 
+def hacer_pdf(f: rc.Factura, otra: str) -> str:
+    """Que hacer con un PDF que por dentro habla de otra factura y no de la suya.
+
+    Tiene dos salidas, y el informe real del 10-12 (16:45) mostro que hacen falta las dos:
+    el PDE de la HUS593881 habla de la HUS5993881, que parece el mismo numero mal escrito
+    por dentro. Eso no se arregla con el nombre, y el robot no lo manda (CO-38)."""
+    return (
+        f"Abrirlo: si es de {otra}, cambiarlo por el de {f.numero}; si es de {f.numero}, lo"
+        " decide el auditor (el robot no lo manda así)."
+    )
+
+
 def por_el_nombre(f: rc.Factura, archivo: str) -> tuple[str, str, str]:
     """(otra factura, que trae por dentro, que hacer) de un PDF con otro numero en el nombre.
 
@@ -203,14 +215,14 @@ def por_el_nombre(f: rc.Factura, archivo: str) -> tuple[str, str, str]:
     m = rc.RE_TIPIFICADO.match(rc.nombre_portal(archivo))
     otra = rc.norm(m.group("fac")) if m else "?"
     corregir = f"cambiar {otra} por {f.numero}" if m else f"que diga {f.numero}"
+    # Sin el numero por dentro, el PDF puede ser de cualquiera de las dos: en el informe
+    # real del 10-12, el HAU de la HUS602989 se llama HUS602988, la factura de al lado.
+    abrirlo = f"Abrirlo: si es de {f.numero}, corregir el nombre ({corregir})" + (
+        f"; si es de {otra}, cambiarlo por el de {f.numero}." if m else "."
+    )
     texto = rc.texto_pdf(f.carpeta / archivo)
     if not texto or not texto.strip():
-        return (
-            otra,
-            "No se pudo leer el texto (¿escaneado?)",
-            f"Abrirlo: si es de {f.numero}, corregir el nombre ({corregir}); si es de {otra},"
-            f" cambiarlo por el de {f.numero}.",
-        )
+        return otra, "No se pudo leer el texto (¿escaneado?)", abrirlo
     propia, ajena = nombra(texto, f.numero), otra != "?" and nombra(texto, otra)
     if propia and not ajena:
         return (
@@ -225,11 +237,7 @@ def por_el_nombre(f: rc.Factura, archivo: str) -> tuple[str, str, str]:
     otros = sorted(numeros_en(texto))[:3]
     if otros:
         return otra, "Habla de " + ", ".join(otros), f"Cambiarlo por el de {f.numero}."
-    return (
-        otra,
-        "No trae número de factura",
-        f"Abrirlo: si es de {f.numero}, corregir el nombre ({corregir}).",
-    )
+    return otra, "No trae número de factura", abrirlo
 
 
 def pdf_sigue_mal(f: rc.Factura, archivo: str) -> tuple[bool, str, str]:
@@ -305,7 +313,7 @@ def hallazgos(raiz: Path, salida: Path, pdfs: bool = False) -> tuple[list[Hallaz
                 sale(f, estado, rad, enviada, DENTRO, archivo, otra, trae, hacer)
             else:
                 otra = m.group("habla")
-                hacer = f"Abrirlo: si es de {otra}, cambiarlo por el de {f.numero}."
+                hacer = hacer_pdf(f, otra)
                 sale(f, estado, rad, enviada, PDF, archivo, otra, f"Habla de {otra}", hacer)
 
     # Los PDF que el robot encontro al mandar: se vuelven a leer hoy.
@@ -322,8 +330,17 @@ def hallazgos(raiz: Path, salida: Path, pdfs: bool = False) -> tuple[list[Hallaz
                 if not mal:
                     continue
                 estado, rad, enviada = estado_de(f, ultimos)
-                hacer = f"Abrirlo: si es de {otra}, cambiarlo por el de {f.numero}."
-                sale(f, estado, rad, enviada, PDF, archivo, otra, f"Habla de {otra}", hacer)
+                sale(
+                    f,
+                    estado,
+                    rad,
+                    enviada,
+                    PDF,
+                    archivo,
+                    otra,
+                    f"Habla de {otra}",
+                    hacer_pdf(f, otra),
+                )
 
     salen.sort(
         key=lambda h: (h.f.gestor, rc.clave_natural(h.f.env.name), h.f.numero, h.archivo.lower())
