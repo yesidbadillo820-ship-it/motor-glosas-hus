@@ -111,14 +111,54 @@ no lo encontró la primera búsqueda.
   como «…» y los números como «#».
 
 Pruebas: 119. De 13 daños hechos a propósito al diagnóstico, las pruebas notaron los 13.
+Yesid lo fusionó (PR #1498) y lo corrió a las 12:43.
+
+**Lo que mostró el diagnóstico (12:43), y la corrección con el Excel.** Fuente:
+`RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt`.
+
+Con el resumen solo, Claude concluyó que la fecha leída era la del sello y que iba de 4 a 27
+días antes que el escáner. Eso se le dijo a Yesid y entró en la primera v6 del informe.
+Yesid subió el Excel, `SELLOS_DE_RADICACION_20261210_124314.xlsx`, y sus frases mostraron
+otra cosa. Se revisaron con un filtro sin nombres.
+- **La fecha que tomó el detector casi nunca es la del sello:**
+  - en 393 de los 958 es el encabezado de impresión («USUARIO: … FECHA: … HORA: …
+    PAGINA:»);
+  - en 281, la fecha de la factura electrónica («DOCUMENTO GENERADO EL … POR EL PROVEEDOR
+    TECNOLOGICO»);
+  - en 99, otra «FECHA:».
+
+  Por eso el desfase era ordenado: la Clínica imprimía las facturas del lote unos días antes
+  de radicarlo.
+- **La fecha del sello lleva el mes en letras** («10 MAR 2020»). El OCR lee el año como
+  «2070», así que el detector la descarta y toma la impresa.
+- **Con la fecha propia del sello, el escáner cuadra en 165 de 203 (81 %):** 141 iguales y
+  24 con el «1» del día perdido, en 16 de 18 lotes.
+- **Por su forma, lo más probable es que el sello sea de Comparta:** «COMPARTA … fecha …
+  RADICADO … CUENTAS MEDICAS». En 148 de 153, «COMPARTA» va a 40 letras o menos antes de la
+  fecha.
+- Se le volvió a entregar la v6 corregida (nota de 2026-12-10_1210).
+
+**La versión 2026-12-10.4 (10-12, noche).** Arregla la causa de las fechas equivocadas:
+- no toma las fechas impresas: el encabezado de impresión y la de la factura electrónica;
+- lee como «202x» el año «207x» del fechador;
+- deja como sello, sin fecha y con su aviso, el que va junto a «CUENTAS MÉDICAS» o pegado a
+  «COMPARTA»;
+- entre dos sellos del mismo nivel, prefiere el que trae fecha.
+
+Con las frases reales del Excel, las que coinciden con el escáner pasan de 62 a 142, y las
+de otra fecha, de 766 a 65; 613 quedan como sello sin fecha legible. Pruebas: 138, y de 20
+daños hechos a propósito las pruebas notaron los 20.
 
 #### PENDIENTE
 
 - ~~Correrla en el PC con el caso real~~: hecho el 10-12 a las 10:54 (arriba).
 - ~~Correr la versión 2026-12-10.2 con `--conciliacion`~~: hecho el 10-12 a las 11:45.
-- **Correr la versión 2026-12-10.3** (el diagnóstico) y, con lo que muestre, decidir de
-  dónde sale la fecha del sello. Mirar a mano 3 o 4 facturas de un lote grande, como el
-  13/05/2021, cuyo sello no coincide con el escáner.
+- ~~Correr la versión 2026-12-10.3~~: hecho el 10-12 a las 12:43 (arriba).
+- ~~Claude: la versión 2026-12-10.4 del detector~~: hecha (abajo), en su PR.
+- **Yesid: cuando se fusione, correr la versión 2026-12-10.4** en el PC y subir el resumen.
+  Con él se rehace la lista de sellos y se ajustan las cifras del informe del 10-12.
+- **Yesid: confirmar en 2 o 3 PDF que el sello es de Comparta** (en la imagen, no en el
+  texto). Basta decir de quién es y qué fecha trae, sin nombres de pacientes.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
   frase y la página. Eso dice si las palabras sirven o hay que afinarlas.
 
@@ -149,3 +189,15 @@ Pruebas: 119. De 13 daños hechos a propósito al diagnóstico, las pruebas nota
   `--conciliacion`.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección «El sello de recibido de Comparta en el
   PDF de cada factura (10-12)».
+- `tools/auditoria_documental/sellos_radicacion.py` (versión 2026-12-10.4):
+  - `_fecha_impresa`, con `_FECHA_SOLA`, `_USUARIO`, `_PAGINA` y `_PROVEEDOR`;
+  - «GENERADO EL» en `_ROTULO`;
+  - `_ano_del_fechador`, para las tres formas con el mes en letras;
+  - el sello sin fecha legible: `_CUENTAS_MEDICAS`, `PEGADO` y el aviso `SIN_FECHA`;
+  - `_rango` en `sello_en` y en `sello_de_los_pdf`;
+  - el que trae fecha, primero, en `resultado_de_factura`;
+  - el estado `SELLO_SIN_FECHA` en `cruce_con_el_escaner` (con `hay_sello`);
+  - la columna «ilegible» en el cruce y en los lotes (`TITULOS_LOTES`);
+  - las devueltas con sello contadas por el resultado;
+  - el diagnóstico solo con los sellos que traen fecha.
+- `tests/test_tools/test_sellos_radicacion_auditoria.py`: 138 pruebas (19 más).
