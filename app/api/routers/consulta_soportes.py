@@ -147,7 +147,8 @@ class RespuestaConsultaSoportes(BaseModel):
     # alcanzaron a entrar) y que la IA no vio.
     paginas_por_fuera: list[PaginasSinTexto] = Field(default_factory=list)
     # Páginas con texto que NO nombran lo preguntado y que la IA no vio: lo
-    # pueden decir con otras palabras («vacuna» → «toxoide», P-86).
+    # pueden decir con otras palabras que la lista de sinónimos médicos no tiene
+    # («Td adulto» por «vacuna antitetánica»; el «toxoide» ya se busca, P-86).
     paginas_sin_ver_otras_palabras: list[PaginasSinTexto] = Field(default_factory=list)
     # Páginas muy largas de las que la IA vio solo un pedazo.
     paginas_recortadas: list[PaginasSinTexto] = Field(default_factory=list)

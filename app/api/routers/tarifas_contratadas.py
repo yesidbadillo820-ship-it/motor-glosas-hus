@@ -523,13 +523,21 @@ async def importar_excel(
             cups_val = (fila.get("codigo_cups") or "").strip()
             if not cups_val:
                 continue
-            existente = (
+            # 09-12-2026 (P-211): el precio de una resolución trae la vigencia de su
+            # resolución (el lector la saca del año de su hoja) y manda sobre la del
+            # archivo. Cada resolución es su propio renglón: la de 2025 no pisa la de 2022.
+            vigencia_propia = fila.get("vigencia_desde") is not None
+            existente_q = (
                 db.query(TarifaContratadaRecord)
                 .filter(TarifaContratadaRecord.eps == eps_val)
                 .filter(TarifaContratadaRecord.codigo_cups == cups_val)
                 .filter(TarifaContratadaRecord.contrato_numero == (contrato_val or None))
-                .first()
             )
+            if vigencia_propia:
+                existente_q = existente_q.filter(
+                    TarifaContratadaRecord.vigencia_desde == fila["vigencia_desde"]
+                )
+            existente = existente_q.first()
             campos = dict(
                 eps=eps_val,
                 contrato_numero=contrato_val,
@@ -541,8 +549,8 @@ async def importar_excel(
                 tipo_tarifa=fila.get("tipo_tarifa") or "VALOR_FIJO",
                 factor_ajuste=float(fila.get("factor_ajuste") or 0.0),
                 fuente_archivo=fuente,
-                vigencia_desde=vig_desde,
-                vigencia_hasta=vig_hasta,
+                vigencia_desde=fila["vigencia_desde"] if vigencia_propia else vig_desde,
+                vigencia_hasta=fila.get("vigencia_hasta") if vigencia_propia else vig_hasta,
                 creado_por=current_user.email,
                 activa=1,
             )

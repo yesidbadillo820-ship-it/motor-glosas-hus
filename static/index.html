@@ -6329,13 +6329,21 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="PROPIA">Solo Propias HUS</option>
               </select>
             </div>
+            <!-- 09-12-2026 (P-120): la entidad llena sola el % del contrato que la malla
+                 da por vigente en el año del servicio; manda la malla. -->
+            <div class="field" style="margin:0">
+              <label for="liq-eps" style="font-size:.7rem">Entidad (opcional)</label>
+              <input id="liq-eps" type="text" list="liq-eps-lista" placeholder="Ej: FAMISANAR" autocomplete="off" onchange="liqEntidadCambio()" />
+              <datalist id="liq-eps-lista"></datalist>
+              <span id="liq-eps-nota" class="liq-nota" aria-live="polite"></span>
+            </div>
             <div class="field" style="margin:0">
               <label for="liq-pct" style="font-size:.7rem">% contractual</label>
               <input id="liq-pct" type="number" step="1" value="0" placeholder="0" title="Ej: -5 para SOAT -5 %, +10 para SOAT +10 %" />
             </div>
             <div class="field" style="margin:0">
               <label for="liq-anio" style="font-size:.7rem">Año en que se prestó el servicio</label>
-              <select id="liq-anio">
+              <select id="liq-anio" onchange="liqEntidadCambio()">
                 <option value="2026" selected>2026</option>
                 <option value="2025">2025</option>
               </select>
@@ -12793,6 +12801,9 @@ async function liquidarTarifa(preset){
     var url = '/tarifa-liquidador/buscar?q=' + encodeURIComponent(q)
             + '&modalidad=' + encodeURIComponent(modalidad)
             + '&pct=' + pct + '&anio=' + anio + '&limite=30';
+    // P-120: con la entidad, lo pactado es solo el de esa entidad.
+    var epsLiq = ((document.getElementById('liq-eps') || {}).value || '').trim();
+    if(epsLiq) url += '&eps=' + encodeURIComponent(epsLiq);
     var r = await fetch(url, {headers: authH()});
     // 27-10-2026: con la sesión vencida salía un alert y quedaba «Buscando…».
     if(r.status === 401){ box.innerHTML = _liqError('Su sesión venció. Vuelva a entrar y repita la búsqueda.'); return; }
@@ -12871,6 +12882,8 @@ async function liquidarTarifa(preset){
       var pactadaSinTabla = esPactado && r.valor_pesos == null && estado === 'no_verificado';
       // El aviso de vigencia (parte del año) va junto a la cifra, una vez por fila.
       var avisoVig = (esPactado && r.aviso_vigencia) ? _liqAvisoVigencia(r.aviso_vigencia) : '';
+      // P-120: la tabla cargada y la malla no dicen el mismo % (manda la malla).
+      if(esPactado && r.aviso_porcentaje) avisoVig += '<span class="liq-impreso">' + escHtml(r.aviso_porcentaje) + '</span>';
       var pctTxt = pct ? ' · ' + (pct>0?'+':'') + pct + '%' : '';
       var factor = (sinTarifa || sinHomol || sinTabla)
         ? '<span class="liq-mudo">' + (sinHomol ? 'sin código SOAT' : (sinTabla ? 'tabla no verificada' : 'sin factor local')) + '</span>'
@@ -13338,7 +13351,47 @@ function liqUsarCodigo(codigo, catalogo){
   liquidarTarifa();
 }
 
+// 09-12-2026 (P-120): las entidades de la malla, para la casilla «Entidad».
+var _LIQ_ENTIDADES_CARGADAS = false;
+async function liqEntidadesCargar(){
+  if(_LIQ_ENTIDADES_CARGADAS) return;
+  try{
+    var r = await fetch('/tarifa-liquidador/entidades', {headers: authH()});
+    if(!r.ok) return;
+    var d = await _liqLeer(r);
+    var lista = document.getElementById('liq-eps-lista');
+    if(!lista) return;
+    lista.innerHTML = (d.entidades || []).map(function(e){ return '<option value="' + escHtml(e) + '"></option>'; }).join('');
+    _LIQ_ENTIDADES_CARGADAS = true;
+  }catch(e){ try{ console.error('[liquidador] entidades', e); }catch(_){} }
+}
+// La entidad llena sola el % del contrato que la malla da por vigente (manda la malla).
+async function liqEntidadCambio(){
+  var el = document.getElementById('liq-eps');
+  var nota = document.getElementById('liq-eps-nota');
+  var eps = el ? el.value.trim() : '';
+  if(!nota) return;
+  if(eps.length < 2){ nota.textContent = ''; return; }
+  var anio = document.getElementById('liq-anio').value || '2026';
+  nota.textContent = 'Buscando el contrato en la malla…';
+  try{
+    var r = await fetch('/tarifa-liquidador/porcentaje-del-contrato?eps=' + encodeURIComponent(eps) + '&anio=' + encodeURIComponent(anio), {headers: authH()});
+    if(r.status === 401){ nota.textContent = 'Su sesión venció. Vuelva a entrar.'; return; }
+    var d = await _liqLeer(r);
+    if(!r.ok){ nota.textContent = 'No se pudo leer la malla: ' + _liqDetalle(d, r.status) + '.'; return; }
+    if(d.pct !== null && d.pct !== undefined){
+      document.getElementById('liq-pct').value = String(d.pct);
+      nota.textContent = 'Se puso ' + (d.pct > 0 ? '+' : '') + d.pct + ' %. ' + (d.nota || '');
+    } else {
+      nota.textContent = (d.nota || 'La malla no da un porcentaje para esa entidad.') + ' El % contractual no se cambió.';
+    }
+  }catch(e){
+    nota.textContent = _liqQuePaso(e);
+  }
+}
+
 async function liqFichaCargar(forzar){
+  liqEntidadesCargar();
   if(_LIQ_FICHA && !forzar){ _liqPintarFicha(_LIQ_FICHA); return; }
   if(_LIQ_FICHA_CARGANDO) return;
   _LIQ_FICHA_CARGANDO = true;
@@ -23186,7 +23239,7 @@ function paRespuestaSoportesHTML(d, op){
       notas.push('También nombran lo que preguntó y la inteligencia artificial no las vio: ' + _paPaginasDe(d.paginas_por_fuera) + '.');
     }
     // Las que no usan las palabras de la pregunta y pueden decirlo con otras
-    // («vacuna» → «toxoide», P-86; revisión del 19-10).
+    // que la lista de sinónimos médicos no tiene (P-86; revisión del 19-10).
     if((d.paginas_sin_ver_otras_palabras || []).length){
       notas.push('No usan las palabras de la pregunta y la inteligencia artificial no las vio (pueden decirlo con otras): ' + _paPaginasDe(d.paginas_sin_ver_otras_palabras) + '.');
     }

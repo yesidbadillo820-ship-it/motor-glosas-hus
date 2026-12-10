@@ -9336,7 +9336,8 @@ def _parrafo_tarifario_determinista(
         # El plazo corrió (o no había empezado) pero el contrato existe: la
         # premisa del 16-09 lo dice así. La frase de abajo lo negaba —«NO
         # EXISTE ACUERDO DE VOLUNTADES SUSCRITO»— al Dispensario y a NUEVA EPS.
-        partes.append(_premisa_del_contrato(eps, fecha_hecho).strip())
+        # P-71 (09-12-2026): sin la fecha del RIPS dice que falta la fecha.
+        partes.append(_premisa_del_contrato(eps, fecha_hecho, fecha_cierta=fecha_cierta).strip())
     elif sin_contrato:
         # 24-11-2026 (HUS0000574344, PROTEGER): si la entidad ya paga el SOAT
         # pleno, este párrafo le da la razón («a falta de pacto se liquidan a
@@ -9359,11 +9360,20 @@ def _parrafo_tarifario_determinista(
         # muletilla, no a argumento.
         _num_limpio = numero.split(":", 1)[-1].strip() if ":" in numero else numero
         _num_limpio = _num_limpio.split("(")[0].strip() or numero
-        partes.append(
-            f"EL CONTRATO {_num_limpio.upper()} NO SE ENCUENTRA VIGENTE, POR LO QUE "
-            "MAL PUEDE LA ENTIDAD INVOCAR UN TOPE DERIVADO DE ÉL SIN PRECISAR LA "
-            "FECHA DE PRESTACIÓN Y LA CLÁUSULA APLICABLE."
-        )
+        if not fecha_cierta:
+            # P-71 (09-12-2026): la ficha se arma con la fecha del formulario. Sin la
+            # del RIPS no se dice que el contrato no estaba vigente: falta la fecha.
+            partes.append(
+                f"SIN LA FECHA DE PRESTACIÓN DEL SERVICIO NO SE SABE SI EL CONTRATO "
+                f"{_num_limpio.upper()} LA CUBRÍA NI QUÉ TARIFA REGÍA."
+            )
+            tarifa = ""
+        else:
+            partes.append(
+                f"EL CONTRATO {_num_limpio.upper()} NO SE ENCUENTRA VIGENTE, POR LO QUE "
+                "MAL PUEDE LA ENTIDAD INVOCAR UN TOPE DERIVADO DE ÉL SIN PRECISAR LA "
+                "FECHA DE PRESTACIÓN Y LA CLÁUSULA APLICABLE."
+            )
         if tarifa:
             _tar_corta = tarifa.split("—")[0].split(".")[0].strip() or tarifa
             partes.append(f"BASE TARIFARIA APLICABLE: {_tar_corta.upper()}.")
@@ -9458,6 +9468,18 @@ def _nota_del_parrafo_tarifario(parrafo: str) -> str:
             "tarifario todavía no se ha leído)"
             + (", y la exigencia de la cláusula del tope" if "TOPE QUE ALEGA" in parrafo else "")
             + " — no redactado por la IA."
+        )
+    # 09-12-2026 (P-71): con el contrato fuera de plazo y sin la fecha del RIPS, el
+    # párrafo dice que falta la fecha; la nota no puede decir que lleva el contrato.
+    if "SIN LA FECHA DE PRESTACIÓN DEL SERVICIO NO SE SABE" in (parrafo or ""):
+        return (
+            (
+                "La glosa objetaba el tope tarifario. Agregué la exigencia de la cláusula del tope"
+                if "TOPE QUE ALEGA" in parrafo
+                else "Agregué el párrafo de tarifa"
+            )
+            + ". Sin la fecha del servicio (la del RIPS) el motor no afirma si el contrato "
+            "regía ni qué tarifa: el párrafo dice que falta la fecha — no redactado por la IA."
         )
     # 11-11-2026: sin la fecha del servicio el párrafo no nombra el contrato ni su
     # tarifa (`_parrafo_tarifario_determinista`), y la nota no puede decir que sí.
@@ -15812,7 +15834,7 @@ def _entidad_sin_contrato(eps: str, ficha) -> bool:
     return not (_hay_contrato_en_la_malla(eps) or _hay_contrato_confirmado(eps))
 
 
-def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
+def _premisa_del_contrato(eps: str, fecha_hecho, fecha_cierta: bool = True) -> str:
     """De qué contrato se parte. Nunca se niega uno que existe.
 
     16-09-2026. El texto arrancaba siempre con «NO EXISTE CONTRATO PACTADO ENTRE
@@ -15824,11 +15846,14 @@ def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
     agotar el recurso; lo vencido es el plazo, y la adición que lo revive aún no
     se ha suscrito. Eso se dice tal cual: es cierto, y conserva el argumento de
     que en ausencia de tarifa pactada vigente rige el manual supletorio.
+
+    `fecha_cierta` (09-12-2026, P-71): sin la fecha del RIPS no se dice que el
+    contrato no regía; se dice que falta la fecha (`malla_contractual`).
     """
     try:
         from app.services.malla_contractual import premisa_contractual
 
-        premisa = premisa_contractual(eps or "", fecha_hecho)
+        premisa = premisa_contractual(eps or "", fecha_hecho, fecha_cierta=fecha_cierta)
         if premisa:
             return premisa
     except Exception as _e:  # la malla nunca puede tumbar un dictamen
@@ -15996,6 +16021,7 @@ def generar_texto_injustificada(
     codigo: str = "",
     valor: str = "",
     texto_contextual: str = "",
+    fecha_cierta: bool = True,
     fecha_hecho=None,
     codigo_de_la_entidad: str = "",
 ) -> str:
@@ -16034,7 +16060,11 @@ def generar_texto_injustificada(
     # Sin fecha, con contrato en la malla, no se afirma ningún régimen: decir
     # «SOAT pleno» podría ser la confesión de la glosa, y decir «la tarifa
     # pactada» podría ser falso si el servicio quedó fuera del plazo.
-    _sin_regimen = fecha_hecho is None and _hay_contrato_en_la_malla(eps)
+    # P-71 (09-12-2026): lo mismo con la fecha del formulario (no la del RIPS) que deja
+    # el servicio fuera del plazo: no se sabe si regía, y no se afirma el régimen.
+    _sin_regimen = (
+        fecha_hecho is None or (not fecha_cierta and not _contrato_vivo)
+    ) and _hay_contrato_en_la_malla(eps)
     # ¿El contrato tarifa ESTE servicio? Sin el dato no se afirma que sí.
     _hay_pactada = _hay_tarifa_pactada_para(eps, texto_contextual)
     # 27-10-2026: sin cifra decía «POR VALOR OBJETADO DE EL VALOR INDICADO…».
@@ -16056,7 +16086,7 @@ def generar_texto_injustificada(
         if _sin_regimen
         else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)
     )
-    _premisa = _premisa_del_contrato(eps, fecha_hecho)
+    _premisa = _premisa_del_contrato(eps, fecha_hecho, fecha_cierta=fecha_cierta)
     # 24-11-2026: si el motor no le conoce contrato a la entidad, el párrafo de
     # Cartera no entra y la premisa es cierta: se queda (decisión de Yesid).
     if (
@@ -17261,6 +17291,16 @@ class GlosaService:
         # `info_tarifa`: de ahí para abajo todo el análisis ve la tarifa del
         # catálogo oficial, como referencia (MG-06). El aviso sale más abajo, con
         # las demás notas para el auditor.
+        # 09-12-2026 (P-211, G-73) — si el anexo trae un precio por resolución (una
+        # por año, cada una con su vigencia), rige la que estaba vigente el día del
+        # servicio, no solo la más nueva. Sin fecha, o si ninguna lo cubre, queda la
+        # más nueva, y la revisión de la vigencia de abajo hace lo de siempre.
+        try:
+            from app.services.tarifa_lookup_service import la_de_la_fecha_del_servicio
+
+            info_tarifa = la_de_la_fecha_del_servicio(info_tarifa, _fecha_servicio)
+        except Exception as _e_vig:  # noqa: BLE001 — sin la regla, la más nueva
+            logger.debug(f"[TARIFA-DE-LA-FECHA] no revisada: {_e_vig}")
         _aviso_fila_apartada = ""
         try:
             from app.services.generador.tarifas import (
@@ -18287,6 +18327,8 @@ class GlosaService:
                 codigo_det,
                 valor_raw,
                 texto_contextual=texto_base,
+                # P-71 (09-12-2026): sin la fecha del RIPS, no se dice que no regía.
+                fecha_cierta=_fecha_servicio_cierta is not None,
                 fecha_hecho=_fecha_servicio,
                 codigo_de_la_entidad=_frase_del_codigo_de_la_entidad(_soat_de_la_entidad),
             )

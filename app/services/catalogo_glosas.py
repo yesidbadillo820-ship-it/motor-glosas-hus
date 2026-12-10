@@ -427,6 +427,45 @@ CODIGOS_RESPUESTA = {
     "RE2202": "EPS informa que respuesta de glosa IPS fue extemporánea — aceptación tácita de la glosa.",
 }
 
+# ─── P-55: el nombre de la causal como lo trae el Manual ──────────────────
+# 09-12-2026 (G-73). Yesid: «R: de acuerdo con las 54»; lo propuesto era «Claude lo
+# busca en el Anexo 3 publicado y lo deja en el catálogo». Los resúmenes de arriba son
+# para la IA y no son el texto del Manual. Estos sí: el Manual Único de Devoluciones,
+# Glosas y Respuestas (Anexo Técnico No. 3 de la Res. 2284 de 2023 del Ministerio de
+# Salud), tabla de las glosas por autorización, leído del PDF que enlaza el normograma
+# de la Supersalud (http://168.61.69.177/documentospdf/PDF/R_MSPS_2284_2023.pdf).
+# Sirven para MG-05: lo que la entidad copia del Manual no cuenta como lo que ella
+# escribe. Ninguno de los dos nombra la urgencia: si la entidad escribe
+# «TRASLADO ASISTENCIAL DE URGENCIA SIN AUTORIZACION», la urgencia es de ella.
+NOMBRE_EN_EL_MANUAL: dict[str, str] = {
+    "AU0102": (
+        "El servicio de internación donde se produjo la estancia no corresponde al autorizado"
+    ),
+    "AU3803": "El traslado asistencial de pacientes no cuenta con la autorización",
+}
+# La nota que el Manual pone debajo del nombre de un concepto, en la misma tabla.
+NOTA_EN_EL_MANUAL: dict[str, str] = {
+    "AU38": ("No aplica en el caso de traslado asistencial de pacientes en condición de urgencias"),
+}
+_RE_NOMBRA_LA_URGENCIA = re.compile(r"URGENCI|EMERGENCI")
+
+
+def el_manual_nombra_la_urgencia(codigo: str | None) -> bool | None:
+    """¿El nombre oficial de la causal habla de urgencias? None si el catálogo no lo
+    tiene (`NOMBRE_EN_EL_MANUAL`)."""
+    nombre = NOMBRE_EN_EL_MANUAL.get((codigo or "").strip().upper())
+    if nombre is None:
+        return None
+    t = unicodedata.normalize("NFD", nombre.upper())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return bool(_RE_NOMBRA_LA_URGENCIA.search(t))
+
+
+def tiene_nota_en_el_manual(codigo: str | None) -> bool:
+    """¿El concepto del código (sus cuatro primeros caracteres) trae nota en el Manual?"""
+    return (codigo or "").strip().upper()[:4] in NOTA_EN_EL_MANUAL
+
+
 # ─── CATÁLOGO MAESTRO ─────────────────────────────────────────────────────
 CATALOGO_COMPLETO: dict[str, str] = {}
 CATALOGO_COMPLETO.update(CODIGOS_FA)

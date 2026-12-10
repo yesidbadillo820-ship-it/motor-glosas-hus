@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from typing import Any
 
@@ -201,6 +201,9 @@ def _tipo_hoja(headers_normalizados: list[str]) -> str | None:
         # TARIFAS PROPIAS de su propuesta (el valor viene en OFERTA).
         "PRECIO DE VENTA",
         "OFERTA",
+        # 09-12-2026 (P-211): las hojas de 2022 a 2025 de «RESOLUCIONES CONSOLIDADAS
+        # HUS» titulan el valor «VALOR RESOLUCIÓN»; sin esto se perdían 1.249 renglones.
+        "VALOR RESOLUCION",
     )
     has_value = any(k in hunion for k in value_keywords)
     if not has_value:
@@ -728,6 +731,8 @@ def _parsear_simple_fijo(
             "VALOR 2026",
             "TARIFA 2024",
             "VALOR 2024",
+            # 09-12-2026 (P-211): las resoluciones del HUS de 2022 a 2025.
+            "VALOR RESOLUCION",
             "VALOR",
             "PRECIO",
             "TARIFA",
@@ -1125,7 +1130,11 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
             pass
 
     filas_total = _resolver_repetidos(
-        filas_total, errores, meta_global.get("eps") or "", hoja_de=hoja_de
+        filas_total,
+        errores,
+        meta_global.get("eps") or "",
+        hoja_de=hoja_de,
+        anio_de=_anio_de_cada_fila(filas_total, hoja_de),
     )
 
     return {
@@ -1226,8 +1235,66 @@ def _el_institucional(grupo: list[dict], hoja_de: dict[int, str]) -> dict | None
     return institucionales[0]
 
 
+# ─── P-211: un precio por resolución, con la vigencia de su resolución ─────
+# 09-12-2026 (G-73). Yesid: «R: de acuerdo con las 54»; lo propuesto era «Leer esa
+# columna, y que rija la resolución vigente a la fecha del servicio (no solo la más
+# nueva)». «RESOLUCIONES CONSOLIDADAS HUS» trae una hoja por año (2018 a 2025), y 102
+# CUPS salen en resoluciones de años distintos con precios distintos: antes no se
+# cargaba ninguno («lo decide el auditor»). Ahora cada uno entra con la vigencia de su
+# resolución: desde el 1.° de enero del año de su hoja hasta el día antes de la
+# siguiente resolución que trae ese código (la última, sin fin). El análisis escoge la
+# que regía el día del servicio (`tarifa_lookup_service.la_de_la_fecha_del_servicio`).
+# Supuesto, sin el archivo real a la mano: la resolución rige desde el 1.° de enero
+# del año de su hoja. Si la hoja trae la fecha de la resolución, falta leerla.
+_ANIO_EN_EL_NOMBRE = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
+
+
+def _anio_de_la_hoja(nombre: str) -> int | None:
+    """El año del nombre de la hoja («2022», «RES 2023»), si trae uno solo."""
+    anios = set(_ANIO_EN_EL_NOMBRE.findall(nombre or ""))
+    return int(anios.pop()) if len(anios) == 1 else None
+
+
+def _anio_de_cada_fila(filas: list[dict], hoja_de: dict[int, str]) -> dict[int, int]:
+    """El año de la hoja de cada fila (por su id), solo si el libro trae hojas de al
+    menos dos años distintos: un libro con una sola hoja de año no es por resoluciones."""
+    anio_de = {}
+    for f in filas:
+        anio = _anio_de_la_hoja(hoja_de.get(id(f), ""))
+        if anio is not None:
+            anio_de[id(f)] = anio
+    return anio_de if len(set(anio_de.values())) >= 2 else {}
+
+
+def _con_la_vigencia_de_su_resolucion(por_anio: list[tuple[int, dict]]) -> list[dict]:
+    """Las filas de un código, una por año, con la vigencia de su resolución. Dos
+    resoluciones seguidas con el mismo precio quedan en un solo renglón."""
+    seguidas: list[tuple[int, dict]] = []
+    for anio, fila in sorted(por_anio, key=lambda p: p[0]):
+        if not seguidas or seguidas[-1][1]["valor_pactado"] != fila["valor_pactado"]:
+            seguidas.append((anio, fila))
+    por_anio = seguidas
+    salida = []
+    for i, (anio, fila) in enumerate(por_anio):
+        siguiente = por_anio[i + 1][0] if i + 1 < len(por_anio) else None
+        salida.append(
+            {
+                **fila,
+                "vigencia_desde": datetime(anio, 1, 1),
+                "vigencia_hasta": (
+                    datetime(siguiente, 1, 1) - timedelta(days=1) if siguiente else None
+                ),
+            }
+        )
+    return salida
+
+
 def _resolver_repetidos(
-    filas: list[dict], errores: list[str], eps: str = "", hoja_de: dict[int, str] | None = None
+    filas: list[dict],
+    errores: list[str],
+    eps: str = "",
+    hoja_de: dict[int, str] | None = None,
+    anio_de: dict[int, int] | None = None,
 ) -> list[dict]:
     """Un mismo código con DOS valores distintos no se carga: se omite y se avisa.
 
@@ -1256,6 +1323,43 @@ def _resolver_repetidos(
     conflictos: list[str] = []
     resueltos: list[str] = []
     por_institucional = 0
+    por_resolucion = 0
+    anio_de = anio_de or {}
+    if anio_de:
+        # P-211: las filas de las hojas por año se resuelven año por año, y cada año
+        # queda con la vigencia de su resolución.
+        sin_anio: "OrderedDict[str, list[dict]]" = OrderedDict()
+        for codigo, grupo in por_codigo.items():
+            con_anio = [f for f in grupo if id(f) in anio_de]
+            otras = [f for f in grupo if id(f) not in anio_de]
+            if otras:
+                sin_anio[codigo] = otras
+            if not con_anio:
+                continue
+            anios: "OrderedDict[int, list[dict]]" = OrderedDict()
+            for f in con_anio:
+                anios.setdefault(anio_de[id(f)], []).append(f)
+            elegidas = []
+            for anio, del_anio in anios.items():
+                if len({f["valor_pactado"] for f in del_anio}) == 1:
+                    elegidas.append((anio, del_anio[0]))
+                    continue
+                # Dos precios en el mismo año: la regla de siempre (la fórmula del
+                # contrato); si no cuadra, ese año del código no se carga.
+                elegido, motivo = _el_que_cuadra_con_lo_pactado(codigo, del_anio, eps)
+                if elegido is not None:
+                    elegidas.append((anio, elegido))
+                    resueltos.append(f"{codigo} ({anio}): {motivo}")
+                    continue
+                pintados = " / ".join(
+                    f"${v:,.0f}".replace(",", ".")
+                    for v in sorted({f["valor_pactado"] for f in del_anio})
+                )
+                conflictos.append(f"{codigo} ({anio}): {pintados}")
+            if len({f["valor_pactado"] for _, f in elegidas}) > 1:
+                por_resolucion += 1
+            limpias.extend(_con_la_vigencia_de_su_resolucion(elegidas))
+        por_codigo = sin_anio
     for codigo, grupo in por_codigo.items():
         valores = sorted({f["valor_pactado"] for f in grupo})
         if len(valores) == 1:
@@ -1279,6 +1383,15 @@ def _resolver_repetidos(
         pintados = " / ".join(f"${v:,.0f}".replace(",", ".") for v in valores)
         conflictos.append(f"{codigo}: {pintados}")
 
+    if por_resolucion:
+        uno = por_resolucion == 1
+        errores.append(
+            f"{por_resolucion} {'código trae' if uno else 'códigos traen'} precios distintos en "
+            f"resoluciones de años distintos: se cargó cada precio con la vigencia de su "
+            f"resolución (desde el 1.° de enero del año de su hoja hasta la siguiente "
+            f"resolución del código), y rige la que estaba vigente el día del servicio "
+            f"(regla del 09-12-2026, P-211)."
+        )
     if por_institucional:
         uno = por_institucional == 1
         errores.append(

@@ -150,7 +150,9 @@ class TestElGrupoQuirurgico:
 
 class TestElAnio2025:
     def test_el_selector_trae_2025(self):
-        selector = re.search(r'<select id="liq-anio">.*?</select>', PANEL, re.S).group(0)
+        # 09-12-2026 (P-120): el selector lleva además onchange (la entidad vuelve a
+        # buscar el % del contrato en la malla cuando cambia el año).
+        selector = re.search(r'<select id="liq-anio"[^>]*>.*?</select>', PANEL, re.S).group(0)
         assert '<option value="2026" selected>2026</option>' in selector
         assert '<option value="2025">2025</option>' in selector
 
