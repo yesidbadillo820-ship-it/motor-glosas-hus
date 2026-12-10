@@ -59,10 +59,45 @@ que puedas».
   Si esas carpetas también se movieron, esos bloques dicen que no ven la
   carpeta y no hacen nada. Hay que darles la ruta nueva.
 
+**El Ing. no las puede cargar por plano (respuesta del 09-12, 18:43).** Nelson
+Sanguino: «las facturas enviadas no es posible cargarlas por plano ya que
+presentan con el mismo no de Glosa (Anulada y Confirmada) estas se deben cargar
+manualmente a DGH». Ya se sabía desde el 30-09: el 193050 está anulado para la
+HUS385734 y sigue vigente para la HUS388436.
+
+**10-12-2026.** Yesid: «hagame un excel con la respuesta misma que se subio al
+portal y dejar como nota que esas facturas se subieron al portal colocndo la
+fecha en que se subieron el septiembre nueve creo».
+- Se le dio un bloque que solo lee y deja, al lado del MASIVO,
+  `25 FACTURAS COOSALUD - PARA CARGAR A MANO EN DGH 10-12-2026.xlsx`.
+  - Lleva un renglón por cada uno de los 90 conceptos de DGH: factura,
+    consecutivo, concepto, servicio, valor y Oid, y el código y el texto que
+    se subieron a VCO. Esos salen de la planilla de respuestas del 22-09
+    (COD RESPUESTA GLOSA y OBSERVACION RTA GLOSA) y se amarran por factura y
+    código de glosa; si hay varias, por el texto de la glosa y el valor.
+  - Trae el valor aceptado en 0 y la fecha en que se subió a VCO, que es la
+    del pantallazo de cierre de cada factura.
+  - En la columna NOTA va «Esta factura se respondio en el portal VCO de
+    COOSALUD el …». En TEXTO PARA DGH van la nota y la respuesta juntas, por
+    si se digita así.
+  - Lo que no encuentra lo deja en blanco y marcado en REVISAR. No escoge un
+    texto de otra glosa.
+- **La fecha.** Él cree que fue el 9 de septiembre. Según la nota del 19-11,
+  las 25 se cerraron en VCO el 22-09-2026 (pantallazos en
+  `COOSALUD 22-09-2026\EVIDENCIA`). El bloque pone la fecha de cada
+  pantallazo, y se le dijo en una línea.
+- **El código.** En DGH va el código que se subió a VCO, como él pidió. Si
+  fue RE9901, no es el RE9502 de extemporánea que llevaba el MASIVO (CO-04).
+  Se le avisó en una línea.
+- Se probó con datos armados: 90 conceptos, una planilla del 22-09 y
+  pantallazos. Una glosa sin par en VCO y una factura sin pantallazo salieron
+  en REVISAR, sin inventar nada.
+
 #### PENDIENTE
 
-- Que Yesid le mande al Ing. Nelson `MASIVO COOSALUD 09122026.xlsx` con el
-  correo: los dos ya están en la carpeta de `_AGRUPADO\02_COOSALUD`.
+- El MASIVO no sirve: el Ing. no lo puede cargar por plano (09-12). Que
+  Yesid corra el bloque del Excel para cargarlas a mano y pegue la pantalla.
+  Después, que las digite en DGH.
 - Si el Ing. dice que alguna ya tenía trámite, o DGH da error: el archivo o el
   pantallazo, y se rehace el MASIVO COMPLETO sin esas (DGH-01).
 
