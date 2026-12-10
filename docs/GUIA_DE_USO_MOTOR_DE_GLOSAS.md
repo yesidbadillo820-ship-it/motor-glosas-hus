@@ -66,6 +66,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas a glosas** | Desde el 20-11-2026 empieza por la pestaña «Qué hacer»: el estado del robot en palabras y lo pendiente, en el orden en que conviene hacerlo. Cada gestor ve solo las facturas que le asignó el libro de recepción y puede mandar al libro las suyas. «✔ La radiqué a mano» y «Volver a enviar» una que falló ya funcionan. | 4.25, 4.13 y 4.14 |
 | **Importar recepción (asignaciones)** | Desde el 20-11-2026 el resumen dice qué renglones no traen gestor, qué gestor se parece a varios usuarios y qué factura llega con dos gestores. Ninguna glosa se asigna a ciegas, y cada cambio de gestor queda en «Registro de actividad». | 3.10 |
 | **Importar recepción (conceptos aparte)** | Desde el 02-12-2026, la exportación del DGH de una sola factura le pone sus conceptos a la glosa que ya está, y subirla otra vez no los repite. El resultado dice «conceptos del DGH», con la factura, en vez de «0 glosas detectadas». | 3.10 |
+| **Importar recepción (fechas corregidas)** | Desde el 09-12-2026, el archivo que se vuelve a subir con la FECHA RADICACION o la FECHA DOCUMENTO DGH corregidas le corrige la glosa; antes la fila se tomaba como repetida. Si con las fechas nuevas una glosa ya contestada queda extemporánea y su respuesta no lo alega, el resultado lo avisa (P-92). | 3.10 |
 | **Centro de robots** | Desde el 04-12-2026, la ficha **Radiografía de cartera**: un Excel con cinco miradas a todas las glosas (los escritos por radicar con su riesgo, la plata escondida, los contratos, la mesa por entidad y los tiempos). Solo lee la base. | 4.12 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
@@ -616,7 +617,8 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 - **Por correo** (FAMISANAR, SANITAS, ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS): el GI, el correo listo y «Enviar a …» desde el buzón del hospital. Las direcciones que salen de la ficha de Cartera van con su casilla, y con ellas solo sale la prueba al buzón: el envío de verdad queda apagado hasta que Cartera las revise y pasen a la plantilla del correo, como las de FAMISANAR (P-264, G-73: «No se manda nada "como está"»). Hoy son COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS. FAMISANAR, SANITAS y ASMET SALUD (desde el 09-12-2026, PN-98) van sin casillas y sí salen de verdad: sus direcciones las confirmó un correo que Cartera ya había enviado. Con el envío, la glosa queda radicada con el GI y se arma su carpeta.
 - **FOMAG (Horus)**: el GI y «🤖 Radicar en Horus». El robot corre en el PC del HUS que tenga abierto el agente de bots (`tools\AGENTE_BOTS.cmd`, sesión normal); si Horus pide «No soy un robot», hay que marcarlo en la ventana que abre el robot en ese PC. La ventana dice cómo va. Cuando Horus confirma, la glosa queda radicada con el GI y la carpeta lleva el pantallazo y el PDF. Si es la primera vez, primero «🧪 Ensayo sin guardar». **Si el robot la deja en duda** (envió y Horus no confirmó), la misma ventana lo dice, con lo que vio el robot, y trae **«✔ Sí quedó»** y **«✖ No quedó»** (desde el 28-11-2026, G-63): usted mira el portal y lo dice ahí mismo, sin ir a «Radicar respuestas». «Sí quedó» pide el número de radicado que muestra el portal (si no lo tiene a la vista, queda «verificado a mano», con su nombre y la hora) y la deja radicada con el GI y su carpeta; «No quedó» la devuelve a la cola para que el robot la intente otra vez. Hasta que alguien lo diga, nadie la vuelve a mandar: así no se radica dos veces.
 - **DUSAKAWI (SIE)**, desde el 09-12-2026: el GI y «🤖 Radicar en SIE (DUSAKAWI)», con «🧪 Ensayo sin guardar» la primera vez, como en Horus. Yesid: «no, la idea es que se radique todo desde el motor como ya se habia quedado claro en la bitacora» (G-63). El robot abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y, como observación, solo el párrafo de la extemporaneidad, el mismo en todos; sube el PDF en «Soportes Adicionales» con el tipo «Detalles de cargos» y oprime «Enviar». Antes de escribir mira la columna «Envio Respuesta» de la búsqueda de SIE: si ya trae fecha, no envía otra vez. Después de «Enviar», esa fecha es la que dice que quedó, y el pantallazo de la búsqueda es el comprobante. Hoy solo radica la extemporánea (RE9502), con la misma observación en todos los renglones: otra respuesta, plata aceptada o renglones que no cuadran con SIE quedan para una persona. La clave de SIE se guarda en el PC (`tools/README_radicar_glosas_dusakawi.md`), y el robot entra siempre con ella por la entrada de prestadores de SIE: sin la clave, SIE muestra «Respuesta Glosa 1» pero no encuentra ninguna factura («Error no manejado»). Si SIE no confirma, la ventana trae «✔ Sí quedó» y «✖ No quedó», como en Horus. El SIMED (Dispensario) también tiene su robot en esta ventana desde el 03-12-2026.
-- **Donde el motor todavía no la envía solo**, la ventana dice por dónde se radica y por qué, y pide el número y la evidencia como siempre: PROTEGER (GENESIS, su robot todavía corre desde el PC), SALUD TOTAL (envío por FileZilla), COOSALUD y Mutual Ser (su robot cierra lo que cargó el paquete), NUEVA EPS y DGH (las radica una persona) y los portales que todavía no tienen robot.
+- **PROTEGER (GENESIS)**, desde el 09-12-2026 (P-263, G-73: «Se construye, como el de Horus»): el GI y «🤖 Radicar en GENESIS (PROTEGER)», con «🧪 Ensayo sin guardar» la primera vez. Antes de oprimirlo, abra en el PC el Chrome de GENESIS (`tools\ABRIR_CHROME_GENESIS.cmd`, sesión normal) y entre con su usuario: el robot usa esa sesión y nunca ve la clave. El robot busca la NG de la factura en «Notificación Glosa», abre «Gestionar Glosa», mira que el valor de GENESIS sea el del motor, pone lo aceptado, el escrito (sin el «$», que GENESIS borra), el CUV y el .json del RIPS que el motor encuentra en el servidor de radicación o en el de facturación electrónica, y el PDF en un .zip, y guarda. Hoy radica las glosas de un solo servicio en GENESIS y con un solo escrito; si la factura sale en dos NG, si el valor no cuadra o si el motor no encuentra el CUV y el RIPS, queda para una persona y la ventana dice por qué. Si GENESIS no confirma, la ventana trae «✔ Sí quedó» y «✖ No quedó», como en Horus. La de PROTEGER cuyo nombre no dice PROTEGER (por ejemplo, «CAJACOPI EPS S.A.S.») no la toma el robot: la ventana lo dice y pide la evidencia.
+- **Donde el motor todavía no la envía solo**, la ventana dice por dónde se radica y por qué, y pide el número y la evidencia como siempre: SALUD TOTAL (envío por FileZilla), COOSALUD y Mutual Ser (su robot cierra lo que cargó el paquete), NUEVA EPS y DGH (las radica una persona) y los portales que todavía no tienen robot.
 
 ![Figura 6. «Más acciones» de la ficha, como lo ve coordinación.](guia/img/06-bandeja-mas.png)
 
@@ -1024,9 +1026,9 @@ Yesid pidió quitarlo por la tarde.
 | Parte | Qué muestra |
 |---|---|
 | **Lo que el motor leyó en la glosa** | El código, el concepto y el valor objetado. |
-| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». |
+| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». Desde el 09-12-2026 (P-60), en una glosa de tarifa con la fecha del servicio del RIPS, si lo que reconoce la entidad es exactamente la tarifa SOAT de otro nivel del mismo servicio (por ejemplo, la incubadora de primer nivel, 38715, en vez de la de tercer nivel, 38735), el escrito dice con qué código liquidó la entidad y cuál le corresponde al hospital, que es de tercer y cuarto nivel. La frase la arma el motor con su tabla SOAT, no la IA. Si la IA no la copia, sale un aviso con la frase para pegarla con «✍ Corregir a mano». |
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
-| **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
+| **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. Si el texto de la glosa dice que es ratificación («RATIFICA», «MANTIENE LA GLOSA») y se marcó «Inicial», manda el texto, y desde el 09-12-2026 (P-105) el letrero lo dice: «⚠️ ETAPA: RATIFICACIÓN DETECTADA · se tomó como ratificación, aunque se marcó «Inicial»». Si no lo es, corrija el texto y vuelva a analizar. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
 | **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. Y los recuadros amarillos **«… LO DECIDE EL AUDITOR»** (un cobro doble, una diferencia de cantidades, una tarifa que le da la razón a la entidad, la aseguradora del SOAT que dice que ya agotó la póliza): son para usted. Se ven en pantalla, pero no salen en el PDF, ni en el Excel, ni en el Formato DGH, ni en lo que se copia. |
 | **Revise** | Avisos: por ejemplo, cuando ya hay otra glosa guardada con el mismo texto, o los PDF que usted subió y no se leyeron. |
@@ -1068,6 +1070,28 @@ la cifra se compara solo por el código, como antes.
 > **El escrito siempre se revisa.** En la última medición calificada a mano, del 28-10-2026,
 > el 18 % de los escritos se podía radicar sin tocar. El veredicto ayuda, pero no
 > reemplaza la lectura de una persona.
+
+**Lo que cambió en los escritos el 09-12-2026** (G-73, P-43 y P-48):
+
+- Un escrito que **reconoce que lo facturado supera la tarifa de referencia y aun así
+  pide el pago completo** queda **NO LISTO**, con un recuadro rojo que copia la frase.
+  Se contradice en la cifra, y eso le da a la entidad el argumento para ratificar.
+  Se corrige con «✍ Corregir a mano»: se quita la frase que reconoce el excedente, o
+  se revisa la cifra con el auditor.
+- **Extemporánea:** ahora dice «SIN QUE **DENTRO DE ESE PLAZO** NUESTRA INSTITUCIÓN
+  RECIBIERA NOTIFICACIÓN FORMAL…». Antes negaba la notificación que el mismo texto
+  fechaba.
+- **Ratificación:** el cierre que se le pide a la IA ya no es «la ESE HUS se reserva el
+  derecho de acudir ante las autoridades competentes», sino la frase de MG-07: «DE NO
+  HACERLO, SE ACUDIRÁ A LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA
+  NACIONAL DE SALUD».
+- **Salud Total:** los textos de TARIFA y de SOPORTE del TXT ya no terminan con «SE DARÁ
+  POR LEVANTADA LA OBJECIÓN», sino con esa misma frase. Siguen por debajo de los 500
+  caracteres que acepta el archivo.
+- **Dispensario:** el texto fijo de tarifa dice «EL MANUAL TARIFARIO SOAT RIGE
+  SUPLETORIAMENTE», sin «A FALTA DE CONTRATO» (DS-09). En las demás entidades sin
+  contrato la frase sigue completa (MG-06). Y «DISPENSARIO MÉDICO», escrito con tilde,
+  ya se reconoce como el Dispensario: antes se contestaba como una entidad sin contrato.
 
 ### 3.6 Glosas ADRES
 
@@ -1367,6 +1391,23 @@ hoja D) para las facturas devueltas. El motor ya las distingue:
   que se revisen antes de enviarlas. Desde el 23-11-2026 cuenta como glosa también en
   Inicio y en el informe de Y:: la devolución se reconoce por su causal (DE…).
 
+**Cuando se vuelve a subir el archivo con una celda corregida:**
+- **La glosa que nadie ha contestado** se rehace con los datos nuevos. Si con las fechas
+  corregidas pasan más de 20 días hábiles entre la radicación de la factura y el documento
+  del DGH, queda EXTEMPORÁNEA con su texto fijo; si ya no pasan, vuelve a quedar
+  pendiente.
+- **A la glosa ya contestada** solo se le corrigen las fechas, el gestor, el radicado y
+  los días. La respuesta, lo aceptado y el estado no se tocan. Si la entidad cambió el
+  valor, manda el guardado y el resultado muestra las dos cifras.
+- **Desde el 09-12-2026 (P-92)** cuenta también la corrección de la FECHA RADICACION o
+  de la FECHA DOCUMENTO DGH sola, que antes se tomaba como fila repetida. Una celda vacía
+  no borra la fecha guardada.
+- Si con las fechas nuevas **una glosa ya contestada queda extemporánea** y su respuesta
+  no lo alega (no tiene el código RE9502 ni el estado EXTEMPORÁNEA), el resultado lo dice
+  en ámbar: la factura, los días de antes y los de ahora, y cómo está. La respuesta no
+  cambia sola: el gestor la revisa. A la ratificada no se le hace esta cuenta, porque su
+  plazo no se cuenta con esas dos fechas.
+
 **Cuando una glosa llega ratificada** (desde el 18-11-2026), lo que la hoja RATIFICADA
 no trae **no se borra**: la fecha en que se radicó la factura, el radicado, el tipo de
 glosa, el médico y los días que tardó la entidad en glosar. Lo que sí cambia (la
@@ -1418,6 +1459,14 @@ que el motor usa al contestar una glosa. **Quién la ve:** todos los roles.
 | **SOAT pleno · SOAT -5% · SOAT +10%** | Ajustes rápidos de la tarifa. |
 | **Tarifas más consultadas** | Un clic en un código lo liquida en la calculadora. |
 | **Las guías desplegables** | De dónde salen las tarifas y cuándo se verificaron; los datos clave de 2026 y 2025 (UVB, circulares, topes, redondeo y SMDLV); los topes de cobertura SOAT; UVB y UVT; los errores frecuentes al liquidar; qué incluye y qué no; y las preguntas frecuentes. |
+
+**El salario mínimo que usa el motor** (09-12-2026, P-100 y P-104). Es uno solo, con su
+decreto: $1.423.500 en 2025 (Decreto 1572 de 2024) y $1.750.905 en 2026 (Decreto 1469 de
+2025; el Decreto 0159 de 2026 lo fijó igual mientras se decide su demanda). El diario es
+el mensual entre 30: $58.364 en 2026. Antes el liquidador usaba $58.375, sacado de los
+ejemplos de la Res. 124 de 2026, que están redondeados. Por eso, en las tarifas propias
+del HUS manda el valor en pesos de la resolución: el escrito dice que sale de ahí y no
+muestra la multiplicación del factor por el SMDLV, que no da exacta.
 
 **Pestaña «Normas»:**
 
@@ -1793,6 +1842,15 @@ los roles.
 | **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. Desde el 01-12-2026 tampoco lleva las copias que «Analizar» deja ocultas (PN-82), que antes salían sin factura; en «Historial» tampoco salen. |
 | **CSV** | La lista en CSV. |
 
+**Lo aceptado de cada concepto en el Formato DGH** (09-12-2026, P-50). El DGH pide lo aceptado
+renglón por renglón. Cuando los conceptos de una glosa no tienen respuesta propia, cada
+renglón repetía lo aceptado de toda la glosa, y el DGH lo sumaba tantas veces como
+renglones. Ahora, si no se aceptó nada, cada renglón va en $ 0; si se aceptó todo, cada
+uno con su valor objetado. Si se aceptó una parte de toda la glosa en un solo escrito, no
+hay de dónde saber cuánto le toca a cada concepto: esa glosa no va en el archivo, y un
+aviso dice de qué facturas son. Se contesta cada concepto con su aceptado en «Analizar» y
+se vuelve a bajar. Con un solo concepto, todo lo aceptado es de ese concepto.
+
 ### 4.8 Vencimientos
 
 **En el menú:** pestaña «Vencimientos» de la bandeja (2 · Responder).
@@ -1816,8 +1874,16 @@ Cada tarjeta (vencidas, críticas, alerta alta, preventivas) dice su umbral en d
 hábiles. Lo toma del motor, el mismo que sale arriba: «3 días o menos» para las
 críticas desde el 04-11-2026 (PN-24).
 
-**Las glosas sin fecha de recepción no tienen plazo** (no salen vencidas ni por
-vencer). El 13-11-2026 eran 3.082, contestadas en «Analizar glosa» cuando la fecha era
+**La glosa que no tiene fecha de recepción pero sí la de radicación de la factura** se
+cuenta desde la radicación, del lado prudente: puede salir crítica antes de tiempo, nunca
+tarde. Desde el 09-12-2026 (P-95) su fecha en la tabla lleva debajo el rótulo **«sin fecha
+de recepción»**, y al pasar el mouse dice de dónde se contó. Al ponerle la fecha de
+recepción, el plazo cuenta desde ahí y el rótulo se quita. Lo mismo en «Lo que vence» de la
+página nueva.
+
+**Las glosas sin fecha de recepción ni de radicación, y sin el plazo que guardó el
+análisis, no tienen plazo** (no salen vencidas ni por vencer). Si el análisis dejó su
+plazo guardado, se cuentan con ese y también llevan el rótulo. El 13-11-2026 eran 3.082, contestadas en «Analizar glosa» cuando la fecha era
 opcional. Para ponerles la de su libro de recepción, sin inventar ninguna (PN-53),
 está la herramienta `tools\fecha_de_recepcion_del_libro.py`, que corre en el PC del
 motor en PowerShell, con la sesión normal y sin administrador:

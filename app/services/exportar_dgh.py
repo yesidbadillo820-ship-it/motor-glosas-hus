@@ -71,6 +71,20 @@ logger = logging.getLogger(__name__)
 ENCABEZADO_CON_INSTRUCCIONES = "X-Glosas-Con-Instrucciones"
 ENCABEZADO_FACTURAS_CON_INSTRUCCIONES = "X-Facturas-Con-Instrucciones"
 
+# 09-12-2026 — P-50 (G-73; Yesid: «E: de acuerdo con la propuesta de cada una»).
+# Queda: «Cada concepto con su propio aceptado. Es lo que pide el DGH por renglón».
+# Cuando los conceptos de una glosa no tienen respuesta propia, cada renglón repetía
+# lo aceptado de TODA la glosa, y el DGH lo sumaba tantas veces como renglones.
+# Ahora: si no se aceptó nada, cada renglón va en $ 0; si se aceptó todo, cada uno
+# con su valor objetado. Si se aceptó una parte de la glosa entera, no hay de dónde
+# saber cuánto le toca a cada concepto, y repartirlo sería inventar (y es plata):
+# esa glosa no va en el archivo, y la descarga dice de qué facturas son, para
+# contestar cada concepto con su aceptado en «Analizar» (PN-82). Van en `fuera`
+# con este motivo, para que no se cuenten como «instrucciones del motor».
+MOTIVO_ACEPTADO_SIN_REPARTIR = "aceptado_sin_repartir"
+ENCABEZADO_ACEPTADO_SIN_REPARTIR = "X-Glosas-Aceptado-Sin-Repartir"
+ENCABEZADO_FACTURAS_ACEPTADO_SIN_REPARTIR = "X-Facturas-Aceptado-Sin-Repartir"
+
 
 def instrucciones_del_motor(observacion: str, textos_del_caso: str = "") -> list[str]:
     """Las instrucciones del motor que quedaron en el texto que va al DGH.
@@ -674,6 +688,39 @@ def generar_filas_dgh(
             if fuera is not None:
                 fuera.append({"factura": factura, "glosa_id": g.id, "marcas": marcas})
             continue
+
+        # P-50 (09-12-2026): lo aceptado de la glosa entera, en los renglones que no
+        # tienen respuesta propia, va repartido solo cuando no hay nada que adivinar.
+        if len(conceptos) > 1 and valor_aceptado > 0:
+
+            def _usa_lo_de_la_glosa(c: ConceptoGlosaRecord) -> bool:
+                e = escrito_de.get(c.id)
+                return not (e is not None and not e.de_la_factura)
+
+            de_la_glosa = [i for i, c in enumerate(conceptos) if _usa_lo_de_la_glosa(c)]
+            objetado_de_esos = sum(float(conceptos[i].valor_objetado or 0.0) for i in de_la_glosa)
+            if de_la_glosa and abs(valor_aceptado - objetado_de_esos) <= 1.0:
+                # Se aceptó todo lo de esos conceptos: cada uno con su objetado.
+                for i in de_la_glosa:
+                    obs_i, codigo_i, _ = renglones[i]
+                    renglones[i] = (obs_i, codigo_i, float(conceptos[i].valor_objetado or 0.0))
+            elif de_la_glosa:
+                logger.warning(
+                    f"[DGH] {factura or g.id}: aceptó $ {valor_aceptado:,.0f} de la glosa "
+                    f"entera en {len(de_la_glosa)} conceptos sin respuesta propia; no va "
+                    "(P-50: no hay de dónde repartirlo)."
+                )
+                if fuera is not None:
+                    fuera.append(
+                        {
+                            "factura": factura,
+                            "glosa_id": g.id,
+                            "marcas": [],
+                            "motivo": MOTIVO_ACEPTADO_SIN_REPARTIR,
+                        }
+                    )
+                continue
+
         if sin_oid is not None and (
             not conceptos or any(not str(c.oid_dgh or "").strip() for c in conceptos)
         ):

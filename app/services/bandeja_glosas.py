@@ -209,10 +209,13 @@ def canal_para_la_ventana(
             "evidencia."
         )
     elif modo == "PORTAL" and portal == "GENESIS":
+        # Desde el 09-12-2026 (P-263) el robot de GENESIS radica desde esta ventana las de
+        # PROTEGER. Llega aquí la que la ficha reconoce por el NIT y el robot no, porque
+        # el nombre de la entidad en la glosa no dice PROTEGER.
         texto = (
-            f"{nombre} se contesta en GENESIS{en}. Su robot ya existe (G-59), pero todavía "
-            "corre desde el PC: falta conectarlo con esta ventana. Mientras tanto, radíquela "
-            "allí y deje aquí el número y el pantallazo."
+            f"{nombre} se contesta en GENESIS{en}. El robot de GENESIS no la toma: el nombre "
+            f"de la entidad en la glosa («{glosa.eps or 'sin nombre'}») no dice PROTEGER. "
+            "Radíquela allí y deje aquí el número y el pantallazo."
         )
     elif modo == "PORTAL":
         texto = (

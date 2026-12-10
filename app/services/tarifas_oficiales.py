@@ -902,6 +902,64 @@ def equivalencias_descartadas_de_un_cups(cups: str | None) -> list[str]:
     return [m for (c, _soat), m in EQUIVALENCIAS_SOAT_DESCARTADAS.items() if c == cups]
 
 
+# ─── P-121: la radiografía comparativa va sumada a su región ────────────────
+# 09-12-2026 (G-73). Yesid: «R: de acuerdo con las 54»; lo propuesto era «Sumado al de
+# la región, con la cuenta a la vista: es lo que dice el texto del manual». El SOAT 21106
+# de la Circular dice «Comparativas de las regiones anteriores; al valor de la región
+# agregar»: la radiografía comparativa de cadera vale lo de la cadera (21105) más el
+# 21106. La tabla de equivalencias del hospital empareja seis CUPS de radiografías
+# comparativas solo con el 21106, y el motor tomaba sus $45.200 como la tarifa plena del
+# examen: el liquidador los mostraba sueltos, y el aviso del SOAT sin contrato
+# (`soat_sin_contrato`) habría dicho que una comparativa de cadera facturada en $130.100
+# pasaba el SOAT en $84.900.
+# La región sale del nombre del CUPS, y solo cuando lo dice sin duda:
+SOAT_COMPARATIVAS = "21106"
+REGION_DE_LA_COMPARATIVA: dict[str, str] = {
+    # RADIOGRAFÍA DE CADERA COMPARATIVA → «Pelvis, cadera, articulaciones sacro ilíacas…»
+    "873412": "21105",
+    # RADIOGRAFÍA DE RODILLAS COMPARATIVAS → «Brazo, pierna, rodilla, fémur, hombro…»
+    "873422": "21102",
+    # RADIOGRAFÍA COMPARATIVA DE PIES CON APOYO → «… estudio de pie plano (pies con apoyo)»
+    "873303": "21103",
+}
+# Los otros tres («extremidades superiores», «extremidades inferiores» y «articulaciones
+# acromioclaviculares») caben en la 21101 (mano, codo, antebrazo, pie, tobillo,
+# clavícula…) o en la 21102 (brazo, pierna, rodilla, fémur, hombro). El nombre no dice
+# cuál, y el motor no la escoge: queda sin base y lo dice.
+REGIONES_POSIBLES_DE_LA_COMPARATIVA = ("21101", "21102")
+
+
+def region_de_la_comparativa(cups: str | None) -> str | None:
+    """El código SOAT de la región de una radiografía comparativa, o None (P-121)."""
+    return REGION_DE_LA_COMPARATIVA.get(str(cups or "").strip().upper())
+
+
+def comparativa_sin_region(cups: str | None, anio: int = 2026) -> str | None:
+    """El texto para Cartera cuando el CUPS es una radiografía comparativa (su único
+    código SOAT es el 21106) y su nombre no dice la región; None si no es el caso."""
+    cups = str(cups or "").strip().upper()
+    if (
+        not cups
+        or region_de_la_comparativa(cups)
+        or codigo_soat_unico_de_un_cups(cups) != SOAT_COMPARATIVAS
+    ):
+        return None
+    tabla = tarifas_soat_por_anio(anio)
+
+    def _con_valor(codigo: str) -> str:
+        fila = tabla.get(codigo)
+        return f"{codigo} ({_pesos(fila[1])} en {anio})" if fila else codigo
+
+    posibles = " o la ".join(_con_valor(c) for c in REGIONES_POSIBLES_DE_LA_COMPARATIVA)
+    return (
+        "Sin tarifa SOAT de base. La tabla de equivalencias del hospital empareja este CUPS "
+        f"con el SOAT {SOAT_COMPARATIVAS} («Comparativas de las regiones anteriores; al "
+        "valor de la región agregar»), que se suma al valor de la región radiografiada, y "
+        f"el nombre del CUPS no dice cuál es: puede ser la {posibles}. Sume a mano la región "
+        f"y el {_con_valor(SOAT_COMPARATIVAS)}."
+    )
+
+
 def codigo_soat_unico_de_un_cups(cups: str | None) -> str | None:
     """El único código SOAT de un CUPS que se tarifa directo en UVB, o None.
 
@@ -952,6 +1010,14 @@ def base_soat_de_un_cups(cups: str | None, anio: int = 2026) -> dict | None:
     codigo = codigo_soat_unico_de_un_cups(cups)
     if codigo is None:
         return None
+    if codigo == SOAT_COMPARATIVAS:
+        # P-121: la comparativa va sumada a su región, o sin base si no se sabe cuál.
+        return _base_de_la_comparativa(cups, anio)
+    return _base_de_un_codigo(codigo, anio)
+
+
+def _base_de_un_codigo(codigo: str, anio: int) -> dict | None:
+    """La tarifa SOAT plena de un código, con la tabla y la UVB del año."""
     fila = tarifas_soat_por_anio(anio).get(codigo)
     if not fila:
         return None
@@ -979,6 +1045,46 @@ def base_soat_de_un_cups(cups: str | None, anio: int = 2026) -> dict | None:
         base["pagina"] = impreso.get("pagina")
         # La cuenta con la UVB 2025, a la centena; None si la UVB es ilegible (19646).
         base["valor_formula"] = calcular_valor_pesos(float(uvb), 2025) if uvb is not None else None
+    return base
+
+
+def _base_de_la_comparativa(cups: str | None, anio: int) -> dict | None:
+    """P-121: la base de una radiografía comparativa es la de su región más la del 21106,
+    cada una como la da la tabla del año (en 2025, lo que imprime la Circular), con la
+    cuenta en `cuenta`. None si el nombre del CUPS no dice la región."""
+    region = region_de_la_comparativa(cups)
+    if region is None:
+        return None
+    r = _base_de_un_codigo(region, anio)
+    c = _base_de_un_codigo(SOAT_COMPARATIVAS, anio)
+    if not r or not c:
+        return None
+    pleno = int(r["valor_pleno"]) + int(c["valor_pleno"])
+    uvb = round(r["uvb"] + c["uvb"], 3) if r["uvb"] is not None and c["uvb"] is not None else None
+    base = {
+        "codigo_soat": f"{region} + {SOAT_COMPARATIVAS}",
+        "descripcion": f"{r['descripcion']}, más «{c['descripcion']}»",
+        "uvb": uvb,
+        "valor_pleno": pleno,
+        "anio": r["anio"],
+        "fuente": r["fuente"],
+        "codigo_region": region,
+        "uvb_region": r["uvb"],
+        "valor_region": int(r["valor_pleno"]),
+        "uvb_comparativa": c["uvb"],
+        "valor_comparativa": int(c["valor_pleno"]),
+        "cuenta": (
+            f"SOAT {region}: {_pesos(r['valor_pleno'])} + SOAT {SOAT_COMPARATIVAS}: "
+            f"{_pesos(c['valor_pleno'])} = {_pesos(pleno)} (el {SOAT_COMPARATIVAS} dice «al "
+            "valor de la región agregar»)"
+        ),
+    }
+    if anio == 2025:
+        impresos = (r.get("valor_circular"), c.get("valor_circular"))
+        base["valor_circular"] = sum(impresos) if None not in impresos else None
+        cuentas = (r.get("valor_formula"), c.get("valor_formula"))
+        base["valor_formula"] = sum(cuentas) if None not in cuentas else None
+        base["pagina"] = None
     return base
 
 

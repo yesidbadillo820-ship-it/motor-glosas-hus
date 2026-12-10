@@ -761,7 +761,10 @@ def test_los_renglones_y_los_que_ya_tienen_respuesta(db):
         ("SALUD MIA EPS", "", "por correo desde el motor si la plataforma no deja", False),
         ("ASMET SALUD EPS SAS", "", "correo desde el motor", True),
         ("NUEVA EPS", "", "a mano en NUEVA EPS: pide captcha o token", False),
-        ("PROTEGER EPS", "901543211", "GENESIS", False),
+        # 09-12-2026 (P-263): PROTEGER tiene su robot de GENESIS desde la ventana.
+        ("PROTEGER EPS", "901543211", "robot de GENESIS (PROTEGER), desde", True),
+        # La de PROTEGER que la ficha halla por el NIT y cuyo nombre no lo dice.
+        ("CAJACOPI EPS S.A.S.", "901543211", "a mano en GENESIS: el nombre", False),
         ("SEGUROS DEL ESTADO S.A.", "", "a mano en su portal", False),
         ("ENTIDAD QUE NO ESTA EN LA FICHA", "", "no dice por dónde", False),
     ],

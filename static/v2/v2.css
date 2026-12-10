@@ -1660,6 +1660,8 @@ body.v2-con-marco #v2-reportar { display: none; }
 .pl-estado[aria-pressed="true"] { background: var(--sinac-blue-700); border-color: var(--sinac-blue-700); color: #fff; }
 .pl-estado[aria-pressed="true"] b { color: #fff; }
 .pl-cartera { display: block; font-size: calc(.72rem * var(--letra, 1)); color: var(--text3); white-space: nowrap; }
+/* P-95 (G-73): el plazo de esta glosa no se contó desde la recepción. */
+.pl-sin-recep { display: block; font-size: calc(.72rem * var(--letra, 1)); font-weight: 600; color: var(--text3); white-space: nowrap; }
 
 /* ── «Radicar respuestas a glosas» como asistente por tareas (20-11-2026, PN-66)
    static/v2/v2-radicar-tareas.js. Letra de 14 px o más en lo que se lee: la

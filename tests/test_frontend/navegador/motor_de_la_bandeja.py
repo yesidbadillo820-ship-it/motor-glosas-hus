@@ -269,7 +269,8 @@ if os.environ.get("BANDEJA_PAQUETE_FAMISANAR") == "1":
 if os.environ.get("BANDEJA_CON_CANALES") == "1":
     # 27-11-2026 («no solo fomag quiere que todas las entidades quden como proteger»):
     # una de FOMAG con su concepto contestado, lista para el robot de Horus desde la
-    # ventana; una de SEGUROS DEL ESTADO (portal sin robot) y una de PROTEGER (GENESIS).
+    # ventana; una de SEGUROS DEL ESTADO (portal sin robot) y una de PROTEGER (GENESIS,
+    # con su robot desde el 09-12-2026, P-263).
     # Los números quedan en canales.json (`test_marcar_radicada_por_su_canal.py`).
     import json
 

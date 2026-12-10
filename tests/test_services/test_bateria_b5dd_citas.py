@@ -520,12 +520,23 @@ class TestElArticuloSoloSiElPromptLoTrae:
         assert any("Art. 12 LEY 1562/2012" in a for a in avisos), avisos
 
     def test_control_el_articulo_que_el_prompt_le_dio_se_queda(self):
+        # 09-12-2026 (P-141, G-73): el control era el art. 168 de la Ley 100, y a una ARL
+        # (POSITIVA) ya no se le cita: «manda MG-09». Va con un artículo de su régimen.
+        despues = self._ANTES.replace(
+            "LA LEY 1562 DE 2012 Y",
+            "LA LEY 1562 DE 2012, ARTÍCULO 12, QUE REAFIRMA LA ATENCIÓN INTEGRAL, Y",
+        )
+        user = "  • Art. 12 Ley 1562 de 2012: «Origen del accidente y de la enfermedad…»"
+        assert self._avisos(despues, user_prompt=user) == []
+
+    def test_el_168_a_la_arl_se_descarta_aunque_venga_en_el_prompt(self):
+        """P-141 (09-12-2026): el art. 168 de la Ley 100 no se cita a una ARL."""
         despues = self._ANTES.replace(
             "AMPARAN LA ATENCIÓN.",
             "AMPARAN LA ATENCIÓN, COMO EL ARTÍCULO 168 DE LA LEY 100 DE 1993.",
         )
         user = "  • Art. 168 Ley 100 de 1993: «La atención inicial de urgencias…»"
-        assert self._avisos(despues, user_prompt=user) == []
+        assert any("a una ARL" in a for a in self._avisos(despues, user_prompt=user))
 
     def test_control_un_articulo_con_texto_en_el_corpus_lo_revisa_el_revisor(self):
         """El 21 del Decreto 4747 tiene texto: si se le atribuye algo que no dice,

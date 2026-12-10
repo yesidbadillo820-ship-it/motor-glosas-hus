@@ -128,7 +128,7 @@ class TestElAnioSinUvbAvisa:
     def test_los_pesos_del_aviso_van_a_la_colombiana(self, client):
         aviso = _buscar(client, "873420", anio=2024)["advertencia"]
         assert "12,110" not in aviso
-        assert "58,375" not in aviso
+        assert "58,375" not in aviso and "58,364" not in aviso
 
 
 class TestCirugiasEnElLiquidador:
