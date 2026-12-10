@@ -1,5 +1,15 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 10-12-2026. NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 10-12-2026 (tarde). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+Cambios de la tarde del 10-12-2026, después de las primeras corridas reales:
+- Entra al detalle de la factura por la dirección del enlace. En el portal
+  real el clic en «Ver» no entraba, porque el renglón entero es un enlace (así
+  se cayó el primer simulacro).
+- Los PDF con la extensión en mayúscula (.PDF) ya no van a REVISAR.
+- Compara la huella SHA-256 de cada archivo del acuse con la del archivo de la
+  carpeta.
+- Usa el Excel de «Mis facturas» para no buscar una por una las facturas que
+  todavía no están en el portal.
 
 =====================================================================
 QUÉ HACE, FACTURA POR FACTURA
@@ -8,13 +18,21 @@ QUÉ HACE, FACTURA POR FACTURA
    da: un ENV, un gestor (KARIN, LILIANA, SOFIA, FACTURAS DEVUELTAS) o
    COOSALUD completo.
 2. Revisa en «Mis facturas» que la factura no esté ya radicada ni en
-   validación, para no radicarla dos veces.
+   validación, para no radicarla dos veces. Para eso baja el Excel de «Mis
+   facturas» (lo vuelve a bajar cada 20 minutos). Solo se fía de él si trae
+   todas las facturas que el registro ya sabe que están en el portal, y la de
+   prueba; si no, busca cada factura en el portal (más lento, igual de
+   seguro). Lo que el robot ya mandó alguna vez se busca siempre.
 3. La carga en «Cargar paquete», igual que la prueba manual de Yesid del
    10-12-2026: el XML, el JSON de RIPS, el CUV y los PDF tipificados
    (PREFIJO_900006037_HUSnnn.pdf). Comprueba que el portal la vea completa y
    oprime «Enviar paquete».
 4. Espera el resultado y baja el acuse (Acuse_HUSnnn.pdf) a:
    \\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE ACUSE
+   Luego compara la huella SHA-256 que el acuse trae de cada archivo con la
+   del archivo de la carpeta. HUELLAS IGUALES: lo radicado es exactamente lo
+   que está en la carpeta. HUELLAS DISTINTAS: dice qué archivo cambió, cuál no
+   llegó y cuál no está en la carpeta.
 5. Anota todo en REGISTRO_RADICACION.csv (se abre con Excel): número de
    radicación (RAD-...), estado, motivo del rechazo y los archivos subidos.
 6. La opción 6 (ORGANIZAR ACUSES) copia cada acuse a la carpeta de su ENV, al
@@ -29,11 +47,14 @@ LO QUE NO ENVÍA (queda en el registro como REVISAR)
   soporte. Se renombra y se vuelve a correr el robot.
 - El PDF que solo lleva el número (HUSnnn.pdf) no se sube si la factura ya
   tiene su FEV_: es la copia sin tipificar.
+- Ojo: los PDF con la extensión en mayúscula (.PDF) SÍ se envían. El robot
+  sube una copia con la extensión en minúscula, y en la carpeta no cambia nada.
 
 =====================================================================
 CÓMO SE CORRE (sesión normal, NO como administrador)
 =====================================================================
-Doble clic en RADICAR_COOSALUD.cmd. La primera vez instala lo que falte.
+Doble clic en RADICAR_COOSALUD.cmd. La primera vez instala lo que falte
+(Playwright, pypdf y openpyxl, unos 45 MB).
   [1] REVISAR CARPETAS: no abre el portal. Cuenta las facturas y dice cuáles
       hay que revisar. Es rápido.
   [2] SIMULACRO: no envía nada. Se abre el navegador; usted entra con su
@@ -66,8 +87,11 @@ separado. El piloto lo hace la ventana 1.
 DÓNDE QUEDA CADA COSA
 =====================================================================
 - Acuses: COOSALUD\DESCARGAS DE ACUSE (y, con la opción 6, en cada ENV).
-- Registro, fotos y la lista de ORGANIZAR:
+- Registro, fotos, la lista de ORGANIZAR y el Excel de Mis facturas que bajó
+  el robot (MIS_FACTURAS_ddmmaaaa_hhmmss.xlsx):
   D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026
+- El resultado de las huellas: en la columna Detalle del registro y en la
+  columna Huellas de la lista de ORGANIZAR.
 - La clave no la guarda el robot: usted entra a mano en la ventana.
 
 Código y pruebas: tools/radicar_coosalud_portal.py y

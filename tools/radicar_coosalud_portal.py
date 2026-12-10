@@ -64,6 +64,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import hashlib
 import os
 import re
 import shutil
@@ -680,6 +681,255 @@ def guardar_sin_pisar(origen: Path, destino: Path, respaldo: Path) -> tuple[str,
 
 
 # ---------------------------------------------------------------------------
+# Huellas del acuse (SHA-256)
+# ---------------------------------------------------------------------------
+# El acuse trae, en "ARCHIVOS RECIBIDOS", el nombre, el tipo y la huella SHA-256
+# de cada archivo que recibio el portal (Acuse_HUS587764.pdf, 10-12-2026). Si
+# cada huella del acuse es igual a la de un archivo de la carpeta, lo radicado es
+# exactamente lo que esta en la carpeta. Lo pidio Yesid el 10-12-2026 ("listo
+# implementa las tres mejoras ya"). En el PDF la huella sale partida en dos
+# renglones (50 + 14 letras); antes de la tabla vienen el CUV y el CUFE, que
+# tambien son letras y numeros, por eso se lee solo desde "ARCHIVOS RECIBIDOS".
+HUELLAS_IGUALES = "HUELLAS IGUALES"
+HUELLAS_DISTINTAS = "HUELLAS DISTINTAS"
+HUELLAS_SIN = "HUELLAS SIN COMPROBAR"
+RE_NOMBRE_EN_ACUSE = re.compile(r"^\S+\.(?:pdf|json|xml)$", re.I)
+RE_HEXA = re.compile(r"^[0-9a-fA-F]+$")
+RE_PIE_ACUSE = re.compile(
+    r"(?im)^.*(?:Documento generado|verificaci\S*n:|P\S*gina\s+\d+\s+de\s+\d+|Nombre\s+Tipo\s+SHA).*$"
+)
+
+
+def leer_texto_acuse(texto: str) -> dict:
+    """{"rad", "codigo", "archivos": {nombre: huella}, "error"} a partir del texto del acuse."""
+    info: dict = {"rad": rad_de(texto), "codigo": "", "archivos": {}, "error": ""}
+    m = re.search(r"verificaci\S*n:?\s*([0-9A-Fa-f]{6,})", texto)
+    if m:
+        info["codigo"] = m.group(1)
+    i = texto.upper().find("ARCHIVOS RECIBIDOS")
+    if i < 0:
+        info["error"] = "el acuse no trae la lista ARCHIVOS RECIBIDOS"
+        return info
+    tabla = RE_PIE_ACUSE.sub(" ", texto[i + len("ARCHIVOS RECIBIDOS") :])
+    actual = None
+    for tok in tabla.split():
+        if RE_NOMBRE_EN_ACUSE.match(tok):
+            actual = tok
+            info["archivos"][actual] = ""
+            continue
+        if actual is None or not RE_HEXA.match(tok):
+            continue
+        h = info["archivos"][actual]
+        if len(h) >= 64 or (not h and len(tok) < 16):
+            continue  # la huella ya esta completa, o es un numero suelto
+        info["archivos"][actual] = h + tok.lower()
+    return info
+
+
+def leer_acuse(ruta: Path) -> dict:
+    """Lee el PDF del acuse (con pypdf, que instala RADICAR_COOSALUD.cmd)."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return {"archivos": {}, "error": "falta pypdf: abra el robot con RADICAR_COOSALUD.cmd"}
+    try:
+        texto = "\n".join((p.extract_text() or "") for p in PdfReader(str(ruta)).pages)
+    except Exception as e:  # noqa: BLE001 - un PDF raro no para el robot
+        return {"archivos": {}, "error": f"no pude leer el PDF del acuse ({type(e).__name__})"}
+    return leer_texto_acuse(texto)
+
+
+def huella(ruta: Path) -> str:
+    h = hashlib.sha256()
+    with open(ruta, "rb") as fh:
+        for bloque in iter(lambda: fh.read(1 << 20), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def comparar_huellas(info: dict, subidos: list[Path], otros: list[Path] = ()) -> tuple[str, str]:
+    """Compara las huellas del acuse con las de los archivos de la carpeta.
+
+    `subidos` son los que el robot sube (si uno no esta en el acuse, NO LLEGO);
+    `otros` son los demas archivos de la carpeta de la factura, por si el portal
+    recibio alguno de ellos (subido a mano). Se compara por la huella; el nombre
+    solo sirve para decir que archivo cambio.
+    """
+    if info.get("error"):
+        return HUELLAS_SIN, info["error"]
+    en_acuse = {n.lower(): h for n, h in info.get("archivos", {}).items()}
+    if not en_acuse:
+        return HUELLAS_SIN, "el acuse no trae archivos en ARCHIVOS RECIBIDOS"
+    locales: dict[str, str] = {}
+    for p in [*subidos, *otros]:
+        try:
+            locales.setdefault(nombre_portal(p.name).lower(), huella(p))
+        except OSError as e:
+            return HUELLAS_SIN, f"no pude leer {p.name} ({e})"
+    deben = {nombre_portal(p.name).lower() for p in subidos}
+    huellas_locales = set(locales.values())
+    iguales, problemas, ilegibles = 0, [], 0
+    for n, h in en_acuse.items():
+        if len(h) != 64:
+            ilegibles += 1
+            problemas.append(f"{n}: no pude leer su huella en el acuse")
+        elif h in huellas_locales:
+            iguales += 1
+        elif n in locales:
+            problemas.append(f"{n}: CAMBIO (el de la carpeta no es el que se radico)")
+        else:
+            problemas.append(f"{n}: NO ESTA EN LA CARPETA")
+    huellas_acuse = set(en_acuse.values())
+    for n in sorted(deben):
+        if locales[n] not in huellas_acuse and n not in en_acuse:
+            problemas.append(f"{n}: NO LLEGO (esta en la carpeta y no en el acuse)")
+    total = len(en_acuse)
+    if not problemas:
+        return HUELLAS_IGUALES, f"{iguales} de {total} archivos con la misma huella SHA-256"
+    veredicto = HUELLAS_SIN if ilegibles == len(problemas) else HUELLAS_DISTINTAS
+    return veredicto, f"{iguales} de {total} iguales; " + "; ".join(problemas)
+
+
+def otros_de_la_carpeta(f: Factura) -> list[Path]:
+    """Los archivos de la carpeta de la factura que el robot no sube."""
+    suben = {str(p).lower() for p in f.subir}
+    return [
+        Path(ruta)
+        for nombre, ruta, es in listar(f.carpeta)
+        if es
+        and str(ruta).lower() not in suben
+        and not nombre.lower().startswith("acuse_")
+        and os.path.splitext(nombre)[1].lower() in (".pdf", ".xml", ".json")
+    ]
+
+
+def huellas_texto(veredicto: str, detalle: str) -> str:
+    return f"{veredicto}: {detalle}" if veredicto else ""
+
+
+# ---------------------------------------------------------------------------
+# Revision previa con el Excel de "Mis facturas"
+# ---------------------------------------------------------------------------
+# Buscar cada factura en el portal antes de mandarla tarda unos segundos por
+# factura. "Mis facturas" tiene el boton "Descargar Excel" ("Descarga las
+# facturas segun los filtros que aplicaste"): con ese Excel, la factura que no
+# aparece en el portal se manda sin buscarla. Lo pidio Yesid el 10-12-2026. El
+# Excel solo se usa si trae todas las facturas que el registro ya sabe que estan
+# en el portal (y la de prueba); si no, se sigue buscando una por una. Lo que el
+# robot ya mando alguna vez se busca siempre. Se vuelve a bajar cada 20 minutos.
+RE_NUMERO_FACTURA = re.compile(r"\b[A-Za-z]{2,6}\d+\b")
+REFRESCAR_EXCEL_MIN = 20
+EN_EL_PORTAL = CON_ACUSE | {R_PENDIENTE, R_EN_VALIDACION, R_RADICADA_SIN_ACUSE, R_RECHAZADA}
+
+
+@dataclass
+class MisFacturas:
+    presentes: set = field(default_factory=set)  # numeros normalizados (norm)
+    filas: int = 0
+    confiable: bool = False
+    motivo: str = ""
+    ruta: str = ""
+    cuando: float = 0.0
+
+    def no_esta(self, numero: str) -> bool:
+        """True solo si el Excel es confiable y la factura no aparece en el."""
+        return self.confiable and norm(numero) not in self.presentes
+
+
+def filas_de(ruta: Path):
+    """Las filas del Excel (.xlsx con openpyxl) o de un CSV, como listas de celdas."""
+    with open(ruta, "rb") as fh:
+        cabeza = fh.read(8)
+    if cabeza.startswith(b"\xd0\xcf\x11\xe0"):
+        raise ValueError("el Excel viene en el formato viejo .xls")
+    if cabeza.startswith(b"PK"):
+        from openpyxl import load_workbook
+
+        libro = load_workbook(str(ruta), read_only=True, data_only=True)
+        try:
+            for hoja in libro.worksheets:
+                yield from hoja.iter_rows(values_only=True)
+        finally:
+            libro.close()
+        return
+    datos = ruta.read_bytes()
+    try:
+        texto = datos.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = datos.decode("latin-1")
+    for renglon in texto.splitlines():
+        yield re.split(r"[;,\t]", renglon)
+
+
+def leer_excel_facturas(ruta: Path) -> tuple[set[str], int]:
+    """Las facturas que trae el Excel de Mis facturas y cuantas filas las nombran."""
+    presentes: set[str] = set()
+    con_factura = 0
+    for celdas in filas_de(ruta):
+        nums = {
+            norm(m.group(0))
+            for c in celdas
+            if c is not None
+            for m in RE_NUMERO_FACTURA.finditer(str(c))
+        }
+        if nums:
+            con_factura += 1
+            presentes |= nums
+    return presentes, con_factura
+
+
+def evaluar_excel(mis: MisFacturas, conocidas: set[str]) -> MisFacturas:
+    """Decide si el Excel sirve: debe traer todas las facturas que se sabe que estan."""
+    faltan = sorted(conocidas - mis.presentes)
+    if faltan:
+        mis.motivo = (
+            f"no trae {len(faltan)} factura(s) que si estan en el portal (por ejemplo {faltan[0]})"
+        )
+    elif len(mis.presentes) < 2:
+        mis.motivo = "trae menos de 2 facturas"
+    elif mis.filas == 100:
+        mis.motivo = "trae justo 100 filas: parece una sola pagina de la lista"
+    else:
+        mis.confiable = True
+        mis.motivo = ""
+    return mis
+
+
+def actualizar_mis_facturas(portal, reg: Registro, args, salida: Path) -> MisFacturas:
+    """Baja el Excel de Mis facturas y dice si sirve para la revision previa."""
+    mis = MisFacturas(cuando=time.time())
+    destino = salida / f"MIS_FACTURAS_{dt.datetime.now():%d%m%Y_%H%M%S}.xlsx"
+    try:
+        ruta = portal.bajar_excel_facturas(destino)
+        mis.ruta = str(ruta)
+        mis.presentes, mis.filas = leer_excel_facturas(ruta)
+    except ImportError:
+        mis.motivo = "falta openpyxl para leer el Excel (abra el robot con RADICAR_COOSALUD.cmd)"
+        return mis
+    except Exception as e:  # noqa: BLE001 - sin Excel se busca una por una
+        if portal.cerrado():
+            raise
+        mis.motivo = f"no pude bajarlo o leerlo ({type(e).__name__}: {compacto(str(e), 150)})"
+        return mis
+    conocidas = {
+        norm(fac) for fac, fila in reg.ultimos.items() if fila.get("Resultado") in EN_EL_PORTAL
+    }
+    conocidas.add(norm(args.factura_prueba))
+    return evaluar_excel(mis, conocidas)
+
+
+def contar_excel(mis: MisFacturas) -> None:
+    if mis.confiable:
+        log(
+            f"  [OK] Excel de Mis facturas: {len(mis.presentes)} facturas ({mis.ruta})."
+            " Las que no aparecen ahi se mandan sin buscarlas una por una."
+        )
+    else:
+        log(f"  [aviso] El Excel de Mis facturas no sirve para la revision previa: {mis.motivo}.")
+        log("          Sigo buscando cada factura en el portal (mas lento, igual de seguro).")
+
+
+# ---------------------------------------------------------------------------
 # 3. El portal
 # ---------------------------------------------------------------------------
 
@@ -702,6 +952,7 @@ class Portal:
         self.capturas = salida / "CAPTURAS"
         self.tmp = salida / "tmp"
         self.tmp.mkdir(parents=True, exist_ok=True)
+        self.ultimo_acuse: Path | None = None  # el PDF recien bajado, para leer sus huellas
 
     # -- utilidades ---------------------------------------------------------
     def _pausa(self, segundos: float) -> None:
@@ -904,6 +1155,30 @@ class Portal:
         else:
             self.page.goto(destino, wait_until="domcontentloaded", timeout=90000)
 
+    def bajar_excel_facturas(self, destino: Path) -> Path:
+        """En Mis facturas, con el buscador vacio, baja el Excel ("Descargar Excel")."""
+        self.ir("/facturas", esperar=re.compile(r"Mis facturas"))
+        caja = self._caja_busqueda()
+        if caja is not None and (caja.input_value() or "").strip():
+            caja.fill("")
+            caja.press("Enter")
+            self._pausa(2)
+        nombre = re.compile(r"Descargar Excel", re.I)
+        boton = primero(
+            self.page.get_by_role("button", name=nombre),
+            self.page.get_by_role("link", name=nombre),
+            self.page.locator("button, a", has_text=nombre),
+        )
+        if boton is None:
+            raise CambioPortal("no encontre el boton Descargar Excel en Mis facturas")
+        with self.page.expect_download(timeout=300000) as info:
+            self._clic(boton)
+        descarga = info.value
+        ext = os.path.splitext(descarga.suggested_filename or "")[1].lower() or ".xlsx"
+        destino = destino.with_suffix(ext)
+        descarga.save_as(str(destino))
+        return destino
+
     def abrir_ver(self, fac: str) -> bool:
         """En Mis facturas (ya buscada), abre el detalle de la fila radicada."""
         pat = patron(fac)
@@ -963,6 +1238,7 @@ class Portal:
             cabeza = fh.read(5)
         if not cabeza.startswith(b"%PDF"):
             raise CambioPortal("lo que bajo el boton Descargar acuse no es un PDF")
+        self.ultimo_acuse = tmp
         avisos = []
         sugerido = descarga.suggested_filename or ""
         if f.numero.upper() not in sugerido.upper():
@@ -1267,6 +1543,17 @@ class Portal:
 # ---------------------------------------------------------------------------
 
 
+def revisar_huellas(portal: Portal, f: Factura, con_otros: bool = False) -> str:
+    """Huellas del acuse recien bajado contra la carpeta; lo dice en pantalla y lo devuelve."""
+    if portal.ultimo_acuse is None or not f.subir:
+        return ""
+    otros = otros_de_la_carpeta(f) if con_otros else []
+    veredicto, detalle = comparar_huellas(leer_acuse(portal.ultimo_acuse), f.subir, otros)
+    marca = "OK" if veredicto == HUELLAS_IGUALES else "!"
+    log(f"      [{marca}] {f.numero}: {veredicto} ({compacto(detalle, 160)})")
+    return huellas_texto(veredicto, detalle)
+
+
 def bajar_acuse_por_busqueda(
     portal: Portal, reg: Registro, f: Factura, filas: list[dict], resultado: str
 ) -> str:
@@ -1285,7 +1572,9 @@ def bajar_acuse_por_busqueda(
         )
         return R_RADICADA_SIN_ACUSE
     rad, ruta, aviso = portal.bajar_acuse(f)
-    reg.anotar(f, resultado, estado, rad or rad0, acuse=ruta, detalle=aviso)
+    huellas = revisar_huellas(portal, f, con_otros=True)
+    detalle = "; ".join(x for x in (huellas, aviso) if x)
+    reg.anotar(f, resultado, estado, rad or rad0, acuse=ruta, detalle=detalle)
     return resultado
 
 
@@ -1315,13 +1604,17 @@ def solo_acuse(portal: Portal, reg: Registro, f: Factura) -> str:
     return "NO_ESTA"
 
 
-def procesar_paquete(portal: Portal, reg: Registro, paquete: list[Factura], args) -> dict[str, str]:
+def procesar_paquete(
+    portal: Portal, reg: Registro, paquete: list[Factura], args, mis: MisFacturas | None = None
+) -> dict[str, str]:
     """Revisa en el portal, carga, comprueba, envia y baja los acuses."""
     salida: dict[str, str] = {}
     a_enviar: list[Factura] = []
     for f in paquete:
         # Lo que el robot ya mando una vez se busca siempre antes, para no mandarlo dos veces.
-        if args.sin_revisar_portal and f.numero not in reg.enviadas:
+        # Lo que no aparece en un Excel de Mis facturas confiable se manda sin buscarlo.
+        no_esta = args.sin_revisar_portal or (mis is not None and mis.no_esta(f.numero))
+        if no_esta and f.numero not in reg.enviadas:
             a_enviar.append(f)
             continue
         r = solo_acuse(portal, reg, f)
@@ -1371,6 +1664,7 @@ def procesar_paquete(portal: Portal, reg: Registro, paquete: list[Factura], args
                 abierto = portal.abrir_ver(f.numero) if filas else False
             if abierto:
                 rad2, ruta, aviso = portal.bajar_acuse(f)
+                huellas = revisar_huellas(portal, f)
                 reg.anotar(
                     f,
                     R_RADICADA,
@@ -1378,7 +1672,7 @@ def procesar_paquete(portal: Portal, reg: Registro, paquete: list[Factura], args
                     rad2 or rad,
                     envio,
                     ruta,
-                    "; ".join(x for x in (aviso, notas) if x),
+                    "; ".join(x for x in (huellas, aviso, notas) if x),
                     f.subir,
                 )
                 salida[f.numero] = R_RADICADA
@@ -1413,8 +1707,9 @@ def procesar_paquete(portal: Portal, reg: Registro, paquete: list[Factura], args
     return salida
 
 
-def autoprueba(portal: Portal, fac: str) -> bool:
-    """Simulacro: busca la factura de prueba y baja su acuse a la carpeta de salida."""
+def autoprueba(portal: Portal, fac: str, local: Factura | None = None) -> bool:
+    """Simulacro: busca la factura de prueba, baja su acuse a la carpeta de salida y,
+    si su carpeta esta en lo revisado, compara las huellas del acuse con ella."""
     log(f"  Pruebo la busqueda de Mis facturas con {fac} (la prueba manual de Yesid)...")
     filas = portal.buscar(fac)
     if not filas:
@@ -1448,6 +1743,9 @@ def autoprueba(portal: Portal, fac: str) -> bool:
         log(f"      Mandele a Claude este texto y la foto: {cap}")
         return False
     log(f"  [OK] Busqueda y acuse funcionan: {rad} -> {ruta} {aviso}")
+    if local is not None:
+        log(f"  Comparo las huellas SHA-256 del acuse con la carpeta {local.donde}\\{fac}:")
+        revisar_huellas(portal, local, con_otros=True)
     return True
 
 
@@ -1515,9 +1813,11 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
         return 1
     log("  Buscando las carpetas de factura (HUSnnn)...")
     envs: dict[str, list[Path]] = {}
+    de_la_factura: dict[tuple[str, str], Path] = {}  # (factura, ENV) -> carpeta de la factura
     for c in buscar_facturas(raiz):
         lista = envs.setdefault(c.name.upper(), [])
         e = carpeta_env(c)
+        de_la_factura[(c.name.upper(), str(e))] = c
         if e not in lista:
             lista.append(e)
     acuses = [
@@ -1526,7 +1826,9 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
         if es and nom.lower().startswith("acuse_") and nom.lower().endswith(".pdf")
     ]
     log(f"  Acuses en {descargas.name}: {len(acuses)}")
+    log("  De cada uno se comparan las huellas SHA-256 con los archivos de su carpeta.")
     cuenta: dict[str, int] = {}
+    cuenta_huellas: dict[str, int] = {}
     filas: list[dict] = []
     aviso = time.time()
     for i, (nom, origen) in enumerate(acuses, 1):
@@ -1556,9 +1858,22 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
                     res, det = "COPIADO AL ENV", ""
                 except OSError as e:
                     res, det = "NO SE PUDO COPIAR", str(e)
+        ver, det_h = "", ""
+        carpeta = de_la_factura.get((fac, str(destinos[0]))) if len(destinos) == 1 else None
+        if carpeta is not None:
+            f = armar_factura(carpeta)
+            ver, det_h = comparar_huellas(leer_acuse(origen), f.subir, otros_de_la_carpeta(f))
+            cuenta_huellas[ver] = cuenta_huellas.get(ver, 0) + 1
         cuenta[res] = cuenta.get(res, 0) + 1
         filas.append(
-            {"Factura": fac, "Resultado": res, "Desde": str(origen), "Hacia": hacia, "Detalle": det}
+            {
+                "Factura": fac,
+                "Resultado": res,
+                "Huellas": ver,
+                "Desde": str(origen),
+                "Hacia": hacia,
+                "Detalle": "; ".join(x for x in (det, det_h) if x),
+            }
         )
         if time.time() - aviso > 10:
             log(f"      ... van {i} de {len(acuses)} acuses")
@@ -1572,7 +1887,9 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
     ruta_csv = salida / f"ORGANIZAR_ACUSES_{dt.datetime.now():%d%m%Y_%H%M%S}.csv"
     with open(ruta_csv, "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.DictWriter(
-            fh, fieldnames=["Factura", "Resultado", "Desde", "Hacia", "Detalle"], delimiter=";"
+            fh,
+            fieldnames=["Factura", "Resultado", "Huellas", "Desde", "Hacia", "Detalle"],
+            delimiter=";",
         )
         w.writeheader()
         w.writerows(filas)
@@ -1580,6 +1897,9 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
     log("=" * 72)
     log(f"  ORGANIZAR ACUSES - {ahora()}  (se copian; los de {descargas.name} se quedan)")
     for k, v in sorted(cuenta.items()):
+        log(f"    {k}: {v}")
+    log("  Huellas SHA-256 del acuse contra la carpeta de la factura:")
+    for k, v in sorted(cuenta_huellas.items()):
         log(f"    {k}: {v}")
     log(f"    Facturas de la carpeta que todavia no tienen acuse: {sin_acuse}")
     log(f"  Lista: {ruta_csv}")
@@ -1618,6 +1938,7 @@ def correr(args) -> int:
         if time.time() - aviso > 10:
             log(f"      ... revisando archivos: {i} de {len(carpetas)} facturas")
             aviso = time.time()
+    todas = facturas
     facturas = repartir(facturas, args.parte, args.partes)
     grupos = resumen_local(facturas, reg, args)
     log("")
@@ -1712,11 +2033,31 @@ def correr(args) -> int:
             portal.esperar_login()
 
             if args.modo == "simulacro":
-                autoprueba(portal, args.factura_prueba)
+                prueba = args.factura_prueba.upper()
+                local = next((f for f in todas if f.numero == prueba), None)
+                autoprueba(portal, args.factura_prueba, local)
+
+            # 0) El Excel de Mis facturas: lo que no esta en el portal no se busca una por una.
+            log("  Bajo el Excel de Mis facturas para la revision previa...")
+            mis = actualizar_mis_facturas(portal, reg, args, salida)
+            contar_excel(mis)
 
             # 1) Lo enviado antes sin acuse: se busca en el portal, no se reenvia.
             if args.modo == "simulacro":
                 trabajo_acuse = []
+            if args.modo == "acuses" and mis.confiable:
+                antes = len(trabajo_acuse)
+                trabajo_acuse = [
+                    f
+                    for f in trabajo_acuse
+                    if f.numero in reg.enviadas or not mis.no_esta(f.numero)
+                ]
+                if antes > len(trabajo_acuse):
+                    cuenta["NO ESTA EN EL PORTAL (segun el Excel)"] = antes - len(trabajo_acuse)
+                    log(
+                        f"  {antes - len(trabajo_acuse)} factura(s) no estan en el portal segun el"
+                        " Excel: no se buscan."
+                    )
             i = 0
             while i < len(trabajo_acuse):
                 f = trabajo_acuse[i]
@@ -1783,7 +2124,11 @@ def correr(args) -> int:
                 log(f"  [{hechas + 1}-{hechas + len(lote)}/{total}] {nombres}  ({lote[0].donde})")
                 t0 = time.time()
                 try:
-                    res = procesar_paquete(portal, reg, lote, args)
+                    if time.time() - mis.cuando > REFRESCAR_EXCEL_MIN * 60:
+                        log("  Vuelvo a bajar el Excel de Mis facturas (cada 20 minutos)...")
+                        mis = actualizar_mis_facturas(portal, reg, args, salida)
+                        contar_excel(mis)
+                    res = procesar_paquete(portal, reg, lote, args, mis)
                     errores_seguidos = 0
                 except Exception as e:  # noqa: BLE001 - se anota y se sigue
                     if revivir():

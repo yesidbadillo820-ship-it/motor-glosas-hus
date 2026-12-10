@@ -43,9 +43,10 @@ if not defined PYEXE goto instalarpython
 
 :deps
 REM --- 2) El paquete del robot ----------------------------------------
-%PYEXE% -c "import playwright" >nul 2>&1 && goto navegador
-echo [i] Instalando playwright - unos 40 MB, solo la primera vez...
-%PYEXE% -m pip install --user --upgrade playwright
+%PYEXE% -c "import playwright, pypdf, openpyxl" >nul 2>&1 && goto navegador
+echo [i] Instalando playwright, pypdf y openpyxl - unos 45 MB, solo la primera vez...
+%PYEXE% -m pip install --user --upgrade playwright pypdf openpyxl
+REM pypdf (huellas del acuse) y openpyxl (Excel de Mis facturas) ayudan, pero sin ellos el robot igual corre.
 %PYEXE% -c "import playwright" >nul 2>&1 && goto navegador
 echo.
 echo [ERROR] No quedo instalado playwright. Revise el internet del equipo.

@@ -270,6 +270,196 @@ class TestCarpetas:
         assert f.tiene_acuse()  # sin mirar mayúsculas
 
 
+# ---------------------------------------------------------------------------
+# Las huellas SHA-256 del acuse
+# ---------------------------------------------------------------------------
+
+# La tabla ARCHIVOS RECIBIDOS del acuse real de HUS587764 (10-12-2026), como la lee
+# pypdf: la huella sale partida en 50 + 14 letras. Las huellas son las de verdad; el
+# CUV y el CUFE de arriba se cambiaron por otros de la misma forma.
+TABLA_ACUSE_REAL = """ARCHIVOS RECIBIDOS
+Nombre Tipo SHA-256
+CRC_900006037_HUS587764.pdf Soporte 47e504055f57f6f121116d8c83ecd7be8ba9055eff558d3351
+fd22ee85519c12
+CUV_HUS587764.json CUV 55d7a9b4aede5d8364986e6bf4cb9b23b9bcff080bbe6fe3af
+01a6db94e535c7
+FEV_900006037_HUS587764.pdf Soporte d8f95f0b9ba09f3c502851e2a65f43c15e0b0eecfd0945f96d
+0f14ab602b73d9
+HUS587764.json RIPS af453846890861efb27c9daf75eba5ce93b48479187c55c204
+6090829488aa3d
+HUS587764.xml Factura electrónica
+(XML)
+2683972e1fd319a9f02abbd355deff3d7d6c5715ed44b3db50
+503a17e5139cf1
+PDE_900006037_HUS587764.pdf Soporte ccd0f43cd563471ac9475ffc77993aaf264c1470791c3f4abb
+47afb608b48300
+PDX_900006037_HUS587764.pdf Soporte a2c646d315a13f9fcf7b2f05617553bd05a9cde041d55e82a5
+a6f82d0a24abde
+Documento generado automáticamente por Radicación Coosalud Código de verificación: 9619FEDBDA Página 1 de 1"""
+CABEZA_ACUSE = """Acuse de radicación
+Generado el 10/12/2026 11:24 (hora de Bogotá)
+Radicada
+Número único de radicación
+RAD-33917_20261210_112403
+NIT 900006037 Llave 900006037|HUS587764
+Cód. habilitación 6800100792 CUV 0123456789abcdef0123456789abcdef0
+123456789abcdef0123456789abcdef01
+23456789abcdef0123456789abcdef
+Factura HUS587764 CUFE fedcba9876543210fedcba9876543210fe
+"""
+
+
+class TestHuellasDelAcuse:
+    def test_lee_la_tabla_del_acuse_real(self):
+        info = rc.leer_texto_acuse(CABEZA_ACUSE + TABLA_ACUSE_REAL)
+        assert info["error"] == ""
+        assert info["rad"] == "RAD-33917_20261210_112403"
+        assert info["codigo"] == "9619FEDBDA"
+        assert len(info["archivos"]) == 7
+        assert all(len(h) == 64 for h in info["archivos"].values())
+        assert info["archivos"]["CRC_900006037_HUS587764.pdf"] == (
+            "47e504055f57f6f121116d8c83ecd7be8ba9055eff558d3351fd22ee85519c12"
+        )
+        assert info["archivos"]["HUS587764.xml"] == (
+            "2683972e1fd319a9f02abbd355deff3d7d6c5715ed44b3db50503a17e5139cf1"
+        )
+
+    def test_lee_el_pdf_con_pypdf(self, tmp_path):
+        pytest.importorskip("pypdf")
+        from .replica_portal_coosalud import pdf_simple
+
+        sin_tildes = (CABEZA_ACUSE + TABLA_ACUSE_REAL).encode("ascii", "ignore").decode()
+        ruta = tmp_path / "Acuse_HUS587764.pdf"
+        ruta.write_bytes(pdf_simple(sin_tildes.splitlines()))
+        info = rc.leer_acuse(ruta)
+        assert info["error"] == ""
+        assert info["archivos"] == rc.leer_texto_acuse(CABEZA_ACUSE + TABLA_ACUSE_REAL)["archivos"]
+
+    def test_un_pie_de_pagina_en_medio_de_una_huella_no_la_dana(self):
+        h = "ab" * 32
+        texto = (
+            "ARCHIVOS RECIBIDOS\nNombre Tipo SHA-256\n"
+            f"FEV_900006037_HUS1.pdf Soporte {h[:50]}\n"
+            "Documento generado automaticamente por Radicacion Coosalud "
+            "Codigo de verificacion: 9619FEDBDA Pagina 1 de 2\n"
+            f"Nombre Tipo SHA-256\n{h[50:]}\n"
+        )
+        assert rc.leer_texto_acuse(texto)["archivos"]["FEV_900006037_HUS1.pdf"] == h
+
+    def test_compara_por_la_huella_y_dice_que_cambio(self, tmp_path):
+        fev = tmp_path / f"FEV_{NIT}_HUS1.pdf"
+        fev.write_bytes(b"fev")
+        xml = tmp_path / "HUS1.xml"
+        xml.write_bytes(b"<xml/>")
+        crc = tmp_path / f"CRC_{NIT}_HUS1.PDF"  # en la carpeta en mayúscula; en el acuse, .pdf
+        crc.write_bytes(b"crc")
+        info = {
+            "error": "",
+            "archivos": {
+                f"FEV_{NIT}_HUS1.pdf": rc.huella(fev),
+                "HUS1.xml": rc.huella(xml),
+                f"CRC_{NIT}_HUS1.pdf": rc.huella(crc),
+            },
+        }
+        assert rc.comparar_huellas(info, [xml, fev, crc]) == (
+            rc.HUELLAS_IGUALES,
+            "3 de 3 archivos con la misma huella SHA-256",
+        )
+        fev.write_bytes(b"otra fev")
+        ver, det = rc.comparar_huellas(info, [xml, fev, crc])
+        assert ver == rc.HUELLAS_DISTINTAS and f"fev_{NIT}_hus1.pdf: CAMBIO" in det
+        fev.write_bytes(b"fev")
+        pde = tmp_path / f"PDE_{NIT}_HUS1.pdf"
+        pde.write_bytes(b"pde")
+        ver, det = rc.comparar_huellas(info, [xml, fev, crc, pde])
+        assert ver == rc.HUELLAS_DISTINTAS and f"pde_{NIT}_hus1.pdf: NO LLEGO" in det
+        ver, det = rc.comparar_huellas(info, [xml, fev])
+        assert f"crc_{NIT}_hus1.pdf: NO ESTA EN LA CARPETA" in det
+        # Subido a mano con otro nombre: la huella lo encuentra entre los demás de la carpeta.
+        otro = tmp_path / "RESUMEN DE ATENCION.pdf"
+        otro.write_bytes(b"crc")
+        assert rc.comparar_huellas(info, [xml, fev], [otro])[0] == rc.HUELLAS_IGUALES
+
+    def test_si_no_se_puede_leer_no_se_inventa(self, tmp_path):
+        malo = tmp_path / "Acuse_HUS1.pdf"
+        malo.write_bytes(b"no es un pdf")
+        ver, det = rc.comparar_huellas(rc.leer_acuse(malo), [malo])
+        assert ver == rc.HUELLAS_SIN and det
+        sin_tabla = rc.leer_texto_acuse("Acuse de radicacion RAD-1_20261210_000000")
+        assert rc.comparar_huellas(sin_tabla, [malo])[0] == rc.HUELLAS_SIN
+
+
+# ---------------------------------------------------------------------------
+# La revisión previa con el Excel de «Mis facturas»
+# ---------------------------------------------------------------------------
+
+
+class _PortalConExcel:
+    """Hace de portal: el Excel que «baja» es el archivo que se le da."""
+
+    def __init__(self, ruta: Path | None):
+        self.ruta = ruta
+
+    def bajar_excel_facturas(self, destino: Path) -> Path:
+        if self.ruta is None:
+            raise rc.CambioPortal("no encontre el boton Descargar Excel en Mis facturas")
+        return self.ruta
+
+    def cerrado(self) -> bool:
+        return False
+
+
+class TestExcelDeMisFacturas:
+    def test_lee_las_facturas_aunque_el_encabezado_no_este_arriba(self, tmp_path):
+        openpyxl = pytest.importorskip("openpyxl")
+        libro = openpyxl.Workbook()
+        hoja = libro.active
+        for fila in (
+            ["Mis facturas · Radicación Coosalud"],
+            [],
+            ["Factura", "Intento", "Estado", "Número único"],
+            ["HUS587764", "Intento 1 de 1", "Radicada · pendiente de auditoría", "RAD-33917_x"],
+            ["HUS0588535", "Intento 2 de 2", "Radicada · pendiente de auditoría", "RAD-31232_x"],
+            ["HUS588535", "Intento 1 de 2", "Rechazada · no radicada", None],
+        ):
+            hoja.append(fila)
+        ruta = tmp_path / "Mis_facturas.xlsx"
+        libro.save(ruta)
+        assert rc.leer_excel_facturas(ruta) == ({"HUS587764", "HUS588535"}, 3)
+
+    def test_un_csv_tambien_sirve_y_el_xls_viejo_se_avisa(self, tmp_path):
+        csv_ = tmp_path / "mis.csv"
+        csv_.write_text("Factura;Estado\nHUS1;Radicada\nHUS2;En validación\n", encoding="utf-8")
+        assert rc.leer_excel_facturas(csv_) == ({"HUS1", "HUS2"}, 2)
+        viejo = tmp_path / "mis.xls"
+        viejo.write_bytes(b"\xd0\xcf\x11\xe0" + b"\0" * 64)
+        with pytest.raises(ValueError, match="xls"):
+            rc.leer_excel_facturas(viejo)
+
+    def test_solo_se_usa_si_trae_lo_que_ya_esta_en_el_portal(self, tmp_path):
+        reg = rc.Registro(tmp_path, "1/1", "piloto")
+        f = rc.Factura(numero="HUS9", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        reg.anotar(f, rc.R_RADICADA, rad="RAD-1_20261210_000000")
+        args = type("A", (), {"factura_prueba": "HUS587764"})()
+        xl = tmp_path / "mis.csv"
+        xl.write_text("Factura;Estado\nHUS587764;Radicada\nHUS1;Radicada\n", encoding="utf-8")
+        mis = rc.actualizar_mis_facturas(_PortalConExcel(xl), reg, args, tmp_path)
+        assert not mis.confiable and "HUS9" in mis.motivo
+        assert not mis.no_esta("HUS5")  # sin Excel confiable se busca todo
+        xl.write_text("Factura;Estado\nHUS587764;Radicada\nHUS9;Radicada\n", encoding="utf-8")
+        mis = rc.actualizar_mis_facturas(_PortalConExcel(xl), reg, args, tmp_path)
+        assert mis.confiable
+        assert mis.no_esta("HUS5") and not mis.no_esta("HUS0009")
+
+    def test_una_sola_pagina_o_sin_boton_no_sirve(self, tmp_path):
+        mis = rc.MisFacturas(presentes={f"HUS{i}" for i in range(99)} | {"HUS587764"}, filas=100)
+        assert not rc.evaluar_excel(mis, {"HUS587764"}).confiable
+        reg = rc.Registro(tmp_path, "1/1", "piloto")
+        args = type("A", (), {"factura_prueba": "HUS587764"})()
+        mis = rc.actualizar_mis_facturas(_PortalConExcel(None), reg, args, tmp_path)
+        assert not mis.confiable and "Descargar Excel" in mis.motivo
+
+
 class TestRepartirYPaquetes:
     def _facturas(self, tmp_path) -> list[rc.Factura]:
         coo = _coosalud(tmp_path)
@@ -615,6 +805,13 @@ class TestContraLaReplicaDelPortal:
         assert f"PDE_{NIT}_HUS700001.pdf" in {a[0] for a in intento1["archivos"]}
         assert (env1 / "IMG" / "HUS700001" / f"PDE_{NIT}_HUS700001.PDF").exists()
         assert f"PDE_{NIT}_HUS700001.pdf" in ultimos["HUS700001"]["Archivos_subidos"]
+        # Las huellas SHA-256 del acuse son las de los archivos de la carpeta.
+        for fac in ("HUS700001", "HUS700004"):
+            assert ultimos[fac]["Detalle"].startswith(rc.HUELLAS_IGUALES), ultimos[fac]["Detalle"]
+        # Con el Excel de Mis facturas, lo que no estaba en el portal se mandó sin buscarlo.
+        assert list(salida.glob("MIS_FACTURAS_*.xlsx"))
+        assert "HUS700003" in estado["buscadas"]
+        assert not {"HUS700001", "HUS700002", "HUS700004"} & set(estado["buscadas"])
         enviados = sorted(x["numero"] for x in estado["intentos"] if x["envio"])
         assert enviados == [
             "HUS700001",
@@ -629,8 +826,15 @@ class TestContraLaReplicaDelPortal:
         assert sorted(x["numero"] for x in estado["intentos"] if x["envio"]) == enviados
 
         # 4) Organizar: cada acuse a la carpeta de su ENV, y el de DESCARGAS se queda.
+        #    Antes, alguien cambia la FEV de HUS700004: las huellas lo deben decir.
+        (env2 / "IMG" / "HUS700004" / f"FEV_{NIT}_HUS700004.pdf").write_bytes(b"%PDF-1.4 otra")
         assert rc.main(["--modo", "organizar", *base]) == 0
         assert (env1 / "Acuse_HUS700001.pdf").exists()
         assert (env1 / "Acuse_HUS700003.pdf").exists()
         assert (env2 / "Acuse_HUS700004.pdf").exists()
         assert (bajados / "Acuse_HUS700001.pdf").exists()
+        with open(next(salida.glob("ORGANIZAR_ACUSES_*.csv")), encoding="utf-8-sig") as fh:
+            lista = {x["Factura"]: x for x in csv.DictReader(fh, delimiter=";")}
+        assert lista["HUS700001"]["Huellas"] == rc.HUELLAS_IGUALES
+        assert lista["HUS700004"]["Huellas"] == rc.HUELLAS_DISTINTAS
+        assert f"fev_{NIT}_hus700004.pdf: CAMBIO" in lista["HUS700004"]["Detalle"]

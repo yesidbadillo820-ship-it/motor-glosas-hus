@@ -134,8 +134,24 @@ Arreglos, con sus pruebas:
   cae con el mismo mensaje del portal real (`... subtree intercepts pointer events`).
   Se comprobó corriéndolo. El de ahora pasa las 46 pruebas.
 
+**Dos de las tres mejoras que pidió Yesid** («listo implementa las tres mejoras ya»):
+- **Las huellas del acuse.** El acuse trae, en «ARCHIVOS RECIBIDOS», la huella SHA-256
+  de cada archivo que recibió el portal. El robot la compara con la del archivo de la
+  carpeta y anota en el registro HUELLAS IGUALES o HUELLAS DISTINTAS, con el archivo
+  que cambió, el que no llegó o el que no está en la carpeta. Se probó con el acuse de
+  verdad de HUS587764: salen sus 7 archivos con su huella completa. La opción 6
+  (ORGANIZAR) también las compara, en la columna Huellas.
+- **El Excel de «Mis facturas».** El robot baja el Excel del botón «Descargar Excel»
+  y manda sin buscar una por una las facturas que no aparecen ahí. Solo se fía del
+  Excel si trae todas las facturas que el registro ya sabe que están en el portal, y
+  la de prueba. Si no las trae, sigue buscando cada factura. Lo que el robot ya mandó
+  alguna vez se busca siempre, y el Excel se vuelve a bajar cada 20 minutos.
+- `RADICAR_COOSALUD.cmd` instala pypdf y openpyxl. Sin ellos el robot igual corre: no
+  compara huellas y busca cada factura.
+- Lo de las huellas y el Excel se probó en la réplica (55 pruebas). En el portal real
+  todavía no: el simulacro de Yesid dirá si el Excel de verdad sirve.
+
 #### PENDIENTE
-- Que Yesid copie el robot arreglado y repita la opción 2 (simulacro), y después la 3
-  (piloto de 1 factura).
-- Las tres mejoras que pidió: la huella SHA-256 del acuse contra la carpeta, la
-  revisión previa con el Excel de «Mis facturas» y la tarjeta en la página Robots.
+- Que Yesid instale el ZIP nuevo (`RADICAR_COOSALUD_v2.zip`) y repita la opción 2
+  (simulacro). Después, la 3 (piloto de 1 factura).
+- La tercera mejora: la tarjeta del robot en la página Robots del motor (CO-32).

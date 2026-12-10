@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 LOCK = threading.Lock()
-ESTADO: dict = {"intentos": [], "envios": {}, "sig_id": 40000, "sig_env": 2629}
+ESTADO: dict = {"intentos": [], "envios": {}, "sig_id": 40000, "sig_env": 2629, "buscadas": []}
 CONFIG: dict = {"rechazar": set(), "lentas": {}, "validacion_s": 2.0, "auto_login": True}
 
 PREVIAS = [
@@ -220,19 +220,108 @@ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Ac
 def pag_facturas() -> str:
     return shell("""<h1>Mis facturas</h1><div><label>Estado <select><option>Todos los estados</option></select></label>
 <label>Recibida desde <input type="text" placeholder="dd/mm/aaaa"></label><label>Recibida hasta <input type="text" placeholder="dd/mm/aaaa"></label></div>
-<label for="q">Número de factura, número único o devolución</label><input id="q" type="text"><button id="b">Buscar</button> <button>Descargar Excel</button>
+<label for="q">Número de factura, número único o devolución</label><input id="q" type="text"><button id="b">Buscar</button> <button id="xl">Descargar Excel</button>
 <table id="t"><thead><tr><th>Factura</th><th>Estado</th><th>Recibida</th><th>Radicada</th><th>Número único</th><th></th></tr></thead><tbody id="tb"></tbody></table>
 <script>
 async function cargar(q){const r=await fetch('/api/buscar?q='+encodeURIComponent(q||''));const j=await r.json();
  document.getElementById('tb').innerHTML=j.length?j.map(x=>'<tr><th scope="row" class="data-table-cell"><a href="/facturas/'+x.id+'" class="data-table-link">'+x.numero+'</a><br><span>'+x.intento+'</span></th><td><span class="bdg">'+x.estado+'</span></td><td>'+x.recibida+'</td><td>'+(x.rad?'10/12/2026':'—')+'</td><td>'+(x.rad||'—')+'</td><td><span class="text-link">Ver</span></td></tr>').join(''):'<tr><td colspan="6">No se encontraron facturas</td></tr>';}
 document.getElementById('b').onclick=()=>setTimeout(()=>cargar(document.getElementById('q').value),400);cargar('');
+document.getElementById('xl').onclick=async()=>{const r=await fetch('/api/excel');const b=await r.blob();
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Mis_facturas.xlsx';document.body.appendChild(a);a.click();a.remove();};
 </script>""")
 
 
+def pdf_simple(renglones: list[str]) -> bytes:
+    """Un PDF de una hoja con esos renglones (Helvetica), que pypdf sabe leer."""
+
+    def esc(t: str) -> str:
+        return t.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    flujo = "BT /F1 8 Tf 10 TL 30 810 Td\n" + "".join(f"({esc(r)}) Tj T*\n" for r in renglones)
+    flujo += "ET"
+    objetos = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] "
+        "/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(flujo.encode('latin-1'))} >>\nstream\n{flujo}\nendstream",
+    ]
+    salida = b"%PDF-1.4\n"
+    posiciones = []
+    for i, obj in enumerate(objetos, 1):
+        posiciones.append(len(salida))
+        salida += f"{i} 0 obj\n{obj}\nendobj\n".encode("latin-1")
+    xref = len(salida)
+    salida += f"xref\n0 {len(objetos) + 1}\n0000000000 65535 f \n".encode()
+    salida += b"".join(f"{p:010d} 00000 n \n".encode() for p in posiciones)
+    salida += (
+        f"trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    return salida
+
+
 def acuse_pdf(it: dict) -> bytes:
-    est, rad = estado_de(it)
-    texto = f"Acuse de radicacion {it['numero']} {rad}".encode()
-    return b"%PDF-1.4\n1 0 obj<<>>endobj\n% " + texto + b"\n%%EOF\n"
+    """El acuse con la forma del real (Acuse_HUS587764.pdf, 10-12-2026): la tabla
+    ARCHIVOS RECIBIDOS con la huella SHA-256 de lo que llego, partida en 50 + 14."""
+    _, rad = estado_de(it)
+    cuv = hashlib.sha384(it["numero"].encode()).hexdigest()  # 96 letras, como el CUV real
+    r = [
+        "Acuse de radicacion",
+        "Generado el 10/12/2026 11:24 (hora de Bogota)",
+        "Radicada",
+        "Numero unico de radicacion",
+        rad,
+        "DATOS DE LA FACTURA",
+        f"NIT 900006037 Llave 900006037|{it['numero']}",
+        f"Cod. habilitacion 6800100792 CUV {cuv[:33]}",
+        cuv[33:66],
+        cuv[66:],
+        "VALIDACION PREVIA A LA RADICACION",
+        "Integridad del paquete Paso",
+        "ARCHIVOS RECIBIDOS",
+        "Nombre Tipo SHA-256",
+    ]
+    for nombre, _, sha in sorted(it["archivos"], key=lambda a: a[0].lower()):
+        if nombre.lower().endswith(".xml"):
+            r += [f"{nombre} Factura electronica ", "(XML)", sha[:50], sha[50:]]
+            continue
+        if nombre.lower().startswith("cuv_"):
+            tipo = "CUV"
+        elif nombre.lower().endswith(".json"):
+            tipo = "RIPS"
+        else:
+            tipo = "Soporte"
+        r += [f"{nombre} {tipo} {sha[:50]}", sha[50:]]
+    r.append(
+        "Documento generado automaticamente por Radicacion Coosalud Codigo de verificacion:"
+        " 9619FEDBDA Pagina 1 de 1"
+    )
+    return pdf_simple(r)
+
+
+def excel_facturas() -> bytes:
+    """El Excel de "Mis facturas" (Descargar Excel): un renglon por intento."""
+    import io
+
+    from openpyxl import Workbook
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = "Facturas"
+    hoja.append(["Mis facturas · Radicación Coosalud"])
+    hoja.append([])
+    hoja.append(["Factura", "Intento", "Estado", "Recibida", "Radicada", "Número único"])
+    for it in reversed(ESTADO["intentos"]):
+        est, rad = estado_de(it)
+        mismos = [x for x in ESTADO["intentos"] if x["numero"] == it["numero"]]
+        intento = f"Intento {mismos.index(it) + 1} de {len(mismos)}"
+        hoja.append(
+            [it["numero"], intento, est, it["recibida"], "10/12/2026" if rad else "", rad or ""]
+        )
+    buf = io.BytesIO()
+    libro.save(buf)
+    return buf.getvalue()
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -281,8 +370,15 @@ class Manejador(BaseHTTPRequestHandler):
             if m:
                 it = next(x for x in ESTADO["intentos"] if x["id"] == int(m.group(1)))
                 return self._enviar(acuse_pdf(it), "application/pdf")
+            if ruta == "/api/excel":
+                return self._enviar(
+                    excel_facturas(),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
             if ruta == "/api/buscar":
                 q = (parse_qs(u.query).get("q") or [""])[0].strip().upper()
+                if q:
+                    ESTADO["buscadas"].append(q)  # para comprobar que busca solo lo que hace falta
                 its = [it for it in reversed(ESTADO["intentos"]) if not q or it["numero"] == q]
                 res = []
                 for it in its[:100]:
@@ -362,7 +458,9 @@ def configurar(
     """Deja la replica como recien abierta: sin envios, con las facturas ya radicadas de siempre."""
     with LOCK:
         ESTADO.clear()
-        ESTADO.update({"intentos": [], "envios": {}, "sig_id": 40000, "sig_env": 2629})
+        ESTADO.update(
+            {"intentos": [], "envios": {}, "sig_id": 40000, "sig_env": 2629, "buscadas": []}
+        )
         CONFIG.update(
             {
                 "rechazar": {x.strip().upper() for x in rechazar if x.strip()},
