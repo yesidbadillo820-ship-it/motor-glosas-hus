@@ -9,11 +9,17 @@ con todo lo que se encontro y se evidencio».
 membrete de SINAC (GC-09), en Bookman y en hoja carta. Se guarda en
 `D:\AUDITORIA_GUANE_COMPARTA_2026\11_INFORMES_CONSOLIDADOS\`, junto a las versiones 1 a 4,
 sin reemplazarlas. No está en el repositorio porque trae las cifras del caso, y su programa
-tampoco, por la misma razón. En la vista previa del contenedor ocupa 5 páginas; la versión
+tampoco, por la misma razón. En la vista previa del contenedor ocupa 6 páginas; la versión
 4 pasaba de 11. En Word, con la Bookman de verdad, puede correrse un poco.
 
+**Se entregó dos veces el mismo día.** La primera entrega (5 páginas) no traía dos hechos
+en contra que sí traían las versiones 1 a 4. Se encontraron al revisar el informe frase
+por frase contra la guía, la bitácora y lo que Yesid pegó del PC. La segunda entrega
+reemplaza a la primera; se le pidió que guarde solo la segunda.
+
 **Cómo quedó, en 10 partes y un anexo:**
-1. Lo esencial, en una caja de 7 puntos.
+1. Lo esencial, en una caja de 8 puntos: lo nuevo, lo que hay a favor, lo que hay en contra y
+   lo que falta saber.
 2. La plata, por separado: lo reclamado ($585.828.601) es lo que no tiene la 8.1
    ($238.075.202) más lo que sí la tiene ($347.753.399).
 3. Lo que pasó, en orden, de 2019 a hoy.
@@ -62,8 +68,50 @@ El anexo A dice de dónde sale cada cifra.
   3.606 renglones con fecha.
   - 28 de esas fechas van del 01-02-2019 al 15-07-2021.
   - La otra es el 10-03-2023, en 2 renglones.
-- Las demás cifras salen de los resúmenes que subió Yesid y de esta guía. Las sumas se
-  comprobaron:
+**Lo que encontró la revisión frase por frase**, antes de la segunda entrega:
+- **Faltaban dos hechos en contra**, y GC-06 pide los dos lados:
+  - en el formulario de la acreencia (FUPD), la parte de Comparta dice que de las 3
+    subcarpetas de soportes «la primera contiene 262 pdf y la segunda y tercera se
+    encuentran vacias»;
+  - en los pantallazos del CD, una carpeta se llama «Facturas 2021 sin anexos» (1.067 PDF).
+
+  Ahora van en «Lo esencial» y en los riesgos.
+- **Faltaba lo que hace fuerte el «a favor»:** la 8.1 cayó, con el mismo texto, en todas
+  las facturas con saldo hasta el 26-07-2021. Las 57 del 27 al 31-07-2021 no la tienen, y
+  en el recurso se aceptaron.
+- **«P-230» no es una prueba de la demanda.** Es el número de un pendiente del registro de
+  decisiones: a la apoderada no le dice nada, y salió del informe.
+- **Lo que «trae la copia del CD» son pantallazos** de la Clínica (documento 023), no los
+  archivos. Ahora lo dice. También dice la otra mitad: si el CD es igual a la descarga,
+  prueba la entrega de los PDF de las 1.132, aunque no traiga las 609.
+- **«Lo entregado» decía más que la fuente.** Los grupos A a D salen de los PDF de la
+  descarga de la acreencia. Que esa descarga sea lo que se entregó es lo probable, no lo
+  comprobado. Ahora dice «los PDF de la acreencia».
+- **«Lo que decide el resto» era un juicio legal.** Pasó a «Lo que falta saber»: qué
+  traía el CD, y si los soportes que la Clínica tiene hoy se pueden presentar, que es
+  algo que decide la apoderada.
+- **Otras precisiones:**
+  - la glosa va con sus palabras: «no se logra evidenciar soportes que validen la
+    prestación del servicio»;
+  - la constancia va completa: «… 1 CD - magnético»;
+  - el FTP: los 46 borrados son de la carpeta FACTURAS 2019, el título del pantallazo dice
+    2022, y Comparta amplió el plazo hasta el 28-09-2021 por la lentitud del FTP
+    (Resolución L-005);
+  - el formulario dejó en blanco los folios y los medios, «que su instructivo marca
+    obligatorios»;
+  - hay dos versiones de la RRR0827 («REVOCAR» y «Revocar Parcialmente»), con los mismos
+    valores: va como pregunta para la apoderada;
+  - de los 958 sellos, 559 salieron en el PDF del archivo de la Clínica y 399 en el de la
+    acreencia;
+  - en la hoja ESCANER hay 85 facturas con «DEVOLUCION» (37 con sello), y solo 183
+    renglones marcados con anexos;
+  - «en juego» es una cuenta de la auditoría, con la regla con que Comparta aceptó en el
+    recurso;
+  - el riesgo de las 1.038 habla del archivo de la Clínica, no de la Clínica.
+- **Se explican las siglas** la primera vez: OCR, FTP y ZIP.
+
+Las demás cifras salen de los resúmenes que subió Yesid y de esta guía. Las sumas se
+comprobaron:
   - los grupos dan 1.741 y $325.304.839;
   - lo que hay que buscar da 1.344 y $298.296.348;
   - los sellos dan 4.395 y 1.741.

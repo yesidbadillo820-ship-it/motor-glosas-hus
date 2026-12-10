@@ -846,7 +846,10 @@ anteriores:
 - para guardarlo junto a los anteriores, sin reemplazarlos;
 - fuera del repositorio, igual que su programa.
 
-En la vista previa son 5 páginas; la versión 4 pasaba de 11. Lo nuevo:
+En la vista previa son 6 páginas; la versión 4 pasaba de 11. Se entregó dos veces el 10-12: a la
+primera le faltaban dos hechos en contra que traían las versiones anteriores, el de los 262
+PDF del formulario y el de la carpeta del CD «Facturas 2021 sin anexos». Vale la segunda. Lo
+nuevo:
 - el archivo de la Clínica: soportes de la atención en 127 de las 1.344 por buscar
   ($20.509.607);
 - los sellos de recibido: 336 de las 1.741, con fechas que casi nunca coinciden con la hoja
