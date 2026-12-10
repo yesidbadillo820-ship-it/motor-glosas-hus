@@ -62,6 +62,37 @@ Cómo quedó en el motor:
    lista de citas inválidas: factura, código, entidad y número de grabación. Las
    grabaciones de antes del 09-12 solo traen las citas que dejaron el escrito NO LISTO.
 
+## Lo que mostró la medición del 10-12-2026 y lo que se arregló ese día
+
+Yesid corrió `MEDIR_QUALITY_GATE.cmd --desde 2026-12-02 --hasta 2026-12-07` el 10-12: 346
+análisis (277 con la bandera), 142 NO LISTO (41,0 %), 104 de ellos puestos por el gate, 73
+llamadas a Claude por US$ 7,00 y 322 corridas del gate (191 aprobadas y 131 no). Al leer los
+motivos salieron tres cosas que no estaban bien:
+
+1. **La lista de «citas que el gate dio por inválidas» mezclaba frenos con avisos.** Las tres
+   primeras (la Resolución 2275 de 2023, 12 veces; la 3047 de 2008, 11; la 4331 de 2012, 11)
+   eran avisos de norma derogada («con problemas medios»): bajan el puntaje y no dejaron
+   ningún escrito NO LISTO. La medición ya no las cuenta como frenos: van en su propia lista.
+   Lo que sí frena es lo «GRAVE»: por ejemplo, la 2284/2023 cuando el escrito le atribuye algo
+   que su texto oficial no trae.
+2. **23 de los 104 NO LISTO del gate nombraban un código, no una norma** («código 730102»,
+   «CÓDIGO FMQ5413»). El gate frenaba el escrito porque llamaba CUPS a un código que no está
+   en el catálogo; *después* la red de los CUPS (`_neutralizar_cups_sin_respaldo`) le quitaba
+   esa palabra, y el escrito seguía NO LISTO por algo que ya no tenía. La misma red le cambiaba
+   el texto al recuadro. **Desde el 10-12 el freno se vuelve a mirar sobre el texto final**
+   (`quality_gate_adapter.frenos_sobre_el_texto_final`, al final de `analizar`): lo que el
+   texto final ya no trae deja de frenar, y el auditor lo lee en «lo que corrigió el motor».
+   Lo que el motor no arregla sigue frenando, con el motivo al día. Un freno que no se puede
+   leer se queda como estaba. Es la quinta vez de la misma regla: el sello tiene que hablar
+   del texto final.
+3. **El gate no recibía el texto de la glosa** y frenaba como cita falsa el escrito que la
+   copiaba entre comillas, cuando el resto del motor ya lo aceptaba por la decisión P-66 de
+   Yesid (09-12-2026: «citarla tal cual no es inventar»). Desde el 10-12 la recibe. Lo que no
+   está ni en la glosa ni en la norma sigue siendo cita falsa.
+
+La medición dice ahora cuántos NO LISTO lo fueron **solo** por un código que el motor ya
+había corregido. Son los que con el arreglo habrían salido sin el freno.
+
 ## Qué glosas mandaba el gate a Claude hasta el 09-12-2026 (lo vio Claude el 07-12-2026)
 
 Esta guía no lo decía cuando se encendió la bandera, el 02-12. Con el gate encendido, la IA
@@ -169,7 +200,10 @@ factura, el código y la entidad de las glosas donde salió cada cita frenada.
 | Llamadas a la IA por análisis y segundos por análisis | Las mismas grabaciones |
 | Llamadas a Claude y sus dólares, en total y divididos por los análisis | La tabla de costos de la IA (`ai_calls`), que solo anota a Claude: Groq es gratis y no queda ahí. Desde el 09-12-2026 anota toda llamada a Claude; antes, solo la principal del análisis |
 | Corridas del gate: aprobadas, no aprobadas, puntaje, intentos, quién las pidió y lo que más falla | La tabla `quality_gate_runs` |
-| Las citas que el gate dio por inválidas, de la que más sale (desde el 07-12-2026) | Los motivos guardados de esas corridas. Solo lo que tiene forma de norma, hasta tres por motivo |
+| Las citas que el gate dio por inválidas, las que frenan, de la que más sale (desde el 07-12-2026) | Los motivos guardados de esas corridas. Solo lo que tiene forma de norma, hasta tres por motivo |
+| Los códigos que el escrito llamaba CUPS y no están en el catálogo (desde el 10-12-2026) | Los mismos motivos («CUPS 730102») |
+| Las citas que el gate solo avisó, sin frenar (desde el 10-12-2026) | Los mismos motivos («con problemas medios»): por ejemplo, una norma derogada |
+| NO LISTO solo por un código que el motor ya corrigió (desde el 10-12-2026) | Los recuadros del freno de las grabaciones: todo lo que no pasó era un código que la red de los CUPS ya había rotulado |
 | En qué glosa salió cada cita frenada (desde el 09-12-2026) | Las grabaciones de los análisis: factura, código, entidad y número de grabación |
 
 **«Ningún dictamen puede quedar peor».** Un escrito NO LISTO por el gate no queda peor:
@@ -184,7 +218,8 @@ tope de US$ 50 al mes para Claude.
 
 ## Lo que no hace
 
-- No cambia ningún escrito: solo frena y dice por qué.
+- No cambia ningún escrito: solo frena y dice por qué. Desde el 10-12-2026 el freno se
+  decide con el escrito que de verdad se entrega, después de las redes del motor.
 - No toca los textos fijos del motor ni las glosas en $0, que no van a la IA.
 - No decide si la bandera se queda: eso lo decide Yesid (P-295).
 
@@ -195,4 +230,9 @@ tope de US$ 50 al mes para Claude.
   archivo, la corrida guardada (pero no la de una repetición) y el análisis que sigue si
   la base falla.
 - `tests/test_tools/test_medir_quality_gate.py`: cada número sale de su tramo en hora de
-  Bogotá; sin grabaciones lo dice; la base queda igual y no salen datos personales.
+  Bogotá; sin grabaciones lo dice; la base queda igual y no salen datos personales; los
+  avisos van aparte de los frenos, los CUPS aparte de las normas, y una cita es un solo grupo.
+- `tests/test_services/test_el_freno_del_gate_habla_del_texto_final.py` (10-12-2026): el
+  freno se quita cuando el texto final ya no trae lo que objetó el gate (en el código
+  principal y en la sección de varios códigos), se queda con lo que el motor no arregla, y
+  el gate no frena la glosa citada tal cual (P-66).
