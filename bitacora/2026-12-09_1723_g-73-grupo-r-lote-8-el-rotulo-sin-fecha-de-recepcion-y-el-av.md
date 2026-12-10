@@ -68,3 +68,11 @@ ninguna de las dos fechas ni el plazo que guardó el análisis.
 - Pruebas nuevas:
   - `tests/test_services/test_sin_fecha_de_recepcion_lo_dice_vencimientos.py`;
   - `tests/test_api/test_el_aviso_de_la_etapa_que_se_marco.py`.
+- Pruebas ajustadas: la primera batería completa salió ROJA, con 10 fallas de este lote.
+  Tres pruebas corren en Node la cabecera del resultado (`pintarCabeceraResultado`) o la
+  celda de Vencimientos (`celdaVence`). Copian solo esas funciones, y ahora las dos
+  llaman a una función de ayuda nueva (`_avisoDeLaEtapa`, `rotuloDelPlazo`) que no iba en
+  la copia: «is not defined». Ahora la copian también. Las pruebas son:
+  - `test_la_cabecera_dice_que_es_cada_dato.py` (5);
+  - `test_un_concepto_no_contesta_la_glosa_de_otro.py` (1);
+  - `test_lo_que_salio_en_la_prueba_de_radicacion_y_plazos.py` (4).
