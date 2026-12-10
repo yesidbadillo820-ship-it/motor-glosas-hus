@@ -92,3 +92,7 @@ el nombre. Esa no la toma el robot, y la ventana lo dice con el nombre que trae.
   - `test_la_ficha_sale_por_el_nit.py`;
   - `test_por_vencer.py`;
   - el conteo de `test_bots_corren_de_verdad.py` (44).
+- `tests/test_frontend/test_glosin_el_robotcito.py`: la prueba de DAN acepta también el saludo de
+  la madrugada («¡Trabajando temprano», de 0 a 5 de Bogotá). No es de este lote: con solo
+  tres saludos, la batería salía ROJA en cualquier rama que corriera a esa hora (le pasó
+  a R8 a las 00:0x). El mismo arreglo, idéntico, va en R8, E5 y E6.
