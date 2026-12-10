@@ -37,7 +37,17 @@ import validar_furips as vf  # noqa: E402
 
 from tests.test_tools.test_validar_furips_extremo_a_extremo import _paquete  # noqa: E402
 
-HOY = f"INFORME_VALIDACION_FURIPS_{date.today():%Y%m%d}.xlsx"
+_FECHA = date.today()
+HOY = f"INFORME_VALIDACION_FURIPS_{_FECHA:%Y%m%d}.xlsx"
+
+
+@pytest.fixture(autouse=True)
+def _el_mismo_dia(monkeypatch):
+    """HOY se calcula al cargar este archivo. El 10-12-2026 la batería lo cargó antes de la
+    medianoche y corrió estas pruebas después: el bot ya nombraba el informe con el día
+    siguiente y fallaron 11. Aquí el bot usa el día de HOY."""
+    original = vf.nombre_informe
+    monkeypatch.setattr(vf, "nombre_informe", lambda hoy=None: original(hoy or _FECHA))
 
 
 @pytest.fixture
