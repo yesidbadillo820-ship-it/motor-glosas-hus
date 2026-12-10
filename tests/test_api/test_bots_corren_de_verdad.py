@@ -127,8 +127,9 @@ class TestElFormularioCuadraConElBot:
         # COOSALUD, CO-32); 37 a 40 el mismo día, lo suelto de COOSALUD (el régimen, buscar
         # el GI y el índice de soportes, armar y revisar; CO-32, Parte 6), y 41 la copia
         # del paquete en Documentos (CO-02); 42 desde el 04-12, la Radiografía de cartera;
-        # 43 desde el 09-12, el robot que radica en SIE (DUSAKAWI, G-63).
-        assert len(BOTS_DE_COLA) == 43
+        # 43 desde el 09-12, el robot que radica en SIE (DUSAKAWI, G-63), y 44 el mismo día,
+        # el que radica en GENESIS (PROTEGER, P-263).
+        assert len(BOTS_DE_COLA) == 44
         sin = [b.id for b in BOTS_DE_COLA if not b.campos]
         assert not sin, f"bots de cola sin formulario: {sin}"
 
