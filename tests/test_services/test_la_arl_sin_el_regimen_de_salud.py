@@ -170,8 +170,23 @@ def _prompt(eps: str, glosa: str) -> str:
 
 
 def test_a_una_arl_no_le_llegan_las_respuestas_tipo():
+    from app.services.glosa_ia_prompts import build_user_prompt
+
     assert "BANCO DE RESPUESTAS DEL HUS" not in _prompt("POSITIVA", GLOSA_CASO5)
-    assert "BANCO DE RESPUESTAS DEL HUS" in _prompt("FAMISANAR EPS", GLOSA_EPS)
+    # 09-12-2026 (P-56, G-73): a una EPS, en cobertura, tampoco ya: la respuesta tipo que
+    # quedaba (la de la BDUA) dice «OBLIGACIÓN CONTRACTUAL Y LEGAL DE PAGAR» y la causal no
+    # es de contrato («Apartarlo en ese caso, sin poner otro»). El control de que el camino
+    # sigue vivo para una EPS va con una glosa de soportes.
+    assert "BANCO DE RESPUESTAS DEL HUS" not in _prompt("FAMISANAR EPS", GLOSA_EPS)
+    soportes = build_user_prompt(
+        texto_glosa="SO0201 - NO SE ANEXA LA HOJA DE GASTOS - Valor objetado: $ 86.750",
+        contexto_pdf="",
+        codigo="SO0201",
+        eps="FAMISANAR EPS",
+        numero_factura="HUS0000999905",
+        valor_objetado="$ 86.750",
+    )
+    assert "BANCO DE RESPUESTAS DEL HUS" in soportes
 
 
 # ── 4. La lista de soportes que se anexan ────────────────────────────────
@@ -266,7 +281,8 @@ async def test_el_prompt_de_una_eps_sigue_igual(monkeypatch, banco_hus):
     """El control de punta a punta: los caminos siguen vivos para una EPS."""
     user = await _prompt_del_motor(monkeypatch, banco_hus, "FAMISANAR EPS", GLOSA_EPS)
     assert "PLANTILLA BASE" in user
-    assert "BANCO DE RESPUESTAS DEL HUS" in user
+    # 09-12-2026 (P-56, G-73): en cobertura ya no va el banco (ver arriba).
+    assert "BANCO DE RESPUESTAS DEL HUS" not in user
     # 14-10-2026 (L01): el plan de beneficios del año, no la Res. 5269.
     assert "RESOLUCIÓN 2765 DE 2025" in user
     assert "Resolución 5269" not in user

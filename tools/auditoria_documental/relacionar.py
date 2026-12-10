@@ -21,6 +21,10 @@ QUÉ HACE:
     facturas.
  4. Cuando un ZIP trae una sola factura, los demás archivos de ese ZIP se le anotan
     a ella como «acompañantes»: por ejemplo, los listados de radicación del recurso.
+    El archivo de facturación de la Clínica (versión 2026-12-10) trae otra forma de
+    nombre, «139632.pdf» o «CGU183478.pdf». Esos PDF no se cuentan aquí como el PDF de
+    la factura. Los usan, aparte, la lectura (`leer_soportes.py --demas`) y el informe de
+    las glosadas (`glosadas_soportes.py`), con `pdfs_con_solo_el_numero`.
  5. Entrega:
     - `08_CRUCE_DEMANDA_FACTURAS_SOPORTES/RELACION_FACTURA_SOPORTE_<fecha>.xlsx`;
     - el resumen para el chat, solo con cifras, y la anotación en la bitácora.
@@ -69,7 +73,7 @@ if str(AQUI.parent) not in sys.path:
     sys.path.insert(0, str(AQUI.parent))
 from _dinero import a_entero  # noqa: E402
 
-VERSION = "2026-11-19.3"
+VERSION = "2026-12-10"
 CARPETA_SALIDA = "08_CRUCE_DEMANDA_FACTURAS_SOPORTES"
 
 # D07_804006936_139632.pdf · D07_804006936_CGU_183132_1.pdf · D07_804006936_166136.pdf.pdf
@@ -132,6 +136,42 @@ def factura_del_nombre(nombre: str) -> dict | None:
         "parte": int(m["parte"]) if m["parte"] else None,
         "doble_extension": m["extension"].lower().count(".pdf") > 1,
     }
+
+
+# El archivo de facturación de la Clínica (el ZIP «CONSOLIDADO FACTURACION», que Yesid sumó
+# el 09-12-2026 como origen 4): un PDF por factura, con solo su número por nombre,
+# «139632.pdf» o, las de 2021, «CGU183478.pdf». No tiene la forma de la acreencia
+# (D07_<NIT>_número.pdf), y no es el PDF de la factura para los grupos: estar en el archivo
+# de la Clínica no prueba que se haya enviado con la acreencia (GC-07).
+_NOMBRE_CON_SOLO_EL_NUMERO = re.compile(
+    r"^(?:(?P<prefijo>[A-Za-z]{1,4})[-_ ]?)?(?P<numero>\d{6})(?:[_-](?P<parte>\d{1,3}))?"
+    r"(?:\.pdf)+$",
+    re.IGNORECASE,
+)
+
+
+def factura_con_solo_el_numero(nombre: str) -> str | None:
+    """El número de la factura de un PDF que solo lleva ese número por nombre («139632.pdf»,
+    «CGU183478.pdf», «CGU-183478_2.pdf»), sin ceros a la izquierda. None si el nombre tiene
+    la forma de la acreencia (D07_<NIT>_número.pdf, la de `factura_del_nombre`) o cualquier
+    otra: la forma de la acreencia no cabe en la expresión, que solo deja letras delante."""
+    m = _NOMBRE_CON_SOLO_EL_NUMERO.match(rc._base_del_nombre(nombre).strip())
+    return str(int(m["numero"])) if m else None
+
+
+def pdfs_con_solo_el_numero(
+    docs: list[dict], numeros: set[str], fuera_de: set[int] | frozenset[int] = frozenset()
+) -> dict[str, list[dict]]:
+    """De cada factura de `numeros`, los PDF con contenido que solo llevan su número por
+    nombre, en los orígenes que no están en `fuera_de` (la descarga de la acreencia)."""
+    salida: dict[str, list[dict]] = defaultdict(list)
+    for d in docs:
+        if d["extension"] != "pdf" or not d.get("tamano") or d["origen"] in fuera_de:
+            continue
+        numero = factura_con_solo_el_numero(d["nombre"])
+        if numero and numero in numeros:
+            salida[numero].append(d)
+    return dict(salida)
 
 
 def _fecha_iso(texto: str) -> str | None:

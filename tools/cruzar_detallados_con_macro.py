@@ -9,7 +9,7 @@ del paquete y arma un consolidado que responde dos preguntas:
 Las que están en la macro y no tienen detallado son las importantes: el hospital
 las está reclamando pero no tiene el papel que lo sustenta.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     py tools\\cruzar_detallados_con_macro.py ^
         --detallados "D:\\...\\EXCEL_POR_FACTURA" ^

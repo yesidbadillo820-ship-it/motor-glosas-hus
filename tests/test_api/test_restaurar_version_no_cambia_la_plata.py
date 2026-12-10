@@ -955,3 +955,37 @@ class TestImportadaSinCodigoGuardado:
         g.dictamen = "<p>Pendiente de análisis</p>"
         assert por_que_no_se_restaura(g, papel)
         assert por_que_no_se_restaura(g, papel.replace("<b>RE9602</b>", "<b>RE9901</b>")) is None
+
+
+class TestLaDefensaTambienCuadra:
+    """P-91 (Yesid, 09-12-2026, G-73: «Frenarlo también: la cifra defendida tiene que
+    cuadrar»). Una versión que defendía $804.000 se restauraba aunque la glosa hoy
+    tuviera $80.400 objetados: en una defensa se comparaba solo el código."""
+
+    _cuadro = staticmethod(TestLoQueDiceElPapel._cuadro)
+    _glosa = staticmethod(TestLoQueDiceElPapel._glosa)
+
+    def test_otra_cifra_defendida_no_se_restaura_y_lo_dice(self):
+        from app.services.plata_de_la_version import por_que_no_se_restaura
+
+        hoy = self._glosa(valor_objetado=80_400)
+        motivo = por_que_no_se_restaura(hoy, self._cuadro("RE9901"))
+        assert motivo and motivo.startswith("No se restauró")
+        assert "defiende $804.000 objetados" in motivo and "$80.400 objetados" in motivo
+        assert "dejaría un escrito que dice otra plata" in motivo
+
+    def test_la_misma_cifra_defendida_se_restaura(self):
+        from app.services.plata_de_la_version import por_que_no_se_restaura
+
+        assert por_que_no_se_restaura(self._glosa(), self._cuadro("RE9901")) is None
+
+    def test_un_papel_sin_la_cifra_se_compara_por_el_codigo_como_antes(self):
+        from app.services.plata_de_la_version import por_que_no_se_restaura
+
+        sin_cifra = self._cuadro("RE9901").replace("$804.000", "VALOR EN EL EXPEDIENTE")
+        assert por_que_no_se_restaura(self._glosa(valor_objetado=80_400), sin_cifra) is None
+
+    def test_sin_objetado_hoy_no_hay_con_que_comparar(self):
+        from app.services.plata_de_la_version import por_que_no_se_restaura
+
+        assert por_que_no_se_restaura(self._glosa(valor_objetado=0), self._cuadro("RE9901")) is None

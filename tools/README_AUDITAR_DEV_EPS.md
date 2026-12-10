@@ -137,8 +137,8 @@ FACTURA DGH            RIPS - JSON              SOPORTES AUTORIZACION
 ```
 
 El hallazgo típico es el de **recién nacidos**: el JSON trae un documento
-provisional (RC largo, p. ej. `26066910192188`) distinto al de la factura y
-los soportes (`1244781967`). El bot lo marca:
+provisional (RC largo, p. ej. `99000011122233`) distinto al de la factura y
+los soportes (`1099000123`). El bot lo marca:
 `OK - DIFERENCIA DEL NUMERO DE DOCUMENTO DGH VS JSON`.
 
 ## Cómo se usa
@@ -200,8 +200,8 @@ PDF que sí vio en esa ruta (para saber si la carpeta es la correcta).
   ni los JSON ni los soportes.
 - **Tolerante**: una factura sin JSON o sin soportes no detiene el resto; se
   marca en la observación.
-- **Empareja bien**: busca por número de factura sin confundir `HUS532392`
-  con `HUS5323921`.
+- **Empareja bien**: busca por número de factura sin confundir `HUS999392`
+  con `HUS9993921`.
 - **Instala solo** Python, `openpyxl` y el lector de PDF (`pymupdf`) la primera
   vez, sin administrador.
 

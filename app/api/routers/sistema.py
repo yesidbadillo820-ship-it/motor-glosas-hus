@@ -12,6 +12,7 @@ Endpoints:
 
 from __future__ import annotations
 
+import logging
 import time
 
 from typing import Optional
@@ -35,10 +36,11 @@ from app.models.db import (
     PlantillaRecord,
     UsuarioRecord,
 )
-from app.services.estado_ia_modelos import EstadoIAModelos, armar_estado
+from app.services.estado_ia_modelos import EstadoIAModelos, armar_estado, es_admin
 from app.services.health_monitor import checar_salud
 
 router = APIRouter(prefix="/sistema", tags=["sistema"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/ocupacion")
@@ -272,6 +274,7 @@ def metricas_ia(
             "latency_ms": {"p50": 0, "p95": 0, "max": 0},
             "cache_hit_rate_pct": 0.0,
             "por_modelo": [],
+            "ve_los_modelos": es_admin(current_user.rol),
         }
 
     cost_total = sum(c.cost_usd or 0 for c in calls)
@@ -321,7 +324,11 @@ def metricas_ia(
             "max": latencias[-1],
         },
         "cache_hit_rate_pct": round(cache_hit_rate, 1),
-        "por_modelo": desglose,
+        # P-208 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»; la regla del
+        # 06-10: el proveedor y el modelo de la IA solo los ve administración).
+        # Coordinación ve el gasto y las veces, sin el nombre del modelo.
+        "por_modelo": desglose if es_admin(current_user.rol) else [],
+        "ve_los_modelos": es_admin(current_user.rol),
     }
 
 
@@ -352,15 +359,18 @@ def metricas_ia_por_glosa(
         }
 
     cost_total = sum(c.cost_usd or 0 for c in calls)
+    # P-208: el proveedor y el modelo, solo para administración.
+    con_modelos = es_admin(current_user.rol)
     return {
         "glosa_id": glosa_id,
         "total_calls": len(calls),
         "cost_usd_total": round(cost_total, 6),
+        "ve_los_modelos": con_modelos,
         "calls": [
             {
                 "id": c.id,
-                "proveedor": c.proveedor,
-                "modelo": c.modelo,
+                "proveedor": c.proveedor if con_modelos else None,
+                "modelo": c.modelo if con_modelos else None,
                 "latency_ms": c.latency_ms,
                 "input_tokens": c.input_tokens,
                 "cache_creation_input_tokens": c.cache_creation_input_tokens,
@@ -529,8 +539,18 @@ def metricas_ia_billing_forense(
     cost_sistema = total_cost - cost_glosas
     n_glosas_unicas = len({c.glosa_id for c in todas if c.glosa_id})
 
+    # 09-12-2026 (P-295, G-73): lo gastado en Claude este mes frente al tope de Yesid.
+    try:
+        from app.services import gasto_de_claude
+
+        tope_del_mes = gasto_de_claude.estado_del_mes(db)
+    except Exception as e:  # noqa: BLE001 — sin la suma, la pantalla sale sin esa línea
+        logger.warning(f"[CLAUDE-TOPE] Diagnóstico sin la suma del mes: {type(e).__name__}: {e}")
+        tope_del_mes = None
+
     return {
         "ventana_dias": dias,
+        "tope_del_mes": tope_del_mes,
         "total_cost_usd": round(total_cost, 4),
         "total_calls": total_calls,
         "cost_promedio_call": round(total_cost / total_calls, 6) if total_calls else 0,
@@ -657,11 +677,13 @@ def alertas_criticas_consolidadas(
             }
         )
 
-    # 5. Schedulers caídos
-    try:
-        from app.services.ia_auditora_proactiva import _task as _t_pa
+    # 5. Schedulers caídos. 07-12-2026 (P-311, punto 2): el del pre-análisis se pedía
+    # con un nombre que no tiene (`_task`) y nunca avisaba; y el apagado a propósito
+    # (DISABLE_SCHEDULERS) no es una caída (`app/services/estado_programadores.py`).
+    from app.services import estado_programadores as _ep
 
-        if _t_pa is None or _t_pa.done():
+    try:
+        if _ep.estado(_ep.tarea_del_preanalisis()) == _ep.DETENIDO:
             items.append(
                 {
                     "nivel": "ALTO",
@@ -675,7 +697,7 @@ def alertas_criticas_consolidadas(
     try:
         from app.services.mantenimiento_scheduler import _task as _t_mant
 
-        if _t_mant is None or _t_mant.done():
+        if _ep.estado(_t_mant) == _ep.DETENIDO:
             items.append(
                 {
                     "nivel": "MEDIO",
@@ -740,28 +762,33 @@ def healthcheck_profundo(
         latency_ms = int((time.monotonic() - t0) * 1000)
         componentes["bd"] = {"ok": True, "latency_ms": latency_ms}
     except Exception as e:
-        componentes["bd"] = {"ok": False, "error": str(e)[:200]}
+        # Auditoría de Yesid, 07-12-2026 (hallazgo 4.4): esta ruta es pública, y el
+        # error de la base puede traer la ruta del archivo o el nombre del servidor.
+        # El error va al registro del servidor; la respuesta solo dice que no respondió.
+        logger.warning("healthcheck-profundo: la base no respondió: %s", e)
+        componentes["bd"] = {"ok": False}
         todo_ok = False
 
-    # Check scheduler pre-análisis
-    try:
-        from app.services.ia_auditora_proactiva import _task as _t_pa
+    # Los programadores. 07-12-2026 (P-311, punto 2): el del pre-análisis se pedía con un
+    # nombre que no tiene (`_task`), la pregunta fallaba y decía «ok» siempre. Ahora dice
+    # su estado: corriendo, apagado a propósito (DISABLE_SCHEDULERS, que no es una falla)
+    # o detenido, que sí degrada (`app/services/estado_programadores.py`).
+    from app.services import estado_programadores as _ep
 
-        ok = (_t_pa is not None) and not _t_pa.done()
-        componentes["scheduler_pre_analisis"] = {"ok": bool(ok)}
-        if not ok:
+    try:
+        _est = _ep.estado(_ep.tarea_del_preanalisis())
+        componentes["scheduler_pre_analisis"] = {"ok": _est != _ep.DETENIDO, "estado": _est}
+        if _est == _ep.DETENIDO:
             todo_ok = False
     except Exception:
-        # Si el módulo no expone _task no es un fallo bloqueante
         componentes["scheduler_pre_analisis"] = {"ok": True, "info": "estado no verificable"}
 
-    # Check scheduler mantenimiento
     try:
         from app.services.mantenimiento_scheduler import _task as _t_mant
 
-        ok = (_t_mant is not None) and not _t_mant.done()
-        componentes["scheduler_mantenimiento"] = {"ok": bool(ok)}
-        if not ok:
+        _est = _ep.estado(_t_mant)
+        componentes["scheduler_mantenimiento"] = {"ok": _est != _ep.DETENIDO, "estado": _est}
+        if _est == _ep.DETENIDO:
             todo_ok = False
     except Exception:
         componentes["scheduler_mantenimiento"] = {"ok": True, "info": "estado no verificable"}
@@ -912,10 +939,13 @@ def resumen_mensual_ejecutivo(
 def ia_presence_publica():
     """Diagnostico PUBLICO de carga de API keys de los 3 proveedores IA.
 
-    NO expone las keys: solo si estan presentes y cuantos caracteres tienen.
-    Hasta el 05-10-2026 mostraba ademas sus 10 primeros caracteres, a
-    cualquiera y sin sesion, por el tunel publico. La pantalla nunca los usaba
-    (solo mira `cargada` y `estado`), asi que se quitaron.
+    Solo dice si cada clave llego al proceso (`cargada`, `estado`) y cual es el
+    proveedor primario: es lo que mira el indicador de la IA de la pantalla
+    (static/index.html). Nada mas, porque responde a cualquiera, sin sesion:
+    - hasta el 05-10-2026 mostraba los 10 primeros caracteres de cada clave;
+    - hasta el 07-12-2026, cuantos caracteres tenia y una nota con como se
+      reparte el trabajo entre los proveedores. La auditoria de Yesid de ese
+      dia (hallazgo 4.4): saber el largo de una clave ayuda a adivinarla.
 
     Util cuando el usuario reporta "Anthropic se agoto sin gastar credito":
     abre esta URL en navegador y ve si la env var realmente llego al proceso.
@@ -923,24 +953,15 @@ def ia_presence_publica():
     import os
 
     def _info(env_key: str) -> dict:
-        v = os.getenv(env_key, "")
-        if not v:
+        if not os.getenv(env_key, ""):
             return {"cargada": False, "estado": "AUSENTE"}
-        return {"cargada": True, "estado": "OK", "longitud": len(v)}
+        return {"cargada": True, "estado": "OK"}
 
     return {
         "primary_ai": os.getenv("PRIMARY_AI", "groq"),
         "anthropic": _info("ANTHROPIC_API_KEY"),
-        "gemini": {**_info("GEMINI_API_KEY"), "rol": "solo OCR de PDFs escaneados"},
+        "gemini": _info("GEMINI_API_KEY"),
         "groq": _info("GROQ_API_KEY"),
-        "nota": (
-            "Dictamenes: groq (primario) + anthropic (calidad/fallback). "
-            "Gemini quedo SOLO como OCR de PDFs escaneados (jun-2026). "
-            "Si un proveedor muestra estado=AUSENTE, la API key NO llego al "
-            "proceso (revisa 'fly secrets list'). Si muestra estado=OK pero "
-            "los dictamenes siguen cayendo a Llama, mandame logs de un POST "
-            "/analizar para diagnosticar mas profundo."
-        ),
     }
 
 
@@ -2072,7 +2093,7 @@ def info_health_completo(
     # 3. Schedulers
     sched_ok = 0
     try:
-        from app.services.ia_auditora_proactiva import _task as t1
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as t1
 
         if t1 and not t1.done():
             sched_ok += 1
@@ -2176,7 +2197,7 @@ def info_health_score(
     # 2) Schedulers corriendo
     schedulers_ok = 0
     try:
-        from app.services.ia_auditora_proactiva import _task as t1
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as t1
 
         if t1 and not t1.done():
             schedulers_ok += 1
@@ -2467,12 +2488,16 @@ def metricas_ia_por_modelo(
         )
     items.sort(key=lambda x: x["cost_usd_total"], reverse=True)
 
+    # P-208: el desglose lleva el proveedor y el modelo, que solo ve
+    # administración (regla del 06-10). Coordinación ve los totales.
+    con_modelos = es_admin(current_user.rol)
     return {
         "ventana_dias": int(dias),
         "total_modelos_usados": len(items),
         "calls_totales": sum(it["calls"] for it in items),
         "cost_usd_total": round(sum(it["cost_usd_total"] for it in items), 4),
-        "items": items,
+        "items": items if con_modelos else [],
+        "ve_los_modelos": con_modelos,
     }
 
 
@@ -2662,7 +2687,7 @@ def info_jobs_programados(
     # Pre-análisis IA
     pre_activo = None
     try:
-        from app.services.ia_auditora_proactiva import _task as _t
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as _t
 
         pre_activo = _t is not None and not _t.done()
     except Exception:
@@ -2810,7 +2835,7 @@ def info_observabilidad_completa(
 
     schedulers = {}
     try:
-        from app.services.ia_auditora_proactiva import _task as t1
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as t1
 
         schedulers["pre_analisis"] = bool(t1 and not t1.done())
     except Exception:

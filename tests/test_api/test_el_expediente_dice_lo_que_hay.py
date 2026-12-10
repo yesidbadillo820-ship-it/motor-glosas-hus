@@ -540,13 +540,23 @@ class TestLaLineaDeTiempoEnClaro:
         assert {"nombre": "Valor objetado", "valor": "$ 25.000"} in entro["datos"]
 
     def test_la_llamada_a_la_ia_se_dice_en_palabras_y_sin_el_costo(self, db, entrar):
-        """Decía «anthropic/modelo · 2500ms · $0.04500» para todo el mundo."""
+        """Decía «anthropic/modelo · 2500ms · $0.04500» para todo el mundo.
+
+        P-208 (G-73): el proveedor y el modelo solo los ve administración (regla
+        del 06-10); coordinación, el gestor y el de consulta leen cuánto tardó."""
         numero = _con_historia(db)
 
-        for quien in (COORDINACION, GESTOR):
-            d = entrar(quien).get(f"/glosas/{numero}/expediente").json()
-            llamada = next(e for e in d["timeline"] if e["tipo"] == "AI_CALL")
-            assert llamada["detalle"] == "modelo-de-prueba (anthropic) · tardó 2,5 s"
+        d = entrar(ADMINISTRACION).get(f"/glosas/{numero}/expediente").json()
+        llamada = next(e for e in d["timeline"] if e["tipo"] == "AI_CALL")
+        assert llamada["detalle"] == "modelo-de-prueba (anthropic) · tardó 2,5 s"
+
+        for quien in (COORDINACION, GESTOR, CONSULTA):
+            r = entrar(quien).get(f"/glosas/{numero}/expediente")
+            llamada = next(e for e in r.json()["timeline"] if e["tipo"] == "AI_CALL")
+            assert llamada["detalle"] == "tardó 2,5 s", quien.rol
+            assert "modelo" not in llamada["metadata"]
+            assert "proveedor" not in llamada["metadata"]
+            assert "modelo-de-prueba" not in r.text, quien.rol
 
     def test_cada_renglon_cae_en_su_boton(self, db, entrar):
         numero = _con_historia(db)

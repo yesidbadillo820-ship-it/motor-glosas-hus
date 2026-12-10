@@ -25,7 +25,7 @@ y formato de moneda quedan igual.
 mismo motor de rondas del ajustador: código → descripción → cantidad+valor →
 valor, con emparejamiento único. Lo que no cruza se informa, no se adivina.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     py tools\\descontar_aceptado_detallado.py ^
         --detallados "D:\\...\\EXCEL_POR_FACTURA" ^

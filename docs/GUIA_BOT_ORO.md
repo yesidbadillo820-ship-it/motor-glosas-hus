@@ -841,7 +841,9 @@ decisión de Yesid (G-47).
   los ETF de oro: faltan esas series.
 - Las estrategias de minutos de FBS y LiteFinance: el comando `videos` ya puede
   medirlas, pero falta escribirlas como reglas.
-- El calendario de noticias (IPC, empleo, Reserva Federal).
+- El calendario de noticias (IPC, empleo, Reserva Federal) en el bot de
+  Python. El script de TradingView lo trae desde el 09-12-2026 (sección 19,
+  «Las noticias y la frase «Ahora»»).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).
 - El «planificador»: que el auditor escriba su entrada, su stop y su objetivo
@@ -1140,6 +1142,36 @@ Para activarlos:
 4. Al poner el robot, el primer aviso dice «OroBot · listo en la cuenta DEMO…».
    Se apagan con el ajuste «Avisar al celular».
 
+**¿Y el robot en el MetaTrader del celular? No se puede** (lo preguntó Yesid
+el 09-12-2026). La app del celular no corre robots (asesores expertos):
+OroBot corre en el MetaTrader 5 de un computador con Windows o de un servidor
+(VPS). Desde el celular sí se puede:
+
+- recibir los avisos de arriba;
+- ver la cuenta demo y sus operaciones, entrando a la misma cuenta;
+- cerrar una operación a mano.
+
+Para que el robot siga con el PC apagado hay que alquilar un servidor:
+
+- **El de MetaQuotes** (hosting virtual). Se alquila desde el MetaTrader 5 del
+  PC: en el Navegador, clic derecho sobre la cuenta (en inglés, «Register a
+  Virtual Server»). Es por un mes como mínimo. El 09-12-2026 su página decía
+  unos 15 USD por un mes, y menos por mes en los planes largos; el precio que
+  vale es el que muestra el terminal al alquilar. OroBot sí se puede subir,
+  porque no usa DLL. Pero:
+  - allá no hay acceso a los archivos, solo a los registros, así que los CSV
+    de la demo no se podrían bajar (se deduce de sus reglas; no se probó);
+  - cuando se cambia un ajuste en el PC, hay que volver a pasarlo al servidor;
+  - no se encontró si acepta cuentas demo ni si manda los avisos al celular.
+- **Otro servidor Windows** alquilado, con MetaTrader 5 instalado como en un
+  PC. Ahí sí se ven los archivos.
+
+Fuentes: [MQL5](https://www.mql5.com/en/blogs/post/777309) y
+[Axi](https://help.axi.com/en-GB/axiv2--axicorp-prod/article/2h1Bj94Q-can-i-use-indicators-and-expert-advisors-on-the-android-mt5-app)
+(el celular no corre robots); los
+[planes](https://www.mql5.com/en/vps/forex-plans) y las
+[reglas](https://www.mql5.com/en/vps/rules) del hosting de MetaQuotes.
+
 **Lo que mide la demo:**
 
 - **El spread real de Tickmill a las 19:00** (`spread.csv`). Si pasa de 0,20,
@@ -1314,12 +1346,12 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 |---|---|---|
 | Oro PRO | Por fuera: dónde entraría en la próxima vuelta del Supertrend, con el stop, los tres objetivos y el lote, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Si dice «(EMA)», ver abajo. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
 | Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
-| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora. Cómo salió y cuántos R dio lo dice el tablero «Ahora» durante 4 horas; no se dibuja, porque ya pasó | La regla con más respaldo (sección 17) |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si el precio la toca, la compra se marca desde esa vela, con la hora del toque, porque ahí compra el robot. Si compró, su stop, que sube en la apertura de cada hora como lo sube el robot. Cómo salió y cuántos R dio lo dice el tablero «Ahora» desde el minuto de la salida y durante 4 horas más; no se dibuja, porque ya pasó. El viernes desde las 16:00 no compra, y la compra que venía sale en la apertura de esa hora | La regla con más respaldo (sección 17) |
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
 | Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
 | El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
-| 8:30 del primer viernes | La línea del dato de empleo de EE. UU. | Ese rato se mueve 2,7 veces lo normal (sección 18) |
-| Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha | — |
+| Noticias (desde el 09-12) | Una línea ámbar en la hora de la Fed (14:00) y de los datos de EE. UU. de hoy (IPC y empleo, 8:30), con las fechas oficiales. Hasta el 09-12 era solo la línea de las 8:30 del primer viernes | Se sabe cuándo, no hacia dónde. El rato del empleo se mueve 2,7 veces lo normal (sección 18) |
+| Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha. Desde el 09-12, arriba va la frase «Ahora: …» y, después de la Noche, la próxima noticia | — |
 
 **Cuando la entrada dice «(EMA)».** La estrategia entra en la vela que hace dar
 la vuelta al Supertrend, y solo si esa misma vela cierra también del lado bueno
@@ -1344,6 +1376,212 @@ las tapaban. Captura del 02-12 a las 12:00:
   posible;
 - el tablero «Ahora» tapaba la etiqueta del máximo de ayer (3.677,41).
 
+**Cuando dos niveles quedan muy cerca.** Las etiquetas no se montan. Las de las
+entradas (Oro PRO y la Ruptura) se ponen primero y quedan en su precio exacto.
+Los niveles del día van al final: si uno choca, su etiqueta se corre lo justo
+hacia arriba o hacia abajo. La línea sigue en el precio y el número de la
+etiqueta no cambia; solo la flechita queda un poco al lado de su línea. Captura
+del 04-12 a las 10:58:
+
+- «SL Ruptura 3.756,24» tapaba «Máx. de la noche 3.754,24», que estaban a 2 USD;
+  con el arreglo, la del máximo de la noche baja 1,41 USD;
+- «Máx. de ayer» (3.777,98) caía en el mismo precio que la orden de la Ruptura,
+  porque la orden va en el máximo del jueves. Desde el arreglo de las 13:50 (el
+  párrafo siguiente), la etiqueta de la orden ya no va en esa columna, y la del
+  máximo de ayer se queda en su precio.
+
+Pine no sabe cuánto mide una etiqueta en la pantalla. La distancia mínima es el
+3,5 % de lo que recorrieron las velas, la EMA y el Supertrend en las últimas 120
+velas: ese día, a las 10:57, 2,82 USD. Si en otra captura todavía se montan, se
+sube ese 3,5 %.
+
+**Si no cabe a un renglón de su línea, se junta con la etiqueta más cercana.**
+Una etiqueta se corre a lo sumo un renglón (esa distancia mínima). Si ahí
+tampoco cabe, su texto va en la etiqueta más cercana, separado con «·», y esa
+etiqueta queda a menos de un renglón de las dos líneas. Captura del 04-12 a las
+14:30:
+
+- «Venta posible < 3.759,82», su SL y sus tres objetivos iban a 3,27 USD uno de
+  otro, y la distancia mínima era de 1,76: entre dos de ellas no cabía otra;
+- «SL Ruptura 3.756,24» se corrió hasta 3.748, debajo de TP3, a 8 USD de su
+  línea, y «Máx. de la noche 3.754,24», hasta 3.746;
+- con el arreglo se leen «TP1 3.756,55 · SL Ruptura 3.756,24» y «TP2 3.753,28 ·
+  Máx. de la noche 3.754,24», cada una en el renglón de su TP.
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12), copiando lo que dibuja el
+script, 7.147 de 40.769 minutos tenían alguna etiqueta a más de un renglón de
+su línea. La peor fue «Apertura de hoy», a 20 USD (04-12, 9:24). Casi siempre
+eran niveles del día cerca de otros: la apertura de las 18:00, el cierre de las
+16:59 y el máximo de la noche. Con el arreglo, en esos minutos la etiqueta más
+cercana lleva un texto de más (6.798 minutos), dos (332) o tres (17).
+
+**La etiqueta de la orden de la Ruptura va encima de su línea, a la izquierda
+de la última vela.** La orden va en el máximo de las últimas 30 velas de 1 hora:
+arriba, donde está el tablero «Ahora». En la captura del 04-12 a las 13:50, de
+«Ruptura: compra si toca 3.777,98 · vale 4 velas de 1 h» solo se leía «Ruptura:
+compra si». La etiqueta mide unos 225 píxeles, y junto a la última vela solo
+quedaban 84 antes del tablero.
+
+- Mientras la orden espera, ninguna vela pasó de ese precio. A las 13:49, la más
+  alta de las últimas 120 fue 3.773,18 (a las 12:24). Encima de la línea y a la
+  izquierda de la última vela no hay velas que tapar, y el tablero queda lejos.
+- Lo mismo pasa con «Ruptura: comprada desde…», si el precio no ha vuelto a
+  pasar de la entrada.
+- Si alguna de las últimas 120 velas pasó del precio, la etiqueta va en la
+  columna, como las demás, para no tapar esas velas. Antes le pasaba a la orden
+  cuando se tocaba en la hora que corre (en 5 semanas de Dukascopy, 8 horas: 228
+  de 26.779 minutos con la orden en el mapa). Desde el arreglo de las 14:30, la
+  vela que la toca ya marca la compra, así que la orden siempre va encima.
+
+**La Ruptura tocada en la hora que corre se marca al momento.** El robot de
+MetaTrader compra en cuanto el precio toca la orden, sin esperar a que cierre la
+hora. El script, en cambio, sabía de la compra al cierre de la hora. Captura del
+04-12 a las 14:30:
+
+- el mapa decía «Ruptura: compra si toca 3.777,98 · vale 3 velas de 1 h», y el
+  tablero, «orden en 3.777,98 · vale 3 h»;
+- el precio iba en 3.783,88: la orden se había tocado a las 14:09, en una vela
+  que subió de 3.773,72 a 3.783,40 (Dukascopy).
+
+Ahora el script mira el máximo de la hora que corre. Desde la vela que toca la
+orden, el mapa dice «Ruptura: comprada desde 3.777,98 (tocó a las 14:09)» con su
+SL, y el tablero, «compró 3.777,98 a las 14:09 · stop 3.756,24». La entrada y el
+stop son los de la regla: la orden, o la apertura de la hora si abrió más
+arriba, y 1,1 ATR de 200 velas de 1 hora debajo. Si en esa misma hora toca el
+stop, el tablero dice «compró … a las … y salió en el stop» y el mapa no la
+dibuja. En 5 semanas de Dukascopy la orden se tocó a mitad de hora 8 veces: el
+mapa lo dijo entre 2 y 55 minutos tarde, y en ninguna se tocó el stop en esa
+misma hora.
+
+**La compra de la Ruptura: el stop que sube y la salida, al momento.** En la
+apertura de cada hora, el robot sube el stop a esa apertura menos 0,8 USD, si
+va ganando. Con ese stop, la compra puede salir antes de que cierre la hora. El
+script, en cambio, lo sabía al cierre. Captura del 04-12 a las 15:22:
+
+- el mapa decía «Ruptura: comprada desde 3.777,98» y «SL Ruptura 3.756,24», y el
+  tablero, «comprada desde 3.777,98 · stop 3.756,24»;
+- con horas en punto, como las del robot, la hora de las 15:00 abrió en
+  3.784,55, y el stop subió a 3.783,74;
+- en ese mismo minuto el precio bajó a 3.783,56 (Dukascopy): la compra salió en
+  3.783,74, con +5,76 USD por onza (+0,26 R).
+
+Ahora el mapa dibuja el stop de la hora que corre. Si la compra sale, desde ese
+minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop … a las …»
+con su resultado en R. En TradingView ese día dijo «salió en el stop 3.784,96 a
+las 15:03 (+0,32 R)», porque allí la hora empieza en el minuto 2: ver «Las horas
+de la Ruptura en TradingView no son las del robot», más abajo. Si sale en la
+apertura, el tablero lo dice desde el primer minuto de la hora: «salió a las 5
+velas a …» o «salió el viernes a …».
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12), las 8 compras salieron en la
+hora siguiente a la de la entrada: con un stop tan pegado (0,8 USD), casi
+siempre pasa. El mapa lo dijo entre 55 y 60 minutos tarde (59 en promedio; la
+del 04-12, a las 16:00). En 6 de ellas, el stop ya había subido, en promedio 29
+USD más arriba del que mostraba el mapa (el que más, 43,51).
+
+**La regla del viernes.** El robot y la regla en Python (`ruptura.py`) no
+compran en la última vela del viernes (de 16:00 a 17:00 de Nueva York), y la
+compra que venía sale en su apertura, para no pasar el fin de semana abierta.
+El mapa no tenía esa regla: habría seguido mostrando la compra abierta durante
+el fin de semana. En esas 5 semanas no pasó ninguna vez, pero ahora el mapa la
+tiene. Ese rato, la orden pendiente dice «Ruptura: orden en … · el viernes
+desde las 16:00 no compra», y el tablero, «orden en … · el viernes ya no
+compra».
+
+En TradingView esa última vela es la de las 16:02 (ver «Las horas de la Ruptura
+en TradingView no son las del robot», más abajo). Hasta el 04-12, el mapa
+contaba el viernes desde el minuto de las 16:00, y la regla del script, desde
+esa vela: a las 16:00 y a las 16:01 el tablero decía que ya no compraba, y la
+regla todavía podía comprar. Lo encontró el banco de pruebas (más abajo) en
+semanas armadas. Ahora los dos cuentan desde la vela de 1 hora.
+
+**La compra que sale en el stop en la misma hora del toque.** La regla de 1 hora
+no ve los minutos. Si la hora del toque cierra arriba del stop, la sigue dando
+por comprada, aunque a mitad de hora el precio haya tocado el stop y el robot ya
+haya salido. Hasta el 04-12, desde la hora siguiente el tablero volvía a decir
+«comprada desde …». Ahora dice «salió en el stop 3.756,24 a las 14:15 (−1,00 R)»
+(ejemplo) mientras la regla la siga dando por comprada, y hasta 3 horas después
+de que la cierre. En las 5 semanas de Dukascopy no pasó; lo encontró el banco en
+semanas armadas con saltos de precio.
+
+**Las horas de la Ruptura en TradingView no son las del robot.** En Tickmill,
+TradingView arma las velas de 1 hora desde que abre la sesión, a las 18:02 de
+Nueva York: van del minuto 2 de una hora al minuto 2 de la siguiente. El robot
+de MetaTrader usa horas en punto. Captura del 04-12 a las 16:21 (precios de
+Dukascopy):
+
+- el tablero decía «salió en el stop a 3.784,96 (+0,32 R)»: la hora de las
+  15:02 abrió en 3.785,60, el stop subió a 3.784,80 (3.784,96 en TradingView) y
+  el precio lo tocó a las 15:03;
+- con horas en punto, la de las 15:00 abrió en 3.784,51, y el stop de 3.783,71
+  se tocó en ese mismo minuto: +0,26 R. Es lo que se dijo a las 15:22, y lo que
+  debió hacer el robot (lo dice Claude sin ver MetaTrader).
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12):
+
+| | Horas de TradingView (desde el minuto 2) | Horas en punto (las del robot) |
+|---|---|---|
+| Compras | 10 | 8 |
+| Resultado sumado | +1,86 R | +1,03 R |
+
+Las 8 compras de las horas en punto también salen con las de TradingView, con la
+misma entrada, pero todas salen a otro precio (el ATR, y con él el stop, también
+cambia un poco); 6, con otro resultado en R. Las 2 de más (domingo 08-11 a las
+20:02 y miércoles 02-12 a las 8:02) solo salen con las horas de TradingView. Con
+tan pocas compras, esa diferencia es suerte, no una ventaja.
+
+Con las velas de 1 hora de TradingView, el script no puede usar horas en punto.
+Tendría que armarlas con las velas de 1 minuto del gráfico, y el ATR de 200
+horas pide 12.000 velas de 1 minuto, que el gráfico no siempre trae. Por ahora
+el renglón «Ruptura (1 h)» lo dice al pasar el mouse. Lo que vale es lo que haga
+el robot.
+
+**Con el tablero «Ahora» a la vista, las etiquetas van cortas.** Las de la
+columna dicen qué son, su precio y si la señal está frenada. El lote, la EMA,
+las velas que le quedan a la orden de la Ruptura y la hora del toque van en sus
+renglones del tablero; el lote también sale al pasar el mouse por la etiqueta.
+Captura del 04-12 a las 16:21:
+
+- de «Compra posible > 3.786,85 · 0,35 lote · frenada ahora» (53 caracteres) se
+  leía hasta «frenad», y el resto quedaba detrás del tablero: entre la etiqueta y
+  el tablero cabían unos 46 caracteres;
+- con el arreglo dice «Compra posible > 3.786,85 · frenada» (35), y el tablero
+  sigue diciendo «0,35 lote · stop a 2,18 USD» y, en «Filtros ahora», «no
+  pasan: horario».
+
+Con el tablero apagado, las etiquetas van completas. La de la Ruptura que va
+encima de su línea, a la izquierda de la última vela, también: ahí no hay
+tablero.
+
+Los niveles del día van con su nombre corto («Máx. ayer», «Cierre ayer»,
+«Apertura hoy», «Máx. noche»…): con los nombres completos, dos niveles juntos
+ya pasaban de los 46 caracteres. Si una etiqueta no cabe a un renglón de su
+línea, su texto va en la etiqueta más cercana donde quepa completo; si en
+ninguna cabe, en la más cercana va solo su nombre, y si tampoco, nada. Lo que no
+se lee sale al pasar el mouse: «Aquí también: …».
+
+**El tablero también va corto.** Cada renglón cabe en 48 caracteres, el más
+largo que se vio en la captura de las 16:21. Si un renglón se alarga, el
+tablero se ensancha y les quita a las etiquetas lo mismo que crece. Antes, con
+dos filtros, «la frenan: temporalidad mayor a la baja; fuera del horario»
+llegaba a 58. Ahora:
+
+| Renglón | Antes | Ahora |
+|---|---|---|
+| Próxima señal | «Venta si cierra abajo de 3.705,93 (la EMA; a 29,54 USD)» (55) | «Venta si cierra < 3.705,93 (la EMA; a 29,54)» (44) |
+| Filtros ahora | «la frenan: temporalidad mayor a la baja; fuera del horario» (58) | «no pasan: temporalidad mayor y horario» (38) |
+| Ruptura (1 h), tocada | «comprada desde 3.777,98 a las 14:09 · stop 3.756,24» (51) | «compró 3.777,98 a las 14:09 · stop 3.756,24» (43) |
+| Ruptura (1 h), el viernes | «orden en 3.777,98 · el viernes desde las 16:00 no compra» (56) | «orden en 3.777,98 · el viernes ya no compra» (43) |
+
+- El número del paréntesis de «Próxima señal» es cuántos USD le faltan al
+  precio para llegar a esa línea (lo dice al pasar el mouse).
+- En «Filtros ahora», con el mouse encima salen completos: «Ahora la frenaría:
+  temporalidad mayor a la baja; fuera del horario».
+- Lo más largo que puede decir «Filtros ahora» es «no pasan: temporalidad
+  mayor, RSI, ADX y horario»: justo 48. La EMA no entra en esa cuenta: si la EMA
+  pide más que el Supertrend, la entrada posible ya es la EMA, y si no, la EMA
+  queda detrás. Solo frenaría con un gráfico sin las 200 velas de la EMA.
+
 **Los números del cono.** Van en el renglón «Próxima hora» del tablero
 «Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
 En la punta del cono solo salen si el tablero «Ahora» está apagado. La punta
@@ -1351,6 +1589,16 @@ queda una hora a la derecha de la última vela y arriba, justo donde va el
 tablero. Captura del 02-12 a las 14:19: «68 %: ±5,74» se veía borrosa detrás
 de «Filtros ahora». Pasar el texto a la izquierda de la punta, como se hizo a
 las 11:01, no alcanzó.
+
+**El cono llega hasta el cierre de la sesión.** En Tickmill, la sesión de
+TradingView cierra a las 16:57 de Nueva York y abre a las 18:02. Un punto del
+cono que cae en ese hueco, TradingView lo pone en la primera vela de la sesión
+siguiente. En la captura del 04-12 a las 16:21, los 6 puntos de las 16:57 a las
+17:22 quedaron en la vela de las 18:02 del domingo, y el cono bajaba en rayas
+verticales. Pasaba todos los días, en la última hora de la sesión. Ahora el
+cono llega hasta la última vela de la sesión (la de las 16:56). Si el tablero
+está apagado, su punta dice «Al cierre» en vez de «En 1 h». En la última vela
+de la sesión, y con el mercado cerrado, no se dibuja.
 
 **Por qué el tablero no da el precio de este segundo.** La estrategia calcula
 al cierre de cada vela (`calc_on_every_tick = false`), para que lo que muestra
@@ -1360,6 +1608,14 @@ pueden diferir unos centavos. En la captura de las 14:19:
 
 - el tablero decía «a 11,13 USD» de 3.651,47, o sea, un cierre de 3.662,60;
 - el eje iba en 3.663,08.
+
+A las 15:08 se comprobó con el encabezado de TradingView, que muestra la vela en
+curso:
+
+- el tablero decía «a 8,80 USD» de 3.655,92, o sea, un cierre de 3.664,72;
+- el encabezado decía C 3.664,56, igual que el eje, y «−0,16» frente al cierre
+  anterior;
+- ese cierre anterior es 3.664,56 + 0,16 = 3.664,72, el mismo del tablero.
 
 **El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
 cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está
@@ -1387,6 +1643,323 @@ en total):
 - Las cuentas están en `mercados/oro/tradingview/cono.py` y sus pruebas, en
   `tests/test_mercados/test_oro_mapa.py`.
 
+**El banco de pruebas: un solo script, probado antes de entregarlo
+(04-12-2026).** Yesid, 04-12: «si le subo mil fotos me va a abrir mil PR con
+mil SCRITP […] la idea es hacer algo que pase pruebas que con un solo scritp ya
+estemos seguros de que va a funcionar». Hasta ese día, cada captura traía un
+arreglo, y cada arreglo, un script nuevo. Ahora el script se prueba antes de
+entregarlo, y una foto se vuelve un caso del banco, no un script.
+
+| Qué revisa | Cómo |
+|---|---|
+| Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
+| Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
+| Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica, las mismas constantes y las mismas fechas de las noticias del script |
+| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 43.000 minutos, del 27-10 al 10-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún renglón de la frase «Ahora» de más de 54, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
+| Las fotos | Los números de las 10 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47, las del 09-12 a las 08:36, 13:55 y 14:07 y la del 10-12 a las 09:03) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
+
+Las semanas armadas están para lo que en las semanas reales no pasó: compras de la
+Ruptura que salen en el stop en la misma hora del toque, el viernes a las 16:00
+con una orden pendiente, y una compra que llega a las 5 velas (en las semanas
+reales todas salieron antes, en el stop).
+
+Las fotos no dan exacto: el banco usa velas de Dukascopy (el bid más 0,03) y
+TradingView, las de Tickmill. Los precios difieren unos centavos (de 0,03 a 0,20
+USD, según el día), y el ATR de 200 velas de 1 hora y el cono, un poco más. Las
+tolerancias (0,60 USD en los precios, 0,15 en el stop, 0,025 en el lote, 0,02 R
+y el 6 % en el cono) salen de comparar las fotos. Con las 5 del 04-12, los
+precios se pasaban hasta 0,40. En la del 07-12 llegaron a 0,56, por dos cosas:
+
+- **El máximo del viernes.** Dukascopy tuvo un pico de 3.796,57 en la vela de
+  las 16:55, el último minuto antes del fin de semana, y Tickmill no. Su máximo,
+  3.796,01, es el de la vela de las 16:56.
+- **El SL de la Ruptura,** que va a 1,1 ATR de 1 hora: el del banco salió 1,5 %
+  más alto. Ese ATR cambia con los datos y con el día desde el que se empieza a
+  contar. Si las velas del banco empezaran de 1 a 9 días después, el del 07-12
+  subiría entre 0,2 % y 0,65 %. No se sabe desde qué día lo cuenta TradingView.
+
+En la del 09-12 a las 08:36, lo más lejos fue 0,44: el TP3, que va a 3 stops de
+la entrada (en el banco, la entrada salió 0,19 más abajo y el stop, 2 % más
+largo), y el SL de la Ruptura, a 0,43 (su ATR de 1 hora salió 1,4 % más alto).
+En la de las 13:55, el TP3 llegó a 0,47, lo más lejos hasta hoy.
+
+La de las 14:07 se tomó 7 minutos después de la decisión de la Reserva Federal,
+y lleva sus propias tolerancias (más abajo). Un caso puede llevarlas solo si la
+foto es de un minuto de noticia, y con el porqué escrito. La del 10-12 a las
+09:03, 33 minutos después del IPC, no las necesitó: lo más lejos fue el «Cierre
+ayer», a 0,46.
+
+Se probó que el banco falla con lo que decía el script viejo a las 14:30 y a las
+15:22, con un precio corrido 1 USD, con un filtro de menos, con un «frenada»
+que la foto no decía, sin el «frenada» que sí decía, con la salida de la
+Ruptura un minuto después, con el renglón de la Ruptura de las 13:55 puesto en
+la foto de las 14:07 y con la Ruptura comprada en el pico del IPC en la foto del
+10-12.
+
+Lo que el banco encontró antes de entregar el script del 04-12, ya arreglado:
+
+1. Etiquetas que al juntarse pasaban de los 46 caracteres (los nombres cortos,
+   más arriba).
+2. Renglones del tablero de más de 48 («El tablero también va corto»).
+3. El viernes contado por minuto en el mapa y por vela de 1 hora en la regla
+   («La regla del viernes»).
+4. La compra que volvía a salir como «comprada» después de salir en el stop
+   («La compra que sale en el stop en la misma hora del toque»).
+5. Las etiquetas de los niveles del día se ponían contando tiempo. En las
+   últimas velas de la sesión caían después del cierre, donde TradingView las
+   habría corrido a la sesión siguiente, como pasaba con el cono. Ahora se
+   cuentan en velas, en la misma columna que las demás.
+6. Un aviso del compilador en `oro_ruptura_estrategia.pine`: la suma de la VWAP
+   se calculaba dentro de una condición, y TradingView pide calcularla en todas
+   las velas. El resultado es el mismo.
+
+Cómo se corre, en el contenedor o en el PC de cartera (sesión normal, sin
+permisos de administrador). El banco corre solo, en unos 30 segundos, y también
+dentro de la verificación completa (`tools\VERIFICAR.cmd`):
+
+```
+python -m pytest tests/test_mercados/test_oro_banco_script.py
+```
+
+Para compilar el script (necesita internet), y anotar su huella si sale limpio:
+
+```
+python -m mercados.oro.tradingview.compilar mercados/oro/tradingview/oro_pro_estrategia.pine --anotar
+```
+
+**Cuando llega una foto nueva.** No sale un script ni un PR por foto:
+
+1. Se leen de la foto la hora del título, el saldo del Probador, los renglones
+   del tablero «Ahora» y las etiquetas con su precio.
+2. Si es de un día que el banco no tiene, se bajan sus velas de Dukascopy (sin
+   fecha, hasta ese momento; con fecha, hasta el final de ese día en UTC):
+
+   ```
+   python -m mercados.oro.tradingview.bajar_velas
+   ```
+
+3. Se agrega como caso en `tests/golden/oro_capturas_tradingview.json`, con lo
+   que se leía mal en `se_leia`. Si la foto es de un minuto de noticia, el caso
+   puede llevar sus propias tolerancias, con el porqué en `se_leia`.
+4. Se corre el banco. Si no da lo mismo que la foto, se arreglan juntos
+   `mapa.py` y el script, hasta que todo pase y el script compile sin errores ni
+   avisos.
+5. Los arreglos van en el PR que esté abierto, y el script se entrega uno solo,
+   cuando todo pasa.
+
+El banco no ve píxeles. Que dos etiquetas no se monten depende del zoom: el
+banco usa la misma distancia mínima del script (el 3,5 % de la vista) y los 46
+caracteres medidos en la captura de las 16:21. Tampoco ve el Probador: el saldo
+de la estrategia sale de toda la historia del gráfico, y el banco usa el de la
+foto. Por eso las fotos siguen sirviendo, como casos.
+
+**La venta de las 08:30 del 07-12 (la foto de las 08:47).** En el Probador, la
+estrategia vendió 0,18 lote al cierre de la vela de las 08:30 y ganó 22,80 USD.
+El saldo pasó de 7.632,82 a 7.655,62, con 3 operaciones cerradas más y una
+ganadora más. Muy probablemente fueron el TP1 y dos partes en la entrada: con
+las velas del banco, vendiendo a las 08:30, el TP1 se toca a las 08:31 y el
+precio vuelve a la entrada a las 08:35.
+
+La réplica no vende a las 08:30, porque con esas velas el cierre quedó 0,05 USD
+encima de la línea del Supertrend. Vende un minuto después, en 3.753,78, y sale
+en el stop a las 08:39 (−1,02 R).
+
+Cuando el cierre pasa a centavos de la línea, la vuelta puede caer en otro minuto
+según de dónde salgan los precios. Con eso, el resultado puede ser otro, como en
+la venta del 01-12 a las 10:00 (sección 16). El banco no lo revisa, porque no ve
+el Probador. El tablero de las 08:47 cuadra igual: a esa hora, los dos ya
+estaban por fuera.
+
+**La foto de las 08:36 del 09-12.** Entró al banco sin tocar el script: el
+tablero y las 10 etiquetas que se veían dieron lo mismo. Entre las dos fotos, el
+Probador sumó 12 operaciones cerradas, 6 ganadoras y 219,50 USD (el saldo pasó
+de 7.655,62 a 7.875,12). Son 4 entradas de 3 partes cada una, y la réplica tiene
+las mismas 4:
+
+| Entrada | Cómo salió |
+|---|---|
+| Venta del 07-12 a las 08:50 | El TP1 y dos partes en la entrada |
+| Venta del 08-12 a las 08:20 | Las tres partes, hasta el TP3 |
+| Compra del 08-12 a las 09:52 | El TP1 y dos partes en la entrada |
+| Compra del 09-12 a las 08:12 | El TP1 a las 08:14 y dos partes en la entrada a las 08:16 |
+
+Con las distancias de la réplica (las velas de Dukascopy), las 4 darían 222,14
+USD; la diferencia sale del ATR. Por eso la compra de hoy, que en el Probador
+fue de 0,23 lote, en la réplica es de 0,22.
+
+**La foto de las 13:55 del 09-12.** Entró al banco sin tocar el script. Es la
+primera con la Ruptura cerrada con pérdida, en el stop del principio: «salió en
+el stop 3.780,08 a las 13:05 (−1,00 R)». El banco dice lo mismo y a la misma
+hora: compró a las 10:08 en 3.801,21 y salió en su stop, 3.779,65.
+
+El lote quedó a 0,02 de su tolerancia de 0,025. El 1 % del saldo son 79,58 USD:
+con el stop de la foto (2,08) caben 38,26 onzas, y con el del banco (2,1526),
+36,97, que bajan a 36. Con un stop así de corto, 0,07 USD de diferencia en el
+stop ya mueven el lote 2 centésimas.
+
+Entre las dos fotos del día, el Probador sumó 12 cerradas, 5 ganadoras y 82,75
+USD. La réplica tiene 4 compras:
+
+| Compra | Cómo salió |
+|---|---|
+| 09:01 | En el stop |
+| 09:48 | Las tres partes, hasta el TP3 |
+| 10:55 | El TP1 y dos partes en la entrada |
+| 11:36 | En el stop |
+
+La foto muestra la última a las 11:46, con 0,34 lote (el TP1 y dos partes en la
+entrada). A las 11:36, con las velas del banco, el cierre pasó la línea del
+Supertrend por 0,01 USD; con un cierre 0,03 más bajo, la compra sale a las
+11:46, como en la foto. Con esa compra, las cuentas dan 12 partes y 5
+ganadoras, y lo ganado cuadra (195,66 USD contra 192,10), pero lo perdido no
+(81,12 contra 109,35). Esos 28 USD no se ven en la foto, porque las operaciones
+de antes de las 11:15 quedan fuera de la pantalla. No están comprobados.
+
+**La foto de las 14:07 del 09-12, después de la Fed.** A las 14:00 la Reserva
+Federal publicó su decisión sobre las tasas. En las velas de Dukascopy, el oro
+bajó de 3.785,30 a 3.728,19 entre las 14:00 y las 14:07, y en la vela de las
+14:00 se movió 35,42 USD (en la media hora anterior, 1,56 por minuto). Desde el
+25-10, solo un minuto se había movido más: el del 04-12 a las 08:30 (55,59).
+
+El banco dio lo mismo que la foto sin tocar el script, salvo dos números que
+dependen de los últimos minutos:
+
+| Renglón | Foto | Banco | Por qué |
+|---|---|---|---|
+| Distancia a la compra posible | 45,93 | 46,55 | El cierre de las 14:06 fue 3.734,94 en Tickmill y 3.734,24 en Dukascopy; a las 13:54 se separaban 0,03 |
+| Stop | 10,88 | 11,13 | Va a 1,5 veces el promedio del rango de las últimas 14 velas, todas de la noticia |
+
+Por eso esta foto lleva sus propias tolerancias: 0,7 en la distancia y 0,3 en
+el stop. Sin cualquiera de las dos, falla en ese renglón. Lo demás cuadra con
+las de siempre; lo más lejos, el SL, a 0,33.
+
+El script hizo lo que debía: el stop pasó de 2,08 a 10,88 USD y el lote, de
+0,38 a 0,07, para arriesgar el mismo 1 %. Oro PRO estaba fuera de su horario y
+el Probador no cambió. El renglón «Esta media hora» dijo 1,06 aunque el oro se
+movía como pocas veces: no mide el día, sino el factor de esa media hora en 17
+años (el del cono, más arriba).
+
+**La foto de las 09:03 del 10-12, después del IPC.** A las 08:30 salió el IPC
+(la inflación de EE. UU.). En las velas de Dukascopy, la vela de las 08:30 subió
+de 3.802,03 a 3.831,38 y cerró en 3.797,61, y a las 08:33 el oro tocó 3.767,08,
+64,30 por debajo del pico. De las 08:30 a las 09:02, cada vela se movió en
+promedio 8,85 USD; en la media hora anterior, 3,53.
+
+El banco dio lo mismo que la foto sin tocar el script y con las tolerancias de
+siempre. Lo más lejos fue el «Cierre ayer»: 3.832,61 en la foto y 3.833,07 en el
+banco. La segunda foto, de las 09:04 y más de cerca, también cuadra. En las dos
+reglas pasó esto:
+
+- **Oro PRO no entró.** A las 08:31 el Supertrend se volteó a la baja, con
+  cierre en 3.772,96. La última vela de 15 minutos ya cerrada era de antes del
+  dato y seguía por encima de su EMA de 50 (3.790,83 contra 3.780,18), así que
+  el filtro de la temporalidad mayor frenó la venta. Esa venta habría salido en
+  el stop (3.784,01) a las 08:35, con −1 R: con el lote del tablero (0,07), unos
+  77 USD, el 1 % de la cuenta.
+- **La Ruptura no se tocó.** El pico no llegó a la orden (3.854,13 en el
+  banco): le faltaron 22,75.
+
+El Probador no cambió. La foto todavía es del script de antes, sin la frase ni
+el renglón de la noticia. Lo que habría dicho el tablero nuevo está en la tabla
+de las fotos, más abajo.
+
+**Las noticias y la frase «Ahora» (09-12-2026).** Yesid, 09-12, después de la
+Fed: «si agregue el renglon de noticias y la frase». Fue lo que se le propuso:
+un renglón con la próxima noticia y cuánto falta, con las fechas oficiales de la
+Fed y del BLS, y arriba del tablero una frase con lo que pasa ahora. El tablero
+«Ahora» quedó así:
+
+| Renglón | Qué dice | Ejemplo |
+|---|---|---|
+| La frase (arriba) | Qué está abierto: Oro PRO, la Ruptura (comprada o con la orden puesta) y la Noche, o «nada». Después, la noticia de la próxima hora, de hoy o de mañana (o la que salió hace una hora o menos) y, de lunes a jueves entre las 3:00 y las 19:00, la Noche que viene | Ahora: nada · IPC mañana 08:30 · Noche a las 19:00 |
+| Próxima noticia (después de «Noche») | Cuál, qué día, a qué hora y cuánto falta. A más de un día, el día de la semana y la fecha | IPC (inflación) mañana 08:30 · en 17 h 29 min |
+| Última noticia (en su lugar) | Durante la hora siguiente a la noticia: cuál salió y hace cuánto | Fed (tasas) salió 14:00 · hace 7 min |
+
+- La frase y el renglón van en ámbar desde una hora antes de la noticia hasta
+  una hora después.
+- En el gráfico, cada noticia de hoy lleva una línea ámbar en su hora, con su
+  nombre («14:00 · Fed (tasas)»). Reemplaza la de «8:30 · empleo de EE. UU.
+  (probable)», que salía todos los primeros viernes del mes aunque ese mes el
+  dato saliera otro día. Se apaga en Configuración → Entradas → «6 · El mapa» →
+  «Noticias».
+- Al pasar el mouse por el renglón o por la línea sale quién publica la
+  noticia y a qué hora, y que se sabe cuándo sale, no hacia dónde se mueve el
+  oro.
+
+En los minutos de las dos fotos de la tarde del 09-12 y en el de la foto del IPC
+del 10-12, el tablero nuevo dice:
+
+| Foto | Frase | Renglón de la noticia |
+|---|---|---|
+| 13:55 | Ahora: nada · Fed en 5 min · Noche a las 19:00 | Próxima noticia · Fed (tasas) hoy 14:00 · en 5 min |
+| 14:07 | Ahora: nada · Fed salió hace 7 min · Noche a las 19:00 | Última noticia · Fed (tasas) salió 14:00 · hace 7 min |
+| 09:03 del 10-12 | Ahora: orden de la Ruptura · IPC salió hace 33 min, y en el segundo renglón, Noche a las 19:00 | Última noticia · IPC (inflación) salió 08:30 · hace 33 min |
+
+**Por qué la frase tiene a lo sumo 54 caracteres por renglón.** Va en una celda
+del ancho de las dos columnas del tablero, y 54 es lo que el tablero ya mide en
+cualquier minuto:
+
+- en la columna de los nombres, «Esta media hora» (15);
+- en la de los valores, el de ese renglón, que siempre mide 39 («se mueve 0,59
+  veces el promedio del día»).
+
+Más larga, ensancharía el tablero y le quitaría espacio a las etiquetas de la
+derecha. Lo que no cabe baja a un segundo renglón, y no se pierde nada. En las
+semanas reales (hasta el 10-12), la frase fue de dos renglones en 4.758 de los
+43.000 minutos: en 4.416 de ellos estaba puesta la orden de la Ruptura, y en
+4.528 iba una noticia de hoy o de mañana. La frase de la propuesta decía «la Noche entra a
+las 19:00», que no cabía junto a la noticia; por eso dice «Noche a las 19:00».
+
+**Las fechas.** Son las oficiales, bajadas el 09-12-2026:
+
+| Noticia | Quién la publica | Hora de Nueva York | Fechas cargadas |
+|---|---|---|---|
+| Fed (tasas) | La Reserva Federal (federalreserve.gov) | 14:00 | 10, del 28-10-2026 al 17-11-2027 |
+| IPC (inflación) | La Oficina de Estadísticas Laborales de EE. UU., el BLS (bls.gov) | 8:30 | 14, del 10-11-2026 al 10-12-2027 |
+| Empleo de EE. UU. | El mismo BLS | 8:30 | 14, del 06-11-2026 al 03-12-2027 |
+
+- Las de la Fed de 2027 son tentativas: la Fed confirma cada una en la reunión
+  anterior. A la de octubre de 2027 la llama «reunión de estrategia de política
+  monetaria»; se cargó igual, a las 14:00.
+- El dato de empleo no siempre sale el primer viernes del mes: el 08-01-2027 y
+  el 08-10-2027 sale el segundo.
+- Antes del 28-10-2026 el renglón dice «no hay fechas cargadas antes del
+  28-10-2026», porque no se sabe si antes hubo otra noticia. Después del
+  10-12-2027 dice «no hay fechas cargadas después del 10-12-2027»: hay que
+  cargar las nuevas.
+
+**Lo que no hace.** No deja de entrar antes de una noticia: la estrategia y el
+Probador siguen igual. Así se le propuso: «Que el script deje de entrar antes de
+una noticia es decisión suya, y antes se mide en 17 años». Tampoco dice hacia
+dónde se va a mover el oro (sección 18).
+
+**Cómo se cargan las fechas nuevas** (antes del 10-12-2027, o si la Fed o el
+BLS cambian una):
+
+1. Se bajan de las mismas páginas: federalreserve.gov/monetarypolicy/fomccalendars.htm,
+   bls.gov/schedule/news_release/cpi.htm y bls.gov/schedule/news_release/empsit.htm.
+2. Se escriben igual en los dos lados: la lista `NOTICIAS` de
+   `mercados/oro/tradingview/mapa.py` y los renglones `noticia(…)` de la
+   sección 7.8 del script.
+3. Se corre el banco y se compila el script, como se explica más arriba. El
+   banco revisa que las dos listas sean iguales y que cada fecha caiga donde
+   debe: la Fed un miércoles a las 14:00, el empleo un viernes a las 8:30 y el
+   IPC un día hábil a las 8:30.
+
+**Lo que revisa el banco de las noticias**, además de lo de siempre en cada
+minuto de las semanas reales y armadas:
+
+- que ningún renglón de la frase pase de 54 caracteres ni el de la noticia de 48
+  (el más largo midió 47);
+- el renglón, la frase y la línea del gráfico en 5 minutos reales: la Fed del
+  09-12 antes y después, el empleo del 04-12, el IPC del 10-11 y la víspera de
+  la Fed del 09-12, con Oro PRO comprado;
+- los bordes: la noticia en punto, una hora después y un minuto más, antes y
+  después de las fechas cargadas, y el cambio de hora de Nueva York del 01-11;
+- que el banco vea el error: sin el segundo renglón, la frase de las 14:10 del
+  09-12 tendría 55 caracteres, y el banco lo marca.
+
 **Cómo se pone.** Igual que en la sección 14:
 
 1. Copie el `oro_pro_estrategia.pine` nuevo en el editor de Pine.
@@ -1396,9 +1969,9 @@ en total):
 
 **Límites:**
 
-- **Aquí no se pudo compilar,** porque TradingView compila en sus servidores.
-  Se revisó con un lector de Pine y con las pruebas. Si al guardarlo sale un
-  error, se copia el mensaje y se corrige.
+- **Se compila antes de entregarlo,** con el mismo compilador del editor de
+  TradingView (el banco de pruebas, más arriba). Si al guardarlo sale un error
+  de todos modos, se copia el mensaje y se corrige.
 - **El mapa y el tablero cambian al cerrar cada vela de 1 minuto,** no con
   cada movimiento del precio: así trabaja la estrategia en TradingView. Por eso
   la distancia a la próxima señal se cuenta desde el cierre de la última vela,
@@ -1411,8 +1984,14 @@ en total):
   etiqueta.
 - **La Ruptura del mapa** se calcula con el precio del gráfico. El robot compra
   con el precio de compra (ask), que va el spread más arriba.
-- **El dato de empleo** casi siempre es el primer viernes del mes, pero no
-  siempre: por eso dice «probable».
+- **Las velas de 1 hora de TradingView van del minuto 2 al minuto 2** en
+  Tickmill, y las del robot, en punto: la orden, el stop y la salida de la
+  Ruptura pueden salir algo distintos (ver «Las horas de la Ruptura en
+  TradingView no son las del robot»).
+- **Las fechas de las noticias van cargadas en el script,** del 28-10-2026 al
+  10-12-2027. Las de la Fed de 2027 son tentativas hasta la reunión anterior.
+  Si la Fed o el BLS cambian una, o después del 10-12-2027, hay que cargarlas de
+  nuevo (más arriba, «Cómo se cargan las fechas nuevas»).
 
 ---
 

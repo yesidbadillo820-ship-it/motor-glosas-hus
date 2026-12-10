@@ -1,6 +1,6 @@
 import re
 import uuid
-from typing import Optional
+from typing import Any, Optional
 from datetime import date, datetime, timedelta, timezone
 from fastapi import (
     APIRouter,
@@ -14,8 +14,9 @@ from fastapi import (
     Request,
     Response,
 )
+from app.core.rate_limit import limiter
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import (
@@ -254,6 +255,41 @@ class GenerarLoteRequest(BaseModel):
 class RefinarRequest(BaseModel):
     mensaje: str
     guardar: bool = False  # si True persiste el dictamen refinado en la BD
+
+
+# 08-12-2026 (Fase 5 de la auditoría, «response_model en las rutas de glosas más usadas»):
+# los contratos de lo que contestan «Refinar», «Corregir a mano» y la nota crédito, las rutas
+# por glosa que más llama la página de siempre. Las de «Refinar» admiten llaves de más
+# (`extra="allow"`): el veredicto nuevo las trae de `escrito_cambiado.lo_que_dice`.
+class RefinarOut(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    argumento_refinado: str
+    dictamen_html: str
+    guardado: bool
+    gemelos: int = Field(0, description="renglones del mismo grupo que recibieron el refinado")
+    veredicto_origen: str
+    bloqueado_para_radicar: bool
+    motivos_bloqueo: list[Any] = []
+    faltan_datos: list[Any] = []
+    sin_revisar: list[Any] = []
+    verificacion_citas: dict[str, Any] = {}
+
+
+class EscritoAManoOut(BaseModel):
+    glosa_id: int
+    texto: str
+    se_puede_corregir: bool
+    escritos: int
+    normas: Optional[list[str]] = None
+
+
+class NotaCreditoOut(BaseModel):
+    glosa_id: int
+    numero_nota_credito: Optional[str] = None
+    fecha_nota_credito: Optional[str] = None
+    valor_nota_credito: float
+    observacion: Optional[str] = None
 
 
 class EscritoAManoIn(BaseModel):
@@ -1456,7 +1492,11 @@ def buscar_por_id_o_factura(
 
 
 @router.post("/generar-lote")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("6/minute")
 async def generar_lote(
+    request: Request,
     data: GenerarLoteRequest,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -1730,8 +1770,12 @@ def _mismo_texto(argumento: str, dictamen_html: str) -> bool:
     return bool(nuevo) and nuevo in plano(dictamen_html)
 
 
-@router.post("/{glosa_id}/refinar")
+@router.post("/{glosa_id}/refinar", response_model=RefinarOut)
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("30/minute")
 async def refinar_dictamen_endpoint(
+    request: Request,
     glosa_id: int,
     data: RefinarRequest,
     db: Session = Depends(get_db),
@@ -1883,7 +1927,7 @@ async def refinar_dictamen_endpoint(
     }
 
 
-@router.get("/{glosa_id}/escrito-a-mano")
+@router.get("/{glosa_id}/escrito-a-mano", response_model=EscritoAManoOut)
 def leer_el_escrito_a_mano(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -3496,8 +3540,15 @@ def exportar_pdfs_radicables_zip(
         for g in glosas:
             # 25-11-2026 (HUS0000577566): el mismo PDF de la Bandeja. Con la glosa
             # del libro, el de sus conceptos; antes, su dictamen viejo.
+            # P-158: con las iniciales para quien no ve al paciente, como el PDF suelto.
+            ve = _puede_ver_paciente(current_user, g)
             try:
-                hecho = _pdf_radicable(db, g, elaborado=elaborado)
+                hecho = _pdf_radicable(
+                    db,
+                    g,
+                    elaborado=elaborado,
+                    paciente_visible=None if ve else (_paciente_visible(current_user, g) or ""),
+                )
             except Exception as e:
                 logger.warning(f"[pdf-zip] glosa {g.id}: PDF falló: {e}")
                 hecho = None
@@ -3511,6 +3562,7 @@ def exportar_pdfs_radicables_zip(
                 fname = fname[: -len(".pdf")] + f"_{g.id}.pdf"
             zf.writestr(fname, pdf_bytes)
             con_pdf.append(fname)
+            _anotar_la_descarga_del_pdf(db, current_user, g, ve)
         indice = (
             f"PDFs RADICABLES — RESPUESTA A GLOSA / OBJECIÓN\n"
             f"Generado: {ahora_utc().isoformat()}\n"
@@ -4529,7 +4581,9 @@ class EnviarCorreoInput(BaseModel):
     confirmó el reenvío de algo que ya salió.
 
     27-11-2026: `para`, las direcciones que el gestor dejó marcadas (sin ellas, todas),
-    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha."""
+    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha (desde el
+    09-12-2026, P-264, ya no destraba el envío real: esas no salen hasta que Cartera
+    las confirme)."""
 
     consecutivo: str = Field(..., min_length=1, max_length=40)
     prueba: bool = False
@@ -4889,7 +4943,7 @@ def registrar_decision_eps(
     return {"message": "Decisión registrada", "glosa_id": glosa_id, "decision_eps": decision}
 
 
-@router.get("/{glosa_id}/nota-credito")
+@router.get("/{glosa_id}/nota-credito", response_model=NotaCreditoOut)
 def obtener_nota_credito(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -6400,7 +6454,11 @@ def descargar_plantilla_masiva():
 
 
 @router.post("/importar-masiva/lote/{lote_id}/retry-fila")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("60/minute")
 async def retry_fila_lote(
+    request: Request,
     lote_id: int,
     fila_payload: dict,
     background_tasks: BackgroundTasks,
@@ -7820,6 +7878,9 @@ async def _correr_reanalisis_en_fondo(
 
 
 @router.post("/{glosa_id}/reanalizar")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("60/minute")
 async def reanalizar_glosa(
     glosa_id: int,
     data: ReanalizarRequest,
@@ -8224,6 +8285,8 @@ async def _reanalizar_impl(
         "soportes_leidos": soportes_leidos,
         "soportes_en_el_indice": soportes_en_el_indice,
         "avisos": avisos_de_los_soportes,
+        # P-89 (G-73): lo objetado guardado manda; si el texto dice otra cifra, se avisa.
+        "aviso_objetado": plata.get("aviso_objetado", ""),
     }
 
 
@@ -8564,7 +8627,15 @@ def descargar_dictamen_pdf_radicable(
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    hecho = _pdf_radicable(db, glosa, elaborado=(current_user.nombre or current_user.email or ""))
+    # P-158 (Yesid, 09-12-2026, G-73): quien no ve al paciente (E00) lo baja con las
+    # iniciales, y cada descarga queda en el registro de actividad.
+    ve = _puede_ver_paciente(current_user, glosa)
+    hecho = _pdf_radicable(
+        db,
+        glosa,
+        elaborado=(current_user.nombre or current_user.email or ""),
+        paciente_visible=None if ve else (_paciente_visible(current_user, glosa) or ""),
+    )
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
     if hecho is None:
@@ -8574,6 +8645,7 @@ def descargar_dictamen_pdf_radicable(
             "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
     pdf_bytes, fname = hecho
+    _anotar_la_descarga_del_pdf(db, current_user, glosa, ve)
     return StreamingResponse(
         iter([pdf_bytes]),
         media_type="application/pdf",
@@ -8581,7 +8653,25 @@ def descargar_dictamen_pdf_radicable(
     )
 
 
-def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
+def _anotar_la_descarga_del_pdf(db: Session, usuario: UsuarioRecord, glosa, ve: bool) -> None:
+    """P-158: cada descarga del PDF radicable queda en el registro de actividad,
+    con quién, de qué glosa y si llevaba el nombre del paciente o sus iniciales."""
+    AuditRepository(db).registrar(
+        usuario_email=usuario.email,
+        usuario_rol=usuario.rol,
+        accion="DESCARGAR_PDF_RADICABLE",
+        tabla="historial",
+        registro_id=glosa.id,
+        detalle=(
+            f"factura {glosa.factura or 's/n'} · "
+            + ("con el nombre del paciente" if ve else "con las iniciales del paciente")
+        ),
+    )
+
+
+def _pdf_radicable(
+    db: Session, glosa, elaborado: str = "", paciente_visible: Optional[str] = None
+) -> Optional[tuple[bytes, str]]:
     """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
 
     El mismo para el botón «PDF radicable» de la Bandeja, el paquete de «Radicar
@@ -8589,7 +8679,7 @@ def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[by
     Vive en `app/services/pdf_radicable.py` desde el 26-11-2026."""
     from app.services.pdf_radicable import pdf_radicable
 
-    return pdf_radicable(db, glosa, elaborado=elaborado)
+    return pdf_radicable(db, glosa, elaborado=elaborado, paciente_visible=paciente_visible)
 
 
 @router.get("/stats/por-codigo-respuesta")

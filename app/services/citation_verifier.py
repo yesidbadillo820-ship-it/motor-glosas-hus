@@ -4228,6 +4228,7 @@ def verificar_citas(
     evidencia: Optional[str] = None,
     documentos_recibidos: Optional[set[str]] = None,
     primer_dia_del_servicio=None,
+    texto_glosa: Optional[str] = None,
 ) -> dict:
     """Escanea el dictamen y devuelve un reporte de validación.
 
@@ -4263,6 +4264,11 @@ def verificar_citas(
     a la IA (`extractor_folios.documentos_a_la_vista` sobre el prompt enviado).
     Con ellas se avisa cuando el escrito afirma lo que dice un documento que
     no le llegó. Sin ellas (None) ese aviso no se da.
+
+    `texto_glosa` (09-12-2026, P-66): el texto de la glosa. Lo que el escrito copia de
+    ella entre comillas, tal cual, no es una cita falsa: es lo que el motor le entregó a
+    la IA (MG-08). Yesid: «Que la glosa cuente como lo que el motor le entrega a la IA:
+    citarla tal cual no es inventar». Sin él, como antes.
 
     Si el corpus no se puede importar, devuelve reporte vacío (no rompe nada).
     """
@@ -4813,6 +4819,9 @@ def verificar_citas(
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
             pass  # adorno: sin el anexo se verifica como antes: con el corpus del motor
+        # 09-12-2026 (P-66, G-73): y el texto de la glosa, aparte con su «|».
+        if texto_glosa:
+            corpus_normalizado += " | " + _normalizar(texto_glosa)
         # Los textos originales, con su nombre: solo se arman si alguna cita no
         # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
         _fuentes_armadas: list[list[tuple[str, str, str]]] = []

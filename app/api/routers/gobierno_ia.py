@@ -10,11 +10,15 @@ Solo lectura. La ven coordinación y administración: el gasto de IA es
 información de gestión, no operativa.
 """
 
-from __future__ import annotations
+# NOTA (07-12-2026, Fase 3.4 de la auditoría): este módulo ya NO usa
+# `from __future__ import annotations`. Con las anotaciones como texto, FastAPI 0.115
+# no las resuelve a través del tope por minuto (@limiter.limit) y el motor no
+# arranca («ForwardRef('UploadFile')»). Es lo mismo que ya dice credenciales.py.
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from app.core.rate_limit import limiter
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -22,6 +26,7 @@ from app.api.deps import get_coordinador_o_admin
 from app.core.logging_utils import huella_de_clave
 from app.database import get_db
 from app.models.db import AICallRecord, UsuarioRecord
+from app.services.estado_ia_modelos import es_admin
 
 router = APIRouter(prefix="/gobierno-ia", tags=["gobierno-ia"])
 
@@ -124,10 +129,14 @@ def resumen_gobierno_ia(
         .all()
     ]
 
+    # P-208 (G-73): el proveedor y el modelo solo los ve administración (regla
+    # del 06-10). Coordinación ve el gasto, el caché y las glosas más caras.
+    con_modelos = es_admin(current_user.rol)
     return {
         "ventana_dias": 30,
         "gasto": gasto,
-        "por_modelo": por_modelo,
+        "por_modelo": por_modelo if con_modelos else [],
+        "ve_los_modelos": con_modelos,
         "por_usuario": por_usuario,
         "cache": cache,
         "glosas_mas_caras": glosas_caras,
@@ -135,7 +144,11 @@ def resumen_gobierno_ia(
 
 
 @router.get("/probar-proveedores")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("6/minute")
 async def probar_proveedores(
+    request: Request,
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
 ):
     """Prueba de conexión: ¿responde cada proveedor de IA configurado?

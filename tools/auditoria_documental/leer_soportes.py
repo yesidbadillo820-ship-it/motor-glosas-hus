@@ -66,6 +66,10 @@ LA VERSIÓN 2026-11-20 (con lo que mostró la corrida con `--todas` del 20-11, a
   de una factura (listados, documentos del expediente, anexos de la acreencia). No van
   al Excel por factura: su texto queda en la base, para que la búsqueda de las
   pendientes (`buscar_pendientes.py`) busque también ahí.
+LA VERSIÓN 2026-12-10 (el archivo de facturación de la Clínica, origen 4, 09-12): con
+`--demas`, los PDF de ese archivo que llevan solo el número de una factura con la 8.1
+(«139632.pdf», «CGU183478.pdf») se leen primero. Siguen sin ser el PDF de la factura en el
+Excel por factura: lo que traen lo dice el informe de las glosadas (`glosadas_soportes.py`).
 SE PUEDE CORTAR (Ctrl+C) Y SEGUIR: cada PDF se guarda de una sola vez.
 VARIOS A LA VEZ: el OCR corre en varios procesos (`--procesos`; por defecto, los
 núcleos del PC menos uno, hasta 4).
@@ -104,7 +108,7 @@ import reconocimiento as rc  # noqa: E402
 rc.recordar_este_programa(__file__)
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-20"
+VERSION = "2026-12-10"
 METODO_OCR = "OCR"
 METODO_DIGITAL = "TEXTO_DIGITAL"  # el de la etapa 2
 SIN_LEER = "SIN_LEER"
@@ -904,6 +908,35 @@ def objetivos(
         por_factura[f["numero"]] = docs
     lista = sorted(grupos[0], key=donde.get) + sorted(grupos[1], key=donde.get)
     return lista, por_factura, lugares, vacios
+
+
+def documentos_de(
+    con: sqlite3.Connection, por_numero: dict[str, list[dict]]
+) -> tuple[dict[str, list[int]], dict[tuple[str, int], list[str]]]:
+    """(de cada factura, sus PDF distintos; de cada factura y PDF distinto, dónde está cada
+    copia), para PDF que no son el de la factura en `relacionar`: los del archivo de la
+    Clínica (09-12). Una copia se cambia por el primer documento con su misma huella, como
+    en `objetivos`."""
+    ids = {
+        (a, r): igual or i
+        for i, a, r, igual in con.execute(
+            "SELECT id, archivo_id, ruta_interna, igual_a FROM documentos"
+        )
+    }
+    por_factura: dict[str, list[int]] = {}
+    lugares: dict[tuple[str, int], list[str]] = defaultdict(list)
+    for numero, docs in por_numero.items():
+        distintos: list[int] = []
+        for d in docs:
+            original = ids.get((d["archivo_id"], d["ruta_interna"]))
+            if original is None:
+                continue
+            if original not in distintos:
+                distintos.append(original)
+            lugares[(numero, original)].append(_lugar(d))
+        if distintos:
+            por_factura[numero] = distintos
+    return por_factura, lugares
 
 
 def otros_escaneados(con: sqlite3.Connection, rel: dict) -> list[int]:
@@ -1743,6 +1776,11 @@ def _seccion_de_esta_corrida(corrida: dict) -> list[str]:
             L.append(
                 f"  de los demás PDF escaneados (--demas): {rc._miles(corrida.get('pdf_otros', 0))}"
             )
+            if corrida.get("pdf_clinica_81"):
+                L.append(
+                    "    de ellos, del archivo de la Clínica y de facturas con la 8.1:"
+                    f" {rc._miles(corrida['pdf_clinica_81'])}"
+                )
     if corrida.get("con_ocr"):
         L.append(
             f"  páginas con OCR: {rc._miles(corrida['con_ocr'])} en"
@@ -2294,7 +2332,8 @@ def main(argv: list[str] | None = None) -> int:
         avance.decir(
             f"  {rc._miles(len(facturas))} facturas reclamadas; con la glosa 8.1: {rc._miles(len(primero))}."
         )
-        rel = rl.relacionar(facturas, rl.documentos_de_los_origenes(con), nit)
+        docs = rl.documentos_de_los_origenes(con)
+        rel = rl.relacionar(facturas, docs, nit)
         lista_docs, por_factura, lugares, vacios = objetivos(con, facturas, rel, primero, a.todas)
         # Lo terminado no se repite. Solo se reintenta un PDF al que le falló el OCR de
         # alguna página; uno vacío, dañado o con clave no cambia por volverlo a leer.
@@ -2306,6 +2345,17 @@ def main(argv: list[str] | None = None) -> int:
             )
         }
         otros = otros_escaneados(con, rel) if a.demas else []
+        # Del archivo de facturación de la Clínica (09-12), primero los PDF de las facturas
+        # con la 8.1: si la corrida se corta, lo que más importa ya quedó leído.
+        origenes = {n: (r, rl.pista_del_origen(con, n)) for n, r in raices.items()}
+        de_la_clinica, _donde = documentos_de(
+            con,
+            rl.pdfs_con_solo_el_numero(
+                docs, primero, frozenset(rl.origenes_de_la_acreencia(origenes))
+            ),
+        )
+        clinica_81 = {d for ds in de_la_clinica.values() for d in ds} & set(otros)
+        otros = [d for d in otros if d in clinica_81] + [d for d in otros if d not in clinica_81]
         pendientes = [d for d in lista_docs + otros if d not in bien]
         faltan_todos = paginas_sin_texto(con, pendientes)
         if a.piloto:
@@ -2320,6 +2370,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"  Con --demas, además: {rc._miles(len(otros))} PDF escaneados que no son el PDF"
                 f" de una factura; ya leídos: {rc._miles(sum(1 for d in otros if d in bien))}."
             )
+            if clinica_81:
+                avance.decir(
+                    f"  De ellos, {rc._miles(len(clinica_81))} del archivo de la Clínica son de"
+                    " facturas con la 8.1: van primero."
+                )
         avance.decir(
             f"  En esta corrida: {rc._miles(len(pendientes))} PDF, con ≈ {rc._miles(por_ocr)} páginas"
             f" para OCR (≈ {rc._duracion(por_ocr * SEGUNDOS_POR_PAGINA / procesos)} al ritmo de la"
@@ -2362,6 +2417,7 @@ def main(argv: list[str] | None = None) -> int:
         corrida["pdf_81"] = sum(1 for d in pendientes if d in de_la_81)
         corrida["pdf_otros"] = sum(1 for d in pendientes if d in de_otros and d not in de_la_81)
         corrida["pdf_resto"] = len(pendientes) - corrida["pdf_81"] - corrida["pdf_otros"]
+        corrida["pdf_clinica_81"] = sum(1 for d in pendientes if d in clinica_81)
         corrida["todas"], corrida["demas"] = a.todas, a.demas
         todos = sorted({d for docs in por_factura.values() for d in docs} | de_otros)
         corrida["reclasificadas"] = reclasificar(con, todos)

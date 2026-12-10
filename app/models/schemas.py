@@ -31,6 +31,20 @@ class GlosaInput(BaseModel):
     numero_factura: Optional[str] = Field(
         default=None, max_length=50, description="Número de factura objetada"
     )
+
+    @field_validator("numero_factura", mode="before")
+    @classmethod
+    def factura_sin_numero_es_vacia(cls, v):
+        """Una factura sin un solo número no es factura: va como vacía («»), igual que
+        el campo sin llenar. El campo en blanco se deja como venía.
+
+        07-12-2026. El 01-12 un análisis de FAMISANAR llegó con «HUS» en el campo, y
+        el motor buscó el RIPS de la factura «HUS» (`MEDIR_TIEMPOS_DE_ANALIZAR --rips`
+        en el PC). Vacía, la ruta la rescata del texto de la glosa."""
+        if isinstance(v, str) and v.strip() and not any(c.isdigit() for c in v):
+            return ""
+        return v
+
     numero_radicado: Optional[str] = Field(
         default=None, max_length=50, description="Número de radicado de la glosa"
     )
@@ -676,6 +690,34 @@ class ValidacionAdresIniciadaOut(BaseModel):
     # Los que se subieron y no se tuvieron en cuenta, por su extensión
     # (11-11-2026): antes se descartaban sin avisar.
     descartados: list[str] = []
+
+
+class HallazgoFurOut(BaseModel):
+    """Un hallazgo de la revisión del FUR: dónde, qué pasa y cómo se arregla."""
+
+    donde: str
+    que: str
+    como: str = ""
+    nivel: str = "ERROR"  # ERROR o AVISO
+
+
+class RevisionFurOut(BaseModel):
+    """La revisión del Excel del FUR y del FUR de servicios (09-12-2026,
+    `app/services/prevalidador_fur.py`)."""
+
+    veredicto: str  # SIN_REPAROS, CON_ADVERTENCIAS o CON_ERRORES
+    titulo: str
+    factura: str = ""
+    nit: str = ""
+    servicios: int = 0
+    valor: float = 0.0
+    errores: int = 0
+    avisos: int = 0
+    fur: list[HallazgoFurOut] = []
+    ser: list[HallazgoFurOut] = []
+    cruce: list[HallazgoFurOut] = []
+    revisado: list[str] = []
+    no_revisado: list[str] = []
 
 
 class ContratoOut(BaseModel):

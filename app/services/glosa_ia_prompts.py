@@ -1450,7 +1450,7 @@ NIVEL TÉCNICO-OPERATIVO:
 - Resolución 1403/2007 (servicio farmacéutico).
 - Circular Externa 047/2025 MinSalud (Manual SOAT 2026 indexado a UVB).
 - UVB 2026 = $12.110 (Res. MinHacienda 31/12/2025). Fórmula: Tarifa_UVB × $12.110 → centena más próxima.
-- Resolución 054/2026 ESE HUS + Resolución 124/2026 ESE HUS (tarifas propias del hospital, aplica cuando contrato dice "PROPIAS"). SMDLV 2026 ≈ $58.375.
+- Resolución 054/2026 ESE HUS + Resolución 124/2026 ESE HUS (tarifas propias del hospital, aplica cuando contrato dice "PROPIAS"). Cada código trae su valor en pesos: di que el valor sale de la resolución y NO escribas la multiplicación del factor por el SMDLV (los valores de la resolución están redondeados y la cuenta no da exacta).
 - Art. 617 Estatuto Tributario (requisitos de la factura). OJO con las de la
   DIAN: la Res. 042/2020 fue derogada por la Res. DIAN 000165 de 2023, y la
   Res. 506/2021 no es de la DIAN sino de MinSalud y tampoco rige.
@@ -1819,6 +1819,12 @@ PROHIBICIONES DURAS:
 """
 )
 
+# 09-12-2026 — P-173 (G-73; Yesid: «R: de acuerdo con las 54»). La regla del art. 57 decía
+# «NO menciones el Art. 57» en toda glosa a tiempo, y la 8.septies pide rebatir por su nombre
+# la norma que cite la entidad. En D24 la entidad le atribuía al art. 57 «cinco días
+# calendario» para amenazar con la aceptación tácita. Quedó: «Corregir el plazo (quince días
+# hábiles), que es lo que dice el artículo». La frase entre comillas es la del texto del
+# artículo en `normativa_completa` (verificado contra el normograma de la Supersalud).
 SYSTEM_SO = (
     SYSTEM_BASE
     + """
@@ -1827,7 +1833,10 @@ ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, 
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
-• Si la glosa está dentro de términos, NO menciones el Art. 57 Ley 1438/2011.
+• Si la glosa está dentro de términos, NO menciones el Art. 57 Ley 1438/2011, salvo que la
+  propia glosa lo cite con otro plazo para responder. Entonces corrige el plazo con lo que
+  dice el artículo: el prestador responde «dentro de los quince (15) días hábiles siguientes a su recepción».
+  No le atribuyas nada más.
 • Cita Res. 2284/2023 (Manual Único, causales taxativas) y Res. 1995/1999.
 
 ESQUELETO (no copiar literal — apóyate en los soportes reales del PDF):
@@ -2929,7 +2938,11 @@ def habla_del_regimen_de_salud(texto: str | None) -> bool:
 # Policía. Si Yesid lo confirma para el Dispensario, se agrega "DISPENSARIO" a
 # esta tupla y se le pone la orden («No tienes el texto de ese plan…») en
 # `contexto_contractual_enriquecido._regimen_especial_texto`.
-_CLAVES_DEL_PLAN_SIN_SU_TEXTO = ("POLICIA NACIONAL",)
+# 09-12-2026 — P-70 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Aplicarlo también
+# al Dispensario: el plan es el mismo y el motor no tiene su texto». Con eso, los escritos
+# B07-1 y B07-2 de la batería del 05-10 («…ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD
+# MILITAR…») pasan a segundo intento y, si la IA insiste, a NO LISTO.
+_CLAVES_DEL_PLAN_SIN_SU_TEXTO = ("POLICIA NACIONAL", "DISPENSARIO")
 # Los regímenes, con el nombre que les da `regimen_propio`.
 REGIMENES_DEL_PLAN_SIN_SU_TEXTO = frozenset(
     REGIMEN_ESPECIAL[_clave].strip().splitlines()[0].split("—", 1)[-1].strip()
@@ -2939,7 +2952,8 @@ REGIMENES_DEL_PLAN_SIN_SU_TEXTO = frozenset(
 
 def es_regimen_del_plan_sin_su_texto(regimen: str | None) -> bool:
     """¿El régimen (el nombre que da `regimen_propio`, o su bloque entero) es uno de
-    los que no afirman qué incluye el plan de sanidad? Hoy, solo la Policía."""
+    los que no afirman qué incluye el plan de sanidad? La Policía y, desde P-70
+    (09-12-2026), el Dispensario."""
     renglones = (regimen or "").strip().splitlines()
     return (
         bool(renglones)
@@ -3638,6 +3652,37 @@ def como_ofrecer_el_soporte(
     return sin_precisar
 
 
+# 09-12-2026 — P-61 (G-73). En la glosa de soportes que pide la orden médica o el resultado
+# («Ninguna norma, solo el ofrecimiento del soporte: no se cita lo que no aplica»), el módulo
+# SO no le manda a la IA citar la Res. 2284 y la Res. 1995 ni le describe la historia clínica.
+# Lo decide `la_glosa_pide_la_orden_o_el_resultado`, la misma función del user prompt.
+_SO_LA_HISTORIA_CLINICA = (
+    " La historia clínica es, para el hospital, la prueba documental idónea de la atención; "
+    "la Res. 1995/1999 (art. 1) la define como documento privado, obligatorio y sometido a "
+    "reserva, y no dice más que eso."
+)
+_SO_CITA_LAS_NORMAS = "• Cita Res. 2284/2023 (Manual Único, causales taxativas) y Res. 1995/1999."
+_SO_SIN_NORMA = (
+    "• No cites norma: la glosa pide la orden médica o el resultado, y la respuesta es el "
+    "ofrecimiento del soporte que se pide."
+)
+_SO_P3_CON_NORMAS = (
+    "P3 cita Resolución 1995/1999 (art. 1: define la historia clínica) + Art. 177 Ley\n"
+    "100/1993. Que la historia clínica\n"
+    "es la prueba documental idónea lo sostiene el hospital, no la resolución.\n"
+)
+_SO_P3_SIN_NORMA = "P3 ofrece el soporte que se pide, sin citar norma.\n"
+
+
+def _so_sin_norma(base: str) -> str:
+    """El módulo SO sin la orden de citar normas (P-61)."""
+    return (
+        base.replace(_SO_LA_HISTORIA_CLINICA, "")
+        .replace(_SO_CITA_LAS_NORMAS, _SO_SIN_NORMA)
+        .replace(_SO_P3_CON_NORMAS, _SO_P3_SIN_NORMA)
+    )
+
+
 def _ya_lo_preciso_la_entidad(
     base: str, regla_del_caso: bool, documento_que_precisa: str = ""
 ) -> str:
@@ -3664,6 +3709,7 @@ def get_system_prompt(
     fecha_hecho=None,
     regla_del_caso: bool = False,
     documento_que_precisa: str = "",
+    texto_glosa: str | None = None,
 ) -> str:
     """Retorna el system prompt especializado + régimen especial.
 
@@ -3687,6 +3733,9 @@ def get_system_prompt(
     base = SYSTEM_MAP.get(prefijo.upper(), SYSTEM_FA)
     if regla_del_caso or documento_que_precisa:
         base = _ya_lo_preciso_la_entidad(base, regla_del_caso, documento_que_precisa)
+    # P-61 (09-12-2026): `texto_glosa` es el mismo que recibe el user prompt.
+    if la_glosa_pide_la_orden_o_el_resultado(prefijo, texto_glosa):
+        base = _so_sin_norma(base)
     # La fecha del hecho decide QUÉ contrato aplica (la malla resuelve por
     # vigencia). Sin fecha se asume hoy, que era el comportamiento anterior.
     contrato = get_contrato(eps, fecha_hecho)
@@ -3753,7 +3802,15 @@ CALCULADORA TARIFARIA OBLIGATORIA:
     # incluye el servicio, porque el motor no tiene su texto.
     # Sigue siendo texto estático por régimen: no rompe la caché.
     if prefijo.upper() == "CO" and es_regimen_del_plan_sin_su_texto(bloque_regimen):
-        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA)
+        # P-70 (09-12-2026): el mismo argumento al Dispensario, con su nombre.
+        _argumento = (
+            _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA
+            if "POLIC" in _sin_tildes(bloque_regimen).upper().splitlines()[0]
+            else _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA.replace(
+                "(Policía Nacional)", "(Dispensario y Fuerzas Militares)"
+            )
+        )
+        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _argumento)
     if bloque_regimen:
         bloque_regimen = (
             "\n══════════════════════════════════════════════\n"
@@ -4302,12 +4359,47 @@ def _recortado_en_palabra(texto: str, tope: int) -> str:
     return corte + " […]"
 
 
+# 09-12-2026 — P-61 (G-73; Yesid: «R: de acuerdo con las 54. Hágalas con su prueba y en PR en
+# borrador»). Quedó: «Ninguna norma, solo el ofrecimiento del soporte: no se cita lo que no
+# aplica». La glosa de soportes que pide la orden médica o el resultado (N08: «NO SE ANEXA ORDEN
+# MEDICA NI RESULTADO DEL HEMOGRAMA») recibía la Res. 1995 de 1999 (historia clínica), la 866 de
+# 2021 (su interoperabilidad) y, por el agente jurídico, la 948 de 2026 (RIPS): ninguna trata de
+# la orden ni del resultado. Si la glosa también pide la historia clínica, la epicrisis o el
+# RIPS, esas normas sí vienen al caso y todo queda como antes.
+_RE_PIDE_LA_ORDEN_O_EL_RESULTADO = re.compile(
+    r"\bORDEN(?:ES)?\s+MEDICAS?\b|(?<!COMO )\bRESULTADOS?\b"
+)
+_RE_PIDE_LO_QUE_SI_TIENE_NORMA = re.compile(r"\bHISTORIA\s+CLINICA\b|\bEPICRISIS\b|\bRIPS\b")
+_FUNDAMENTO_SIN_NORMA = (
+    "\n[FUNDAMENTO DE ESTA GLOSA]\n"
+    "La glosa pide la orden médica o el resultado. No cites ninguna norma como fundamento: "
+    "la respuesta es el ofrecimiento del soporte que se pide.\n"
+)
+
+
+def la_glosa_pide_la_orden_o_el_resultado(codigo: str, texto_glosa: str | None) -> bool:
+    """¿Es una glosa de soportes que pide solo la orden médica o el resultado? (P-61)
+
+    Sin el texto de la glosa no se sabe, y la respuesta es «no»: todo sigue como antes.
+    """
+    if not (codigo or "").upper().startswith("SO"):
+        return False
+    t = _sin_tildes(texto_glosa or "").upper()
+    return bool(_RE_PIDE_LA_ORDEN_O_EL_RESULTADO.search(t)) and not (
+        _RE_PIDE_LO_QUE_SI_TIENE_NORMA.search(t)
+    )
+
+
 def _sin_normas_de_otro_tema(claves: list, codigo: str, texto_glosa: str) -> list:
     """Quita del material del prompt las normas de un tema que la glosa no toca.
 
-    Hoy solo cubre el caso evidenciado: glosas AU cuyo motivo escrito no
-    menciona autorización. El resto de familias queda igual.
+    Cubre dos casos evidenciados: glosas AU cuyo motivo escrito no menciona
+    autorización, y (P-61) glosas de soportes que piden la orden médica o el
+    resultado, que se quedan sin ninguna norma, como decidió Yesid. El resto de
+    familias queda igual.
     """
+    if la_glosa_pide_la_orden_o_el_resultado(codigo, texto_glosa):
+        return []
     if not claves or not _glosa_au_sin_tema_de_autorizacion(codigo, texto_glosa):
         return claves
     filtradas = [c for c in claves if c.upper() not in _NORMAS_DE_AUTORIZACION]
@@ -4636,20 +4728,41 @@ def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
     PACIENTE INGRESA POR URGENCIAS EN TRIAGE II») también se queda.
     """
     from app.services.catalogo_glosas import (
+        el_manual_nombra_la_urgencia,
         la_definicion_al_comienzo,
+        tiene_nota_en_el_manual,
         tramos_que_repiten_la_definicion,
     )
 
     texto = texto_glosa or ""
     codigos = set(re.findall(r"\b[A-Z]{2}\d{4}\b", texto.upper()))
+    # P-55 (09-12-2026): la nota que el Manual le pone al concepto («No aplica en el
+    # caso de traslado asistencial de pacientes en condición de urgencias», y su resumen
+    # «no aplica en urgencias») es del Manual: esa urgencia no la escribe la entidad.
+    if any(tiene_nota_en_el_manual(c) for c in codigos):
+        texto = _RE_LA_NOTA_DE_LAS_URGENCIAS.sub(" ", texto)
     for tramo in tramos_que_repiten_la_definicion(texto):
         for oracion in _FIN_DE_ORACION.split(tramo):
             oracion = oracion.strip(" .,;:-–—")
-            definiciones = [la_definicion_al_comienzo(c, oracion) for c in sorted(codigos)]
-            definicion = max(definiciones, key=len, default="").strip(" .,;:-–—")
+            pares = [(la_definicion_al_comienzo(c, oracion), c) for c in sorted(codigos)]
+            definicion, codigo = max(pares, key=lambda p: len(p[0]), default=("", ""))
+            definicion = definicion.strip(" .,;:-–—")
             if oracion and definicion:
-                texto = texto.replace(definicion, " ")
+                # P-55: si el nombre oficial de la causal no habla de urgencias, la
+                # urgencia que la entidad mete en él («TRASLADO ASISTENCIAL DE URGENCIA
+                # SIN AUTORIZACION») la escribió ella, y se queda.
+                quedan = (
+                    " ".join(_RE_PALABRA_DE_URGENCIA.findall(definicion))
+                    if el_manual_nombra_la_urgencia(codigo) is False
+                    else ""
+                )
+                texto = texto.replace(definicion, f" {quedan} ")
     return texto
+
+
+# P-55: la nota del Manual sobre las urgencias, completa o resumida.
+_RE_LA_NOTA_DE_LAS_URGENCIAS = re.compile(r"\bNO\s+APLICA\b[^.;\n]*?\bURGENCIAS?\b", re.IGNORECASE)
+_RE_PALABRA_DE_URGENCIA = re.compile(r"\b(?:URGENCI|EMERGENCI)\w*", re.IGNORECASE)
 
 
 # Con qué palabras encadena una entidad la segunda objeción. Sin alguna de
@@ -4829,7 +4942,10 @@ _RE_NOMBRA_LA_URGENCIA = re.compile(r"URGENCI|EMERGENCI", re.IGNORECASE)
 
 
 def dato_del_art_168(
-    codigo: Optional[str], texto_glosa: Optional[str], regimen: Optional[str] = None
+    codigo: Optional[str],
+    texto_glosa: Optional[str],
+    regimen: Optional[str] = None,
+    es_arl: bool = False,
 ) -> str:
     """El renglón que le dice a la IA si el art. 168 de la Ley 100 viene al caso.
 
@@ -4868,6 +4984,27 @@ def dato_del_art_168(
             "de esa ley. No cites el art. 168 de la Ley 100 ni copies su texto, aunque el "
             "system prompt lo ofrezca para las urgencias (decisiones del auditor del 13-10 y "
             "del 14-10-2026).\n"
+        )
+    # 09-12-2026 — P-141 (G-73). Yesid: «No se cita en ARL: manda MG-09, que es la regla de
+    # esas entidades». Antes, a una ARL con una urgencia se le decía «VIENE AL CASO… puedes
+    # citarlo», y su propio bloque de régimen le prohíbe el art. 168 (caso B06, POSITIVA).
+    if es_arl:
+        if la_urgencia_viene_al_caso(texto_glosa):
+            return (
+                "\n[URGENCIA DE UNA ARL — EL ART. 168 NO SE CITA]\n"
+                "El pagador es una ARL: en riesgos laborales no cites el art. 168 de la Ley 100 "
+                "ni copies su texto. Si defiendes que la urgencia no requería autorización, el "
+                "fundamento es el art. 14 de la Ley Estatutaria 1751 de 2015, que rige para "
+                "todos: la atención de urgencia no requiere autorización. Nómbralo por su número "
+                "y di eso con tus palabras, sin comillas: el motor no tiene su texto literal "
+                "(decisiones del auditor del 14-10 y del 09-12-2026).\n"
+            )
+        return (
+            "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — NO VIENE AL CASO EN ESTA GLOSA]\n"
+            "Según lo que escribe la entidad, esta glosa no es de una urgencia, y además el "
+            "pagador es una ARL, donde el art. 168 de la Ley 100 no se cita. No lo cites ni "
+            "copies su texto, aunque el system prompt lo ofrezca para las urgencias "
+            "(decisiones del auditor del 13-10 y del 09-12-2026).\n"
         )
     if el_art_168_viene_al_caso(texto_glosa):
         if not es_au:
@@ -5888,6 +6025,9 @@ def build_user_prompt(
         logger.warning(
             "[NORMATIVA-LITERAL] bloque de normativa literal no construido", exc_info=True
         )
+    # P-61 (09-12-2026): sin norma, y dicho a la IA para que no traiga una de memoria.
+    if la_glosa_pide_la_orden_o_el_resultado(codigo, texto_glosa):
+        bloque_normativa_str = _FUNDAMENTO_SIN_NORMA
 
     # De qué trata el código de glosa, para la refutación directa del párrafo 2.
     #
@@ -5965,7 +6105,9 @@ def build_user_prompt(
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
     # 13-10-2026 (R1-08 b): si el art. 168 viene al caso, junto a la causal.
     try:
-        bloque_taxativo_str += dato_del_art_168(codigo, texto_glosa, _regimen_279)
+        bloque_taxativo_str += dato_del_art_168(
+            codigo, texto_glosa, _regimen_279, es_arl=_es_arl_del_bloque
+        )
     except Exception:  # noqa: BLE001 — sin el dato, como antes
         logger.debug("[ART-168] dato del caso no inyectado", exc_info=True)
 
@@ -5986,16 +6128,20 @@ def build_user_prompt(
         # 13-10-2026 (batería 9c39ebc3; decisión de Yesid: «Quitar el empuje»):
         # si lo que pide la entidad está en la lista del anexo de ese servicio
         # —la misma que ve la IA—, sin el argumento del soporte adicional.
-        _pide_lo_exigible = False
+        # 09-12-2026 — P-54 (G-73): «Darlo solo cuando el motor sabe que el documento no
+        # está». Sin el documento, sin el servicio o sin reconocerlo, ya no va
+        # (`se_sabe_que_no_esta_en_la_lista`). Solo la familia SO tiene ese argumento.
+        _sabe_que_no_esta = False
         if (codigo or "").upper().startswith("SO") and documento_que_precisa:
             try:
-                from app.services.anexos_soportes import lo_que_pide_es_exigible
+                from app.services.anexos_soportes import se_sabe_que_no_esta_en_la_lista
 
-                _pide_lo_exigible = lo_que_pide_es_exigible(
+                _sabe_que_no_esta = se_sabe_que_no_esta_en_la_lista(
                     texto_glosa or "", documento_que_precisa
                 )
-            except Exception:  # noqa: BLE001 — sin el anexo, como antes
+            except Exception:  # noqa: BLE001 — sin el anexo no se sabe: sin el argumento
                 logger.debug("[ANEXO-SOPORTES] exigibilidad no calculada", exc_info=True)
+        _pide_lo_exigible = not _sabe_que_no_esta
         cls = (
             []
             if _es_arl_prompt
@@ -6534,6 +6680,14 @@ def build_user_prompt(
                     else "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
                     "     institucional a disposición de la entidad.\n"
                 )
+                # P-61 (09-12-2026, G-73): la glosa que pide la orden médica o el
+                # resultado no lleva norma; la respuesta es el ofrecimiento del soporte.
+                if la_glosa_pide_la_orden_o_el_resultado(codigo, texto_glosa):
+                    _regla_2_del_aviso = (
+                        "  2. No cites ninguna norma (FUNDAMENTO DE ESTA GLOSA): la respuesta\n"
+                        "     es el ofrecimiento del soporte que se pide.\n"
+                    )
+                    _regla_3_del_aviso = _regla_3_del_aviso.replace(" (Res. 1995/1999)", "")
                 # 14-10-2026 (decisión de Yesid, H09): «Constancia de urgencia si
                 # aplica (Art. 168 Ley 100)» sin la referencia al art. 168 en un
                 # régimen del art. 279. El documento se sigue sugiriendo.
@@ -6576,7 +6730,12 @@ def build_user_prompt(
             + (
                 "  Aprovecha los datos del PDF: cita folios, fechas, diagnósticos y médicos que APAREZCAN en los soportes.\n"
                 if _pdf_len > 0
-                else "  Sin PDFs adjuntos: fundamenta en contrato y normativa; NO cites folios ni hallazgos clínicos.\n"
+                # P-61 (09-12-2026): sin norma, solo el ofrecimiento del soporte.
+                else (
+                    "  Sin PDFs adjuntos: ofrece el soporte que se pide, sin citar norma; NO cites folios ni hallazgos clínicos.\n"
+                    if la_glosa_pide_la_orden_o_el_resultado(codigo, texto_glosa)
+                    else "  Sin PDFs adjuntos: fundamenta en contrato y normativa; NO cites folios ni hallazgos clínicos.\n"
+                )
             )
         )
     else:
@@ -6603,11 +6762,17 @@ def build_user_prompt(
             + (
                 f"      NO escribas 'SOBRE {_codigo_del_ejemplo(codigo)}' ni 'EL CÓDIGO DE LA GLOSA': el código va\n"
                 f"      pegado a la palabra GLOSA.\n"
-                f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
-                f"      + contacto. TODO en un solo párrafo fluido.\n"
-                f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"
-                f"  ⚠ NO repitas el código de glosa ni el servicio entre párrafos.\n"
-                f"  ⚠ Ve directo al punto. Cada frase debe aportar argumento único.\n"
+                + (
+                    # P-61 (09-12-2026): sin norma, solo el ofrecimiento del soporte.
+                    "    • P2 (70-100 palabras): El ofrecimiento del soporte que se pide, sin citar\n"
+                    "      norma, + petición conciliadora + contacto. TODO en un solo párrafo fluido.\n"
+                    if la_glosa_pide_la_orden_o_el_resultado(codigo, texto_glosa)
+                    else "    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
+                    "      + contacto. TODO en un solo párrafo fluido.\n"
+                )
+                + "  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"
+                "  ⚠ NO repitas el código de glosa ni el servicio entre párrafos.\n"
+                "  ⚠ Ve directo al punto. Cada frase debe aportar argumento único.\n"
             )
         )
 
@@ -6626,9 +6791,12 @@ def build_user_prompt(
             "    'CONFIGURA UN DESCONOCIMIENTO DEL MARCO CONTRACTUAL', 'SE INSTA AL PRONUNCIAMIENTO\n"
             "    DEFINITIVO'.\n"
             "  • Invoca explícitamente Art. 57 Ley 1438/2011: plazo para conciliación.\n"
-            "  • Cierre OBLIGATORIO con: 'De persistir la ratificación sin acuerdo en mesa de\n"
-            "    conciliación, la ESE HUS se reserva el derecho de acudir ante las autoridades\n"
-            "    competentes para resolver el conflicto en los términos de ley.'\n"
+            # 09-12-2026 (P-48, G-73): el cierre decía «la ESE HUS se reserva el
+            # derecho de acudir ante las autoridades competentes». Yesid aprobó
+            # cambiarlo por la frase de MG-07, la misma de los textos fijos.
+            "  • Cierre OBLIGATORIO con: 'Se solicita el levantamiento de la glosa ratificada;\n"
+            "    de no hacerlo, se acudirá a la conciliación y, de ser necesario, a la\n"
+            "    Superintendencia Nacional de Salud.'\n"
             "  • NO cruces la línea de lo hostil: sigue sin 'SE EXIGE', 'ACTO ABUSIVO', 'OBLIGA A'.\n"
         )
     elif tono_norm == "neutral":
@@ -6704,7 +6872,9 @@ def build_user_prompt(
     # Revisión en contra del 13-10 (decisión de Yesid del 09-10: la institucional,
     # «como referencia»): con la tarifa del catálogo y no del contrato, este
     # bloque también la llamaba «Pactado», al lado del BLOQUE 1 que dice «no
-    # pactada». La acción que sugiere sigue igual: es la pregunta P-43.
+    # pactada». Desde MG-25 (26-11-2026) la acción es REVISAR. P-43 se resolvió el
+    # 09-12-2026 (G-73): el escrito que reconoce el excedente y aun así pide todo
+    # queda NO LISTO (`frenos_del_escrito.reconoce_el_excedente_y_pide_todo`).
     _rotulo_pactado = "Referencia " if referencia_no_pactada else "Pactado    "
     _vf = _parsear_valor_cop(valor_facturado)
     _vp = _parsear_valor_cop(valor_pactado)

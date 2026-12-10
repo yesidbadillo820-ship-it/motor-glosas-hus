@@ -159,6 +159,8 @@ class Sesion:
     usadas: list[int] = field(default_factory=list)
     faltaron: list[tuple[str, str]] = field(default_factory=list)
     prompts_distintos: int = 0
+    #: 09-12-2026 (P-295): lo que el quality gate no dejó pasar en este análisis.
+    corridas_del_gate: list[dict] = field(default_factory=list)
 
     def responder(self, rol: str, tipo: str, system: str, user: str) -> tuple[str, str]:
         """La respuesta grabada para esta llamada, sin llamar a la IA.
@@ -268,6 +270,24 @@ def llamada_grabable(tipo: str) -> Callable:
     return decorar
 
 
+def anotar_corrida_del_gate(estado: str, razones: list[str]) -> None:
+    """Anota en la grabación de este análisis lo que el quality gate no dejó pasar.
+
+    09-12-2026 (P-295, G-73). Yesid: «Que la medición diga en qué glosa salió cada cita
+    frenada». La base del motor guarda cada corrida del gate (`quality_gate_runs`), pero
+    sin la factura: el análisis corre antes de que la glosa se guarde. La grabación sí la
+    tiene, así que aquí queda el estado y los motivos de cada corrida, y
+    `tools/medir_quality_gate.py` los lee con la factura, el código y la entidad.
+    Solo al grabar: una repetición no es una corrida de verdad.
+    """
+    sesion = _SESION.get()
+    if sesion is None or sesion.modo != "grabar":
+        return
+    sesion.corridas_del_gate.append(
+        {"estado": str(estado or ""), "razones": [str(r) for r in (razones or [])][:10]}
+    )
+
+
 def grabar_analisis(fn: Callable) -> Callable:
     """Decorador de GlosaService.analizar: graba la glosa al terminar bien.
 
@@ -294,6 +314,9 @@ def grabar_analisis(fn: Callable) -> Callable:
             resultado = await fn(servicio, *args, **kwargs)
         finally:
             _SESION.reset(token)
+        if sesion.corridas_del_gate:
+            # La repetición no lo lee (`argumentos_para_repetir` toma solo lo que entró).
+            entradas["quality_gate"] = list(sesion.corridas_del_gate)
         _encolar(
             entradas, sesion.llamadas, foto_del_resultado(resultado), time.monotonic() - inicio
         )

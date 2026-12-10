@@ -123,6 +123,37 @@ def test_lo_que_quedo_ok_en_cualquiera_de_los_reportes_no_se_repite(tmp_path):
     assert ids == [2]
 
 
+def test_lo_que_siifa_ya_tenia_respondido_no_se_arma_para_corregir(tmp_path):
+    """SIIFA no deja cambiar una respuesta. Si rechazó la del bot porque el
+    seguimiento ya tenía una, no hay nada que corregir ni que volver a subir:
+    saldría rechazada otra vez. Pasó cuatro veces en el ISABU el 07-12-2026.
+
+    Vale para el estado nuevo y para el renglón viejo, que quedaba como ERROR.
+    """
+    rechazo = (
+        "HTTP 400: Se produjeron uno o más errores de validación. — "
+        "{'IdSeguimientoFacturaDevolucion': ['El seguimiento de factura con devolución "
+        "especificado ya tiene un registro previo de respuesta y no se puede modificar.']}"
+    )
+    excel = _excel(tmp_path, [_fila(1), _fila(2), _fila(3), _fila(4)])
+    reporte = tmp_path / "reporte.csv"
+    reporte.write_text(
+        "id_seguimiento_factura_glosa,numero_factura,estado,detalle,fecha_hora\n"
+        "1,HUS454747,OK,,2026-12-07T10:59:00\n"
+        f'2,HUS454747,YA_TENIA_RESPUESTA,"{rechazo}",2026-12-07T10:59:50\n'
+        f'3,HUS454747,ERROR,"{rechazo}",2026-12-07T11:02:49\n'
+        "4,HUS454747,ERROR,HTTP 500: error saving the entity changes,2026-12-07T11:03:00\n",
+        encoding="utf-8",
+    )
+    salida = tmp_path / "corregidas.xlsx"
+
+    _correr(excel, [reporte], salida)
+
+    ws = load_workbook(salida).active
+    ids = [ws.cell(row=r, column=1).value for r in range(2, ws.max_row + 1)]
+    assert ids == [4], "solo la que de verdad no entró"
+
+
 def test_el_codigo_que_siifa_no_acepta_se_cambia_y_queda_avisado(tmp_path):
     """RE9701 no existe en SIIFA. El cambio se marca: puede alterar el sentido."""
     excel = _excel(tmp_path, [_fila(1, codigo="RE9701", texto="ESE HUS ACEPTA DEVOLUCION.")])

@@ -49,7 +49,6 @@ y las aplica y comprueba el propio bot: acá solo se recoge el veredicto.
 
 from __future__ import annotations
 
-import logging
 import importlib
 import sys
 import tempfile
@@ -514,8 +513,8 @@ class Resultado:
     reglas_ok: bool = True
     fallas_reglas: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
-    # PN-59: los renglones negativos o en cero; mientras haya, el archivo para
-    # DGH solo se entrega con «Ya los aclaré con la entidad».
+    # PN-59: los renglones negativos o en cero, para aclararlos con la entidad.
+    # Solo se listan: desde el 09-12-2026 no frenan la descarga (DGH-20).
     por_aclarar: list[dict[str, Any]] = field(default_factory=list)
     nombre_objeciones: str = ""
     nombre_cruce: str = ""
@@ -1001,17 +1000,28 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
     19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
     subir»: «El archivo no se sube hasta aclararlos con la entidad; la
     pantalla los lista para eso». Esta es la lista.
+
+    09-12-2026 (DGH-20). La lista frenaba la descarga hasta marcar «Ya los
+    aclaré con la entidad», y Yesid pidió «quitale la prohibicion y que si se
+    pueda descargar ese archivo». Desde entonces solo informa.
+
+    09-12-2026 (P-266, G-73: «B: confirmo todas»). El renglón cuyo valor no es un
+    número («abc», un texto pegado) también entra: tampoco se puede subir sin saber
+    qué es. Va con `valor` en `None` y su texto tal cual en `valor_texto`.
     """
     salida: list[dict] = []
     for r in revision:
         try:
             valor = float(r["valor"] or 0)
         except (TypeError, ValueError):
-            # Antes se callaba (28-11-2026). Si también se aclara antes de subir (PN-59),
-            # lo decide Yesid: mientras tanto, se dice.
-            logging.getLogger("motor_glosas.objeciones_dgh").warning(
-                f"[OBJECIONES] Factura {r.get('factura')}: el valor «{r.get('valor')}» no es "
-                "un número; no entra en la lista «por aclarar»."
+            salida.append(
+                {
+                    "factura": str(r["factura"] or ""),
+                    "codigo_glosa": str(r.get("codigo_glosa") or ""),
+                    "servicio": str(r.get("slnserpro") or ""),
+                    "valor": None,
+                    "valor_texto": str(r["valor"])[:60],
+                }
             )
             continue
         if valor > 0:
@@ -1025,17 +1035,6 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
             }
         )
     return salida
-
-
-def sin_aclarar(por_aclarar: list[dict]) -> str:
-    """Por qué no se entrega el archivo para DGH todavía (PN-59)."""
-    cuantos = "1 renglón" if len(por_aclarar) == 1 else f"{len(por_aclarar)} renglones"
-    return (
-        f"El archivo de OBJECIONES no se entrega todavía: lleva {cuantos} con valor negativo o "
-        "en cero. Aclárelos con la entidad antes de subirlo a DGH. Si la entidad los corrige, "
-        "suba el archivo corregido; si confirma que van así, marque «Ya los aclaré con la "
-        "entidad» y vuelva a bajarlo. El archivo no se cambió: lleva todos sus renglones."
-    )
 
 
 def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
@@ -1052,13 +1051,19 @@ def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
     if len(facturas) > _FACTURAS_EN_EL_AVISO:
         nombradas += f" y {len(facturas) - _FACTURAS_EN_EL_AVISO} más"
     cuales = "factura" if len(facturas) == 1 else "facturas"
+    # P-266: lo dice solo si hay alguno cuyo valor no es un número.
+    como = (
+        "con valor negativo, en cero o que no es un número"
+        if any(r["valor"] is None for r in por_aclarar)
+        else "con valor negativo o en cero"
+    )
     if renglones == 1:
         return [
-            f"1 renglón con valor negativo o en cero ({cuales} {nombradas}): "
+            f"1 renglón {como} ({cuales} {nombradas}): "
             "aclárelo con la entidad antes de subir el archivo a DGH."
         ]
     return [
-        f"{renglones} renglones con valor negativo o en cero ({cuales} {nombradas}): "
+        f"{renglones} renglones {como} ({cuales} {nombradas}): "
         "aclárelos con la entidad antes de subir el archivo a DGH."
     ]
 

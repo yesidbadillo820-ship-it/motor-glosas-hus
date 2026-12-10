@@ -19,11 +19,14 @@ Aquí van las dos que faltaban:
 2. Toda ruta que cambia datos (POST, PUT, PATCH, DELETE) pide un usuario
    (`get_usuario_actual`) o la llave del agente de los robots
    (`verificar_token_agente`, que la compara con `compare_digest`). La lista de las
-   que no piden ninguna de las dos tiene, como mucho, tres, y cada una dice por qué.
+   que no piden ninguna de las dos tiene, como mucho, cuatro, y cada una dice por qué.
+   (Eran tres. La cuarta, el 08-12-2026, es el buzón de la CSP: el navegador manda sus
+   avisos sin sesión, y así funciona la CSP en todos los navegadores.)
    *Lo propuso Claude:* contar la llave del agente como «pide quién es». El plan nombra
    tres excepciones (/token, /auth/token-integracion y /pre-auditoria/evaluar); las 15
    rutas de los robots usan la llave del agente, que es una identificación, no una
-   puerta abierta. /auth/token-integracion ya pide usuario.
+   puerta abierta. /auth/token-integracion pedía usuario, y desde el 09-12-2026 ya no
+   existe (P-199, punto 4; G-73).
 """
 
 from __future__ import annotations
@@ -58,6 +61,13 @@ SIN_USUARIO = {
         "«¿Olvidó su clave?»: es para quien no puede entrar. Solo anota el pedido de una cuenta "
         "activa para administración, contesta lo mismo exista o no el correo y tiene límite de "
         "intentos (app/services/clave_olvidada.py)."
+    ),
+    # 08-12-2026 (Fase 3.2 de la auditoría).
+    ("POST", "/csp-reporte"): (
+        "El buzón de la CSP en modo «solo avisar»: el navegador manda sus avisos sin sesión, "
+        "así funciona la CSP. Solo cuenta cuando la CSP está encendida (CSP_SOLO_AVISAR=1), "
+        "no guarda direcciones completas, tiene tope por minuto, de tamaño y de avisos "
+        "distintos, y vive en la memoria del proceso (app/services/csp_reportes.py)."
     ),
 }
 
@@ -136,7 +146,7 @@ def test_lo_que_cambia_datos_pide_quien_es():
 
 
 def test_la_lista_de_excepciones_es_corta_y_cada_una_dice_por_que():
-    assert len(SIN_USUARIO) <= 3
+    assert len(SIN_USUARIO) <= 4
     assert all(len(razon) > 20 for razon in SIN_USUARIO.values())
     existentes = {(m, r.path) for m, r in _rutas_que_cambian()}
     assert set(SIN_USUARIO) <= existentes, "una excepción nombra una ruta que ya no existe"

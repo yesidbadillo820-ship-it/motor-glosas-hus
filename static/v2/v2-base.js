@@ -105,6 +105,12 @@
   // 26-11-2026 (P-160): el correo de respuesta de glosa con sus datos puestos
   // (`app/data/correo_de_respuesta_de_glosas.json`). Lo usan «Radicar respuestas
   // por entidad» y «Marcar radicada» de la Bandeja: un solo molde para los dos.
+  // 09-12-2026 (P-269, G-73): con una sola factura, el texto que la nombra en singular,
+  // si la plantilla lo trae. Es el mismo de `envio_de_la_respuesta.el_texto`.
+  V2.textoDelCorreo = function (cr, cuantas) {
+    if (cuantas === 1 && cr && cr.texto_una_factura) return cr.texto_una_factura;
+    return (cr && cr.texto) || '';
+  };
   V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado) {
     return String(plantilla || '')
       .split('{gi}').join(gi || 'GI-__-____-2026')
@@ -759,6 +765,26 @@
       });
   }
 
+  // Cerrar sesión porque la persona lo pidió (el botón «Salir» y la paleta).
+  // 07-12-2026 (Fase 3.3 de la auditoría de Yesid): el motor anula la sesión. Antes solo se borraba el token del navegador, y seguía sirviendo hasta vencer.
+  // Solo cuando la persona lo pide. Cuando la sesión ya se cayó (un 401), la página llama a salir(), que solo limpia este navegador: no hay nada que anular, y una prueba del navegador vuelve a usar el mismo token.
+  // Va con fetch y no con api(): un 401 de aquí no puede volver a llamar a salir().
+  function cerrarSesion() {
+    if (sesion.token) {
+      try {
+        fetch('/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + sesion.token },
+          keepalive: true,
+        }).catch(function () {});
+      } catch (e) {
+        /* sin red, la sesión vence sola */
+      }
+    }
+    salir();
+  }
+  V2.cerrarSesion = cerrarSesion;
+
   function salir(mensaje) {
     sesion.token = '';
     sesion.nombre = '';
@@ -874,7 +900,13 @@
           password_nueva_confirmacion: v.cuerpo.querySelector('#v2-clave-otra').value,
         },
       })
-        .then(function () {
+        .then(function (d) {
+          // 07-12-2026 (Fase 3.3): la clave nueva cierra las sesiones de la vieja; esta
+          // pantalla sigue con el token nuevo que manda el motor.
+          if (d && d.access_token) {
+            sesion.token = d.access_token;
+            guardar('hus_token', sesion.token);
+          }
           claveCambiada = true;
           v.cerrar();
           V2.aviso('Listo: la clave quedó cambiada.', 'ok');
@@ -1054,7 +1086,7 @@
     // 12-11-2026 (PN-34): solo coordinación y administración, que son los que
     // el motor deja leer el registro. A consulta le salía en el menú y adentro
     // solo había errores.
-    { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo', quien: 'coord' },
+    { id: 'audit', g: 'admin', t: 'Registro de actividad', ico: 'ojo', quien: 'coord' },
     // 12-11-2026 (PN-35): el gestor la mira (31-08: «que los gestores tengan
     // permisos para mirar»). Consulta no: el motor no lo deja, y adentro solo
     // le salía «no tiene permiso».
@@ -1578,7 +1610,7 @@
       guardar('v2_menu_plegado', app.classList.contains('plegado') ? '1' : null);
     };
     document.getElementById('v2-salir').onclick = function () {
-      salir();
+      cerrarSesion();
     };
     var menu = document.getElementById('sidebar-nav');
     document.getElementById('v2-menu-btn').onclick = function (e) {

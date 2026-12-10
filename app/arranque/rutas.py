@@ -162,6 +162,10 @@ def incluir_rutas(app: FastAPI) -> None:
     app.include_router(comentarios_thread_router)
     # webhooks_router: stub removido
     app.include_router(ia_status_router)
+    # 07-12-2026 (Fase 3.2 de la auditoría): el buzón de la CSP en modo «solo avisar».
+    from app.api.routers.csp_reportes import router as csp_reportes_router
+
+    app.include_router(csp_reportes_router)
     from app.api.routers.cups import router as cups_router
 
     app.include_router(cups_router)

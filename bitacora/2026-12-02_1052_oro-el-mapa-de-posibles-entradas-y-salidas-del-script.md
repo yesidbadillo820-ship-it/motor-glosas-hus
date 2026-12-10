@@ -207,14 +207,58 @@ explicado en la guía.
 
 El máximo de ayer (3.677,41) seguía fuera de la pantalla.
 
+**Novena captura (3:02 p. m.):** las cuentas cuadran:
+
+- la venta posible es la EMA (3.655,40). El stop (3.656,96) y los objetivos
+  (3.653,85, 3.652,29 y 3.650,73) cuadran con un stop de 1,556 USD y la EMA en
+  unos 3.655,402;
+- el lote: 1 % de 7.102,93 entre 1,556 da 45 onzas, 0,45 lote;
+- 3 h 58 min para la Noche, y el factor 0,89, el de 15:00 a 15:30;
+- el cono de 95 % (±10,52) es el doble del de 68 % (±5,26);
+- «a 9,47 USD» de 3.655,40 da un cierre de 3.664,87, y el eje iba en
+  3.664,78: es el cierre de la vela contra el precio en vivo;
+- siguen 51 operaciones y 7.102,93 de saldo.
+
+En TradingView seguía la versión anterior: la etiqueta «68 %: ±5,26» salía
+cortada en el borde de arriba. Con la del #1389 y el tablero a la vista, esa
+etiqueta ya no se dibuja.
+
+En el gráfico salen unos círculos azules huecos, cada uno sobre una vela,
+hacia las 10:38, 11:08, 12:38, 13:08, 13:38, 14:08 y 14:38 de Nueva York (leído
+en la escala de tiempo de la captura). No los dibuja ninguno
+de los tres scripts del oro: ninguno tiene una orden que dibuje círculos. No se
+sabe de dónde salen.
+
+**Décima captura (3:08 p. m.):** ya tenía la versión del #1389. En la punta del
+cono no hay etiqueta, y detrás del tablero «Ahora» no se ve nada; los números
+del cono salen solo en «Próxima hora» (±5,17 y ±10,34, el doble). Las cuentas
+cuadran:
+
+- la venta posible es la EMA (3.655,92). El stop (3.657,47) y los objetivos
+  (3.654,36, 3.652,80 y 3.651,25) cuadran con un stop de unos 1,557 USD;
+- el lote: 1 % de 7.102,93 entre 1,557 da 45 onzas, 0,45 lote;
+- 3 h 52 min para la Noche, y el factor 0,89, el de 15:00 a 15:30.
+
+Quedó comprobado que el tablero usa el cierre de la última vela. Decía «a 8,80
+USD» de 3.655,92, o sea, un cierre de 3.664,72. El encabezado de TradingView
+mostraba la vela en curso: C 3.664,56, igual al eje, y «−0,16» frente al cierre
+anterior. Ese cierre anterior es 3.664,56 + 0,16 = 3.664,72, el mismo del
+tablero.
+
+Los círculos azules ya no salieron.
+
+Arriba decía «Unnamed · Guardar»: el diseño del gráfico tenía cambios sin
+guardar.
+
 #### PENDIENTE
 
 - Pasar el mouse por la cruz gris de las 11:56 para saber qué filtro frenó esa
   compra.
 - Ver en una captura una etiqueta de los niveles del día (por ejemplo, el
   máximo de ayer) junto a la última vela.
-- Ver en una captura con la versión nueva que no quede nada detrás del tablero
-  «Ahora», y que el renglón «Próxima hora» muestre la ayuda con el mouse.
+- Ver que el renglón «Próxima hora» muestre la ayuda al pasar el mouse. Que
+  no quede nada detrás del tablero ya se vio a las 3:08 p. m.
+- Si vuelven los círculos azules, pasarles el mouse para saber qué son.
 
 #### LO QUE SIGUE
 

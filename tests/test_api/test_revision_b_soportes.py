@@ -95,6 +95,9 @@ def _servidor(monkeypatch, tmp_path, archivos, textos=None, ocr="bien"):
         texto = await _nativo(self, contenido)
         if len(texto) >= 300:
             return texto, "nativo"
+        # P-87: sin la lectura de pago, solo lo que el PDF ya trae (como el real).
+        if k.get("con_pago") is False:
+            return texto, "vacio"
         con_ocr.append(_nombre(contenido))
         if ocr == "corte":
             raise ErrorOCR("OCR de Gemini cortado por red (ReadTimeout)")
@@ -131,7 +134,9 @@ class TestLoQuePideLaCausalSeLeeSiempre:
             [(HEV, "HEV", "historia_clinica"), (FEV, "FEV", "factura_electronica")],
             textos={HEV: ""},
         )
-        contexto = await _extraer_soportes_del_servidor(FACTURA, subido, "t", "SO3401")
+        contexto = await _extraer_soportes_del_servidor(
+            FACTURA, subido, "t", "SO3401", con_lectura_de_pago=True
+        )
         assert con_ocr == [HEV], "antes no se pagaba y la IA no leía la historia"
         assert _rotulos(contexto) == ["HEV", "FEV"]
         assert "PACIENTE CON ORDEN DE ECOGRAFIA" in contexto
@@ -188,7 +193,13 @@ class TestElOcrDelServidorNoDetieneLaGlosa:
         avisos: list[str] = []
         no_leidos: list[tuple[str, str]] = []
         contexto = await _extraer_soportes_del_servidor(
-            FACTURA, ORDEN_CORTA, "t", "SO3401", avisos=avisos, no_leidos=no_leidos
+            FACTURA,
+            ORDEN_CORTA,
+            "t",
+            "SO3401",
+            avisos=avisos,
+            no_leidos=no_leidos,
+            con_lectura_de_pago=True,
         )
         assert con_ocr == [HEV]
         assert _rotulos(contexto) == ["FEV"]
@@ -214,7 +225,9 @@ class TestElOcrDelServidorNoDetieneLaGlosa:
         monkeypatch.setattr(ruta, "_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S", 0.05, raising=False)
         avisos: list[str] = []
         contexto = await asyncio.wait_for(
-            ruta._extraer_soportes_del_servidor(FACTURA, ORDEN_CORTA, "t", "SO3401", avisos=avisos),
+            ruta._extraer_soportes_del_servidor(
+                FACTURA, ORDEN_CORTA, "t", "SO3401", avisos=avisos, con_lectura_de_pago=True
+            ),
             timeout=3,
         )
         assert _rotulos(contexto) == ["FEV"]
@@ -235,9 +248,13 @@ class TestElOcrDelServidorNoDetieneLaGlosa:
             monkeypatch, tmp_path, [(HEV, "HEV", "historia_clinica")], textos={HEV: ""}, ocr="corte"
         )
         with pytest.raises(ErrorOCR):
-            await _extraer_soportes_del_servidor(FACTURA, "", "t", "SO3401", avisos=[])
+            await _extraer_soportes_del_servidor(
+                FACTURA, "", "t", "SO3401", avisos=[], con_lectura_de_pago=True
+            )
 
     def test_la_ruta_responde_y_el_aviso_sale_en_revisado(self, client, monkeypatch, tmp_path):
+        # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+        monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
         from unittest.mock import AsyncMock, MagicMock
 
         from app.api.deps import get_usuario_actual

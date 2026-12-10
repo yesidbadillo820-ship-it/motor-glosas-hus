@@ -16,8 +16,24 @@ Pone lado a lado dos tramos de días: por defecto, los últimos 7 y los 7 de ant
 
 No decide nada: los números son para que Yesid decida si la bandera se queda (P-295).
 Solo lee: la base del motor se abre en modo de solo lectura, y las grabaciones se leen
-con las mismas funciones de la repetición. No saca nombres, facturas ni textos: solo
-cuentas.
+con las mismas funciones de la repetición. No saca nombres ni textos.
+
+09-12-2026 (P-295, G-73). Yesid: «Que la medición diga en qué glosa salió cada cita
+frenada». Por cada cita que el gate dio por inválida, la medición dice la factura, el
+código y la entidad de las glosas donde salió, con el número de su grabación, para poder
+revisarlas. Sale de las grabaciones de los análisis: las de desde ese día traen lo que el
+gate frenó en cada intento (`grabadora_glosas.anotar_corrida_del_gate`); las de antes,
+solo las citas que dejaron el escrito NO LISTO, que el recuadro del freno nombra.
+
+10-12-2026 (la corrida del PC del 02-12 al 07-12). Tres cosas que confundían:
+  · las citas que frenan («GRAVE(s) inválida(s)») van aparte de las que el gate solo avisó
+    («con problemas medios»): las tres primeras de esa lista eran avisos de norma derogada;
+  · los códigos que el escrito llamaba CUPS sin estar en el catálogo también frenan, y no
+    salían en ninguna lista: ahora tienen la suya;
+  · una cita, un grupo: sin la cola «. Revísela antes de radicar» de la nota de la sección,
+    y con el «código 730102» que dejó la red de los CUPS en el recuadro vuelto a «CUPS
+    730102», como lo frenó el gate. Y dice cuántos NO LISTO lo fueron solo por un código que
+    el motor ya había corregido (desde ese día el freno se mira sobre el texto final).
 
 Uso, en el PC del motor, PowerShell normal, sin administrador:
     cd C:\\motor-glosas\\repo
@@ -49,6 +65,179 @@ DIAS_POR_DEFECTO = 7
 CARPETA_POR_DEFECTO = RAIZ / "data" / "medicion_quality_gate"
 _ENCENDIDA = ("1", "true", "yes", "on")
 _CHECK = re.compile(r"^\[([^\]]+)\]")
+# 07-12-2026. Para saber si los NO LISTO que pone el gate tenían razón (P-295), hay que
+# ver qué citas dio por inválidas: una norma o un artículo inventado (el gate acierta) o
+# una norma de verdad que le falta al corpus (frena un escrito bueno). El motivo de la
+# falla «citas» las nombra («[citas] 2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art.
+# 999 LEY 1438/2011»; `post_validator.check_citas_verificadas`, hasta tres por motivo). De
+# ahí sale solo lo que tiene forma de norma: nada del escrito ni del paciente.
+_ES_UNA_NORMA = re.compile(
+    r"^(?:(?:Ley|Decreto|Resoluci[oó]n|Circular|Acuerdo|Sentencia|C[oó]digo|Art[ií]culo)\b"
+    r"|Art\.)",
+    re.IGNORECASE,
+)
+# 10-12-2026 (la corrida del PC del 02-12 al 07-12). El revisor de citas también frena un
+# código que el escrito llama CUPS y no está en el catálogo, y lo nombra «CUPS 730102».
+# No tiene forma de norma, así que la medición no lo contaba: ninguno de los 23 frenos
+# así salía en la lista de las citas. Va aparte, porque no es una norma.
+_ES_UN_CUPS = re.compile(r"^CUPS\s+\S+$", re.IGNORECASE)
+# La red de los CUPS (`glosa_service._neutralizar_cups_sin_respaldo`) corría después del
+# gate y le cambiaba el texto al recuadro: «CUPS 730102» quedaba «código 730102» o
+# «CÓDIGO FMQ5413». Ningún hallazgo del revisor empieza por «código» más un solo
+# número, así que en el recuadro eso es un CUPS que la red ya había rotulado.
+_ROTULADO_POR_LA_RED = re.compile(r"^c[oó]digo\s+(\S+)$", re.IGNORECASE)
+# La nota de una sección de varios códigos termina en «Revísela antes de radicar.»: si
+# la revisión de citas es la última, la cola quedaba pegada a la cita y la misma cita
+# salía en dos grupos («código 734106» y «código 734106. Revísela antes de radicar»).
+_COLA_DE_LA_NOTA = re.compile(r"\.?\s*Rev[ií]sel[ao]\s+antes\s+de\s+radicar\.?\s*$", re.I)
+_LARGO_MAXIMO_DE_UNA_CITA = 80
+CITAS_QUE_SE_NOMBRAN = 8
+#: Cuántas glosas se nombran por cita en pantalla; con --guardar, el JSON las trae todas.
+GLOSAS_POR_CITA_EN_PANTALLA = 10
+# El recuadro del freno (`quality_gate_adapter.recuadro_no_aprobado`) y el aviso de una
+# sección de varios códigos copian el motivo de la revisión de citas sin la etiqueta
+# «[citas]»: «2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art. 57 Ley 1438/2011».
+_CITAS_DEL_RECUADRO = re.compile(r"cita\(s\) GRAVE\(s\) inv[aá]lida\(s\):\s*([^<;\n]+)")
+# 10-12-2026: en el motivo de una corrida van juntas las citas que frenan («GRAVE(s)
+# inválida(s)», severidad ERROR) y las que solo bajan el puntaje («con problemas medios»,
+# WARN). La medición las sumaba como si todas frenaran: en el PC, las tres primeras de
+# la lista (la 2275 de 2023, la 3047 de 2008 y la 4331 de 2012: 34 veces) eran avisos de
+# norma derogada, y ninguna dejó un escrito NO LISTO.
+_GRAVES_DEL_MOTIVO = re.compile(r"cita\(s\) GRAVE\(s\) inv[aá]lida\(s\):\s*(.+)$", re.S)
+_MEDIAS_DEL_MOTIVO = re.compile(r"cita\(s\) con problemas medios:\s*(.+)$", re.S)
+
+
+def clave_de_la_cita(cita: str) -> str:
+    """Una cita, una clave: sin la cola de la nota de la sección y con el código que la red
+    ya había rotulado («código 730102») vuelto a como lo frenó el gate («CUPS 730102»)."""
+    c = re.sub(r"\s+", " ", _COLA_DE_LA_NOTA.sub("", str(cita or ""))).strip()
+    c = c.rstrip(".").strip()
+    rotulado = _ROTULADO_POR_LA_RED.match(c)
+    return f"CUPS {rotulado.group(1).upper()}" if rotulado else c
+
+
+def _es_una_cita(c: str) -> bool:
+    """Con forma de norma (Ley, Decreto, Resolución, Art. …) o de CUPS, y corta."""
+    return bool(_ES_UNA_NORMA.match(c) or _ES_UN_CUPS.match(c)) and (
+        len(c) <= _LARGO_MAXIMO_DE_UNA_CITA
+    )
+
+
+def _citas_tras(patron: "re.Pattern[str]", razon: str) -> list[str]:
+    hallado = _CHECK.match(str(razon or ""))
+    if not hallado or hallado.group(1) != "citas":
+        return []
+    lista = patron.search(razon)
+    if not lista:
+        return []
+    citas = [clave_de_la_cita(c) for c in lista.group(1).split(", ")]
+    return [c for c in citas if _es_una_cita(c)]
+
+
+def citas_del_motivo(razon: str) -> list[str]:
+    """Las citas que FRENARON en una falla «citas» del gate (las «GRAVE(s) inválida(s)»).
+    Solo las que tienen forma de norma o de CUPS y no pasan de 80 letras."""
+    return _citas_tras(_GRAVES_DEL_MOTIVO, razon)
+
+
+def avisos_del_motivo(razon: str) -> list[str]:
+    """Las citas que el gate solo avisó («con problemas medios»): bajan el puntaje, no
+    frenan. Por ejemplo, una norma que el corpus da por derogada."""
+    return _citas_tras(_MEDIAS_DEL_MOTIVO, razon)
+
+
+def es_un_cups(cita: str) -> bool:
+    return bool(_ES_UN_CUPS.match(cita or ""))
+
+
+def citas_del_recuadro(dictamen: str) -> list[str]:
+    """Las citas que nombra el recuadro del freno del gate en un escrito NO LISTO.
+
+    Sirve para las grabaciones de antes del 09-12-2026, que no traen las corridas del gate:
+    ahí solo queda lo que el escrito entregado no pasó.
+    """
+    from html import unescape
+
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    texto = unescape(str(dictamen or ""))
+    if MARCA_QUALITY_GATE_NO_APROBO not in texto:
+        return []
+    citas: list[str] = []
+    for hallado in _CITAS_DEL_RECUADRO.finditer(texto):
+        for cita in hallado.group(1).split(", "):
+            cita = clave_de_la_cita(cita)
+            if _es_una_cita(cita):
+                citas.append(cita)
+    return citas
+
+
+# Lo que no pasó, en el recuadro («Lo que no pasó:<br/>• …<br/>• …») y en la nota de la
+# sección («Lo que no pasó: …; ….»), hasta el «Revíselo/Revísela antes de radicar».
+_LO_QUE_NO_PASO = re.compile(
+    r"Lo que no pasó:(.*?)(?:<b>\s*Rev[ií]sel|Rev[ií]sel[oa]\s+antes\s+de\s+radicar|</div>)",
+    re.S,
+)
+_N_CITAS_GRAVES = re.compile(r"^(\d+) cita\(s\) GRAVE\(s\) inv[aá]lida\(s\):\s*(.+)$")
+
+
+def solo_por_codigos_ya_corregidos(dictamen: str) -> bool:
+    """Si todo lo que el freno del gate dice que no pasó son códigos que la red de los CUPS
+    ya había rotulado («código 730102»). Desde el 10-12-2026 el freno se vuelve a mirar
+    sobre el texto final (`quality_gate_adapter.frenos_sobre_el_texto_final`), y ese escrito
+    habría salido sin el freno. Si un freno no dice qué no pasó, o nombra menos citas de las
+    que cuenta, no se sabe: False."""
+    from html import unescape
+
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    texto = unescape(str(dictamen or ""))
+    frenos = texto.count(MARCA_QUALITY_GATE_NO_APROBO)
+    hallados = list(_LO_QUE_NO_PASO.finditer(texto))
+    if not frenos or len(hallados) < frenos:
+        return False
+    for hallado in hallados:
+        cuerpo = re.sub(r"<br\s*/?>", "\n", hallado.group(1))
+        partes = [
+            re.sub(r"<[^>]+>", "", p).strip().strip("•").strip().rstrip(".").strip()
+            for p in re.split(r"\n\s*•|;", cuerpo)
+        ]
+        partes = [p for p in partes if p]
+        if not partes:
+            return False
+        for parte in partes:
+            graves = _N_CITAS_GRAVES.match(parte)
+            citas = [c.strip() for c in graves.group(2).split(", ")] if graves else []
+            if not graves or int(graves.group(1)) != len(citas):
+                return False
+            if not all(_ROTULADO_POR_LA_RED.match(clave_sin_cambio(c)) for c in citas):
+                return False
+    return True
+
+
+def clave_sin_cambio(cita: str) -> str:
+    """La cita sin la cola de la nota, pero sin volverla CUPS: para ver si la red la rotuló."""
+    return re.sub(r"\s+", " ", _COLA_DE_LA_NOTA.sub("", str(cita or ""))).strip().rstrip(".")
+
+
+def citas_frenadas_de(grabada: Any) -> set[str]:
+    """Las citas que el gate frenó en un análisis grabado: las de sus corridas (desde el
+    09-12-2026) y las que nombra el recuadro del freno, si el escrito quedó NO LISTO."""
+    citas: set[str] = set()
+    for corrida in (grabada.entradas or {}).get("quality_gate") or []:
+        for razon in corrida.get("razones") or []:
+            citas.update(citas_del_motivo(str(razon)))
+    res = grabada.resultado if isinstance(grabada.resultado, dict) else {}
+    citas.update(citas_del_recuadro(res.get("dictamen") or ""))
+    return citas
+
+
+def la_glosa(grabada: Any) -> str:
+    """Cómo se nombra la glosa: factura, código y entidad, y el número de la grabación
+    (`tools/repetir_glosas_grabadas.py` la vuelve a pasar con ese número)."""
+    partes = [p for p in (grabada.codigo_glosa, grabada.eps) if p]
+    detalle = f" ({', '.join(partes)})" if partes else ""
+    return f"{grabada.factura or 'sin factura'}{detalle}, grabación {grabada.id}"
 
 
 @dataclass
@@ -86,10 +275,22 @@ class Medicion:
     puntaje_promedio: Optional[float] = None
     intentos_promedio: Optional[float] = None
     lo_que_mas_falla: list = field(default_factory=list)
+    #: Las citas que el gate dio por inválidas (las que frenan), de la que más sale:
+    #: [(cita, veces)]. Solo normas; los CUPS van en `cups_frenados`.
+    citas_invalidas: list = field(default_factory=list)
+    #: 10-12-2026: los códigos que el escrito llamaba CUPS y frenaron: [(«CUPS X», veces)].
+    cups_frenados: list = field(default_factory=list)
+    #: 10-12-2026: las citas que el gate solo avisó, sin frenar: [(cita, veces)].
+    citas_avisadas: list = field(default_factory=list)
+    #: 09-12-2026 (P-295): en qué glosa salió cada cita frenada, según las grabaciones.
+    glosas_por_cita: dict = field(default_factory=dict)
     analisis: int = 0
     analisis_con_bandera: int = 0
     no_listo: int = 0
     no_listo_por_el_gate: int = 0
+    #: 10-12-2026: NO LISTO solo por el gate, y el gate solo por códigos que la red ya
+    #: había corregido. Con el arreglo de ese día habrían salido sin el freno.
+    no_listo_solo_por_codigos_corregidos: int = 0
     llamadas_grabadas: int = 0
     segundos_promedio: Optional[float] = None
     grabaciones: bool = True
@@ -143,6 +344,9 @@ def corridas_del_gate(db, tramo: Tramo, m: Medicion) -> None:
         m.puntaje_promedio = round(sum(int(f[2] or 0) for f in filas) / len(filas), 1)
         m.intentos_promedio = round(sum(int(f[3] or 0) for f in filas) / len(filas), 2)
     fallas: collections.Counter = collections.Counter()
+    citas: collections.Counter = collections.Counter()
+    cups: collections.Counter = collections.Counter()
+    avisadas: collections.Counter = collections.Counter()
     for f in filas:
         try:
             razones = json.loads(f[4]) if f[4] else []
@@ -151,7 +355,13 @@ def corridas_del_gate(db, tramo: Tramo, m: Medicion) -> None:
         for r in razones:
             hallado = _CHECK.match(str(r))
             fallas[hallado.group(1) if hallado else "otra"] += 1
+            for cita in citas_del_motivo(str(r)):
+                (cups if es_un_cups(cita) else citas)[cita] += 1
+            avisadas.update(avisos_del_motivo(str(r)))
     m.lo_que_mas_falla = fallas.most_common(5)
+    m.citas_invalidas = citas.most_common(CITAS_QUE_SE_NOMBRAN)
+    m.cups_frenados = cups.most_common(CITAS_QUE_SE_NOMBRAN)
+    m.citas_avisadas = avisadas.most_common(CITAS_QUE_SE_NOMBRAN)
 
 
 def _grabadas_del_tramo(ruta: Path, tramo: Tramo) -> list[tuple[int, float]]:
@@ -211,6 +421,12 @@ def analisis_grabados(ruta: Path, tramo: Tramo, m: Medicion) -> None:
             m.no_listo += 1
         if MOTIVO_QUALITY_GATE_NO_APROBO in defectos:
             m.no_listo_por_el_gate += 1
+            if defectos == [MOTIVO_QUALITY_GATE_NO_APROBO] and solo_por_codigos_ya_corregidos(
+                res.get("dictamen") or ""
+            ):
+                m.no_listo_solo_por_codigos_corregidos += 1
+        for cita in sorted(citas_frenadas_de(g)):
+            m.glosas_por_cita.setdefault(cita, []).append(la_glosa(g))
         m.llamadas_grabadas += len(g.llamadas)
         segundos.append(seg)
     if segundos:
@@ -255,9 +471,15 @@ def renglones(antes: Medicion, durante: Medicion) -> list[tuple[str, str, str, s
         fila("  NO LISTO", "no_listo"),
         fila("  NO LISTO (% de los análisis)", "pct_no_listo", 1, " %"),
         fila("  NO LISTO por el quality gate", "no_listo_por_el_gate"),
+        fila(
+            "    solo por un código que el motor ya corrigió",
+            "no_listo_solo_por_codigos_corregidos",
+        ),
         fila("  llamadas a la IA por análisis", "llamadas_por_analisis", 2),
-        fila("Llamadas a la IA (todas)", "llamadas_ia"),
-        fila("Dólares de la IA (todos)", "dolares", 2, " US$"),
+        # 07-12-2026: decía «Llamadas a la IA (todas)», y la tabla de costos (`ai_calls`)
+        # solo anota a Claude: Groq es gratis y no queda ahí (`_log_metricas_anthropic`).
+        fila("Llamadas a Claude (la IA de pago)", "llamadas_ia"),
+        fila("Dólares de Claude", "dolares", 2, " US$"),
         fila("  divididos por los análisis", "dolares_por_analisis", 4, " US$"),
         fila("Corridas del quality gate", "corridas_gate"),
         (
@@ -283,6 +505,11 @@ def en_pantalla(antes: Medicion, durante: Medicion) -> str:
         f"{'':<{ancho}}{'antes':>14}{'durante':>14}{'diferencia':>14}",
     ]
     lineas += [f"{n:<{ancho}}{a:>14}{b:>14}{d:>14}" for n, a, b, d in filas]
+    lineas.append(
+        "\nLas llamadas a Claude y sus dólares salen de la tabla de costos del motor, donde "
+        "solo queda Claude: Groq es gratis y no se anota ahí. Las llamadas de todas las IA "
+        "salen arriba, por análisis, de las grabaciones."
+    )
     for titulo, m in (("antes", antes), ("durante", durante)):
         if m.gate_por_origen:
             quien = ", ".join(f"{k}: {v}" for k, v in sorted(m.gate_por_origen.items()))
@@ -290,6 +517,49 @@ def en_pantalla(antes: Medicion, durante: Medicion) -> str:
         if m.lo_que_mas_falla:
             falla = ", ".join(f"{k} ({v})" for k, v in m.lo_que_mas_falla)
             lineas.append(f"Lo que más falla en el gate ({titulo}): {falla}.")
+        if m.citas_invalidas:
+            citas = " · ".join(f"{c} ({n})" for c, n in m.citas_invalidas)
+            lineas.append(
+                f"Las citas que el gate dio por inválidas ({titulo}), de la que más sale: "
+                f"{citas}. Son las que frenan. El gate nombra hasta tres por motivo; ver si son "
+                "normas de verdad que le faltan al corpus o normas inventadas."
+            )
+        if m.cups_frenados:
+            cups = " · ".join(f"{c} ({n})" for c, n in m.cups_frenados)
+            lineas.append(
+                f"Los códigos que el escrito llamaba CUPS y no están en el catálogo ({titulo}): "
+                f"{cups}. La red de los CUPS les quita esa palabra después del gate; desde el "
+                "10-12-2026 el freno se vuelve a mirar sobre el texto final, y un código que la "
+                "red ya corrigió no deja el escrito NO LISTO."
+            )
+        if m.citas_avisadas:
+            avisadas = " · ".join(f"{c} ({n})" for c, n in m.citas_avisadas)
+            lineas.append(
+                f"Las citas que el gate solo avisó, sin frenar ({titulo}): {avisadas}. Bajan el "
+                "puntaje y no dejan el escrito NO LISTO (por ejemplo, una norma que el corpus "
+                "da por derogada)."
+            )
+        if m.no_listo_solo_por_codigos_corregidos:
+            lineas.append(
+                f"De los {m.no_listo_por_el_gate} NO LISTO por el quality gate ({titulo}), "
+                f"{m.no_listo_solo_por_codigos_corregidos} lo fueron solo por un código que el "
+                "motor ya había corregido: con el arreglo del 10-12-2026 habrían salido sin "
+                "ese freno."
+            )
+        if m.glosas_por_cita:
+            lineas.append(
+                f"\nEn qué glosa salió cada cita frenada ({titulo}), según las grabaciones "
+                "de los análisis:"
+            )
+            for cita, glosas in sorted(m.glosas_por_cita.items(), key=lambda x: (-len(x[1]), x[0])):
+                vistas = "; ".join(glosas[:GLOSAS_POR_CITA_EN_PANTALLA])
+                resto = len(glosas) - GLOSAS_POR_CITA_EN_PANTALLA
+                mas = f"; y {resto} más (todas en el JSON, con --guardar)" if resto > 0 else ""
+                lineas.append(f"  · {cita} ({len(glosas)}): {vistas}{mas}.")
+            lineas.append(
+                "  Las grabaciones de antes del 09-12-2026 solo traen las citas que dejaron el "
+                "escrito NO LISTO; las de después, también las que la IA corrigió al reescribir."
+            )
         if not m.grabaciones:
             lineas.append(
                 f"\nSin grabaciones de los análisis ({titulo}): no se puede contar el NO LISTO "

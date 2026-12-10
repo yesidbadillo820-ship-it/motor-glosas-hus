@@ -540,7 +540,8 @@ def test_adentro_no_se_pierden_las_herramientas_de_la_barra():
         "search-trigger",
     ):
         assert herramienta not in escondido, herramienta
-    for repetido in (".hdr-left", "#hdr-user", 'onclick="logout()"', ".sidebar-nav"):
+    # 07-12-2026 (Fase 3.3): el botón «Salir» llama a cerrarSesion(), que anula la sesión.
+    for repetido in (".hdr-left", "#hdr-user", 'onclick="cerrarSesion()"', ".sidebar-nav"):
         assert repetido in escondido, repetido
 
 

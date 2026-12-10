@@ -150,6 +150,26 @@ class TestTimelineGlosa:
         d = r.json()
         ai_events = [e for e in d["eventos"] if e["tipo"] == "AI_CALL"]
         assert len(ai_events) == 1
+        # P-208 (G-73): el gestor lee cuánto tardó; el proveedor y el modelo
+        # solo los ve administración (regla del 06-10).
+        assert ai_events[0]["detalle"] == "tardó 2,5 s"
+        assert "claude-sonnet-4-6" not in r.text
+
+    def test_timeline_administracion_ve_el_modelo(self, client, glosa, db_session, usuario):
+        db_session.add(
+            AICallRecord(
+                glosa_id=glosa.id,
+                proveedor="anthropic",
+                modelo="claude-sonnet-4-6",
+                latency_ms=2500,
+                cost_usd=0.045,
+                creado_en=ahora_utc() - timedelta(seconds=10),
+            )
+        )
+        db_session.commit()
+        usuario.rol = "SUPER_ADMIN"
+        d = client.get(f"/glosas/{glosa.id}/timeline").json()
+        ai_events = [e for e in d["eventos"] if e["tipo"] == "AI_CALL"]
         assert "claude-sonnet-4-6" in ai_events[0]["detalle"]
 
     def test_timeline_orden_desc(self, client, glosa, db_session):

@@ -185,11 +185,26 @@ class TestElParrafoDeTarifaNoSeFrenaASiMismo:
     # y M258 (la Policía general, el 15-08-2026).
     @pytest.mark.parametrize("caso", ["M100", "M258", "M144"])
     def test_con_el_contrato_ya_terminado_el_parrafo_no_cambia(self, caso):
-        """Esa parte es P-71, que decide Yesid: no se tocó."""
+        """Esa parte era P-71, que decidía Yesid. Cambió a propósito el 09-12-2026
+        (G-73, «R: de acuerdo con las 54»): sin la fecha del servicio (solo la de
+        radicación) el párrafo ya no dice que el plazo corrió ni que no obraba adición
+        vigente; dice que sin esa fecha no se sabe si el plazo la cubría ni qué tarifa
+        regía. Con la fecha cierta, como estaba. Lo demás del párrafo no cambia."""
         fecha = date.fromisoformat(_CASOS_4[caso]["fecha_radicacion"])
         cierto = _parrafo(caso, fecha)
         assert "CUYO PLAZO CORRIÓ HASTA EL" in cierto
-        assert _parrafo(caso, fecha, fecha_cierta=False) == cierto
+        dudoso = _parrafo(caso, fecha, fecha_cierta=False)
+        assert "CUYO PLAZO CORRIÓ HASTA EL" not in dudoso
+        assert "NO OBRABA ADICIÓN VIGENTE" not in dudoso
+        assert (
+            "SIN LA FECHA DE PRESTACIÓN DEL SERVICIO NO SE SABE SI SU PLAZO LA CUBRÍA NI QUÉ "
+            "TARIFA REGÍA." in dudoso
+        )
+        # Lo que no depende de la fecha sigue igual.
+        assert (
+            cierto.split("LA ENTIDAD NO IDENTIFICA", 1)[1]
+            == (dudoso.split("LA ENTIDAD NO IDENTIFICA", 1)[1])
+        )
 
     def test_la_nota_para_el_auditor_no_dice_que_puso_el_contrato(self):
         fecha = date(2026, 9, 9)

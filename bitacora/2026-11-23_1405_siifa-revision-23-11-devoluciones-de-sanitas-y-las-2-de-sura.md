@@ -110,6 +110,30 @@ RATIFICARON CORTO Y CONSISO».
   23-11, sigan con ese. Los dos llevan el ID de SIIFA, así que cualquiera de
   los dos se puede cargar.
 
+**Lo subido en noviembre a las tres clínicas (26-11).** El auditor preguntó:
+«cuantas glosas hemos subido a el portal de siffa este mes de noviembre de las
+entidades socorro guane y giron». Los archivos del 23-11 se borraron cuando se
+reinició la máquina del chat, así que la cuenta sale de las notas de cada
+cargue en la bitácora:
+
+| Clínica | Día | Glosas | Valor | Comprobación |
+|---|---|---|---|---|
+| Socorro | 03-11 | 303 (SANITAS) | $7.190.224 | Ya no salían pendientes el 13-11 |
+| Socorro | 17-11 | 1.016 | $66.981.101 | Verificación: 1.016 registradas |
+| Socorro | 23-11 | 2 (EPS SURA) | $1.997.046 | Verificación: registradas |
+| Guane | 03-11 | 29 (EPS SURA) | $350.768 | Ya no salen pendientes; no se vio la pantalla de la verificación |
+| Girón | 17-11 | 11 (SANITAS) | $953.265 | Verificación: 11 registradas |
+| **Total** | | **1.361** | **$77.472.404** | |
+
+- Las 4 de Salud Mía de Guane del 03-11 no se sabe si entraron: SIIFA ya no
+  las tenía el 13-10.
+- En noviembre no se subió ninguna devolución de estas clínicas.
+- Lo del 03-11 (303 de Socorro y 33 de Guane) ya iba en la cuenta de cobro de
+  octubre, que se armó por archivo. Lo nuevo de noviembre son 1.029 glosas
+  ($69.931.412), las del informe del 17-11.
+- Para confirmarlo con SIIFA: en los `INFORME_TODO_25NOV`, contar por
+  `fecha_respuesta` de noviembre.
+
 #### PENDIENTE
 - Que las clínicas devuelvan los tres archivos diligenciados, y armar el
   cargue de cada una.

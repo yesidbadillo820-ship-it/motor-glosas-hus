@@ -13,12 +13,16 @@ verdad):
   búsqueda de las pendientes, con sus mismas reglas;
 - sin la etapa 5 no sigue;
 - el resumen para el chat trae la plata de cada grupo, solo cifras, y cabe en la pantalla
-  del PC (GC-03).
+  del PC (GC-03);
+- (09-12) el PDF del archivo de facturación de la Clínica, con solo el número de la
+  factura por nombre, se dice aparte, con lo que trae y su plata, sin cambiar el grupo
+  (GC-07).
 """
 
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -31,6 +35,8 @@ import leer_soportes as ls  # noqa: E402
 
 from .test_leer_soportes_auditoria import (  # noqa: E402
     _AFILIACION,
+    _EPICRISIS,
+    _FACTURA_139632,
     _FACTURA_150000,
     _LISTADO,
     _PDF_139632,
@@ -38,8 +44,10 @@ from .test_leer_soportes_auditoria import (  # noqa: E402
     _armar,
     _correr,
     _pdf_de_paginas,
+    pr,
+    rc,
 )
-from .test_relacionar_auditoria import _PACIENTE  # noqa: E402
+from .test_relacionar_auditoria import _PACIENTE, _zip  # noqa: E402
 
 openpyxl = pytest.importorskip("openpyxl")
 
@@ -215,3 +223,151 @@ def test_en_juego_es_el_menor_entre_lo_reclamado_y_el_saldo():
     )
     assert filas[0]["letra"] == "D"
     assert filas[0]["valores"][4:6] == [100, 60]
+
+
+# ── El archivo de facturación de la Clínica (09-12-2026) ─────────────────────
+# Yesid sumó el ZIP «CONSOLIDADO FACTURACION» como un origen más. Trae un PDF por factura,
+# con solo su número por nombre. Lo que trae ese PDF se dice aparte: el grupo de la factura
+# no cambia, porque estar en el archivo de la Clínica no prueba que se haya enviado con la
+# acreencia (GC-07).
+
+_CLINICA = "¿PDF en el archivo de la Clínica?"
+_QUE_TRAE_CLINICA = "qué trae el PDF de la Clínica (preliminar)"
+_TIPO_CLINICA = "tipo del PDF de la Clínica"
+
+
+def _con_la_clinica(tmp_path: Path, archivos: dict[str, bytes]) -> tuple[Path, Path]:
+    """Las dos descargas inventadas y, como tercer origen, el archivo de la Clínica, sumado
+    como en el PC: se vuelve a correr el reconocimiento con un origen más y la etapa 2."""
+    o1, o2, destino, tessdata = _armar(tmp_path, _pdf_de_paginas(_PDF_139632))
+    o3 = tmp_path / "clinica"
+    o3.mkdir()
+    (o3 / "CONSOLIDADO FACTURACION.zip").write_bytes(
+        _zip({f"CONSOLIDADO FACTURACION/{nombre}": datos for nombre, datos in archivos.items()})
+    )
+    origenes = ["--origen", str(o1), "--origen", str(o2), "--origen", str(o3)]
+    assert (
+        rc.main([*origenes, "--destino", str(destino), "--muestra-lectura-mb", "1", "--sin-excel"])
+        == 0
+    )
+    assert pr.main(["--destino", str(destino), "--sin-excel"]) == 0
+    return destino, tessdata
+
+
+_ARCHIVO = {
+    # 150000 (8.1, sin PDF en la acreencia): su factura y la epicrisis, escaneadas.
+    "150000.pdf": _pdf_de_paginas([("escaneada", _FACTURA_150000), ("escaneada", _EPICRISIS)]),
+    # 139632 (8.1, grupo A en la acreencia): en la Clínica solo está la factura.
+    "CGU139632.pdf": _pdf_de_paginas([("escaneada", _FACTURA_139632)]),
+    # 139700 no tiene la 8.1: no entra.
+    "139700.pdf": _pdf_de_paginas([("escaneada", _FACTURA_150000)]),
+}
+
+
+def test_dice_que_trae_el_pdf_de_la_clinica_sin_cambiar_el_grupo(tmp_path, ocr):
+    destino, tessdata = _con_la_clinica(tmp_path, _ARCHIVO)
+    assert _correr(destino, tessdata, "--demas") == 0
+    texto, hojas = _glosadas(destino)
+    todas = {str(f["factura"]): f for f in hojas["Todas"]}
+    assert set(todas) == {"139632", "150000"}
+    d = todas["150000"]
+    assert d["grupo"] == "D. sin PDF con su número", "el grupo de la acreencia no cambia"
+    assert d[_ACREENCIA] == "no"
+    assert d[_CLINICA] == "sí"
+    assert d[_TIPO_CLINICA] == "con soportes de la atención"
+    assert "epicrisis: pág. 2" in d[_QUE_TRAE_CLINICA]
+    assert "CONSOLIDADO FACTURACION/150000.pdf" in d["dónde está el PDF de la Clínica"]
+    a = todas["139632"]
+    assert a["grupo"] == "A. con soportes de la atención"
+    assert a[_TIPO_CLINICA] == "solo la factura"
+    assert a[_QUE_TRAE_CLINICA] == "factura: pág. 1"
+    hoja = hojas["Archivo_de_la_Clinica"]
+    assert _facturas(hoja) == ["150000", "139632"], "primero las que traen soportes"
+
+
+def test_el_resumen_trae_la_plata_de_lo_que_hay_en_la_clinica(tmp_path, ocr):
+    destino, tessdata = _con_la_clinica(tmp_path, _ARCHIVO)
+    assert _correr(destino, tessdata, "--demas") == 0
+    texto, _hojas = _glosadas(destino)
+    lineas = texto.splitlines()
+    i = next(n for n, x in enumerate(lineas) if x.startswith("EL ARCHIVO DE LA CLÍNICA"))
+    assert lineas[i] == (
+        "EL ARCHIVO DE LA CLÍNICA: PDF CON SOLO EL NÚMERO DE LA FACTURA (origen 3)"
+    )
+    assert "no prueba que se haya enviado con la acreencia (GC-07)" in lineas[i + 1]
+    tabla = {}
+    for x in lineas[i + 3 : i + 9]:
+        nombre = x[2:].split("  ")[0].strip()
+        tabla[nombre] = x.split()[-4:]
+    assert tabla["con soportes de la atención"] == ["1", "$30.000", "1", "$30.000"]
+    assert tabla["solo la factura"] == ["1", "$51.500", "0", "$0"]
+    assert tabla["sin PDF en el archivo"] == ["0", "$0", "0", "$0"]
+    for prohibido in ("139632", "150000", ".pdf", "CONSOLIDADO"):
+        assert prohibido not in texto, prohibido
+    assert [x for x in lineas if len(x) > 100] == []
+
+
+def test_sin_leer_lo_dice_y_dice_como_leerlo(tmp_path, ocr):
+    """Sin `--demas` la lectura no pasa por el archivo de la Clínica."""
+    destino, tessdata = _con_la_clinica(tmp_path, _ARCHIVO)
+    assert _correr(destino, tessdata) == 0
+    texto, hojas = _glosadas(destino)
+    d = next(f for f in hojas["Todas"] if str(f["factura"]) == "150000")
+    assert d[_TIPO_CLINICA] == "todavía sin leer"
+    assert d[_QUE_TRAE_CLINICA] == gs.SIN_LEER_EN_LA_CLINICA
+    assert (
+        "  Para leer las que faltan: LEER_SOPORTES_AUDITORIA.cmd con --demas." in texto.splitlines()
+    )
+
+
+def test_sin_archivo_de_la_clinica_no_sale_la_seccion(tmp_path, ocr):
+    _o1, _o2, destino, tessdata = _armar(tmp_path, _pdf_de_paginas(_PDF_139632))
+    assert _correr(destino, tessdata) == 0
+    texto, hojas = _glosadas(destino)
+    assert "EL ARCHIVO DE LA CLÍNICA" not in texto
+    assert "Archivo_de_la_Clinica" not in hojas
+    assert {f[_CLINICA] for f in hojas["Todas"]} == {"no"}
+
+
+def test_un_pdf_con_solo_el_numero_en_la_acreencia_no_es_de_la_clinica(tmp_path, ocr):
+    """Si el PDF con solo el número estuviera en la descarga de la acreencia, no sería del
+    archivo de la Clínica: lo sigue buscando la búsqueda de las pendientes."""
+    suelto = _pdf_de_paginas([("digital", _FACTURA_150000)])
+    _o1, _o2, destino, tessdata = _armar(
+        tmp_path, _pdf_de_paginas(_PDF_139632), {"150000.pdf": suelto}
+    )
+    assert _correr(destino, tessdata, "--demas") == 0
+    _texto, hojas = _glosadas(destino)
+    d = next(f for f in hojas["Todas"] if str(f["factura"]) == "150000")
+    assert d[_CLINICA] == "no"
+    assert d[_BUSQUEDA].startswith("HAY ALGO CON SU NÚMERO")
+
+
+def test_la_lectura_pasa_primero_por_la_clinica_de_la_81(tmp_path, ocr, monkeypatch, capsys):
+    """Con `--demas`, los PDF del archivo de la Clínica de las facturas con la 8.1 se leen
+    antes que los demás: si la corrida se corta, lo que más importa ya quedó leído."""
+    destino, tessdata = _con_la_clinica(tmp_path, _ARCHIVO)
+    orden: list[list[int]] = []
+    original = ls.leer_todo
+
+    def anotar(con, raices, pendientes, *mas):
+        orden.append(list(pendientes))
+        return original(con, raices, pendientes, *mas)
+
+    monkeypatch.setattr(ls, "leer_todo", anotar)
+    assert _correr(destino, tessdata, "--demas") == 0
+    con = sqlite3.connect(destino / "14_BASE_DE_DATOS" / rc.NOMBRE_BASE)
+    nombres = dict(con.execute("SELECT id, ruta_interna FROM documentos"))
+    con.close()
+    leidos = [Path(nombres[d]).name for d in orden[0]]
+    de_la_clinica = [n for n in leidos if n in _ARCHIVO]
+    assert de_la_clinica[:2] == ["150000.pdf", "CGU139632.pdf"]
+    assert de_la_clinica[2] == "139700.pdf", "la que no tiene la 8.1, después"
+    salida = capsys.readouterr().out
+    assert (
+        "De ellos, 2 del archivo de la Clínica son de facturas con la 8.1: van primero." in salida
+    )
+    r = sorted((destino / "00_CONTROL_Y_BITACORA").glob("RESUMEN_PARA_EL_CHAT_FOLIOS_*.txt"))
+    assert "    de ellos, del archivo de la Clínica y de facturas con la 8.1: 2" in (
+        r[-1].read_text(encoding="utf-8").splitlines()
+    )

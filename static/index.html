@@ -748,7 +748,7 @@ header::after{
 html.embebida header{background:var(--bg-card);height:46px;padding:0 1rem;box-shadow:none;border-bottom:1px solid var(--border);justify-content:flex-end}
 html.embebida header::after{display:none}
 html.embebida .hdr-left,html.embebida #hdr-user,html.embebida #btn-install-pwa,
-html.embebida header .hdr-btn[onclick="toggleDark()"],html.embebida header .hdr-btn[onclick="logout()"],
+html.embebida header .hdr-btn[onclick="toggleDark()"],html.embebida header .hdr-btn[onclick="cerrarSesion()"],
 html.embebida .sidebar-nav,html.embebida .sidebar-overlay,html.embebida .btn-menu-mobile,
 html.embebida #banner-festivo-global{display:none!important}
 html.embebida header .hdr-right{gap:.5rem}
@@ -1237,7 +1237,6 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .obj-por-aclarar{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-top:.8rem;font-size:.82rem;line-height:1.5}
 .obj-por-aclarar-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
 .obj-por-aclarar-tabla th,.obj-por-aclarar-tabla td{padding:.25rem .5rem;text-align:left;border-top:1px solid var(--border)}
-.obj-aclarado{display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer}
 .im-fecha-ayuda{display:block;margin-top:.25rem;font-size:.75rem;color:var(--sds-text-muted,#64748b)}
 .im-falta-fecha{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;line-height:1.5}
 .mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
@@ -2346,6 +2345,9 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .venc-title{margin:0;font-size:1.25rem;font-weight:700;color:var(--text);letter-spacing:-.01em}
 .venc-sub{margin:.2rem 0 0;font-size:.82rem;color:var(--text3)}
 .venc-acciones{display:flex;gap:.5rem;flex-wrap:wrap}
+.venc-alcance{display:inline-flex;gap:0;border:1px solid var(--border2);border-radius:8px;overflow:hidden}
+.venc-alcance button{border-radius:0}
+.venc-alcance button[aria-pressed="true"]{background:var(--sinac-blue-700);color:#fff}
 
 .venc-aviso{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem .9rem;border-radius:var(--r);
   border:1px solid #fde68a;background:#fefce8;color:#854d0e;font-size:.8rem;line-height:1.5}
@@ -2381,6 +2383,8 @@ body.dark .u-critica{--u-color:#f87171}
 .venc-rango{display:flex;align-items:center;gap:.35rem}
 .venc-rango input{width:100%;min-width:0}
 .venc-rango span{font-size:.72rem;color:var(--text3)}
+/* P-95 (G-73): el plazo de esta glosa no se contó desde la recepción. */
+.venc-sin-recep{display:block;margin-top:2px;font-size:.66rem;font-weight:600;color:var(--text3);white-space:nowrap}
 .venc-f-dias,.venc-f-fechas{min-width:210px}
 .venc-limpiar{align-self:flex-end}
 .venc-conteo{font-size:.78rem;color:var(--text3)}
@@ -3473,6 +3477,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta»; lo arma
      tools/temas_de_color.py. Las festividades van encima (MP-12). -->
 <link rel="stylesheet" href="/static/temas-color.css">
+<!-- 04-12-2026 (F11): el movimiento del tema de color; lo arma tools/temas_animados.py. -->
+<link rel="stylesheet" href="/static/temas-animados.css">
 <!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
      de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
@@ -3492,6 +3498,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
 <script src="/static/temas-color.js"></script>
+<script src="/static/temas-animados.js"></script>
 <!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
 <script src="/static/glosin.js"></script>
 <!-- 02-12-2026 (P-291): en Navidad, D.A.N.Y es el muñeco 3D de Yesid. -->
@@ -3643,7 +3650,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <button class="hdr-btn" id="btn-install-pwa" onclick="instalarPWA()" title="Instalar app" style="display:none"><svg class="i i-md" viewBox="0 0 24 24"><path d="M21 15V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
       <button class="hdr-btn" onclick="toggleFocusMode()" title="Modo focus (Esc para salir)" aria-label="Modo focus"><svg class="i i-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg></button>
       <button class="hdr-btn" onclick="toggleDark()" title="Modo oscuro" aria-label="Cambiar modo"><svg class="i i-md" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
-      <button class="hdr-btn" onclick="logout()" title="Cerrar sesión" style="font-size:11px;font-weight:600">Salir</button>
+      <button class="hdr-btn" onclick="cerrarSesion()" title="Cerrar sesión" style="font-size:11px;font-weight:600">Salir</button>
     </div>
   </header>
 
@@ -3656,7 +3663,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     <button class="nb" onclick="tab(this,'contratos')" style="display:none">Contratos</button>
     <button class="nb" onclick="tab(this,'usuarios')" style="display:none">Usuarios</button>
     <button class="nb" onclick="tab(this,'conciliacion')" style="display:none">Conciliación</button>
-    <button class="nb" onclick="tab(this,'audit')" style="display:none">Auditoría</button>
+    <button class="nb" onclick="tab(this,'audit')" style="display:none">Registro de actividad</button>
     <button class="nb" onclick="tab(this,'salud-total')" style="display:none">Salud Total</button>
   </div>
 
@@ -3816,9 +3823,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="sn-item-label">Resumen del mes</span>
         </button>
-        <button class="sn-item" data-solo-coordinacion="1" data-tip="Auditoría" onclick="sidebarTab(this,'audit')">
+        <button class="sn-item" data-solo-coordinacion="1" data-tip="Registro de actividad" onclick="sidebarTab(this,'audit')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z"/><path d="M9 12L11 14L15 10"/></svg>
-          <span class="sn-item-label">Auditoría</span>
+          <span class="sn-item-label">Registro de actividad</span>
         </button>
         <!-- 04-09-2026: oculto a pedido de Yesid (ver nota arriba). Reversible. -->
         <button class="sn-item" data-tip="Gobierno de IA (coordinación)" onclick="sidebarTab(this,'gobierno-ia')" id="sn-gobierno-ia" style="display:none">
@@ -4770,7 +4777,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="rep-tabbar-host" data-activo="resumen-mes"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
           <div>
-            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Resumen del mes <span id="rm-mes" style="color:var(--c-teal2);font-weight:600"></span></div>
+            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Resumen del mes <span id="rm-mes" style="color:var(--c-teal2);font-weight:600;background:var(--bg)"></span></div>
             <div style="font-size:.78rem;color:var(--text3)">KPIs ejecutivos del mes en curso · single-call (R350)</div>
           </div>
           <button class="btn btn-ghost" onclick="loadResumenMes()" style="font-size:.8rem">Actualizar</button>
@@ -5344,6 +5351,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <p class="venc-sub" id="venc-sub">Glosas que compiten contra el reloj, de la más urgente a la menos.</p>
           </div>
           <div class="venc-acciones">
+            <span class="venc-alcance" id="venc-alcance" role="group" aria-label="De quién" hidden></span>
             <button class="btn btn-ghost btn-sm" onclick="vencCargar()" title="Volver a consultar">
               <svg class="i i-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15A9 9 0 1 1 18.36 5.64L23 10"/></svg>
               Actualizar
@@ -5975,7 +5983,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <label title="Como va la entidad en el nombre del archivo, según la gestión documental de SINAC">Entidad en el nombre del archivo<input type="text" id="mesa-d-corto" maxlength="80" onchange="mesaGuardarDatosActa()"></label>
                 <!-- EPS o aseguradora (Yesid, 19-10-2026, MC-15): la palabra de
                      la frase del acta, «EN CONCILIACION EPS…» o «… ASEGURADORA…».
-                     El motor la sugiere por la razón social; el gestor la cambia. -->
+                     El motor la sugiere por el NIT en la ficha de entidades y, si
+                     no está, por la razón social (P-73, 09-12-2026), con las ARL y
+                     las aseguradoras; el gestor la cambia. -->
                 <label title="La palabra de la frase del acta: EN CONCILIACION EPS (o ASEGURADORA) ACEPTA / LEVANTA GLOSA">Tipo de entidad<select id="mesa-d-tipo" onchange="mesaGuardarDatosActa()">
                   <option value="">Según la razón social</option>
                   <option value="EPS">EPS</option>
@@ -6170,7 +6180,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="page-head">
           <div>
             <h2 class="page-title">🗑️ Papelera</h2>
-            <p class="page-sub">Las glosas que se eliminaron. Se pueden restaurar durante 30 días. Después el motor las borra para siempre, cada noche, y deja anotado en «Auditoría» cuál era y quién la había eliminado.</p>
+            <p class="page-sub">Las glosas que se eliminaron. Se pueden restaurar durante 30 días. Después el motor las borra para siempre, cada noche, y deja anotado en «Registro de actividad» cuál era y quién la había eliminado. Borrar para siempre antes de tiempo es solo de administración.</p>
           </div>
         </div>
         <div class="pap-barra">
@@ -6198,8 +6208,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
            Las listas salen de lo que de verdad hay anotado (GET /audit/filtros),
            la lista y la descarga filtran con la misma regla
            (app/services/registro_actividad.py) y la hora ya viene en la de Bogotá.
-           El botón del menú se sigue llamando «Auditoría»: cambiarle el nombre lo
-           decide Yesid (P-198). -->
+           Desde el 09-12-2026 el botón del menú se llama «Registro de actividad»
+           (P-198, G-73: «el botón se llama "Registro de actividad"»). -->
       <div class="audit-area">
         <div class="audit-cabeza">
           <h2>Registro de actividad</h2>
@@ -6321,13 +6331,21 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="PROPIA">Solo Propias HUS</option>
               </select>
             </div>
+            <!-- 09-12-2026 (P-120): la entidad llena sola el % del contrato que la malla
+                 da por vigente en el año del servicio; manda la malla. -->
+            <div class="field" style="margin:0">
+              <label for="liq-eps" style="font-size:.7rem">Entidad (opcional)</label>
+              <input id="liq-eps" type="text" list="liq-eps-lista" placeholder="Ej: FAMISANAR" autocomplete="off" onchange="liqEntidadCambio()" />
+              <datalist id="liq-eps-lista"></datalist>
+              <span id="liq-eps-nota" class="liq-nota" aria-live="polite"></span>
+            </div>
             <div class="field" style="margin:0">
               <label for="liq-pct" style="font-size:.7rem">% contractual</label>
               <input id="liq-pct" type="number" step="1" value="0" placeholder="0" title="Ej: -5 para SOAT -5 %, +10 para SOAT +10 %" />
             </div>
             <div class="field" style="margin:0">
               <label for="liq-anio" style="font-size:.7rem">Año en que se prestó el servicio</label>
-              <select id="liq-anio">
+              <select id="liq-anio" onchange="liqEntidadCambio()">
                 <option value="2026" selected>2026</option>
                 <option value="2025">2025</option>
               </select>
@@ -6785,9 +6803,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div id="diag-secciones"></div>
 
         <!-- 12-11-2026 (PN-33). Lo que en «Configuración» era solo de
-             administración: la revisión de la base, los conteos y la llave del
-             programa de soportes. Nacen ocultas; las destapa
-             `diagMostrarLoDeAdministracion`, solo para administración. -->
+             administración: la revisión de la base y los conteos. Nacen ocultas;
+             las destapa `diagMostrarLoDeAdministracion`, solo para administración.
+             La tercera, la llave de larga duración para el programa de soportes, se
+             quitó el 09-12-2026 (P-199, punto 4; G-73). -->
         <div id="admin-diagnostico-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #c7d2fe;background:#eef2ff">
           <h3 style="color:#3730a3">📊 Por qué la confianza no sube <span style="color:#4f46e5">solo administración</span></h3>
           <p style="font-size:.78rem;color:#312e81;line-height:1.55;margin-bottom:.85rem">
@@ -6809,27 +6828,6 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           </p>
           <div id="admin-stats" style="font-size:.78rem;color:var(--text);background:var(--bg-subtle);padding:.6rem .8rem;border-radius:6px;margin-bottom:.75rem;display:none"></div>
           <button class="btn-sm ghost" onclick="cargarEstadisticasAdmin()">Ver los conteos</button>
-        </div>
-
-        <div id="admin-token-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #bae6fd;background:#f0f9ff">
-          <h3 style="color:#0369a1">🔑 Llave para el programa de soportes <span style="color:#0284c7">solo administración</span></h3>
-          <p style="font-size:.76rem;color:#0c4a6e;line-height:1.55;margin-bottom:.7rem">
-            Es una llave de <b>larga duración</b> (hasta 2 años) para el programa
-            que sube los soportes al motor sin que nadie tenga que entrar cada 8
-            horas. Entra al motor <b>como la cuenta que usted escoja y sin
-            clave</b>: úsela solo con una cuenta de gestor creada para ese
-            programa. No se genera para cuentas de administración. Para anularla,
-            desactive esa cuenta en Configuración → Usuarios. Queda anotado en el
-            registro de actividad quién la generó.
-          </p>
-          <div class="field"><label for="tok-email">Correo de la cuenta del programa</label><input type="email" id="tok-email" autocomplete="off"/></div>
-          <div class="field"><label for="tok-dias">Días que vale (de 1 a 730)</label><input type="number" id="tok-dias" value="365" min="1" max="730"/></div>
-          <button class="btn btn-primary" style="background:#0284c7" onclick="generarTokenIntegracion()">Generar la llave</button>
-          <div id="tok-resultado" style="margin-top:.8rem;display:none">
-            <label for="tok-valor" style="font-size:.72rem;color:#0c4a6e;font-weight:600;display:block;margin-bottom:.25rem">La llave (cópiela ahora: no se vuelve a mostrar):</label>
-            <textarea id="tok-valor" readonly rows="4" style="width:100%;font-family:monospace;font-size:.68rem;border:1px solid #7dd3fc;border-radius:6px;padding:.5rem;background:#fff;color:#0c4a6e;resize:vertical"></textarea>
-            <button class="btn-sm" style="background:#0284c7;margin-top:.4rem" onclick="copiarTokenIntegracion()">📋 Copiar la llave</button>
-          </div>
         </div>
       </div>
     </div>
@@ -9341,6 +9339,14 @@ async function doLogin(){
   btn.disabled=false;btn.textContent='Ingresar';
 }
 
+// Cerrar sesión porque la persona lo pidió: el botón «Salir» y las paletas.
+// 07-12-2026 (Fase 3.3 de la auditoría de Yesid): el motor anula la sesión. Antes solo se borraba el token del navegador, y seguía sirviendo hasta vencer.
+// Solo cuando la persona lo pide. Cuando la sesión ya se cayó (un 401), la página llama a logout(), que solo limpia este navegador: no hay nada que anular, y una prueba del navegador vuelve a usar el mismo token.
+function cerrarSesion(){
+  try{ if(TOKEN) fetch('/auth/logout',{method:'POST',headers:authH(),keepalive:true}).catch(function(){}); }catch(e){}
+  logout();
+}
+
 function logout(){
   TOKEN='';USER_NAME='';USER_ROL='';
   localStorage.removeItem('hus_token');localStorage.removeItem('hus_user');localStorage.removeItem('hus_rol');
@@ -11031,7 +11037,7 @@ function _papAviso(texto, esError){
 // Por qué el motor dijo que no, en palabras.
 function _papPorQueNo(estado, detalle){
   if(estado === 401) return 'La sesión se venció. Vuelva a entrar.';
-  if(estado === 403) return 'Su cuenta no tiene permiso para esto. La papelera la miran los gestores, coordinación y administración; restaurar y borrar para siempre es de coordinación y administración.';
+  if(estado === 403) return 'Su cuenta no tiene permiso para esto. La papelera la miran los gestores, coordinación y administración; restaurar es de coordinación y administración, y borrar para siempre, solo de administración.';
   if(typeof detalle === 'string' && detalle) return detalle;
   return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentarlo; si sigue, avise a quien administra el motor.';
 }
@@ -11075,8 +11081,10 @@ function _papFila(p){
     '<td class="cell-center">' +
       (esDeCoordinacion()
         ? '<div class="pap-acciones"><button class="btn-sm" onclick="restaurarGlosa(' + p.id + ')">Restaurar</button>' +
-          '<button class="btn-sm ghost pap-para-siempre" onclick="purgarGlosa(' + p.id + ')" title="La saca de la papelera: ya no se podrá restaurar">Borrar para siempre</button></div>'
-        : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar o borrar para siempre es de coordinación y administración">solo lectura</span>') +
+          (esDeAdministracion()
+            ? '<button class="btn-sm ghost pap-para-siempre" onclick="purgarGlosa(' + p.id + ')" title="La saca de la papelera: ya no se podrá restaurar">Borrar para siempre</button>'
+            : '') + '</div>'
+        : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar es de coordinación y administración; borrar para siempre, solo de administración">solo lectura</span>') +
     '</td></tr>';
 }
 
@@ -11160,7 +11168,7 @@ async function _papRestaurar(papelera_id, aunAsi){
 // Antes «Purgar». El nombre de la función se deja: la llaman los botones.
 async function purgarGlosa(papelera_id){
   var p = PAP.filas[papelera_id] || {};
-  if(!confirm('BORRAR PARA SIEMPRE ' + _papCual(p) + '.\n\nSale de la papelera y ya no se podrá restaurar. Queda anotado en «Auditoría» quién la borró.\n\n¿Seguro?')) return;
+  if(!confirm('BORRAR PARA SIEMPRE ' + _papCual(p) + '.\n\nSale de la papelera y ya no se podrá restaurar. Queda anotado en «Registro de actividad» quién la borró.\n\n¿Seguro?')) return;
   try{
     var r = await fetch('/papelera/'+papelera_id, {method:'DELETE', headers: authH()});
     if(r.ok){ toast('Borrada para siempre', 'La glosa de la factura ' + (p.factura || 'sin número') + ' ya no está en la papelera.', 'success'); cargarPapelera(); }
@@ -12186,6 +12194,10 @@ function gobPintar(d){
     + '</div>';
 
   html += '<div class="exp-sec">Por modelo (30 días)</div><div class="exp-lista">';
+  // P-208 (G-73): el proveedor y el modelo solo los ve administración.
+  if(d.ve_los_modelos === false){
+    html += '<div class="exp-item"><span style="color:var(--text3)">El detalle por modelo de IA lo ve administración.</span></div>';
+  }
   (d.por_modelo || []).forEach(function(m){
     html += '<div class="exp-item"><span><b>' + escHtml(m.modelo) + '</b> · ' + escHtml(m.proveedor)
       + ' · ' + m.llamadas + ' llamadas · ' + Math.round(m.latencia_promedio_ms) + ' ms prom.</span>'
@@ -12791,6 +12803,9 @@ async function liquidarTarifa(preset){
     var url = '/tarifa-liquidador/buscar?q=' + encodeURIComponent(q)
             + '&modalidad=' + encodeURIComponent(modalidad)
             + '&pct=' + pct + '&anio=' + anio + '&limite=30';
+    // P-120: con la entidad, lo pactado es solo el de esa entidad.
+    var epsLiq = ((document.getElementById('liq-eps') || {}).value || '').trim();
+    if(epsLiq) url += '&eps=' + encodeURIComponent(epsLiq);
     var r = await fetch(url, {headers: authH()});
     // 27-10-2026: con la sesión vencida salía un alert y quedaba «Buscando…».
     if(r.status === 401){ box.innerHTML = _liqError('Su sesión venció. Vuelva a entrar y repita la búsqueda.'); return; }
@@ -12869,6 +12884,8 @@ async function liquidarTarifa(preset){
       var pactadaSinTabla = esPactado && r.valor_pesos == null && estado === 'no_verificado';
       // El aviso de vigencia (parte del año) va junto a la cifra, una vez por fila.
       var avisoVig = (esPactado && r.aviso_vigencia) ? _liqAvisoVigencia(r.aviso_vigencia) : '';
+      // P-120: la tabla cargada y la malla no dicen el mismo % (manda la malla).
+      if(esPactado && r.aviso_porcentaje) avisoVig += '<span class="liq-impreso">' + escHtml(r.aviso_porcentaje) + '</span>';
       var pctTxt = pct ? ' · ' + (pct>0?'+':'') + pct + '%' : '';
       var factor = (sinTarifa || sinHomol || sinTabla)
         ? '<span class="liq-mudo">' + (sinHomol ? 'sin código SOAT' : (sinTabla ? 'tabla no verificada' : 'sin factor local')) + '</span>'
@@ -13336,7 +13353,47 @@ function liqUsarCodigo(codigo, catalogo){
   liquidarTarifa();
 }
 
+// 09-12-2026 (P-120): las entidades de la malla, para la casilla «Entidad».
+var _LIQ_ENTIDADES_CARGADAS = false;
+async function liqEntidadesCargar(){
+  if(_LIQ_ENTIDADES_CARGADAS) return;
+  try{
+    var r = await fetch('/tarifa-liquidador/entidades', {headers: authH()});
+    if(!r.ok) return;
+    var d = await _liqLeer(r);
+    var lista = document.getElementById('liq-eps-lista');
+    if(!lista) return;
+    lista.innerHTML = (d.entidades || []).map(function(e){ return '<option value="' + escHtml(e) + '"></option>'; }).join('');
+    _LIQ_ENTIDADES_CARGADAS = true;
+  }catch(e){ try{ console.error('[liquidador] entidades', e); }catch(_){} }
+}
+// La entidad llena sola el % del contrato que la malla da por vigente (manda la malla).
+async function liqEntidadCambio(){
+  var el = document.getElementById('liq-eps');
+  var nota = document.getElementById('liq-eps-nota');
+  var eps = el ? el.value.trim() : '';
+  if(!nota) return;
+  if(eps.length < 2){ nota.textContent = ''; return; }
+  var anio = document.getElementById('liq-anio').value || '2026';
+  nota.textContent = 'Buscando el contrato en la malla…';
+  try{
+    var r = await fetch('/tarifa-liquidador/porcentaje-del-contrato?eps=' + encodeURIComponent(eps) + '&anio=' + encodeURIComponent(anio), {headers: authH()});
+    if(r.status === 401){ nota.textContent = 'Su sesión venció. Vuelva a entrar.'; return; }
+    var d = await _liqLeer(r);
+    if(!r.ok){ nota.textContent = 'No se pudo leer la malla: ' + _liqDetalle(d, r.status) + '.'; return; }
+    if(d.pct !== null && d.pct !== undefined){
+      document.getElementById('liq-pct').value = String(d.pct);
+      nota.textContent = 'Se puso ' + (d.pct > 0 ? '+' : '') + d.pct + ' %. ' + (d.nota || '');
+    } else {
+      nota.textContent = (d.nota || 'La malla no da un porcentaje para esa entidad.') + ' El % contractual no se cambió.';
+    }
+  }catch(e){
+    nota.textContent = _liqQuePaso(e);
+  }
+}
+
 async function liqFichaCargar(forzar){
+  liqEntidadesCargar();
   if(_LIQ_FICHA && !forzar){ _liqPintarFicha(_LIQ_FICHA); return; }
   if(_LIQ_FICHA_CARGANDO) return;
   _LIQ_FICHA_CARGANDO = true;
@@ -13758,6 +13815,9 @@ async function cargarMetricasIa(){
               + '<td class="num"><b>' + usd(m.cost_usd, 2) + '</b></td></tr>';
       });
       html += '</tbody></table></div>';
+    } else if(d.ve_los_modelos === false){
+      // P-208 (G-73): el proveedor y el modelo solo los ve administración.
+      html += '<div class="mia-sin-modelos" style="margin-top:.7rem;font-size:.78rem;color:var(--text3);">El detalle por modelo de IA lo ve administración.</div>';
     }
     cont.innerHTML = html;
   }catch(e){
@@ -16142,6 +16202,9 @@ async function enviarCambioPassword(){
       btn.disabled = false; btn.textContent = 'Cambiar contraseña';
       return;
     }
+    // 07-12-2026 (Fase 3.3): la clave nueva cierra las sesiones abiertas con la vieja.
+    // Esta pantalla sigue con el token nuevo que manda el motor.
+    if(d && d.access_token){ TOKEN = d.access_token; try{ localStorage.setItem('hus_token', TOKEN); }catch(e){} }
     document.getElementById('chpw-backdrop').style.display = 'none';
     CHPW_OBLIGATORIO = false;
     toast('✓ Contraseña actualizada','Use su nueva contraseña la próxima vez que ingrese','success');
@@ -16341,8 +16404,7 @@ var CP_ACCIONES = [
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
   {seccion:"Acciones", icono:"🧭", titulo:"Recorrido guiado", hint:"Un minuto por las funciones principales", accion:function(){cerrarCommandPalette();iniciarOnboarding()}},
   {seccion:"Acciones", icono:"🎉", titulo:"Qué hay de nuevo", hint:"Las últimas mejoras del motor", accion:function(){cerrarCommandPalette();abrirQueHayDeNuevo()}},
-  {seccion:"Acciones", icono:"🚪", titulo:"Cerrar sesión", hint:"Salir", accion:function(){cerrarCommandPalette();logout()}},
-  {seccion:"Acciones", icono:"🖥️", titulo:"Configurar RustDesk", hint:"Acceso remoto a su PC desde un coordinador", accion:function(){cerrarCommandPalette();configurarMiRustdesk()}},
+  {seccion:"Acciones", icono:"🚪", titulo:"Cerrar sesión", hint:"Salir", accion:function(){cerrarCommandPalette();cerrarSesion()}},
   // Acciones admin (solo SUPER_ADMIN)
   {seccion:"Admin", icono:"🧪", titulo:"Test Sentry", hint:"Dispara error intencional", soloAdmin:true, accion:function(){cerrarCommandPalette();dispararSentryTest()}},
 ];
@@ -17876,6 +17938,12 @@ async function cargarMiDesempenoPremium(){
 function esDeCoordinacion(){
   var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
   return rol === 'SUPER_ADMIN' || rol === 'COORDINADOR';
+}
+
+// P-201 (Yesid, 09-12-2026, G-73): «Borrar para siempre» es solo de administración.
+function esDeAdministracion(){
+  var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
+  return rol === 'SUPER_ADMIN';
 }
 
 function aplicarPermisosDelMenu(){
@@ -20026,7 +20094,7 @@ async function pedirEliminarGlosa(glosaId, alTerminar){
   si.onclick = async function(){
     var motivo = campo.value.replace(/\s+/g, ' ').trim();
     if(motivo.length < minimo){
-      error.textContent = 'Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».';
+      error.textContent = 'Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Registro de actividad».';
       campo.focus();
       return;
     }
@@ -20657,7 +20725,7 @@ function paNotaDeSoportes(glosaId, data){
   var renglones = paLoQueLeyoElMotor(data);
   var area = document.getElementById('result-area');
   if(!renglones.length || !area || !document.createElement) return;
-  var vieja = area.querySelector('.res-nota[data-glosa]');
+  var vieja = area.querySelector('.res-nota[data-glosa]:not([data-objetado])');
   if(vieja && vieja.parentNode) vieja.parentNode.removeChild(vieja);
   var tarjeta = document.createElement('div');
   tarjeta.className = 'res-nota';
@@ -20665,6 +20733,24 @@ function paNotaDeSoportes(glosaId, data){
   tarjeta.setAttribute('data-glosa', String(glosaId));
   tarjeta.innerHTML = '<div class="res-nota-titulo">Los soportes de este re-análisis</div><ul>'
     + renglones.map(function(t){ return '<li>' + escHtml(t) + '</li>'; }).join('') + '</ul>';
+  area.insertBefore(tarjeta, area.firstChild);
+}
+
+// P-89 (Yesid, 09-12-2026, G-73): lo objetado guardado manda, y si el texto de la
+// glosa dice otra cifra, el re-análisis lo avisa en su propia tarjeta, arriba del
+// resultado. Es de esa glosa: al abrir otra se quita, como la de los soportes.
+function paNotaDeLoObjetado(glosaId, data){
+  var aviso = String((data || {}).aviso_objetado || '').trim();
+  var area = document.getElementById('result-area');
+  if(!aviso || !area || !document.createElement) return;
+  var vieja = area.querySelector('.res-nota[data-objetado]');
+  if(vieja && vieja.parentNode) vieja.parentNode.removeChild(vieja);
+  var tarjeta = document.createElement('div');
+  tarjeta.className = 'res-nota';
+  tarjeta.setAttribute('role', 'status');
+  tarjeta.setAttribute('data-glosa', String(glosaId));
+  tarjeta.setAttribute('data-objetado', '1');
+  tarjeta.innerHTML = '<div class="res-nota-titulo">Lo objetado</div><ul><li>' + escHtml(aviso) + '</li></ul>';
   area.insertBefore(tarjeta, area.firstChild);
 }
 
@@ -20739,7 +20825,7 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
       if(String(window._glosa_id_actual || '') === String(glosaId)){
         // Cuando la glosa ya se volvió a pintar, lo que el motor leyó de los
         // soportes para este escrito (18-11-2026).
-        Promise.resolve(responderGlosa(glosaId)).then(function(){ paNotaDeSoportes(glosaId, data); });
+        Promise.resolve(responderGlosa(glosaId)).then(function(){ paNotaDeSoportes(glosaId, data); if(typeof paNotaDeLoObjetado === 'function') paNotaDeLoObjetado(glosaId, data); });
       }
       else paDictamenRehechoFuera(glosaId);
     }, 400);
@@ -21822,9 +21908,10 @@ function paOlvidarLaGlosaAnterior(){
   // «Volver a intentar» rehacía esa glosa encima de la nueva (revisión b, 19-10).
   var errViejo = document.querySelector ? document.querySelector('#result-area .res-error[data-glosa]') : null;
   if(errViejo && errViejo.parentNode) errViejo.parentNode.removeChild(errViejo);
-  // Y la nota de lo que el motor leyó de los soportes de esa glosa (18-11-2026).
-  var notaVieja = document.querySelector ? document.querySelector('#result-area .res-nota[data-glosa]') : null;
-  if(notaVieja && notaVieja.parentNode) notaVieja.parentNode.removeChild(notaVieja);
+  // Y las notas de esa glosa: lo que el motor leyó de los soportes (18-11-2026) y lo
+  // objetado (P-89, 09-12-2026).
+  var notasViejas = document.querySelectorAll ? document.querySelectorAll('#result-area .res-nota[data-glosa]') : [];
+  Array.prototype.forEach.call(notasViejas, function(n){ if(n.parentNode) n.parentNode.removeChild(n); });
   try{ buscarConceptosFactura(''); }catch(e){}
   var ficha = document.getElementById('ficha-asistente-ia');
   if(ficha){ ficha.style.display = 'none'; ficha.innerHTML = ''; }
@@ -22537,20 +22624,23 @@ function paVencimientosHTML(d){
   var ver = ' · <button type="button" onclick="paVerVencimientos()">Ver</button>';
   // Con punto de miles («3.600», no «3600»), como el saludo.
   function n(k, uno, varios){ return '<b>' + (typeof fmtNum === 'function' ? fmtNum(k) : k) + '</b> ' + (k === 1 ? uno : varios); }
-  // 12-11-2026: es la cuenta de todo el hospital (la de la pantalla
-  // «Vencimientos», a la que lleva «Ver»), y lo dice: el saludo cuenta solo
-  // las de quien entra y las dos cifras parecían contradecirse.
+  // 12-11-2026: dice de quién es la cuenta (la de la pantalla «Vencimientos», a
+  // la que lleva «Ver»): el saludo cuenta solo las de quien entra y las dos cifras
+  // parecían contradecirse. Desde P-182 (09-12-2026) al gestor le cuenta las suyas,
+  // como la Bandeja, y coordinación ve todo el hospital.
+  var mias = d.alcance === 'mias';
+  var donde = mias ? 'En sus glosas: ' : 'En el hospital: ';
   if(vencidas > 0){
-    return { clase:'pa-vence-rojo', html:'🔴 En el hospital: ' + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
+    return { clase:'pa-vence-rojo', html:'🔴 ' + donde + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
       + (criticas > 0 ? ' · ' + n(criticas, 'vence', 'vencen') + ' en ' + (u.critica || 2) + ' días o menos' : '') + ver };
   }
   if(criticas > 0){
-    return { clase:'pa-vence-rojo', html:'⏰ En el hospital: ' + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
+    return { clase:'pa-vence-rojo', html:'⏰ ' + donde + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
   }
   if(pronto > 0){
-    return { clase:'pa-vence-ambar', html:'⏰ En el hospital: ' + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
+    return { clase:'pa-vence-ambar', html:'⏰ ' + donde + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
   }
-  return { clase:'pa-vence-bien', html:'✓ Ninguna glosa por vencer en el hospital' };
+  return { clase:'pa-vence-bien', html: mias ? '✓ Ninguna de sus glosas está por vencer' : '✓ Ninguna glosa por vencer en el hospital' };
 }
 
 async function paVencimientos(){
@@ -23151,7 +23241,7 @@ function paRespuestaSoportesHTML(d, op){
       notas.push('También nombran lo que preguntó y la inteligencia artificial no las vio: ' + _paPaginasDe(d.paginas_por_fuera) + '.');
     }
     // Las que no usan las palabras de la pregunta y pueden decirlo con otras
-    // («vacuna» → «toxoide», P-86; revisión del 19-10).
+    // que la lista de sinónimos médicos no tiene (P-86; revisión del 19-10).
     if((d.paginas_sin_ver_otras_palabras || []).length){
       notas.push('No usan las palabras de la pregunta y la inteligencia artificial no las vio (pueden decirlo con otras): ' + _paPaginasDe(d.paginas_sin_ver_otras_palabras) + '.');
     }
@@ -24454,6 +24544,9 @@ async function analizar(modoOverride){
       hideLoading();_rehab();return;
     }
     var d=await r.json();
+    // P-105 (G-73): la etapa que se marcó en el formulario viaja con el resultado,
+    // solo en la pantalla, para que la cabecera avise si el texto mandó otra.
+    try{ d._etapa_marcada = String(fd.get('etapa') || ''); }catch(e){ d._etapa_marcada = ''; }
     lastResult=d;
     // Parar el simulador antes de pintar el dictamen para evitar que un
     // timer rezagado machaque el estado final.
@@ -25329,16 +25422,15 @@ function renderUsoPantallas(d){
   caja.innerHTML = h;
 }
 
-// Las tres tarjetas que eran de «Configuración» (12-11-2026): nacen ocultas y
-// solo las ve administración, que es a quien el motor le contesta esas rutas.
+// Las tarjetas que eran de «Configuración» (12-11-2026): nacen ocultas y solo las
+// ve administración, que es a quien el motor le contesta esas rutas. Eran tres: la
+// de la llave de larga duración se quitó el 09-12-2026 (P-199, punto 4; G-73).
 function diagMostrarLoDeAdministracion(){
   var esAdmin = USER_ROL === 'SUPER_ADMIN';
   var diagCard = document.getElementById('admin-diagnostico-card');
   if(diagCard) diagCard.style.display = esAdmin ? 'block' : 'none';
   var conteos = document.getElementById('admin-reset-card');
   if(conteos) conteos.style.display = esAdmin ? 'block' : 'none';
-  var llave = document.getElementById('admin-token-card');
-  if(llave) llave.style.display = esAdmin ? 'block' : 'none';
 }
 
 async function cargarDiagnostico(){
@@ -25394,6 +25486,7 @@ async function cargarDiagnostico(){
         'configuracion': 'Archivo de configuración',
         'volumen_fly': 'Carpeta de los soportes',
         'base_de_datos': 'Base de datos',
+        'esquema_de_la_base': 'Estructura de la base (Alembic)',
         'soportes_indexer': 'Índice de soportes',
         'anthropic': 'Anthropic (Claude)',
         'groq': 'Groq',
@@ -26153,6 +26246,25 @@ function renderMedallasDictamen(d, scoreColor){
 // contrato, sin rótulo: parecía un renglón del contrato. El «N/A» era el código
 // de glosa que el texto no traía. El color de los términos es el que manda el
 // motor (`color_tiempo`); sin él, la regla de antes (EXTEMPOR).
+// P-105 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»). Si se marca «Inicial» o
+// «Respuesta» y el texto de la glosa dice que es ratificación («RATIFICA», «MANTIENE LA
+// GLOSA», «RESPUESTA A CONCILIACIÓN»…), manda el texto (Caso Q, 02-09). Se queda así, con
+// un aviso de que se tomó como ratificación: el letrero nombra la etapa que se marcó. La
+// pantalla manda «Inicial» por defecto, así que el aviso sale también cuando nadie la
+// escogió: igual es cierto que el motor no la tomó como inicial.
+function _avisoDeLaEtapa(d){
+  if(!(d && d.etapa_procesal && d.etapa_procesal!=='INICIAL')) return '';
+  var etapa = d.etapa_procesal==='CONCILIACION' ? 'CONCILIACIÓN' : 'RATIFICACIÓN';
+  var marcada = String(d._etapa_marcada || '').trim().toUpperCase();
+  var nombre = ({'INICIAL':'Inicial', 'RESPUESTA':'Respuesta', 'RESPUESTA A GLOSA':'Respuesta'})[marcada];
+  if(!nombre) return '<span class="pill pill-etapa">⚠️ ETAPA: '+etapa+' DETECTADA</span>';
+  var como = d.etapa_procesal==='CONCILIACION' ? 'conciliación' : 'ratificación';
+  return '<span class="pill pill-etapa" title="Se marcó «'+nombre+'», pero el texto de la glosa dice que es '+como
+    +' (por ejemplo «RATIFICA», «MANTIENE LA GLOSA» o «RESPUESTA A CONCILIACIÓN»). Manda el texto: el motor la tomó como '+como
+    +'. Si no lo es, corrija el texto de la glosa y vuelva a analizar.">⚠️ ETAPA: '+etapa+' DETECTADA · se tomó como '+como
+    +', aunque se marcó «'+nombre+'»</span>';
+}
+
 function pintarCabeceraResultado(d){
   var cod = String(d.codigo_glosa || '').trim();
   var pac = String(d.paciente || '').trim();
@@ -26168,11 +26280,7 @@ function pintarCabeceraResultado(d){
     +'<div class="res-title">Defensa técnica</div>'
     +'<div class="res-pills">'
     +'<span class="pill pill-code">'+(cod && cod !== 'N/A' ? 'Código '+escHtml(cod) : 'Sin código de glosa')+'</span>'
-    +((d.etapa_procesal && d.etapa_procesal!=='INICIAL')
-        ? '<span class="pill pill-etapa">⚠️ ETAPA: '
-          +(d.etapa_procesal==='CONCILIACION'?'CONCILIACIÓN':'RATIFICACIÓN')
-          +' DETECTADA</span>'
-        : '')
+    +_avisoDeLaEtapa(d)
     +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
     +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
     +'<span class="pill pill-gray">Paciente: '+escHtml(!sinPac ? pac : (deFicha ? deFicha+' (de la ficha; no aparece en los soportes)' : 'no identificado en los soportes'))+'</span>'
@@ -26413,7 +26521,8 @@ function renderResult(d, destino){
     +'</div>'
     +'<div id="validar-result" class="validar-result" style="display:none"></div>'
     + panelRefinar
-    + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '');
+    + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '')
+    + (typeof cajaDeComentarios === 'function' ? cajaDeComentarios(_idDeLaGlosa, destino) : '');
   var pestanas = '<div class="res-pestanas">'
     + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" onkeydown="resTeclaPestana(event)">'
     +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" onclick="resCambiarPestana(this)">Por qué este veredicto</button>'
@@ -26496,6 +26605,28 @@ function resTeclaPestana(e){
   var j = (i + (e.key === 'ArrowRight' ? 1 : botones.length - 1)) % botones.length;
   resCambiarPestana(botones[j]);
   botones[j].focus();
+}
+
+// P-114 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»; poner la caja en la
+// pestaña «Herramientas»). Las funciones de los comentarios del equipo estaban
+// (cargarComentarios, enviarComentario, resolverComentario, eliminarComentario) y
+// también sus estilos, pero la pantalla no tenía la caja: ni la versión del 06-10 la
+// traía. Va solo en el resultado de una glosa guardada y no en los conceptos del lote,
+// donde cada concepto repite la pestaña y la lista tendría el mismo id.
+function cajaDeComentarios(glosaId, destino){
+  if(!glosaId || destino) return '';
+  return '<div class="thread-box thread-collapsed" id="thread-box">'
+    + '<div class="thread-hdr" role="button" tabindex="0" aria-controls="thread-body" onclick="toggleThread()"'
+    +   ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleThread();}">'
+    +   '💬 Comentarios del equipo <span class="thread-count" id="thread-count">0</span>'
+    +   '<span class="thread-toggle" id="thread-toggle" aria-hidden="true">▾</span></div>'
+    + '<div class="thread-body" id="thread-body" style="display:none">'
+    +   '<div class="thread-list" id="thread-list" aria-live="polite"></div>'
+    +   '<div class="thread-compose">'
+    +     '<textarea id="thread-input" rows="2" placeholder="Escriba un comentario para el equipo…" aria-label="Comentario para el equipo"></textarea>'
+    +     '<button type="button" class="btn btn-primary btn-sm" onclick="enviarComentario()">Enviar</button>'
+    +   '</div>'
+    + '</div></div>';
 }
 
 function toggleThread(){
@@ -27724,6 +27855,17 @@ async function iaHealthCheck(){
 function _usd(n, decimales){
   return 'US$ ' + Number(n || 0).toFixed(decimales === undefined ? 2 : decimales).replace('.', ',');
 }
+// 09-12-2026 (P-295, G-73): «tope de gasto de Anthropic en US$ 50 al mes». Lo que va del
+// mes en Claude y si ya se llegó: entonces Claude no se usa y el motor sigue con la IA gratis.
+function topeDelMesHtml(t){
+  if(!t) return '';
+  var alcanzado = !!t.alcanzado;
+  return '<div style="font-size:.78rem;line-height:1.5;margin:0 0 .85rem;padding:.55rem .8rem;border-radius:8px;'+
+    'background:'+(alcanzado ? 'rgba(220,38,38,.08)' : 'var(--bg-subtle)')+';border-left:3px solid '+(alcanzado ? '#dc2626' : '#16a34a')+'">'+
+    '<b>Claude este mes</b> (desde el '+escHtml(fmtFecha(t.desde))+'): '+_usd(t.gastado_usd, 2)+' de '+_usd(t.tope_usd, 2)+', el tope de Yesid (P-295).'+
+    (alcanzado ? ' <b style="color:#dc2626">Se llegó al tope:</b> Claude no se usa hasta el primer día del mes que viene, y los análisis siguen con la IA gratis.' : '')+
+  '</div>';
+}
 function gastoDeIaHtml(d){
   var totalCost = d.total_cost_usd || 0;
   var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
@@ -27749,7 +27891,8 @@ function gastoDeIaHtml(d){
   }).join('');
 
   if(!d.total_calls){
-    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0 0 .6rem">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+      topeDelMesHtml(d.tope_del_mes)+
       '<div style="font-size:.82rem;color:var(--text3);margin-top:.5rem">En estos días el motor no anotó ninguna llamada a la IA.</div></div>';
   }
   return '<div class="form-card" style="border:1px solid var(--border)">'+
@@ -27760,6 +27903,7 @@ function gastoDeIaHtml(d){
       '</div>'+
       '<a href="'+escHtml(d.anthropic_console_url||'#')+'" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="font-size:.7rem">Ver en la página de Anthropic →</a>'+
     '</div>'+
+    topeDelMesHtml(d.tope_del_mes)+
     '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
       '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">'+_usd(d.cost_en_glosas, 2)+' ('+pctGlosas+'%)</div></div>'+
       '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Sin glosa asociada</div><div style="font-weight:700">'+_usd(d.cost_en_sistema, 2)+' ('+pctSistema+'%)</div></div>'+
@@ -29861,7 +30005,7 @@ async function loadDashCobranza(){
 // El cruce lo hace el servidor
 // con los mismos bots de tools/, así que lo que se descarga acá es idéntico a
 // lo que sale por consola.
-var OBJ = { resultado: null, entidades: [], aclarado: false };
+var OBJ = { resultado: null, entidades: [] };
 
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
@@ -29926,7 +30070,6 @@ async function objProcesar(){
       ? 'la respuesta del motor llegó incompleta: vuelva a pulsar «Armar el archivo»'
       : _respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
-    OBJ.aclarado = false;  // PN-59: cada archivo nuevo se aclara otra vez
     estado.textContent = '';
     objPintar(d);
     toast('Archivo armado', d.objeciones+' objeciones de '+d.entidad, 'success');
@@ -29943,8 +30086,7 @@ async function objDescargar(btn, cual){
   var previo = btn.textContent;
   btn.disabled = true; btn.textContent = 'Bajando…';
   try{
-    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual
-      + (OBJ.aclarado && cual !== 'cruce.xlsx' ? '?aclarado=1' : '');
+    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual;
     var r = await fetch(url, {headers: authH()});
     if(!r.ok){
       var d = await r.json().catch(function(){ return {}; });
@@ -30008,37 +30150,36 @@ function objLoQueFaltaDelServicio(d){
 
 // 19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
 // subir»: «El archivo no se sube hasta aclararlos con la entidad; la pantalla
-// los lista para eso». Mientras no se marque «Ya los aclaré con la entidad»,
-// el archivo para DGH (y el ZIP que lo lleva) no se baja; el respaldo sí.
+// los lista para eso». Hasta el 09-12-2026 el archivo para DGH y el ZIP no se
+// bajaban sin marcar «Ya los aclaré con la entidad». Ese día Yesid pidió
+// «quitale la prohibicion y que si se pueda descargar ese archivo» (DGH-20):
+// la lista queda como aviso y los botones, siempre encendidos.
+// 09-12-2026 (P-266, G-73): el renglón cuyo valor no es un número también va, con su
+// texto tal cual (`valor` en null y `valor_texto`).
 function objPorAclarar(d){
   var filas = (d && d.por_aclarar) || [];
   if(!filas.length) return '';
+  function sinNumero(f){ return f.valor === null || f.valor === undefined; }
+  var conTexto = filas.some(sinNumero);
   var cuerpo = filas.slice(0, 200).map(function(f){
+    var valor = sinNumero(f) ? objEsc(f.valor_texto || '') + ' (no es un número)' : fmtCOP(f.valor);
     return '<tr><td>' + objEsc(f.factura || 'sin número') + '</td><td>' + objEsc(f.codigo_glosa) + '</td>'
-      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + fmtCOP(f.valor) + '</td></tr>';
+      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + valor + '</td></tr>';
   }).join('');
   return '<div class="obj-por-aclarar" role="alert">'
     + '<b>Por aclarar con la entidad (' + filas.length + '):</b> ' + (filas.length === 1 ? 'un renglón' : 'renglones')
-    + ' con valor negativo o en cero. El archivo de OBJECIONES no se baja hasta aclararlos. '
-    + 'Si la entidad los corrige, suba el archivo corregido. El archivo no se cambió: lleva todos sus renglones.'
+    + (conTexto ? ' con valor negativo, en cero o que no es un número' : ' con valor negativo o en cero')
+    + '. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
+    + 'Si la entidad ' + (filas.length === 1 ? 'lo corrige' : 'los corrige') + ', arme el archivo otra vez con el corregido.'
     + '<div style="overflow-x:auto;margin:.5rem 0"><table class="obj-por-aclarar-tabla">'
     + '<thead><tr><th>Factura</th><th>Glosa</th><th>Servicio</th><th style="text-align:right">Valor</th></tr></thead>'
     + '<tbody>' + cuerpo + '</tbody></table></div>'
     + (filas.length > 200 ? '<div>Se muestran los primeros 200.</div>' : '')
-    + '<label class="obj-aclarado"><input type="checkbox" id="obj-aclarado" onchange="objMarcarAclarado(this.checked)"'
-    + (OBJ.aclarado ? ' checked' : '') + '> Ya los aclaré con la entidad: van así</label>'
     + '</div>';
-}
-
-function objMarcarAclarado(si){
-  OBJ.aclarado = !!si;
-  document.querySelectorAll('[data-necesita-aclarar]').forEach(function(b){ b.disabled = !OBJ.aclarado; });
 }
 
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
-  var falta = !!((d.por_aclarar || []).length) && !OBJ.aclarado;
-  var apagado = falta ? ' data-necesita-aclarar="1" disabled' : ' data-necesita-aclarar="1"';
 
   var reglas = d.reglas_ok
     ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
@@ -30071,9 +30212,9 @@ function objPintar(d){
     + avisos
     + objPorAclarar(d)
     + '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">'
-    +   '<button class="btn btn-primary"' + apagado + ' onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
+    +   '<button class="btn btn-primary" onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
-    +   '<button class="btn btn-ghost"' + apagado + ' onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
+    +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
     + objLoQueFaltaDelServicio(d)
     + '</div>';
@@ -32622,6 +32763,7 @@ async function exportarFormatoDGH(){
     hideLoading();
     // 19-11-2026: las glosas cuyo escrito trae instrucciones del motor (NO LISTO,
     // recuadro «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR») no van en el archivo.
+    // Desde el 09-12-2026 (P-98) tampoco las que el motor dejó NO LISTO por otro motivo.
     var conInstr = parseInt(r.headers.get('X-Glosas-Con-Instrucciones')||'0',10)||0;
     if(conInstr>0){
       var facts = [];
@@ -32629,7 +32771,7 @@ async function exportarFormatoDGH(){
       var lista = facts.slice(0,6).join(', ') + (facts.length>6 ? ' y ' + (facts.length-6) + ' más' : '');
       toast('Formato DGH listo, pero incompleto',
         (conInstr===1 ? '1 glosa no va en este archivo' : conInstr+' glosas no van en este archivo') +
-        ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar' +
+        ': el motor las dejó NO LISTO (su escrito trae instrucciones del motor o le falta algo). Corríjalas y vuelva a descargar' +
         (lista ? ': ' + lista + '.' : '.'),
         'warning',{duracion:20000});
     } else {
@@ -32639,6 +32781,21 @@ async function exportarFormatoDGH(){
         ', una fila por concepto. ' +
         (soloHoy ? 'Para otras fechas, use «Filtros avanzados».' : 'Cárguelo al DGH.'),
         'success',{duracion:12000});
+    }
+    // 09-12-2026 (P-50, G-73): cada concepto va con su propio aceptado. La glosa que
+    // aceptó una parte en un solo escrito, sin respuesta por concepto, no va: no hay
+    // de dónde repartir esa plata entre sus conceptos. Se dice de qué facturas.
+    var sinRepartir = parseInt(r.headers.get('X-Glosas-Aceptado-Sin-Repartir')||'0',10)||0;
+    if(sinRepartir>0){
+      var factsSR = [];
+      try { factsSR = JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Aceptado-Sin-Repartir')||'%5B%5D')); } catch(_e){ factsSR = []; }
+      var listaSR = factsSR.slice(0,6).join(', ') + (factsSR.length>6 ? ' y ' + (factsSR.length-6) + ' más' : '');
+      toast('Ojo: lo aceptado no se puede repartir',
+        (sinRepartir===1 ? '1 glosa no va en este archivo' : sinRepartir+' glosas no van en este archivo') +
+        (listaSR ? ' (' + listaSR + ')' : '') +
+        ': aceptó una parte de toda la glosa en un solo escrito, y el DGH pide lo aceptado de cada concepto. ' +
+        'Conteste cada concepto con su aceptado en «Analizar» y vuelva a descargar.',
+        'warning',{duracion:20000});
     }
     // 01-12-2026 (el Excel del 01-12): los renglones sin el Oid de DGH van en el
     // archivo, pero DGH no los puede cargar (CO-26). Se dice de qué facturas.
@@ -32874,7 +33031,7 @@ async function loadAlertas(){
 // endpoint: la funcionalidad estaba viva y era invisible. El caso que la
 // justifica: tres facturas de junio por $20.054.751 que nadie vio hasta 45
 // días después del plazo.
-var VENC = {datos:null, glosas:[]};
+var VENC = {datos:null, glosas:[], alcance:'todas'};
 
 // La nota de cada nivel sale del umbral que manda el motor (`umbrales` de
 // /alertas/vencimientos). 10-11-2026: decía «2 días o menos» fijo, y desde el
@@ -34343,11 +34500,19 @@ var RAD_PORTALES = [
   {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'},
   // 27-11-2026 (G-59): «desde el motor hacer todo». En Horus el robot ESCRIBE la
   // respuesta (código, escrito, valores y PDF) y la guarda; antes se hacía a mano.
-  {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'}
+  {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'},
+  // 09-12-2026 (G-63): «se radique todo desde el motor». En SIE el robot pone en cada
+  // renglón la respuesta y la observación, sube el PDF y oprime «Enviar».
+  {id: 'DUSAKAWI', nombre: 'DUSAKAWI (SIE)', color: '#a16207'},
+  // 09-12-2026 (P-263, G-73): «Se construye, como el de Horus». En GENESIS el robot busca
+  // la NG, llena «Gestionar Glosa» (escrito, aceptado, CUV, .zip y .json) y guarda.
+  {id: 'GENESIS', nombre: 'PROTEGER (GENESIS)', color: '#0369a1'}
 ];
 // Lo que hace el piloto en cada portal, para la pregunta de antes de lanzarlo.
 var RAD_QUE_HACE_EL_PILOTO = {
-  FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.'
+  FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.',
+  DUSAKAWI: 'El robot entra a SIE con la clave guardada en el PC, abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y la observación del motor, sube el PDF en «Soportes Adicionales», oprime «Enviar» y se detiene.',
+  GENESIS: 'Antes, abra en el PC el Chrome de GENESIS (tools\\ABRIR_CHROME_GENESIS.cmd) y entre con su usuario. El robot usa esa sesión: busca la NG de la factura, llena «Gestionar Glosa» con el escrito, lo aceptado, el CUV, el PDF y el RIPS, guarda y se detiene.'
 };
 
 // 20-11-2026 (PN-65): el gestor también manda al libro las respuestas de SUS
@@ -35165,7 +35330,7 @@ async function vencCargar(){
   var tb=document.getElementById('venc-tbody');
   if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">Consultando…</td></tr>';
   try{
-    var r=await fetch('/alertas/vencimientos',{headers:authH()});
+    var r=await fetch('/alertas/vencimientos?alcance='+encodeURIComponent(VENC.alcance||'todas'),{headers:authH()});
     if(r.status===403){
       if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">Su perfil no tiene acceso a este tablero.</td></tr>';
       return;
@@ -35173,6 +35338,7 @@ async function vencCargar(){
     if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     VENC.datos=await r.json();
     VENC.glosas=VENC.datos.glosas||[];
+    vencPintarAlcance();
     vencPintarCards();
     vencLlenarFiltros();
     vencPintarTabla();
@@ -35187,6 +35353,23 @@ async function vencCargar(){
   }catch(e){
     if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">No se pudo consultar el tablero. Intente de nuevo.</td></tr>';
   }
+}
+
+// P-182 (Yesid, 09-12-2026, G-73): «Las mías / Todas», como en la Bandeja. El gestor
+// ve lo suyo y lo de su equipo (el motor no le deja escoger); coordinación escoge.
+function vencPintarAlcance(){
+  var caja=document.getElementById('venc-alcance');
+  if(!caja||!VENC.datos) return;
+  VENC.alcance = VENC.datos.alcance || VENC.alcance;
+  if(!VENC.datos.puede_ver_todas){ caja.hidden=true; return; }
+  caja.hidden=false;
+  caja.innerHTML=['mias','todas'].map(function(a){
+    return '<button type="button" class="btn btn-ghost btn-sm" data-alcance="'+a+'" aria-pressed="'+(VENC.alcance===a)+'">'
+      +(a==='mias'?'Las mías':'Todas')+'</button>';
+  }).join('');
+  caja.querySelectorAll('button').forEach(function(b){
+    b.onclick=function(){ VENC.alcance=b.getAttribute('data-alcance'); vencCargar(); };
+  });
 }
 
 function vencPintarCards(){
@@ -35335,6 +35518,22 @@ function vencFiltradas(){
   });
 }
 
+// P-95 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»). Una glosa sin fecha de
+// recepción se sigue contando desde la radicación de la factura (del lado prudente:
+// puede salir CRÍTICA antes de tiempo, nunca tarde), y la tabla lo dice con el rótulo
+// «sin fecha de recepción». Sin ninguna de las dos fechas manda el plazo guardado.
+// El servidor dice de dónde salió el plazo (`plazo_contado_desde`).
+function vencRotuloDelPlazo(g){
+  var desde = g && g.plazo_contado_desde;
+  if(desde === 'radicacion'){
+    return '<span class="venc-sin-recep" title="La glosa no tiene fecha de recepción: el plazo se contó desde la radicación de la factura. Puede salir antes de tiempo, nunca tarde. Complete la fecha de recepción para que cuente desde ahí.">sin fecha de recepción</span>';
+  }
+  if(desde === 'guardado'){
+    return '<span class="venc-sin-recep" title="La glosa no tiene fecha de recepción ni de radicación: se contó con el plazo guardado (el VENCE de Cartera). Complete la fecha de recepción.">sin fecha de recepción</span>';
+  }
+  return '';
+}
+
 function vencPintarTabla(){
   var tb=document.getElementById('venc-tbody');
   if(!tb) return;
@@ -35361,7 +35560,7 @@ function vencPintarTabla(){
     return '<tr class="'+cls+'">'
       +'<td><span class="chip" style="border-color:currentColor;color:var(--u-color)">'+(nivel?nivel.lbl:escHtml(g.urgencia))+'</span></td>'
       +'<td class="venc-dias">'+diasTxt+'</td>'
-      +'<td class="mono">'+escHtml(fv)+'</td>'
+      +'<td class="mono">'+escHtml(fv)+vencRotuloDelPlazo(g)+'</td>'
       +'<td class="mono">'+escHtml(g.factura||'—')+'</td>'
       +'<td>'+escHtml(g.eps||'—')+'</td>'
       +'<td class="mono">'+escHtml(g.codigo_glosa||'—')+'</td>'
@@ -35661,13 +35860,6 @@ function cuentaFila(u, miRol, miCorreo){
     var clase = b[0] === 'desactivar' ? 'btn-danger-sm' : 'btn-warn-sm';
     return '<button type="button" class="' + clase + '" data-cuenta="' + Number(u.id) + '" data-que="' + b[0] + '">' + b[1] + '</button>';
   }).join(' ');
-  // RustDesk: si la cuenta tiene el número anotado (lo ve coordinación y administración).
-  var remoto = '';
-  if(u.rustdesk_id){
-    remoto = '<button type="button" class="btn-sm" data-cuenta="' + Number(u.id) + '" data-que="remoto" title="'
-      + escHtml((u.rustdesk_etiqueta || 'Equipo') + ' · número ' + u.rustdesk_id)
-      + '" style="font-size:.7rem;background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">🖥️ Conectar</button> ';
-  }
   // 01-12-2026 (PN-96): pidió una clave nueva desde la entrada. Se quita sola
   // cuando administración le pone una con «Clave» o la persona la cambia.
   var pide = (activa && u.clave_pedida_en)
@@ -35679,7 +35871,7 @@ function cuentaFila(u, miRol, miCorreo){
     + '<td>' + escHtml(u.email || '—') + '</td>'
     + '<td><span class="rol-badge ' + (ROL_COLORS[u.rol] || 'rol-viewer') + '">' + escHtml(nombreDelRol(u.rol)) + '</span></td>'
     + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span>' + pide + '</td>'
-    + '<td style="white-space:nowrap">' + remoto + (botones || '<span style="color:var(--text3);font-size:.75rem">—</span>') + '</td></tr>';
+    + '<td style="white-space:nowrap">' + (botones || '<span style="color:var(--text3);font-size:.75rem">—</span>') + '</td></tr>';
 }
 
 function cuentasPintar(){
@@ -35743,7 +35935,6 @@ function cuentaAccion(que, id){
   if(que === 'clave') return cambiarPass(id);
   if(que === 'desactivar') return desactivarUsuario(id);
   if(que === 'activar') return activarUsuario(id);
-  if(que === 'remoto') return conectarRustdesk(id);
 }
 
 // Un cuadro de diálogo sencillo: título, lo de adentro y dos botones. `alAceptar`
@@ -35803,76 +35994,6 @@ async function _gestoresActivos(){
     if(!r.ok) return [];
     return (await r.json()).filter(function(u){ return String(u.rol || '').toUpperCase() === 'AUDITOR'; });
   }catch(_){ return []; }
-}
-
-// ─── RustDesk: acceso remoto a PCs de los gestores ─────────────────
-async function conectarRustdesk(user_id){
-  try{
-    var r = await fetch('/usuarios/'+user_id+'/rustdesk-link', {headers:authH()});
-    var data = await r.json();
-    if(!r.ok){
-      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
-      return;
-    }
-    // Modal con instrucciones (RustDesk debe estar instalado del lado tecnico)
-    var ok = confirm(
-      '🖥️  Conectar a ' + (data.user_nombre || data.user_email) + '\n\n'
-      + 'PC: ' + (data.rustdesk_etiqueta || 'Sin etiqueta') + '\n'
-      + 'RustDesk ID: ' + data.rustdesk_id + '\n\n'
-      + 'Click OK para abrir el cliente RustDesk.\n'
-      + 'Si no tiene RustDesk instalado, descárguelo de https://rustdesk.com/'
-    );
-    if(!ok) return;
-    // Abrir el link rustdesk:// — el cliente local toma control
-    window.location.href = data.link;
-    toast('Conectando…', 'Abriendo RustDesk a ' + data.rustdesk_id, 'info');
-  }catch(e){
-    toast('Error de red', String(e), 'error');
-  }
-}
-
-async function configurarMiRustdesk(){
-  // El usuario configura SU PROPIO ID — para que un coordinador pueda
-  // conectarse cuando lo necesite.
-  var actualId = '';
-  var actualEt = '';
-  try{
-    var r = await fetch('/usuarios/yo', {headers:authH()});
-    if(r.ok){
-      var u = await r.json();
-      actualId = u.rustdesk_id || '';
-      actualEt = u.rustdesk_etiqueta || '';
-    }
-  }catch(e){}
-  var nuevoId = prompt(
-    '🖥️ Configurar RustDesk\n\n'
-    + 'Para que su coordinador pueda tomar control remoto de su PC cuando lo necesite.\n\n'
-    + '1. Abra RustDesk en su PC (descárguelo de https://rustdesk.com si no lo tiene)\n'
-    + '2. Copie el "ID" que aparece arriba (típicamente 9 dígitos)\n'
-    + '3. Péguelo aquí:',
-    actualId
-  );
-  if(nuevoId === null) return;
-  var nuevaEt = prompt(
-    'Etiqueta del equipo (ej: "PC HUS oficina 3", "Laptop casa"):',
-    actualEt
-  );
-  if(nuevaEt === null) return;
-  try{
-    var r = await fetch('/usuarios/yo/rustdesk', {
-      method:'POST',
-      headers:{'Content-Type':'application/json', ...authH()},
-      body: JSON.stringify({rustdesk_id: nuevoId, rustdesk_etiqueta: nuevaEt}),
-    });
-    var data = await r.json();
-    if(!r.ok){
-      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
-      return;
-    }
-    toast('RustDesk guardado', nuevoId ? 'ID '+nuevoId+' configurado' : 'Borrado', 'success');
-  }catch(e){
-    toast('Error de red', String(e), 'error');
-  }
 }
 
 function cambiarRol(id){
@@ -35949,37 +36070,6 @@ async function crearUsuario(){
     document.getElementById('u-nombre').value='';document.getElementById('u-email').value='';document.getElementById('u-pass').value='';
     loadUsuarios();
   }catch(e){toast('No se creó la cuenta','No hubo conexión con el motor.','error');}
-}
-
-async function generarTokenIntegracion(){
-  var email=(document.getElementById('tok-email').value||'').trim();
-  var dias=parseInt(document.getElementById('tok-dias').value)||0;
-  if(!email){toast('Falta el correo','Escriba el correo de la cuenta del programa.','warning');return;}
-  if(dias < 1){toast('Faltan los días','Los días que vale la llave van de 1 a 730.','warning');return;}
-  if(!confirm('Va a generar una llave que entra al motor como ' + email + ', sin clave, durante ' + dias + ' días.\n\nQueda anotado en el registro de actividad que usted la generó. ¿Continuar?')) return;
-  try{
-    var fd=new FormData();
-    fd.append('email',email);
-    fd.append('dias',dias);
-    var r=await fetch('/auth/token-integracion',{method:'POST',headers:{'Authorization':'Bearer '+TOKEN},body:fd});
-    var d=await r.json().catch(function(){ return {}; });
-    if(!r.ok){toast('No se generó la llave',(typeof d.detail === 'string' && d.detail)||'El motor no pudo generarla.','error');return;}
-    document.getElementById('tok-valor').value=d.access_token;
-    document.getElementById('tok-resultado').style.display='block';
-    toast('Llave generada','Vale ' + d.expira_en_dias + ' días. ' + (d.aviso ? d.aviso + ' ' : '') + 'Cópiela ahora: no se vuelve a mostrar.', d.aviso ? 'warning' : 'success');
-  }catch(e){toast('No se generó la llave','No hubo conexión con el motor.','error');}
-}
-
-function copiarTokenIntegracion(){
-  var ta=document.getElementById('tok-valor');
-  ta.select();
-  try{
-    navigator.clipboard.writeText(ta.value);
-    toast('Copiada','La llave quedó copiada. Péguela en el programa que sube los soportes.','success');
-  }catch(e){
-    document.execCommand('copy');
-    toast('Copiada','La llave quedó copiada.','success');
-  }
 }
 
 function cambiarPass(id){
@@ -36264,7 +36354,7 @@ async function verMetricasIaGlosa(){
       var hitPct = totalIn > 0 ? ((c.cache_read_input_tokens||0) / totalIn * 100).toFixed(0) : '0';
       var hitColor = hitPct > 50 ? '#16a34a' : (hitPct > 20 ? '#f59e0b' : '#94a3b8');
       html += '<tr style="border-bottom:1px solid var(--border);">'
-            + '<td style="padding:.3rem;font-family:ui-monospace,monospace;color:#1e40af;">' + escHtml(c.modelo||'?') + '</td>'
+            + '<td style="padding:.3rem;font-family:ui-monospace,monospace;color:#1e40af;">' + escHtml(c.modelo || (d.ve_los_modelos === false ? 'IA' : '?')) + '</td>'
             + '<td style="text-align:right;padding:.3rem;font-variant-numeric:tabular-nums;">' + (totalIn + (c.output_tokens||0)).toLocaleString() + '</td>'
             + '<td style="text-align:right;padding:.3rem;color:' + hitColor + ';font-variant-numeric:tabular-nums;">' + hitPct + '%</td>'
             + '<td style="text-align:right;padding:.3rem;font-variant-numeric:tabular-nums;">' + (c.latency_ms||0) + ' ms</td>'
@@ -37360,6 +37450,9 @@ function mesaInsigniaSugerencia(lineaId){
   if(!s) return '<span class="mesa-sug revisar" title="Calculando la sugerencia…">…</span>';
   var corto = MESA_SUG_CORTO[s.accion] || s.titulo;
   if(s.accion === 'ACEPTAR_PARCIAL' && s.valor_aceptado) corto = 'Aceptar ' + fmtCOP(s.valor_aceptado);
+  // P-260 (09-12-2026): la mesa ya no sugiere aceptar. Si en el trámite ya se aceptó,
+  // dice «Revisar (ya se aceptó)»; lo aceptado está en las razones y la cifra la pone el gestor.
+  if(s.accion === 'REVISAR' && s.aceptado_en_el_tramite) corto = 'Revisar (ya se aceptó)';
   return '<button type="button" class="mesa-sug ' + (MESA_SUG_CLASE[s.accion] || 'revisar') + '"'
     + ' title="' + escHtml((s.razones || [])[0] || s.titulo) + ' — pulse para ver todas las razones"'
     + ' onclick="mesaGestionar(' + lineaId + ')">' + escHtml(corto) + '</button>';
@@ -38224,8 +38317,10 @@ function mesaPintarDatosActa(){
   });
   mesaPintarNombreDelArchivo();
   var tipo = document.getElementById('mesa-d-tipo');
+  // P-73: la sugerencia sale del NIT en la ficha de entidades; si no está, de la razón social.
   if(tipo && tipo.options.length) tipo.options[0].textContent =
-    'Según la razón social (' + (MESA.tipo_entidad_sugerido || 'EPS') + ')';
+    (MESA.tipo_entidad_sugerido_por === 'ficha' ? 'Según la ficha de entidades (' : 'Según la razón social (')
+    + (MESA.tipo_entidad_sugerido || 'EPS') + ')';
   // Una mesa cerrada ya se firmó: su tipo de entidad (y sus frases) no cambian.
   if(tipo){
     tipo.disabled = MESA.estado === 'CERRADA';
@@ -38620,7 +38715,7 @@ async function actaxPdf(){
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
-// ─── REGISTRO DE ACTIVIDAD («Auditoría») ──────────────────────────────────
+// ─── REGISTRO DE ACTIVIDAD (el botón se llamó «Auditoría» hasta el 09-12-2026) ──
 // 12-11-2026 (PN-34), después de la prueba y error. Lo que se vio:
 //   · con la lista de acciones de antes se encontraban 62 de los 5.553
 //     renglones del PC; la de tablas dejaba por fuera lo guardado como
@@ -39751,7 +39846,8 @@ function _spotComandos(query){
       icon:'🚪', label:'Cerrar sesión',
       sub:'Borra el token y vuelve al login',
       run:function(){
-        if(typeof logout === 'function') logout();
+        if(typeof cerrarSesion === 'function') cerrarSesion();
+        else if(typeof logout === 'function') logout();
         else { try{ localStorage.removeItem('hus_token'); }catch(e){} window.location.reload(); }
       }
     });

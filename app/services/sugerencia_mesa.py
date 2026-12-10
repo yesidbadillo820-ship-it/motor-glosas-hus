@@ -21,16 +21,24 @@ solo agregan razones:
    escrito ante la EPS:
      - RE9502 o estado EXTEMPORANEA → no aceptar: la glosa fue extemporánea
        (art. 57 de la Ley 1438 de 2011, aceptación tácita de la factura);
-     - RE9702 / RE9701, estado ACEPTADA o nota crédito → aceptar: ya se
-       aceptó;
+     - RE9702 / RE9701, estado ACEPTADA o nota crédito → revisar: en el
+       trámite ya se aceptó;
      - RE9801, estado PARCIALMENTE_ACEPTADA o un valor aceptado menor que
-       lo objetado → aceptar en parte, por lo que ya se aceptó;
+       lo objetado → revisar: en el trámite se aceptó una parte.
+     Hasta el 09-12-2026 esas dos decían «Aceptar» y «Aceptar solo $X». P-260
+     (Yesid, G-73: «E: de acuerdo con la propuesta de cada una»; lo propuesto:
+     «la sugerencia dice REVISAR en vez de aceptar. Para que el motor diga lo
+     mismo en todas partes; la cifra la pone el gestor»), como MG-25 en la
+     respuesta a la glosa. Lo que se aceptó en el trámite va en las razones y
+     en `aceptado_en_el_tramite`, que no es una cifra sugerida;
      - RE9901 / RE9602 / RE9501 / RE9601 → no aceptar: el hospital ya la
        defendió;
      - sin código de respuesta, pero con su escrito, sin nada aceptado y
        RESPONDIDA o RATIFICADA → no aceptar: el hospital ya la defendió. Así
        quedan las que el motor contesta solo: su escrito no guarda el código
-       (PN-54, 19-11-2026). A la glosa no se le escribe ningún código.
+       (PN-54, 19-11-2026). A la glosa no se le escribe ningún código. Desde el
+       04-12-2026 el escrito se reconoce por su texto, no por su fecha: el
+       letrero de «pendiente» no cuenta, y el escrito sin fecha sí.
 2. **Si no hay trámite, la posición del motor según el tipo de glosa**:
      - pertinencia (CL) → la decide el médico auditor;
      - cobertura (CO) → no aceptar, que es lo que el motor responde por
@@ -65,6 +73,11 @@ TITULOS = {
     REVISAR: "Revisar antes de decidir",
 }
 
+#: P-260: lo que dice la mesa cuando en el trámite ya se aceptó la glosa, o una
+#: parte. Sigue siendo REVISAR: lo que se acepte en la mesa lo escribe el gestor.
+TITULO_YA_ACEPTADA = "Revisar: en el trámite ya se aceptó"
+TITULO_ACEPTADA_EN_PARTE = "Revisar: en el trámite se aceptó una parte"
+
 # Los códigos de respuesta, del catálogo oficial (catalogo_glosas.py y
 # salud_total_service.py).
 _RE_EXTEMPORANEA = {"RE9502", "RE9501"}
@@ -83,8 +96,12 @@ class Sugerencia:
     accion: str
     titulo: str
     razones: list[str] = field(default_factory=list)
-    # Cuánto aceptar, cuando la sugerencia sale del trámite (aceptó $X).
+    # Cuánto aceptar. Desde P-260 (09-12-2026) la mesa no sugiere cifras: queda en
+    # 0, y el campo se conserva para quien lo lea.
     valor_aceptado: float = 0.0
+    # Lo que el hospital ya aceptó en el trámite de la glosa: un dato, no una
+    # sugerencia. Lo usa la radiografía de cartera para contar lo ya aceptado.
+    aceptado_en_el_tramite: float = 0.0
 
     def a_dict(self) -> dict:
         return asdict(self)
@@ -121,20 +138,24 @@ def _desde_el_tramite(glosa: dict, objetado: float) -> Optional[Sugerencia]:
     ):
         detalle = f", con la nota crédito {nota}" if nota else ""
         return Sugerencia(
-            ACEPTAR,
-            TITULOS[ACEPTAR],
-            [f"En el trámite, el hospital YA ACEPTÓ esta glosa{con_codigo}{detalle}, {gl}."],
-            valor_aceptado=aceptado or objetado,
+            REVISAR,
+            TITULO_YA_ACEPTADA,
+            [
+                f"En el trámite, el hospital YA ACEPTÓ esta glosa{con_codigo}{detalle}, {gl}. "
+                "Lo que se acepte en la mesa lo escribe usted."
+            ],
+            aceptado_en_el_tramite=aceptado or objetado,
         )
     if codigo in _RE_PARCIAL or estado == "PARCIALMENTE_ACEPTADA" or 0 < aceptado < objetado:
         return Sugerencia(
-            ACEPTAR_PARCIAL,
-            f"Aceptar solo {_cop(aceptado)}" if aceptado else TITULOS[ACEPTAR_PARCIAL],
+            REVISAR,
+            TITULO_ACEPTADA_EN_PARTE,
             [
                 f"En el trámite, el hospital aceptó una parte{con_codigo}: {_cop(aceptado)} de "
-                f"{_cop(objetado)}, {gl}. El resto lo defendió."
+                f"{_cop(objetado)}, {gl}. El resto lo defendió. Lo que se acepte en la mesa "
+                "lo escribe usted."
             ],
-            valor_aceptado=aceptado,
+            aceptado_en_el_tramite=aceptado,
         )
     if codigo in _RE_NO_ACEPTADA:
         return Sugerencia(
@@ -148,14 +169,30 @@ def _desde_el_tramite(glosa: dict, objetado: float) -> Optional[Sugerencia]:
     # PN-54 (Yesid, 19-11-2026): «La sugerencia de la mesa también mira lo que el
     # motor contestó solo. No se le pone a la glosa un código que nadie
     # escribió». El contestado automático solo defiende y no guarda el código.
+    #
+    # 04-12-2026 (Radiografía de cartera, primera corrida en el PC; lo propuso
+    # Claude): la regla sabía que había escrito solo por su FECHA, y 5.314 glosas
+    # en disputa tenían el escrito sin ella (lo escrito antes de P-194, el
+    # 11-11-2026, y los caminos que no la anotan). Salían por el tipo de glosa:
+    # $15.131 millones en «Revisar antes de decidir». Ahora manda el texto: hay
+    # escrito si no es el letrero de «pendiente» (`con_escrito`, con
+    # `detector_requiere_soportes.sin_dictamen_real`). La fecha queda en la razón.
     escrito_del = str(glosa.get("escrito_en") or "")[:10]
-    if not codigo and escrito_del and estado in _CONTESTADA and aceptado <= _TOL:
+    con_escrito = glosa.get("con_escrito")
+    if con_escrito is None:  # quien no lo dice: como antes, por la fecha
+        con_escrito = bool(escrito_del)
+    if not codigo and con_escrito and estado in _CONTESTADA and aceptado <= _TOL:
+        cuando = (
+            f"escrito del {escrito_del}"
+            if escrito_del
+            else "el motor no guardó la fecha del escrito"
+        )
         return Sugerencia(
             NO_ACEPTAR,
             TITULOS[NO_ACEPTAR],
             [
-                f"En el trámite, el hospital contestó esta glosa sin aceptar nada (escrito "
-                f"del {escrito_del}), {gl}: la defendió por escrito. El escrito no quedó con "
+                f"En el trámite, el hospital contestó esta glosa sin aceptar nada "
+                f"({cuando}), {gl}: la defendió por escrito. El escrito no quedó con "
                 "código de respuesta, como pasa cuando el motor la contesta solo. En la mesa "
                 "se sostiene esa respuesta."
             ],
@@ -221,7 +258,7 @@ def _desde_el_tipo_de_glosa(cod: str, soportes: dict) -> Sugerencia:
             [
                 "Glosa de tarifa: compare el valor facturado con la tarifa pactada en el "
                 "contrato (pantalla «Contratos»). Si se facturó por encima de lo pactado, "
-                "se acepta la diferencia; si no, se defiende."
+                "lo que se acepte lo decide usted; si no, se defiende."
             ],
         )
     return Sugerencia(
@@ -340,6 +377,20 @@ def _historial(db: Any, mesa: Any, codigos: set[str]) -> dict[str, dict]:
     return salida
 
 
+def historial_de_la_entidad(
+    db: Any, nit: str, razon_social: str, codigos: set[str]
+) -> dict[str, dict]:
+    """El mismo historial, sin una mesa abierta: lo pide la Radiografía de cartera
+    (04-12-2026) para preparar la próxima mesa con cada entidad. La entidad es la de
+    las mesas cerradas con ese NIT o con ese nombre."""
+    from types import SimpleNamespace
+
+    entidad = SimpleNamespace(
+        id=0, nit=(nit or "").strip(), razon_social=(razon_social or "").strip()
+    )
+    return _historial(db, entidad, codigos)
+
+
 def _dia_del_escrito(momento: Any) -> str:
     """El día en Bogotá en que se hizo el escrito (AAAA-MM-DD), o vacío."""
     from app.services.inicio_del_mes import dia_bogota
@@ -360,22 +411,39 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
     ids = {x.glosa_id for x in lineas if x.glosa_id}
     if not ids:
         return {}
-    salida = {}
-    for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(sorted(ids))).all():
-        salida[g.id] = {
-            "id": g.id,
-            "factura": g.factura or "",
-            "codigo_glosa": g.codigo_glosa or "",
-            "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
-            "estado": g.estado or "",
-            "valor_objetado": g.valor_objetado or 0.0,
-            "valor_aceptado": g.valor_aceptado or 0.0,
-            "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
-            # PN-54: de qué día es el escrito de la respuesta. La regla solo
-            # necesita saber que existe; el texto no viaja en la sugerencia.
-            "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
-        }
-    return salida
+    return {
+        g.id: datos_de_la_glosa(g)
+        for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(sorted(ids))).all()
+    }
+
+
+def datos_de_la_glosa(g: Any) -> dict:
+    """Lo que la regla 1 lee de una glosa del motor. Lo usan la mesa y la Radiografía
+    de cartera (04-12-2026), para que las dos sugieran con los mismos datos."""
+    return {
+        "id": g.id,
+        "factura": g.factura or "",
+        "codigo_glosa": g.codigo_glosa or "",
+        "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
+        "estado": g.estado or "",
+        "valor_objetado": g.valor_objetado or 0.0,
+        "valor_aceptado": g.valor_aceptado or 0.0,
+        "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
+        # PN-54: de qué día es el escrito de la respuesta. La regla solo
+        # necesita saber que existe; el texto no viaja en la sugerencia.
+        "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
+        # Si existe lo dice el texto, no la fecha (04-12-2026): el letrero de
+        # «pendiente de análisis» o «requiere soportes» no es un escrito.
+        "con_escrito": _hay_escrito(getattr(g, "dictamen", None)),
+    }
+
+
+def _hay_escrito(dictamen: Any) -> bool:
+    """El criterio del motor para todo lo que se radica (14-10-2026): vacío o con el
+    letrero, la glosa sigue sin respuesta."""
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+
+    return not sin_dictamen_real(str(dictamen or ""))
 
 
 def _sugerir_linea(x: Any, glosas: dict, historial: dict, soportes: dict) -> dict:

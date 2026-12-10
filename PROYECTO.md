@@ -5,7 +5,7 @@
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
 **Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
-qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+qué está bloqueado» es del 04-12-2026. Los módulos y las secciones de más abajo son del
 13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
@@ -21,7 +21,8 @@ registro). El plan completo, como lo escribió Yesid, está en
 hecho **y probado**: batería VERDE, PR, y lo que se ve en pantalla visto.
 
 **Decidido el 01-12 (PU-07 a PU-16):** la meta del indicador 1 se fija con la cifra de
-partida; los temas animados van en la semana 4; el cifrado no se enciende ahora; el
+partida; los temas animados iban en la semana 4 (el 04-12 Yesid mandó arrancarlos ya:
+G-71); el cifrado no se enciende ahora; el
 quality gate va primero una semana solo en el PC; los 480 pendientes no se tocan en
 bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 17).
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
@@ -90,7 +91,18 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
     el #1392 con `autodeploy_motor_local.cmd YA`.
   - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
-    P-295.
+    P-295. El 07-12, con los números de la semana a la vista, Yesid dijo «dejelo hasta el
+    09-12, siga con lo pendiente».
+  - 07-12 (lo vio Claude en la medición de tiempos del PC): con la bandera, el gate manda
+    primero a Claude, la IA de pago, toda glosa de FAMISANAR, POSITIVA, FOMAG,
+    SUMIMEDICAL, la PPL, la Policía y el Dispensario, y la de las demás desde $ 1 millón.
+    La guía no lo decía; ya lo dice. Ese día, de 7:56 a 11:20, Claude escribió 22 de 35
+    escritos, con 35,5 s por llamada. Cuánto va en dólares lo dice
+    `MEDIR_QUALITY_GATE.cmd`, que se puede correr antes del 09-12.
+  - 07-12, la medición de la semana (02-12 a 07-12): 99 NO LISTO puestos por el gate,
+    NO LISTO de 37,2 % a 40,8 %, Claude con 59 llamadas y US$ 5,82, y de 16,3 a 25,9 s por
+    análisis. La medición dice ahora «llamadas a Claude» (decía «todas») y qué citas dio
+    el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
@@ -128,15 +140,46 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
       de la Suite (botón 📧). Solo se busca el pago de las levantadas;
     - P-299: la misma entidad ya no sale con dos nombres.
   - Falta correr `--pagos` en el PC con una relación de pagos de verdad.
-- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
+- [ ] F11 · temas animados 1: el motor, Quieto/Suave/Festivo y cuatro temas. **Arrancan ya**
+  (G-71, Yesid, 04-12: «haz todo de una vez… sin necesidad de parar»); ya no esperan la
+  semana 4.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
   temas de color. Primero el piloto, Azul noche, y nada más hasta que Yesid lo apruebe.
-  Antes de la semana 4 quedan dos límites por decidir en P-292: el contraste de los
-  títulos y qué se puede animar.
+  En los dos límites de P-292 se aplica lo más estricto (lo propuso Claude): títulos con
+  contraste ≥ 7:1, y solo mover y transparentar.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
+  - 04-12: **el piloto de F11 está hecho y fusionado** (#1429): el motor de los temas,
+    «Quieto / Suave / Festivo» en «Mi cuenta» y Azul noche, en claro y en oscuro. Guía:
+    `docs/TEMAS_ANIMADOS.md`. Falta mirarlo en el PC. En diciembre hay que abrir con
+    `?festivo=off`, porque la Navidad va encima.
+  - 04-12: **Océano, Índigo y Grafito hechos** (fusionado, #1433). La rejilla de Grafito
+    queda tenue en claro (se distingue 7, y «se ve» pide 12): lo decide Yesid (P-292).
+  - 04-12: **F12 hecho** (fusionado, #1434): Turquesa, Pino, Cielo, Cobalto, Lavanda y
+    Uva, y las diez cabeceras miradas seguidas. Pino y Cielo quedan tenues en claro, como
+    Grafito: lo decide Yesid (P-292).
+  - 04-12: **F13 hecho: están los 16** (fusionado, #1435): Orquídea, Rosa, Café, Arena,
+    Pizarra y Acero, el botón «Pausar el movimiento» y la página de prueba del equipo. En
+    claro, Café, Arena y Acero casi no se ven con la regla estricta: hay una propuesta con
+    números para que Yesid decida (P-292).
+  - 07-12: **P-292 decidida** (Yesid: «sí, aplica la propuesta de P-292»; rama
+    `opencode/temas-animados-p292`): el fondo que se mueve ya no cuenta la letra del color
+    del tema. En claro se ven los siete que quedaban tenues (Café 22, Arena 24, Acero 14,
+    Grafito 14, Pino 40, Cielo 30 y Pizarra 14), y las pestañas de la Bandeja y el mes de
+    «Resumen del mes» llevan su fondo. Falta mirar los 16 en el PC.
 - [ ] F14 · medición de cierre
+
+**Fuera del plan, pedido por Yesid:**
+- [ ] Radiografía de cartera (04-12-2026, `claude/bot-multifunctional-improvements-zhj4nw`).
+  - Cinco miradas a todas las glosas en un Excel: los escritos por radicar con su riesgo,
+    la plata escondida, los contratos, la mesa por entidad y los tiempos. Cada una usa una
+    regla que el motor ya tiene. Solo lee la base.
+  - Yesid, 04-12: «arranca de una vez con todas estas 5 y para mañana ya entregame todo
+    listo».
+  - Se corre con `tools\RADIOGRAFIA_DE_CARTERA.cmd` o con la ficha del Centro de robots.
+  - Probada con datos de ensayo. Falta correrla en el PC con la base de verdad; con eso
+    se marca.
 
 ---
 
@@ -166,6 +209,82 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 - [ ] Fase 3 · lo clínico
 - [ ] Fase 4 · fichas cortas de los niveles B y C
 - [ ] Fase 5 · la revisión mensual de vigencias
+
+---
+
+## LA AUDITORÍA DEL MOTOR (Yesid, 07-12-2026)
+
+Yesid auditó el motor y mandó los hallazgos el 07-12: «bueno aparte de lo pendiente le
+hice una auditoria a el motor y estos son los hallazgos que encontre». Diez hallazgos y un
+plan en seis fases. El texto completo, con lo que comprobó Claude hallazgo por hallazgo,
+está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. No está en la fila del plan único: si va
+antes de F14, después o a la par, lo decide Yesid (P-311).
+
+- [x] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71) y fusionada ese día (#1438): las
+  dos rutas públicas ya no cuentan de más, la migración de emergencia responde 409 en
+  SQLite, los tres documentos de mayo dicen que son históricos, y hay línea base de
+  cobertura: las pruebas recorren el 89,5 % de `app/`
+  (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los `except: pass` y los `open()` sin
+  codificación ya estaba resuelto en `app/`.
+- [ ] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
+  347 papeles reales en cada batería.
+  - 07-12, en la noche: **1.2 y 1.3 hechos** (con el «Sigue» de Yesid y G-71), en la rama
+    `opencode/auditoria-fase-1`:
+    - 1.2: el contrato de `analizar` (lo que entra y lo que sale) queda guardado en
+      `tests/golden/contrato_de_analizar.json`, y una prueba falla si cambia. Comprueba
+      también que cada campo que manda la pantalla lo reciba la ruta.
+    - 1.3: el gate del contenedor mide la cobertura de `glosa_service.py` y sale ROJO si
+      baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
+      lo decide Yesid (P-311).
+  - Se marca cuando se fusione (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
+- [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+  - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
+    fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
+  - 08-12: **etapa 2 hecha**, en la rama `opencode/auditoria-fase-2-etapa-2`: la tarifa,
+    la base SOAT, las fechas y las páginas radicadas (116 renglones) mudadas tal cual a
+    `_preparar_tarifa_y_fechas`.
+  - 08-12: **etapa 3 hecha**, en la rama `opencode/auditoria-fase-2-etapa-3`: los días
+    hábiles, la extemporaneidad y lo aceptado en el texto (97 renglones) mudados tal cual
+    a `_contar_los_dias`.
+    - Siguen: la entidad, los códigos y el valor (entre la 2 y la 3), el final y el
+      bloque gigante del medio, una por PR.
+    - Se marca cuando `analizar` quede como coordinador
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g y 3i).
+- [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
+  cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
+  - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`
+    (sale de la de la Fase 1):
+    - 3.3: cerrar sesión y cambiar la clave anulan los tokens de verdad, en todos los
+      equipos (sin tocar los 480 minutos ni las llaves de integración);
+    - 3.4: tope por minuto en las 13 rutas que llaman a la IA;
+    - 3.1: el inventario de lo que las páginas traen en línea;
+    - 3.2: la CSP en modo «solo avisar», apagada por defecto (`CSP_SOLO_AVISAR=1`).
+    - Falta: encender la CSP de verdad (mover los manejadores de `index.html`, semanas)
+      y la renovación del token, que solo hace falta si se acortan los 480 minutos.
+    - Se marca cuando se fusione y se encienda la CSP
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
+- [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
+  o PostgreSQL con esos números (lo decide Yesid).
+  - 08-12: **4.1 hecha**, en la rama `opencode/auditoria-fase-4`: la migración base
+    reproduce la base desde cero, una prueba compara las dos bases, los ALTER del
+    arranque quedan congelados y el arranque sella la base del PC sin tocarla.
+    - Falta el caso real: `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después del
+      sellado.
+    - 4.3, sin el PC: los diez listados que más llama la página no tienen N+1 (las mismas
+      consultas con 10 glosas que con 40), y una prueba lo deja así.
+    - 4.3, segunda parte (rama `opencode/auditoria-fase-4-3`, sección 3h): de 8 listados de
+      conciliación, agenda y radicación, la lista de mesas preguntaba por cada mesa (42
+      consultas con 40 mesas); ahora hace 3, con las mismas cifras. Los demás no crecían.
+    - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
+    - Se marca cuando se fusione y se compare la base del PC
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
+- [ ] Fase 5 · orden, sin fecha de cierre.
+  - 08-12: en la rama `opencode/auditoria-fase-5`, lo que no necesita el PC: contrato de
+    respuesta en cuatro rutas de glosas, ninguna ruta tapa a otra (los prefijos
+    repetidos no tapaban nada) y las «213 marcas» eran la palabra «TODO» del español.
+    - Falta retirar la página vieja, pantalla por pantalla: lo decide Yesid.
+    - Sin fecha de cierre: no se marca (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección
+      3e).
 
 ---
 
@@ -233,40 +352,100 @@ Lo de esta semana, con su fuente:
   escribir otra vez y qué pasó con el mapa de folios.
 - 04-12: la tarjeta «Dictamen ya generado» no ofrece «Marcar factura como RESPONDIDA» en
   una glosa ya radicada en la entidad. Falta verlo en el PC.
-- Falta correr el comando en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el
-  bloque C del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la
-  vez, el mapa de folios por factura, las tarifas sin IA o menos reintentos).
+- 04-12: Yesid corrió el comando en el PC con las grabaciones del 01-12. En el lote de
+  POSITIVA, cada análisis tardó 1 min 34 s: 19 s de escribir y 1 min 15 s de lo demás (el
+  80 %). La IA escribió dos veces en el 85 % de los análisis del día. La tabla está en
+  `docs/TIEMPOS_DE_ANALIZAR.md`.
+- 04-12: el comando dice ahora por qué se pidió escribir otra vez (el nombre de la regla
+  del motor), y cuánto de lo demás va con cada tipo de glosa y con el mapa de folios
+  (rama `opencode/por-que-se-escribe-dos-veces`).
+- 04-12, 1:15 p. m.: Yesid lo corrió. De 203 análisis reescritos, 154 fueron por
+  `afirma_el_contrato_sin_fecha`: a la factura le faltó la fecha del servicio (la del
+  RIPS) y el escrito afirmó el contrato. El mapa de folios no pesa. Qué hace el motor sin
+  el RIPS es la pregunta P-185, que decide Yesid.
+- 04-12: el comando dice a qué facturas les faltó la fecha y cómo quedaron los escritos
+  reescritos. Con `--rips` abre el RIPS de esas facturas y dice por qué no dio la fecha,
+  y lo busca también en el servidor de facturación electrónica, donde el análisis de
+  glosas hoy no busca (rama `opencode/siifa-centavos-del-resumen`, con los centavos del
+  RESUMEN de SIIFA).
+- 04-12, tarde: **arreglado de raíz.** El análisis de la glosa lee el RIPS también del
+  servidor de facturación electrónica (G-10, Yesid, 03-11), y de la carpeta de radicación
+  prueba todos los `.json`. Con la fecha del RIPS ya no hay por qué pedir el segundo
+  escrito. Rama `opencode/el-analisis-lee-el-rips-de-facturacion-electronica`.
+- 07-12: Yesid lo corrió con `--rips` (el 01-12). POSITIVA y SALUD MÍA: su RIPS está en
+  facturación electrónica, y el arreglo del 04-12 ya lo busca allá. El Dispensario: 148
+  análisis llegaron sin número de factura, y sin él el motor no busca el RIPS; la
+  medición dice ahora si el texto de la glosa la traía. Una factura escrita «HUS», sin
+  número, ya cuenta como vacía (rama `opencode/medicion-sin-factura`).
+- 07-12, segunda corrida (con el #1440): en ninguno de los 148 del Dispensario el texto
+  nombraba la factura. El 07-12, a 35 análisis les faltó la fecha, todos sin número de
+  factura (FAMISANAR 34). La medición dice ahora por dónde llegaron los que no traían
+  factura y de dónde debía salir, cuenta la factura que va sola en la primera celda y
+  dice cuántos pasaron por el quality gate (rama `opencode/medicion-gate-y-sin-factura`).
+- 07-12, en la misma rama: **la fila del DGH trae su factura.** Con el campo vacío, la
+  ruta usa la factura del concepto (el escogido en la lista o el de la fila del DGH
+  pegada, con las reglas de PN-61) antes de buscar los soportes y el RIPS; antes solo al
+  guardar el escrito. Sin comprobar en el PC que sea la causa de los 34 y los 148.
+- Falta medir un lote con la versión de hoy (y volver a correr `--rips` con un día de
+  después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA. Y, con la
+  medición nueva, ver si quedan análisis sin factura por otro camino.
 
-**Bloqueado: espera una decisión de Yesid**
-- P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
-  Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
-  direcciones de la ficha de Cartera para el correo de la respuesta.
-- G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
-- P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
-  antes de subir, como los de $0 (PN-59).
-- Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
-  motor (bitácora del plan del fin de semana, 27-11).
-- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
-  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
-  «CONFLICTO»).
-- P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
-  radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
-  no nombra, y la nota de la carátula arriba de la tabla.
-- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
-  día se llaman igual.
-- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
-  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
-  (antes P-272: ese número quedó para la pregunta del membrete del oro).
-- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
-  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
-  entera.
-- PN-91 · lo que propuso Claude para el Excel de SANITAS: no se llena a medias (ni si
-  trae varias facturas y una sola está incompleta), el renglón en $ 0 sin grupo queda
-  sin respuesta y el archivo sale con el mismo nombre.
-- PN-92 · lo que propuso Claude para el correo de SANITAS: el Excel se llena otra vez
-  al enviar y no sale a medias, el paquete de SANITAS no sale por el motor, la prueba
-  también pide el Excel, y el escrito NO LISTO no va en el Excel ni en el archivo de
-  Salud Total.
+**Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
+- `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
+  solo lo del gestor que se le pida, con el escrito de cada factura (sin escrito, LISTO,
+  NO LISTO) y por dónde se radica desde «Marcar radicada». Guía: `docs/POR_VENCER.md`.
+- Cuenta lo mismo que Inicio y Vencimientos, y la respondida que falta radicar sale.
+- La ventana de «Marcar radicada» abre sola el renglón donde se deja lo radicado a mano
+  (la captura de la HUS0000568991).
+- El mismo día se entregó el informe de pendientes, en Word con el membrete.
+- 04-12, 11:15 a. m.: Yesid lo corrió en el PC. Tiene 4.401 glosas contra el reloj a su
+  nombre, casi todas de COOSALUD (P-300), y sus 12 por vencer están sin contestar.
+- 04-12: corregido con ese caso real (rama `opencode/plan-de-trabajo-04-12`): manda
+  la fecha del motor y la de Cartera sale como margen (P-293); lo vencido se cuenta todo y
+  sale por entidad; avisa cuando las dos fechas se llevan más de 3 días hábiles.
+- 04-12, en la misma rama: `--factura`, que dice cómo está en el motor cada
+  factura que se le escriba, aunque ya no corra. Sirve para las «sin constancia de
+  radicación» del plan de trabajo del 04-12. En la misma rama, 25 guías dejaron de mandar
+  a `C:\temp-notas`.
+- Falta correr la versión corregida y `--factura` en el PC.
+
+**Decidido por Yesid el 09-12-2026 (G-73), con el informe de decisiones pendientes**
+- Ya no hay nada bloqueado esperando su palabra en esta lista: contestó los 196 puntos
+  del informe del 09-12 (`docs/DECISIONES_DEL_AUDITOR.md`, G-73; cada punto de la
+  sección 7 lleva al pie lo que decidió).
+- Confirmados como quedaron: G-62, PN-90, PN-91 y PN-92; los estados viejos
+  «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» se quedan en la lista de éxitos.
+- Lo que había que construir (cada uno con su prueba y en PR en borrador):
+  - [x] P-295 · el gate sigue revisando y solo el caso difícil va a Claude (PN-44), con
+    tope de US$ 50 al mes de Anthropic; la medición dice en qué glosa salió cada cita
+    frenada (#1460, fusionado el 09-12).
+  - [x] P-264 · no se manda nada a las entidades de la ficha hasta que Cartera revise sus
+    direcciones (09-12, en el PR de G-73).
+  - [x] P-262 · listar las 117 de PENDIENTES en Horus (solo lee) y cruzarlas con el motor
+    (#1461, fusionado el 09-12).
+  - [x] P-199 (4) · quitar el escritorio remoto y la llave de larga duración (#1458,
+    fusionado el 09-12).
+  - [x] P-39 · los datos del caso de NUEVA EPS en la prueba, por inventados (#1478,
+    fusionado el 10-12).
+  - [x] Grupo B: los 19 que no estaban aplicados (#1462, #1464, #1465 y #1467, fusionados
+    el 09-12).
+  - [x] Grupo R: de los 54, los 33 con obra (R1 a R8: #1470, #1473, #1474, #1482, #1483,
+    #1484, #1485 y #1487, fusionados el 09-12 y el 10-12). Los otros 21 se quedan como están.
+  - [x] Grupo E con obra: E1 (#1478), E2 (#1480), E3 (#1481), E5 (#1489) y E6 (#1488),
+    fusionados el 10-12.
+  - [ ] Grupo E, lote 4 (#1486, en borrador, VERDE con la base del 10-12): P-81, P-197,
+    P-09, P-16, P-04, P-19 y P-172.
+  - [ ] Lo que depende del PC o de Yesid: P-178 (F8, contar 30 días), P-185, P-210 y P-218
+    (lecturas en el PC), y P-58, P-34 y P-273 (su palabra o su caso).
+  - [ ] P-295, lo que mostró la medición del 10-12 (#1493, en borrador, VERDE): el freno del
+    gate se decide con el texto final (también en «Corregir a mano» y «Refinar»), el gate
+    recibe la glosa (P-66) y la medición separa frenos, CUPS y avisos. Falta medir en el PC
+    un día posterior al despliegue.
+- Lo que espera a otros (grupo C, y P-44 y P-284): Contratación (FOMAG −15 % por escrito
+  con el Acta 012, y los contratos nuevos de P-274), el abogado de SINAC y después
+  Jurídica del HUS (P-285, P-288, P-290 y las demás de normas), Costos, Facturación,
+  SANITAS y el área de Cartera.
+- P-261 y P-273 · esperan su caso o la respuesta de quien sube a Salud Total.
 
 **Hecho el 30-11, ya fusionado (#1315)**
 - La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,

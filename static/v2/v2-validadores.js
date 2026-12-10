@@ -25,6 +25,10 @@
        se usó la IA.
    (El 2 y el 4 son del motor: los repetidos por paciente y el Excel del ADRES.)
 
+   09-12-2026: en «ADRES (FURIPS)» va también el cuadro «Revisar el FUR y el FUR de
+   servicios». Yesid: «si hagalo porque no encontre esa pantalla de prevalidador». Lo
+   revisa POST /validador-adres/fur (app/services/prevalidador_fur.py).
+
    No hay lógica de negocio aquí: se sube, se pregunta y se pinta. */
 (function () {
   'use strict';
@@ -42,6 +46,7 @@
   var rips = { filas: [], hora: '', corriendo: false };
   var aut = { html: '', corriendo: false };
   var adres = { trabajo: null, corriendo: false, sondeo: null };
+  var fur = { r: null, error: '', hora: '', corriendo: false };
 
   function hora() {
     return new Date().toTimeString().slice(0, 5);
@@ -351,13 +356,26 @@
       'Máximo 500 MB por archivo.</p>' +
       '<label class="v2-campo">Archivos o ZIP<input type="file" id="va-archivos" multiple accept=".txt,.zip,.json,.xml,.pdf"/></label>' +
       '<div class="v2-ventana-pie" style="justify-content:flex-start"><button type="button" class="btn-primary" id="va-validar">Validar</button></div>' +
-      '<div id="va-estado"></div></div></section>';
+      '<div id="va-estado"></div></div></section>' +
+      '<section class="v2-panel"><div class="v2-panel-cabeza"><h2>Revisar el FUR y el FUR de servicios (Excel)</h2></div><div class="v2-panel-cuerpo">' +
+      '<p class="v2-sub">Antes de subirlos al ADRES. El <b>FUR</b> es la plantilla de primera vez (hoja «Prevalidador»); el de <b>servicios</b>, ' +
+      'la plantilla «Hoja», la que arma el robot del FUR de servicios. Se revisa la forma, las fechas, las cuentas y el código SOAT y, ' +
+      'si el motor alcanza el servidor de facturación electrónica, que lo facturado sume lo mismo que el RIPS. Puede subir uno solo o los dos.</p>' +
+      '<label class="v2-campo">FUR (Excel)<input type="file" id="vf-fur" accept=".xlsx"/></label>' +
+      '<label class="v2-campo">FUR de servicios (Excel)<input type="file" id="vf-ser" accept=".xlsx"/></label>' +
+      '<div class="v2-ventana-pie" style="justify-content:flex-start"><button type="button" class="btn-primary" id="vf-revisar">Revisar</button></div>' +
+      '<div id="vf-resultado"></div></div></section>';
 
     var boton = cont.querySelector('#va-validar');
     boton.onclick = function () {
       validarAdres(cont, boton);
     };
+    var revisar = cont.querySelector('#vf-revisar');
+    revisar.onclick = function () {
+      revisarFur(cont, revisar);
+    };
     pintarAdres();
+    pintarFur();
     // Si quedó una validación corriendo, se le sigue preguntando.
     if (adres.trabajo && adres.corriendo) mirarAdres();
     // Al salir de la pantalla se deja de preguntar; la validación sigue en el
@@ -479,10 +497,79 @@
       descartados;
   }
 
+  // ── El FUR y el FUR de servicios (09-12-2026) ─────────────────────────
+  function revisarFur(cont, boton) {
+    var archivoFur = (cont.querySelector('#vf-fur').files || [])[0];
+    var archivoSer = (cont.querySelector('#vf-ser').files || [])[0];
+    if (!archivoFur && !archivoSer) {
+      V2.aviso('Escoja el FUR, el FUR de servicios o los dos.', 'error');
+      return;
+    }
+    var fd = new FormData();
+    if (archivoFur) fd.append('fur', archivoFur, archivoFur.name);
+    if (archivoSer) fd.append('ser', archivoSer, archivoSer.name);
+    boton.disabled = true;
+    fur.corriendo = true;
+    fur.r = null;
+    fur.error = '';
+    pintarFur();
+    api('/validador-adres/fur', { method: 'POST', body: fd })
+      .then(function (r) {
+        fur.r = r;
+      })
+      .catch(function (e) {
+        fur.error = e.message;
+      })
+      .then(function () {
+        fur.corriendo = false;
+        fur.hora = hora();
+        pintarFur();
+      });
+  }
+
+  function pintarFur() {
+    var caja = document.getElementById('vf-resultado');
+    var boton = document.getElementById('vf-revisar');
+    if (boton) boton.disabled = fur.corriendo;
+    if (!caja) return;
+    if (fur.corriendo) {
+      caja.innerHTML = V2.cargando('Revisando…');
+      return;
+    }
+    if (fur.error) {
+      caja.innerHTML = '<p class="vd-error" role="alert">' + esc(fur.error) + '</p>';
+      return;
+    }
+    var r = fur.r;
+    if (!r) {
+      caja.innerHTML = '';
+      return;
+    }
+    var datos = [];
+    if (r.factura) datos.push('Factura ' + r.factura);
+    if (r.servicios) datos.push(plural(r.servicios, 'servicio', 'servicios'));
+    if (r.valor) datos.push(V2.cop(r.valor));
+    var html =
+      '<p>' + V2.etiqueta(r.titulo, TONO[r.veredicto] || 'gris') +
+      (datos.length ? ' <span class="v2-tenue">' + esc(datos.join(' · ')) + '</span>' : '') +
+      (fur.hora ? ' <span class="v2-tenue">(' + esc(fur.hora) + ')</span>' : '') + '</p>';
+    if (r.fur.length) html += '<h3 class="vd-h">El FUR</h3>' + tablaHallazgos(r.fur);
+    if (r.ser.length) html += '<h3 class="vd-h">El FUR de servicios</h3>' + tablaHallazgos(r.ser);
+    if (r.cruce.length) html += '<h3 class="vd-h">Entre los dos y con el RIPS</h3>' + tablaHallazgos(r.cruce);
+    html +=
+      '<div class="vd-revision"><div><b>Se revisó</b><ul>' +
+      (r.revisado || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+      '</ul></div><div><b>No se revisó</b><ul>' +
+      (r.no_revisado || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+      '</ul></div></div>';
+    caja.innerHTML = html;
+  }
+
   // Mientras algo corre, la recarga por versión nueva espera (MP-14).
   if (window.SDS_VERSION) {
     SDS_VERSION.corriendo(function () {
       if (adres.corriendo) return 'la validación del ADRES';
+      if (fur.corriendo) return 'la revisión del FUR';
       if (rips.corriendo) return 'la revisión del RIPS';
       if (aut.corriendo) return 'la búsqueda de autorizaciones';
       return '';

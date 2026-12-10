@@ -1516,7 +1516,7 @@
   function liberarBorrador(cont, f) {
     formulario(
       'Liberar el borrador',
-      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Auditoría».</p>',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Registro de actividad».</p>',
       'Liberar',
       function () {
         return api('/autopilot/liberar/' + f.id, { method: 'POST' }).then(function () {
@@ -1637,7 +1637,10 @@
         // radicación, porque la entidad no da uno (P-257).
         var gi = datosDelGI(form, !!cr);
         var numero = cr ? gi.consecutivo : form.numero.value.trim();
-        if (!numero) throw new Error(robot ? 'Si la radicó usted a mano, escriba el número que dio el portal; si no, oprima «Radicar en ' + robot.nombre + '».' : 'Escriba el número de radicado: es la evidencia.');
+        if (!numero) {
+          if (robot) mostrarElCampo(form.numero);
+          throw new Error(robot ? 'Si la radicó usted a mano, escriba el número que dio el portal; si no, oprima «Radicar en ' + robot.nombre + '».' : 'Escriba el número de radicado: es la evidencia.');
+        }
         var motivo = form.motivo.value.trim();
         if (sinRespuesta && !motivo) {
           form.motivo.focus();
@@ -2052,10 +2055,16 @@
       '<button type="button" class="btn-secondary" data-robot="no-quedo">✖ No quedó</button>' +
       '</div></div>' +
       '</fieldset>' +
-      '<details class="fx-a-mano"><summary>¿La radicó usted a mano en el portal?</summary>' +
+      // 04-12-2026 (HUS0000568991, pantallazo de Yesid: «no me sale para adjuntarle los
+      // archivos»). Este renglón venía siempre cerrado: el robot decía «radíquela a mano y
+      // deje aquí el número», el aviso rojo decía «Adjunte lo que se radicó», y el campo
+      // para adjuntar no se veía. Ahora nace abierto cuando el robot ya la dejó para una
+      // persona, y se abre solo cuando falta el número o la evidencia (`mostrarElCampo`).
+      '<details class="fx-a-mano"' + (quedoParaUnaPersona(robot.como_va) ? ' open' : '') + '><summary>¿La radicó usted a mano en el portal?</summary>' +
       '<label class="v2-campo">N° de radicado del portal<input name="numero" maxlength="50" autocomplete="off"/></label>' +
       '<label class="v2-campo">Lo que se radicó: el pantallazo del portal, el PDF de la respuesta…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls,.txt"/></label>' +
-      '<p class="v2-tenue">Con el número (y el GI y la evidencia, si los tiene) queda radicada y se arma la carpeta del GI, como siempre.</p>' +
+      '<p class="v2-tenue">Con el número (y el GI y la evidencia, si los tiene) queda radicada y se arma la carpeta del GI, como siempre. ' +
+      'Si el portal no dio número, puede escribir el mismo GI.</p>' +
       '</details>'
     );
   }
@@ -2078,6 +2087,8 @@
       // devolvió a la cola una persona): el libro dice lo que pasa.
       if (esDudosa(cv)) return textoDudosa(l);
       if (l && l.estado === 'PENDIENTE' && l.ultimo_error) return '↩️ ' + l.ultimo_error;
+      // 04-12-2026: y si el robot ya la dejó para una persona, se dice por qué.
+      if (quedoParaUnaPersona(cv)) return textoParaUnaPersona(l);
       return '';
     }
     var sinPc = cv.hay_un_pc ? '' : ' ⚠️ Ningún PC con el agente de bots está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS (sesión normal, sin administrador).';
@@ -2086,20 +2097,34 @@
       if (l && l.estado === 'EN_PORTAL_SIN_CONFIRMAR') return '🤖 El robot ya oprimió guardar en el portal: esperando que confirme…';
       return '🤖 El robot está en el portal' + (c.progreso ? ': ' + c.progreso : '…');
     }
-    if (c.estado === 'ERROR') return '❌ El robot falló: ' + (c.error || 'sin detalle') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
+    // 09-12-2026: el motivo del robot ya trae su punto final; se quita para no dejar «..».
+    if (c.estado === 'ERROR') return '❌ El robot falló: ' + String(c.error || 'sin detalle').replace(/\.+\s*$/, '') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
     if (c.estado === 'CANCELADO') return 'La corrida se canceló.';
     if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
     if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';
     // 27-11-2026 (auditoría): desde la ventana ya se puede volver a mandar al robot.
-    if (l && l.estado === 'HUMANO_REQUERIDO') {
-      return '✋ El robot no la radicó: ' + (l.ultimo_error || 'el portal no dejó al robot') +
-        '. Arregle lo que dice (si fue el captcha, que haya alguien para marcarlo) y vuelva a oprimir «Radicar»; o radíquela a mano y deje aquí el número.';
-    }
+    if (l && l.estado === 'HUMANO_REQUERIDO') return textoParaUnaPersona(l);
     if (l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR')) return textoDudosa(l);
     if (l && l.estado === 'RADICADA') return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + ').';
     // «No quedó» (G-63): volvió a la cola, y el libro dice por qué.
     if (l && l.estado === 'PENDIENTE' && l.ultimo_error) return '↩️ ' + l.ultimo_error;
     return 'El robot terminó sin radicarla' + (c.error ? ': ' + c.error : '') + '.';
+  }
+
+  // El robot no la radicó y la dejó para una persona. 04-12-2026: dice dónde se deja lo
+  // radicado a mano, que es el renglón de abajo (antes decía «deje aquí el número», y el
+  // campo estaba escondido).
+  function textoParaUnaPersona(l) {
+    return '✋ El robot no la radicó: ' + (l.ultimo_error || 'el portal no dejó al robot') +
+      '. Arregle lo que dice (si fue el captcha, que haya alguien para marcarlo) y vuelva a oprimir «Radicar»; ' +
+      'o, si ya está radicada, deje el número y la evidencia aquí abajo, en «¿La radicó usted a mano en el portal?».';
+  }
+
+  // ¿El robot ya terminó y la dejó para una persona? Ahí lo que sigue es el renglón de
+  // «a mano», y se abre solo.
+  function quedoParaUnaPersona(cv) {
+    var l = cv && cv.libro;
+    return !!(l && l.estado === 'HUMANO_REQUERIDO' && elRobotTermino(cv));
   }
 
   // 27-11-2026, el piloto de la HUS0000580849: la ventana no decía qué vio el robot. Desde
@@ -2134,10 +2159,13 @@
     var ultimo = robot.como_va;
     var dudosa = form.querySelector('[data-robot="dudosa"]');
     var porUnaPersona = false;
+    var aMano = form.querySelector('details.fx-a-mano');
     var pintar = function (cv) {
       ultimo = cv;
       estado.textContent = comoVaElRobot(cv);
       if (dudosa) dudosa.hidden = !esDudosa(cv);
+      // Lo que sigue es dejar el número y la evidencia: el renglón se abre solo.
+      if (aMano && quedoParaUnaPersona(cv)) aMano.open = true;
     };
     // «Radicar» se queda apagado mientras falte marcarla respondida.
     var soltar = function () {
@@ -2404,6 +2432,10 @@
     var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
     // El motor tampoco lo envía (P-258): la pantalla lo dice antes del clic.
     var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
+    // P-264 (G-73, 09-12-2026). Yesid: «Cartera revisa las ocho direcciones antes del primer
+    // envío real. No se manda nada "como está".» Las de la ficha de Cartera no salen de verdad
+    // hasta que Cartera las confirme y pasen a la plantilla del correo; el motor lo frena igual.
+    var sinRevisar = cr.origen === 'FICHA';
     return (
       '<div class="fx-envio-motor">' +
       '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF' +
@@ -2411,9 +2443,10 @@
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
       (real
-        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador || sinRevisar ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
         : '') +
       '</div>' +
+      (sinRevisar && real ? '<p class="fx-aviso-motivo">Las direcciones de ' + esc(cr.entidad) + ' salen de la ficha de Cartera, y Cartera todavía no las ha revisado: no se manda nada como está (P-264). La prueba al buzón sí se puede. Cuando Cartera las confirme, pasan a la plantilla del correo y ahí sí sale.</p>' : '') +
       (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
       (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
       (real
@@ -2449,14 +2482,12 @@
           err.classList.remove('oculto');
           return;
         }
-        var deLaFicha = cr.origen === 'FICHA'
-          ? '\n\nEsas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado. Si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.'
-          : '';
+        // Las de la ficha de Cartera no llegan aquí de verdad: su botón está apagado (P-264).
         if (
           !prueba &&
           !window.confirm(
             'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
-              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' + deLaFicha +
+              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' +
               '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
@@ -2533,7 +2564,7 @@
     var factura = f.caso.factura || '';
     return {
       asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.glosado, v.aceptado),
-      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.glosado, v.aceptado),
+      texto: V2.correoConLosDatos(V2.textoDelCorreo(cr, 1), gi, factura, v.glosado, v.aceptado),
     };
   }
 
@@ -2648,6 +2679,16 @@
     );
   }
 
+  // 04-12-2026. El campo que falta puede estar dentro de un renglón cerrado («¿La radicó
+  // usted a mano en el portal?»): se abre y se le pone el cursor, para que el aviso rojo
+  // no mande a buscar un campo que no se ve.
+  function mostrarElCampo(campo) {
+    if (!campo) return;
+    var renglon = campo.closest ? campo.closest('details') : null;
+    if (renglon && !renglon.open) renglon.open = true;
+    if (campo.focus) campo.focus();
+  }
+
   function datosDelGI(form, obligatorio) {
     // 26-11-2026: en mayúsculas, como sale en el asunto del correo. Escrito en
     // minúscula llegaba así a la radicación y a la carpeta del GI.
@@ -2658,7 +2699,10 @@
       return null;
     }
     if (!gi) throw new Error('Escriba el consecutivo del GI o del GR que le dio el gestor: el motor no lo inventa.');
-    if (!archivos.length) throw new Error('Adjunte lo que se radicó: el pantallazo del portal o del correo, o el PDF de la respuesta.');
+    if (!archivos.length) {
+      mostrarElCampo(form.evidencia);
+      throw new Error('Adjunte lo que se radicó: el pantallazo del portal o del correo, o el PDF de la respuesta.');
+    }
     return { consecutivo: gi, archivos: archivos };
   }
 
@@ -2834,7 +2878,7 @@
           function (form) {
             var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
             if (motivo.length < minimo) {
-              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
+              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Registro de actividad».');
             }
             if (!esElMismoNumero(form.confirmar.value, numero)) {
               throw new Error('El número no coincide: para eliminar esta glosa escriba ' + numero + '. No se borró nada.');

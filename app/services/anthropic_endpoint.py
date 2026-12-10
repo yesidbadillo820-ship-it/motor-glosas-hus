@@ -14,6 +14,11 @@ GitHub y en las pruebas— hace exactamente el `httpx.post` de siempre a
 
 El día que se vuelva a abrir Anthropic directo, se devuelve con un solo dato
 del `.env` (`IA_RUTA_CLAUDE=directo`), sin tocar código.
+
+09-12-2026 (P-295, G-73). Por ser el punto único, aquí también se cuida la plata
+(`gasto_de_claude`): antes de cada llamada se mira el tope del mes (US$ 50, lo que dijo
+Yesid) y, si ya se llegó, la llamada no sale; y cada llamada que contesta queda anotada
+con lo que costó, para que la suma del mes sea la de verdad.
 """
 
 from __future__ import annotations
@@ -21,11 +26,13 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from typing import Any
 
 import httpx
 
 from app.core.config import get_settings
+from app.services import gasto_de_claude
 
 # La dirección de siempre (ruta "directo"). Antes estaba repetida como cadena
 # en los doce sitios que llaman a Claude; ahora vive acá, en un solo lugar.
@@ -171,7 +178,28 @@ def postear_sync(
     extra_headers: dict | None = None,
 ):
     """POST síncrono a Claude por la ruta configurada. Devuelve la respuesta
-    de `httpx` (ruta directa) o un adaptador equivalente (ruta Vertex)."""
+    de `httpx` (ruta directa) o un adaptador equivalente (ruta Vertex).
+
+    Con el tope del mes alcanzado no sale nada: devuelve la respuesta del tope (402).
+    """
+    tope = gasto_de_claude.tope_alcanzado()
+    if tope:
+        return gasto_de_claude.respuesta_de_tope(tope, ANTHROPIC_URL)
+    inicio = time.monotonic()
+    respuesta = _postear_sync(
+        payload, api_key=api_key, timeout=timeout, extra_headers=extra_headers
+    )
+    gasto_de_claude.anotar(payload, respuesta, int((time.monotonic() - inicio) * 1000))
+    return respuesta
+
+
+def _postear_sync(
+    payload: dict,
+    *,
+    api_key: str,
+    timeout: Any,
+    extra_headers: dict | None = None,
+):
     if ruta_de_claude() == "vertex":
         import anthropic
 
@@ -205,7 +233,29 @@ async def postear_async(
 
     `cliente` permite reusar un `httpx.AsyncClient` ya abierto (lo hace el
     asistente maestro, que llama en bucle de turnos). En la ruta Vertex ese
-    cliente se ignora: el SDK usa el suyo."""
+    cliente se ignora: el SDK usa el suyo.
+
+    Con el tope del mes alcanzado no sale nada: devuelve la respuesta del tope (402).
+    """
+    tope = gasto_de_claude.tope_alcanzado()
+    if tope:
+        return gasto_de_claude.respuesta_de_tope(tope, ANTHROPIC_URL)
+    inicio = time.monotonic()
+    respuesta = await _postear_async(
+        payload, api_key=api_key, timeout=timeout, extra_headers=extra_headers, cliente=cliente
+    )
+    gasto_de_claude.anotar(payload, respuesta, int((time.monotonic() - inicio) * 1000))
+    return respuesta
+
+
+async def _postear_async(
+    payload: dict,
+    *,
+    api_key: str,
+    timeout: Any,
+    extra_headers: dict | None = None,
+    cliente: httpx.AsyncClient | None = None,
+):
     if ruta_de_claude() == "vertex":
         import anthropic
 

@@ -27,7 +27,8 @@ USO:
         --salida   "D:\\...\\SIIFA\\respuestas_DEVOLUCIONES_CORREGIDAS.xlsx"
 
 Se pueden pasar varios --reporte: una fila cuenta como subida si quedó OK en
-CUALQUIERA de ellos.
+CUALQUIERA de ellos. Tampoco entra lo que SIIFA rechazó porque el seguimiento
+ya tenía una respuesta: esa no se puede cambiar.
 
 La columna CORRECCION dice qué se le hizo a cada fila. Las que quedaron con
 el texto recortado o con el código cambiado hay que MIRARLAS antes de subir:
@@ -49,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from siifa_estados import tiene_respuesta_en_siifa  # noqa: E402
 from siifa_redactar_respuestas import LIMITE_OBSERVACION, redactar  # noqa: E402
 
 logger = logging.getLogger("siifa_corregir")
@@ -112,12 +114,17 @@ def recortar(texto: str, limite: int = LIMITE_OBSERVACION) -> tuple[str, bool]:
 
 
 def ids_subidos(rutas: list[str]) -> set[int]:
-    """Los ids que quedaron OK en cualquiera de los reportes del cargue."""
+    """Los ids que ya tienen respuesta en SIIFA según cualquiera de los reportes.
+
+    Son los que el bot cargó y los que SIIFA rechazó porque el seguimiento ya
+    tenía una respuesta. Con esos últimos no hay nada que corregir: SIIFA no
+    deja cambiarla, y volver a subirla saldría rechazada otra vez.
+    """
     subidos: set[int] = set()
     for ruta in rutas:
         with open(ruta, newline="", encoding="utf-8-sig") as f:
             for fila in csv.DictReader(f):
-                if _texto(fila.get("estado")).upper() not in ("OK", "YA_OK_PREVIO"):
+                if not tiene_respuesta_en_siifa(fila.get("estado"), fila.get("detalle")):
                     continue
                 try:
                     subidos.add(int(fila["id_seguimiento_factura_glosa"]))

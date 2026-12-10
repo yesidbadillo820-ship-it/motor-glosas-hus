@@ -5,7 +5,7 @@ from typing import Optional
 
 from app.database import get_db
 from app.models.db import UsuarioRecord, ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR, ROL_VIEWER
-from app.auth import get_password_hash
+from app.auth import cerrar_las_sesiones, get_password_hash
 from app.api.deps import get_usuario_actual, get_admin, get_coordinador_o_admin
 from app.repositories.audit_repository import AuditRepository
 from app.models.schemas import PedidosDeClave
@@ -80,8 +80,6 @@ def info_usuario_actual(
         "creado_en": (
             current_user.creado_en.isoformat() if getattr(current_user, "creado_en", None) else None
         ),
-        "rustdesk_id": getattr(current_user, "rustdesk_id", None),
-        "rustdesk_etiqueta": getattr(current_user, "rustdesk_etiqueta", None),
         "vacaciones_desde": (
             current_user.vacaciones_desde.isoformat()
             if getattr(current_user, "vacaciones_desde", None)
@@ -341,96 +339,10 @@ def listar_en_vacaciones(
     ]
 
 
-@router.post("/yo/rustdesk")
-def actualizar_rustdesk_propio(
-    payload: dict,
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
-):
-    """RustDesk: cada usuario configura el ID de su PC para acceso
-    remoto. Si el usuario NO quiere ser accesible remoto, deja el
-    campo vacío.
-
-    Payload: {rustdesk_id: "123456789", rustdesk_etiqueta: "PC HUS"}
-    Para borrar: payload con strings vacíos.
-    """
-    # 12-11-2026: el programa muestra el número con espacios («123 456 789»);
-    # escrito así se rechazaba con un mensaje en técnico. Se guarda sin ellos.
-    rid = "".join((payload.get("rustdesk_id") or "").split())
-    etiqueta = (payload.get("rustdesk_etiqueta") or "").strip()
-
-    # Los números de RustDesk son de 9 cifras; se dejan hasta 40 letras o
-    # números por si la instalación usa los suyos.
-    if rid and not (rid.replace("-", "").replace("_", "").isalnum() and len(rid) <= 40):
-        raise HTTPException(
-            400,
-            "Ese número de escritorio remoto no sirve: lleva solo números o letras (hasta 40). "
-            "Cópielo como aparece en RustDesk.",
-        )
-    if etiqueta and len(etiqueta) > 120:
-        raise HTTPException(400, "El nombre del equipo es muy largo: caben 120 letras.")
-
-    user = db.query(UsuarioRecord).filter(UsuarioRecord.id == current_user.id).first()
-    if not user:
-        raise HTTPException(404, "Usuario no encontrado")
-    user.rustdesk_id = rid or None
-    user.rustdesk_etiqueta = etiqueta or None
-    db.commit()
-    return {
-        "ok": True,
-        "rustdesk_id": user.rustdesk_id,
-        "rustdesk_etiqueta": user.rustdesk_etiqueta,
-    }
-
-
-@router.get("/{user_id}/rustdesk-link")
-def obtener_link_rustdesk(
-    user_id: int,
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
-):
-    """Devuelve el link rustdesk:// para conectarse a la PC del usuario
-    indicado. Solo COORDINADOR/SUPER_ADMIN pueden invocar — para evitar
-    que cualquier usuario vea los IDs de los demás.
-
-    El link `rustdesk://?id=XXX` lo abre el cliente RustDesk local del
-    técnico. RustDesk pide la contraseña del lado remoto al conectar
-    (NO la guardamos en BD por seguridad).
-    """
-    rol = (getattr(current_user, "rol", "") or "").upper()
-    if rol not in ("SUPER_ADMIN", "COORDINADOR"):
-        raise HTTPException(403, "Solo SUPER_ADMIN/COORDINADOR")
-    user = db.query(UsuarioRecord).filter(UsuarioRecord.id == user_id).first()
-    if not user:
-        raise HTTPException(404, "Usuario no encontrado")
-    rid = getattr(user, "rustdesk_id", None)
-    if not rid:
-        raise HTTPException(404, "Usuario sin RustDesk configurado")
-
-    # Audit log — saber quién intentó conectar a qué PC
-    try:
-        from app.repositories.audit_repository import AuditRepository
-
-        AuditRepository(db).registrar(
-            usuario_email=current_user.email,
-            usuario_rol=rol,
-            accion="RUSTDESK_CONNECT",
-            tabla="usuarios",
-            registro_id=user.id,
-            detalle=f"a {user.email} (rid={rid})",
-        )
-    except Exception:
-        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
-
-    return {
-        "ok": True,
-        "user_id": user.id,
-        "user_email": user.email,
-        "user_nombre": user.nombre,
-        "rustdesk_id": rid,
-        "rustdesk_etiqueta": getattr(user, "rustdesk_etiqueta", None),
-        "link": f"rustdesk://{rid}",
-    }
+# 09-12-2026 (P-199, punto 4; G-73). Yesid: «quite el escritorio remoto y la llave de larga
+# duración». Aquí estaban `/usuarios/yo/rustdesk` y `/usuarios/{id}/rustdesk-link`, el acceso
+# remoto con RustDesk. Las columnas `rustdesk_id` y `rustdesk_etiqueta` se quedan en la base
+# (no se borra ningún dato), pero ya nada las lee ni las escribe.
 
 
 @router.get("/yo/mis-glosas")
@@ -3508,19 +3420,22 @@ def listar_usuarios(
     suyo, y esta quedó para lo que de verdad es: administrar usuarios.
     """
     usuarios = db.query(UsuarioRecord).order_by(UsuarioRecord.id).all()
-    # Incluir rustdesk_id solo si current_user es admin/coordinador
-    # (los AUDITOR no necesitan ver IDs ajenos para nada).
-    rol = (getattr(current_user, "rol", "") or "").upper()
-    incluir_rustdesk = rol in ("SUPER_ADMIN", "COORDINADOR")
+    # La ruta ya es solo de coordinación y administración (el `Depends` de arriba).
+    # 09-12-2026 (P-199, punto 4; G-73): aquí también iba el ID de escritorio remoto
+    # de cada cuenta. Ya no: Yesid pidió quitar el escritorio remoto.
     out = []
     for u in usuarios:
-        d = {"id": u.id, "nombre": u.nombre, "email": u.email, "rol": u.rol, "activo": u.activo}
-        if incluir_rustdesk:
-            d["rustdesk_id"] = getattr(u, "rustdesk_id", None)
-            d["rustdesk_etiqueta"] = getattr(u, "rustdesk_etiqueta", None)
-            # 01-12-2026 (PN-96): si pidió una clave nueva desde la entrada.
-            d["clave_pedida_en"] = clave_olvidada.fecha_del_pedido(u)
-        out.append(d)
+        out.append(
+            {
+                "id": u.id,
+                "nombre": u.nombre,
+                "email": u.email,
+                "rol": u.rol,
+                "activo": u.activo,
+                # 01-12-2026 (PN-96): si pidió una clave nueva desde la entrada.
+                "clave_pedida_en": clave_olvidada.fecha_del_pedido(u),
+            }
+        )
     return out
 
 
@@ -3820,6 +3735,10 @@ def cambiar_password(
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
     usuario.password_hash = get_password_hash(data.nueva_password)
+    # 07-12-2026 (Fase 3.3 de la auditoría): las sesiones abiertas con la clave vieja
+    # se cierran. Administración la cambia cuando se olvidó o cuando alguien más la
+    # supo: en los dos casos, lo que estaba abierto no debe seguir sirviendo.
+    cerrar_las_sesiones(usuario)
     # Reset administrativo: forzar rotación en el próximo login del usuario
     # afectado (coherente con /auth/cambiar-password, que lo limpia).
     if hasattr(usuario, "must_change_password"):

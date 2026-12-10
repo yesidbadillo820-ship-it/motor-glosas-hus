@@ -201,9 +201,15 @@ def test_el_freno_no_marca_lo_que_no_usa_el_168(oracion, eps):
     assert _freno(eps, oracion) == ""
 
 
-@pytest.mark.parametrize("eps", ["NUEVA EPS", "PPL", "POSITIVA"])
+@pytest.mark.parametrize("eps", ["NUEVA EPS", "PPL"])
 def test_control_fuera_del_279_el_freno_no_mira(eps):
     assert _freno(eps, N12_CONFORME_AL_168) == ""
+
+
+def test_desde_p141_la_arl_tambien_entra():
+    """09-12-2026 (P-141, G-73): «No se cita en ARL: manda MG-09». La ARL estaba en el
+    control de arriba."""
+    assert "168" in _freno("POSITIVA", N12_CONFORME_AL_168)
 
 
 # ── El motor completo, con la IA simulada (repite el mismo escrito) ──────

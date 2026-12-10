@@ -121,6 +121,7 @@ class TestLoQueVeLaPantalla:
             "armadas": 0,
             "marcadas": 0,
             "no_listas": 2,
+            "urgentes": 0,
             # 910003 no está en el DGH: sin valor.
             "valor": 300_000.0,
             "valor_listas": 100_000.0,

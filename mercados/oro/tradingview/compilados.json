@@ -1,0 +1,20 @@
+{
+  "oro_pro.pine": {
+    "avisos": 0,
+    "compilado": "2026-12-04",
+    "errores": 0,
+    "huella": "b03bf884f0c826473814a425c41ad15a6e0ff8d1706d712af449425c26ecbe95"
+  },
+  "oro_pro_estrategia.pine": {
+    "avisos": 0,
+    "compilado": "2026-12-09",
+    "errores": 0,
+    "huella": "a16e5ff366db9d590b9902038a83a310986f371f2521a2134a4f270ab020331e"
+  },
+  "oro_ruptura_estrategia.pine": {
+    "avisos": 0,
+    "compilado": "2026-12-04",
+    "errores": 0,
+    "huella": "a405cf32ed705b1f55534007193751d758879ade82d897419ec16345d68e3c54"
+  }
+}

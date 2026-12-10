@@ -86,6 +86,11 @@ def dictamen_con_el_escrito(
                 "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
                 "concepto y corríjalo después.",
             )
+        # 10-12-2026 (HUS0000580254): el recuadro rojo del quality gate era del escrito
+        # de la IA, que ya cambió una persona. Ver `sin_el_recuadro_no_aprobado`.
+        from app.services.quality_gate_adapter import sin_el_recuadro_no_aprobado
+
+        nuevo_html = sin_el_recuadro_no_aprobado(nuevo_html)
     if normas is not None:
         nuevo_html, _ = cambiar_el_fundamento(nuevo_html, normas)
     que_cambio = (

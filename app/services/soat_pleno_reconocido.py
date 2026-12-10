@@ -168,9 +168,10 @@ SOAT_DE_QUEMADOS: dict[str, tuple[str, float]] = {
     "111A01": ("38635", 49.71),
     "125A01": ("38635", 49.71),
 }
-# Salario mínimo legal mensual. 2025: la hoja del HUS de 2025 (1.423.500; 47.450 el
-# día). 2026: Decreto 1469 de 2025, mantenido por el Decreto 159 de 2026.
-SMLMV: dict[int, int] = {2025: 1_423_500, 2026: 1_750_905}
+# Salario mínimo legal mensual: 2025, Decreto 1572 de 2024; 2026, Decreto 1469 de 2025,
+# mantenido por el Decreto 159 de 2026. Desde el 09-12-2026 (P-100) sale de
+# `uvb.SMLMV_POR_VIGENCIA`: una sola cifra en todo el motor, con su fuente.
+from app.services.uvb import SMLMV_POR_VIGENCIA as SMLMV  # noqa: E402
 
 _CUPS_DE_QUEMADOS = re.compile(r"(?<![A-Z0-9])(" + "|".join(SOAT_DE_QUEMADOS) + r")(?![A-Z0-9])")
 _PACIENTE_QUEMADO = re.compile(r"PACIENTE\s+QUEMADO|UNIDAD\s+DE\s+QUEMADOS")

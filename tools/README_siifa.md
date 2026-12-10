@@ -453,9 +453,17 @@ py tools\responder_glosas_siifa.py `
   --reporte "D:\USUARIO CARTERA\Documents\SIIFA\reporte_siifa.csv"
 ```
 
-### Paso 5 — si algo quedó en ERROR, reintentar solo eso
+### Paso 5 — si el cargue se cortó, o algo quedó en ERROR
 
-El bot **no duplica** lo que ya quedó OK:
+**Si se cortó**, se lanza otra vez el mismo comando. El bot guarda aparte el
+reporte que ya había (`..._anterior_<fecha>_<hora>.csv`, nunca lo pisa) y no
+manda otra vez lo que ese reporte traía cargado, siempre que sea el mismo
+archivo con las filas en el mismo orden. Si no lo es, o si es una subsanación
+(`--accion reiteracion-respuesta`), lo guarda pero no lo salta solo: avisa y
+dice con qué `--saltar-csv` relanzar. El detalle está en
+`docs/CARGUE_SIIFA_PASO_A_PASO.md`, paso 6.
+
+**Si quedó algo en ERROR**, el bot **no duplica** lo que ya quedó cargado:
 
 ```powershell
 py tools\responder_glosas_siifa.py `
@@ -508,4 +516,7 @@ herramientas no lo hacen.
 |---|---|
 | `OK` | Respuesta registrada en SIIFA. |
 | `ERROR` | La API rechazó la respuesta — ver columna `detalle` (código HTTP y mensaje). |
-| `YA_OK_PREVIO` | Saltada porque ya estaba `OK` en un `--saltar-csv` anterior. |
+| `YA_OK_PREVIO` | No se mandó porque ya estaba cargada: venía como `OK` o `YA_OK_PREVIO` en un reporte de `--saltar-csv`, o en el reporte que ya había con ese mismo nombre. Cuenta como cargada para el reintento, la verificación y el informe. |
+| `YA_TENIA_RESPUESTA` | SIIFA la rechazó porque ese seguimiento ya tiene una respuesta, y no deja cambiarla («ya tiene un registro previo de respuesta y no se puede modificar»). **No es un error y no se reintenta.** No se sabe si la que quedó es la de este archivo —lo más común es que sí: entró, SIIFA se demoró en confirmar y al mandarla de nuevo contestó que ya la tenía— o la de alguien más. Se comprueba con `siifa_verificar_cargue.py --solo-ya-tenian`, que compara el código y la fecha y muestra el texto que quedó; el bot deja escrito el comando. Hasta el 07-12-2026 el bot la anotaba como `ERROR`; esos renglones viejos se reconocen por el mensaje. |
+
+Qué quiere decir cada estado está escrito una sola vez, en `tools/siifa_estados.py`, y de ahí lo leen el bot, el verificador, el corrector y el informe del cargue.

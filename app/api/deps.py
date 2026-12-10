@@ -102,8 +102,24 @@ def get_usuario_actual(
     )
     if not usuario:
         raise credentials_exception
+    # 07-12-2026 (Fase 3.3 de la auditoría): un token anulado al cerrar sesión o al
+    # cambiar la clave ya no sirve, aunque no haya vencido.
+    from app.auth import token_sigue_vigente
+
+    if not token_sigue_vigente(payload, usuario):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=SESION_CERRADA,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     _con_clave_temporal_solo_puede_cambiarla(usuario, request)
     return usuario
+
+
+#: Lo que dice el motor cuando llega un token anulado (07-12-2026, Fase 3.3).
+SESION_CERRADA = (
+    "Esta sesión se cerró: alguien cerró sesión con esta cuenta o cambió la clave. Vuelva a entrar."
+)
 
 
 def require_rol(*roles: str) -> Callable:

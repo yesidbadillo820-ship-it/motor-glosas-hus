@@ -1,4 +1,8 @@
-"""El registro de actividad: lo que muestra y descarga la pantalla «Auditoría».
+"""El registro de actividad: lo que muestra y descarga su pantalla.
+
+El botón se llamó «Auditoría» hasta el 09-12-2026, cuando Yesid confirmó el nombre
+«Registro de actividad» (P-198, G-73): el otro se confundía con la auditoría de
+cuentas médicas.
 
 12-11-2026, prueba y error de «Auditoría»
 (`bitacora/2026-11-12_0959_prueba-y-error-de-auditoria.md`) y lo que mostró el
@@ -48,6 +52,7 @@ TABLA_GLOSAS = "glosas"
 # ─── Las clases de renglones ───────────────────────────────────────────────
 CLASE_CAMBIOS = "cambios"
 CLASE_CONSULTAS = "consultas"
+CLASE_ENTRADAS = "entradas"
 CLASE_CONSTANCIAS = "constancias"
 CLASE_ROBOTS = "robots"
 CLASE_TODO = "todo"
@@ -55,6 +60,7 @@ CLASE_TODO = "todo"
 CLASES: dict[str, str] = {
     CLASE_CAMBIOS: "Cambios y acciones",
     CLASE_CONSULTAS: "Quién miró documentos",
+    CLASE_ENTRADAS: "Entradas al motor",
     CLASE_CONSTANCIAS: "Constancias de contrato",
     CLASE_ROBOTS: "Robots",
     CLASE_TODO: "Todo",
@@ -73,6 +79,12 @@ ACCIONES_DE_CONSULTA = frozenset(
         "VER_RESOLUCION_HUS",
     }
 )
+#: P-198 (Yesid, 09-12-2026, G-73): «se anotan las entradas». Quién entra al motor
+#: y los intentos que fallan van aparte: con 24 cuentas entrando cada día taparían
+#: los cambios.
+ACCION_ENTRO = "ENTRO_AL_MOTOR"
+ACCION_ENTRADA_FALLIDA = "ENTRADA_FALLIDA"
+ACCIONES_DE_ENTRADA = frozenset({ACCION_ENTRO, ACCION_ENTRADA_FALLIDA})
 #: La constancia que `/analizar` deja en cada análisis, con el contrato que
 #: regía ese día. Otras pantallas la leen; en esta lista tapaba todo lo demás.
 ACCIONES_DE_CONSTANCIA = frozenset({"VERIFICACION_CONTRACTUAL"})
@@ -102,6 +114,8 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "2FA_DESACTIVAR": "Quitó la doble clave",
     "2FA_RESET_ADMIN": "Le quitó la doble clave a otra cuenta",
     "LLAVE_DE_INTEGRACION": "Generó una llave de larga duración",
+    ACCION_ENTRO: "Entró al motor",
+    ACCION_ENTRADA_FALLIDA: "Intento de entrada fallido",
     "RUSTDESK_CONNECT": "Abrió el escritorio remoto",
     "RESET_DATOS": "Usó «Borrar todo»",
     # Glosas
@@ -139,6 +153,7 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "INFORME_GESTION_EXCEL": "Descargó el informe de gestión",
     "DESCARGAR_REGISTRO": "Descargó este registro",
     "DESCARGAR_DATOS": "Descargó los datos del motor (JSON)",
+    "DESCARGAR_PDF_RADICABLE": "Descargó el PDF radicable",
     # Solo mirar
     "LISTAR_SOPORTES_FACTURA": "Vio la lista de soportes de una factura",
     "VER_SOPORTE_FACTURA": "Abrió un soporte",
@@ -187,6 +202,8 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "ASEGURADORA_GUARDADA_COMO_EPS_DESHECHO": (
         "Deshizo el nombre de la aseguradora: vuelve a «SURA EPS»"
     ),
+    # Solo las del 19-11 al 09-12-2026: desde entonces el archivo se baja sin
+    # marcar nada (DGH-20), y esta nota ya no se escribe.
     "OBJECIONES_ACLARADAS": (
         "Bajó OBJECIONES con renglones negativos o en cero que dijo haber aclarado con la entidad"
     ),
@@ -362,6 +379,8 @@ def clase_de(accion: Optional[str], rol: Optional[str] = None) -> str:
     a = str(accion or "").upper()
     if a in ACCIONES_DE_CONSULTA:
         return CLASE_CONSULTAS
+    if a in ACCIONES_DE_ENTRADA:
+        return CLASE_ENTRADAS
     if a in ACCIONES_DE_CONSTANCIA:
         return CLASE_CONSTANCIAS
     if a.startswith(PREFIJO_DE_ROBOT) or str(rol or "").upper() in ROLES_DE_ROBOT:
@@ -411,14 +430,17 @@ def _es_robot() -> Any:
 def _de_la_clase(clase: str) -> Any:
     """La condición de cada clase. `clase_de` dice lo mismo, renglón por renglón."""
     consulta_ = _accion().in_(ACCIONES_DE_CONSULTA)
+    entrada = _accion().in_(ACCIONES_DE_ENTRADA)
     constancia = _accion().in_(ACCIONES_DE_CONSTANCIA)
     if clase == CLASE_CONSULTAS:
         return consulta_
+    if clase == CLASE_ENTRADAS:
+        return entrada
     if clase == CLASE_CONSTANCIAS:
         return constancia
     if clase == CLASE_ROBOTS:
-        return and_(_es_robot(), not_(consulta_), not_(constancia))
-    return not_(or_(consulta_, constancia, _es_robot()))
+        return and_(_es_robot(), not_(consulta_), not_(entrada), not_(constancia))
+    return not_(or_(consulta_, entrada, constancia, _es_robot()))
 
 
 def _inicio_del_dia(dia: date) -> datetime:
@@ -668,7 +690,7 @@ def a_excel(db: Session, f: Filtros, quien: str = "") -> tuple[bytes, int, int]:
     negrita = Font(bold=True)
     encabezado = [
         ("Registro de actividad del Motor de Glosas — E.S.E. HUS", True),
-        ("Quién hizo qué y cuándo. Sale de la pantalla «Auditoría» del motor.", False),
+        ("Quién hizo qué y cuándo. Sale de la pantalla «Registro de actividad» del motor.", False),
         (
             f"Descargado el {ahora_bogota().strftime('%d/%m/%Y a las %H:%M')} (hora de Bogotá)"
             + (f" por {quien}" if quien else "")

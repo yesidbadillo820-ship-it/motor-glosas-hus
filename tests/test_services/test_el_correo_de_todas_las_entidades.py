@@ -47,15 +47,22 @@ db = _envio.db
 client = _envio.client
 correo = _envio.correo
 
-# 30-11-2026 (PN-92): hasta hoy el ejemplo era SANITAS, que ya tiene su plantilla
-# (el correo del 03-11, GI-33-5664-2026). El correo de la ficha se prueba con ASMET.
-FICHA = ["notificacionglosasydevoluciones@asmetsalud.com", "enfermero20@caresolutions.com.co"]
-ASMET = "ASMET SALUD EPS S.A.S"
+# 30-11-2026 (PN-92): hasta ese día el ejemplo era SANITAS, que ya tiene su plantilla
+# (el correo del 03-11, GI-33-5664-2026). Después fue ASMET, que también la tiene desde
+# el 09-12-2026 (PN-98, el correo del 05-10, GI-19-5557-2026). El correo de la ficha se
+# prueba con CAPITAL SALUD.
+FICHA = [
+    "siscog@capitalsalud.gov.co",
+    "glosasyconciliaciones@capitalsalud.gov.co",
+    "analistaconciliacion9@capitalsalud.gov.co",
+]
+CAPITAL = "CAPITAL SALUD ENTIDAD PROMOTORA DE SALUD DEL REGIMEN SUBSIDIADO S.A.S."
+CAPITAL_NIT = "900298372"
 _RE_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def _de_la_ficha(db, **kw):
-    datos = dict(eps="ASMET SALUD EPS", tercero_nombre=ASMET, tercero_nit="900935126")
+    datos = dict(eps="CAPITAL SALUD EPS-S", tercero_nombre=CAPITAL, tercero_nit=CAPITAL_NIT)
     datos.update(kw)
     return _nueva_glosa(db, **datos)
 
@@ -66,13 +73,13 @@ def _de_la_ficha(db, **kw):
 
 
 class TestElCorreoDeLaFicha:
-    def test_asmet_con_las_direcciones_de_su_ficha(self):
-        cr = correo_de_respuesta(["ASMET SALUD EPS"], ["900935126"])
+    def test_capital_salud_con_las_direcciones_de_su_ficha(self):
+        cr = correo_de_respuesta(["CAPITAL SALUD EPS-S"], [CAPITAL_NIT])
         assert cr["origen"] == "FICHA" and cr["por_confirmar"] is True
         assert cr["para"] == FICHA
-        assert cr["entidad"] == ASMET
-        assert cr["asunto"] == f"RESPUESTA GLOSA {ASMET} {{gi}}"
-        assert cr["texto"].startswith(f"Cordial saludo,\n\nSeñores {ASMET},\n\n")
+        assert cr["entidad"] == CAPITAL
+        assert cr["asunto"] == f"RESPUESTA GLOSA {CAPITAL} {{gi}}"
+        assert cr["texto"].startswith(f"Cordial saludo,\n\nSeñores {CAPITAL},\n\n")
         assert "a las glosas de {facturas} ({gi})" in cr["texto"]
         assert "Valor glosado: {glosado}. Valor aceptado: {aceptado}." in cr["texto"]
         assert "ficha de entidades de Cartera" in cr["fuente"]
@@ -80,7 +87,7 @@ class TestElCorreoDeLaFicha:
     def test_el_texto_solo_usa_los_datos_del_molde_de_la_pantalla(self):
         """`V2.correoConLosDatos` llena {gi}, {facturas}, {glosado} y {aceptado}: otro
         dato quedaría escrito tal cual en el correo."""
-        cr = correo_de_respuesta(["ASMET SALUD EPS"], ["900935126"])
+        cr = correo_de_respuesta(["CAPITAL SALUD EPS-S"], [CAPITAL_NIT])
         assert set(re.findall(r"\{(\w+)\}", cr["asunto"] + cr["texto"])) <= {
             "gi",
             "facturas",
@@ -132,13 +139,13 @@ class TestElCorreoDeLaFicha:
         monkeypatch.setattr(R, "buscar_ficha", lambda *a, **k: ficha)
         assert correo_de_respuesta(["SEGUROS DE VIDA SURAMERICANA S.A. ARL"], ["890903790"]) is None
         # Una EPS con la misma ficha sí lo trae: el seguro es solo para las aseguradoras.
-        ficha["fila"] = {**ficha["fila"], "nombre": "ASMET SALUD EPS", "_propias": {"ASMET"}}
-        cr = correo_de_respuesta(["ASMET SALUD EPS"], ["890903790"])
+        ficha["fila"] = {**ficha["fila"], "nombre": "CAPITAL SALUD EPS", "_propias": {"CAPITAL"}}
+        cr = correo_de_respuesta(["CAPITAL SALUD EPS"], ["890903790"])
         assert cr is not None and cr["origen"] == "FICHA"
 
     def test_con_duda_de_cual_entidad_es_no_se_le_escribe_a_nadie(self):
-        """El NIT de ASMET con otro nombre: la ficha queda «por confirmar»."""
-        assert correo_de_respuesta(["OTRA EPS DEL CARIBE S.A.S."], ["900935126"]) is None
+        """El NIT de CAPITAL SALUD con otro nombre: la ficha queda «por confirmar»."""
+        assert correo_de_respuesta(["OTRA EPS DEL CARIBE S.A.S."], [CAPITAL_NIT]) is None
 
     def test_ninguna_direccion_es_inventada(self):
         """Cada entidad de la ficha que dice «por correo» sale con el correo, salvo las
@@ -156,9 +163,10 @@ class TestElCorreoDeLaFicha:
                 for m in _RE_CORREO.findall(fila["correo"] + "\n" + fila["direccion"])
             }
             assert cr["para"] and set(cr["para"]) <= escritas, fila["nombre"]
-        # Eran 8 hasta el 30-11; SANITAS pasó a la plantilla (PN-92).
-        assert len(armadas) >= 7, armadas
-        assert not any("SANITAS" in n for n in armadas), armadas
+        # Eran 8 hasta el 30-11; SANITAS (PN-92) y ASMET (PN-98, 09-12) pasaron a la
+        # plantilla.
+        assert len(armadas) >= 6, armadas
+        assert not any("SANITAS" in n or "ASMET" in n for n in armadas), armadas
         assert not any("CAJACOPI" in n or "FILEZILLA" in n.upper() for n in armadas), armadas
 
     def test_la_ventana_lo_trae_con_el_origen(self, db):
@@ -173,7 +181,7 @@ class TestElCorreoDeLaFicha:
 
 
 class TestAQuienes:
-    CR = {"entidad": ASMET, "para": FICHA}
+    CR = {"entidad": CAPITAL, "para": FICHA}
 
     def test_sin_eleccion_van_todas(self):
         assert er.a_quienes(self.CR, None) == FICHA
@@ -207,16 +215,24 @@ class TestElEnvio:
         db.refresh(g)
         assert g.workflow_state == "RESPONDIDA"
 
-    def test_confirmadas_sale_solo_a_las_marcadas_y_queda_radicada(self, client, db, correo):
+    def test_ni_confirmadas_por_el_gestor_salen_hasta_que_cartera_las_revise(
+        self, client, db, correo
+    ):
+        """P-264 (G-73, 09-12-2026). Yesid: «Cartera revisa las ocho direcciones antes del
+        primer envío real. No se manda nada "como está".» Antes, con la casilla del gestor
+        («confirmo_direcciones») el correo salía y la glosa quedaba radicada."""
         g = _de_la_ficha(db)
         r = _enviar(client, g.id, para=[FICHA[1]], confirmo_direcciones=True)
-        assert r.status_code == 200, r.text
-        assert [x["para"] for x in correo.recibidos] == [[FICHA[1]]]
-        m, texto, nombre, _ = _partes(correo.recibidos[0]["datos"])
-        assert m["Subject"] == f"RESPUESTA GLOSA {ASMET} " + GI
-        assert f"Señores {ASMET}," in texto and nombre == f"{g.factura}.pdf"
+        assert r.status_code == 409, r.text
+        detalle = r.json()["detail"]
+        assert detalle["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
+        assert "Cartera todavía no las ha revisado" in detalle["mensaje"]
+        assert (
+            "P-264" in detalle["mensaje"] and "La prueba al buzón sí se puede" in detalle["mensaje"]
+        )
+        assert correo.recibidos == []
         db.refresh(g)
-        assert g.workflow_state == "RADICADA_EN_EPS" and g.numero_radicado == GI
+        assert g.workflow_state == "RESPONDIDA" and not g.numero_radicado
 
     def test_la_prueba_no_pide_confirmar_y_nombra_solo_las_marcadas(self, client, db, correo):
         g = _de_la_ficha(db)
@@ -237,7 +253,10 @@ class TestElEnvio:
         assert _enviar(client, g.id).status_code == 200
         assert len(correo.recibidos) == 1
 
-    def test_el_paquete_tambien_pide_confirmar_y_respeta_las_marcadas(self, client, db, correo):
+    def test_el_paquete_tampoco_sale_con_las_de_la_ficha(self, client, db, correo):
+        """P-264: el paquete de «Radicar respuestas por entidad» tampoco sale con las
+        direcciones de la ficha, ni con la casilla del gestor; la prueba sí, y solo nombra
+        las marcadas."""
         a = _de_la_ficha(db, factura="HUS0000999911")
         b = _de_la_ficha(db, factura="HUS0000999912")
         cuerpo = {"glosa_ids": [a.id, b.id], "consecutivo": GI}
@@ -247,8 +266,16 @@ class TestElEnvio:
             "/radicacion/entidades/enviar-correo",
             json={**cuerpo, "para": [FICHA[0]], "confirmo_direcciones": True},
         )
+        assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
+        assert correo.recibidos == []
+        r = client.post(
+            "/radicacion/entidades/enviar-correo",
+            json={**cuerpo, "prueba": True, "para": [FICHA[0]]},
+        )
         assert r.status_code == 200, r.text
-        assert [x["para"] for x in correo.recibidos] == [[FICHA[0]]]
+        assert [x["para"] for x in correo.recibidos] == [[USUARIO]]
+        _, texto, _, _ = _partes(correo.recibidos[0]["datos"])
+        assert FICHA[0] in texto and FICHA[1] not in texto
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -263,13 +290,32 @@ class TestElCanalEnLaVentana:
         CanalDeLaVentanaOut(**canal)  # el modelo de la ficha lo acepta tal cual
         return canal
 
-    def test_proteger_se_contesta_en_genesis(self, db):
+    def test_proteger_se_contesta_en_genesis_con_su_robot(self, db):
+        """09-12-2026 (P-263, G-73): «Se construye, como el de Horus». La ventana ya no
+        dice «falta conectarlo»: trae el robot de GENESIS, y la dirección sigue siendo
+        la del portal (P-252), no la de la ficha."""
         c = self._canal(
             db, eps="PROTEGER EPS", tercero_nombre="PROTEGER EPS", tercero_nit="901543211"
         )
-        assert c["modo"] == "PORTAL" and c["portal"] == "GENESIS"
+        assert c["modo"] == "ROBOT" and c["portal"] == "GENESIS"
         assert c["direccion"] == "https://genesis.protegereps.com"
-        assert "GENESIS" in c["texto"] and "falta conectarlo" in c["texto"]
+        assert c["robot"]["bot_id"] == "genesis-radicar"
+        assert c["robot"]["nombre"] == "GENESIS (PROTEGER)"
+        assert "ABRIR_CHROME_GENESIS" in c["robot"]["persona"]
+        assert c["texto"] == ""
+
+    def test_la_de_proteger_cuyo_nombre_no_lo_dice_va_a_mano(self, db):
+        """La ficha la halla por el NIT y se contesta en GENESIS, pero el robot toma las
+        glosas por el nombre de la entidad («PROTEGER»): la ventana dice por qué no."""
+        c = self._canal(
+            db,
+            eps="CAJACOPI EPS S.A.S.",
+            tercero_nombre="CAJACOPI EPS S.A.S.",
+            tercero_nit="901543211",
+        )
+        assert c["modo"] == "PORTAL" and c["portal"] == "GENESIS" and c["robot"] is None
+        assert "no dice PROTEGER" in c["texto"] and "CAJACOPI EPS S.A.S." in c["texto"]
+        assert "falta conectarlo" not in c["texto"]
 
     def test_salud_total_dice_que_va_por_ftp(self, db):
         c = self._canal(

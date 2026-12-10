@@ -230,6 +230,7 @@ class PdfService:
         anthropic_model: str = "claude-sonnet-5",
         gemini_api_key: str = "",
         gemini_model: str = None,
+        con_pago: bool = True,
     ) -> tuple[str, str]:
         """Intenta extracción nativa; si el texto es pobre intenta OCR via
         Anthropic, y si Anthropic falla (sin créditos, 401, etc.) hace
@@ -237,6 +238,10 @@ class PdfService:
 
         Retorna (texto, metodo) donde metodo ∈
         {"nativo", "anthropic-vision", "gemini-pdf", "vacio"}.
+
+        `con_pago=False` (P-87, 09-12-2026): no se manda a leer a Anthropic ni a
+        Gemini, que se pagan cuando hay clave. Queda el texto nativo, o lo que ya
+        se leyó antes de este mismo archivo, que no se vuelve a pagar.
         """
         texto = await self.extraer(file_content)
         texto_real = texto_sin_marcas_de_pagina(texto)
@@ -249,6 +254,13 @@ class PdfService:
         leido = _ya_leido(clave_ocr)
         if leido is not None:
             return leido
+
+        if not con_pago:
+            logger.info(
+                f"PDF escaneado ({len(texto_real)} letras con texto): su lectura se paga y "
+                "este análisis no es un caso difícil (P-87); no se manda a leer."
+            )
+            return texto, "vacio"
 
         gemini_api_key = gemini_api_key or os.getenv("GEMINI_API_KEY", "")
 

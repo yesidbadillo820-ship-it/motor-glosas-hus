@@ -439,13 +439,14 @@ def familia_de_codigo(codigo: str) -> str:
 # DEL CONTRATO», y N04 «…DE CONFORMIDAD CON LOS ACUERDOS CONTRACTUALES VIGENTES»,
 # donde el BLOQUE 1 dice que no se escriba que hay contrato. Son las formas del
 # contrato que traen los ejemplos del banco. «BUENA FE CONTRACTUAL» no: es el
-# principio que el system prompt usa en cualquier glosa. «OBLIGACIÓN CONTRACTUAL Y
-# LEGAL DE PAGAR» (CO, la de la BDUA) tampoco, por ahora: con ella fuera, ninguna
-# glosa de cobertura de una EPS recibiría el banco, y con qué se completa es una
-# decisión pendiente.
+# principio que el system prompt usa en cualquier glosa.
+# 09-12-2026 — P-56 (G-73; Yesid: «R: de acuerdo con las 54»). «OBLIGACIÓN CONTRACTUAL Y
+# LEGAL DE PAGAR» (CO, la de la BDUA) también, como decidió Yesid: «Apartarlo en ese caso,
+# sin poner otro». Con eso, una glosa de cobertura de una EPS cuyo BLOQUE 1 dice que el
+# contrato no aplica a la causal no recibe ejemplos del banco.
 _RE_HABLA_DEL_CONTRATO = re.compile(
     r"\bCONTRATOS?\b|\bPACTAD[OA]S?\b|\bCONTRACTUAL(?:ES)?\s+VIGENTES?\b"
-    r"|\bTARIFAS?\s+ESTIPULAD[OA]S?\b",
+    r"|\bTARIFAS?\s+ESTIPULAD[OA]S?\b|\bOBLIGACI[ÓO]N\s+CONTRACTUAL\b",
     re.IGNORECASE,
 )
 _RE_SILENCIO_QUE_AUTORIZA = re.compile(
