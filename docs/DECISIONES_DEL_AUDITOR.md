@@ -2048,6 +2048,43 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
     dice el registro; si el registro no lo dice, no adivina y la deja en REVISAR.
 
   *(10-12-2026 · chat)*
+- **CO-36 · Las mejoras del robot, y varias ventanas a la vez.** Yesid, 10-12-2026, sobre
+  las tres mejoras que le ofreció Claude: «listo implementa las tres mejoras ya». Después:
+  «ya esta corriendo como hago lo mismo en otras 4 pestañas mas?».
+  → *Sin preguntar:*
+  - el robot compara la huella SHA-256 de cada archivo del acuse con la del archivo de la
+    carpeta;
+  - usa el Excel de «Mis facturas» para no buscar una por una las facturas que no están
+    en el portal;
+  - corre en 1 a 4 ventanas a la vez, cada una con sus carpetas ENV.
+  - La tarjeta en la página Robots del motor (CO-32), que era la tercera mejora, sigue
+    pendiente.
+  - *Lo propuso Claude:*
+    - el soporte con la extensión en mayúscula (`.PDF`) se sube como una copia en
+      minúscula, sin cambiar nada en `\\prime`;
+    - la ventana de cada ENV sale de su nombre, y un candado no deja abrir dos ventanas
+      con el mismo número;
+    - cada ventana tiene su propia carpeta `tmp`.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-37 · La factura de una carpeta con una nota en el nombre no se manda sin que Yesid
+  lo diga.** *Lo propuso Claude* el 10-12-2026; Yesid no lo ha confirmado.
+  - Motivo: la v3 no leía esas notas. Según su consulta del registro, 18 facturas salieron
+    de carpetas con nota:
+    - 9 de `KARIN\ENV-239690-VENCE 7-12-dev. la factura-sacar del envio`, todas radicadas
+      menos HUS588142, que quedó con el acuse pendiente;
+    - 3 de `ENV-239802-V`;
+    - 6 de `ENV-239798-V`.
+  - Así quedó en la v4:
+    - la nota que dice que no va (SACAR, QUITAR, RETIRAR, ANULAR, NO ENVIAR, NO RADICAR…) no
+      se manda nunca, aunque `NOTAS_AUTORIZADAS.txt` diga SI. Si va, el equipo le quita la
+      nota al nombre de la carpeta;
+    - cualquier otra nota se pregunta una vez, al arrancar la opción 3 o 4. La respuesta
+      queda en `NOTAS_AUTORIZADAS.txt`, en la carpeta de salida, y vale para todas las
+      ventanas.
+  - Qué quieren decir «V» y «OK-C» quedó para que Yesid lo diga (P-318).
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11483,6 +11520,13 @@ aquí y pasa a su frente.
     - se hace con el botón, después de que la página muestra qué va a tocar; no solo.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así, y probarlo
   con el próximo paquete real.*
+- **P-318 · Qué quieren decir las notas en el nombre de las carpetas ENV de radicación.**
+  En `COOSALUD` hay carpetas como `ENV-239778-V`, `ENV-239789-V-REFACTURACION` y
+  `ENV-237885-OK-C`. ¿«V» es verificada o vencida? ¿Y «OK-C»?
+  - Mientras tanto, el robot v4 no manda esas carpetas hasta que Yesid conteste su pregunta
+    al arrancar (CO-37).
+  - De `ENV-239802-V` y `ENV-239798-V` ya se mandaron 9 facturas con la v3.
+  *(10-12-2026 · chat · decide Yesid)*
 
 ### OBJECIONES para DGH
 

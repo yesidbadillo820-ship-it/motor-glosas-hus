@@ -112,6 +112,23 @@ def test_las_rechazadas_por_el_portal_salen_con_su_motivo(arbol):
     assert rechazada["Qué hacer"] == lr.RECHAZADA
 
 
+def test_las_carpetas_con_nota_salen_menos_las_autorizadas(tmp_path):
+    """v4 (10-12-2026): la factura de una carpeta con nota sale con qué hacer, salvo que
+    Yesid ya haya dicho que esa nota va (NOTAS_AUTORIZADAS.txt)."""
+    raiz = tmp_path / "COOSALUD"
+    _factura(raiz / "KARIN" / "ENV-9-VENCE 7-12-dev. la factura-sacar del envio", "HUS9")
+    _factura(raiz / "KARIN" / "ENV-8-V", "HUS8")
+    _factura(raiz / "SOFIA" / "ENV-7-OK-C", "HUS7")
+    salida = tmp_path / "salida"
+    salida.mkdir()
+    (salida / rc.ARCHIVO_NOTAS).write_text("SI\tV\n", encoding="utf-8")
+    filas = {x["Factura"]: x for x in lr.filas_revisar(raiz, salida)}
+    assert sorted(filas) == ["HUS7", "HUS9"]  # la de la «V» ya está autorizada
+    assert filas["HUS9"]["Qué hacer"].startswith("No se manda")
+    assert "Yesid" in filas["HUS7"]["Qué hacer"]
+    assert "OK-C" in filas["HUS7"]["Problema"]
+
+
 def test_que_hacer_no_repite_la_misma_accion():
     texto = lr.que_hacer(
         "HUS9",

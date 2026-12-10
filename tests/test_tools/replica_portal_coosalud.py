@@ -124,7 +124,7 @@ PAG_CARGAR = """<h1>Cargar paquete</h1><div>PRESTADOR ESE HOSPITAL UNIVERSITARIO
 <div id="lista"></div><div id="facs"></div>
 <div id="panel"><h4>Envío</h4><div>Sede 680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER</div>
 <div>Facturas completas <b id="nc">0</b></div><div>Facturas pendientes <b id="np">0</b></div><div>Archivos sin asociar <b id="ns">0</b></div>
-<button id="env" disabled>Enviar paquete</button></div>
+<button id="env" disabled>Enviar paquete</button><div id="aviso"></div></div>
 <script>
 const files=[];const fa=document.getElementById('fa');
 document.getElementById('selArch').onclick=()=>fa.click();
@@ -150,6 +150,9 @@ function pintar(){
  const leyendo=files.some(o=>o.estado!=='Leído');document.getElementById('env').disabled=!(comp>0&&!leyendo);}
 document.getElementById('lista').onclick=e=>{const b=e.target.closest('.quitar');if(!b)return;files.splice(+b.dataset.i,1);pintar();};
 document.getElementById('env').onclick=async()=>{const b=document.getElementById('env');b.disabled=true;b.textContent='Enviando…';
+ // Como el portal real (10-12-2026): si un archivo escogido se borró o cambió, no envía nada.
+ try{for(const o of files)await o.file.arrayBuffer();}catch(e){b.disabled=false;b.textContent='Enviar paquete';
+  document.getElementById('aviso').textContent='No se pudo preparar el paquete: un archivo elegido ya no se puede leer. Quítalo, vuelve a cargarlo y envía de nuevo.';return;}
  const fd=new FormData();for(const o of files)fd.append('archivos',o.file,o.file.name);
  const r=await fetch('/api/enviar',{method:'POST',body:fd});const j=await r.json();location.href='/facturas/envios/'+j.uuid;};
 </script>"""

@@ -593,6 +593,285 @@ class TestRegistro:
 
 
 # ---------------------------------------------------------------------------
+# Las notas en el nombre de las carpetas (v4, 10-12-2026)
+# ---------------------------------------------------------------------------
+
+SACAR = "ENV-239690-VENCE 7-12-dev. la factura-sacar del envio"
+
+
+def _args_notas(si: bool = False):
+    return type("A", (), {"si": si, "parte": 1, "partes": 4})()
+
+
+class TestNotasEnLasCarpetas:
+    """El 10-12-2026 el robot radicó 9 facturas de KARIN\\ENV-239690-VENCE 7-12-dev. la
+    factura-sacar del envio y otras 9 de dos carpetas terminadas en «-V»: no leía las
+    notas que el equipo escribe en el nombre de las carpetas."""
+
+    @pytest.mark.parametrize(
+        "nombre,nota,no_va",
+        [
+            (SACAR, "VENCE 7-12-dev. la factura-sacar del envio", True),
+            ("ENV-239689-", "", False),
+            ("ENV-239688", "", False),
+            ("ENV-239778-V", "V", False),
+            ("ENV-239789-V-REFACTURACION", "V-REFACTURACION", False),
+            ("ENV-237885-OK-C", "OK-C", False),
+        ],
+    )
+    def test_los_nombres_reales_del_servidor(self, tmp_path, nombre, nota, no_va):
+        f = rc.armar_factura(_factura(_coosalud(tmp_path) / "KARIN" / nombre, "HUS1"))
+        assert f.nota == nota
+        assert rc.nota_no_va(nota) is no_va
+        if nota:
+            assert rc.retencion(nota) in f.revisar and not f.lista
+            assert ("no se manda" in rc.retencion(nota)) is no_va
+        else:
+            assert f.lista, f.revisar
+
+    def test_una_carpeta_entre_la_env_y_la_factura_tambien_es_nota(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        assert rc.nota_de_carpeta(env / "NO ENVIAR" / "HUS1", env) == "NO ENVIAR"
+        assert rc.nota_de_carpeta(env / "IMG" / "HUS1", env) == ""  # IMG no es nota
+        v = _coosalud(tmp_path) / "KARIN" / "ENV-2-V"
+        assert rc.nota_de_carpeta(v / "PENDIENTE" / "IMG" / "HUS2", v) == "V / PENDIENTE"
+        suelta = tmp_path / "otra" / "ENV-3-OK-C"  # fuera de COOSALUD
+        assert rc.nota_de_carpeta(suelta / "IMG" / "HUS3", suelta) == "OK-C"
+
+    @pytest.mark.parametrize(
+        "nota,no_va",
+        [
+            ("Sacar del envío", True),
+            ("no se envía", True),
+            ("NO-RADICAR", True),
+            ("ANULADA", True),
+            ("retirar", True),
+            ("NO VA", True),
+            ("V", False),
+            ("REFACTURACION", False),
+            ("NOVEDAD", False),
+            ("OK-C", False),
+        ],
+    )
+    def test_que_nota_dice_que_no_va(self, nota, no_va):
+        assert rc.nota_no_va(nota) is no_va
+
+    def test_un_si_escrito_a_mano_no_suelta_una_nota_que_dice_que_no_va(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        sacar = rc.armar_factura(_factura(coo / "KARIN" / SACAR, "HUS1"))
+        v = rc.armar_factura(_factura(coo / "KARIN" / "ENV-2-V", "HUS2"))
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        (salida / rc.ARCHIVO_NOTAS).write_text(
+            f"# a mano\nSI\t{sacar.nota}\nsi\tv\nNO\tOK-C\nSI\tOK-C\n", encoding="utf-8"
+        )
+        decididas = rc.leer_notas(salida)
+        assert decididas == {rc.clave_nota(sacar.nota): True, "V": True, "OK-C": True}
+        assert rc.soltar_notas([sacar, v], decididas) == 1
+        assert not sacar.lista and v.lista
+        # Vale el último renglón de cada nota.
+        with open(salida / rc.ARCHIVO_NOTAS, "a", encoding="utf-8") as fh:
+            fh.write("NO\tV\n")
+        assert rc.leer_notas(salida)["V"] is False
+
+    def _tres_carpetas(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        fs = [
+            rc.armar_factura(_factura(coo / "KARIN" / "ENV-239778-V", "HUS1")),
+            rc.armar_factura(_factura(coo / "SOFIA" / "ENV-237885-OK-C", "HUS2")),
+            rc.armar_factura(_factura(coo / "KARIN" / SACAR, "HUS3")),
+        ]
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        return fs, salida
+
+    def test_pregunta_una_vez_y_las_otras_ventanas_no_vuelven_a_preguntar(
+        self, tmp_path, monkeypatch
+    ):
+        fs, salida = self._tres_carpetas(tmp_path)
+        respuestas = iter(["9", "x", "1"])  # dos que no entiende y después la 1 (OK-C)
+        preguntas = []
+
+        def teclado(texto=""):
+            preguntas.append(texto)
+            return next(respuestas)
+
+        monkeypatch.setattr("builtins.input", teclado)
+        decididas = rc.preguntar_notas(fs, {}, None, salida, _args_notas())
+        assert len(preguntas) == 3
+        assert decididas == {"OK-C": True, "V": False}
+        assert rc.leer_notas(salida) == decididas
+        renglones = [
+            x
+            for x in (salida / rc.ARCHIVO_NOTAS).read_text(encoding="utf-8-sig").splitlines()
+            if not x.startswith("#")
+        ]
+        assert [x.split("\t")[:2] for x in renglones] == [["SI", "OK-C"], ["NO", "V"]]
+        assert all(x.endswith("ventana 1/4") for x in renglones)
+        assert rc.soltar_notas(fs, decididas) == 1
+        assert [f.lista for f in fs] == [False, True, False]  # la de SACAR nunca se pregunta
+        # Otra ventana: ya está todo contestado y no pregunta.
+        monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("no debía preguntar"))
+        assert rc.preguntar_notas(fs, rc.leer_notas(salida), None, salida, _args_notas()) == {
+            "OK-C": True,
+            "V": False,
+        }
+
+    def test_sin_teclado_o_con_si_no_va_ninguna_y_no_se_anota(self, tmp_path, monkeypatch):
+        fs, salida = self._tres_carpetas(tmp_path)
+        assert rc.preguntar_notas(fs, {}, None, salida, _args_notas(si=True)) == {}
+
+        def sin_teclado(*_):
+            raise EOFError
+
+        monkeypatch.setattr("builtins.input", sin_teclado)
+        assert rc.preguntar_notas(fs, {}, None, salida, _args_notas()) == {}
+        assert not (salida / rc.ARCHIVO_NOTAS).exists()
+        assert rc.soltar_notas(fs, {}) == 0
+        assert not any(f.lista for f in fs)
+        # Solo Enter: no va ninguna, y queda anotado para no volver a preguntar.
+        monkeypatch.setattr("builtins.input", lambda *_: "")
+        assert rc.preguntar_notas(fs, {}, None, salida, _args_notas()) == {
+            "OK-C": False,
+            "V": False,
+        }
+        assert rc.leer_notas(salida) == {"OK-C": False, "V": False}
+
+
+# ---------------------------------------------------------------------------
+# Justo antes de mandar (v4, 10-12-2026)
+# ---------------------------------------------------------------------------
+
+
+def _args_paquete():
+    return type("A", (), {"sin_revisar_portal": True, "modo": "masivo", "espera": 1})()
+
+
+def _historia(reg: rc.Registro, fac: str) -> list[str]:
+    with open(reg.ruta, encoding="utf-8-sig", newline="") as fh:
+        return [x["Resultado"] for x in csv.DictReader(fh, delimiter=";") if x["Factura"] == fac]
+
+
+class _PortalQueNoLee:
+    """Contesta «No se pudo preparar el paquete» las primeras `fallas` veces."""
+
+    def __init__(self, fallas: int):
+        self.fallas = fallas
+        self.enviar_veces = 0
+        self.cargar_veces = 0
+        self.buscadas: list[str] = []
+
+    def captura(self, nombre):
+        return ""
+
+    def buscar(self, fac):
+        self.buscadas.append(fac)
+        return []
+
+    def cargar(self, facturas):
+        self.cargar_veces += 1
+        return [], []
+
+    def enviar(self):
+        self.enviar_veces += 1
+        if self.enviar_veces <= self.fallas:
+            raise rc.PaqueteNoSalio(
+                "el portal dijo: No se pudo preparar el paquete: un archivo elegido ya no se"
+                " puede leer."
+            )
+        return "http://x/facturas/envios/1"
+
+    def resultado(self, url, facturas, espera):
+        return "ENV-1", {f.numero: ("RADICADA", "RAD-1_20261210_140000", "") for f in facturas}
+
+    def abrir_desde_envio(self, url, fac):
+        return False
+
+    def abrir_ver(self, fac):
+        return False
+
+
+class TestAntesDeMandar:
+    def test_la_carpeta_renombrada_o_sin_un_archivo_no_se_manda(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        f = rc.armar_factura(_factura(env, "HUS1", pdfs=("FEV", "CRC")))
+        assert rc.carpeta_cambio(f) == ""
+        (f.carpeta / f"CRC_{NIT}_HUS1.pdf").unlink()
+        assert f"CRC_{NIT}_HUS1.pdf" in rc.carpeta_cambio(f)
+        env.rename(env.with_name("ENV-1-sacar del envio"))
+        assert "ya no esta" in rc.carpeta_cambio(f)
+
+    def test_no_manda_una_carpeta_que_renombraron_mientras_corria(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-1-"
+        f = rc.armar_factura(_factura(env, "HUS1"))
+        env.rename(env.with_name("ENV-1-SACAR"))
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        reg = rc.Registro(salida, "1/1", "masivo")
+        # Sin portal (None): si intentara buscarla o mandarla, fallaría.
+        assert rc.procesar_paquete(None, reg, [f], _args_paquete()) == {"HUS1": rc.R_REVISAR}
+        assert "ya no esta" in reg.ultimos["HUS1"]["Detalle"]
+        assert "HUS1" not in reg.enviadas
+
+    def test_el_aviso_del_portal_real(self):
+        aviso = (
+            "No se pudo preparar el paquete: un archivo elegido ya no se puede leer."
+            " Quítalo, vuelve a cargarlo y envía de nuevo."
+        )
+        pagina = "Envío\nFacturas completas 1\n" + aviso + "\nEl plazo de 22 días hábiles"
+        assert rc.RE_NO_SALIO.search(pagina).group(0) == aviso
+        assert not rc.RE_NO_SALIO.search("Se habilita cuando eliges la sede")
+
+    def test_si_el_portal_no_pudo_preparar_el_paquete_lo_repite_una_vez(self, tmp_path):
+        """Pantallazo de Yesid del 10-12-2026 (HUS587651): el robot se quedaba 20
+        minutos en «Enviar paquete» con el aviso rojo en pantalla."""
+        f = rc.armar_factura(_factura(_coosalud(tmp_path) / "KARIN" / "ENV-1-", "HUS1"))
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        reg = rc.Registro(salida, "1/1", "masivo")
+        portal = _PortalQueNoLee(fallas=1)
+        res = rc.procesar_paquete(portal, reg, [f], _args_paquete())
+        assert res == {"HUS1": rc.R_RADICADA_SIN_ACUSE}
+        assert portal.enviar_veces == 2 and portal.cargar_veces == 2
+        # Antes de repetir la buscó en el portal (y otra vez para abrir el detalle).
+        assert portal.buscadas == ["HUS1", "HUS1"]
+        assert _historia(reg, "HUS1") == [
+            rc.R_ENVIANDO,
+            rc.R_ERROR,
+            rc.R_ENVIANDO,
+            rc.R_RADICADA_SIN_ACUSE,
+        ]
+
+    def test_si_falla_dos_veces_queda_en_error_sin_enviar(self, tmp_path):
+        f = rc.armar_factura(_factura(_coosalud(tmp_path) / "KARIN" / "ENV-1-", "HUS1"))
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        reg = rc.Registro(salida, "1/1", "masivo")
+        portal = _PortalQueNoLee(fallas=99)
+        assert rc.procesar_paquete(portal, reg, [f], _args_paquete()) == {"HUS1": rc.R_ERROR}
+        assert portal.enviar_veces == 2  # una vez mas, no para siempre
+        assert reg.ultimos["HUS1"]["Detalle"].startswith("NO se envio")
+
+    def test_cada_ventana_tiene_su_carpeta_tmp(self, tmp_path):
+        """La causa del atasco del 10-12-2026: con una sola salida\\tmp, cada ventana
+        borraba tmp\\renombrados antes de su paquete, y con eso la copia .pdf que otra
+        ventana ya había escogido. El portal ya no la pudo leer."""
+        carpeta = tmp_path / "HUS1"
+        carpeta.mkdir()
+        uno_pdf = carpeta / f"CRC_{NIT}_HUS1.PDF"
+        uno_pdf.write_bytes(b"%PDF-1.4 uno")
+        dos_pdf = carpeta / f"CRC_{NIT}_HUS2.PDF"
+        dos_pdf.write_bytes(b"%PDF-1.4 dos")
+        salida = tmp_path / "salida"
+        uno = rc.Portal(None, "http://127.0.0.1:1", salida, "ventana_1de2")
+        dos = rc.Portal(None, "http://127.0.0.1:1", salida, "ventana_2de2")
+        copia = Path(uno.rutas_para_subir([uno_pdf])[0])
+        dos.rutas_para_subir([dos_pdf])  # la otra ventana arma su paquete
+        assert copia.read_bytes() == b"%PDF-1.4 uno"  # y la copia de la ventana 1 sigue
+        assert copia.parent == salida / "tmp" / "ventana_1de2" / "renombrados"
+
+
+# ---------------------------------------------------------------------------
 # El perfil del navegador (la falla del 10-12-2026)
 # ---------------------------------------------------------------------------
 
@@ -900,3 +1179,44 @@ class TestContraLaReplicaDelPortal:
         assert lista["HUS700001"]["Huellas"] == rc.HUELLAS_IGUALES
         assert lista["HUS700004"]["Huellas"] == rc.HUELLAS_DISTINTAS
         assert f"fev_{NIT}_hus700004.pdf: CAMBIO" in lista["HUS700004"]["Detalle"]
+
+    def test_notas_de_las_carpetas_y_paquete_que_el_portal_no_pudo_leer(
+        self, tmp_path, replica, monkeypatch, capsys
+    ):
+        """Lo del 10-12-2026, con un navegador de verdad: la carpeta que dice «sacar del
+        envio» no se manda aunque NOTAS_AUTORIZADAS.txt diga SI; la «V» autorizada sí; y
+        si otra ventana borra un archivo ya escogido, el robot lee el aviso rojo del
+        portal, no se queda esperando, y la vuelve a mandar una sola vez."""
+        chromium = _chromium_para_el_robot()
+        url, estado = replica
+        coo = _coosalud(tmp_path)
+        _factura(coo / "KARIN" / "ENV-702-VENCE 7-12-dev. la factura-sacar del envio", "HUS700005")
+        _factura(coo / "LILIANA" / "ENV-703-V", "HUS700006")
+        _factura(coo / "LILIANA" / "ENV-704-", "HUS700007", extra=(f"PDE_{NIT}_HUS700007.PDF",))
+        salida = tmp_path / "salida"
+        salida.mkdir()
+        (salida / rc.ARCHIVO_NOTAS).write_text(
+            "SI\tV\nSI\tVENCE 7-12-dev. la factura-sacar del envio\n", encoding="utf-8"
+        )
+        original = rc.Portal.enviar
+        borrada = []
+
+        def otra_ventana_borra_la_copia(self):
+            copia = self.tmp / "renombrados" / f"PDE_{NIT}_HUS700007.pdf"
+            if copia.exists() and not borrada:
+                copia.unlink()  # como la otra ventana con la misma carpeta tmp
+                borrada.append(copia)
+            return original(self)
+
+        monkeypatch.setattr(rc.Portal, "enviar", otra_ventana_borra_la_copia)
+        base = ["--carpeta", str(coo), "--salida", str(salida), "--portal", url, "--sin-cabeza"]
+        assert rc.main(["--modo", "piloto", "--si", "--espera", "20", *base, *chromium]) == 0
+        ultimos = rc.leer_registros(salida)
+        assert ultimos["HUS700005"]["Resultado"] == rc.R_REVISAR
+        assert "dice que no se manda" in ultimos["HUS700005"]["Detalle"]
+        assert ultimos["HUS700006"]["Resultado"] == rc.R_RADICADA
+        assert ultimos["HUS700007"]["Resultado"] == rc.R_RADICADA
+        assert borrada and "No se pudo preparar el paquete" in capsys.readouterr().out
+        enviados = sorted(x["numero"] for x in estado["intentos"] if x["envio"])
+        assert enviados == ["HUS700006", "HUS700007"]  # la HUS700007 salió una sola vez
+        assert (salida / "tmp" / "ventana_1de1" / "renombrados").is_dir()

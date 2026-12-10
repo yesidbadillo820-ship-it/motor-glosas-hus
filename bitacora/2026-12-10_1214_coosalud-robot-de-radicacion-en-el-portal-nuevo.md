@@ -155,3 +155,94 @@ Arreglos, con sus pruebas:
 - Que Yesid instale el ZIP nuevo (`RADICAR_COOSALUD_v2.zip`) y repita la opción 2
   (simulacro). Después, la 3 (piloto de 1 factura).
 - La tercera mejora: la tarjeta del robot en la página Robots del motor (CO-32).
+
+### 10-12-2026, tarde — v3 (4 ventanas) y v4 (notas en las carpetas y el atasco en «Enviar paquete»)
+
+**Lo que se hizo.**
+- **Excel para el equipo.** Yesid pidió un Excel con las facturas que el robot deja en
+  REVISAR. Se hizo `tools/lista_revisar_coosalud.py`, que arma REVISAR_COOSALUD_*.xlsx con
+  una hoja por gestor y, para cada factura, qué hay que hacer.
+- **v3: varias ventanas a la vez.** Yesid preguntó: «ya esta corriendo como hago lo mismo
+  en otras 4 pestañas mas?».
+  - Cada carpeta ENV tiene su ventana fija, que sale de su nombre.
+  - Un candado no deja abrir dos ventanas con el mismo número.
+  - Antes de cada envío, la ventana lee lo que mandaron las otras.
+  - Las 4 ventanas radicaron de verdad: el portal sí acepta 4 sesiones a la vez.
+- **Lo que no cuadró: las notas en el nombre de las carpetas.** El equipo escribe notas
+  en el nombre de las carpetas ENV, y la v3 no las leía. Con la consulta que corrió Yesid
+  sobre el registro (`ENVIADAS_DE_CARPETAS_CON_NOTA.csv`), 18 facturas salieron de
+  carpetas con nota:
+  - **`KARIN\ENV-239690-VENCE 7-12-dev. la factura-sacar del envio`, 9:**
+    HUS587756 (RAD-42738), HUS587767 (RAD-42854), HUS587769 (RAD-43212),
+    HUS588668 (RAD-44680), HUS588680 (RAD-44989), HUS588685 (RAD-45025),
+    HUS588710 (RAD-45079) y HUS588714 (RAD-45133). HUS588142 quedó con el acuse pendiente.
+  - **`ENV-239802-V`, 3:** HUS588164 (RAD-44215), HUS588263 (RAD-44217) y HUS589478
+    (acuse pendiente).
+  - **`ENV-239798-V`, 6:** HUS587528 (RAD-44986), HUS587532 (RAD-45033), HUS588433
+    (acuse pendiente), HUS589077 (RAD-45421), HUS589155 (RAD-45427) y HUS589192
+    (RAD-45549).
+  - Según la guía del portal, un envío no se puede retirar. La mesa de ayuda es
+    solutec@coosalud.com. Se le ofreció a Yesid un oficio, y no lo ha pedido.
+- **v4, con sus pruebas:**
+  - **Notas.** La nota que dice que no va (SACAR, NO ENVIAR, ANULAR…) no se manda nunca.
+    Cualquier otra se pregunta una vez y queda en `NOTAS_AUTORIZADAS.txt` (CO-37, lo
+    propuso Claude).
+  - **Carpeta que cambió.** Justo antes de mandar, si la carpeta se movió, se renombró o
+    perdió un archivo, la factura no se manda.
+  - **Atasco en «Enviar paquete».** Yesid mandó el pantallazo de HUS587651 con el aviso
+    rojo «No se pudo preparar el paquete: un archivo elegido ya no se puede leer» y dijo
+    «se esta quedando en el boton de enviar el paquete».
+    - La causa está comprobada en el código: las ventanas usaban la misma carpeta
+      `salida\tmp`, y cada una borra `tmp\renombrados` antes de su paquete. Así borraba
+      la copia `.pdf` que otra ventana ya había escogido.
+    - El robot no leía el aviso y esperaba hasta 20 minutos.
+    - Que HUS587651 tenga un `.PDF` en mayúscula no se comprobó; es lo más probable.
+    - Ahora cada ventana tiene su `tmp`. El robot lee el aviso al momento, busca la factura
+      en el portal y la vuelve a mandar una vez. Si falla otra vez, queda en ERROR sin
+      enviar.
+- Se entregó `RADICAR_COOSALUD_v4.zip`. Las huellas SHA-256 están en el mensaje del chat.
+
+#### PENDIENTE
+- **Yesid:**
+  - instalar el v4 y abrir las ventanas;
+  - contestar en la primera ventana qué notas van;
+  - decir qué quieren decir «V» y «OK-C» (P-318);
+  - decidir qué se hace con las 9 radicadas de la carpeta «sacar del envio». Se le
+    ofreció un oficio para COOSALUD.
+- **Claude:**
+  - la tarjeta del robot en la página Robots (CO-32);
+  - la batería VERDE y el PR en borrador.
+- **Sin probar en Windows:** el candado de las ventanas. Solo se probó en Linux.
+
+#### LO QUE SIGUE
+- Con la salida del v4 en el PC, revisar las facturas de carpetas con nota que quedaron
+  retenidas.
+- Reportar las carpetas de factura con texto de más en el nombre (`HUS123 algo`). Hoy el
+  robot no las ve, y nadie se entera.
+
+#### CHANGELOG
+- **`tools/radicar_coosalud_portal.py`:**
+  - v3: `ventana_de()`, `tomar_ventana()`, `Registro.refrescar()` y el promedio sin la
+    espera del login.
+  - v4, notas: `nota_de_carpeta()`, `nota_no_va()`, `retencion()`, `leer_notas()`,
+    `guardar_notas()`, `soltar_notas()`, `preguntar_notas()` y `mostrar_notas()`.
+  - v4, carpeta que cambió: `carpeta_cambio()`, que corre en `procesar_paquete()`.
+  - v4, atasco: `Portal(..., ventana)` con su `tmp` por ventana, `PaqueteNoSalio`,
+    `RE_NO_SALIO`, el aviso en `enviar()` y el reintento único en `procesar_paquete()`.
+  - Si todo un lote queda en ERROR, cuenta para «tres errores seguidos».
+- **`tools/lista_revisar_coosalud.py`** (nuevo): el Excel de REVISAR, que ya muestra las
+  retenidas por nota con su «Qué hacer».
+- **`tests/test_tools/replica_portal_coosalud.py`:** el botón «Enviar paquete» lee los
+  archivos antes de enviar, como el portal real. Si uno se borró, muestra el mismo aviso
+  rojo.
+- **Pruebas:** 85 del robot y 4 de la lista. Incluyen:
+  - los nombres reales de las carpetas;
+  - el SI escrito a mano que no suelta una nota «sacar»;
+  - la pregunta que se hace una sola vez;
+  - la carpeta renombrada;
+  - el reintento;
+  - el `tmp` por ventana;
+  - una corrida con navegador de verdad: la carpeta «sacar» nunca sale, la «V» autorizada
+    sí, y el archivo que otra ventana borró se vuelve a mandar una sola vez.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección v4.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-36, CO-37 y P-318.

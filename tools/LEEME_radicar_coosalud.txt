@@ -1,5 +1,33 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 10-12-2026 (v3, tarde). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 10-12-2026 (v4, tarde). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v4 (10-12-2026, después de las 4 ventanas):
+- Lee las notas que el equipo escribe en el nombre de las carpetas (lo que va
+  después del número del ENV, como «ENV-239690-VENCE 7-12-dev. la
+  factura-sacar del envio» o «ENV-239798-V», y cualquier carpeta que haya
+  entre la ENV y la factura, menos IMG). La v3 no las leía, y de carpetas con
+  nota salieron 18 facturas (9 de la que dice «sacar del envio»).
+- La nota que dice que no va (SACAR, QUITAR, RETIRAR, ANULAR, NO ENVIAR, NO
+  RADICAR, NO VA...) no se manda nunca. Si de verdad va, el equipo le quita la
+  nota al nombre de la carpeta (que quede ENV-número) y se vuelve a correr.
+- Cualquier otra nota («V», «OK-C», «V-REFACTURACION»...) se manda solo si
+  usted dice que va. El robot lo pregunta UNA vez, al arrancar la opción 3 o 4:
+  escriba los números de las que sí van (por ejemplo 1,3), T para todas o
+  solo Enter para ninguna. Lo que conteste queda en NOTAS_AUTORIZADAS.txt (en
+  la carpeta de salida) y las otras ventanas ya no preguntan. Ese archivo se
+  puede corregir a mano: vale el último renglón de cada nota (SI o NO, una
+  tabulación y la nota).
+- Justo antes de mandar cada factura mira que su carpeta siga igual. Si la
+  movieron, le cambiaron el nombre o le quitaron un archivo mientras corría,
+  no la manda (queda en REVISAR).
+- Cada ventana usa su propia carpeta tmp. En la v3 todas usaban la misma, y
+  una ventana borraba la copia .pdf que otra ya había escogido. Entonces el
+  portal decía «No se pudo preparar el paquete: un archivo elegido ya no se
+  puede leer» y el robot se quedaba hasta 20 minutos esperando en «Enviar
+  paquete» (HUS587651). Ahora lee ese aviso al momento, vuelve a escoger los
+  archivos y lo intenta una vez más (antes la busca en el portal, para no
+  mandarla dos veces). Si falla otra vez, queda en ERROR sin enviar, y en la
+  próxima corrida se vuelve a intentar.
 
 v3 (10-12-2026, ya con el piloto real bien): varias ventanas a la vez sin
 mandar dos veces la misma factura. Cada carpeta ENV tiene su ventana fija (sale
@@ -55,6 +83,10 @@ LO QUE NO ENVÍA (queda en el registro como REVISAR)
   tiene su FEV_: es la copia sin tipificar.
 - Ojo: los PDF con la extensión en mayúscula (.PDF) SÍ se envían. El robot
   sube una copia con la extensión en minúscula, y en la carpeta no cambia nada.
+- Su carpeta tiene una nota en el nombre (v4): la que dice que no va, nunca;
+  las demás, hasta que usted diga que esa nota va.
+- La carpeta cambió mientras corría el robot (la movieron, la renombraron o le
+  quitaron un archivo).
 
 =====================================================================
 CÓMO SE CORRE (sesión normal, NO como administrador)
@@ -90,6 +122,9 @@ carpetas ENV enteras, distintas de las otras, y pide entrar al portal por
 separado. El piloto lo hace la ventana 1.
 Antes, cierre la ventana que esté corriendo sola (la «1 de 1»): esa hace todas
 las facturas, y el robot no la deja correr junto a otras.
+Si hay notas nuevas, la primera ventana que abra las pregunta: contéstelas ahí
+ANTES de abrir la siguiente, y así las otras ya no preguntan. Si otra ventana
+arranca antes de que usted conteste, esa también pregunta: conteste lo mismo.
 
 =====================================================================
 DÓNDE QUEDA CADA COSA

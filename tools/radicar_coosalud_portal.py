@@ -189,6 +189,20 @@ class CambioPortal(Exception):
     """El portal no se ve como se esperaba: se para esa factura y se toma foto."""
 
 
+class PaqueteNoSalio(CambioPortal):
+    """El portal dijo que no pudo preparar el paquete: no salio nada, se puede repetir."""
+
+
+# El aviso rojo de Cargar paquete cuando el envio no alcanza a salir. El 10-12-2026
+# salio "No se pudo preparar el paquete: un archivo elegido ya no se puede leer.
+# Quitalo, vuelve a cargarlo y envia de nuevo." (HUS587651): las ventanas usaban la
+# misma carpeta tmp y otra ventana habia borrado la copia .pdf ya escogida. El robot
+# no leia el aviso y se quedaba 20 minutos esperando en Enviar paquete.
+RE_NO_SALIO = re.compile(
+    r"No se pudo (?:preparar|enviar|subir|cargar|crear) el paquete[^\n]*", re.I
+)
+
+
 def log(msg: str = "") -> None:
     print(msg, flush=True)
 
@@ -1357,12 +1371,14 @@ def primero(*localizadores):
 
 
 class Portal:
-    def __init__(self, page, base: str, salida: Path):
+    def __init__(self, page, base: str, salida: Path, ventana: str = ""):
         self.page = page
         self.base = base.rstrip("/")
         self.salida = salida
         self.capturas = salida / "CAPTURAS"
-        self.tmp = salida / "tmp"
+        # Cada ventana con su carpeta: con una sola salida\tmp, una ventana borraba las
+        # copias .pdf que otra ya habia escogido (10-12-2026, HUS587651).
+        self.tmp = salida / "tmp" / ventana if ventana else salida / "tmp"
         self.tmp.mkdir(parents=True, exist_ok=True)
         self.ultimo_acuse: Path | None = None  # el PDF recien bajado, para leer sus huellas
 
@@ -1843,10 +1859,19 @@ class Portal:
             pass
         return False
 
+    def aviso_no_salio(self) -> str:
+        """El aviso rojo de "No se pudo preparar el paquete...", o "" si no esta."""
+        m = RE_NO_SALIO.search(self.texto())
+        return compacto(m.group(0), 240) if m else ""
+
     def enviar(self) -> str:
         b = self._boton_enviar()
         if b is None:
             raise CambioPortal("no encontre el boton Enviar paquete")
+        antes = self.aviso_no_salio()
+        if antes:
+            cap = self.captura("paquete_no_salio")
+            raise PaqueteNoSalio(f"antes de enviar, el portal ya decia: {antes} (foto: {cap})")
         b.click()
         t0 = time.time()
         aviso = t0
@@ -1854,6 +1879,10 @@ class Portal:
         while "/facturas/envios/" not in self.page.url:
             if time.time() - t0 > 1200:
                 raise CambioPortal("en 20 minutos el portal no mostro el resumen del envio")
+            no_salio = self.aviso_no_salio()
+            if no_salio:
+                cap = self.captura("paquete_no_salio")
+                raise PaqueteNoSalio(f"el portal dijo: {no_salio} (foto: {cap})")
             if not confirmado and time.time() - t0 > 4:
                 confirmado = self._confirmar_si_pregunta()
             if time.time() - aviso > 15:
@@ -2017,7 +2046,12 @@ def solo_acuse(portal: Portal, reg: Registro, f: Factura) -> str:
 
 
 def procesar_paquete(
-    portal: Portal, reg: Registro, paquete: list[Factura], args, mis: MisFacturas | None = None
+    portal: Portal,
+    reg: Registro,
+    paquete: list[Factura],
+    args,
+    mis: MisFacturas | None = None,
+    reintento: bool = False,
 ) -> dict[str, str]:
     """Revisa en el portal, carga, comprueba, envia y baja los acuses."""
     salida: dict[str, str] = {}
@@ -2070,7 +2104,21 @@ def procesar_paquete(
 
     for f in a_enviar:
         reg.anotar(f, R_ENVIANDO, subidos=f.subir, detalle="; ".join(avisos + f.notas))
-    envio_url = portal.enviar()
+    try:
+        envio_url = portal.enviar()
+    except PaqueteNoSalio as e:
+        # El portal lo dice: no salio nada. Se repite una vez, con los archivos escogidos
+        # de nuevo; como ya quedo ENVIANDO, antes se busca en el portal (no va dos veces).
+        for f in a_enviar:
+            reg.anotar(f, R_ERROR, detalle=f"NO se envio: {e}", subidos=f.subir)
+            salida[f.numero] = R_ERROR
+        log(f"      [!] {compacto(str(e), 200)}")
+        if reintento:
+            log("      Fallo otra vez: queda en ERROR, sin enviar. Al volver a correr se intenta.")
+            return salida
+        log("      No salio nada. Escojo los archivos otra vez y lo intento una vez mas.")
+        salida.update(procesar_paquete(portal, reg, a_enviar, args, mis, reintento=True))
+        return salida
     envio, estados = portal.resultado(envio_url, a_enviar, args.espera)
     for f in a_enviar:
         e, rad, tx = estados.get(f.numero, (None, "", ""))
@@ -2449,7 +2497,7 @@ def correr(args) -> int:
             pg.on("dialog", lambda d: d.accept())
             return pg
 
-        portal = Portal(abrir_pagina(), args.portal, salida)
+        portal = Portal(abrir_pagina(), args.portal, salida, f"ventana_{args.parte}de{args.partes}")
 
         def revivir() -> bool:
             """Si el navegador se cerro (se cayo o lo cerraron), lo abre otra vez (hasta 3 veces)."""
@@ -2566,7 +2614,8 @@ def correr(args) -> int:
                         mis = actualizar_mis_facturas(portal, reg, args, salida)
                         contar_excel(mis)
                     res = procesar_paquete(portal, reg, lote, args, mis)
-                    errores_seguidos = 0
+                    todo_error = bool(res) and all(r == R_ERROR for r in res.values())
+                    errores_seguidos = errores_seguidos + 1 if todo_error else 0
                 except Exception as e:  # noqa: BLE001 - se anota y se sigue
                     if revivir():
                         k -= 1  # se repite ese envio; la busqueda previa evita mandarlo dos veces
