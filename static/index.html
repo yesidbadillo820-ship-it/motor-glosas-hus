@@ -2383,6 +2383,8 @@ body.dark .u-critica{--u-color:#f87171}
 .venc-rango{display:flex;align-items:center;gap:.35rem}
 .venc-rango input{width:100%;min-width:0}
 .venc-rango span{font-size:.72rem;color:var(--text3)}
+/* P-95 (G-73): el plazo de esta glosa no se contó desde la recepción. */
+.venc-sin-recep{display:block;margin-top:2px;font-size:.66rem;font-weight:600;color:var(--text3);white-space:nowrap}
 .venc-f-dias,.venc-f-fechas{min-width:210px}
 .venc-limpiar{align-self:flex-end}
 .venc-conteo{font-size:.78rem;color:var(--text3)}
@@ -24542,6 +24544,9 @@ async function analizar(modoOverride){
       hideLoading();_rehab();return;
     }
     var d=await r.json();
+    // P-105 (G-73): la etapa que se marcó en el formulario viaja con el resultado,
+    // solo en la pantalla, para que la cabecera avise si el texto mandó otra.
+    try{ d._etapa_marcada = String(fd.get('etapa') || ''); }catch(e){ d._etapa_marcada = ''; }
     lastResult=d;
     // Parar el simulador antes de pintar el dictamen para evitar que un
     // timer rezagado machaque el estado final.
@@ -26241,6 +26246,25 @@ function renderMedallasDictamen(d, scoreColor){
 // contrato, sin rótulo: parecía un renglón del contrato. El «N/A» era el código
 // de glosa que el texto no traía. El color de los términos es el que manda el
 // motor (`color_tiempo`); sin él, la regla de antes (EXTEMPOR).
+// P-105 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»). Si se marca «Inicial» o
+// «Respuesta» y el texto de la glosa dice que es ratificación («RATIFICA», «MANTIENE LA
+// GLOSA», «RESPUESTA A CONCILIACIÓN»…), manda el texto (Caso Q, 02-09). Se queda así, con
+// un aviso de que se tomó como ratificación: el letrero nombra la etapa que se marcó. La
+// pantalla manda «Inicial» por defecto, así que el aviso sale también cuando nadie la
+// escogió: igual es cierto que el motor no la tomó como inicial.
+function _avisoDeLaEtapa(d){
+  if(!(d && d.etapa_procesal && d.etapa_procesal!=='INICIAL')) return '';
+  var etapa = d.etapa_procesal==='CONCILIACION' ? 'CONCILIACIÓN' : 'RATIFICACIÓN';
+  var marcada = String(d._etapa_marcada || '').trim().toUpperCase();
+  var nombre = ({'INICIAL':'Inicial', 'RESPUESTA':'Respuesta', 'RESPUESTA A GLOSA':'Respuesta'})[marcada];
+  if(!nombre) return '<span class="pill pill-etapa">⚠️ ETAPA: '+etapa+' DETECTADA</span>';
+  var como = d.etapa_procesal==='CONCILIACION' ? 'conciliación' : 'ratificación';
+  return '<span class="pill pill-etapa" title="Se marcó «'+nombre+'», pero el texto de la glosa dice que es '+como
+    +' (por ejemplo «RATIFICA», «MANTIENE LA GLOSA» o «RESPUESTA A CONCILIACIÓN»). Manda el texto: el motor la tomó como '+como
+    +'. Si no lo es, corrija el texto de la glosa y vuelva a analizar.">⚠️ ETAPA: '+etapa+' DETECTADA · se tomó como '+como
+    +', aunque se marcó «'+nombre+'»</span>';
+}
+
 function pintarCabeceraResultado(d){
   var cod = String(d.codigo_glosa || '').trim();
   var pac = String(d.paciente || '').trim();
@@ -26256,11 +26280,7 @@ function pintarCabeceraResultado(d){
     +'<div class="res-title">Defensa técnica</div>'
     +'<div class="res-pills">'
     +'<span class="pill pill-code">'+(cod && cod !== 'N/A' ? 'Código '+escHtml(cod) : 'Sin código de glosa')+'</span>'
-    +((d.etapa_procesal && d.etapa_procesal!=='INICIAL')
-        ? '<span class="pill pill-etapa">⚠️ ETAPA: '
-          +(d.etapa_procesal==='CONCILIACION'?'CONCILIACIÓN':'RATIFICACIÓN')
-          +' DETECTADA</span>'
-        : '')
+    +_avisoDeLaEtapa(d)
     +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
     +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
     +'<span class="pill pill-gray">Paciente: '+escHtml(!sinPac ? pac : (deFicha ? deFicha+' (de la ficha; no aparece en los soportes)' : 'no identificado en los soportes'))+'</span>'
@@ -35494,6 +35514,22 @@ function vencFiltradas(){
   });
 }
 
+// P-95 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»). Una glosa sin fecha de
+// recepción se sigue contando desde la radicación de la factura (del lado prudente:
+// puede salir CRÍTICA antes de tiempo, nunca tarde), y la tabla lo dice con el rótulo
+// «sin fecha de recepción». Sin ninguna de las dos fechas manda el plazo guardado.
+// El servidor dice de dónde salió el plazo (`plazo_contado_desde`).
+function vencRotuloDelPlazo(g){
+  var desde = g && g.plazo_contado_desde;
+  if(desde === 'radicacion'){
+    return '<span class="venc-sin-recep" title="La glosa no tiene fecha de recepción: el plazo se contó desde la radicación de la factura. Puede salir antes de tiempo, nunca tarde. Complete la fecha de recepción para que cuente desde ahí.">sin fecha de recepción</span>';
+  }
+  if(desde === 'guardado'){
+    return '<span class="venc-sin-recep" title="La glosa no tiene fecha de recepción ni de radicación: se contó con el plazo guardado (el VENCE de Cartera). Complete la fecha de recepción.">sin fecha de recepción</span>';
+  }
+  return '';
+}
+
 function vencPintarTabla(){
   var tb=document.getElementById('venc-tbody');
   if(!tb) return;
@@ -35520,7 +35556,7 @@ function vencPintarTabla(){
     return '<tr class="'+cls+'">'
       +'<td><span class="chip" style="border-color:currentColor;color:var(--u-color)">'+(nivel?nivel.lbl:escHtml(g.urgencia))+'</span></td>'
       +'<td class="venc-dias">'+diasTxt+'</td>'
-      +'<td class="mono">'+escHtml(fv)+'</td>'
+      +'<td class="mono">'+escHtml(fv)+vencRotuloDelPlazo(g)+'</td>'
       +'<td class="mono">'+escHtml(g.factura||'—')+'</td>'
       +'<td>'+escHtml(g.eps||'—')+'</td>'
       +'<td class="mono">'+escHtml(g.codigo_glosa||'—')+'</td>'

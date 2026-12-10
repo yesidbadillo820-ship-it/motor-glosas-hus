@@ -231,6 +231,8 @@ class TestRenderResultNoRevientaPorUnCampoQueFalta:
         guion.write_text(
             "var window = {USER_ROL: ''};\n"
             + _funcion("function escHtml(")
+            # P-105 (09-12-2026): el aviso de la etapa que se marcó.
+            + _funcion("function _avisoDeLaEtapa(")
             + _funcion("function pintarCabeceraResultado(d)")
             + "process.stdout.write(pintarCabeceraResultado({}) + '|' + "
             "pintarCabeceraResultado({mensaje_tiempo: 'Dentro de términos'}));\n",
