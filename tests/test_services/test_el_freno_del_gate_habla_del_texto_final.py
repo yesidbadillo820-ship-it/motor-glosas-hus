@@ -382,3 +382,46 @@ def test_lo_inventado_entre_comillas_sigue_frenando_en_el_gate():
     )
     assert not post.checks["citas"].ok
     assert "GRAVE" in post.checks["citas"].razon
+
+
+# ── «Corregir a mano» y «Refinar»: con el escrito nuevo, lo mismo ─────────────
+
+
+def _glosa_guardada():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        texto_glosa_original=TEXTO_CON_EL_CODIGO,
+        codigo_glosa="FA0101",
+        eps="FAMISANAR EPS",
+        cups_servicio="",
+        servicio_descripcion="",
+        concepto_glosa="",
+        valor_aceptado=0,
+        estado="EN_REVISION",
+        veredicto_soportes=None,
+    )
+
+
+def test_corregido_a_mano_sin_la_cita_el_freno_sale():
+    from app.services import escrito_cambiado as ec
+
+    freno = qga.recuadro_no_aprobado(_gate(_revision(citas=["CUPS 730102"])))
+    antes = _escrito(ESCRITO_CON_CUPS) + freno
+    nuevo = _escrito(ESCRITO_CON_CUPS.replace("CUPS 730102", "CÓDIGO 730102")) + freno
+    r = ec.revisar(_glosa_guardada(), nuevo, dictamen_anterior=antes)
+    assert MARCA_QUALITY_GATE_NO_APROBO not in r.dictamen
+    assert MOTIVO_QUALITY_GATE_NO_APROBO not in r.motivos
+    assert MOTIVO_QUALITY_GATE_NO_APROBO not in r.sin_revisar
+
+
+def test_corregido_a_mano_con_la_cita_el_freno_se_queda_sin_revisar():
+    from app.services import escrito_cambiado as ec
+
+    freno = qga.recuadro_no_aprobado(_gate(_revision(citas=["CUPS 730102"])))
+    antes = _escrito(ESCRITO_CON_CUPS) + freno
+    nuevo = _escrito(ESCRITO_CON_CUPS + " SE ADJUNTA EL SOPORTE.") + freno
+    r = ec.revisar(_glosa_guardada(), nuevo, dictamen_anterior=antes)
+    assert MARCA_QUALITY_GATE_NO_APROBO in r.dictamen
+    assert MOTIVO_QUALITY_GATE_NO_APROBO in r.motivos
+    assert MOTIVO_QUALITY_GATE_NO_APROBO in r.sin_revisar

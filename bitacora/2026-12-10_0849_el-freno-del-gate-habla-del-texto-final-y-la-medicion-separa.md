@@ -15,7 +15,9 @@ cosas que no estaban bien. Las tres quedaron arregladas y probadas:
    - si el texto final ya no trae lo que el gate objetó, el freno se quita, y el auditor lo
      lee en «lo que corrigió el motor»;
    - lo que el motor no arregla sigue frenando, con el motivo al día;
-   - pasa lo mismo con la nota de la sección cuando hay varios códigos.
+   - pasa lo mismo con la nota de la sección cuando hay varios códigos;
+   - y con «Corregir a mano» y «Refinar»: si el escrito nuevo ya no trae la cita que el gate
+     objetó, el freno sale. Antes se quedaba siempre, marcado «sin revisar».
 2. **El gate no recibía el texto de la glosa.** Frenaba como «cita falsa» el escrito que copia
    la glosa entre comillas. El resto del motor ya lo acepta desde la decisión P-66 de Yesid
    (09-12: «citarla tal cual no es inventar»). Ahora el gate también la recibe. Lo inventado
@@ -71,14 +73,16 @@ Visto de paso, sin tocarlo:
     (P-66).
 - `app/services/glosa_service.py`: paso (5) antes del NO LISTO, el freno del gate sobre el
   texto final.
+- `app/services/escrito_cambiado.py` (`revisar`, el de «Corregir a mano» y «Refinar»): el mismo
+  paso con el escrito nuevo.
 - `tools/medir_quality_gate.py`:
   - `citas_del_motivo` (solo las graves), `avisos_del_motivo` y `clave_de_la_cita`;
   - los CUPS en su lista;
   - `solo_por_codigos_ya_corregidos` y la cuenta nueva en pantalla, en el CSV y en el JSON.
 - Pruebas:
-  - `tests/test_services/test_el_freno_del_gate_habla_del_texto_final.py` (20 casos, entre
-    ellos el análisis completo del código principal y de la sección de varios códigos; sin el
-    paso (5) fallan 3);
+  - `tests/test_services/test_el_freno_del_gate_habla_del_texto_final.py` (22 casos, entre
+    ellos el análisis completo del código principal y de la sección de varios códigos, y
+    «Corregir a mano»; sin el paso (5) fallan 3, y sin el de `revisar`, 1);
   - `tests/test_tools/test_medir_quality_gate.py` (casos nuevos; el caso «media» cambia
     porque un aviso no es un freno).
 - `docs/QUALITY_GATE_F6.md`: lo que mostró la medición del 10-12 y lo que se arregló.
