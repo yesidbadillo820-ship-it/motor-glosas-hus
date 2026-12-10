@@ -42,7 +42,16 @@ QUÉ HACE, con lo que ya guardaron las etapas 1, 2 y 5:
     se vio sello. Lo propuso Claude el 10-12-2026, al ver en la primera corrida real que
     el escáner trae solo 29 fechas de radicación (GC-08: «te autorizo para todo arranca
     con todo»).
- 6. Entrega:
+ 6. El diagnóstico de las fechas (versión 2026-12-10.3). La primera corrida con el libro
+    mostró que solo 62 de 830 sellos coinciden con la fecha del escáner. Para entender
+    por qué sin mirar nombres, el resumen dice:
+    - cuántos días separan el sello de la factura y del escáner, por tramos;
+    - la fecha de sello que más se repite en cada lote. Un recibido por lote se vería
+      como una sola fecha repetida;
+    - lo que hay justo antes de la fecha y justo después de la palabra, con solo los
+      rótulos de una lista fija a la vista. Lo demás sale como «…» y cada número como
+      «#» (GC-03).
+ 7. Entrega:
     - `08_CRUCE_DEMANDA_FACTURAS_SOPORTES/SELLOS_DE_RADICACION_<fecha>.xlsx`;
     - el resumen para el chat, solo con cifras, y la anotación en la bitácora.
 
@@ -83,7 +92,7 @@ rc.recordar_este_programa(__file__)
 import leer_soportes as ls  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-12-10.2"
+VERSION = "2026-12-10.3"
 
 SELLO = "SELLO DE COMPARTA"
 POSIBLE = "POSIBLE SELLO"
@@ -262,7 +271,7 @@ def sello_en(texto: str) -> dict | None:
             continue
         inicio, fin = max(0, m.start() - VENTANA), m.end() + VENTANA
         cerca = sorted(
-            (m.start() - hasta if hasta <= m.start() else max(0, desde - m.end()), f)
+            (m.start() - hasta if hasta <= m.start() else max(0, desde - m.end()), desde, f)
             for desde, hasta, f in fechas
             if desde >= inicio and hasta <= fin
         )
@@ -278,10 +287,14 @@ def sello_en(texto: str) -> dict | None:
         if mejor is None or (nivel == SELLO and mejor["nivel"] != SELLO):
             mejor = {
                 "nivel": nivel,
-                "fecha": cerca[0][1],
+                "fecha": cerca[0][2],
                 "palabra": _palabra(m[1]),
                 "frase": t[inicio:fin].strip(),
                 "alertas": alertas,
+                # Para el diagnóstico (versión 2026-12-10.3): lo que hay justo antes de la
+                # fecha y justo después de la palabra. Sale sin nombres (forma_sin_nombres).
+                "antes": t[max(0, cerca[0][1] - 40) : cerca[0][1]],
+                "despues": t[m.end() : m.end() + 40],
             }
             if nivel == SELLO:
                 break
@@ -477,6 +490,13 @@ def cruce_con_el_escaner(sello: dt.date | None, renglones: list[tuple]) -> dict:
     }
 
 
+def _de_iso(texto: str | None) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(texto) if texto else None
+    except ValueError:
+        return None  # una fecha de factura que no se entiende no entra en el diagnóstico
+
+
 def _coincide(c: dict | None) -> str:
     """Lo que dice la columna «¿el sello coincide con el ESCANER?»."""
     if not c or c["dias"] is None:
@@ -485,6 +505,58 @@ def _coincide(c: dict | None) -> str:
         return "sí"
     cuantos = abs(c["dias"])
     return f"no: el sello es {cuantos} día{'s' if cuantos > 1 else ''} {'después' if c['dias'] > 0 else 'antes'}"
+
+
+# El diagnóstico de las fechas (versión 2026-12-10.3). La primera corrida con el libro de
+# conciliación mostró que solo 62 de 830 sellos coinciden con la fecha del escáner: hace
+# falta ver, sin nombres, cómo se separan las fechas y qué rodea a la fecha del sello.
+TRAMOS = (
+    (-(10**6), -366, "más de un año antes"),
+    (-365, -31, "1 a 12 meses antes"),
+    (-30, -8, "8 a 30 días antes"),
+    (-7, -1, "1 a 7 días antes"),
+    (0, 0, "el mismo día"),
+    (1, 7, "1 a 7 días después"),
+    (8, 30, "8 a 30 días después"),
+    (31, 365, "1 a 12 meses después"),
+    (366, 10**6, "más de un año después"),
+)
+
+
+def tramo(dias: int) -> str:
+    """El tramo de una diferencia en días: «1 a 7 días antes», «el mismo día»…"""
+    return next(n for desde, hasta, n in TRAMOS if desde <= dias <= hasta)
+
+
+# Las palabras que se dejan ver en lo que rodea al sello: rótulos y palabras comunes de
+# una factura o de un sello. Todo lo demás (un nombre, por ejemplo) sale como «…», y cada
+# número como «#», así el resumen sigue sin datos de pacientes (GC-03).
+_PALABRAS_QUE_SE_VEN = frozenset(
+    """
+    A AL AM ANO ATENCION AUTORIZACION CARTERA CC CLIENTE CLINICA CODIGO COBRO COMPARTA CON
+    CONTRATO COPIA CORTE CUENTA CUENTAS CUFE DE DEL DESDE DEVOLUCION DIA DIAN EGRESO EL
+    ELECTRONICA EMISION EN ENTIDAD EPS EPSS EXPEDICION FACTURA FACTURACION FACTURAS FECHA
+    FIRMA FOLIO FOLIOS GENERACION GLOSA GUANE H HASTA HORA IMPRESION INGRESO IPS IVA LA LAS
+    LOS MEDICAS MES N NIT NO NRO NUMERO ORDEN ORIGINAL PACIENTE PAG PAGINA PAGO PARA PERIODO
+    PM POR RADICACION RADICADA RADICADAS RADICADO RADICADOS RECEPCION RECIBIDA RECIBIDAS
+    RECIBIDO RECIBIDOS REGIMEN S SAS SELLO SERVICIO SERVICIOS SIN SUBSIDIADO TOTAL UNICA
+    USUARIO VALIDACION VALOR VENCE VENCIMIENTO VENTA VENTANILLA Y
+    ENE FEB MAR ABR MAY JUN JUL AGO SEP SEPT SET OCT NOV DIC ENERO FEBRERO MARZO ABRIL MAYO
+    JUNIO JULIO AGOSTO SEPTIEMBRE SETIEMBRE OCTUBRE NOVIEMBRE DICIEMBRE
+    """.split()
+)
+
+
+def forma_sin_nombres(texto: str, cuantas: int, del_final: bool) -> str:
+    """La forma de un pedazo de texto, sin nombres: las palabras de la lista se ven, las
+    demás van como «…» (varias seguidas, una sola vez) y cada número como «#». Se queda con
+    las `cuantas` últimas piezas (`del_final`) o con las primeras."""
+    piezas: list[str] = []
+    for f in re.findall(r"[A-Z]+|\d+|[^\sA-Z\d]", ls.normalizar(texto)):
+        x = "#" if f.isdigit() else (f if f in _PALABRAS_QUE_SE_VEN else "…") if f.isalpha() else f
+        if not (x == "…" and piezas and piezas[-1] == "…"):
+            piezas.append(x)
+    return " ".join(piezas[-cuantas:] if del_final else piezas[:cuantas])
 
 
 TITULOS = [
@@ -542,6 +614,8 @@ def armar_filas(
                 "fecha": fecha,
                 "alertas": alertas,
                 "cruce": cruce,
+                "fecha_factura": _de_iso(f.get("fecha_iso")),
+                "contexto": (r.get("antes", ""), r.get("despues", "")),
                 "valores": [
                     ls._factura(f),
                     f["fecha"],
@@ -624,6 +698,65 @@ def _tabla(titulos: list[str], filas: list[list[str]], primera: int) -> list[str
     return [renglon(titulos)] + [renglon(f) for f in filas]
 
 
+def _tramos(dias: list[int]) -> list[tuple[str, int]]:
+    """Cuántas diferencias caen en cada tramo, en el orden de TRAMOS."""
+    cuentas = Counter(tramo(d) for d in dias)
+    return [(nombre, cuentas[nombre]) for _a, _b, nombre in TRAMOS]
+
+
+def seccion_de_lo_que_rodea(vistos: list[dict]) -> list[str]:
+    """Las formas más comunes, sin nombres, de lo que hay justo antes de la fecha del sello
+    y justo después de la palabra que lo marcó."""
+    L = [
+        "",
+        "LO QUE RODEA AL SELLO: los rótulos se ven; lo demás va como «…» y cada número como «#»",
+    ]
+    for titulo, i, del_final in (
+        ("justo antes de la fecha", 0, True),
+        ("justo después de la palabra", 1, False),
+    ):
+        formas = Counter(forma_sin_nombres(f["contexto"][i], 6, del_final) for f in vistos)
+        L += _tabla(
+            [titulo, "sellos"],
+            [[forma or "(nada)", rc._miles(n)] for forma, n in formas.most_common(8)],
+            0,
+        )
+    return L
+
+
+def seccion_de_la_fecha_mas_repetida(vistos: list[dict]) -> list[str]:
+    """Por cada lote del escáner, la fecha de sello que más se repite entre sus facturas con
+    sello, y a cuántos días del lote queda. Un recibido de Comparta por lote se vería como
+    una sola fecha que se repite; una fecha distinta en cada factura, no."""
+    por_lote: dict[dt.date, Counter] = defaultdict(Counter)
+    for f in vistos:
+        for lote in (f.get("cruce") or {}).get("fechas", []):
+            por_lote[lote][f["fecha"]] += 1
+    if not por_lote:
+        return []
+    tabla = []
+    for lote in sorted(por_lote):
+        cuentas = por_lote[lote]
+        fecha, n = max(cuentas.items(), key=lambda kv: (kv[1], -kv[0].toordinal()))
+        tabla.append(
+            [
+                lote.strftime("%d/%m/%Y"),
+                rc._miles(sum(cuentas.values())),
+                rc._miles(len(cuentas)),
+                fecha.strftime("%d/%m/%Y"),
+                rc._miles(n),
+                f"{(fecha - lote).days:+d}",
+            ]
+        )
+    return [
+        "",
+        "LA FECHA DE SELLO QUE MÁS SE REPITE EN CADA LOTE (días: esa fecha menos la del lote)",
+        *_tabla(
+            ["lote", "sellos", "fechas distintas", "la más repetida", "cuántas", "días"], tabla, 0
+        ),
+    ]
+
+
 def seccion_del_escaner(filas: list[dict], con_81: set[str] | None) -> list[str]:
     """Lo del cruce con la hoja ESCANER para el resumen: solo cifras y fechas de lote."""
     L = [
@@ -667,6 +800,9 @@ def seccion_del_escaner(filas: list[dict], con_81: set[str] | None) -> list[str]
                 ("el resto", len(otras) - cerca - de_otro_lote),
             ],
         )
+    con_escaner = [f["cruce"]["dias"] for f in filas if f["cruce"]["dias"] is not None]
+    if con_escaner:
+        L += _renglones("el sello frente al escáner", _tramos(con_escaner))
     devueltas = [f for f in filas if "DEVOLUCION" in ls.normalizar(f["cruce"]["observacion"])]
     if devueltas:
         L += _renglones(
@@ -694,6 +830,7 @@ def seccion_del_escaner(filas: list[dict], con_81: set[str] | None) -> list[str]
                 celdas += [rc._miles(lo[6]), ls._plata(lo[7])]
             tabla.append(celdas)
         L += _tabla(titulos, tabla, 0)
+    L += seccion_de_la_fecha_mas_repetida([f for f in filas if f["resultado"] in (SELLO, POSIBLE)])
     return L
 
 
@@ -742,6 +879,12 @@ def armar_resumen(filas: list[dict], con_81: set[str] | None) -> str:
             L += _renglones(titulo, Counter(f["valores"][i] for f in vistos).most_common())
         alertas = Counter(a for f in vistos for a in f["alertas"])
         L += _renglones("con alerta", [(corto, alertas[a]) for a, corto in ALERTAS.items()])
+        dias_factura = [
+            (f["fecha"] - f["fecha_factura"]).days for f in vistos if f["fecha_factura"]
+        ]
+        if dias_factura:
+            L += _renglones("el sello frente a la factura", _tramos(dias_factura))
+        L += seccion_de_lo_que_rodea(vistos)
     if filas and filas[0].get("cruce") is not None:
         L += seccion_del_escaner(filas, con_81)
     L += [

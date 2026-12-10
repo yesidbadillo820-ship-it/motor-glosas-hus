@@ -838,6 +838,27 @@ reemplazarlos. Trae lo de abajo: 599 solo en listas, 10 con pista, la lectura de
 que no son de ninguna factura, y que 1.599 de las 1.615 facturas sin la 8.1 con PDF traen
 solo la factura.
 
+**La versión 5 (10-12).** Yesid preguntó qué cambió desde la vez pasada y pidió el informe
+«mas completo pero mas corto y que se entienda super bien». Se le entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v5.docx`, con las mismas reglas que los
+anteriores:
+- sin membrete (GC-09) y en Bookman;
+- para guardarlo junto a los anteriores, sin reemplazarlos;
+- fuera del repositorio, igual que su programa.
+
+En la vista previa son 6 páginas; la versión 4 pasaba de 11. Se entregó dos veces el 10-12: a la
+primera le faltaban dos hechos en contra que traían las versiones anteriores, el de los 262
+PDF del formulario y el de la carpeta del CD «Facturas 2021 sin anexos». Vale la segunda. Lo
+nuevo:
+- el archivo de la Clínica: soportes de la atención en 127 de las 1.344 por buscar
+  ($20.509.607);
+- los sellos de recibido: 336 de las 1.741, con fechas que casi nunca coinciden con la hoja
+  ESCANER (62 de 830);
+- los errores del libro de conciliación;
+- un plan que empieza por las 127 y por aclarar la fecha de radicación.
+
+Detalle y correcciones: `bitacora/2026-12-10_1210_auditoria-guane-comparta-el-informe-ejecutivo-version-5.md`.
+
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y
@@ -1421,6 +1442,58 @@ if ($libro) { "Libro: $libro"; .\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino
 Sesión normal, sin administrador. La búsqueda mira Descargas, el Escritorio y la carpeta
 de la auditoría. Si no lo encuentra, lo dice y no corre: se le da la ruta del libro a mano
 con `--conciliacion`.
+
+### Lo que mostró el cruce con el escáner (10-12, 11:45)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_114534.txt`. En el PC, el libro se llama
+`D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx`, con espacio. La hoja ESCANER dio
+4.159 números de factura, 3.527 con fecha de radicación.
+
+| Lo que muestra el texto | Facturas | Con fecha en el escáner | Coincide | Otra fecha | Sin fecha | No está |
+|---|---:|---:|---:|---:|---:|---:|
+| sello de Comparta | 617 | 567 | 46 | 521 | 30 | 20 |
+| posible sello | 341 | 263 | 16 | 247 | 63 | 15 |
+| sin sello en el texto | 3.299 | 2.660 | - | - | 538 | 101 |
+| sin PDF | 138 | 4 | - | - | 0 | 134 |
+| total | 4.395 | 3.494 | 62 | 768 | 631 | 270 |
+
+- **Solo 62 de los 830 sellos con fecha en el escáner coinciden (7,5 %).** De los 768 que
+  no, 8 están a 3 días o menos, 4 caen en la fecha de otro lote y 756 no se acercan a
+  ninguna.
+- Si fueran recibidos de Comparta por lote, sus fechas se repetirían cerca de las 29
+  fechas del escáner, y no pasa. Puede ser que la fecha que toma el detector no sea la del
+  sello, que «RADICADO» no sea el sello de Comparta, o que el escáner no anote la fecha de
+  radicación. Está sin resolver. Ni los sellos ni el escáner se usan como prueba de la
+  fecha hasta aclararlo (GC-06).
+- **Los 29 lotes suman 3.501 facturas** (7 cuentan en dos lotes). En 13 hay al menos un sello
+  que coincide. El del 22/01/2020 (378 facturas) no tiene ningún sello en el texto.
+- Los lotes con más plata de la 8.1 son:
+  - 09/07/2020: las 164 facturas tienen la 8.1, con $55.721.003 en juego;
+  - 13/05/2021: 749 facturas, 180 con la 8.1, $28.008.275;
+  - 15/07/2021: las 261 tienen la 8.1, con $16.711.400.
+- 270 facturas reclamadas no están en el escáner, y 631 están sin fecha. 85 dicen
+  «DEVOLUCION», y 37 de ellas tienen sello.
+
+### El diagnóstico de las fechas (versión 2026-12-10.3)
+
+Para saber por qué no coinciden, sin mirar nombres, el resumen trae tres cosas más:
+- **cuántos días separan las fechas, por tramos:** el sello frente a la factura y frente al
+  escáner, de «más de un año antes» a «más de un año después»;
+- **la fecha de sello que más se repite en cada lote**, cuántas veces y a cuántos días del
+  lote. Un recibido por lote se vería como una fecha repetida; una fecha distinta en cada
+  factura apunta a otra cosa, como una fecha impresa;
+- **lo que rodea al sello:** las formas más comunes de lo que hay justo antes de la fecha
+  y justo después de la palabra. Solo se ven los rótulos de una lista fija (FECHA,
+  RADICADO, No, HORA, los meses…). Lo demás sale como «…», un nombre por ejemplo, y cada
+  número como «#».
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+```
+
+Sesión normal, sin administrador. Un par de minutos.
 
 ## Qué sale del PC y qué no (GC-03)
 
