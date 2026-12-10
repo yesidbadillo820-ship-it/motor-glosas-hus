@@ -6,7 +6,7 @@ REM  PERMISOS: sesion normal (doble clic; NO "Ejecutar como administrador").
 REM
 REM  La primera vez instala solo lo que falte, sin administrador:
 REM    - Python 3.12 (winget o python.org, unos 25 MB),
-REM    - el paquete playwright (unos 40 MB),
+REM    - los paquetes playwright (unos 40 MB), pypdf y openpyxl (pocos MB),
 REM    - el navegador Chromium del robot (unos 170 MB). Si no se puede
 REM      bajar, el robot usa Microsoft Edge.
 REM  Despues muestra el menu del robot:
@@ -44,8 +44,9 @@ if not defined PYEXE goto instalarpython
 :deps
 REM --- 2) El paquete del robot ----------------------------------------
 %PYEXE% -c "import playwright, pypdf, openpyxl" >nul 2>&1 && goto navegador
-echo [i] Instalando playwright, pypdf y openpyxl - unos 45 MB, solo la primera vez...
-%PYEXE% -m pip install --user --upgrade playwright pypdf openpyxl
+echo [i] Instalando lo que falte de playwright, pypdf y openpyxl - hasta 45 MB, solo la primera vez...
+REM Sin --upgrade: si playwright ya esta, no se cambia de version (eso obligaria a bajar otro navegador).
+%PYEXE% -m pip install --user playwright pypdf openpyxl
 REM pypdf (huellas del acuse) y openpyxl (Excel de Mis facturas) ayudan, pero sin ellos el robot igual corre.
 %PYEXE% -c "import playwright" >nul 2>&1 && goto navegador
 echo.
