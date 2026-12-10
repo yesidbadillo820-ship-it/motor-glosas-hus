@@ -789,6 +789,8 @@ function htmlContestadasParaRevisar(d){
   var porValor = lista.filter(function(x){ return x.motivo === 'valor'; });
   var ratificadas = lista.filter(function(x){ return x.motivo === 'ratificada'; });
   var sinEtapa = lista.filter(function(x){ return x.motivo === 'ratificada_sin_etapa'; });
+  // P-92 (Yesid, 09-12-2026): las fechas nuevas que vuelven extemporánea una glosa ya contestada.
+  var extemporaneas = lista.filter(function(x){ return x.motivo === 'extemporanea'; });
   var html = '<div id="contestadas-aviso" style="background:var(--sds-revisar-bg,#FFF3E0);'
     + 'border:1px solid var(--sds-revisar,#8A6200);border-radius:8px;padding:12px;'
     + 'color:var(--sds-revisar,#8A6200);font-size:13px;line-height:1.6;margin-top:10px">';
@@ -835,6 +837,27 @@ function htmlContestadasParaRevisar(d){
           return '<li>' + cual(x) + ': está ' + esc(x.estado) + ' con '
             + plata(x, 'valor_aceptado') + ' aceptados' + (x.codigo_respuesta ? ' (' + esc(x.codigo_respuesta) + ')' : '')
             + (cambio ? ' · guardado ' + plata(x, 'valor_guardado') + ' · el archivo trae ' + plata(x, 'valor_del_archivo') : '')
+            + '</li>';
+        }).join('')
+      + '</ul>';
+  }
+  if(extemporaneas.length){
+    html += (respetadas || porValor.length || ratificadas.length || sinEtapa.length ? '<br>' : '')
+      + '<b>! ' + (extemporaneas.length === 1
+        ? 'Con las fechas nuevas, una glosa ya contestada queda extemporánea: revísela.'
+        : 'Con las fechas nuevas, ' + extemporaneas.length + ' glosas ya contestadas quedan extemporáneas: revíselas.')
+      + '</b> Pasan de los 20 días hábiles entre la radicación de la factura y el documento del DGH, y su respuesta no lo alega. '
+      + 'Se corrigieron las fechas; la respuesta, lo aceptado y el estado quedaron como estaban.'
+      + '<ul style="margin:4px 0 0 18px">'
+      + extemporaneas.map(function(x){
+          var antes = (x.dias_antes === null || x.dias_antes === undefined)
+            ? ' (antes no tenía esas dos fechas)'
+            : ' (antes ' + esc(x.dias_antes) + ')';
+          return '<li>' + cual(x) + ': ' + esc(x.dias_ahora) + ' días hábiles'
+            + (x.fecha_radicacion_texto ? ', del ' + esc(x.fecha_radicacion_texto) : '')
+            + (x.fecha_documento_dgh_texto ? ' al ' + esc(x.fecha_documento_dgh_texto) : '')
+            + antes + ' · está ' + esc(x.estado)
+            + (x.codigo_respuesta ? ' (' + esc(x.codigo_respuesta) + ')' : '')
             + '</li>';
         }).join('')
       + '</ul>';
