@@ -10326,6 +10326,16 @@ mensaje de Yesid del 01-12-2026.
   «Quality gate (F6): se enciende primero una semana solo en el PC, con la bandera y su
   reversa a mano, y se miran los números antes de dejarlo fijo. Si algo se pone rojo sin
   motivo, se apaga y se anota.» *(01-12-2026 · ídem)*
+  - *10-12-2026, se anota (lo hizo Claude):* se puso rojo sin motivo en el CL0101 de la
+    HUS0000580254, de FAMISANAR. La revisión de referencias colgantes tomó «LEY
+    ESTATUTARIA 1751 DE 2015» por una ley sin número. Pasaba lo mismo con «DECRETO NÚMERO
+    780», «CIRCULAR EXTERNA 047» y «el acuerdo de voluntades». No se apagó el gate: se
+    arregló esa revisión.
+  - *Lo propuso Claude:* cuando una persona cambia el escrito, el recuadro del gate se
+    quita. Eso pasa con «Corregir a mano», con «📋 Respuesta de DGH» o con
+    `pegar_escritos_en_el_motor.py`. El gate revisa lo que escribe la IA. El texto de
+    una persona va tal cual (MG-26) y pasa por los frenos de «Corregir a mano».
+    *(10-12-2026 · `bitacora/2026-12-10_0946_famisanar-580254-el-gate-y-la-respuesta-de-la-medica.md`)*
 - **PU-11 · Pregunta e: los 480 pendientes no se tocan en bloque.** «Los
   480 pendientes: este plan no los toca en bloque. Cada frente cierra lo suyo y deja
   anotado lo que encontró. No hay pasada de limpieza antes de empezar: una limpieza
