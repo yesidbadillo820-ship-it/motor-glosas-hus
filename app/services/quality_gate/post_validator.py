@@ -230,17 +230,38 @@ def check_longitud_razonable(texto: str) -> PostCheckResult:
     return PostCheckResult(ok=True, severidad="INFO", razon=f"Longitud OK ({n} chars)")
 
 
+# 10-12-2026 (HUS0000580254, FAMISANAR). Lo que va entre comillas es el texto de la
+# norma copiado tal cual, no una cita que la IA dejó a medias. El art. 871 del Código
+# de Comercio termina «… SEGÚN LA LEY, LA COSTUMBRE O LA EQUIDAD NATURAL», y ese
+# «LA LEY,» contaba como colgante: el TA0601 de esa factura sacó 10 de 100 y quedó NO
+# LISTO. Se vacía lo de adentro y se dejan las comillas, así lo de afuera se lee igual
+# que antes. La que sí colgaba en esa factura, «EN EL ART. EN CUANTO A…», iba afuera.
+_PAT_ENTRE_COMILLAS = (
+    re.compile(r"«[^«»]*»"),
+    re.compile(r"“[^“”]*”"),
+    re.compile(r'"[^"\n]*"'),
+)
+
+
+def _sin_lo_citado(texto: str) -> str:
+    """`texto` con las comillas vacías: «…» → «», “…” → “”, "…" → ""."""
+    for pat in _PAT_ENTRE_COMILLAS:
+        texto = pat.sub(lambda m: m.group(0)[0] + m.group(0)[-1], texto)
+    return texto
+
+
 def check_referencias_colgantes(texto: str) -> PostCheckResult:
     """Detecta frases tipo "el Art. EN ESTE SENTIDO..." sin número de norma.
 
     Aparece cuando la IA empieza a citar ("el Art.") y pierde el hilo,
     dejando una referencia abierta que la EPS usa para ratificar por
     "argumento incompleto". Era el defecto visible en el último dictamen
-    real reportado por el usuario.
+    real reportado por el usuario. No mira lo que va entre comillas
+    (`_sin_lo_citado`).
     """
     if not texto:
         return PostCheckResult(ok=True, severidad="INFO", razon="texto vacío")
-    encontrados = _PAT_REFERENCIA_COLGANTE.findall(texto)
+    encontrados = _PAT_REFERENCIA_COLGANTE.findall(_sin_lo_citado(texto))
     if encontrados:
         muestra = ", ".join(f"«{e.strip()}…»" for e in encontrados[:3])
         return PostCheckResult(
@@ -388,6 +409,7 @@ def check_contratos_no_fabricados(
     texto_dictamen: str,
     texto_glosa_input: str | None,
     clausulas_contrato: list[dict] | None = None,
+    eps: str | None = None,
 ) -> PostCheckResult:
     """Detecta números de contrato citados en el dictamen que NO existen
     en el input del gestor ni en las cláusulas reales inyectadas al prompt.
@@ -395,6 +417,13 @@ def check_contratos_no_fabricados(
     Bug visible: el LLM citó "CONTRATO S-13-1-03-1-04958" sin que el gestor
     lo hubiera mencionado. Esos números son verificables de inmediato por
     la EPS y delatan al dictamen como fabricado.
+
+    10-12-2026 (HUS0000580254, FAMISANAR). Con `eps`, el contrato que el catálogo del
+    motor le da a esa misma entidad tampoco es inventado, escrito con guiones o sin
+    ellos («S-13-1-03-1-04958», «S13103104958»). Ese día los cuatro renglones de tarifa
+    de la factura salieron NO LISTO con «Probable fabricación» del contrato de
+    FAMISANAR. La IA lo toma del prompt y el gate solo miraba el texto de la glosa. El
+    de otra entidad lo sigue frenando `check_contrato_de_otra_eps`.
     """
     if not texto_dictamen:
         return PostCheckResult(ok=True, severidad="INFO", razon="texto vacío")
@@ -421,6 +450,17 @@ def check_contratos_no_fabricados(
             contratos_dictamen.add(num)
 
     fabricados = [c for c in contratos_dictamen if c not in fuente]
+    if fabricados and eps:
+        try:
+            from app.services.glosa_ia_prompts import (
+                contratos_de_la_entidad,
+                numero_sin_signos,
+            )
+
+            propios = contratos_de_la_entidad(eps)
+        except Exception:  # noqa: BLE001 — sin catálogo, decide el texto de la glosa
+            propios = set()
+        fabricados = [c for c in fabricados if numero_sin_signos(c) not in propios]
     if fabricados:
         return PostCheckResult(
             ok=False,
@@ -889,6 +929,7 @@ def post_validar_dictamen(
             texto,
             texto_glosa_input=texto_glosa_input,
             clausulas_contrato=clausulas_contrato,
+            eps=eps,
         )
 
         # 9-11. Checks nuevos de la ronda 2 (12-jun-2026). Van dentro del
