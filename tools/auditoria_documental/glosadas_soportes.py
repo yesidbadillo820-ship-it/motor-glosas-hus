@@ -23,9 +23,16 @@ QUÉ HACE, con lo que ya guardaron las etapas 1, 2 y 5:
     la acreencia, y qué hacer para buscarla. A las que no tienen PDF en la descarga de la
     acreencia les suma lo que halló la búsqueda de las pendientes, con las mismas reglas de
     `buscar_pendientes.py`.
- 4. Entrega:
+ 4. El archivo de facturación de la Clínica (versión 2026-12-10; el ZIP «CONSOLIDADO
+    FACTURACION» que Yesid sumó el 09-12 como origen 4). De cada glosada dice si hay, fuera
+    de la descarga de la acreencia, un PDF con solo su número por nombre («139632.pdf»,
+    «CGU183478.pdf»), qué trae según la lectura (`leer_soportes.py --demas`) y dónde está.
+    El grupo no cambia: estar en el archivo de la Clínica no prueba que se haya enviado con
+    la acreencia (GC-07). El resumen dice cuántas hay de cada tipo y la plata, en todas y
+    en las que hay que buscar (B, C y D).
+ 5. Entrega:
     - `08_CRUCE_DEMANDA_FACTURAS_SOPORTES/GLOSADAS_CON_Y_SIN_SOPORTES_<fecha>.xlsx`, con la
-      hoja Todas y una hoja por grupo;
+      hoja Todas, una hoja por grupo y la hoja Archivo_de_la_Clinica;
     - el resumen para el chat, solo con cifras, y la anotación en la bitácora.
 
 LO QUE NO HACE. No vuelve a leer los PDF ni hace OCR: si falta la etapa 5, lo dice. La clase
@@ -58,7 +65,7 @@ import buscar_pendientes as bp  # noqa: E402
 import leer_soportes as ls  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-20"
+VERSION = "2026-12-10"
 
 # (letra, nombre del grupo, hoja del Excel, qué hacer para buscarla)
 GRUPOS = (
@@ -121,7 +128,24 @@ TITULOS = [
     "lo que halló la búsqueda de las pendientes",
     "listas que la nombran",
     "qué hacer para buscarla",
+    "¿PDF en el archivo de la Clínica?",
+    "qué trae el PDF de la Clínica (preliminar)",
+    "tipo del PDF de la Clínica",
+    "dónde está el PDF de la Clínica",
 ]
+
+# Lo que trae el PDF del archivo de la Clínica (09-12), en el orden del resumen. La clave es
+# la letra del grupo que tendría si fuera el PDF de la factura; «sin leer», que la lectura
+# todavía no pasó por él, y «», que no hay PDF con su número en ese archivo.
+TIPOS_DE_LA_CLINICA = (
+    ("A", "con soportes de la atención"),
+    ("B", "solo papeles administrativos"),
+    ("C", "solo la factura"),
+    ("E", "nada que se reconozca"),
+    ("sin leer", "todavía sin leer"),
+    ("", "sin PDF en el archivo"),
+)
+SIN_LEER_EN_LA_CLINICA = "todavía sin leer: correr LEER_SOPORTES_AUDITORIA.cmd con --demas"
 
 
 def grupo_de(
@@ -166,8 +190,14 @@ def armar_filas(
     errores: dict[int, str],
     leidos: set[int],
     busqueda: dict[str, dict],
+    clinica: dict[str, list[int]] | None = None,
+    resumenes_clinica: dict[str, dict] | None = None,
+    lugares_clinica: dict[tuple[str, int], list[str]] | None = None,
 ) -> list[dict]:
-    """Una fila por factura con la 8.1, en el orden del CSV de la acreencia."""
+    """Una fila por factura con la 8.1, en el orden del CSV de la acreencia. `clinica` son,
+    de cada factura, los PDF distintos con solo su número del archivo de la Clínica."""
+    clinica = clinica or {}
+    resumenes_clinica = resumenes_clinica or {}
     filas = []
     for f in facturas:
         n = f["numero"]
@@ -179,9 +209,18 @@ def armar_filas(
         letra = grupo_de(n, por_factura, resumenes, errores, leidos, vacios)
         en_acreencia = any(d["origen"] in mirar for d in rl.con_contenido(rel["pdf_de"].get(n, [])))
         b = busqueda.get(n)
+        de_la_clinica = clinica.get(n) or []
+        rc_ = resumenes_clinica.get(n)
+        if not de_la_clinica:
+            tipo_clinica = ""
+        elif rc_ and rc_["leidas"]:
+            tipo_clinica = DEL_TIPO.get(rc_["tipo_de_pdf"], "E")
+        else:
+            tipo_clinica = "sin leer"
         filas.append(
             {
                 "letra": letra,
+                "clinica": tipo_clinica,
                 "valores": [
                     NOMBRE[letra],
                     ls._factura(f),
@@ -198,6 +237,14 @@ def armar_filas(
                     bp.estado(b) if b else "",
                     len(b["listas"]) if b else None,
                     QUE_HACER[letra],
+                    "sí" if de_la_clinica else "no",
+                    (
+                        (rc_["tipos"] or "sin páginas con clase")
+                        if tipo_clinica not in ("", "sin leer")
+                        else (SIN_LEER_EN_LA_CLINICA if de_la_clinica else "")
+                    ),
+                    dict(TIPOS_DE_LA_CLINICA)[tipo_clinica] if de_la_clinica else "",
+                    _donde(n, de_la_clinica, lugares_clinica or {}),
                 ],
             }
         )
@@ -209,7 +256,49 @@ def _en_orden(filas: list[dict]) -> list[list]:
     return [f["valores"] for f in sorted(filas, key=lambda f: (-f["valores"][5], f["valores"][1]))]
 
 
-def armar_resumen(filas: list[dict]) -> str:
+def _seccion_de_la_clinica(filas: list[dict], origenes: list[int]) -> list[str]:
+    """Lo que trae el PDF del archivo de la Clínica, en todas las glosadas y en las que hay
+    que buscar (09-12). Solo cifras."""
+    if not any(f.get("clinica") for f in filas):
+        return []
+    donde = ", ".join(str(o) for o in origenes)
+    L = [
+        "",
+        f"EL ARCHIVO DE LA CLÍNICA: PDF CON SOLO EL NÚMERO DE LA FACTURA (origen {donde})",
+        "  Estar ahí no prueba que se haya enviado con la acreencia (GC-07): el grupo no cambia.",
+    ]
+    columnas = ["glosadas", "en juego", "por buscar", "en juego"]
+    tabla = []
+    for clave, nombre in TIPOS_DE_LA_CLINICA:
+        todas = [f for f in filas if f.get("clinica", "") == clave]
+        buscar = [f for f in todas if f["letra"] in POR_BUSCAR]
+        tabla.append(
+            (
+                nombre,
+                [
+                    rc._miles(len(todas)),
+                    ls._plata(sum(f["valores"][5] or 0 for f in todas)),
+                    rc._miles(len(buscar)),
+                    ls._plata(sum(f["valores"][5] or 0 for f in buscar)),
+                ],
+            )
+        )
+    ancho = max([len("lo que trae ese PDF")] + [len(n) for n, _c in tabla]) + 2
+    anchos = [max([len(t)] + [len(c[i]) for _n, c in tabla]) + 2 for i, t in enumerate(columnas)]
+    L.append(
+        "  "
+        + f"{'lo que trae ese PDF':<{ancho}}"
+        + "".join(f"{t:>{a}}" for t, a in zip(columnas, anchos))
+    )
+    for nombre, cifras in tabla:
+        L.append("  " + f"{nombre:<{ancho}}" + "".join(f"{c:>{a}}" for c, a in zip(cifras, anchos)))
+    L.append("  «por buscar» son las de los grupos B, C y D.")
+    if any(f.get("clinica") == "sin leer" for f in filas):
+        L.append("  Para leer las que faltan: LEER_SOPORTES_AUDITORIA.cmd con --demas.")
+    return L
+
+
+def armar_resumen(filas: list[dict], origenes_clinica: list[int] | None = None) -> str:
     """El resumen para el chat: solo cifras (GC-03)."""
     por_letra: dict[str, list[dict]] = {letra: [] for letra, *_ in GRUPOS}
     for f in filas:
@@ -260,6 +349,7 @@ def armar_resumen(filas: list[dict]) -> str:
         L += ["", "LAS QUE NO TIENEN PDF EN LA DESCARGA DE LA ACREENCIA, SEGÚN LA BÚSQUEDA"]
         for estado, n in estados.most_common():
             L.append(f"  {estado.split(':')[0]}: {rc._miles(n)}")
+    L += _seccion_de_la_clinica(filas, origenes_clinica or [])
     L += [
         "",
         "LO QUE ESTO NO DICE",
@@ -284,6 +374,18 @@ def exportar(carpeta: Path, marca: str, resumen: str, filas: list[dict]) -> Path
         del_grupo = [f for f in filas if f["letra"] == letra]
         if del_grupo or letra in "ABCD":
             consultas[hoja] = rl._hoja(mem, hoja.lower(), TITULOS, _en_orden(del_grupo))
+    orden = {clave: i for i, (clave, _n) in enumerate(TIPOS_DE_LA_CLINICA)}
+    de_la_clinica = [
+        f["valores"]
+        for f in sorted(
+            (f for f in filas if f.get("clinica")),
+            key=lambda f: (orden[f["clinica"]], -f["valores"][5], f["valores"][1]),
+        )
+    ]
+    if de_la_clinica:
+        consultas["Archivo_de_la_Clinica"] = rl._hoja(
+            mem, "archivo_de_la_clinica", TITULOS, de_la_clinica
+        )
     salida = rc.escribir_excel(
         mem, carpeta / f"GLOSADAS_CON_Y_SIN_SOPORTES_{marca}", resumen, consultas
     )
@@ -353,6 +455,12 @@ def main(argv: list[str] | None = None) -> int:
         origenes = {n: (r, rl.pista_del_origen(con, n)) for n, r in raices.items()}
         mirar = set(rl.origenes_de_la_acreencia(origenes) or raices)
         _lista, por_factura, lugares, vacios = ls.objetivos(con, facturas, rel, con_81, False)
+        # El archivo de facturación de la Clínica (09-12): sus PDF con solo el número de la
+        # factura, fuera de la descarga de la acreencia. No cambian el grupo (GC-07).
+        pdfs_clinica = rl.pdfs_con_solo_el_numero(docs, con_81, frozenset(mirar))
+        origenes_clinica = sorted({d["origen"] for ds in pdfs_clinica.values() for d in ds})
+        clinica, lugares_clinica = ls.documentos_de(con, pdfs_clinica)
+        folios_clinica = ls.folios_de(con, sorted({d for ds in clinica.values() for d in ds}))
         todos = sorted({d for ds in por_factura.values() for d in ds})
         folios = ls.folios_de(con, todos)
         errores = ls.errores_de(con, todos)
@@ -377,6 +485,9 @@ def main(argv: list[str] | None = None) -> int:
         con.close()
     busqueda = bp.resultado_por_factura(buscadas, rel, mirar, hallados, texto, cuantas, parecidos_)
     resumenes = {n: ls.resumen_de_factura(n, ds, folios) for n, ds in por_factura.items()}
+    resumenes_clinica = {
+        n: ls.resumen_de_factura(n, ds, folios_clinica) for n, ds in clinica.items()
+    }
     filas = armar_filas(
         facturas,
         con_81,
@@ -390,8 +501,11 @@ def main(argv: list[str] | None = None) -> int:
         errores,
         leidos,
         busqueda,
+        clinica,
+        resumenes_clinica,
+        lugares_clinica,
     )
-    resumen = armar_resumen(filas)
+    resumen = armar_resumen(filas, origenes_clinica)
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     control = destino / "00_CONTROL_Y_BITACORA"
     control.mkdir(parents=True, exist_ok=True)

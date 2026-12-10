@@ -1177,6 +1177,90 @@ preliminar.
   la descarga de la acreencia. Que no lo haya no prueba que no se envió: puede tener
   otro nombre o haber ido en papel (GC-06). Lo aclara la P-230, la copia del CD.
 
+## El libro CONCILIACION_GUANE.xlsx y el ZIP de facturación (09-12)
+
+Yesid subió `CONCILIACION_GUANE.xlsx`. Tiene además
+`D:\USUARIO CARTERA\Downloads\CONSOLIDADO FACTURACION.zip` (117 MB), que no subió. Lo
+de abajo dice lo que dicen las hojas del libro, no lo que muestran los documentos
+(GC-06).
+
+| Hoja | Qué trae |
+|---|---|
+| ACREENCIA | Las 4.395 facturas de la RCG2964 y una columna COINCIDENCIA contra las otras dos hojas. |
+| RECURSO REPOSICION | 64 facturas de cápita, con anticipo, facturado, glosa inicial, pendiente por legalizar y legalizado. |
+| EXPEDIENTE EJECUTIVO | 54 facturas con las mismas columnas. Todas están también en el recurso. |
+| ESCANER | 4.248 renglones: factura, paciente, valor, emisión, radicación, si tiene anexos y la observación. Parece el índice de lo escaneado, quizá del ZIP; está sin comprobar. |
+
+- **Las mismas facturas no dicen lo mismo en el recurso y en el expediente:** 36
+  diferencias en las 54. Son fechas de servicio corridas un mes, el contrato con «ICS01»,
+  valores con un dígito cambiado o con los dígitos en otro orden, y otros valores.
+- **36 facturas del expediente no están en la lista de la acreencia**, por $1.283.921.657
+  facturados y $186.108.608 de anticipo pendiente por legalizar. Hay que confirmar si se
+  reclamaron en otra acreencia: no lo decide Claude.
+- **La COINCIDENCIA falla en 4 facturas,** porque en el recurso tienen «CGU» delante.
+- **El ESCANER tiene 121 cosas para corregir** antes de usarlo como prueba, entre ellas 88
+  números repetidos y la 169742 por $386.608.015, cuando el recurso y el expediente dicen
+  $38.608.015.
+- **Solo 183 renglones del ESCANER están marcados con anexos.** Son los primeros que hay
+  que abrir en el ZIP.
+
+El detalle, con la fila de origen de cada dato y sin nombres de pacientes, está en
+`REVISION_CONCILIACION_GUANE_09122026.xlsx`. Va a `09_HALLAZGOS_E_INCONSISTENCIAS`. No
+está en el repositorio.
+
+**El ZIP se lee como origen 4,** solo para leer, como se dijo el 20-11:
+- se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
+- va de cuarto `--origen`, para que los otros tres conserven su número en la base;
+- el reconocimiento no repite lo que ya está en la base;
+- si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
+  GLOSADAS_SOPORTES. Con eso se rehacen las 1.344 por buscar.
+
+**Lo que mostró el reconocimiento (09-12, 17:25, en 1:19):**
+- el ZIP trae unos 4.194 PDF y un Excel: los archivos de adentro de los ZIP pasaron de
+  26.401 a 30.596;
+- 4.188 PDF llevan por nombre el número de la factura: 2.456 «999999.pdf» y 1.732 con
+  «CGU» delante. Por las cifras, la hoja ESCANER parece ser su índice (2.521 y 1.726);
+- el origen 2 cuenta ahora 3.051 archivos, por las copias descomprimidas el 20-11.
+
+`relacionar.py` solo reconoce como PDF de factura la forma `D07_<NIT>_número.pdf`. Por eso
+el ZIP de la Clínica todavía no entra en los grupos A a C. Para el grupo D,
+`GLOSADAS_SOPORTES` ya lo busca por el nombre en todos los orígenes.
+
+**Lo que mostraron la etapa 2 (09-12, 17:42, en 12:31) y las glosadas (10-12, 08:13):**
+- Los PDF distintos pasaron de 2.890 a 7.080: los 4.190 del ZIP son todos nuevos. Traen
+  unas 6.800 páginas (de 15.534 a 22.334), todas escaneadas: sin el OCR no se sabe qué
+  traen.
+- La etapa 2 les puso la clase «factura» por la carpeta, a los 4.190.
+- **Se metieron al ZIP en mayo (4.143) y junio de 2026 (47).** Es la fecha que guarda
+  cada archivo dentro del ZIP. Son el archivo actual de la Clínica: no son lo que se
+  envió en 2021.
+- Las copias que se descomprimieron en el origen 2 el 20-11 son 3.030, todas iguales a
+  documentos que ya estaban. No agregan nada.
+- **Las glosadas siguen en los mismos grupos:** A 397, B 98, C 639 y D 607. Pero de las
+  609 sin PDF en la descarga de la acreencia, **544 tienen ya algo con su número**. El
+  20-11 eran 10. Solo en listas quedan 63.
+
+**La versión 2026-12-10 de las herramientas** dice qué trae el PDF de la Clínica sin
+cambiar los grupos (GC-07):
+- `relacionar.py` reconoce el PDF con solo el número de la factura (`139632.pdf`,
+  `CGU183478.pdf`) fuera de la descarga de la acreencia (`pdfs_con_solo_el_numero`).
+- `LEER_SOPORTES_AUDITORIA.cmd --demas` lee primero los de las facturas con la 8.1. Si
+  se corta con Ctrl+C, sigue donde quedó.
+- `GLOSADAS_SOPORTES_AUDITORIA.cmd` agrega cuatro columnas: si hay PDF en el archivo de
+  la Clínica, qué trae, de qué tipo es y dónde está. Suma también la hoja
+  `Archivo_de_la_Clinica` y, en el resumen, la plata por tipo, en todas y en las que hay
+  que buscar (B, C y D).
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --demas
+.\tools\GLOSADAS_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+El OCR de las 6.800 páginas tarda cerca de una hora al ritmo del 19-11: 6.062 páginas en
+49 minutos. Al arrancar, la lectura dice su propio cálculo.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR
