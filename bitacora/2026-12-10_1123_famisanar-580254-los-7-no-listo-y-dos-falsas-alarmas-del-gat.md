@@ -94,9 +94,15 @@ contrato en el share (`7. CONTRATOS Y MINUTAS\FAMISANAR`).
   de abril ni de agosto. Los dos traen otros equipos de macrogoteo: el FMQ4059 a $ 7.800
   y el FMQ4057 a $ 10.300.
   - FAMISANAR liquida a $ 2.160 («tarifa −5 %») contra $ 6.500 facturado.
-  - Falta la cláusula del contrato para lo que no está en el anexo.
+  - En las cláusulas del contrato (páginas 1 a 33 del PDF de agosto) no aparecen «−5 %»,
+    «tarifa propia» ni «no pactado». La página 7 remite a los anexos de servicios y de
+    medicamentos y al «Acta de Negociación», que no está en el share.
   - En junio y julio FAMISANAR glosó el mismo equipo por cobertura (CO0601), no por
     tarifa: HUS0000515054 y HUS0000527405, en «COBERTURA MEDICAMENTOS INSUMOS.xlsx».
+  - Se guardó una defensa en los 2 renglones, LISTO. No dice que $ 6.500 sea lo pactado.
+    Dice que el equipo no está en el anexo 3.2 y le pide a FAMISANAR el soporte de los
+    $ 2.160: de qué tarifa sale y en qué cláusula se pactó. Defenderlo o aceptarlo lo
+    decidía Yesid; él corrió el comando.
 - **Por qué el motor no hizo la cuenta de esos dos:** en «Contratos y tarifas» hay 6.660
   tarifas de FAMISANAR, pero ninguna de medicamentos ni de suministros. Los anexos 3.1 y
   3.2 no están cargados. La habitación sí está: sale de «PROPUESTA 2026 BASE FINAL
@@ -106,8 +112,8 @@ contrato en el share (`7. CONTRATOS Y MINUTAS\FAMISANAR`).
 - **Yesid (margen de Cartera: 11-12):**
   - TA0701 ($ 900): decidir si lo acepta («✓ Aceptar 100%»). Según el anexo, FAMISANAR
     tiene razón;
-  - TA0601 ($ 8.680): falta leer la cláusula del contrato para lo que no está en el
-    anexo; con ella se ve si se defiende;
+  - para aceptar el TA0701, «✓ Aceptar 100%» y volver a analizar ese renglón con la
+    flecha: el botón solo no cambia el escrito;
   - decidir el SO5801;
   - si está de acuerdo, cambiar «13Y 14 DE OCTUBRE» por «13 Y 14 DE SEPTIEMBRE» en el
     texto de la médica: en los 3 CL0101 y en los 2 SO0101. El resto del texto y la
