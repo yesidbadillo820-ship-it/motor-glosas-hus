@@ -58,6 +58,20 @@ lado. *Lo propuso Claude:* en la bitácora del lote 1 quedó «avisarlo en la de
 la glosa por fuera se agregó ahora, para que al DGH no llegue una cifra repetida ni una
 inventada. Si Yesid prefiere otra cosa, se cambia.
 
+**Lo que salió en la batería (10-12).** Salió VERDE a la tercera:
+- **La primera, ROJO por una prueba de este lote.** La de P-50 pasaba sola y fallaba
+  después de las pruebas que corren «Analizar» de punta a punta. Sus dos escritos de
+  prueba tenían 47 y 48 letras, y el motor cuenta como escrito solo lo que pasa de 50.
+  Con los oyentes que ponen al día la glosa del libro al guardar, que en el motor siempre
+  están, el concepto quedaba «todavía no tiene respuesta». Se alargaron los textos y la
+  prueba corre ahora como en el motor.
+- **La segunda, ROJO por una prueba que el lote no toca:** 11 del informe del Validador
+  FURIPS. La batería cruzó la medianoche y la prueba tenía la fecha del día anterior.
+  El bot no tiene defecto; la prueba ahora le fija al bot el mismo día.
+- *Lo vio Claude de paso:* otras dos pruebas calculan la fecha al cargarse
+  (`test_inteligencia_cuenta_como_inicio.py` y `test_certificados_nueva_eps.py`). No
+  han fallado; podrían, si una batería cruza la medianoche.
+
 #### PENDIENTE
 - **P-60, en el PC:** analizar una glosa de tarifa con varios niveles SOAT, con su RIPS,
   y mirar la frase. Se probó con el texto real de N06 y la tabla del motor, sin IA.
@@ -92,3 +106,8 @@ inventada. Si Yesid prefiere otra cosa, se cambia.
   - `tests/test_services/test_el_codigo_soat_que_uso_la_entidad.py` (27). Cuatro corren
     «Analizar» de punta a punta con el texto real de N06 y una IA de mentira;
   - `tests/test_services/test_el_dgh_con_lo_aceptado_de_cada_concepto.py` (7).
+- **Pruebas arregladas después de la batería:**
+  - `test_el_dgh_con_lo_aceptado_de_cada_concepto.py`: escritos de más de 50 letras y
+    los oyentes de `respuesta_del_concepto`;
+  - `test_validar_furips_salida.py`: el bot usa el mismo día que la prueba
+    (`_el_mismo_dia`).
