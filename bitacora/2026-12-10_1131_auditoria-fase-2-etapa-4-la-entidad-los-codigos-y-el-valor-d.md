@@ -38,6 +38,14 @@ Lo que se hizo:
   - la Fase 4: 4.1 y 4.3 fusionadas el 09-12 (#1447 y #1451), y la base del PC comparada
     el 10-12, «IGUAL AL MODELO». 4.2 y 4.4 siguen esperando el PC;
   - la Fase 5, fusionada el 09-12 (#1448), sigue sin fecha de cierre.
+- **Lo que decía el #1493 de «Corregir a mano», al día.** Yesid fusionó el #1493 el 10-12
+  a las 11:35. Ese mismo día otra sesión había fusionado el #1496 (HUS0000580254): con
+  «Corregir a mano», la respuesta de DGH o `pegar_escritos_en_el_motor.py`, el recuadro
+  del gate sale siempre, porque el texto es de una persona. Git no vio choque y las dos
+  cosas encajan: el recuadro sale primero, y lo del #1493 queda para «Refinar», la nota de
+  una sección de varios códigos y la recalificación de lo LISTO viejo. Pero la guía del
+  gate, su bitácora, un comentario y dos pruebas decían «Corregir a mano». Quedaron al día,
+  sin cambiar código: las dos pruebas ahora se llaman «refinado».
 
 #### PENDIENTE
 
@@ -55,4 +63,11 @@ Lo que se hizo:
 - `tests/test_services/test_subobjeciones_en_todos_los_caminos.py`: la marca se busca en la
   etapa, y se mira que la etapa vaya antes del texto fijo.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md`: la sección 3j y el punto 7 de la sección 4.
-- `PROYECTO.md`: la Fase 2 con la etapa 4, y F6, la Fase 1, la 3, la 4 y la 5 al día.
+- `PROYECTO.md`: la Fase 2 con la etapa 4, y F6, la Fase 1, la 3, la 4 y la 5 al día; el
+  renglón de P-295 dice que el #1493 se fusionó.
+- Lo del #1493, sin cambiar código:
+  - `app/services/escrito_cambiado.py`: el comentario del freno dice qué camino le queda;
+  - `tests/test_services/test_el_freno_del_gate_habla_del_texto_final.py`: dos pruebas
+    renombradas («refinado») y el encabezado de su sección;
+  - `docs/QUALITY_GATE_F6.md` y la bitácora del #1493: «Corregir a mano» al día con el
+    #1496.

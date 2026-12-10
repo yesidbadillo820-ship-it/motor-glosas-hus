@@ -105,7 +105,7 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
   - 09-12: la semana se cerró y Yesid decidió P-295 c) (G-73): el gate sigue revisando y
     solo el caso difícil va a Claude, con tope de US$ 50 al mes (#1460, fusionado el
-    09-12). Lo que mostró la medición del 10-12 está en el #1493, en borrador.
+    09-12). Lo que mostró la medición del 10-12 se arregló en el #1493, fusionado el 10-12.
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
@@ -447,10 +447,10 @@ Lo de esta semana, con su fuente:
     P-09, P-16, P-04, P-19 y P-172.
   - [ ] Lo que depende del PC o de Yesid: P-178 (F8, contar 30 días), P-185, P-210 y P-218
     (lecturas en el PC), y P-58, P-34 y P-273 (su palabra o su caso).
-  - [ ] P-295, lo que mostró la medición del 10-12 (#1493, en borrador, VERDE): el freno del
-    gate se decide con el texto final (también en «Corregir a mano» y «Refinar»), el gate
-    recibe la glosa (P-66) y la medición separa frenos, CUPS y avisos. Falta medir en el PC
-    un día posterior al despliegue.
+  - [ ] P-295, lo que mostró la medición del 10-12 (#1493, fusionado el 10-12): el freno del
+    gate se decide con el texto final (también en «Refinar»; con «Corregir a mano» el
+    recuadro sale siempre, #1496), el gate recibe la glosa (P-66) y la medición separa
+    frenos, CUPS y avisos. Falta medir en el PC un día posterior al despliegue.
 - Lo que espera a otros (grupo C, y P-44 y P-284): Contratación (FOMAG −15 % por escrito
   con el Acta 012, y los contratos nuevos de P-274), el abogado de SINAC y después
   Jurídica del HUS (P-285, P-288, P-290 y las demás de normas), Costos, Facturación,
