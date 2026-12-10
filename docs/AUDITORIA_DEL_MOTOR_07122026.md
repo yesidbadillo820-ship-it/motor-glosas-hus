@@ -483,6 +483,73 @@ antes de la mudanza, y nada la lee en medio.
 `analizar` queda en 9.074 renglones.
 
 
+## 3j. La Fase 2, cuarta etapa (10-12-2026, rama `opencode/auditoria-fase-2-etapa-4`)
+
+Sale de la base del 10-12, con las etapas 1 a 3 ya fusionadas (#1449, #1450 y #1452). Yesid
+pidió ese día «sigue y no te detengas, completa todo el plan». Los 260 renglones que la
+etapa 3 dejó entre ella y la etapa 2 se mudaron tal cual a
+`GlosaService._la_entidad_y_los_codigos`, con sus comentarios y en el mismo orden. Hacen
+esto:
+
+- la entidad que dice el texto manda sobre la del desplegable (Ronda 19);
+- a una ARL o a un régimen propio no se le sirven los ejemplos del régimen de salud. En
+  los del art. 279 de la Ley 100, tampoco los que citan su art. 168;
+- la bandera de la salida estructurada;
+- los códigos de la glosa, el principal y los subconceptos;
+- el valor de cada causal y el pedazo de la glosa que le toca al código principal;
+- de dónde sale el CUPS, las unidades de lo facturado y el código SOAT con que liquidó la
+  entidad (P-60);
+- sin glosa no hay dictamen: termina el análisis con `GlosaSinDatosError`, como antes.
+
+**Las dos trabas que dejó anotadas la etapa 3**, resueltas así:
+
+- **Escribe en `self`** (`_eps_alerta_actual` y `_subconceptos_actuales`) **y corrige
+  `data.eps`.** Como método de `GlosaService`, lo hace sobre el mismo objeto y en el mismo
+  momento que antes.
+- **Los `import` dentro del tramo** (`MAX_CODIGOS_DICTAMEN`, `multi_codigo_habilitado`,
+  `detectar_subconceptos`…). En Python, un `import` dentro de una función vuelve local ese
+  nombre en toda ella. Se miró con el árbol de Python que ninguno se lea más abajo en
+  `analizar` con el valor de este tramo. `detectar_subconceptos` se vuelve a importar justo
+  antes de usarse, en el mismo `try`, y los demás no se vuelven a leer. Al revés, tampoco
+  hay sorpresas: ningún nombre del módulo que lee el tramo (`_servicio_del_renglon_del_concepto`,
+  `_con_las_unidades`, `concepto_sin_glosa`…) está asignado en `analizar`, así que se lee el
+  mismo antes y después de la mudanza.
+
+`analizar` recibe de vuelta once valores, con los mismos nombres. Cuatro de ellos los lee
+más abajo también con `locals()`: `codigo_det`, `valor_raw`, `valor_de_la_glosa` e
+`info_tarifa`, y siguen existiendo en `analizar` con su nombre. `_eps_alerta` no vuelve:
+más abajo se vuelve a leer de `self` antes de usarse.
+
+**Comprobado.**
+
+- Los 260 renglones se compararon con el original, renglón por renglón: idénticos.
+- La red de esta etapa: el juego dorado, el contrato de `analizar`, los 237 archivos que lo
+  llaman (por su nombre o por las rutas de la página: el análisis, el lote, el reanalizar…),
+  los 42 que leen su texto y los de los temas de la etapa (la entidad corregida, los ejemplos
+  por régimen, los códigos y los subconceptos, el valor de cada causal, el CUPS, las unidades,
+  el código SOAT de la entidad y el «sin glosa»): 291 archivos, 9.126 pruebas, pasan.
+- **Una lección para las siguientes etapas.** La primera red se armó como la de la etapa 3 y
+  se quedó corta: 177 archivos y 6.604 pruebas. Buscaba los archivos que llaman a `analizar`
+  por su nombre, y le faltaban 114 que lo llaman a través de las rutas de la página. Desde
+  aquí la red de cada etapa lleva también esos.
+- **Una prueba ajustada.** `test_subobjeciones_en_todos_los_caminos.py` buscaba la marca
+  «[SUBCONCEPTOS]» en el texto de `analizar`, y se mudó con la etapa (es la otra traba de la
+  sección 3f). Ahora mira las dos cosas que cuida: que la detección esté en la etapa, y que
+  `analizar` llame a la etapa antes de escoger el camino del texto fijo. Si una se rompe,
+  falla.
+- Se dañó a propósito, uno por uno, cada uno de los once valores que devuelve la etapa. La
+  red notó los once (11 de 11): cada daño hizo fallar al menos una prueba que ya existía, y
+  después el archivo volvió a quedar como estaba. Esta vez no hizo falta una prueba nueva.
+- {BATERIA}
+
+`analizar` queda en 8.934 renglones. Eran 9.170 antes de esta etapa: después de la
+etapa 3 quedaron 9.074, y creció 96 con lo que se fusionó después (entre otras cosas, el
+código SOAT de la entidad, P-60, que está en este tramo).
+
+**Lo que sigue de la Fase 2:** el final de `analizar` (el armado del escrito) y el bloque
+gigante del medio, por partes, una etapa por PR.
+
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -501,9 +568,11 @@ antes de la mudanza, y nada la lee en medio.
    también lo mide. Hoy solo el gate del contenedor.
 6. **Fase 5, la página vieja:** qué pantalla queda oficial, una por una, para retirar la
    otra (sección 3e).
-7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i). *Lo
-   entendió Claude:* su orden del 07-12 en la noche la incluye. Si prefiere que espere,
-   esos tres PR se quedan en borrador y no se sigue con la siguiente.
+7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y
+   Yesid las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te
+   detengas, completa todo el plan», y se hizo la etapa 4 (sección 3j). *Lo entendió
+   Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que espere, el
+   PR de la etapa 4 se queda en borrador y no se sigue con la siguiente.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 

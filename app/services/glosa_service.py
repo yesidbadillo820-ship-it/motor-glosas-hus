@@ -17032,6 +17032,25 @@ class _LosDias:
     acept_ips_det: float
 
 
+@dataclass(frozen=True)
+class _LaEntidadYLosCodigos:
+    """Lo que sale de la etapa 4 de `GlosaService.analizar` (`_la_entidad_y_los_codigos`):
+    once valores que el resto de `analizar` usa, con sus mismos nombres (sin el `_` del
+    principio)."""
+
+    few_shots: Optional[list]
+    flag_campos: bool
+    codigos_detectados: list
+    codigo_det: str
+    prefijo: str
+    valor_raw: object
+    valor_de_la_glosa: object
+    tramo_del_principal: str
+    texto_del_cups: str
+    info_tarifa: Optional[dict]
+    soat_de_la_entidad: object
+
+
 class GlosaService:
     def __init__(
         self,
@@ -17546,47 +17565,38 @@ class GlosaService:
             acept_ips_det=_acept_ips_det,
         )
 
-    @_grab.grabar_analisis
-    async def analizar(
+    def _la_entidad_y_los_codigos(
         self,
         data: GlosaInput,
-        contexto_pdf: str = "",
-        contratos_db: dict = None,
-        few_shots: list[str] = None,
-        info_tarifa: dict = None,
-        hint_gestor: str = "",
-        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
-    ) -> GlosaResult:
-        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
-        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
-        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
-        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
-        few_shots = _entrada.few_shots
-        _pidio_la_cifra = _entrada.pidio_la_cifra
-        texto_base = _entrada.texto_base
-        _evidencia_leida = _entrada.evidencia_leida
-        _fecha_servicio = _entrada.fecha_servicio
-        _rips_servicio = _entrada.rips_servicio
-        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
-        _nota_fecha_rips = _entrada.nota_fecha_rips
-        # ── Etapa 2 (Fase 2 de la auditoría, 08-12-2026): la tarifa del contrato, la base
-        # SOAT, las fechas y las páginas radicadas. Movida tal cual a
-        # `_preparar_tarifa_y_fechas`, sin cambiar una regla ni el orden.
-        _etapa2 = await self._preparar_tarifa_y_fechas(
-            data, info_tarifa, texto_base, _fecha_servicio, _fecha_servicio_cierta, _rips_servicio
-        )
-        _aviso_fila_apartada = _etapa2.aviso_fila_apartada
-        info_tarifa = _etapa2.info_tarifa
-        # Se lee más abajo con `locals().get("_primera_soat")`: vuelve aunque sea None.
-        _primera_soat = _etapa2.primera_soat
-        _fecha_del_anexo = _etapa2.fecha_del_anexo
-        _fecha_limite = _etapa2.fecha_limite
-        _primera_del_rips = _etapa2.primera_del_rips
-        # Se lee más abajo con `locals().get("_rips_del_plan_leido")`.
-        _rips_del_plan_leido = _etapa2.rips_del_plan_leido
-        _anio_del_plan = _etapa2.anio_del_plan
-        _radicados = _etapa2.radicados
+        texto_base: str,
+        few_shots: list[str] | None,
+        hint_gestor: str,
+        info_tarifa: dict | None,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+    ) -> "_LaEntidadYLosCodigos":
+        """Etapa 4 de `analizar`: la entidad efectiva, los ejemplos, los códigos, los
+        subconceptos y el valor de la glosa.
 
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que la etapa 3 dejó entre ella y la etapa 2, movidos tal cual, con sus
+        comentarios y en el mismo orden:
+
+        - la entidad que dice el texto manda sobre la del desplegable (Ronda 19);
+        - a una ARL o a un régimen propio no se le sirven los ejemplos del régimen de salud;
+        - la bandera de la salida estructurada;
+        - los códigos de la glosa, el principal y los subconceptos;
+        - el valor de cada causal y el pedazo de la glosa que le toca al código principal;
+        - de dónde sale el CUPS, las unidades de lo facturado y el código SOAT con que
+          liquidó la entidad (P-60);
+        - sin glosa no hay dictamen: termina el análisis con `GlosaSinDatosError`.
+
+        Escribe en `self` lo mismo que antes (`_eps_alerta_actual` y
+        `_subconceptos_actuales`) y corrige `data.eps` igual. `analizar` recibe de vuelta once
+        valores con los mismos nombres (sin el `_` del principio); cuatro de ellos los lee
+        más abajo también con `locals()`: `codigo_det`, `valor_raw`, `valor_de_la_glosa` e
+        `info_tarifa`.
+        """
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -17847,6 +17857,85 @@ class GlosaService:
                 "el concepto no trae la glosa de la entidad; no se generó dictamen"
             )
             raise GlosaSinDatosError(MENSAJE_CONCEPTO_SIN_GLOSA)
+        return _LaEntidadYLosCodigos(
+            few_shots=few_shots,
+            flag_campos=_flag_campos,
+            codigos_detectados=codigos_detectados,
+            codigo_det=codigo_det,
+            prefijo=prefijo,
+            valor_raw=valor_raw,
+            valor_de_la_glosa=valor_de_la_glosa,
+            tramo_del_principal=tramo_del_principal,
+            texto_del_cups=_texto_del_cups,
+            info_tarifa=info_tarifa,
+            soat_de_la_entidad=_soat_de_la_entidad,
+        )
+
+    @_grab.grabar_analisis
+    async def analizar(
+        self,
+        data: GlosaInput,
+        contexto_pdf: str = "",
+        contratos_db: dict = None,
+        few_shots: list[str] = None,
+        info_tarifa: dict = None,
+        hint_gestor: str = "",
+        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
+    ) -> GlosaResult:
+        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
+        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
+        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
+        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
+        few_shots = _entrada.few_shots
+        _pidio_la_cifra = _entrada.pidio_la_cifra
+        texto_base = _entrada.texto_base
+        _evidencia_leida = _entrada.evidencia_leida
+        _fecha_servicio = _entrada.fecha_servicio
+        _rips_servicio = _entrada.rips_servicio
+        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
+        _nota_fecha_rips = _entrada.nota_fecha_rips
+        # ── Etapa 2 (Fase 2 de la auditoría, 08-12-2026): la tarifa del contrato, la base
+        # SOAT, las fechas y las páginas radicadas. Movida tal cual a
+        # `_preparar_tarifa_y_fechas`, sin cambiar una regla ni el orden.
+        _etapa2 = await self._preparar_tarifa_y_fechas(
+            data, info_tarifa, texto_base, _fecha_servicio, _fecha_servicio_cierta, _rips_servicio
+        )
+        _aviso_fila_apartada = _etapa2.aviso_fila_apartada
+        info_tarifa = _etapa2.info_tarifa
+        # Se lee más abajo con `locals().get("_primera_soat")`: vuelve aunque sea None.
+        _primera_soat = _etapa2.primera_soat
+        _fecha_del_anexo = _etapa2.fecha_del_anexo
+        _fecha_limite = _etapa2.fecha_limite
+        _primera_del_rips = _etapa2.primera_del_rips
+        # Se lee más abajo con `locals().get("_rips_del_plan_leido")`.
+        _rips_del_plan_leido = _etapa2.rips_del_plan_leido
+        _anio_del_plan = _etapa2.anio_del_plan
+        _radicados = _etapa2.radicados
+
+        # ── Etapa 4 (Fase 2 de la auditoría, 10-12-2026): la entidad efectiva, los
+        # ejemplos, los códigos, los subconceptos y el valor de la glosa. Movida tal cual a
+        # `_la_entidad_y_los_codigos`, sin cambiar una regla ni el orden.
+        _etapa4 = self._la_entidad_y_los_codigos(
+            data,
+            texto_base,
+            few_shots,
+            hint_gestor,
+            info_tarifa,
+            _fecha_servicio,
+            _fecha_servicio_cierta,
+        )
+        few_shots = _etapa4.few_shots
+        _flag_campos = _etapa4.flag_campos
+        codigos_detectados = _etapa4.codigos_detectados
+        # Estos cuatro se leen más abajo también con `locals().get(...)`.
+        codigo_det = _etapa4.codigo_det
+        valor_raw = _etapa4.valor_raw
+        valor_de_la_glosa = _etapa4.valor_de_la_glosa
+        info_tarifa = _etapa4.info_tarifa
+        prefijo = _etapa4.prefijo
+        tramo_del_principal = _etapa4.tramo_del_principal
+        _texto_del_cups = _etapa4.texto_del_cups
+        _soat_de_la_entidad = _etapa4.soat_de_la_entidad
 
         # ── Etapa 3 (Fase 2 de la auditoría, 08-12-2026): los días hábiles, la
         # extemporaneidad y lo que el hospital acepta en el texto. Movida tal cual a

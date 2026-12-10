@@ -46,8 +46,12 @@ class TestLaDeteccionAlcanzaTodosLosCaminos:
     """Estaba dentro de la rama de IA: los caminos de texto fijo no la veían."""
 
     def test_se_detecta_antes_de_elegir_el_camino(self):
+        # 10-12-2026 (Fase 2 de la auditoría, etapa 4): la detección se mudó tal cual a
+        # `_la_entidad_y_los_codigos`, que `analizar` llama antes de elegir el camino.
+        # Se mira que esté en la etapa y que la etapa vaya antes del texto fijo.
+        assert "[SUBCONCEPTOS]" in inspect.getsource(GlosaService._la_entidad_y_los_codigos)
         src = inspect.getsource(GlosaService.analizar)
-        i_det = src.index("[SUBCONCEPTOS]")
+        i_det = src.index("self._la_entidad_y_los_codigos(")
         # 07-10-2026: la ratificación se arma con `_ratificacion_con_la_cuenta`
         # (el texto del área, con la cuenta del motor en las de tarifa).
         i_texto_fijo = src.index("argumento_fijo = _ratificacion_con_la_cuenta(")

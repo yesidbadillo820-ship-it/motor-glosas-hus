@@ -82,7 +82,7 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - Lo que mostró: TA2901 («Recargos no pactados», Facturación y Contratación) es la
     primera causa de agosto a noviembre: $10.136.463.663 de los $19.681.236.106 (51 %).
     Por la causal DE y por la hoja DEVOLUCIONES, $0.
-- [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+- [x] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
   - Preparado el 02-12, en el paquete del 02-12 (PU-33). Con la bandera, el escrito
     que el gate no aprueba sale NO LISTO con el motivo. Cada corrida del gate queda
     guardada; antes no la guardaba nadie. La reversa a mano es un archivo que lo apaga
@@ -103,6 +103,9 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     NO LISTO de 37,2 % a 40,8 %, Claude con 59 llamadas y US$ 5,82, y de 16,3 a 25,9 s por
     análisis. La medición dice ahora «llamadas a Claude» (decía «todas») y qué citas dio
     el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
+  - 09-12: la semana se cerró y Yesid decidió P-295 c) (G-73): el gate sigue revisando y
+    solo el caso difícil va a Claude, con tope de US$ 50 al mes (#1460, fusionado el
+    09-12). Lo que mostró la medición del 10-12 está en el #1493, en borrador.
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
@@ -226,7 +229,7 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
   cobertura: las pruebas recorren el 89,5 % de `app/`
   (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los `except: pass` y los `open()` sin
   codificación ya estaba resuelto en `app/`.
-- [ ] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
+- [x] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
   347 papeles reales en cada batería.
   - 07-12, en la noche: **1.2 y 1.3 hechos** (con el «Sigue» de Yesid y G-71), en la rama
     `opencode/auditoria-fase-1`:
@@ -236,7 +239,7 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - 1.3: el gate del contenedor mide la cobertura de `glosa_service.py` y sale ROJO si
       baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
       lo decide Yesid (P-311).
-  - Se marca cuando se fusione (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
+  - Fusionada el 09-12 (#1445) (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
 - [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
   - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
     fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
@@ -246,12 +249,16 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
   - 08-12: **etapa 3 hecha**, en la rama `opencode/auditoria-fase-2-etapa-3`: los días
     hábiles, la extemporaneidad y lo aceptado en el texto (97 renglones) mudados tal cual
     a `_contar_los_dias`.
-    - Siguen: la entidad, los códigos y el valor (entre la 2 y la 3), el final y el
-      bloque gigante del medio, una por PR.
+  - Las etapas 1, 2 y 3 se fusionaron el 09-12 (#1449, #1450 y #1452).
+  - 10-12: **etapa 4 hecha**, en la rama `opencode/auditoria-fase-2-etapa-4`: la entidad,
+    los ejemplos, los códigos, los subconceptos y el valor (260 renglones, entre la 2 y
+    la 3) mudados tal cual a `_la_entidad_y_los_codigos`. La red notó los 11 daños de 11.
+    - Siguen: el final de `analizar` y el bloque gigante del medio, por partes, una por PR.
     - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g y 3i).
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y 3j).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
-  cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
+  cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
+  480 minutos (P-311, (3), G-73).
   - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`
     (sale de la de la Fase 1):
     - 3.3: cerrar sesión y cambiar la clave anulan los tokens de verdad, en todos los
@@ -259,29 +266,32 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - 3.4: tope por minuto en las 13 rutas que llaman a la IA;
     - 3.1: el inventario de lo que las páginas traen en línea;
     - 3.2: la CSP en modo «solo avisar», apagada por defecto (`CSP_SOLO_AVISAR=1`).
-    - Falta: encender la CSP de verdad (mover los manejadores de `index.html`, semanas)
-      y la renovación del token, que solo hace falta si se acortan los 480 minutos.
-    - Se marca cuando se fusione y se encienda la CSP
+    - Fusionada el 09-12 (#1446).
+    - Falta encender la CSP de verdad (mover los manejadores de `index.html`, semanas). La
+      renovación del token no hace falta: los 480 minutos se quedan.
+    - Se marca cuando se encienda la CSP
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
 - [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
   o PostgreSQL con esos números (lo decide Yesid).
   - 08-12: **4.1 hecha**, en la rama `opencode/auditoria-fase-4`: la migración base
     reproduce la base desde cero, una prueba compara las dos bases, los ALTER del
     arranque quedan congelados y el arranque sella la base del PC sin tocarla.
-    - Falta el caso real: `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después del
-      sellado.
+    - El caso real: el 10-12, `tools\COMPARAR_LA_BASE.cmd` en el PC, ya con el sellado,
+      dijo «IGUAL AL MODELO».
     - 4.3, sin el PC: los diez listados que más llama la página no tienen N+1 (las mismas
       consultas con 10 glosas que con 40), y una prueba lo deja así.
     - 4.3, segunda parte (rama `opencode/auditoria-fase-4-3`, sección 3h): de 8 listados de
       conciliación, agenda y radicación, la lista de mesas preguntaba por cada mesa (42
       consultas con 40 mesas); ahora hace 3, con las mismas cifras. Los demás no crecían.
+    - 4.1 y 4.3 se fusionaron el 09-12 (#1447 y #1451).
     - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
-    - Se marca cuando se fusione y se compare la base del PC
+    - Se marca cuando estén 4.2 y 4.4
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
   - 08-12: en la rama `opencode/auditoria-fase-5`, lo que no necesita el PC: contrato de
     respuesta en cuatro rutas de glosas, ninguna ruta tapa a otra (los prefijos
     repetidos no tapaban nada) y las «213 marcas» eran la palabra «TODO» del español.
+    Fusionado el 09-12 (#1448).
     - Falta retirar la página vieja, pantalla por pantalla: lo decide Yesid.
     - Sin fecha de cierre: no se marca (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección
       3e).
