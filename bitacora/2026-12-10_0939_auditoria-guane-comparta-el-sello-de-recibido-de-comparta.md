@@ -44,18 +44,56 @@ propósito. Encontró siete fallas y las arregló en el mismo PR:
 nuevas. De 43 daños hechos a propósito al programa, las pruebas notaron los 43. En 22.000
 páginas de prueba tardó 22 segundos.
 
+**PR #1494, fusionado el 10-12 a las 15:06.** La batería local sobre ese mismo código dio
+VERDE: 39.281 pruebas pasaron y 259 se saltaron, en 31:02, y la cobertura de
+`glosa_service.py` quedó en 88,08 % (piso: 87,70 %). El CI de GitHub no corrió por la
+falla de pago de la cuenta. Ningún trabajo tuvo máquina, así que el despliegue del PC lo
+aplica como NOCORRIO.
+
+**10-12, 10:54: la primera corrida con el caso real** (la corrió Yesid; fuente
+`RESUMEN_PARA_EL_CHAT_SELLOS_20261210_105407.txt`). Las cifras suman al peso, y la plata
+de la 8.1 es la misma de las glosadas ($325.304.839):
+
+| Lo que muestra el texto | Reclamadas | Reclamado | Con la 8.1 | En juego |
+|---|---:|---:|---:|---:|
+| sello de Comparta | 617 | $58.363.004 | 173 | $28.878.561 |
+| posible sello | 341 | $67.148.954 | 163 | $54.956.444 |
+| sin sello en el texto | 3.299 | $367.879.032 | 1.340 | $187.417.933 |
+| sin PDF | 138 | $92.437.611 | 65 | $54.051.901 |
+
+- Los 958 sellos son de 2019 a 2021: ninguno de la acreencia ni del recurso.
+- 817 están en la página de la factura, y 917 los marcó la palabra RADICADO.
+- Avisos para revisar primero:
+  - 36 con la fecha antes de la factura y 38 con la misma fecha;
+  - 23 con devolución o rechazo cerca;
+  - 58 en una página de la atención.
+
+**Lo que se vio en la hoja ESCANER** de `CONCILIACION_GUANE.xlsx`, el libro que subió
+Yesid el 09-12: la fecha de radicación está en 3.606 renglones, y son solo 29 fechas. La
+Clínica radicó por lotes, por ejemplo 759 facturas el 13-05-2021. Lo propuso Claude, con
+GC-08 y G-68: la versión 2026-12-10.2 cruza la fecha de cada sello con la del escáner, y
+arma una tabla por lote. Donde coinciden, el sello de Comparta y el registro de la Clínica
+dicen lo mismo; para las que no muestran sello, el lote dice qué oficio buscar.
+
+- La opción es `--conciliacion`. Solo lee NRO FACTURA, FECHA RADICACION y OBSERVACION, nunca
+  la columna del paciente, y no cambia el libro.
+- Se probó el lector con el libro real, aquí, solo con conteos: 4.159 números, 29 fechas,
+  624 «NO REPORTA», 18 mal escritas y 85 «DEVOLUCION».
+- Pruebas: 97. De 65 daños hechos a propósito, las pruebas notaron los 65. Otro daño
+  mostró un renglón que sobraba, y se quitó.
+
 #### PENDIENTE
 
-- **Correrla en el PC con el caso real** y subir el `RESUMEN_PARA_EL_CHAT_SELLOS` (solo
-  cifras). Antes hay que fusionar el PR, para que el autodespliegue la traiga.
+- ~~Correrla en el PC con el caso real~~: hecho el 10-12 a las 10:54 (arriba).
+- **Correr la versión 2026-12-10.2 con `--conciliacion`** y subir el resumen nuevo (solo
+  cifras). El comando está en `docs/AUDITORIA_GUANE_COMPARTA.md`.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
   frase y la página. Eso dice si las palabras sirven o hay que afinarlas.
 
 #### LO QUE SIGUE
 
-- Lo propone Claude, sin aprobar todavía: cruzar la fecha del sello con la fecha de
-  radicación de la hoja ESCANER de `CONCILIACION_GUANE.xlsx`. Serían dos fuentes
-  distintas para la misma fecha. Necesita la ruta de ese libro en el PC.
+- Con el cruce: por cada lote sin ningún sello que coincida, buscar el oficio de
+  radicación sellado de esa fecha (en el archivo de la Clínica o en el CD, P-230).
 - Lo de antes sigue igual: las 127 por buscar con soportes en el archivo de la Clínica,
   la búsqueda por paciente y el CD (P-230).
 
@@ -68,6 +106,11 @@ páginas de prueba tardó 22 segundos.
   los lugares (`juntar_lugares`), el Excel y el resumen. Usa `ls.objetivos`,
   `ls.documentos_de`, `ls.folios_de` y `rl.pdfs_con_solo_el_numero`, sin cambiarlos.
 - `tools/SELLOS_RADICACION_AUDITORIA.cmd` (nuevo, CRLF): el lanzador. Sesión normal.
-- `tests/test_tools/test_sellos_radicacion_auditoria.py` (nuevo): 70 pruebas.
+- `tests/test_tools/test_sellos_radicacion_auditoria.py` (nuevo): 70 pruebas; 97 con la
+  versión 2026-12-10.2.
+- Versión 2026-12-10.2 de `sellos_radicacion.py`: `leer_escaner`, `_numero_del_escaner`,
+  `_fecha_del_escaner`, `cruce_con_el_escaner`, `lotes_del_escaner`,
+  `seccion_del_escaner`, tres columnas más y la hoja `Por_lote_del_escaner`; la opción
+  `--conciliacion`.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección «El sello de recibido de Comparta en el
   PDF de cada factura (10-12)».

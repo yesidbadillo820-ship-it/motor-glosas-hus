@@ -26,8 +26,16 @@ REM  Entrega en 08_CRUCE_DEMANDA_FACTURAS_SOPORTES el Excel
 REM  SELLOS_DE_RADICACION_<fecha>.xlsx, y en 00_CONTROL_Y_BITACORA el
 REM  RESUMEN_PARA_EL_CHAT_SELLOS_<fecha>.txt, que trae solo cifras.
 REM
+REM  Con --conciliacion "<ruta de CONCILIACION_GUANE.xlsx>" (version
+REM  2026-12-10.2) cruza la fecha del sello con la de radicacion que anoto
+REM  la Clinica en la hoja ESCANER, y arma la tabla por lote: una fila por
+REM  cada fecha de radicacion. De esa hoja solo lee NRO FACTURA, FECHA
+REM  RADICACION y OBSERVACION: la columna del paciente no se toca.
+REM
 REM  COMO SE CORRE:
 REM    .\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\RESULTADOS"
+REM  y con el cruce, en el mismo renglon, al final:
+REM    --conciliacion "D:\...\CONCILIACION_GUANE.xlsx"
 REM
 REM  TIEMPO: un par de minutos. No abre los ZIP: lo lee todo de la base.
 REM
