@@ -22,8 +22,11 @@ from app.database import get_db
 from app.models.db import GlosaRecord, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
 from app.services.exportar_dgh import (
+    ENCABEZADO_ACEPTADO_SIN_REPARTIR,
     ENCABEZADO_CON_INSTRUCCIONES,
+    ENCABEZADO_FACTURAS_ACEPTADO_SIN_REPARTIR,
     ENCABEZADO_FACTURAS_CON_INSTRUCCIONES,
+    MOTIVO_ACEPTADO_SIN_REPARTIR,
     generar_excel_dgh,
     respondidas_entre,
 )
@@ -161,6 +164,10 @@ def exportar_formato_dgh(
     except ImportError:
         raise HTTPException(status_code=503, detail="openpyxl no instalado en el servidor")
 
+    # P-50 (09-12-2026): las que aceptaron una parte de la glosa entera, sin respuesta
+    # por concepto, también quedan por fuera, pero con su propio aviso.
+    sin_repartir = [f for f in fuera if f.get("motivo") == MOTIVO_ACEPTADO_SIN_REPARTIR]
+    con_instrucciones = [f for f in fuera if f.get("motivo") != MOTIVO_ACEPTADO_SIN_REPARTIR]
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
         usuario_rol=current_user.rol,
@@ -176,6 +183,12 @@ def exportar_formato_dgh(
             )
             + (f" · {len(fuera)} por fuera: NO LISTO en el motor" if fuera else "")
             + (f" · {len(sin_oid)} con renglones sin el Oid de DGH" if sin_oid else "")
+            # P-50: de las que quedaron por fuera, cuántas son por lo aceptado sin repartir.
+            + (
+                f" · de las que no van, {len(sin_repartir)} por lo aceptado sin repartir (P-50)"
+                if sin_repartir
+                else ""
+            )
         ),
     )
 
@@ -205,12 +218,17 @@ def exportar_formato_dgh(
                 ),
                 safe="",
             ),
-            ENCABEZADO_CON_INSTRUCCIONES: str(len(fuera)),
+            ENCABEZADO_CON_INSTRUCCIONES: str(len(con_instrucciones)),
             # Codificado (JSON y luego %XX): un encabezado HTTP no admite
             # cualquier carácter. La pantalla lo lee con
             # JSON.parse(decodeURIComponent(valor)).
             ENCABEZADO_FACTURAS_CON_INSTRUCCIONES: quote(
-                json.dumps(sorted({f["factura"] or str(f["glosa_id"]) for f in fuera})),
+                json.dumps(sorted({f["factura"] or str(f["glosa_id"]) for f in con_instrucciones})),
+                safe="",
+            ),
+            ENCABEZADO_ACEPTADO_SIN_REPARTIR: str(len(sin_repartir)),
+            ENCABEZADO_FACTURAS_ACEPTADO_SIN_REPARTIR: quote(
+                json.dumps(sorted({f["factura"] or str(f["glosa_id"]) for f in sin_repartir})),
                 safe="",
             ),
         },

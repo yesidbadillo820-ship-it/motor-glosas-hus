@@ -1024,7 +1024,7 @@ Yesid pidió quitarlo por la tarde.
 | Parte | Qué muestra |
 |---|---|
 | **Lo que el motor leyó en la glosa** | El código, el concepto y el valor objetado. |
-| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». |
+| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». Desde el 09-12-2026 (P-60), en una glosa de tarifa con la fecha del servicio del RIPS, si lo que reconoce la entidad es exactamente la tarifa SOAT de otro nivel del mismo servicio (por ejemplo, la incubadora de primer nivel, 38715, en vez de la de tercer nivel, 38735), el escrito dice con qué código liquidó la entidad y cuál le corresponde al hospital, que es de tercer y cuarto nivel. La frase la arma el motor con su tabla SOAT, no la IA. Si la IA no la copia, sale un aviso con la frase para pegarla con «✍ Corregir a mano». |
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
@@ -1814,6 +1814,15 @@ los roles.
 | **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 09-12-2026 (P-83), las glosas ACEPTADAS y PARCIALMENTE ACEPTADAS, con su código (RE9702, RE9801) y su valor aceptado, van en una hoja aparte, «ACEPTADAS», con las mismas columnas y los mismos filtros: así no se pierden y no se mezclan con lo defendido. Si se escoge un estado en el filtro, esa hoja no sale. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. Desde el 01-12-2026, **sin fechas baja lo que se respondió hoy**, por el día en que se respondió cada glosa o su concepto; para otro rango se ponen «Desde» y «Hasta» en «Filtros avanzados» (esas son las del día en que la glosa entró al motor). El aviso dice cuántas glosas trae el archivo. También desde el 01-12-2026, **cada concepto contestado en «Analizar» lleva su código y lo aceptado**, como en el PDF: antes llevaba los de la glosa entera, y un concepto que aceptaba plata salía con RE9901 y $ 0. Y si una glosa va con renglones sin el Oid de DGH (las que se crearon en «Analizar glosa» sin quedar unidas a un concepto del libro), un aviso dice de qué facturas: DGH no los puede cargar, así que se quitan antes de subirlo. Para el Ing., el archivo es el de «⬇ MASIVO para el Ing.», en «Subir Excel». |
 | **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. Desde el 01-12-2026 tampoco lleva las copias que «Analizar» deja ocultas (PN-82), que antes salían sin factura; en «Historial» tampoco salen. |
 | **CSV** | La lista en CSV. |
+
+**Lo aceptado de cada concepto en el Formato DGH** (09-12-2026, P-50). El DGH pide lo aceptado
+renglón por renglón. Cuando los conceptos de una glosa no tienen respuesta propia, cada
+renglón repetía lo aceptado de toda la glosa, y el DGH lo sumaba tantas veces como
+renglones. Ahora, si no se aceptó nada, cada renglón va en $ 0; si se aceptó todo, cada
+uno con su valor objetado. Si se aceptó una parte de toda la glosa en un solo escrito, no
+hay de dónde saber cuánto le toca a cada concepto: esa glosa no va en el archivo, y un
+aviso dice de qué facturas son. Se contesta cada concepto con su aceptado en «Analizar» y
+se vuelve a bajar. Con un solo concepto, todo lo aceptado es de ese concepto.
 
 ### 4.8 Vencimientos
 

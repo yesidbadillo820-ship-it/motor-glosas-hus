@@ -32709,6 +32709,21 @@ async function exportarFormatoDGH(){
         (soloHoy ? 'Para otras fechas, use «Filtros avanzados».' : 'Cárguelo al DGH.'),
         'success',{duracion:12000});
     }
+    // 09-12-2026 (P-50, G-73): cada concepto va con su propio aceptado. La glosa que
+    // aceptó una parte en un solo escrito, sin respuesta por concepto, no va: no hay
+    // de dónde repartir esa plata entre sus conceptos. Se dice de qué facturas.
+    var sinRepartir = parseInt(r.headers.get('X-Glosas-Aceptado-Sin-Repartir')||'0',10)||0;
+    if(sinRepartir>0){
+      var factsSR = [];
+      try { factsSR = JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Aceptado-Sin-Repartir')||'%5B%5D')); } catch(_e){ factsSR = []; }
+      var listaSR = factsSR.slice(0,6).join(', ') + (factsSR.length>6 ? ' y ' + (factsSR.length-6) + ' más' : '');
+      toast('Ojo: lo aceptado no se puede repartir',
+        (sinRepartir===1 ? '1 glosa no va en este archivo' : sinRepartir+' glosas no van en este archivo') +
+        (listaSR ? ' (' + listaSR + ')' : '') +
+        ': aceptó una parte de toda la glosa en un solo escrito, y el DGH pide lo aceptado de cada concepto. ' +
+        'Conteste cada concepto con su aceptado en «Analizar» y vuelva a descargar.',
+        'warning',{duracion:20000});
+    }
     // 01-12-2026 (el Excel del 01-12): los renglones sin el Oid de DGH van en el
     // archivo, pero DGH no los puede cargar (CO-26). Se dice de qué facturas.
     var sinOid = parseInt(r.headers.get('X-Glosas-Sin-Oid')||'0',10)||0;
