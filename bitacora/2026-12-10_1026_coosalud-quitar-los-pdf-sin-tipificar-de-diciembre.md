@@ -81,19 +81,74 @@ contra `\\prime`**: eso lo hace Yesid (Mandamiento 12).
 `radicacion_2026`. Por eso los comandos usan la ruta `\\prime` completa y
 ninguna letra.
 
+**Lo que dio en `\\prime` (10-12, en la mañana).** El PASO 1 recorrió 42.388
+archivos: KARIN 13.813, LILIANA 12.693, SOFIA 15.673 y FACTURAS DEVUELTAS 209.
+De esos, 28.885 son PDF:
+
+- **Se quedan** 25.952 tipificados y 12 con un código que no está en la lista.
+- **Se quitan** 2.861 PDF pelados, cada uno con su FEV al lado: KARIN 1,
+  LILIANA 1.263, SOFIA 1.577 y FACTURAS DEVUELTAS 20. Pesan 299,5 MB, unos
+  107 KB cada uno; el `HUS588008.pdf` de la captura pesa 102 KB, así que son la
+  misma clase de archivo.
+- **Quedan para revisar, sin tocar,** 60:
+  - 35 `HUS….pdf` sin su FEV en la carpeta;
+  - 23 nombres sin tipificar;
+  - 2 que empiezan con el número de la factura.
+- Cuadra: 25.952 + 12 + 2.861 + 60 = 28.885.
+
+El piloto quitó 1 solo PDF:
+`KARIN\ENV-239789-V-REFACTURACION\IMG\HUS587418\HUS587418.pdf`. Yesid creyó
+que el PASO 2 se había quedado corto: «HUS588008.pdf no se quitó», «solo quitó
+uno». El aviso del piloto no fue lo bastante claro. Se le dijo que repitiera el
+PASO 2 (flecha arriba y Enter) para quitar los otros 2.860.
+
+**Lo que se vio en los primeros 15 para revisar (Mandamiento 8).**
+
+- `RAN900006037_HUS591770.pdf` (KARIN) no tiene el guion bajo después de `RAN`.
+  Debería llamarse `RAN_900006037_HUS591770.pdf`.
+- En LILIANA hay dos PDF cuyo número no es el de su carpeta:
+  - `HUS594023.pdf`, en la carpeta `HUS594049`;
+  - `HUS599091.pdf`, en la carpeta `HUS599051`.
+- `RESUMEN DE ATENCION.pdf` está sin tipificar en dos carpetas: KARIN
+  `HUS600452` y LILIANA `HUS595297`.
+- `Acuse_HUS588535.pdf` (KARIN, en `ENV-239688`) está sin tipificar.
+- Hay 8 `HUS….pdf` de LILIANA sin la FEV en su carpeta. Puede que sean el único
+  PDF de esas facturas: no se quitan.
+
+**PASO 3 nuevo.**
+
+- **Por qué se cambió:** el primero leía `MOVIDOS.csv`, que el PASO 2 escribe
+  al final. Si la ventana se cerraba a mitad, lo que ya se había quitado no
+  quedaba anotado y ese PASO 3 no lo devolvía.
+- **Qué hace ahora:** devuelve todo lo que esté en `RESPALDO` a la misma ruta
+  de `\\prime`.
+- **Cómo se probó:** con el PASO 2 que Yesid ya había corrido y una corrida
+  cortada a mitad (2 PDF movidos sin anotar y 1 copiado sin borrar). Repetir el
+  PASO 2 no perdió nada, y el PASO 3 nuevo dejó todo igual que al principio.
+- **La LISTA:** se agregó un comando que solo lee. Muestra los 60 para revisar
+  y los 12 de código raro, cada uno con lo que hay en su carpeta, y lo deja en
+  `PARA_REVISAR.txt`.
+
 #### PENDIENTE
 
-- Yesid corre el **PASO 1** y manda el resumen: cuántos se quitan y cuáles
-  quedan para revisar.
-- Después corre el **PASO 2** dos veces: primero el piloto, mira la carpeta, y
-  luego el resto.
-- Los que salgan para revisar los decide él; el comando no los toca.
+- Yesid repite el **PASO 2** para quitar los otros 2.860. Si nada falla, el
+  resultado es 2.860 QUITADO y 1 YA ESTABA QUITADO (el del piloto).
+- Corre la **LISTA** y manda lo que sale, para decidir qué se hace con los 60:
+  - corregir el nombre del RAN;
+  - revisar los dos PDF con el número cambiado;
+  - tipificar los RESUMEN DE ATENCION;
+  - decidir sobre los 35 sin FEV.
+
+  El comando no los toca: los decide él.
 - Cuando confirme que todo quedó bien, puede borrar la carpeta `RESPALDO`.
 
 #### LO QUE SIGUE
 
-- Si el resumen trae nombres que no caen en la regla (por ejemplo, copias
-  «(1)» que también quiera quitar), se ajusta y se vuelve a pasar el PASO 1.
+- Si se vuelve bot: que el piloto pregunte en la misma corrida «¿Quito los
+  demás? (S/N)», para que nadie crea que el comando se quedó corto. Fue lo que
+  le pasó a Yesid el 10-12.
+- Si la lista trae nombres que no caen en la regla (por ejemplo, copias «(1)»
+  que también quiera quitar), se ajusta y se vuelve a pasar el PASO 1.
 - Se le ofreció volverlo un bot de doble clic que sirva para cualquier mes y
   entidad («¿lo implemento?»). No se hace mientras no lo pida.
 
@@ -253,40 +308,67 @@ ninguna letra.
 }
 ```
 
-**PASO 3 — DESHACER (solo si hace falta)**
+**PASO 3 — DESHACER (versión nueva del 10-12: devuelve todo lo que esté en RESPALDO)**
 
 ```powershell
 & {
-  # PASO 3 - DESHACER (solo si hace falta). Devuelve a \\prime lo que quito el PASO 2.
+  # PASO 3 - DESHACER (solo si hace falta). Devuelve a su carpeta de \\prime todo lo que este en RESPALDO.
+  # No depende de MOVIDOS.csv: sirve aunque el PASO 2 se haya cortado a mitad.
+  $base = '\\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD'
   $docs = 'D:\USUARIO CARTERA\Documents'
   if (-not (Test-Path -LiteralPath $docs)) { $docs = 'D:\' }
   $salida = [System.IO.Path]::Combine($docs, 'PDF SIN TIPIFICAR COOSALUD 10-12-2026')
-  $log = [System.IO.Path]::Combine($salida, 'MOVIDOS.csv')
-  if (-not (Test-Path -LiteralPath $log)) { Write-Host 'No hay nada que deshacer: el PASO 2 no ha quitado nada.' -ForegroundColor Red; return }
-  $filas = @(Import-Csv -LiteralPath $log -Encoding UTF8 -UseCulture | Where-Object Estado -eq 'QUITADO')
-  Write-Host "Se van a devolver $($filas.Count) PDF a su carpeta."
-  $i = 0
-  $hechos = @(foreach ($f in $filas) {
+  $respaldo = [System.IO.Path]::Combine($salida, 'RESPALDO')
+  if (-not (Test-Path -LiteralPath $respaldo)) { Write-Host 'No hay nada que deshacer: no existe la carpeta RESPALDO.' -ForegroundColor Red; return }
+  $raiz = (Get-Item -LiteralPath $respaldo).FullName.TrimEnd('\', '/')
+  $archivos = @(Get-ChildItem -LiteralPath $respaldo -Recurse -File)
+  Write-Host "En el respaldo hay $($archivos.Count) PDF para devolver."
+  $log = [System.IO.Path]::Combine($salida, 'DEVUELTOS.csv')
+  $i = 0; $cuenta = @{}
+  foreach ($a in $archivos) {
     $i++
-    if ($i % 200 -eq 0) { Write-Host "   $i de $($filas.Count)..." }
+    if ($i % 200 -eq 0) { Write-Host "   $i de $($archivos.Count)..." }
+    $original = [System.IO.Path]::Combine($base, $a.FullName.Substring($raiz.Length).TrimStart('\', '/'))
     try {
-      if (Test-Path -LiteralPath $f.Ruta_original) { $estado = 'YA ESTABA EN SU SITIO' }
-      elseif (-not (Test-Path -LiteralPath $f.Ruta_respaldo)) { $estado = 'NO ESTA EN EL RESPALDO' }
-      elseif (-not (Test-Path -LiteralPath ([System.IO.Path]::GetDirectoryName($f.Ruta_original)))) { $estado = 'NO SE DEVOLVIO: su carpeta ya no existe' }
+      if (Test-Path -LiteralPath $original) { $estado = 'YA ESTABA EN SU SITIO (la copia sigue en el respaldo)' }
+      elseif (-not (Test-Path -LiteralPath ([System.IO.Path]::GetDirectoryName($original)))) { $estado = 'NO SE DEVOLVIO: su carpeta ya no existe' }
       else {
-        [System.IO.File]::Copy($f.Ruta_respaldo, $f.Ruta_original, $false)
-        if ((Get-Item -LiteralPath $f.Ruta_original).Length -eq (Get-Item -LiteralPath $f.Ruta_respaldo).Length) {
-          [System.IO.File]::Delete($f.Ruta_respaldo); $estado = 'DEVUELTO'
-        }
+        [System.IO.File]::Copy($a.FullName, $original, $false)
+        if ((Get-Item -LiteralPath $original).Length -eq $a.Length) { [System.IO.File]::Delete($a.FullName); $estado = 'DEVUELTO' }
         else { $estado = 'REVISAR: la copia devuelta no pesa lo mismo' }
       }
     }
     catch { $estado = 'ERROR: ' + $_.Exception.Message }
-    [pscustomobject]@{ Fecha = (Get-Date).ToString('dd/MM/yyyy HH:mm:ss'); Usuario = $env:USERNAME; Estado = $estado; Ruta_original = $f.Ruta_original; Ruta_respaldo = $f.Ruta_respaldo }
-  })
-  if ($hechos.Count) { $hechos | Export-Csv -LiteralPath ([System.IO.Path]::Combine($salida, 'DEVUELTOS.csv')) -NoTypeInformation -Encoding UTF8 -UseCulture -Append }
+    [pscustomobject]@{ Fecha = (Get-Date).ToString('dd/MM/yyyy HH:mm:ss'); Usuario = $env:USERNAME; Estado = $estado; Ruta_original = $original; Ruta_respaldo = $a.FullName } |
+      Export-Csv -LiteralPath $log -NoTypeInformation -Encoding UTF8 -UseCulture -Append
+    $cuenta[$estado] = 1 + [int]$cuenta[$estado]
+  }
   Write-Host ''
   Write-Host '===== RESULTADO ====='
-  $hechos | Group-Object Estado | Sort-Object Name | ForEach-Object { Write-Host ('{0,7}  {1}' -f $_.Count, $_.Name) }
+  $cuenta.GetEnumerator() | Sort-Object Name | ForEach-Object { Write-Host ('{0,7}  {1}' -f $_.Value, $_.Name) }
+}
+```
+
+**LISTA — los 60 para revisar y los 12 de código raro, con lo que hay en su carpeta (solo lee)**
+
+```powershell
+& {
+  # LISTA - solo lee. Los PDF que quedaron para revisar y los de codigo raro, con lo que hay en su carpeta.
+  $docs = 'D:\USUARIO CARTERA\Documents'
+  if (-not (Test-Path -LiteralPath $docs)) { $docs = 'D:\' }
+  $salida = [System.IO.Path]::Combine($docs, 'PDF SIN TIPIFICAR COOSALUD 10-12-2026')
+  $csv = [System.IO.Path]::Combine($salida, 'REVISION.csv')
+  if (-not (Test-Path -LiteralPath $csv)) { Write-Host 'Primero corra el PASO 1.' -ForegroundColor Red; return }
+  $filas = @(Import-Csv -LiteralPath $csv -Encoding UTF8 -UseCulture | Where-Object { $_.Que_pasa -like 'REVISAR*' -or $_.Que_pasa -like '*codigo que no esta*' } | Sort-Object Que_pasa, Gestor, Carpeta, Archivo)
+  $lineas = @(foreach ($f in $filas) {
+    $hay = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetDirectoryName($f.Ruta)) -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join ', '
+    '{0} | {1} | {2} | {3}' -f $f.Que_pasa, $f.Gestor, $f.Carpeta, $f.Archivo
+    '    en la carpeta: ' + $hay
+  })
+  $txt = [System.IO.Path]::Combine($salida, 'PARA_REVISAR.txt')
+  [System.IO.File]::WriteAllLines($txt, [string[]]$lineas, [System.Text.Encoding]::UTF8)
+  $lineas | ForEach-Object { Write-Host $_ }
+  Write-Host ''
+  Write-Host "Son $($filas.Count). Quedo tambien en: $txt" -ForegroundColor Green
 }
 ```
