@@ -284,8 +284,8 @@ def main(argv=None) -> int:
     if not args.no_abrir and hasattr(os, "startfile"):
         try:
             os.startfile(str(ruta))  # noqa: S606 - abre el Excel en el PC del auditor
-        except OSError:
-            pass
+        except OSError as e:
+            rc.log(f"  [!] El Excel no se abrio solo ({e}): abralo desde la ruta de arriba.")
     return 0
 
 

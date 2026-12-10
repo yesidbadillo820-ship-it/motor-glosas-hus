@@ -314,12 +314,22 @@ def atender_dialogo(d) -> None:
             d.dismiss()
         else:
             d.accept()
-    except Exception:
-        pass
+    except Exception as e:
+        log(f"      [!] No pude cerrar una ventanita del navegador: {compacto(mensaje, 120)} ({e})")
 
 
 def log(msg: str = "") -> None:
     print(msg, flush=True)
+
+
+_YA_AVISADO: set[str] = set()
+
+
+def avisar_una_vez(clave: str, msg: str) -> None:
+    """Un aviso que saldria en cada paquete, toda la noche, sale una sola vez."""
+    if clave not in _YA_AVISADO:
+        _YA_AVISADO.add(clave)
+        log(msg)
 
 
 def ahora() -> str:
@@ -1198,8 +1208,11 @@ def deshacer_correcciones(salida: Path) -> int:
             nombre.rename(
                 nombre.with_name(nombre.stem + f"_DESHECHO_{dt.datetime.now():%d%m%Y_%H%M%S}.csv")
             )
-        except OSError:
-            pass
+        except OSError as e:
+            log(
+                f"  [!] No pude marcar {nombre.name} como deshecho ({e}). Si usa otra vez la"
+                " opcion 8, esas salen YA ESTABA COMO ANTES y no se toca nada."
+            )
     log("")
     log(f"  DESHACER LAS CORRECCIONES - {ahora()}")
     for k, v in sorted(cuenta.items()):
@@ -1438,7 +1451,7 @@ def tomar_ventana(salida: Path, parte: int, partes: int) -> str:
         try:
             prueba = _bloquear(otro)
         except OSError:
-            continue  # no se puede abrir: no es de una ventana viva
+            continue  # adorno: si no se deja abrir no es otra ventana (una viva solo lo bloquea)
         if prueba is None:
             fh.close()
             return (
@@ -1453,7 +1466,7 @@ def soltar_ventanas() -> None:
     while _VENTANAS_TOMADAS:
         try:
             _VENTANAS_TOMADAS.pop().close()
-        except OSError:
+        except OSError:  # adorno: al salir; Windows suelta el candado al cerrar el programa
             pass
 
 
@@ -1504,7 +1517,12 @@ class Registro:
                     continue
                 with open(ruta, encoding="utf-8-sig", newline="") as fh:
                     filas = list(csv.DictReader(fh, delimiter=";"))
-            except OSError:
+            except OSError as e:
+                avisar_una_vez(
+                    f"refrescar {ruta}",
+                    f"  [!] No pude leer {ruta.name} ({e}). Lo intento otra vez antes de cada"
+                    " paquete; mientras no lo lea, lo que diga no se tiene en cuenta.",
+                )
                 continue
             self._vistos[ruta] = marca
             leidos += 1
@@ -1586,7 +1604,10 @@ def leer_registros(salida: Path) -> dict[str, dict]:
                     previo = ultimos.get(fac)
                     if previo is None or _fecha(fila) >= _fecha(previo):
                         ultimos[fac] = fila
-        except OSError:
+        except OSError as e:
+            avisar_una_vez(
+                f"registros {ruta}", f"  [!] No pude leer {ruta.name} ({e}): no se tuvo en cuenta."
+            )
             continue
     return ultimos
 
@@ -1600,7 +1621,12 @@ def leer_enviadas(salida: Path) -> set[str]:
                 for fila in csv.DictReader(fh, delimiter=";"):
                     if (fila.get("Resultado") or "").strip() == R_ENVIANDO:
                         enviadas.add((fila.get("Factura") or "").strip().upper())
-        except OSError:
+        except OSError as e:
+            avisar_una_vez(
+                f"enviadas {ruta}",
+                f"  [!] No pude leer {ruta.name} ({e}): lo que mando esa ventana no se tuvo en"
+                " cuenta para buscar antes de reenviar.",
+            )
             continue
     enviadas.discard("")
     return enviadas
@@ -1625,7 +1651,9 @@ def limpiar_descargas_del_perfil(perfil: Path) -> None:
             for tabla in ("downloads", "downloads_url_chains", "downloads_slices"):
                 try:
                     con.execute(f"DELETE FROM {tabla}")
-                except sqlite3.Error:
+                except (
+                    sqlite3.Error
+                ):  # adorno: esa tabla no esta en todas las versiones del navegador
                     pass
             con.commit()
         finally:
@@ -1660,7 +1688,7 @@ def copiar_entero(origen: Path, destino: Path) -> None:
     except OSError:
         try:
             tmp.unlink()
-        except OSError:
+        except OSError:  # adorno: limpiar la copia a medias; el error de la copia sigue (raise)
             pass
         raise
 
@@ -1952,7 +1980,7 @@ def primero(*localizadores):
         try:
             if loc.count() > 0:
                 return loc.first
-        except Exception:
+        except Exception:  # adorno: ese localizador no sirve en esta pagina; se prueba el siguiente
             continue
     return None
 
@@ -2055,7 +2083,7 @@ class Portal:
                     log(f"  [OK] Ya esta adentro del portal ({ahora()}).")
                     self.entro = True
                     return
-            except Exception:
+            except Exception:  # adorno: la pagina esta cambiando; se vuelve a mirar en 2 segundos
                 pass
             if time.time() - aviso > (600 if self.entro else 60):
                 log(f"      ... sigo esperando que entre al portal ({ahora()})")
@@ -2080,7 +2108,8 @@ class Portal:
                 try:
                     self.page.get_by_text(esperar).first.wait_for(timeout=30000)
                 except Exception:
-                    pass
+                    que = getattr(esperar, "pattern", esperar)
+                    log(f"      (en 30 s no vi '{que}' en {ruta}; sigo)")
             return
         raise CambioPortal(f"no pude abrir {ruta}")
 
@@ -2096,7 +2125,7 @@ class Portal:
                     el = loc.nth(i)
                     if el.is_visible() and el.is_editable():
                         return el
-            except Exception:
+            except Exception:  # adorno: ese localizador no sirve aqui; se prueba el siguiente
                 continue
         # ultimo recurso: la ultima caja de texto visible (las fechas van antes)
         try:
@@ -2105,7 +2134,7 @@ class Portal:
                 el = cajas.nth(i)
                 if el.is_visible() and el.is_editable():
                     return el
-        except Exception:
+        except Exception:  # adorno: sin caja devuelve None, y buscar() lo dice con su foto
             pass
         return None
 
@@ -2174,7 +2203,7 @@ class Portal:
                 href = a.get_attribute("href") or ""
                 if re.search(r"/facturas/(?!envios(?:/|$))[^/?#]+", href):
                     return a
-        except Exception:
+        except Exception:  # adorno: sin enlace devuelve None, y quien llama prueba con Ver
             pass
         return None
 
@@ -2189,7 +2218,7 @@ class Portal:
         href = ""
         try:
             href = enlace.get_attribute("href") or ""
-        except Exception:
+        except Exception:  # adorno: sin la direccion, se abre con un clic (abajo)
             pass
         if not href or href.startswith(("#", "javascript:")):
             self._clic(enlace)
@@ -2261,7 +2290,7 @@ class Portal:
             try:
                 if b is not None and b.is_visible():
                     return True
-            except Exception:
+            except Exception:  # adorno: la pagina esta cargando; se vuelve a mirar en medio segundo
                 pass
             self._pausa(0.5)
         return False
@@ -2317,7 +2346,7 @@ class Portal:
             s = listas.nth(i)
             try:
                 opciones = s.locator("option").all_inner_texts()
-            except Exception:
+            except Exception:  # adorno: esa lista no se deja leer; se prueba la siguiente
                 continue
             for o in opciones:
                 if SEDE in o:
@@ -2517,7 +2546,9 @@ class Portal:
                     return True
         except ConAvisos:
             raise
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: si ahora no se puede mirar, la vuelta siguiente del envio mira otra vez
             pass
         return False
 
@@ -2555,7 +2586,7 @@ class Portal:
             self._soltar_red(red)
         try:
             self.page.wait_for_load_state("domcontentloaded", timeout=60000)
-        except Exception:
+        except Exception:  # adorno: la pagina puede seguir cargando; leer_resultado() espera y mira
             pass
         return self.page.url
 
@@ -2573,7 +2604,7 @@ class Portal:
                     red["ultimo"] = time.time()
                 elif req.resource_type in ("xhr", "fetch", "document"):
                     red["ultimo"] = time.time()
-            except Exception:
+            except Exception:  # adorno: un evento de red que no se deja leer no cambia la espera
                 pass
 
         def llega(req) -> None:
@@ -2583,14 +2614,14 @@ class Portal:
                     red["ultimo"] = time.time()
                 elif req.resource_type in ("xhr", "fetch", "document"):
                     red["ultimo"] = time.time()
-            except Exception:
+            except Exception:  # adorno: un evento de red que no se deja leer no cambia la espera
                 pass
 
         for evento, cb in (("request", sale), ("requestfinished", llega), ("requestfailed", llega)):
             try:
                 self.page.on(evento, cb)
                 red["cbs"].append((evento, cb))
-            except Exception:
+            except Exception:  # adorno: sin ese oyente, la espera se guia por la pagina y el tope
                 pass
         return red
 
@@ -2598,7 +2629,7 @@ class Portal:
         for evento, cb in red["cbs"]:
             try:
                 self.page.remove_listener(evento, cb)
-            except Exception:
+            except Exception:  # adorno: quitar el oyente; si ya no estaba, no pasa nada
                 pass
 
     def _esperar_envio(self, red: dict) -> None:
@@ -2700,7 +2731,9 @@ class Portal:
                 e = estado_de(tx)
                 if e:
                     return e, rad_de(tx), compacto(tx)
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: la tabla cambio mientras se leia; se mira la tarjeta y la otra vuelta relee
             pass
         if n == 1:
             for clave, pat in TARJETAS:
@@ -2732,7 +2765,7 @@ class Portal:
             self._pausa(4)
             try:
                 self.page.reload(wait_until="domcontentloaded", timeout=60000)
-            except Exception:
+            except Exception:  # adorno: si no recarga, la vuelta siguiente lo intenta otra vez
                 pass
             if self.en_login():
                 self.esperar_login()
@@ -3259,9 +3292,13 @@ def no_dormir() -> None:
         import ctypes
 
         es_continuo, es_sistema = 0x80000000, 0x00000001
-        ctypes.windll.kernel32.SetThreadExecutionState(es_continuo | es_sistema)
-    except Exception:  # noqa: BLE001 - si no se puede, el robot sigue igual
-        pass
+        if not ctypes.windll.kernel32.SetThreadExecutionState(es_continuo | es_sistema):
+            raise OSError("Windows contesto 0")
+    except Exception as e:
+        log(
+            f"  [!] Windows no me dejo pedir que el PC no se suspenda ({e}). Si lo deja solo"
+            " de noche, revise que el PC no entre en suspension."
+        )
 
 
 def corregir_en_servidor(
@@ -3553,7 +3590,9 @@ def correr(args) -> int:
             if nav["ctx"] is not None:
                 try:
                     nav["ctx"].close()
-                except Exception:
+                except (
+                    Exception
+                ):  # adorno: cerrar el navegador viejo; si ya estaba cerrado, no pasa nada
                     pass
             limpiar_descargas_del_perfil(perfil)
             nav["ctx"] = abrir_navegador(p, perfil, args)
@@ -3741,7 +3780,9 @@ def correr(args) -> int:
                         portal._pausa(espera)
                         try:
                             portal.ir("/tablero")
-                        except Exception:  # noqa: BLE001 - el siguiente envio lo dira
+                        except (
+                            Exception
+                        ):  # adorno: si no vuelve al tablero, el siguiente envio lo dice
                             pass
                         errores_seguidos = 0
                         continue
@@ -3789,7 +3830,9 @@ def correr(args) -> int:
         finally:
             try:
                 nav["ctx"].close()
-            except Exception:
+            except (
+                Exception
+            ):  # adorno: cerrar el navegador al terminar; si ya se cerro, no pasa nada
                 pass
 
     log("")

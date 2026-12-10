@@ -188,6 +188,28 @@ ANTES de abrir la siguiente, y así las otras ya no preguntan. Si otra ventana
 arranca antes de que usted conteste, esa también pregunta: conteste lo mismo.
 
 =====================================================================
+INFORME DE LAS FACTURAS CON ARCHIVOS DE OTRA FACTURA
+=====================================================================
+Lo pidió Yesid el 10-12-2026: «sacame un informe de las que estan mal que
+dentro de sus archivos tienen otra factura». Se corre en la carpeta del
+robot, con la sesión normal (sin administrador):
+    py -3 informe_otra_factura_coosalud.py
+Solo lee: no cambia nada en \\prime ni en el registro, y se puede correr con
+las ventanas del robot trabajando. Mira todas las carpetas de factura,
+también las ya radicadas:
+- el XML, el RIPS y el CUV, por dentro;
+- los PDF con el número de otra factura en el nombre, y si por dentro son de
+  su factura (solo el nombre está mal) o de la otra;
+- los PDF que el robot encontró hablando de otra factura (los vuelve a leer:
+  si el equipo ya los corrigió, no salen).
+Deja en la carpeta de salida el Word con el membrete de SINAC
+(INFORME_OTRA_FACTURA_COOSALUD_<fecha>.docx), con una tabla por gestor y qué
+hacer con cada archivo, y el detalle en OTRA_FACTURA_COOSALUD_<fecha>.csv.
+El Word lo arma la habilidad oficios-sinac de C:\motor-glosas\repo; si no
+la encuentra, deja solo el CSV. Con --pdfs lee también todos los PDF de las
+facturas ya mandadas: tarda mucho, son miles.
+
+=====================================================================
 DÓNDE QUEDA CADA COSA
 =====================================================================
 - Acuses: COOSALUD\DESCARGAS DE ACUSE (y, con la opción 6, en cada ENV).

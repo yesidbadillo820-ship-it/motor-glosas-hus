@@ -1,5 +1,9 @@
 ### coosalud: robot de radicacion en el portal nuevo (10-12)
 
+Este archivo junta las cinco partes del frente del 10-12-2026, en orden. Lo pendiente,
+lo que sigue y el detalle técnico van al final, una sola vez, como pide
+`tools/juntar_bitacora.py`.
+
 **Qué pidió Yesid.** El 10-12-2026, urgente y para ese mismo día, pidió un robot
 que radique los soportes factura por factura en el portal nuevo de COOSALUD
 (`ctamedicas.coosalud.com`, que no es el de glosas VCO) y que baje el PDF del
@@ -44,60 +48,11 @@ acuse. Mandó:
 - **Entrega.** `RADICAR_COOSALUD.zip` en el chat, para descomprimir en
   `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026`.
 
-**Lo comprobado y lo que falta comprobar.** Todo lo de arriba se comprobó contra
-la réplica. Los botones y textos del portal real salen del manual y de la guía,
-pero todavía no se han probado en el portal de verdad: el SIMULACRO en el PC es
-la primera prueba real, y toma fotos de cada paso.
+**Lo comprobado y lo que faltaba comprobar.** Todo lo de arriba se comprobó contra
+la réplica. Los botones y textos del portal real salían del manual y de la guía; la
+primera prueba real fue el SIMULACRO en el PC (parte siguiente).
 
-#### PENDIENTE
-- Yesid, en el PC: la opción 1 (revisar carpetas) y la 2 (simulacro). Si algo
-  falla, manda las fotos de `CAPTURAS`. Después, el piloto (opción 3).
-- Cuando el piloto real salga bien: la batería en VERDE y el PR (G-68). Hasta
-  entonces el robot no está en `C:\motor-glosas\repo`, y se corre desde la
-  carpeta de D:.
-- Del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
-  10:26): siguen en manos de Yesid el PASO 2 completo y la LISTA.
-
-#### LO QUE SIGUE
-- Con las fotos del simulacro, ajustar lo que el portal real muestre distinto.
-- Se le ofrecen a Yesid («¿lo implemento?»):
-  - comparar el SHA-256 que trae el acuse con el de los archivos subidos;
-  - usar el Excel de «Mis facturas» para la revisión previa, que es más rápido
-    con miles de facturas;
-  - colgar el robot de la página Robots del motor (CO-32).
-
-#### CHANGELOG
-- `tools/radicar_coosalud_portal.py` (nuevo). Solo ASCII, para que la consola de
-  Windows no lo dañe. Hace:
-  - el paquete de cada factura, con la clasificación de los PDF y la búsqueda del
-    XML, el RIPS y el CUV en la carpeta de la factura, en RIPS, en el ENV y en IMG;
-  - la búsqueda previa en «Mis facturas»;
-  - el cargue, el envío, la espera del resultado y la descarga del acuse;
-  - el registro CSV, reanudable y con varias ventanas;
-  - `limpiar_descargas_del_perfil()` y la reapertura del navegador;
-  - `organizar_acuses()`;
-  - el código de salida 10 para «Salir».
-- `tools/RADICAR_COOSALUD.cmd` (nuevo, CRLF). Instala Python, playwright y
-  Chromium sin administrador; si Chromium no baja, el robot usa Edge.
-- `tools/LEEME_radicar_coosalud.txt` (nuevo).
-- `tests/test_tools/replica_portal_coosalud.py` (nuevo). Réplica del portal;
-  `arrancar()` la sube en un hilo para las pruebas.
-- `tests/test_tools/test_radicar_coosalud_portal.py` (nuevo), con 43 pruebas.
-  Una corre con un navegador de verdad contra la réplica y tarda unos 50 s:
-  simulacro, piloto con el mismo perfil, segunda corrida y organizar. Falla con
-  el código de antes, sin la limpieza del perfil.
-- Después de mandar el ZIP salieron dos textos viejos en el robot:
-  - la opción 3 del menú decía que el acuse se baja «a la carpeta del ENV», cuando va
-    a DESCARGAS DE ACUSE, como dice el renglón de abajo del menú;
-  - el aviso de cuando un acuse no se puede guardar también nombraba la carpeta del
-    ENV.
-
-  Se corrigieron en el repositorio. No se mandó otro ZIP (G-69): el arreglo viaja con
-  la versión que salga del simulacro real.
-- `docs/DECISIONES_DEL_AUDITOR.md`: sección 2.7, con CO-34 y CO-35. El CO-33 ya lo
-  había tomado otro chat («lo que no entra por plano va a mano en DGH»).
-
-### 10-12-2026, tarde — lo que salió en las primeras corridas reales
+#### 10-12-2026, tarde — lo que salió en las primeras corridas reales
 
 **La opción 1 (REVISAR CARPETAS) sobre el servidor de verdad** contó 4.430 facturas:
 - 2 ya con su acuse;
@@ -148,15 +103,11 @@ Arreglos, con sus pruebas:
   alguna vez se busca siempre, y el Excel se vuelve a bajar cada 20 minutos.
 - `RADICAR_COOSALUD.cmd` instala pypdf y openpyxl. Sin ellos el robot igual corre: no
   compara huellas y busca cada factura.
-- Lo de las huellas y el Excel se probó en la réplica (55 pruebas). En el portal real
-  todavía no: el simulacro de Yesid dirá si el Excel de verdad sirve.
+- Lo de las huellas y el Excel se probó en la réplica (55 pruebas). Se entregó
+  `RADICAR_COOSALUD_v2.zip`. La tercera mejora, la tarjeta en la página Robots del
+  motor (CO-32), sigue pendiente.
 
-#### PENDIENTE
-- Que Yesid instale el ZIP nuevo (`RADICAR_COOSALUD_v2.zip`) y repita la opción 2
-  (simulacro). Después, la 3 (piloto de 1 factura).
-- La tercera mejora: la tarjeta del robot en la página Robots del motor (CO-32).
-
-### 10-12-2026, tarde — v3 (4 ventanas) y v4 (notas en las carpetas y el atasco en «Enviar paquete»)
+#### 10-12-2026, tarde — v3 (4 ventanas) y v4 (notas en las carpetas y el atasco en «Enviar paquete»)
 
 **Lo que se hizo.**
 - **Excel para el equipo.** Yesid pidió un Excel con las facturas que el robot deja en
@@ -216,56 +167,8 @@ Lo que mostraba su pantalla hacia las 14:33:
   quedaron con el acuse pendiente: el portal no terminó de validarlas en los 90 segundos
   que espera el robot.
 - No volvió a salir el aviso «No se pudo preparar el paquete».
-- Que la sesión dure toda la noche no se ha visto. Si el portal la cierra, cada ventana
-  espera 20 minutos a que alguien entre y después se detiene. Al volver a correrlo,
-  sigue donde iba.
 
-#### PENDIENTE
-- **Yesid:**
-  - instalar el v4 y abrir las ventanas;
-  - contestar en la primera ventana qué notas van;
-  - decir qué quieren decir «V» y «OK-C» (P-318);
-  - decidir qué se hace con las 9 radicadas de la carpeta «sacar del envio». Se le
-    ofreció un oficio para COOSALUD.
-- **Claude:**
-  - la tarjeta del robot en la página Robots (CO-32);
-  - la batería VERDE y el PR en borrador.
-- **Sin probar en Windows:** el candado de las ventanas. Solo se probó en Linux.
-
-#### LO QUE SIGUE
-- Con la salida del v4 en el PC, revisar las facturas de carpetas con nota que quedaron
-  retenidas.
-- Reportar las carpetas de factura con texto de más en el nombre (`HUS123 algo`). Hoy el
-  robot no las ve, y nadie se entera.
-
-#### CHANGELOG
-- **`tools/radicar_coosalud_portal.py`:**
-  - v3: `ventana_de()`, `tomar_ventana()`, `Registro.refrescar()` y el promedio sin la
-    espera del login.
-  - v4, notas: `nota_de_carpeta()`, `nota_no_va()`, `retencion()`, `leer_notas()`,
-    `guardar_notas()`, `soltar_notas()`, `preguntar_notas()` y `mostrar_notas()`.
-  - v4, carpeta que cambió: `carpeta_cambio()`, que corre en `procesar_paquete()`.
-  - v4, atasco: `Portal(..., ventana)` con su `tmp` por ventana, `PaqueteNoSalio`,
-    `RE_NO_SALIO`, el aviso en `enviar()` y el reintento único en `procesar_paquete()`.
-  - Si todo un lote queda en ERROR, cuenta para «tres errores seguidos».
-- **`tools/lista_revisar_coosalud.py`** (nuevo): el Excel de REVISAR, que ya muestra las
-  retenidas por nota con su «Qué hacer».
-- **`tests/test_tools/replica_portal_coosalud.py`:** el botón «Enviar paquete» lee los
-  archivos antes de enviar, como el portal real. Si uno se borró, muestra el mismo aviso
-  rojo.
-- **Pruebas:** 85 del robot y 4 de la lista. Incluyen:
-  - los nombres reales de las carpetas;
-  - el SI escrito a mano que no suelta una nota «sacar»;
-  - la pregunta que se hace una sola vez;
-  - la carpeta renombrada;
-  - el reintento;
-  - el `tmp` por ventana;
-  - una corrida con navegador de verdad: la carpeta «sacar» nunca sale, la «V» autorizada
-    sí, y el archivo que otra ventana borró se vuelve a mandar una sola vez.
-- **`tools/LEEME_radicar_coosalud.txt`:** la sección v4.
-- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-36, CO-37 y P-318.
-
-### 10-12-2026, noche — v5: no quedarse pegado en «Enviar paquete», corregir en \\prime y dejarlo solo de noche
+#### 10-12-2026, noche — v5: no quedarse pegado en «Enviar paquete», corregir en \\prime y dejarlo solo de noche
 
 **Qué pasó.** Con el v4 corriendo en 4 ventanas, Yesid dijo que el robot se seguía quedando
 pegado en «Enviar paquete». Su pantallazo de las 3:07 p. m. mostró la causa:
@@ -328,26 +231,155 @@ El robot esperaba 20 minutos sin verlo.
 - **El Excel de «Mis facturas».** Ya no lo tumba lo que otra ventana acaba de radicar.
   - Esa era la causa de las búsquedas lentas, una por una, con «Sin resultados».
   - Ahora solo cuenta lo radicado hace más de 5 minutos.
+- Se entregó `RADICAR_COOSALUD_v5.zip` (el robot del commit a19cc35b). Yesid lo instaló en
+  la carpeta de D: y lo corre desde ahí con `.\RADICAR_COOSALUD.cmd`: en
+  `C:\motor-glosas\repo` todavía no está, porque el PR no se ha fusionado.
+
+#### 10-12-2026, noche — el v5 en el portal real y el informe de las facturas con archivos de otra factura
+
+**El v5 en el portal real.** Yesid pegó la salida de sus 4 ventanas: la 1 hizo el piloto
+(HUS597631, RAD-63891) y las otras tres el masivo, con 924, 914 y 855 facturas por
+mandar. Lo que se vio en esa salida:
+- Ya no se quedó pegado en «Enviar paquete». Los avisos de soportes (faltan PDX, DQX o
+  HAU) se leyeron al momento y esas facturas quedaron en REVISAR sin mandarse.
+- HUS589652 no se mandó: trae el XML de HUS589650. HUS590747 tampoco: su PDE habla de
+  HUS590774.
+- Las huellas que se compararon salieron todas HUELLAS IGUALES.
+- Muchas quedaron «ENVIADA - ACUSE PENDIENTE», porque el robot espera 30 segundos la
+  validación de cada envío. Esos acuses los baja en la ronda final.
+- HUS592145 salió «NO ESTA EN EL PORTAL» y no se volvió a mandar. Así está hecho: ya se
+  había mandado antes y el portal no la muestra, así que queda en REVISAR para no
+  mandarla dos veces.
+- HUS592327 está en dos carpetas: `SOFIA\ENV-240566` (incompleta) y `KARIN\ENV-240388-`
+  (radicada, RAD-64455).
+- Números de factura mal copiados en los nombres: HUS60058 por HUS600058, HUS5919415,
+  HUS565401 por HUS595401, HUS595851 por HUS598551, HUS602988 por HUS602989, y archivos de
+  HUS603288 dentro de la carpeta de HUS603303.
+
+**El informe.** Yesid pidió: «sacame un informe de las que estan mal que dentro de sus
+archivos tienen otra factura». Se hizo `tools/informe_otra_factura_coosalud.py`.
+- Solo lee: no cambia nada en `\\prime` ni en el registro, y se puede correr con las 4
+  ventanas trabajando.
+- Mira todas las carpetas de factura, también las ya radicadas, porque del v1 al v4 el
+  robot no miraba por dentro. Busca el número de otra factura en tres partes:
+  - dentro del XML, el RIPS y el CUV;
+  - en el nombre de los PDF. A esos los lee, para decir si por dentro son de su factura
+    (solo el nombre está mal) o de la otra;
+  - dentro de los PDF que el robot encontró al mandar. Los vuelve a leer: si el equipo
+    ya los corrigió, no salen.
+- Deja el Word con el membrete de SINAC (habilidad oficios-sinac), con una tabla por
+  gestor y qué hacer con cada archivo, y el detalle en un CSV. Lo que ya se mandó al
+  portal con el archivo de otra factura sale marcado «Ya se mandó»: el portal no deja
+  retirar un envío, así que qué hacer con esas lo decide el auditor.
+- Se probó con datos armados como los de `\\prime` (6 pruebas) y con la copia del robot
+  v5 que Yesid tiene instalada: funciona con ella, así que basta con bajar este solo
+  archivo. El Word se miró pasado a PDF. En la primera versión, la tabla de cinco
+  columnas partía palabras («Estad o», «HUS595 401»), porque el nombre del PDF no se
+  puede partir y no dejaba espacio. Quedó en cuatro columnas, y una prueba comprueba que
+  ninguna palabra se parta.
+- Contra las carpetas reales todavía no se ha corrido: lo corre Yesid con el comando del
+  chat.
+
+**La batería salió en ROJO** (39.915 pruebas bien y 2 mal, 25 minutos):
+- Este archivo de bitácora tenía la sección PENDIENTE cuatro veces, y `juntar_bitacora.py`
+  no lo puede pasar a `BITACORA.md`. Quedó con una sola sección de cada una, al final.
+- El robot y la lista de REVISAR tenían 31 errores que se tragaban en silencio (un
+  `except` que no decía nada).
+  - 8 ahora avisan en la pantalla: 7 en el robot y 1 en la lista. Entre ellos, si
+    Windows no deja que el PC siga despierto, el robot lo dice, porque eso importa
+    para dejarlo solo de noche.
+  - Los otros 23 llevan escrita la razón por la que no hace falta avisar.
+  - No cambia lo que hace el robot: no hay que volver a instalar el v5.
 
 #### PENDIENTE
 - **Yesid:**
-  - cerrar las 4 ventanas del v4, instalar el v5 y correr la opción 7 una vez;
-  - después, abrir las ventanas para la noche;
-  - mandar el `INCONSISTENCIAS_*.csv` y el resumen de la primera noche.
+  - correr el informe con el comando del chat, pasarle el Word al equipo y mandar el
+    CSV al chat si quiere que se revise;
+  - decidir qué se hace con las facturas que ya se mandaron con el archivo de otra
+    factura; en el informe salen como «Ya se mandó»;
+  - mandar el `INCONSISTENCIAS_*.csv` y el resumen de la primera noche;
+  - decir qué quieren decir «V» y «OK-C» (P-318);
+  - decidir qué se hace con las 9 radicadas de la carpeta «sacar del envio». Se le
+    ofreció un oficio para COOSALUD;
+  - que el equipo mire la HUS592327, que está en dos carpetas (`SOFIA\ENV-240566` y
+    `KARIN\ENV-240388-`, ya radicada);
+  - del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
+    10:26): el PASO 2 completo y la LISTA.
 - **Claude:**
-  - la batería VERDE y el PR en borrador;
-  - la tarjeta en la página Robots (CO-32).
-- **Sin probar contra el portal real:**
-  - el texto exacto de cada aviso. La réplica usa «falta el soporte exigido EPI»; el
-    registro guarda el texto que salga;
-  - que la sesión dure toda la noche;
-  - el candado de las ventanas en Windows.
+  - la batería VERDE y el PR en borrador de la rama
+    `claude/radicar-coosalud-17969231359215`. Hasta que se fusione, el robot y el
+    informe se corren desde la carpeta de D:, con `.\`;
+  - la tarjeta del robot en la página Robots del motor (CO-32).
+- **Sin probar todavía:**
+  - que la sesión del portal dure toda la noche;
+  - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
+  - el informe contra las carpetas reales de `\\prime`.
 
 #### LO QUE SIGUE
+- Con el CSV real del informe, mirar si sale algo que no es de otra factura (por ejemplo,
+  un número de otra cosa dentro de un PDF) y ajustarlo.
+- Con la salida del robot en el PC, revisar las facturas de carpetas con nota que
+  quedaron retenidas.
+- Reportar las carpetas de factura con texto de más en el nombre (`HUS123 algo`). Hoy el
+  robot no las ve, y nadie se entera.
 - Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
   puede corregir solo, se agrega.
 
 #### CHANGELOG
+**Primera versión (mañana del 10-12):**
+- `tools/radicar_coosalud_portal.py` (nuevo). Solo ASCII, para que la consola de
+  Windows no lo dañe. Hace:
+  - el paquete de cada factura, con la clasificación de los PDF y la búsqueda del
+    XML, el RIPS y el CUV en la carpeta de la factura, en RIPS, en el ENV y en IMG;
+  - la búsqueda previa en «Mis facturas»;
+  - el cargue, el envío, la espera del resultado y la descarga del acuse;
+  - el registro CSV, reanudable y con varias ventanas;
+  - `limpiar_descargas_del_perfil()` y la reapertura del navegador;
+  - `organizar_acuses()`;
+  - el código de salida 10 para «Salir».
+- `tools/RADICAR_COOSALUD.cmd` (nuevo, CRLF). Instala Python, playwright y
+  Chromium sin administrador; si Chromium no baja, el robot usa Edge.
+- `tools/LEEME_radicar_coosalud.txt` (nuevo).
+- `tests/test_tools/replica_portal_coosalud.py` (nuevo). Réplica del portal;
+  `arrancar()` la sube en un hilo para las pruebas.
+- `tests/test_tools/test_radicar_coosalud_portal.py` (nuevo), con 43 pruebas.
+  Una corre con un navegador de verdad contra la réplica y tarda unos 50 s:
+  simulacro, piloto con el mismo perfil, segunda corrida y organizar. Falla con
+  el código de antes, sin la limpieza del perfil.
+- Dos textos viejos corregidos después del primer ZIP: la opción 3 del menú y el aviso
+  de un acuse que no se puede guardar decían «la carpeta del ENV», y el acuse va a
+  DESCARGAS DE ACUSE.
+- `docs/DECISIONES_DEL_AUDITOR.md`: sección 2.7, con CO-34 y CO-35. El CO-33 ya lo
+  había tomado otro chat («lo que no entra por plano va a mano en DGH»).
+
+**Primeras corridas reales (tarde del 10-12):** el detalle por la dirección del enlace,
+el clic directo al botón tapado, el simulacro que no se cae, las copias en minúscula en
+`tmp\renombrados`, las huellas SHA-256 del acuse, el Excel de «Mis facturas», la fila
+real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
+
+**v3 y v4:**
+- **`tools/radicar_coosalud_portal.py`:**
+  - v3: `ventana_de()`, `tomar_ventana()`, `Registro.refrescar()` y el promedio sin la
+    espera del login.
+  - v4, notas: `nota_de_carpeta()`, `nota_no_va()`, `retencion()`, `leer_notas()`,
+    `guardar_notas()`, `soltar_notas()`, `preguntar_notas()` y `mostrar_notas()`.
+  - v4, carpeta que cambió: `carpeta_cambio()`, que corre en `procesar_paquete()`.
+  - v4, atasco: `Portal(..., ventana)` con su `tmp` por ventana, `PaqueteNoSalio`,
+    `RE_NO_SALIO`, el aviso en `enviar()` y el reintento único en `procesar_paquete()`.
+  - Si todo un lote queda en ERROR, cuenta para «tres errores seguidos».
+- **`tools/lista_revisar_coosalud.py`** (nuevo): el Excel de REVISAR, que ya muestra las
+  retenidas por nota con su «Qué hacer».
+- **`tests/test_tools/replica_portal_coosalud.py`:** el botón «Enviar paquete» lee los
+  archivos antes de enviar, como el portal real. Si uno se borró, muestra el mismo aviso
+  rojo.
+- **Pruebas:** 85 del robot y 4 de la lista. Incluyen los nombres reales de las carpetas,
+  el SI escrito a mano que no suelta una nota «sacar», la pregunta que se hace una sola
+  vez, la carpeta renombrada, el reintento, el `tmp` por ventana y una corrida con
+  navegador de verdad.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección v4.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-36, CO-37 y P-318.
+
+**v5:**
 - **`tools/radicar_coosalud_portal.py`:**
   - aviso de soportes y envío:
     - `ConAvisos`, `EnvioDudoso`, `RE_AVISOS`, `RE_AYUDA_FIJA`, `lineas_de_aviso()` y
@@ -365,23 +397,40 @@ El robot esperaba 20 minutos sin verlo.
   - el menú, con las opciones 7, 8 y 9;
   - `--sin-corregir`, y `--espera` vacío (30 s, o 120 s si es un paquete);
   - `TOPE_PAQUETE` 10.
-- **`tools/lista_revisar_coosalud.py`:**
-  - lo que trae otra factura por dentro;
-  - lo que no se mandó por los avisos;
-  - ya no lista lo que el robot corrige solo.
+- **`tools/lista_revisar_coosalud.py`:** lo que trae otra factura por dentro, lo que no se
+  mandó por los avisos, y ya no lista lo que el robot corrige solo.
 - **`tests/test_tools/replica_portal_coosalud.py`:** el recuadro de avisos (el segundo clic
   manda), el clic que el portal no oye y la frase fija de la página.
-- **Pruebas:** 120 del robot y 5 de la lista, todas verdes. Las nuevas cubren:
-  - 17 nombres;
-  - corregir, quitar y deshacer;
-  - el permiso negado al renombrar;
-  - la opción 7;
-  - el XML, el RIPS, el CUV y el PDF de otra factura;
-  - el texto fijo que no es aviso;
-  - la ronda final;
-  - el CSV aparte.
-  - Con navegador de verdad: avisos, XML de otra factura, nombres corregidos y deshacer;
-    el clic perdido; y tres errores con su pausa y la ronda final, sin mandar nada dos
-    veces.
+- **Pruebas:** 120 del robot y 5 de la lista. Las nuevas cubren 17 nombres; corregir,
+  quitar y deshacer; el permiso negado al renombrar; la opción 7; el XML, el RIPS, el CUV
+  y el PDF de otra factura; el texto fijo que no es aviso; la ronda final; el CSV aparte;
+  y, con navegador de verdad, los avisos, el clic perdido y tres errores con su pausa.
 - **`tools/LEEME_radicar_coosalud.txt`:** la sección v5.
 - **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-38.
+
+**Informe de otra factura y batería (noche del 10-12):**
+- **`tools/informe_otra_factura_coosalud.py`** (nuevo). Usa las funciones del robot
+  (`armar_factura()`, `revisar_contenido()`, `texto_pdf()`, `leer_registros()`) y la
+  habilidad oficios-sinac para el Word.
+  - `hallazgos()` junta las tres partes, sin repetir un archivo.
+  - `por_el_nombre()` lee el PDF de nombre ajeno.
+  - `pdf_sigue_mal()` vuelve a leer lo que el robot encontró.
+  - `contenido_informe()` arma el texto del Word.
+  - `armar_word()` llama a `armar_oficio.py`; si no lo encuentra, queda solo el CSV.
+- **`tests/test_tools/test_informe_otra_factura_coosalud.py`** (nuevo), con 6 pruebas:
+  lo que sale y lo que no, que no cambia nada en la carpeta ni en el registro, el CSV sin
+  la habilidad, el Word con el membrete, el informe sin hallazgos, los miles con punto, y
+  que en las tablas del Word no se parta ninguna palabra.
+- **`tools/radicar_coosalud_portal.py`:** 30 de los 31 `except` mudos.
+  - 7 avisan: `atender_dialogo()`, `deshacer_correcciones()`, `Portal.ir()`, `no_dormir()`
+    y los tres lectores del registro.
+  - Los tres lectores avisan con `avisar_una_vez()` (nueva), para que un mismo aviso no
+    salga en cada paquete toda la noche.
+  - Los otros 23 llevan `# adorno: <razón>`.
+  - `tests/test_calidad/test_sin_errores_tragados.py` pasa sin agregar nada a la lista de
+    conocidos.
+- **`tools/lista_revisar_coosalud.py`:** el `except` mudo 31: si el Excel no se abre solo,
+  lo dice.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección del informe.
+- **Este archivo:** una sola sección PENDIENTE, LO QUE SIGUE y CHANGELOG. Las partes del
+  día van como subtítulos de cuarto nivel en lo hecho.
