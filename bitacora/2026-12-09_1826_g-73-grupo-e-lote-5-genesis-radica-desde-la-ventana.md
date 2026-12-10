@@ -96,3 +96,9 @@ el nombre. Esa no la toma el robot, y la ventana lo dice con el nombre que trae.
   la madrugada («¡Trabajando temprano», de 0 a 5 de Bogotá). No es de este lote: con solo
   tres saludos, la batería salía ROJA en cualquier rama que corriera a esa hora (le pasó
   a R8 a las 00:0x). El mismo arreglo, idéntico, va en R8, E5 y E6.
+- La primera batería completa salió ROJA con 1 falla de este lote: la guardia de
+  `test_un_solo_lector_de_pesos.py` encontró que el robot traía su propio lector de
+  pesos (`valor_de_genesis`). En tools/ la regla vive en un solo sitio, `_dinero`,
+  porque llegaron a convivir diez copias y cuatro estaban mal. Ahora el robot lee con
+  `a_entero` y escribe con `a_texto`. `valor_de_genesis` solo decide si la celda trae
+  alguna cifra, porque `a_entero` da 0 tanto si no se pudo leer como si vale $0.

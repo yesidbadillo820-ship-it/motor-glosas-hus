@@ -57,6 +57,7 @@ if str(_AQUI) not in sys.path:
     sys.path.insert(0, str(_AQUI))
 
 import responder_glosas_genesis as gen  # noqa: E402  (las piezas del portal)
+from _dinero import a_entero, a_texto  # noqa: E402  (el lector único de pesos de tools/)
 from radicador_comun import (  # noqa: E402
     ColaMotor,
     RequierePersona,
@@ -94,16 +95,18 @@ _TODA_LA_LISTA_JS = r"""
 
 
 def pesos(valor: float) -> str:
-    """1012500 → «$1.012.500»."""
-    return "$" + f"{round(valor):,}".replace(",", ".")
+    """1012500 → «$1.012.500», con el `a_texto` de `_dinero`, como el resto de tools/."""
+    return a_texto(valor)
 
 
 def valor_de_genesis(texto: str) -> Optional[int]:
-    """«$1.012.500,00» → 1012500. None si no hay número."""
-    m = re.search(r"\d[\d.]*(?:,\d+)?", texto or "")
-    if not m:
+    """«$1.012.500,00» → 1012500, con el lector único de pesos (`_dinero.a_entero`).
+
+    None si la celda no trae ninguna cifra: el robot tiene que distinguir «no se pudo
+    leer» de «la glosa vale $0» (`a_entero` da 0 en los dos casos)."""
+    if not re.search(r"\d", texto or ""):
         return None
-    return int(m.group(0).split(",")[0].replace(".", ""))
+    return a_entero(texto)
 
 
 # ─── Lo que el motor le da ──────────────────────────────────────────────
