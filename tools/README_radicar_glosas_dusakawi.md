@@ -44,7 +44,9 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    Yesid lo explicó así: «ES EL ERROR QUE SALE CUANDO ENTRA DIRECTO SIN COLOCAR PRIMERO
    LAS CREDENCIALES QUE SON». Si la entrada no pide la clave, el robot oprime «Salir»
    («Sesión Cerrada») y vuelve a la entrada; si tampoco la pide, no sigue.
-2. Abre **«Respuesta Glosa 1»**, oprime **«Limpiar»**, escribe la factura **sin los
+2. Abre **«Respuesta Glosa 1»** desde el menú; si el menú no se deja oprimir, va directo
+   a su página, que con la sesión abierta muestra la búsqueda. Oprime **«Limpiar»**,
+   escribe la factura **sin los
    ceros** (HUS0000566059 → HUS566059), oprime **«Buscar»** y después **«Haga [clic] para
    editar»** (el lápiz de la fila). Primero la busca sin tocar el filtro: con la sesión
    abierta, la HUS566059 salió así el 09-12-2026. Si no sale, la busca otra vez con
@@ -55,14 +57,16 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    hospital ya respondió: no envía otra vez, y la glosa queda para una persona. Tampoco
    sigue si la factura salió con «Respondida = Sí» y no pudo leer esa pestaña.
 4. Cuenta los renglones de SIE. Tienen que ser tantos como los del motor.
-5. En **cada renglón** escoge la respuesta y escribe la observación: **solo el párrafo
+5. En **cada renglón** escoge la respuesta en el desplegable de ese renglón (SIE deja en
+   la página los paneles de los que ya se usaron) y escribe la observación: **solo el párrafo
    de la extemporaneidad** («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
    HUS.GOV.CO.»), el mismo en todos, sin el cuadro de cada concepto. Lo pidió Yesid el
    09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
    quedó escrito: si SIE lo cortó, no sigue.
 6. Avisa al motor. Desde aquí, lo que falle deja la glosa **dudosa**.
-7. En **«Soportes Adicionales»** escoge el PDF radicable, oprime **«Importar»**, marca
-   el archivo y le pone el tipo **«Detalles de cargos»**.
+7. En **«Soportes Adicionales»** escoge el PDF radicable («Seleccione»), oprime
+   **«Importar»**, que sale después de escoger el archivo, marca el archivo y le pone el
+   tipo **«Detalles de cargos»**.
 8. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
    **«Enviar»**. Si SIE pregunta si está seguro, dice que sí.
 9. Toma el pantallazo y vuelve a **«Trazabilidad»** (si SIE regresó a la lista, abre otra
@@ -99,10 +103,16 @@ Desde la ventana de «Marcar radicada»: **«🧪 Ensayo sin guardar»** y, desp
 (`tools\AGENTE_BOTS.cmd`, sesión normal).
 
 El ensayo hace los pasos 1 a 5 en el **primer** renglón, mira que en «Soportes
-Adicionales» estén el campo del PDF y el «Importar», y sale sin subir nada ni oprimir
-«Enviar». Deja un pantallazo y un archivo con la observación entera. Después vuelve a
+Adicionales» esté dónde escoger el PDF («Seleccione»), y sale sin escoger ni subir nada y
+sin oprimir «Enviar». No busca «Importar», porque sale después de escoger el archivo. Deja un pantallazo y un archivo con la observación entera. Después vuelve a
 abrir la factura para comprobar que SIE no guardó la observación que escribió. Si
 «Trazabilidad» dice que la factura ya se respondió, el ensayo para ahí y lo dice.
+
+En la ventana del agente se ve cada paso: «Entró a SIE…», «Abrió «Respuesta Glosa 1»»,
+«Búsqueda de HUS566059: 1 resultado(s)», «Abrió la factura…». Si algo falla, el aviso dice
+en qué elemento se quedó y por qué (lo que contesta el navegador, por ejemplo «element is
+outside of the viewport»), y deja el pantallazo `DUSAKAWI_<factura>_FALLO_….png` en
+`C:\motor-glosas\repo\data\evidencias_radicacion`.
 
 Desde la consola del PC, lo mismo:
 

@@ -1253,6 +1253,33 @@ decida (mandamiento 9 de `CLAUDE.md`).
       - *Corrige lo de arriba:* no se confirmó que la factura «solo salía con Respondida =
         Sí». Con la sesión abierta sale con el filtro en blanco; puede que la búsqueda en
         blanco de esa tarde se hiciera sin sesión.
+    - *El cuarto ensayo, a las 3:55 p. m.* Con el PR #1472 en el PC, el robot entró con la
+      clave («Entró a SIE con el usuario y la clave guardados en el PC»), y después un clic
+      se quedó esperando 30 s: «TimeoutError: Locator.click: Timeout 30000ms exceeded». El
+      aviso no decía cuál clic ni dejó pantallazo. *Lo dedujo Claude, sin comprobar:* por
+      el tiempo, lo más probable es que fuera el del menú «Respuesta Glosa 1».
+      - → *Lo aplicó Claude:* si el menú no se deja oprimir en 10 s, el robot va directo a
+        la página de «Respuesta Glosa 1», la del enlace que mostró Yesid, que con la sesión
+        abierta muestra la búsqueda. Cuando algo falla, el aviso dice en qué elemento y por
+        qué, y deja el pantallazo «FALLO». La ventana muestra cada paso.
+      - → *Lo aplicó Claude, con lo que Yesid ya había mandado:* el ensayo no exige ver
+        «Importar» en «Soportes Adicionales». En su pegado de esa pestaña solo estaban
+        «Seleccione» y «Ningún archivo seleccionado», y en la grabación «Importar» salió
+        después de escoger el archivo. Yesid, ese día: «no me haga esperar mucho por un
+        error que es suyo porque yo le envie todo antes».
+    - *El quinto ensayo, a las 4:41 p. m.: «Listo para el piloto».* Entró con la clave,
+      encontró la HUS566059 con el filtro en blanco, contó 13 renglones con su casilla y, al
+      volver a abrirla, SIE no tenía nada guardado. El registro confirmó el clic de las 3:55:
+      al volver a abrir la factura, el menú «Respuesta Glosa 1» no está en el formulario de
+      edición, y ahora el robot va directo a la página.
+    - *El piloto, a las 4:43 p. m.* Paró antes del aviso, sin enviar nada (la radicación
+      quedó fallida, para volver a mandar): llenando el renglón 2, se quedó 30 s esperando la
+      «Glosa 996 (GI = 0)» del renglón 1 («…:0:j_idt302:0:cmbTipoContrato_0»). SIE deja en
+      la página el panel de cada desplegable que se abrió, y el robot tomaba la primera
+      opción con ese nombre. El ensayo solo llena el renglón 1, por eso no se vio.
+      - → *Lo aplicó Claude:* cada renglón escoge en el panel de su propio desplegable (las
+        opciones cuyo id empieza por el del desplegable). El aviso de un fallo trae el
+        motivo de verdad («… intercepts pointer events»), no el «waiting 500ms» del final.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
