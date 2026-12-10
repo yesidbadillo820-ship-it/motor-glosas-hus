@@ -1,5 +1,11 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 10-12-2026 (tarde). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 10-12-2026 (v3, tarde). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v3 (10-12-2026, ya con el piloto real bien): varias ventanas a la vez sin
+mandar dos veces la misma factura. Cada carpeta ENV tiene su ventana fija (sale
+del nombre de la carpeta), el robot no deja abrir dos ventanas con el mismo
+número, y antes de cada envío lee lo que mandaron las otras. El «faltan … min»
+ya no cuenta la entrada al portal ni la espera del piloto.
 
 Cambios de la tarde del 10-12-2026, después de las primeras corridas reales:
 - Entra al detalle de la factura por la dirección del enlace. En el portal
@@ -82,6 +88,8 @@ Abra RADICAR_COOSALUD.cmd una vez por ventana, escoja la misma opción y diga
 cuántas ventanas son y el número de esa ventana. Cada ventana trabaja
 carpetas ENV enteras, distintas de las otras, y pide entrar al portal por
 separado. El piloto lo hace la ventana 1.
+Antes, cierre la ventana que esté corriendo sola (la «1 de 1»): esa hace todas
+las facturas, y el robot no la deja correr junto a otras.
 
 =====================================================================
 DÓNDE QUEDA CADA COSA

@@ -477,6 +477,32 @@ class TestRepartirYPaquetes:
         envs = [{str(f.env) for f in p} for p in partes]
         assert not (envs[0] & envs[1])
 
+    def test_una_carpeta_env_nueva_no_cambia_de_ventana_a_las_demas(self, tmp_path):
+        """Con el puesto en la lista, una ENV nueva corria el reparto (10-12-2026).
+
+        Dos ventanas abiertas con minutos de diferencia podian tomar la misma ENV
+        y radicar dos veces la misma factura. Ahora la ventana sale del nombre.
+        """
+        coo = _coosalud(tmp_path)
+        nombres = [f"ENV-2397{n:02d}-V" for n in range(40)]
+        antes = {n: rc.ventana_de(coo / "KARIN" / n, 4) for n in nombres}
+        assert set(antes.values()) == {1, 2, 3, 4}  # las 4 ventanas tienen trabajo
+        facturas = []
+        for n in ["ENV-000000-NUEVA", *nombres]:
+            facturas.append(
+                rc.Factura(
+                    numero=f"HUS{len(facturas)}", carpeta=coo, env=coo / "KARIN" / n, gestor="KARIN"
+                )
+            )
+        for k in (1, 2, 3, 4):
+            for f in rc.repartir(facturas, k, 4):
+                if f.env.name in antes:
+                    assert antes[f.env.name] == k
+        # Da igual como se escribio la ruta (\\prime o una letra de unidad, mayusculas).
+        assert rc.ventana_de(r"\\prime\X\KARIN\ENV-239701-V", 4) == rc.ventana_de(
+            r"Y:\x\karin\env-239701-v\\", 4
+        )
+
     def test_un_envio_por_env_con_tope(self, tmp_path):
         todas = self._facturas(tmp_path)
         assert [len(x) for x in rc.paquetes(todas, False)] == [1] * 6
@@ -499,6 +525,26 @@ class TestRegistro:
         assert otra.ultimos["HUS1"]["Resultado"] == rc.R_ERROR
         assert "HUS1" in otra.enviadas
 
+    def test_antes_de_cada_envio_ve_lo_que_mando_otra_ventana(self, tmp_path):
+        """Lo que otra ventana mando despues de que esta arranco se busca antes de mandarlo."""
+        f = rc.Factura(numero="HUS7", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
+        esta = rc.Registro(tmp_path, "2/4", "masivo")
+        otra = rc.Registro(tmp_path, "1/4", "masivo")
+        assert esta.refrescar() == 0  # todavia no hay registros
+        otra.anotar(f, rc.R_ENVIANDO)
+        assert "HUS7" not in esta.enviadas
+        assert esta.refrescar() == 1
+        assert "HUS7" in esta.enviadas
+        assert esta.refrescar() == 0  # sin cambios no vuelve a leer
+        otra.anotar(f, rc.R_RADICADA, rad="RAD-7_20261210_131313")
+        esta.refrescar()
+        assert esta.ultimos["HUS7"]["Resultado"] == rc.R_RADICADA
+        # Un renglon a medio escribir (otra ventana escribiendo) se salta.
+        with open(otra.ruta, "a", encoding="utf-8", newline="") as fh:
+            fh.write("10-12-2026 13:14:00;1/4;masivo;KARIN;X;HUS8;ENVIA")
+        esta.refrescar()
+        assert "HUS8" not in esta.enviadas
+
     def test_lee_los_registros_de_todas_las_ventanas(self, tmp_path):
         f1 = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")
         f2 = rc.Factura(numero="HUS2", carpeta=tmp_path, env=tmp_path, gestor="SOFIA")
@@ -510,6 +556,22 @@ class TestRegistro:
         ultimos = rc.leer_registros(tmp_path)
         assert ultimos["HUS1"]["Numero_radicacion"] == "RAD-1_20261210_101010"
         assert ultimos["HUS2"]["Resultado"] == rc.R_RECHAZADA
+
+    def test_el_candado_no_deja_dos_ventanas_con_el_mismo_numero(self, tmp_path):
+        try:
+            assert rc.tomar_ventana(tmp_path, 1, 4) == ""
+            assert rc.tomar_ventana(tmp_path, 2, 4) == ""
+            assert "ya hay otra ventana 2 de 4" in rc.tomar_ventana(tmp_path, 2, 4)
+            # Una "1 de 1" (que hace todo) no corre junto a las "de 4", ni al reves.
+            assert "repartida de otra manera" in rc.tomar_ventana(tmp_path, 1, 1)
+            assert "repartida de otra manera" in rc.tomar_ventana(tmp_path, 3, 2)
+        finally:
+            rc.soltar_ventanas()
+        # Cuando las ventanas terminan (o se caen), se puede volver a arrancar.
+        try:
+            assert rc.tomar_ventana(tmp_path, 1, 1) == ""
+        finally:
+            rc.soltar_ventanas()
 
     def test_el_piloto_de_hoy(self, tmp_path):
         f = rc.Factura(numero="HUS1", carpeta=tmp_path, env=tmp_path, gestor="KARIN")

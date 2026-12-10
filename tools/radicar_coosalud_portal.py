@@ -71,6 +71,7 @@ import shutil
 import sys
 import time
 import traceback
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urljoin
@@ -486,17 +487,95 @@ def buscar_facturas(raiz: Path) -> list[Path]:
     return encontradas
 
 
+def ventana_de(env, partes: int) -> int:
+    """La ventana (1 a partes) que trabaja una carpeta ENV.
+
+    Sale de la huella (crc32) del nombre de la carpeta, no de su puesto en la
+    lista. Asi, si alguien crea una carpeta ENV mientras se abren las ventanas,
+    las demas no cambian de ventana. Con el puesto en la lista (hasta el
+    10-12-2026) una carpeta nueva corria el reparto, y dos ventanas abiertas con
+    minutos de diferencia podian tomar la misma ENV y radicar dos veces la misma
+    factura. Con el nombre, da igual si la ruta se escribio con \\\\prime o con
+    una letra de unidad.
+    """
+    nombre = re.split(r"[\\/]+", str(env).rstrip("\\/"))[-1].upper()
+    return zlib.crc32(nombre.encode("utf-8")) % partes + 1
+
+
 def repartir(facturas: list[Factura], parte: int, partes: int) -> list[Factura]:
     """La parte k de n, por carpetas ENV enteras (cada ENV en una sola ventana)."""
     if partes <= 1:
         return facturas
-    envs: list[str] = []
-    for f in facturas:
-        k = str(f.env)
-        if k not in envs:
-            envs.append(k)
-    mias = {e for i, e in enumerate(envs) if i % partes == parte - 1}
-    return [f for f in facturas if str(f.env) in mias]
+    return [f for f in facturas if ventana_de(f.env, partes) == parte]
+
+
+# Candado de cada ventana mientras corre (ver tomar_ventana).
+_VENTANAS_TOMADAS: list = []
+
+
+def _bloquear(ruta: Path):
+    """Abre `ruta` y la bloquea sin esperar; None si otra ventana la tiene.
+
+    Si ni siquiera se puede abrir (carpeta sin permiso), sale el OSError: eso no
+    es otra ventana, y el aviso tiene que decirlo."""
+    fh = open(ruta, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    return fh
+
+
+def tomar_ventana(salida: Path, parte: int, partes: int) -> str:
+    """Toma el candado de la ventana mientras corre: "" si lo tomo, o por que no.
+
+    No deja correr dos ventanas con el mismo numero, ni ventanas repartidas de
+    distinta manera a la vez (una "1 de 1", que hace todo, junto a una "2 de 4"):
+    las dos tomarian las mismas carpetas ENV. El candado se suelta solo cuando la
+    ventana termina, se cierra o se cae.
+    """
+    carpeta = salida / "VENTANAS"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    propio = carpeta / f"ventana_{parte}de{partes}.candado"
+    try:
+        fh = _bloquear(propio)
+    except OSError as e:
+        return f"no puedo crear el candado de la ventana en {carpeta} ({e})"
+    if fh is None:
+        return f"ya hay otra ventana {parte} de {partes} corriendo"
+    for otro in sorted(carpeta.glob("ventana_*de*.candado")):
+        m = re.fullmatch(r"ventana_(\d+)de(\d+)\.candado", otro.name)
+        if otro == propio or not m or int(m.group(2)) == partes:
+            continue
+        try:
+            prueba = _bloquear(otro)
+        except OSError:
+            continue  # no se puede abrir: no es de una ventana viva
+        if prueba is None:
+            fh.close()
+            return (
+                f"hay una ventana {m.group(1)} de {m.group(2)} corriendo, repartida de otra manera"
+            )
+        prueba.close()
+    _VENTANAS_TOMADAS.append(fh)
+    return ""
+
+
+def soltar_ventanas() -> None:
+    while _VENTANAS_TOMADAS:
+        try:
+            _VENTANAS_TOMADAS.pop().close()
+        except OSError:
+            pass
 
 
 def paquetes(facturas: list[Factura], por_env: bool, tope: int = 30) -> list[list[Factura]]:
@@ -525,6 +604,39 @@ class Registro:
         self.modo = modo
         self.ultimos = leer_registros(salida)
         self.enviadas = leer_enviadas(salida)
+        self._vistos: dict[Path, tuple[int, int]] = {}
+
+    def refrescar(self) -> int:
+        """Vuelve a leer los registros que cambiaron (los de las otras ventanas y el propio).
+
+        Se llama antes de cada envio: una factura que otra ventana ya mando queda en
+        `enviadas`, y entonces se busca en el portal antes de mandarla. Devuelve
+        cuantos archivos leyo. Un renglon a medio escribir se salta: queda completo
+        en la siguiente lectura.
+        """
+        leidos = 0
+        for ruta in sorted(self.ruta.parent.glob("REGISTRO_RADICACION*.csv")):
+            try:
+                st = ruta.stat()
+                marca = (st.st_mtime_ns, st.st_size)
+                if self._vistos.get(ruta) == marca:
+                    continue
+                with open(ruta, encoding="utf-8-sig", newline="") as fh:
+                    filas = list(csv.DictReader(fh, delimiter=";"))
+            except OSError:
+                continue
+            self._vistos[ruta] = marca
+            leidos += 1
+            for fila in filas:
+                fac = (fila.get("Factura") or "").strip().upper()
+                if not fac or any(v is None for v in fila.values()):
+                    continue
+                if (fila.get("Resultado") or "").strip() == R_ENVIANDO:
+                    self.enviadas.add(fac)
+                previo = self.ultimos.get(fac)
+                if previo is None or _fecha(fila) >= _fecha(previo):
+                    self.ultimos[fac] = fila
+        return leidos
 
     def anotar(
         self,
@@ -1610,6 +1722,7 @@ def procesar_paquete(
     """Revisa en el portal, carga, comprueba, envia y baja los acuses."""
     salida: dict[str, str] = {}
     a_enviar: list[Factura] = []
+    reg.refrescar()  # lo que las otras ventanas mandaron desde la ultima vez
     for f in paquete:
         # Lo que el robot ya mando una vez se busca siempre antes, para no mandarlo dos veces.
         # Lo que no aparece en un Excel de Mis facturas confiable se manda sin buscarlo.
@@ -1990,12 +2103,20 @@ def correr(args) -> int:
             log(f"[ERROR] No puedo crear la carpeta de los acuses: {descargas} ({e})")
             return 1
 
+    por_que = tomar_ventana(salida, args.parte, args.partes)
+    if por_que:
+        log("")
+        log(f"[ERROR] No arranco: {por_que}.")
+        log("        Cada ventana lleva un numero distinto, y todas dicen el mismo numero")
+        log("        de ventanas. Si esa otra ventana ya se cerro, vuelva a abrir el robot.")
+        return 1
+
     from playwright.sync_api import sync_playwright
 
     perfil = salida / f"perfil_navegador_v{args.parte}"
     cuenta: dict[str, int] = {}
     errores_seguidos = 0
-    t_inicio = time.time()
+    t_trabajo = 0.0  # solo lo que tardan los envios: sin la entrada al portal ni el piloto
     hechas = 0
     with sync_playwright() as p:
         nav: dict = {"ctx": None, "veces": 0}
@@ -2151,7 +2272,8 @@ def correr(args) -> int:
                     extra = fila.get("Numero_radicacion") or fila.get("Detalle", "")[:140]
                     log(f"      {f.numero} -> {r}  {extra}")
                 seg = time.time() - t0
-                prom = (time.time() - t_inicio) / max(hechas, 1)
+                t_trabajo += seg
+                prom = t_trabajo / max(hechas, 1)
                 faltan = total - hechas
                 log(
                     f"      ({seg:.0f} s; promedio {prom:.0f} s por factura; faltan {faltan}, unos {faltan * prom / 60:.0f} min)"
@@ -2338,6 +2460,8 @@ def main(argv=None) -> int:
         log("        Lo hecho quedo anotado en el registro: vuelva a correrlo y sigue donde")
         log("        quedo. Mandele a Claude este texto.")
         return 1
+    finally:
+        soltar_ventanas()
 
 
 if __name__ == "__main__":
