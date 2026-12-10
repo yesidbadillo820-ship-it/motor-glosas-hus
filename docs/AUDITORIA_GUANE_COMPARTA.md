@@ -838,6 +838,24 @@ reemplazarlos. Trae lo de abajo: 599 solo en listas, 10 con pista, la lectura de
 que no son de ninguna factura, y que 1.599 de las 1.615 facturas sin la 8.1 con PDF traen
 solo la factura.
 
+**La versión 5 (10-12).** Yesid preguntó qué cambió desde la vez pasada y pidió el informe
+«mas completo pero mas corto y que se entienda super bien». Se le entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v5.docx`, con las mismas reglas que los
+anteriores:
+- sin membrete (GC-09) y en Bookman;
+- para guardarlo junto a los anteriores, sin reemplazarlos;
+- fuera del repositorio, igual que su programa.
+
+En la vista previa son 5 páginas; la versión 4 pasaba de 11. Lo nuevo:
+- el archivo de la Clínica: soportes de la atención en 127 de las 1.344 por buscar
+  ($20.509.607);
+- los sellos de recibido: 336 de las 1.741, con fechas que casi nunca coinciden con la hoja
+  ESCANER (62 de 830);
+- los errores del libro de conciliación;
+- un plan que empieza por las 127 y por aclarar la fecha de radicación.
+
+Detalle y correcciones: `bitacora/2026-12-10_1210_auditoria-guane-comparta-el-informe-ejecutivo-version-5.md`.
+
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y
