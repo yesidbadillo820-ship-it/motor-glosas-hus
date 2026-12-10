@@ -93,11 +93,24 @@ fecha en que se subieron el septiembre nueve creo».
   pantallazos. Una glosa sin par en VCO y una factura sin pantallazo salieron
   en REVISAR, sin inventar nada.
 
+**Lo que dio en el PC (10-12).** Dio **VERDE**, sin nada por revisar.
+- El Excel quedó en `D:\USUARIO CARTERA\Documents\_AGRUPADO\02_COOSALUD\MASIVO
+  COOSALUD 25 FACTURAS 19-11-2026\25 FACTURAS COOSALUD - PARA CARGAR A MANO EN DGH
+  10-12-2026.xlsx`.
+- Lleva 90 conceptos de 25 facturas, por $7.448.707,70.
+- La respuesta salió de una sola planilla, `COOSALUD 22-09-2026\CARGUE MASIVO
+  COOSALUD 22SEP\RESPUESTAS GLOSAS COOSALUD 22-09-2026.xlsx`. Trae 133 glosas
+  de estas facturas, porque DGH junta en un concepto las glosas del mismo
+  servicio.
+- En VCO se subió RE9901 («Respuesta a glosa dentro de los términos
+  establecidos por la Ley») en los 90. No es el RE9502 del MASIVO.
+- Todas se subieron a VCO el **22/09/2026**, según el pantallazo de cierre de
+  cada factura. No fue el 09-09.
+
 #### PENDIENTE
 
-- El MASIVO no sirve: el Ing. no lo puede cargar por plano (09-12). Que
-  Yesid corra el bloque del Excel para cargarlas a mano y pegue la pantalla.
-  Después, que las digite en DGH.
+- Que Yesid digite a mano en DGH los 90 conceptos, con el Excel del 10-12
+  (RE9901, valor aceptado 0 y la nota de que se subieron a VCO el 22/09/2026).
 - Si el Ing. dice que alguna ya tenía trámite, o DGH da error: el archivo o el
   pantallazo, y se rehace el MASIVO COMPLETO sin esas (DGH-01).
 
