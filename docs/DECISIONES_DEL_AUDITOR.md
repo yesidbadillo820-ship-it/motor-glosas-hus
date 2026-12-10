@@ -1921,8 +1921,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   y el texto de la planilla de VCO, el valor aceptado en 0 y la columna TEXTO
   PARA DGH con ese formato.
   - *Lo propuso Claude:* si la respuesta no termina en punto, se le pone, como
-    en su ejemplo. Lo demás del texto de VCO no se toca: su ejemplo decía «ESE
-    HUS» y VCO, «E.S.E. HUS».
+    en su ejemplo.
+  - Sobre cómo empieza el texto, Yesid dijo «dejalo con ESE HUS sin puntos»
+    (10-12-2026). En el texto para DGH, «E.S.E. HUS» del comienzo pasa a «ESE
+    HUS», como en su ejemplo. Dentro del texto se deja como está: su ejemplo dice
+    «RESOLUCIÓN INTERNA DE LA E.S.E. HUS». La columna con lo que se subió a VCO
+    queda igual que en VCO.
 
   *(10-12-2026 · chat; `bitacora/2026-12-09_1555_masivo-coosalud-de-las-25-…`)*
 

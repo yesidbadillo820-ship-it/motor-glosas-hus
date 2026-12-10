@@ -123,6 +123,12 @@ Excel del PC.
 - Aviso que se le dio: si al pegar en DGH salen comillas, se copia desde la
   barra de fórmulas. Es lo que hace Excel con una celda de varios renglones.
 
+**«dejalo con ESE HUS sin puntos» (10-12).** En TEXTO PARA DGH, los 90 textos
+empiezan ahora con «ESE HUS». Los 41 de tarifas quedaron iguales a su ejemplo,
+letra por letra. Ese ejemplo deja con puntos el «E.S.E. HUS» de en medio («…
+RESOLUCIÓN INTERNA DE LA E.S.E. HUS»), y así se dejó. La columna con lo que se
+subió a VCO no se tocó. Se le devolvió el Excel y quedó en CO-33.
+
 #### PENDIENTE
 
 - Que Yesid digite a mano en DGH los 90 conceptos, con el Excel del 10-12
