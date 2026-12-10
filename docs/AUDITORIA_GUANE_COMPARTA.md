@@ -870,6 +870,21 @@ anexo:
 - donde se lee la fecha propia del sello, coincide con el escáner en 165 de 203 (81 %);
 - por su forma, lo más probable es que el sello sea de Comparta.
 
+**El informe único (10-12, noche).** Yesid pidió juntar el v5, el v6 y lo de noviembre «como
+si fuera de hoy», sin decir qué es nuevo y qué es viejo (GC-10). Se le entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`: 7 páginas en la vista previa, sin
+membrete y en Bookman, sin número de versión. Además de lo del v5 y el v6, trae de las notas
+de noviembre:
+- el cuadro de la RCG2964: lo glosado supera lo reclamado en $75.373.036, sin explicación;
+- lo que más dice la 8.1 (RIPS, contrato, afiliación, autorización y detalle de cargos), y
+  que en las carpetas originales no hay RIPS ni XML;
+- lo que dijo Comparta, por factura y con la plata, y el año de las facturas sin PDF;
+- los 3.026 PDF de la descarga y los 262 del FTP;
+- las retenciones levantadas en el recurso;
+- lo que no cuadra en los papeles: 4.394 contra 4.395, el apoderado, el FUPRR
+  «EXTEMPORÁNEA», las dos RRR0827 y la fecha que cita la demanda;
+- las unas 180 páginas con tinta y sin texto legible, para mirar a mano.
+
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y

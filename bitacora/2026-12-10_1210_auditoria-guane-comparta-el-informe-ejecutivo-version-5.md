@@ -134,6 +134,21 @@ fechas a las 12:43.
 Lección: una conclusión sacada de un resumen de conteos se comprueba con las frases antes de
 ponerla en un informe. Aquí el Excel lo tenía.
 
+**El informe único (10-12, noche).** Yesid: «une el v6 con v5 y mas la informacion pasada y
+crea el informe como si fuera de hoy todo lo analizado … que salgan todo lo evidenciado nuevo
+y viejo de una vez sin diferencias de esto es nuevo y esto es viejo». Quedó como GC-10 en
+`docs/DECISIONES_DEL_AUDITOR.md`.
+
+Se entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`, de 7 páginas, con la fecha
+del día y sin número de versión. No dice «nuevo», «antes» ni «ahora». Junta todo:
+- lo del v5 y el v6;
+- de las notas de noviembre: el cuadro de la RCG2964, lo que más dice la 8.1, lo que dijo
+  Comparta por factura con la plata, los PDF de la descarga y del FTP, las retenciones, lo
+  que no cuadra en los papeles y las páginas para mirar a mano.
+
+Cada cifra nueva se buscó en la guía antes de ponerla. El programa que lo arma está en la
+carpeta temporal de la sesión y no va al repositorio, porque trae las cifras del caso.
+
 #### PENDIENTE
 
 - Poner en la portada del Word quién lo prepara y para quién: quedaron `[nombre]` y
