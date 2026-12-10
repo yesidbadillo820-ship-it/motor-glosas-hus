@@ -134,7 +134,7 @@ fechas a las 12:43.
 Lección: una conclusión sacada de un resumen de conteos se comprueba con las frases antes de
 ponerla en un informe. Aquí el Excel lo tenía.
 
-**El informe único (10-12, noche).** Yesid: «une el v6 con v5 y mas la informacion pasada y
+**El informe único (10-12, tarde).** Yesid: «une el v6 con v5 y mas la informacion pasada y
 crea el informe como si fuera de hoy todo lo analizado … que salgan todo lo evidenciado nuevo
 y viejo de una vez sin diferencias de esto es nuevo y esto es viejo». Quedó como GC-10 en
 `docs/DECISIONES_DEL_AUDITOR.md`.
@@ -149,26 +149,43 @@ del día y sin número de versión. No dice «nuevo», «antes» ni «ahora». J
 Cada cifra nueva se buscó en la guía antes de ponerla. El programa que lo arma está en la
 carpeta temporal de la sesión y no va al repositorio, porque trae las cifras del caso.
 
+**Con las cifras de la versión 2026-12-10.4 (13:56).** Con el resumen de esa corrida se
+volvió a entregar el mismo archivo, que reemplaza al anterior. Cambian la caja de lo
+esencial, el cuadro y los párrafos de la parte 5.4, un riesgo, el paso 2 del plan y el
+anexo:
+- 332 de las 1.741 con sello o posible sello ($100.099.639);
+- en todas las reclamadas, 169 de 232 sellos con fecha legible tienen la misma fecha del
+  registro de la Clínica (73 %), en 18 de los 29 lotes;
+- 643 de los 971 sellos sin fecha legible, y dos lotes grandes sin ningún sello.
+
+Se entregó dos veces seguidas; vale la segunda. Aclara que el 169 de 232 es sobre todas las
+reclamadas y no solo sobre las de la 8.1, y que las 1.344 sin sello no son las 1.344 por
+buscar (la plata es distinta). También pide, en el plan, mirar un sello del lote del
+13-05-2021.
+
 #### PENDIENTE
 
 - Poner en la portada del Word quién lo prepara y para quién: quedaron `[nombre]` y
   `[destinatario]`.
 - Lo mismo que antes, y el informe lo dice en su plan:
   - revisar a mano las 127;
-  - aclarar la fecha de los sellos: mirar 2 o 3 sellos del lote del 13-05-2021 y correr el
-    diagnóstico del #1498;
+  - confirmar en la imagen 2 o 3 sellos, uno del lote del 13-05-2021 (el diagnóstico y la
+    versión 2026-12-10.4 ya corrieron);
   - conseguir el CD (P-230) y compararlo con la descarga;
   - pedir a la Clínica la lista factura → paciente → fechas de atención;
   - corregir el libro de conciliación con la Clínica.
 
 #### LO QUE SIGUE
 
-- Cuando corra el diagnóstico de las fechas (#1498), sacar la versión 6 si cambia lo de
-  la radicación. Lo demás del informe se queda igual.
+- ~~Cuando corra el diagnóstico de las fechas (#1498), sacar la versión 6~~: hecho, y el
+  informe único ya tiene las cifras de la versión 2026-12-10.4.
+- El próximo informe de esta auditoría sale igual, de una pieza y con la fecha del día
+  (GC-10), cuando haya algo que cambie lo dicho: los sellos vistos en la imagen o las 127
+  revisadas a mano.
 
 #### CHANGELOG
 
 - Sin cambios de código. El informe se armó con un programa en la carpeta temporal de la
   sesión (docx de Node), que no va al repositorio porque trae las cifras del caso.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: el párrafo de la versión 5, en «El informe ejecutivo
-  preliminar».
+  preliminar», y el del informe único, con las cifras de la versión 2026-12-10.4.

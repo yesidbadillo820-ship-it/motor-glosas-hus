@@ -138,7 +138,7 @@ otra cosa. Se revisaron con un filtro sin nombres.
   fecha.
 - Se le volvió a entregar la v6 corregida (nota de 2026-12-10_1210).
 
-**La versión 2026-12-10.4 (10-12, noche).** Arregla la causa de las fechas equivocadas:
+**La versión 2026-12-10.4 (10-12, tarde).** Arregla la causa de las fechas equivocadas:
 - no toma las fechas impresas: el encabezado de impresión y la de la factura electrónica;
 - lee como «202x» el año «207x» del fechador;
 - deja como sello, sin fecha y con su aviso, el que va junto a «CUENTAS MÉDICAS» o pegado a
@@ -149,23 +149,45 @@ Con las frases reales del Excel, las que coinciden con el escáner pasan de 62 a
 de otra fecha, de 766 a 65; 613 quedan como sello sin fecha legible. Pruebas: 138, y de 20
 daños hechos a propósito las pruebas notaron los 20.
 
+**Lo que mostró la versión 2026-12-10.4 en el PC (13:56).** Fuente:
+`RESUMEN_PARA_EL_CHAT_SELLOS_20261210_135621.txt`. A las 13:49 corrió todavía la
+2026-12-10.3, porque el autodespliegue pasó segundos antes de la fusión; se repitió con una
+condición que solo corre el bot si ya llegó la versión nueva.
+- 971 sellos y posibles sellos (578 en el archivo de la Clínica, 393 en la acreencia). Con
+  la 8.1 son 332, con $100.099.639 en juego.
+- La fecha del sello se lee en 328 y no se lee en 643.
+- **Frente al escáner, 169 de 232 tienen la misma fecha (73 %)**, en 18 de los 29 lotes.
+  En 15 de los 22 lotes con algún sello legible, la fecha que más se repite es la del lote.
+- En el lote del 13/05/2021, 11 de 17 dicen 03/05/2021: lo más probable es el «1» perdido.
+- Tres lotes del registro parecen tener la fecha mal escrita: 10/03/2023, 10/09/2020 y
+  10/05/2020, donde el sello dice 10/03/2020, 10/03/2020 y 10/06/2020. Lo dedujo Claude.
+- Seis lotes no muestran ningún sello, entre ellos el del 22/01/2020 (378) y el del
+  01/02/2019 (60).
+- Detalle en la guía, «Lo que mostró la versión 2026-12-10.4 en el PC». Con esto se rehízo
+  el informe único del 10-12 (nota de 2026-12-10_1210).
+
 #### PENDIENTE
 
 - ~~Correrla en el PC con el caso real~~: hecho el 10-12 a las 10:54 (arriba).
 - ~~Correr la versión 2026-12-10.2 con `--conciliacion`~~: hecho el 10-12 a las 11:45.
 - ~~Correr la versión 2026-12-10.3~~: hecho el 10-12 a las 12:43 (arriba).
 - ~~Claude: la versión 2026-12-10.4 del detector~~: hecha (abajo), en su PR.
-- **Yesid: cuando se fusione, correr la versión 2026-12-10.4** en el PC y subir el resumen.
-  Con él se rehace la lista de sellos y se ajustan las cifras del informe del 10-12.
+- ~~Yesid: correr la versión 2026-12-10.4 en el PC~~: hecho el 10-12 a las 13:56 (arriba).
+  El informe del 10-12 ya tiene sus cifras.
 - **Yesid: confirmar en 2 o 3 PDF que el sello es de Comparta** (en la imagen, no en el
-  texto). Basta decir de quién es y qué fecha trae, sin nombres de pacientes.
+  texto). Basta decir de quién es y qué fecha trae, sin nombres de pacientes. Uno de ellos,
+  del lote del 13/05/2021, para ver si dice 3 o 13 de mayo.
+- **Preguntar a la Clínica** por las fechas de los lotes 10/03/2023, 10/09/2020 y
+  10/05/2020 del registro, que no cuadran con el sello, junto con lo demás del libro de
+  conciliación.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
   frase y la página. Eso dice si las palabras sirven o hay que afinarlas.
 
 #### LO QUE SIGUE
 
-- Con el cruce: por cada lote sin ningún sello que coincida, buscar el oficio de
-  radicación sellado de esa fecha (en el archivo de la Clínica o en el CD, P-230).
+- Con el cruce: por cada lote sin ningún sello que coincida (11 de los 29; en 6 no hay
+  ningún sello), buscar el oficio de radicación sellado de esa fecha (en el archivo de la
+  Clínica o en el CD, P-230).
 - Lo de antes sigue igual: las 127 por buscar con soportes en el archivo de la Clínica,
   la búsqueda por paciente y el CD (P-230).
 
@@ -201,3 +223,5 @@ daños hechos a propósito las pruebas notaron los 20.
   - las devueltas con sello contadas por el resultado;
   - el diagnóstico solo con los sellos que traen fecha.
 - `tests/test_tools/test_sellos_radicacion_auditoria.py`: 138 pruebas (19 más).
+- La corrida de las 13:56 no cambió código: quedó en la guía, en «Lo que mostró la versión
+  2026-12-10.4 en el PC».

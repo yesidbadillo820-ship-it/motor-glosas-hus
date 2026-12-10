@@ -870,7 +870,7 @@ anexo:
 - donde se lee la fecha propia del sello, coincide con el escáner en 165 de 203 (81 %);
 - por su forma, lo más probable es que el sello sea de Comparta.
 
-**El informe único (10-12, noche).** Yesid pidió juntar el v5, el v6 y lo de noviembre «como
+**El informe único (10-12, tarde).** Yesid pidió juntar el v5, el v6 y lo de noviembre «como
 si fuera de hoy», sin decir qué es nuevo y qué es viejo (GC-10). Se le entregó
 `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`: 7 páginas en la vista previa, sin
 membrete y en Bookman, sin número de versión. Además de lo del v5 y el v6, trae de las notas
@@ -884,6 +884,16 @@ de noviembre:
 - lo que no cuadra en los papeles: 4.394 contra 4.395, el apoderado, el FUPRR
   «EXTEMPORÁNEA», las dos RRR0827 y la fecha que cita la demanda;
 - las unas 180 páginas con tinta y sin texto legible, para mirar a mano.
+
+Con la corrida de la versión 2026-12-10.4 (13:56) se volvió a entregar, con el mismo nombre,
+y reemplaza al anterior. Cambia lo de los sellos:
+- 332 de las 1.741 con sello o posible sello ($100.099.639);
+- en todas las reclamadas, 169 de 232 sellos con fecha legible tienen la misma fecha del
+  registro de la Clínica (73 %), y en los lotes grandes la más repetida es la del lote;
+- 643 de los 971 sellos sin fecha legible, y dos lotes grandes sin ningún sello.
+
+También aclara que las 1.344 sin sello no son las 1.344 por buscar, y el plan pide mirar un
+sello del lote del 13-05-2021.
 
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
@@ -1610,6 +1620,70 @@ cd C:\motor-glosas\repo
 ```
 
 Sesión normal, sin administrador. Un par de minutos.
+
+### Lo que mostró la versión 2026-12-10.4 en el PC (10-12, 13:56)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_135621.txt`, que Yesid pegó en el chat. El Excel
+quedó en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES\SELLOS_DE_RADICACION_20261210_135621.xlsx` y la
+copia del programa en `13_HERRAMIENTAS_Y_SCRIPTS\sellos_radicacion_2026-12-10.4_1e39e6fb63ab.py`.
+Todo es preliminar: lee el texto, no la imagen.
+
+A las 13:49 todavía corrió la versión 2026-12-10.3: el autodespliegue había pasado segundos
+antes de la fusión del #1501. Se repitió con una condición que solo corre el bot si ya llegó
+la versión nueva. Sesión normal, sin administrador:
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+if (Select-String -Path .\tools\auditoria_documental\sellos_radicacion.py -Pattern 'VERSION = "2026-12-10.4"' -Quiet) { .\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx" } else { "Todavia no llego la version 2026-12-10.4: espere 5 minutos y pegue de nuevo estas lineas."; Get-Content .\data\autodeploy.log -Tail 5 }
+```
+
+| Lo que muestra el texto | Reclamadas | Reclamado | Con la 8.1 | En juego (8.1) |
+|---|---:|---:|---:|---:|
+| sello de Comparta | 655 | $62.019.277 | 183 | $30.529.084 |
+| posible sello | 316 | $81.350.715 | 149 | $69.570.555 |
+| sin sello en el texto | 3.286 | $350.020.998 | 1.344 | $171.153.299 |
+| sin PDF | 138 | $92.437.611 | 65 | $54.051.901 |
+| total | 4.395 | $585.828.601 | 1.741 | $325.304.839 |
+
+Las 1.344 sin sello con la 8.1 no son las 1.344 por buscar (grupos B, C y D): el número
+coincide, pero la plata no ($171.153.299 y $298.296.348).
+
+- **971 sellos y posibles sellos:** 578 en el PDF del archivo de la Clínica y 393 en el de la
+  acreencia. 827 están en una página de factura. La palabra fue «RADICADO» en 929 y
+  «RADICACIÓN» en 42.
+- **La fecha del sello se lee en 328** (2019: 37, 2020: 232, 2021: 59) **y no se lee en 643**,
+  que quedan con el aviso «sin fecha legible».
+- **Frente a la hoja ESCANER.** En 232 se lee la fecha del sello y la factura tiene fecha en
+  el registro:
+  - 169 (73 %) tienen la misma fecha, en 18 de los 29 lotes;
+  - 63 tienen otra: 4 a 3 días o menos, 6 en la fecha de otro lote y 53 el resto.
+
+  Los otros 96 sellos con fecha son de facturas sin fecha en el registro, o que no están en él.
+- **Lote por lote, la fecha de sello que más se repite es la del lote** en 15 de los 22 lotes
+  con algún sello legible. Por ejemplo: 10/03/2020, 38 de 43; 09/07/2020, 29 de 35;
+  11/12/2020, 19 de 20; 11/02/2020, 16 de 19; 08/10/2020, 14 de 15. En el del 14/04/2020 son
+  14 de 26; las otras 12 traen una sola fecha distinta, que por la revisión del Excel de las
+  12:43 es probablemente el «4 ABR» sin el «1».
+- **Los 7 lotes donde la más repetida es otra fecha:**
+  - 13/05/2021: 11 de 17 dicen 03/05/2021. Lo más probable es que el OCR le quitara el «1» al
+    día; falta verlo en la imagen.
+  - 11/06/2021: 2 de 6 dicen 25/05/2021.
+  - Tres parecen errores del registro de la Clínica (lo dedujo Claude): en el lote
+    «10/03/2023» los 2 sellos dicen 10/03/2020; en el «10/09/2020», 10/03/2020; en el
+    «10/05/2020», 10/06/2020.
+  - 09/07/2019 y 07/09/2020, con uno y dos sellos.
+- **Seis lotes no muestran ningún sello**, entre ellos el del 22/01/2020 (378 facturas) y el
+  del 01/02/2019 (60). Ahí la fecha de radicación solo la da el registro de la Clínica.
+- **Con «DEVOLUCION» en la observación del registro:** 85 facturas, 37 de ellas con sello o
+  posible sello.
+- **El sello frente a la fecha de la factura:** casi siempre después (114 de 8 a 30 días, 141
+  de 1 a 12 meses), 33 el mismo día. En 35 el sello es anterior a la factura: se miran en la
+  revisión a mano.
+- **Cuadra con la prueba hecha aquí** con las frases del Excel de las 12:43 (142 iguales y 65
+  con otra fecha). En el PC salieron más porque allá se lee la página entera, no solo la frase.
+
+Con esto se rehízo el informe único del 10-12 (arriba, en «El informe único»).
 
 ## Qué sale del PC y qué no (GC-03)
 
