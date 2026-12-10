@@ -89,11 +89,36 @@ dicen lo mismo; para las que no muestran sello, el lote dice qué oficio buscar.
   la carpeta de la auditoría. Se le dio a Yesid una búsqueda más amplia, y si tampoco
   aparece, debe copiar el libro a `09_HALLAZGOS_E_INCONSISTENCIAS`.
 
+**10-12, 11:45: el cruce con el escáner, con el caso real.** Fuente:
+`RESUMEN_PARA_EL_CHAT_SELLOS_20261210_114534.txt`. El libro estaba en
+`D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx`, con espacio en el nombre. Por eso
+no lo encontró la primera búsqueda.
+
+- **De 830 sellos con fecha en el escáner, solo 62 coinciden (7,5 %).** De los 768 que no,
+  8 están a 3 días o menos y 4 caen en la fecha de otro lote.
+- Si fueran recibidos de Comparta por lote, sus fechas se repetirían cerca de las 29
+  fechas del escáner, y no pasa. Algo no es lo que parece: la fecha que toma el detector,
+  que «RADICADO» sea el sello de Comparta, o que el escáner anote la radicación. **Ni los
+  sellos ni el escáner se usan como prueba de la fecha hasta aclararlo** (GC-06).
+- 13 de los 29 lotes tienen al menos un sello que coincide. El del 22/01/2020 (378
+  facturas) no tiene ningún sello en el texto.
+- 270 facturas reclamadas no están en el escáner y 631 están sin fecha.
+
+**La versión 2026-12-10.3** suma el diagnóstico, sin nombres:
+- los días que separan el sello de la factura y del escáner, por tramos;
+- la fecha de sello que más se repite en cada lote;
+- lo que rodea la fecha del sello. Solo se ven los rótulos de una lista fija; lo demás va
+  como «…» y los números como «#».
+
+Pruebas: 119. De 13 daños hechos a propósito al diagnóstico, las pruebas notaron los 13.
+
 #### PENDIENTE
 
 - ~~Correrla en el PC con el caso real~~: hecho el 10-12 a las 10:54 (arriba).
-- **Correr la versión 2026-12-10.2 con `--conciliacion`** y subir el resumen nuevo (solo
-  cifras). El comando está en `docs/AUDITORIA_GUANE_COMPARTA.md`.
+- ~~Correr la versión 2026-12-10.2 con `--conciliacion`~~: hecho el 10-12 a las 11:45.
+- **Correr la versión 2026-12-10.3** (el diagnóstico) y, con lo que muestre, decidir de
+  dónde sale la fecha del sello. Mirar a mano 3 o 4 facturas de un lote grande, como el
+  13/05/2021, cuyo sello no coincide con el escáner.
 - **Revisar a mano una muestra** de la hoja `Con_sello` y otra de `Posible_sello`, con la
   frase y la página. Eso dice si las palabras sirven o hay que afinarlas.
 
@@ -115,6 +140,9 @@ dicen lo mismo; para las que no muestran sello, el lote dice qué oficio buscar.
 - `tools/SELLOS_RADICACION_AUDITORIA.cmd` (nuevo, CRLF): el lanzador. Sesión normal.
 - `tests/test_tools/test_sellos_radicacion_auditoria.py` (nuevo): 70 pruebas; 97 con la
   versión 2026-12-10.2.
+- Versión 2026-12-10.3: `tramo`, `forma_sin_nombres`, `seccion_de_lo_que_rodea` y
+  `seccion_de_la_fecha_mas_repetida`; `sello_en` guarda lo que hay antes de la fecha y
+  después de la palabra.
 - Versión 2026-12-10.2 de `sellos_radicacion.py`: `leer_escaner`, `_numero_del_escaner`,
   `_fecha_del_escaner`, `cruce_con_el_escaner`, `lotes_del_escaner`,
   `seccion_del_escaner`, tres columnas más y la hoja `Por_lote_del_escaner`; la opción

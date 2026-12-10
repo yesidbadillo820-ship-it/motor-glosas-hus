@@ -321,9 +321,7 @@ def test_la_columna_de_alerta_junta_todos_los_avisos_y_el_resumen_los_cuenta():
     assert fila["sello"] == sr.POSIBLE
     assert fila["alerta"] == "; ".join([sr.CON_NO, sr.DE_LA_ATENCION, sr.LA_MISMA])
     resumen = sr.armar_resumen(filas, None)
-    renglon = " ".join(
-        x.strip() for x in resumen[resumen.index("  con alerta:") :].split("\n\n")[0].splitlines()
-    )
+    renglon = _renglon(resumen, "con alerta")
     assert renglon == (
         "con alerta: fecha anterior a la factura: 0 · la misma fecha de la factura: 1 ·"
         " «NO» antes de la palabra: 1 · devolución o rechazo cerca: 0 · en una página de la"
@@ -720,6 +718,9 @@ def test_el_cruce_con_el_escaner_en_el_resumen(tmp_path, ocr):
     assert lineas[j + 2].split() == ["15/01/2019", "1", "0", "1", "0", "$51.500", "1", "$51.500"]
     assert lineas[j + 3].split() == ["10/05/2021", "1", "1", "0", "0", "$30.000", "1", "$30.000"]
     assert "La fecha del escáner la anotó la Clínica" in texto
+    k = next(n for n, x in enumerate(lineas) if x.startswith("LA FECHA DE SELLO QUE MÁS SE REPITE"))
+    assert lineas[k + 2].split() == ["15/01/2019", "1", "1", "02/01/2019", "1", "-13"]
+    assert lineas[k + 3].split() == ["10/05/2021", "1", "1", "10/05/2021", "1", "+0"]
     # GC-03: ni el paciente del libro, ni números de factura, ni nombres de archivo.
     for prohibido in (_NO_DEBE_SALIR, "139632", "150000", "183132", "CONCILIACION_GUANE", ".xlsx"):
         assert prohibido not in texto
@@ -770,3 +771,78 @@ def test_los_lotes_y_los_sellos_con_otra_fecha():
     lotes = sr.lotes_del_escaner(filas)
     assert [lo[:5] for lo in lotes] == [["22/01/2020", 4, 0, 3, 1], ["10/03/2020", 1, 1, 0, 0]]
     assert [lo[5] for lo in lotes] == [4000, 1000]
+    # El diagnóstico (2026-12-10.3): A +2, B +48, C 0 y D +131 días frente al escáner, y
+    # +22, +68, +68 y +151 frente a la factura (del 2/01/2020).
+    assert _renglon(resumen, "el sello frente al escáner") == (
+        "el sello frente al escáner: más de un año antes: 0 · 1 a 12 meses antes: 0 · 8 a 30"
+        " días antes: 0 · 1 a 7 días antes: 0 · el mismo día: 1 · 1 a 7 días después: 1 · 8 a"
+        " 30 días después: 0 · 1 a 12 meses después: 2 · más de un año después: 0"
+    )
+    assert _renglon(resumen, "el sello frente a la factura") == (
+        "el sello frente a la factura: más de un año antes: 0 · 1 a 12 meses antes: 0 · 8 a 30"
+        " días antes: 0 · 1 a 7 días antes: 0 · el mismo día: 0 · 1 a 7 días después: 0 · 8 a"
+        " 30 días después: 1 · 1 a 12 meses después: 3 · más de un año después: 0"
+    )
+    lineas = resumen.splitlines()
+    j = next(n for n, x in enumerate(lineas) if x.startswith("LA FECHA DE SELLO QUE MÁS SE REPITE"))
+    # En el lote del 22/01/2020 las tres fechas empatan: gana la primera, la del 24/01.
+    assert lineas[j + 2].split() == ["22/01/2020", "3", "3", "24/01/2020", "1", "+2"]
+    assert lineas[j + 3].split() == ["10/03/2020", "1", "1", "10/03/2020", "1", "+0"]
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  El diagnóstico de las fechas (versión 2026-12-10.3)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.parametrize(
+    "dias, nombre",
+    [
+        (-400, "más de un año antes"),
+        (-366, "más de un año antes"),
+        (-365, "1 a 12 meses antes"),
+        (-31, "1 a 12 meses antes"),
+        (-30, "8 a 30 días antes"),
+        (-8, "8 a 30 días antes"),
+        (-7, "1 a 7 días antes"),
+        (-1, "1 a 7 días antes"),
+        (0, "el mismo día"),
+        (1, "1 a 7 días después"),
+        (7, "1 a 7 días después"),
+        (8, "8 a 30 días después"),
+        (30, "8 a 30 días después"),
+        (31, "1 a 12 meses después"),
+        (365, "1 a 12 meses después"),
+        (366, "más de un año después"),
+    ],
+)
+def test_los_tramos_de_dias(dias, nombre):
+    assert sr.tramo(dias) == nombre
+
+
+@pytest.mark.parametrize(
+    "texto, cuantas, del_final, forma",
+    [
+        ("PACIENTE: JUAN PEREZ GOMEZ FECHA: ", 6, True, "PACIENTE : … FECHA :"),
+        ("Radicado No. 12345 del ", 4, True, "NO . # DEL"),
+        ("RADICADO No. 12345 del 15/02/2019", 3, False, "RADICADO NO ."),
+        ("C0MPARTA", 6, True, "… # …"),
+        ("", 6, True, ""),
+    ],
+)
+def test_la_forma_sin_nombres(texto, cuantas, del_final, forma):
+    assert sr.forma_sin_nombres(texto, cuantas, del_final) == forma
+
+
+def test_lo_que_rodea_al_sello_sale_sin_nombres():
+    """Un nombre justo antes de la fecha y justo después de la palabra no sale en el resumen."""
+    facturas = [_factura("111111", "1/02/2019", 1000)]
+    folios = {1: [_pagina(1, "COMPARTA RECIBIDO MARIA FERNANDA OSORIO 15/02/2019")]}
+    filas = sr.armar_filas(facturas, None, None, {"111111": [1]}, {}, {}, folios, {1})
+    resumen = sr.armar_resumen(filas, None)
+    assert "MARIA" not in resumen and "OSORIO" not in resumen and "FERNANDA" not in resumen
+    lineas = resumen.splitlines()
+    i = next(n for n, x in enumerate(lineas) if x.startswith("  justo antes de la fecha"))
+    assert lineas[i + 1].split() == ["COMPARTA", "RECIBIDO", "…", "1"]
+    i = next(n for n, x in enumerate(lineas) if x.startswith("  justo después de la palabra"))
+    assert lineas[i + 1].split() == ["…", "#", "/", "#", "/", "#", "1"]
