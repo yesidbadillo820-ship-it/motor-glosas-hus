@@ -10,6 +10,10 @@ registro. El registro no sirve para esto: una factura que ya se corrigio sigue
 ahi con su renglon REVISAR viejo, porque el robot no anota cuando una factura
 pasa a estar lista.
 
+Desde el v4 del robot salen tambien las facturas de las carpetas con una nota en
+el nombre (por ejemplo «ENV-239690-VENCE 7-12-dev. la factura-sacar del envio»),
+menos las de las notas que Yesid ya autorizo en NOTAS_AUTORIZADAS.txt.
+
 Solo lee la carpeta de \\\\prime: no cambia, no mueve y no borra nada. Deja
 REVISAR_COOSALUD_<ddmmaaaa_hhmm>.xlsx en la carpeta de salida del robot y lo abre:
 - RESUMEN: cuantas por gestor y por tipo de problema;
@@ -36,6 +40,16 @@ import radicar_coosalud_portal as rc  # noqa: E402
 
 # (texto del problema que da el robot, que hay que hacer). Se usa el primero que coincida.
 QUE_HACER: list[tuple[str, str]] = [
+    (
+        "la carpeta dice que no se manda",
+        "No se manda: el nombre de la carpeta dice que esta factura no va. Si de verdad va,"
+        " quitarle esa nota al nombre de la carpeta (que quede ENV-número) y avisar.",
+    ),
+    (
+        "la carpeta tiene la nota",
+        "Se manda solo cuando Yesid diga que esa nota va (el robot se lo pregunta al arrancar)."
+        " Si la nota ya no aplica, quitarla del nombre de la carpeta.",
+    ),
     (
         "falta el XML",
         "Poner el XML de la factura (el AttachedDocument validado por la DIAN), con el nombre {fac}.xml.",
@@ -103,6 +117,8 @@ def filas_revisar(raiz: Path, salida: Path) -> list[dict]:
         if time.time() - aviso > 10:
             rc.log(f"      ... revisando archivos: {i} de {len(carpetas)} facturas")
             aviso = time.time()
+    # Las notas que Yesid ya autorizo (NOTAS_AUTORIZADAS.txt del robot) no se listan.
+    rc.soltar_notas(facturas, rc.leer_notas(salida))
     reg = rc.Registro(salida, "1/1", "revisar")  # solo lee los registros: no escribe nada
     grupos = rc.resumen_local(facturas, reg, argparse.Namespace(reintentar_rechazadas=False))
     filas = []

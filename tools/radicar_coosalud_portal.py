@@ -45,6 +45,16 @@ Cuando NO envia una factura (queda en el registro como REVISAR)
 - Tiene un PDF que no sigue la norma de nombres (por ejemplo
   "RESUMEN DE ATENCION.pdf"). El portal lo guardaria, pero "no cuenta como
   soporte exigido". Se renombra y se vuelve a correr el robot.
+- Su carpeta tiene una nota en el nombre ("ENV-239690-VENCE 7-12-dev. la
+  factura-sacar del envio", "ENV-239778-V"), o hay una carpeta con nombre entre
+  la ENV y la de la factura. Las notas que dicen que no va (SACAR, NO ENVIAR,
+  NO RADICAR, RETIRAR, ANULAR...) no se mandan nunca: para mandarla, el equipo
+  le quita la nota al nombre. Las demas se mandan solo si usted dice que esa
+  nota va: el robot lo pregunta una vez al arrancar la opcion 3 o 4 y lo deja
+  en NOTAS_AUTORIZADAS.txt, en la carpeta de salida (10-12-2026: el robot
+  radico facturas de la carpeta que decia "sacar del envio").
+- Su carpeta cambio de nombre, se movio o perdio un archivo mientras corria el
+  robot (se revisa justo antes de mandarla).
 El PDF que solo lleva el numero (HUSnnn.pdf) no se sube cuando la factura ya
 tiene su FEV_: es la copia sin tipificar que se esta quitando del servidor.
 
@@ -271,6 +281,7 @@ class Factura:
     revisar: list = field(default_factory=list)
     notas: list = field(default_factory=list)
     descargas: Path | None = None  # COOSALUD\DESCARGAS DE ACUSE
+    nota: str = ""  # lo que el equipo escribio en el nombre de la carpeta (ver nota_de_carpeta)
 
     @property
     def nombre_acuse(self) -> str:
@@ -329,6 +340,292 @@ def gestor_de(carpeta: Path) -> str:
         if p.upper() == "COOSALUD" and i + 1 < len(partes):
             return partes[i + 1]
     return carpeta_env(carpeta).parent.name
+
+
+# ---------------------------------------------------------------------------
+# Las notas que el equipo escribe en el nombre de las carpetas
+# ---------------------------------------------------------------------------
+# El 10-12-2026 el robot radico facturas de la carpeta
+# KARIN\ENV-239690-VENCE 7-12-dev. la factura-sacar del envio: el nombre decia
+# que habia que sacarlas del envio, y el robot no leia esas notas. Desde ese
+# dia, la factura de una carpeta con nota no se manda hasta que Yesid diga que
+# esa nota va (se pregunta una vez y queda en NOTAS_AUTORIZADAS.txt), y la que
+# dice que no va (SACAR, NO ENVIAR, ANULAR...) no se manda nunca: si de verdad
+# va, el equipo le quita la nota al nombre de la carpeta.
+
+ARCHIVO_NOTAS = "NOTAS_AUTORIZADAS.txt"
+RE_ENV_NUMERO = re.compile(r"^ENV[\s_.-]*\d+", re.I)
+CARPETAS_DE_ORDEN = {"IMG"}  # carpetas de la estructura, que no son notas
+RE_NO_VA = re.compile(
+    r"\b(?:SACA|QUITA|RETIRA|ANULA)\w*"
+    r"|\bNO[\s_-]+(?:SE[\s_-]+)?(?:ENVIA|RADICA|SUBE|SUBI|MANDA|CARGA|PASA|VA\b)\w*"
+)
+
+
+def _sin_tildes(texto: str) -> str:
+    import unicodedata
+
+    t = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
+def clave_nota(nota: str) -> str:
+    """La nota para compararla: en mayuscula, sin tildes y sin espacios de mas."""
+    return re.sub(r"\s+", " ", _sin_tildes(nota)).strip(" -_.").upper()
+
+
+def nota_no_va(nota: str) -> bool:
+    """Si la nota dice que la carpeta no se manda (SACAR, NO ENVIAR, RETIRAR, ANULAR...)."""
+    return bool(RE_NO_VA.search(clave_nota(nota)))
+
+
+def nota_de_carpeta(carpeta: Path, env: Path) -> str:
+    """Lo que el equipo escribio en los nombres de las carpetas de una factura.
+
+    Es lo que sigue al numero en el nombre de la carpeta ENV
+    ("ENV-239690-VENCE 7-12-dev. la factura-sacar del envio" da
+    "VENCE 7-12-dev. la factura-sacar del envio"; "ENV-239689-" no tiene nota),
+    mas el nombre de cada carpeta que haya entre el gestor y la de la factura,
+    menos IMG ("KARIN\\ENV-1\\NO ENVIAR\\HUS1" da "NO ENVIAR").
+    """
+    partes = carpeta.parts
+    desde = None
+    for i, p in enumerate(partes):
+        if p.upper() == "COOSALUD":
+            # Lo que va despues del gestor (o la ENV misma, si esta suelta en COOSALUD).
+            suelta = i + 1 < len(partes) and RE_ENV_NUMERO.match(partes[i + 1])
+            desde = i + 1 if suelta else i + 2
+    if desde is None:
+        if not env.name.upper().startswith("ENV"):
+            return ""
+        try:
+            desde = len(partes) - len(carpeta.relative_to(env).parts) - 1
+        except ValueError:
+            return ""
+    notas = []
+    for p in partes[desde:-1]:
+        nombre = p.strip()
+        if nombre.upper() in CARPETAS_DE_ORDEN:
+            continue
+        m = RE_ENV_NUMERO.match(nombre)
+        if m:
+            nombre = nombre[m.end() :]
+        nombre = nombre.strip(" -_.")
+        if nombre:
+            notas.append(nombre)
+    return " / ".join(notas)
+
+
+def retencion(nota: str) -> str:
+    """Por que no se manda la factura de una carpeta con nota (va al registro y al Excel)."""
+    if nota_no_va(nota):
+        return (
+            f'la carpeta dice que no se manda: "{nota}". Si de verdad va, el equipo le'
+            " quita esa nota al nombre de la carpeta"
+        )
+    return (
+        f'la carpeta tiene la nota "{nota}": se manda solo si usted dice que esa nota va'
+        " (se pregunta al arrancar la opcion 3 o 4)"
+    )
+
+
+def leer_notas(salida: Path) -> dict[str, bool]:
+    """Lo que Yesid ya contesto de cada nota, de NOTAS_AUTORIZADAS.txt: {nota: si va}.
+
+    Vale el ultimo renglon de cada nota, asi que se puede corregir a mano."""
+    decididas: dict[str, bool] = {}
+    try:
+        texto = (salida / ARCHIVO_NOTAS).read_text(encoding="utf-8-sig")
+    except OSError:
+        return decididas
+    for linea in texto.splitlines():
+        partes = linea.split("\t")
+        if linea.lstrip().startswith("#") or len(partes) < 2:
+            continue
+        decision = clave_nota(partes[0])
+        if decision in ("SI", "NO") and clave_nota(partes[1]):
+            decididas[clave_nota(partes[1])] = decision == "SI"
+    return decididas
+
+
+def guardar_notas(salida: Path, respuestas: list[tuple[str, bool]], ventana: str) -> bool:
+    ruta = salida / ARCHIVO_NOTAS
+    nuevo = not ruta.exists()
+    try:
+        with open(ruta, "a", encoding="utf-8-sig", newline="\r\n") as fh:
+            if nuevo:
+                fh.write("# Notas en el nombre de las carpetas (robot de radicacion COOSALUD).\n")
+                fh.write("# SI = las facturas de esas carpetas se mandan; NO = no se mandan.\n")
+                fh.write("# Lo escribe el robot con lo que usted contesta. Vale el ultimo\n")
+                fh.write("# renglon de cada nota, asi que se puede corregir a mano. Las que\n")
+                fh.write("# dicen que no van (SACAR, NO ENVIAR, ANULAR...) no se mandan nunca.\n")
+            for nota, si in respuestas:
+                fh.write(f"{'SI' if si else 'NO'}\t{nota}\t{ahora()}\tventana {ventana}\n")
+        return True
+    except OSError as e:
+        log(f"  [aviso] No pude guardar {ruta.name} ({e}); vale solo para esta ventana.")
+        return False
+
+
+def soltar_notas(facturas: list[Factura], decididas: dict[str, bool]) -> int:
+    """Las facturas de las notas que usted dijo que van dejan de estar retenidas.
+
+    La nota que dice que no va (SACAR, NO ENVIAR...) no se suelta nunca, aunque
+    NOTAS_AUTORIZADAS.txt diga SI."""
+    sueltas = 0
+    for f in facturas:
+        if f.nota and not nota_no_va(f.nota) and decididas.get(clave_nota(f.nota)):
+            texto = retencion(f.nota)
+            if texto in f.revisar:
+                f.revisar.remove(texto)
+                sueltas += 1
+    return sueltas
+
+
+def contar_notas(facturas: list[Factura], reg: Registro | None = None) -> dict[str, dict]:
+    """Las notas de las carpetas: cuantas carpetas y facturas tiene cada una, y cuantas
+    se mandarian si la nota va (sin otro problema y sin haberse mandado antes)."""
+    grupos: dict[str, dict] = {}
+    hechas = CON_ACUSE | BUSCAR_ACUSE | {R_RECHAZADA}
+    for f in facturas:
+        if not f.nota:
+            continue
+        g = grupos.setdefault(
+            clave_nota(f.nota),
+            {"nota": f.nota, "carpetas": set(), "facturas": 0, "por_mandar": 0, "ejemplo": ""},
+        )
+        g["carpetas"].add(str(f.env))
+        g["facturas"] += 1
+        g["ejemplo"] = g["ejemplo"] or f.donde
+        solo_la_nota = [x for x in f.revisar if x != retencion(f.nota)] == []
+        previo = reg.ultimos.get(f.numero, {}).get("Resultado", "") if reg else ""
+        if solo_la_nota and previo not in hechas and not f.tiene_acuse():
+            g["por_mandar"] += 1
+    return grupos
+
+
+def _renglon_nota(g: dict) -> str:
+    n = len(g["carpetas"])
+    return (
+        f'"{g["nota"]}": {n} carpeta{"s" if n != 1 else ""}, {g["facturas"]} factura(s),'
+        f" {g['por_mandar']} por mandar (por ejemplo {g['ejemplo']})"
+    )
+
+
+def mostrar_notas(facturas: list[Factura], decididas: dict[str, bool], reg=None) -> None:
+    """Resumen de las carpetas con nota, sin preguntar nada (opciones 1, 2 y 5)."""
+    grupos = contar_notas(facturas, reg)
+    if not grupos:
+        return
+    log("")
+    log("  Carpetas con una nota en el nombre:")
+    for clave, g in sorted(grupos.items()):
+        if nota_no_va(g["nota"]):
+            estado = "NO VA NUNCA (la nota dice que no)"
+        elif clave in decididas:
+            estado = "VA (usted dijo que si)" if decididas[clave] else "NO VA (usted dijo que no)"
+        else:
+            estado = "NO VA hasta que usted diga (se pregunta en la opcion 3 o 4)"
+        log(f"    - {_renglon_nota(g)}: {estado}")
+
+
+def preguntar_notas(
+    facturas: list[Factura], decididas: dict[str, bool], reg, salida: Path, args
+) -> dict[str, bool]:
+    """Pregunta una sola vez por las notas que nadie ha contestado, y lo guarda.
+
+    Las que dicen que no van no se preguntan. Si no se puede preguntar (sin
+    teclado, o con --si de las pruebas), no va ninguna nota nueva y no se anota
+    nada, para que la proxima vez si se pregunte."""
+    grupos = contar_notas(facturas, reg)
+    no_van = [g for g in grupos.values() if nota_no_va(g["nota"])]
+    nuevas = [
+        (clave, g)
+        for clave, g in sorted(grupos.items())
+        if not nota_no_va(g["nota"]) and clave not in decididas
+    ]
+    ya = [
+        (clave, g)
+        for clave, g in sorted(grupos.items())
+        if clave in decididas and not nota_no_va(g["nota"])
+    ]
+    if not grupos:
+        return decididas
+    log("")
+    log("  CARPETAS CON UNA NOTA EN EL NOMBRE")
+    if no_van:
+        log("  Estas no se mandan nunca, porque la nota dice que no (si de verdad van, el")
+        log("  equipo le quita la nota al nombre de la carpeta):")
+        for g in no_van:
+            log(f"    - {_renglon_nota(g)}")
+    if ya:
+        log(f"  Ya contestadas ({ARCHIVO_NOTAS}):")
+        for clave, g in ya:
+            log(f"    - {_renglon_nota(g)}: {'VA' if decididas[clave] else 'NO VA'}")
+    if not nuevas:
+        return decididas
+    log("  Estas no se mandan si usted no dice que van:")
+    for i, (_, g) in enumerate(nuevas, 1):
+        log(f"    {i}. {_renglon_nota(g)}")
+    if args.si:
+        log("  (pregunta automatica de las pruebas: no va ninguna de estas)")
+        return decididas
+    elegidas: set[int] | None = None
+    for _ in range(5):
+        try:
+            r = input(
+                "  Escriba los numeros de las que SI van, separados por coma (por ejemplo 1,3),\n"
+                "  T para todas, o solo Enter para que no vaya ninguna: "
+            )
+        except (EOFError, OSError):
+            log("  (no pude preguntar: no va ninguna de estas)")
+            return decididas
+        r = r.strip().upper()
+        if r in ("T", "TODAS", "TODOS"):
+            elegidas = set(range(1, len(nuevas) + 1))
+            break
+        trozos = [x for x in re.split(r"[\s,;y]+", r.lower()) if x]
+        if all(x.isdigit() and 1 <= int(x) <= len(nuevas) for x in trozos):
+            elegidas = {int(x) for x in trozos}
+            break
+        log(f"  No entendi '{r}'. Escriba numeros de la lista (1 a {len(nuevas)}), T o Enter.")
+    if elegidas is None:
+        log("  No entendi la respuesta: no va ninguna de estas.")
+        return decididas
+    respuestas = [(g["nota"], i in elegidas) for i, (_, g) in enumerate(nuevas, 1)]
+    nuevas_decididas = dict(decididas)
+    for (clave, _), (_, si) in zip(nuevas, respuestas):
+        nuevas_decididas[clave] = si
+    van = [n for n, si in respuestas if si]
+    no = [n for n, si in respuestas if not si]
+    log(f"  Van: {', '.join(van) if van else 'ninguna'}.")
+    log(f"  No van: {', '.join(no) if no else 'ninguna'}.")
+    if guardar_notas(salida, respuestas, f"{args.parte}/{args.partes}"):
+        log(
+            f"  Quedo anotado en {salida / ARCHIVO_NOTAS}: las otras ventanas no vuelven a preguntar."
+        )
+    return nuevas_decididas
+
+
+def carpeta_cambio(f: Factura) -> str:
+    """ "" si la carpeta y sus archivos siguen como cuando se revisaron; si no, que cambio.
+
+    Se mira justo antes de mandar: si el equipo le cambio el nombre a la carpeta
+    (por ejemplo, para ponerle una nota), la movio o le quito un archivo mientras
+    corria el robot, esa factura no se manda."""
+    if not f.carpeta.is_dir():
+        return (
+            "la carpeta ya no esta: la movieron o le cambiaron el nombre mientras corria el"
+            " robot. Vuelva a correrlo"
+        )
+    faltan = [p.name for p in f.subir if not p.is_file()]
+    if faltan:
+        return (
+            "la carpeta cambio mientras corria el robot: ya no esta "
+            + ", ".join(faltan)
+            + ". Vuelva a correrlo"
+        )
+    return ""
 
 
 def nombre_portal(nombre: str) -> str:
@@ -404,6 +701,9 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
     fac = carpeta.name.upper()
     env = carpeta_env(carpeta)
     f = Factura(numero=fac, carpeta=carpeta, env=env, gestor=gestor_de(carpeta))
+    f.nota = nota_de_carpeta(carpeta, env)
+    if f.nota:
+        f.revisar.append(retencion(f.nota))  # se suelta solo si usted dice que esa nota va
     pdfs: list[Path] = []
     hay_fev = False
     copias: list[str] = []
@@ -1724,6 +2024,11 @@ def procesar_paquete(
     a_enviar: list[Factura] = []
     reg.refrescar()  # lo que las otras ventanas mandaron desde la ultima vez
     for f in paquete:
+        cambio = carpeta_cambio(f)  # le cambiaron el nombre, la movieron o le quitaron algo
+        if cambio:
+            reg.anotar(f, R_REVISAR, detalle=cambio)
+            salida[f.numero] = R_REVISAR
+            continue
         # Lo que el robot ya mando una vez se busca siempre antes, para no mandarlo dos veces.
         # Lo que no aparece en un Excel de Mis facturas confiable se manda sin buscarlo.
         no_esta = args.sin_revisar_portal or (mis is not None and mis.no_esta(f.numero))
@@ -2052,8 +2357,17 @@ def correr(args) -> int:
             log(f"      ... revisando archivos: {i} de {len(carpetas)} facturas")
             aviso = time.time()
     todas = facturas
+    # Las carpetas con una nota en el nombre: solo van las notas que usted autorizo.
+    decididas = leer_notas(salida)
+    soltar_notas(todas, decididas)
+    if args.modo in ("piloto", "masivo"):
+        decididas = preguntar_notas(todas, decididas, reg, salida, args)
+        soltar_notas(todas, decididas)
+    else:
+        mostrar_notas(todas, decididas, reg)
     facturas = repartir(facturas, args.parte, args.partes)
     grupos = resumen_local(facturas, reg, args)
+    con_nota = sum(1 for f in grupos["revisar"] if f.nota and retencion(f.nota) in f.revisar)
     log("")
     log(
         f"  Facturas en la carpeta{' (de esta ventana)' if args.partes > 1 else ''}: {len(facturas)}"
@@ -2062,6 +2376,8 @@ def correr(args) -> int:
     log(f"    - enviadas antes, falta bajar el acuse:          {len(grupos['buscar_acuse'])}")
     log(f"    - rechazadas antes por el portal (no se repiten): {len(grupos['rechazadas'])}")
     log(f"    - para REVISAR (no se envian):                   {len(grupos['revisar'])}")
+    if con_nota:
+        log(f"        de esas, por la nota de su carpeta:          {con_nota}")
     log(f"    - listas para enviar:                            {len(grupos['enviar'])}")
 
     for f in grupos["revisar"]:
@@ -2341,7 +2657,8 @@ MENU = """
   [2] SIMULACRO - NO envia nada. Entra al portal, prueba la busqueda y el
       acuse con HUS587764 y arma la primera factura sin enviarla.
   [3] PILOTO Y MASIVO, FACTURA POR FACTURA - SI ENVIA. Radica 1 factura,
-      baja su acuse, le pregunta y sigue con las demas.
+      baja su acuse, le pregunta y sigue con las demas. Si hay carpetas
+      con una nota en el nombre, antes le pregunta cuales van.
   [4] PILOTO Y MASIVO, UN ENVIO POR CARPETA ENV - SI ENVIA. Igual, pero
       despues del piloto manda juntas las facturas de cada ENV (mas rapido).
   [5] SOLO BAJAR ACUSES - NO envia nada. Baja el acuse de las que ya estan
