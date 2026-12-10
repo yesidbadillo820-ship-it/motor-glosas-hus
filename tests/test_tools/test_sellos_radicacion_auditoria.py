@@ -64,6 +64,20 @@ openpyxl = pytest.importorskip("openpyxl")
         ("Comparta EPS-S · Radicación 3 de marzo de 2020", dt.date(2020, 3, 3), "RADICACIÓN"),
         ("VENTANILLA ÚNICA COMPARTA 15-SEPT-2019", dt.date(2019, 9, 15), "VENTANILLA"),
         ("COMPARTA RECIBIDO 15 SET 2019", dt.date(2019, 9, 15), "RECIBIDO"),
+        ("COMPARTA EPS-S RECEPCIÓN DE CUENTAS 15 FEB 2019", dt.date(2019, 2, 15), "RECEPCIÓN"),
+        ("COMPARTA FACTURAS RECIBIDAS 15/02/2019", dt.date(2019, 2, 15), "RECIBIDO"),
+        ("COMPARTA RECIBIDO FEB 15 2019", dt.date(2019, 2, 15), "RECIBIDO"),
+        ("Bucaramanga, febrero 15 de 2019. Comparta: recibido", dt.date(2019, 2, 15), "RECIBIDO"),
+        ("COMPARTA RECIBIDO 2019 FEB 15", dt.date(2019, 2, 15), "RECIBIDO"),
+        # Lo que se parece al texto clínico, pero es del sello.
+        (
+            "RECIBIDO EN LA UNIDAD DE CUENTAS MÉDICAS 15/02/2019 COMPARTA",
+            dt.date(2019, 2, 15),
+            "RECIBIDO",
+        ),
+        ("COMPARTA RECIBIDO USUARIO: MGOMEZ 15/02/2019", dt.date(2019, 2, 15), "RECIBIDO"),
+        ("COMPARTA RECIBIDO EN VENTANILLA 15/02/2019", dt.date(2019, 2, 15), "RECIBIDO"),
+        ("COMPARTA EPS-S No. RADICADO 12345 15/02/2019", dt.date(2019, 2, 15), "RADICADO"),
     ],
 )
 def test_reconoce_el_sello_de_comparta(texto, fecha, palabra):
@@ -72,6 +86,7 @@ def test_reconoce_el_sello_de_comparta(texto, fecha, palabra):
     assert s["nivel"] == sr.SELLO
     assert s["fecha"] == fecha
     assert s["palabra"] == palabra
+    assert s["alertas"] == []
 
 
 def test_sin_el_nombre_de_comparta_es_un_posible_sello():
@@ -87,6 +102,13 @@ def test_sin_el_nombre_de_comparta_es_un_posible_sello():
         "RECIBIDO A SATISFACCIÓN 15/02/2019",
         "COMPROBANTE DE RECIBIDO 15/02/2019 COMPARTA",
         "RECIBIDO 15/02/2019 FIRMA DEL USUARIO",
+        # El texto clínico de la atención, aunque la página diga COMPARTA.
+        "ENTIDAD: COMPARTA EPS-S PACIENTE RECIBIDO EN URGENCIAS EL 15/02/2019",
+        "COMPARTA NOTA: RECIBIDO EN URGENCIAS 15/02/2019",
+        "COMPARTA RECIBIDO PACIENTE DE 45 AÑOS 15/02/2019",
+        "COMPARTA RECEPCIÓN DE PACIENTES 15/02/2019",
+        "COMPARTA LABORATORIO: MUESTRA RECIBIDA 15/02/2019",
+        "COMPARTA SE DEJA RECIBIDO EN SALA DE PARTOS 15/02/2019",
     ],
 )
 def test_el_recibido_del_paciente_no_es_el_sello(texto):
@@ -114,9 +136,43 @@ def test_el_año_de_dos_cifras_es_de_este_siglo():
     assert sr.fechas_en("15-02-20")[0][2] == dt.date(2020, 2, 15)
 
 
+@pytest.mark.parametrize(
+    "texto", ["15 FEB 2019", "15 DE FEBRERO DE 2019", "FEB 15 2019", "FEBRERO 15 DE 2019"]
+)
+def test_una_fecha_se_lee_una_sola_vez(texto):
+    """El mes primero no parte el año: en «15 FEB 2019» no hay también un 20 de febrero."""
+    assert [f for _d, _h, f in sr.fechas_en(texto)] == [dt.date(2019, 2, 15)]
+
+
+def test_el_mes_y_el_año_sin_dia_no_son_una_fecha():
+    assert sr.fechas_en("MAYO 2019") == []
+
+
+def test_la_fecha_con_su_rotulo_no_es_la_del_sello():
+    """La de vencimiento queda más cerca de la palabra, pero tiene su rótulo."""
+    texto = "COMPARTA RECIBIDO FECHA DE VENCIMIENTO: 01/03/2019 Y MAS TEXTO 15/02/2019"
+    assert sr.sello_en(texto)["fecha"] == dt.date(2019, 2, 15)
+    assert sr.sello_en("COMPARTA FECHA DE EMISION 02/01/2019 RECIBIDO POR ____") is None
+
+
 def test_la_fecha_es_la_mas_cercana_a_la_palabra():
-    s = sr.sello_en("FECHA DE LA FACTURA 02/01/2019 Y ALGO MAS RECIBIDO 15/02/2019 COMPARTA")
+    """Ninguna de estas fechas tiene rótulo: gana la más cercana, antes o después."""
+    s = sr.sello_en("15/01/2019 Y ALGO MAS DE TEXTO RECIBIDO 15/02/2019 COMPARTA")
     assert s["fecha"] == dt.date(2019, 2, 15)
+    s = sr.sello_en("01/01/2019 " + "Z" * 60 + " COMPARTA 14/02/2019 RECIBIDO Y LUEGO 01/03/2019")
+    assert s["fecha"] == dt.date(2019, 2, 14)
+
+
+def test_no_radicado_queda_como_posible_y_con_su_aviso():
+    s = sr.sello_en("COMPARTA EPS-S NO RADICADO 15/02/2019 FALTAN SOPORTES")
+    assert s["nivel"] == sr.POSIBLE
+    assert s["alertas"] == [sr.CON_NO]
+
+
+def test_la_devolucion_cerca_se_avisa():
+    s = sr.sello_en("COMPARTA EPS-S DEVOLUCIÓN RADICADO 15/02/2019")
+    assert s["nivel"] == sr.SELLO, "el sello sigue: el aviso es para revisarlo"
+    assert s["alertas"] == [sr.DEVOLUCION]
 
 
 def test_el_de_comparta_gana_al_posible_de_la_misma_pagina():
@@ -144,6 +200,29 @@ def test_de_los_pdf_de_un_lugar_sale_el_mejor_sello():
         "leído y sin páginas: sin sello"
     )
     assert sr.sello_de_los_pdf([1], {1: [_pagina(1, "NADA")]}, {1})["resultado"] == sr.SIN_SELLO
+    assert r["alertas"] == []
+
+
+def test_el_sello_en_una_pagina_de_la_atencion_se_avisa():
+    folios = {1: [_pagina(4, "COMPARTA RECIBIDO 15/02/2019", "historia clínica")]}
+    r = sr.sello_de_los_pdf([1], folios, {1})
+    assert r["resultado"] == sr.SELLO
+    assert r["alertas"] == [sr.DE_LA_ATENCION]
+    assert (
+        sr.sello_de_los_pdf([1], {1: [_pagina(1, "COMPARTA RECIBIDO 15/02/2019")]}, {1})["alertas"]
+        == []
+    ), "en la factura no hay aviso"
+
+
+def test_los_lugares_de_los_dos_sitios_se_juntan_sin_pisarse():
+    acreencia = {("1", 7): ["origen 2: A.zip → a.pdf"]}
+    clinica = {("1", 7): ["origen 4: C.zip → 1.pdf", "origen 2: A.zip → a.pdf"], ("2", 8): ["x"]}
+    juntos = sr.juntar_lugares(acreencia, clinica)
+    assert juntos == {
+        ("1", 7): ["origen 2: A.zip → a.pdf", "origen 4: C.zip → 1.pdf"],
+        ("2", 8): ["x"],
+    }
+    assert acreencia == {("1", 7): ["origen 2: A.zip → a.pdf"]}, "no cambia lo que recibe"
 
 
 @pytest.mark.parametrize(
@@ -207,6 +286,26 @@ def test_sin_la_sabana_el_resumen_no_habla_de_la_81():
     assert "con la 8.1" not in resumen
 
 
+def test_la_columna_de_alerta_junta_todos_los_avisos_y_el_resumen_los_cuenta():
+    """El sello está en una historia clínica, con «NO» antes, y su fecha es la de la
+    factura: los tres avisos van juntos en la columna, y el resumen cuenta cada uno."""
+    facturas = [_factura("111111", "15/02/2019", 1000)]
+    folios = {1: [_pagina(2, "COMPARTA NO RADICADO 15/02/2019", "historia clínica")]}
+    filas = sr.armar_filas(facturas, None, None, {"111111": [1]}, {}, {}, folios, {1})
+    fila = dict(zip(sr.TITULOS, filas[0]["valores"]))
+    assert fila["sello"] == sr.POSIBLE
+    assert fila["alerta"] == "; ".join([sr.CON_NO, sr.DE_LA_ATENCION, sr.LA_MISMA])
+    resumen = sr.armar_resumen(filas, None)
+    renglon = " ".join(
+        x.strip() for x in resumen[resumen.index("  con alerta:") :].split("\n\n")[0].splitlines()
+    )
+    assert renglon == (
+        "con alerta: fecha anterior a la factura: 0 · la misma fecha de la factura: 1 ·"
+        " «NO» antes de la palabra: 1 · devolución o rechazo cerca: 0 · en una página de la"
+        " atención: 1"
+    )
+
+
 def test_los_renglones_largos_se_parten_para_la_pantalla():
     renglones = sr._renglones("qué es esa página", [("una clase de nombre largo", 1000)] * 9)
     assert len(renglones) > 1
@@ -260,6 +359,18 @@ def _sellos(destino: Path) -> tuple[str, dict[str, list[dict]]]:
     return texto, hojas
 
 
+def _renglon(texto: str, titulo: str) -> str:
+    """Un renglón del resumen con sus continuaciones (los que la pantalla partió), unido."""
+    lineas = texto.splitlines()
+    i = next(n for n, x in enumerate(lineas) if x.startswith(f"  {titulo}:"))
+    partes = [lineas[i].strip()]
+    for x in lineas[i + 1 :]:
+        if not x.startswith("    "):
+            break
+        partes.append(x.strip())
+    return " ".join(partes)
+
+
 def _tabla(texto: str) -> dict[str, list[str]]:
     """La tabla del resumen: de cada fila, sus cifras."""
     lineas = texto.splitlines()
@@ -287,7 +398,7 @@ def test_cada_factura_con_su_sello_su_pagina_y_su_pdf(tmp_path, ocr):
     assert "10 MAY 2021" in s["frase donde se vio (preliminar)"]
     assert "CONSOLIDADO FACTURACION/150000.pdf" in s["dónde está ese PDF"]
     assert s["en el PDF de la acreencia"] == sr.SIN_PDF
-    assert s["en el PDF del archivo de la Clínica"] == f"{sr.SELLO} (pág. 2)"
+    assert s["en el PDF del archivo de la Clínica"] == f"{sr.SELLO} (pág. 2, 10/05/2021)"
     assert s["alerta"] is None, "el sello es posterior a la factura (5/05/2021)"
     p = todas["139632"]
     assert p["sello"] == sr.POSIBLE
@@ -297,6 +408,7 @@ def test_cada_factura_con_su_sello_su_pagina_y_su_pdf(tmp_path, ocr):
         "factura",
     )
     assert p["alerta"] == sr.LA_MISMA
+    assert p["en el PDF del archivo de la Clínica"] == f"{sr.POSIBLE} (pág. 1, 02/01/2019)"
     assert p["en el PDF de la acreencia"] == sr.SIN_SELLO
     for n in ("139700", "CGU-183132"):
         assert todas[n]["sello"] == sr.SIN_SELLO
@@ -335,7 +447,11 @@ def test_el_resumen_trae_solo_cifras_y_cuadra_con_el_excel(tmp_path, ocr):
     assert "DE LAS 2 CON SELLO O POSIBLE SELLO" in texto
     assert "la fecha del sello, por año: 2019: 1 · 2021: 1" in texto
     assert "en qué PDF: archivo de la Clínica: 2" in texto
-    assert "con alerta: fecha anterior a la factura: 0 · la misma fecha de la factura: 1" in texto
+    assert _renglon(texto, "con alerta") == (
+        "con alerta: fecha anterior a la factura: 0 · la misma fecha de la factura: 1 ·"
+        " «NO» antes de la palabra: 0 · devolución o rechazo cerca: 0 · en una página de la"
+        " atención: 0"
+    )
     # GC-03: ni números de factura, ni nombres de archivo, ni pacientes.
     for prohibido in ("139632", "150000", "183132", "139700", ".pdf", _PACIENTE, "CONSOLIDADO"):
         assert prohibido not in texto

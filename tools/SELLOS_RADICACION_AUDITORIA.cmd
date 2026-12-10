@@ -12,9 +12,12 @@ REM  Claude el 10-12-2026 y Yesid contesto: "si hazlo".
 REM
 REM  Que hace: en el texto de cada pagina del PDF de la acreencia y del
 REM  PDF del archivo de la Clinica busca una palabra de recibido (RECIBIDO,
-REM  RADICADO, RADICACION, VENTANILLA) con una fecha cerca:
+REM  RADICADO, RADICACION, RECEPCION, VENTANILLA) con una fecha cerca:
 REM    - con el nombre de Comparta cerca: SELLO DE COMPARTA;
-REM    - sin el nombre: POSIBLE SELLO, para mirarlo a mano.
+REM    - sin el nombre, o con NO antes: POSIBLE SELLO, para mirarlo;
+REM    - el recibido del paciente y el texto clinico no cuentan.
+REM  Avisa la devolucion o el rechazo cerca, y el sello en una pagina
+REM  de la atencion, donde la palabra puede ser texto clinico.
 REM  De cada factura dice la fecha del sello, en que PDF y pagina, que es
 REM  esa pagina y la frase donde lo vio. Es PRELIMINAR: un sello que el
 REM  OCR no leyo no aparece, y "sin sello" no prueba que no se radico.

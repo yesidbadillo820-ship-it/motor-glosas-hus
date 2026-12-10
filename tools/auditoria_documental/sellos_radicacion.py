@@ -16,16 +16,23 @@ QUÉ HACE, con lo que ya guardaron las etapas 1, 2 y 5:
     Es el texto que ya está en la base: el digital de la etapa 2 y el del OCR de la
     etapa 5 (`leer_soportes.py` con `--todas`; el archivo de la Clínica, con `--demas`).
  3. En cada página busca una palabra de recibido (RECIBIDO, RADICADO, RADICACIÓN,
-    VENTANILLA) con una fecha cerca, a no más de `VENTANA` letras:
+    RECEPCIÓN, VENTANILLA) con una fecha cerca, a no más de `VENTANA` letras:
     - si cerca está también el nombre de Comparta, es «SELLO DE COMPARTA»;
     - si no, «POSIBLE SELLO», para revisarlo a mano: el sello pudo salir partido en el
       OCR, o puede ser otra cosa;
-    - «RECIBÍ A SATISFACCIÓN», «COMPROBANTE DE RECIBIDO» y la firma del usuario son del
-      paciente, no de Comparta: no cuentan.
+    - con «NO» justo antes («NO RADICADO») queda como posible, con su aviso;
+    - no cuentan el recibido del paciente («RECIBÍ A SATISFACCIÓN», «COMPROBANTE DE
+      RECIBIDO», la firma del usuario) ni el texto clínico («PACIENTE RECIBIDO EN
+      URGENCIAS», «MUESTRA RECIBIDA»);
+    - una fecha con su propio rótulo (vencimiento, emisión, ingreso…) no es la del sello.
  4. De cada factura dice si hay sello, la fecha que trae, en qué PDF y en qué página, qué
-    es esa página, la frase donde lo vio y dónde está ese PDF. Avisa si la fecha del
-    sello es anterior a la de la factura (casi siempre, un error del OCR) o la misma
-    (puede ser la fecha impresa de la factura y no la del sello).
+    es esa página, la frase donde lo vio y dónde está ese PDF. Avisa:
+    - si la fecha del sello es anterior a la de la factura (casi siempre, el OCR) o la
+      misma (puede ser la fecha impresa de la factura y no la del sello);
+    - si dice «NO» antes de la palabra;
+    - si cerca dice devolución, rechazo o anulación;
+    - si la página es un soporte de la atención (historia, epicrisis, resultados…),
+      donde la palabra puede ser texto clínico.
  5. Entrega:
     - `08_CRUCE_DEMANDA_FACTURAS_SOPORTES/SELLOS_DE_RADICACION_<fecha>.xlsx`;
     - el resumen para el chat, solo con cifras, y la anotación en la bitácora.
@@ -80,8 +87,19 @@ ETIQUETAS = {
 }
 ACREENCIA = "acreencia"
 CLINICA = "archivo de la Clínica"
+# Los avisos de cada sello, con el nombre corto con que se cuentan en el resumen.
 ANTERIOR = "la fecha del sello es anterior a la factura: revisar (puede ser el OCR)"
 LA_MISMA = "la fecha del sello es la misma de la factura: puede ser la fecha impresa"
+CON_NO = "dice «NO» antes de la palabra: puede ser «no radicado» (queda como posible)"
+DEVOLUCION = "cerca dice devolución, rechazo o anulación: revisar"
+DE_LA_ATENCION = "está en una página de la atención: puede ser texto clínico, no el sello"
+ALERTAS = {
+    ANTERIOR: "fecha anterior a la factura",
+    LA_MISMA: "la misma fecha de la factura",
+    CON_NO: "«NO» antes de la palabra",
+    DEVOLUCION: "devolución o rechazo cerca",
+    DE_LA_ATENCION: "en una página de la atención",
+}
 
 # Cuántas letras alrededor de la palabra de recibido se miran: la fecha y el nombre de
 # Comparta tienen que caer ahí. El texto ya va en una sola línea (`ls.normalizar`).
@@ -92,13 +110,29 @@ ANOS = range(2018, 2025)
 
 # El OCR confunde la O con el cero y la I con el uno o la L.
 _RECIBIDO = re.compile(
-    r"\b(REC[I1L]B[I1L]D[OA0]|RAD[I1L]CAD[OA0]|RAD[I1L]CAC[I1L][O0]N|VENTAN[I1L]LLA)\b"
+    r"\b(REC[I1L]B[I1L]D[OA0]S?|RAD[I1L]CAD[OA0]S?|RAD[I1L]CAC[I1L][O0]N|RECEPC[I1L][O0]N"
+    r"|VENTAN[I1L]LLA)\b"
 )
 _COMPARTA = re.compile(r"C[O0]MP[A4]RT[A4]")
-_DEL_USUARIO = re.compile(
+# Lo que dice una palabra de recibido sin ser el sello de Comparta: el recibido del
+# paciente y el texto clínico de la atención («paciente recibido en urgencias», «muestra
+# recibida»). Se busca alrededor de la palabra.
+_NO_ES_SELLO = re.compile(
     r"REC[I1L]B[I1L](D[OA0])?\s+A\s+SAT[I1L]SFACC[I1L][O0]N"
     r"|COMPROBANTE\s+DE\s+REC[I1L]B[I1L]D[OA0]"
     r"|FIRMA\s+DEL\s+(USUARIO|PACIENTE)"
+    r"|\b(PACIENTE|USUARIO|NEONATO|MUESTRA)S?\s+(ES\s+|FUE\s+)?(REC[I1L]B[I1L]D|RECEPC)"
+    r"|\b(REC[I1L]B[I1L]D[OA0]S?|RECEPC[I1L][O0]N)\s+((DEL?|EN)\s+(LA\s+|EL\s+|LOS\s+)?"
+    r"(PACIENTE|USUARIO|NEONATO|MUESTRA|URGENCIAS|SALA|UCI|QUIROFANO|CIRUGIA|HOSPITALIZACION"
+    r"|OBSERVACION)|PACIENTE|NEONATO|MUESTRA)S?\b"
+)
+# «NO RADICADO» justo antes de la palabra: puede ser lo contrario de un sello.
+_NO_ANTES = re.compile(r"(^|\s)N[O0]\s+(FUE\s+)?$")
+_DEVOLUCION = re.compile(r"DEVOL|DEVUEL|RECHAZ|ANULAD")
+# Una fecha con su rótulo no es la del sello: «FECHA DE VENCIMIENTO: 01/03/2019».
+_ROTULO = re.compile(
+    r"\b(EMISION|EXPEDICION|VENCIMIENTO|IMPRESION|NACIMIENTO|NAC|INGRESO|EGRESO|GENERACION"
+    r"|ELABORACION|FACTURA|FACTURACION|ATENCION|SERVICIO)\.?\s*[:.\-]?\s*$"
 )
 MESES = {
     "ENE": 1,
@@ -124,6 +158,13 @@ _FECHA_AMD = re.compile(r"\b(\d{4})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(\d{1,2})\b"
 _FECHA_MES = re.compile(
     rf"\b(\d{{1,2}})\s?(?:DE\s|[/.\-]\s?)?{_MES}\.?\s?(?:DE\s|DEL\s|[/.\-]\s?)?(\d{{4}}|\d{{2}})\b"
 )
+# El mes primero («FEB 15 2019», «FEBRERO 15 DE 2019»). El \b después del día impide
+# partir el año: en «15 FEB 2019» no se lee un 20 de febrero del 19.
+_FECHA_MES_DIA = re.compile(
+    rf"\b{_MES}\.?\s?[/.\-]?\s?(\d{{1,2}})\b\s?(?:DE\s|DEL\s|,\s?|[/.\-]\s?)?(\d{{4}}|\d{{2}})\b"
+)
+# El año primero, con el nombre del mes («2019 FEB 15»).
+_FECHA_ANO_MES = re.compile(rf"\b(\d{{4}})\s?[/.\-]?\s?{_MES}\.?\s?[/.\-]?\s?(\d{{1,2}})\b")
 
 
 def _ano(texto: str) -> int:
@@ -142,27 +183,30 @@ def _fecha(a: int, m: int, d: int) -> dt.date | None:
 
 def fechas_en(texto: str) -> list[tuple[int, int, dt.date]]:
     """Las fechas que se dejan leer en un texto ya normalizado, con dónde empiezan y
-    terminan: 15/02/2019, 15-02-19, 2019-02-15, 15 FEB 2019, 15 DE FEBRERO DE 2019. Solo
-    las de `ANOS` y que existan en el calendario."""
+    terminan: 15/02/2019, 15-02-19, 2019-02-15, 15 FEB 2019, 15 DE FEBRERO DE 2019,
+    FEB 15 2019, FEBRERO 15 DE 2019 y 2019 FEB 15. Solo las de `ANOS` y que existan en el
+    calendario."""
     salida: list[tuple[int, int, dt.date]] = []
-    for m in _FECHA_DMA.finditer(texto):
-        f = _fecha(_ano(m[3]), int(m[2]), int(m[1]))
-        if f:
-            salida.append((m.start(), m.end(), f))
-    for m in _FECHA_AMD.finditer(texto):
-        f = _fecha(int(m[1]), int(m[2]), int(m[3]))
-        if f:
-            salida.append((m.start(), m.end(), f))
-    for m in _FECHA_MES.finditer(texto):
-        f = _fecha(_ano(m[3]), MESES[m[2][:3]], int(m[1]))
-        if f:
-            salida.append((m.start(), m.end(), f))
+    formas = (
+        (_FECHA_DMA, lambda m: (_ano(m[3]), int(m[2]), int(m[1]))),
+        (_FECHA_AMD, lambda m: (int(m[1]), int(m[2]), int(m[3]))),
+        (_FECHA_MES, lambda m: (_ano(m[3]), MESES[m[2][:3]], int(m[1]))),
+        (_FECHA_MES_DIA, lambda m: (_ano(m[3]), MESES[m[1][:3]], int(m[2]))),
+        (_FECHA_ANO_MES, lambda m: (int(m[1]), MESES[m[2][:3]], int(m[3]))),
+    )
+    for patron, partes in formas:
+        for m in patron.finditer(texto):
+            f = _fecha(*partes(m))
+            if f:
+                salida.append((m.start(), m.end(), f))
     return salida
 
 
 def _palabra(leida: str) -> str:
     """La palabra de recibido como se escribe, aunque el OCR la haya leído con un cero o
     un uno: así se cuentan juntas."""
+    if leida.startswith("RECE"):
+        return "RECEPCIÓN"
     if leida.startswith("REC"):
         return "RECIBIDO"
     if leida.startswith("VEN"):
@@ -171,15 +215,17 @@ def _palabra(leida: str) -> str:
 
 
 def sello_en(texto: str) -> dict | None:
-    """El sello de recibido de una página, o None. {nivel, fecha, palabra, frase}: nivel
-    SELLO si cerca de la palabra de recibido están una fecha y el nombre de Comparta, y
-    POSIBLE si solo está la fecha. La fecha es la más cercana a la palabra. De varios, el
-    de Comparta y, a igual nivel, el primero."""
+    """El sello de recibido de una página, o None. {nivel, fecha, palabra, frase,
+    alertas}: nivel SELLO si cerca de la palabra de recibido están una fecha y el nombre de
+    Comparta, y POSIBLE si solo está la fecha. La fecha es la más cercana a la palabra,
+    sin contar las que traen su propio rótulo (vencimiento, emisión, ingreso…). Con «NO»
+    justo antes de la palabra queda como POSIBLE. De varios, el de Comparta y, a igual
+    nivel, el primero."""
     t = ls.normalizar(texto)
-    fechas = fechas_en(t)
+    fechas = [(d, h, f) for d, h, f in fechas_en(t) if not _ROTULO.search(t[max(0, d - 30) : d])]
     mejor = None
     for m in _RECIBIDO.finditer(t):
-        if _DEL_USUARIO.search(t, max(0, m.start() - 20), m.end() + 40):
+        if _NO_ES_SELLO.search(t, max(0, m.start() - 25), m.end() + 45):
             continue
         inicio, fin = max(0, m.start() - VENTANA), m.end() + VENTANA
         cerca = sorted(
@@ -190,12 +236,19 @@ def sello_en(texto: str) -> dict | None:
         if not cerca:
             continue
         nivel = SELLO if _COMPARTA.search(t, inicio, fin) else POSIBLE
+        alertas = []
+        if _NO_ANTES.search(t[max(0, m.start() - 9) : m.start()]):
+            nivel = POSIBLE
+            alertas.append(CON_NO)
+        if _DEVOLUCION.search(t, inicio, fin):
+            alertas.append(DEVOLUCION)
         if mejor is None or (nivel == SELLO and mejor["nivel"] != SELLO):
             mejor = {
                 "nivel": nivel,
                 "fecha": cerca[0][1],
                 "palabra": _palabra(m[1]),
                 "frase": t[inicio:fin].strip(),
+                "alertas": alertas,
             }
             if nivel == SELLO:
                 break
@@ -218,7 +271,8 @@ def sello_de_los_pdf(
     for d, p, clase, _frase, _metodo, _calidad, texto in paginas:
         s = sello_en(texto)
         if s and (mejor is None or s["nivel"] == SELLO):
-            mejor = {**s, "documento": d, "pagina": p, "clase": clase}
+            alertas = [*s["alertas"], *([DE_LA_ATENCION] if clase in ls.ATENCION else [])]
+            mejor = {**s, "alertas": alertas, "documento": d, "pagina": p, "clase": clase}
             if s["nivel"] == SELLO:
                 break
     if mejor is None:
@@ -228,9 +282,10 @@ def sello_de_los_pdf(
 
 
 def _en(r: dict) -> str:
-    """Lo que hay en los PDF de un lugar, para su columna: el resultado y la página."""
+    """Lo que hay en los PDF de un lugar, para su columna: el resultado, la página y la
+    fecha. Así se ven las dos fechas cuando hay sello en los dos lugares."""
     if r["resultado"] in (SELLO, POSIBLE):
-        return f"{r['resultado']} (pág. {r['pagina']})"
+        return f"{r['resultado']} (pág. {r['pagina']}, {r['fecha']:%d/%m/%Y})"
     return r["resultado"]
 
 
@@ -246,6 +301,20 @@ def resultado_de_factura(acreencia: dict, clinica: dict) -> tuple[dict, str]:
         if nivel in (acreencia["resultado"], clinica["resultado"]):
             return {"resultado": nivel}, ""
     return {"resultado": SIN_PDF}, ""
+
+
+def juntar_lugares(
+    *partes: dict[tuple[str, int], list[str]],
+) -> dict[tuple[str, int], list[str]]:
+    """Dónde está cada PDF de cada factura, de la acreencia y de la Clínica juntos. Si un
+    mismo documento sale en los dos (dos copias idénticas), se suman sus lugares, sin
+    repetir ninguno: no se pisa uno con el otro."""
+    juntos: dict[tuple[str, int], list[str]] = {}
+    for parte in partes:
+        for clave, donde in parte.items():
+            lista = juntos.setdefault(clave, [])
+            lista += [x for x in donde if x not in lista]
+    return juntos
 
 
 def _donde(lugares: list[str]) -> str:
@@ -282,7 +351,7 @@ TITULOS = [
     "en el PDF del archivo de la Clínica",
     "alerta",
 ]
-_RECLAMADO, _EN_JUEGO, _EN_QUE_PDF, _CLASE, _PALABRA, _ALERTA = 3, 4, 7, 9, 10, 15
+_RECLAMADO, _EN_JUEGO, _EN_QUE_PDF, _CLASE, _PALABRA = 3, 4, 7, 9, 10
 
 
 def armar_filas(
@@ -304,11 +373,14 @@ def armar_filas(
         clinica = sello_de_los_pdf(de_la_clinica.get(n) or [], folios, leidos)
         r, lugar = resultado_de_factura(acreencia, clinica)
         fecha = r.get("fecha")
+        alertas = [*r.get("alertas", []), alerta_de_la_fecha(fecha, f.get("fecha_iso"))]
+        alertas = [a for a in alertas if a]
         filas.append(
             {
                 "resultado": r["resultado"],
                 "con_81": bool(con_81 and n in con_81),
                 "fecha": fecha,
+                "alertas": alertas,
                 "valores": [
                     ls._factura(f),
                     f["fecha"],
@@ -325,7 +397,7 @@ def armar_filas(
                     _donde(lugares.get((n, r["documento"]), [])) if lugar else "",
                     _en(acreencia),
                     _en(clinica),
-                    alerta_de_la_fecha(fecha, f.get("fecha_iso")),
+                    "; ".join(alertas),
                 ],
             }
         )
@@ -382,15 +454,8 @@ def armar_resumen(filas: list[dict], con_81: set[str] | None) -> str:
             ("la palabra que lo marcó", _PALABRA),
         ):
             L += _renglones(titulo, Counter(f["valores"][i] for f in vistos).most_common())
-        alertas = Counter(f["valores"][_ALERTA] for f in vistos if f["valores"][_ALERTA])
-        if alertas:
-            L += _renglones(
-                "con alerta",
-                [
-                    ("fecha anterior a la factura", alertas[ANTERIOR]),
-                    ("la misma fecha de la factura", alertas[LA_MISMA]),
-                ],
-            )
+        alertas = Counter(a for f in vistos for a in f["alertas"])
+        L += _renglones("con alerta", [(corto, alertas[a]) for a, corto in ALERTAS.items()])
     L += [
         "",
         "LO QUE ESTO NO DICE",
@@ -481,7 +546,7 @@ def main(argv: list[str] | None = None) -> int:
             con,
             rl.pdfs_con_solo_el_numero(docs, {f["numero"] for f in facturas}, frozenset(mirar)),
         )
-        lugares.update(lugares_clinica)
+        lugares = juntar_lugares(lugares, lugares_clinica)
         todos = sorted(
             {d for ds in de_la_acreencia.values() for d in ds}
             | {d for ds in de_la_clinica.values() for d in ds}

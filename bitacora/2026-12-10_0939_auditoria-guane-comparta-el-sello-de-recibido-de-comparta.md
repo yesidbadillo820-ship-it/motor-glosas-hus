@@ -10,13 +10,14 @@ lee la base de la auditoría.
 - Mira las páginas de los dos PDF de cada factura reclamada: el de la descarga de la
   acreencia y el del archivo de la Clínica (el ZIP de facturación).
 - En cada página busca una palabra de recibido (RECIBIDO, RADICADO, RADICACIÓN,
-  VENTANILLA) con una fecha cerca.
+  RECEPCIÓN, VENTANILLA) con una fecha cerca.
   - Si el nombre de Comparta también está cerca, la marca «SELLO DE COMPARTA».
-  - Si no está, «POSIBLE SELLO», para mirarla a mano.
-  - No cuentan el «RECIBÍ A SATISFACCIÓN» ni la firma del usuario, que son del paciente.
+  - Si no está, o si dice «NO» antes, «POSIBLE SELLO», para mirarla a mano.
+  - No cuentan el «RECIBÍ A SATISFACCIÓN», la firma del usuario ni el texto clínico.
 - De cada factura dice la fecha del sello, en qué PDF y en qué página está, qué es esa
   página, la frase y dónde está el PDF. Avisa si la fecha es anterior a la factura o la
-  misma, y separa la factura sin PDF de la que tiene el PDF sin leer.
+  misma, si dice «NO» antes, si cerca dice devolución o rechazo, y si la página es de la
+  atención. Separa la factura sin PDF de la que tiene el PDF sin leer.
 - Entrega `SELLOS_DE_RADICACION_<fecha>.xlsx` y el resumen para el chat, solo con cifras.
 
 **Lo que no dice:** busca en el texto, no en la imagen. Un sello que el OCR no leyó no
@@ -24,8 +25,20 @@ aparece, y «sin sello en el texto» no prueba que la factura no se radicó (GC-
 palabras son preliminares hasta que corra con el caso real. Un sello puede ser de otro
 trámite, como la acreencia o el recurso: por eso trae el año.
 
-**Probado con datos armados, todavía no con el caso real** (mandamiento 12): 38 pruebas
-nuevas. De 18 daños hechos a propósito al programa, las pruebas notaron los 18.
+**Antes de la primera corrida real, Claude repasó el detector** con casos armados a
+propósito. Encontró seis fallas y las arregló en el mismo PR:
+- «NO RADICADO» contaba como sello. Ahora queda como posible sello, con su aviso.
+- Una devolución o un rechazo cerca no se avisaba. Ahora sí.
+- No leía la fecha con el mes primero («FEB 15 2019», «febrero 15 de 2019») ni con el
+  año primero («2019 FEB 15»).
+- Le faltaban «RECEPCIÓN» y los plurales («RECIBIDAS»).
+- Tomaba como fecha del sello una fecha con su propio rótulo («FECHA DE VENCIMIENTO»).
+- El texto clínico («PACIENTE RECIBIDO EN URGENCIAS», «MUESTRA RECIBIDA») podía salir como
+  sello. Ahora no cuenta, y si la palabra cae en una página de la atención, se avisa.
+
+**Probado con datos armados, todavía no con el caso real** (mandamiento 12): 64 pruebas
+nuevas. De 37 daños hechos a propósito al programa, las pruebas notaron los 37. En 22.000
+páginas de prueba tardó 16 segundos.
 
 #### PENDIENTE
 
@@ -45,11 +58,12 @@ nuevas. De 18 daños hechos a propósito al programa, las pruebas notaron los 18
 #### CHANGELOG
 
 - `tools/auditoria_documental/sellos_radicacion.py` (nuevo, versión 2026-12-10): el
-  detector (`sello_en`, `fechas_en`), el mejor sello por lugar (`sello_de_los_pdf`), el
-  resultado de la factura, la alerta de la fecha, el Excel y el resumen. Usa
-  `ls.objetivos`, `ls.documentos_de`, `ls.folios_de` y `rl.pdfs_con_solo_el_numero`, sin
-  cambiarlos.
+  detector (`sello_en`, `fechas_en`, con `_NO_ES_SELLO`, `_NO_ANTES`, `_DEVOLUCION` y
+  `_ROTULO`), el mejor sello por lugar (`sello_de_los_pdf`, con el aviso de la página de
+  la atención según `ls.ATENCION`), el resultado de la factura, los avisos, la unión de
+  los lugares (`juntar_lugares`), el Excel y el resumen. Usa `ls.objetivos`,
+  `ls.documentos_de`, `ls.folios_de` y `rl.pdfs_con_solo_el_numero`, sin cambiarlos.
 - `tools/SELLOS_RADICACION_AUDITORIA.cmd` (nuevo, CRLF): el lanzador. Sesión normal.
-- `tests/test_tools/test_sellos_radicacion_auditoria.py` (nuevo): 38 pruebas.
+- `tests/test_tools/test_sellos_radicacion_auditoria.py` (nuevo): 64 pruebas.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección «El sello de recibido de Comparta en el
   PDF de cada factura (10-12)».

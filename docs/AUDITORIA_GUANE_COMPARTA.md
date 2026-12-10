@@ -1294,22 +1294,33 @@ herramienta es `tools\SELLOS_RADICACION_AUDITORIA.cmd` (`sellos_radicacion.py`, 
   ni repite el OCR.
 - **Dónde busca:** en cada página de los dos PDF de cada factura reclamada, el de la
   descarga de la acreencia y el del archivo de la Clínica.
-- **Qué busca:** una palabra de recibido (RECIBIDO, RADICADO, RADICACIÓN, VENTANILLA) con
-  una fecha a no más de 150 letras.
+- **Qué busca:** una palabra de recibido (RECIBIDO, RADICADO, RADICACIÓN, RECEPCIÓN,
+  VENTANILLA) con una fecha a no más de 150 letras.
   - Si el nombre de Comparta también está cerca, es «SELLO DE COMPARTA».
-  - Si no está, es «POSIBLE SELLO», para mirarlo a mano.
-  - El recibido del paciente no cuenta: «RECIBÍ A SATISFACCIÓN», «COMPROBANTE DE
-    RECIBIDO» y la firma del usuario.
+  - Si no está, es «POSIBLE SELLO», para mirarlo a mano. También queda como posible el
+    que dice «NO» justo antes, como «NO RADICADO».
+  - No cuentan el recibido del paciente («RECIBÍ A SATISFACCIÓN», «COMPROBANTE DE
+    RECIBIDO», la firma del usuario) ni el texto clínico («PACIENTE RECIBIDO EN
+    URGENCIAS», «MUESTRA RECIBIDA»).
+  - Lee la fecha como 15/02/2019, 15-02-19, 2019-02-15, 15 FEB 2019, FEB 15 2019, 15 DE
+    FEBRERO DE 2019, FEBRERO 15 DE 2019 y 2019 FEB 15. Una fecha con su propio rótulo
+    (vencimiento, emisión, impresión, ingreso, egreso…) no es la del sello.
   - Acepta el cero y el uno que el OCR pone en vez de la O y la I. Solo cuentan fechas de
     2018 a 2024.
 - **Qué dice de cada factura:**
   - el sello y su fecha;
   - en qué PDF y en qué página está, y qué es esa página;
   - la palabra que lo marcó y la frase donde se vio;
-  - dónde está ese PDF.
+  - dónde está ese PDF;
+  - lo que hay en cada uno de los dos PDF, con su página y su fecha.
 
-  Avisa si la fecha del sello es anterior a la factura, que casi siempre es el OCR. También
-  si es la misma: puede ser la fecha impresa de la factura.
+  Avisa en la columna «alerta», y el resumen cuenta cada aviso:
+  - si la fecha del sello es anterior a la factura, que casi siempre es el OCR, o si es
+    la misma, que puede ser la fecha impresa de la factura;
+  - si dice «NO» antes de la palabra;
+  - si cerca dice devolución, rechazo o anulación;
+  - si la página es un soporte de la atención (historia, epicrisis, resultados…), donde
+    la palabra puede ser texto clínico.
 - **Separa la factura sin PDF de la que tiene el PDF sin leer.** Esa se lee con
   `LEER_SOPORTES_AUDITORIA.cmd --todas --demas`.
 - **Entrega:**
@@ -1324,7 +1335,9 @@ Lo que no dice (GC-06 y GC-07):
   no se radicó.
 - Las palabras son preliminares hasta la primera corrida con el caso real. Se revisa a mano
   una muestra, con la frase y la página que trae el Excel.
-- Un sello puede ser de otro trámite, como la acreencia o el recurso: se mira el año.
+- Un sello puede ser de otro trámite, como la acreencia o el recurso: se mira el año. En
+  una página «listado de radicación» puede ser el oficio de la Clínica y no el sello de
+  Comparta: se mira la frase.
 - No dice qué se envió con la acreencia.
 
 ```
