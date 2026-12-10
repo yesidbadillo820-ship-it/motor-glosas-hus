@@ -3463,6 +3463,29 @@ fue precisando. Lo propio de cada entidad está en su frente.
   ecografía y doppler, 30 banco de sangre. TA5701 se usa solo para la sangre: el
   MVC de una terapia sigue sin código hasta que él lo diga. *(28-11-2026 ·
   chat, cinco preguntas sobre la HUS0000571097 → las respuestas de arriba)*
+
+  **10-12-2026, con la `Liquidacion_23303086.pdf`** (factura HUS0000578509):
+  AXA no reconoce la hemoclasificación (19509) ni el Coombs indirecto (19261)
+  porque «son de obligatoria práctica para cada unidad de sangre previa a su
+  transfusión, por lo tanto está incluido en la tarifa del procesamiento (Art.
+  32 par. 1, Dec. 2423/96)». Yesid escogió **FA0802**, apoyo diagnóstico
+  incluido en otro («FA0802 (Recomendado)»; las otras opciones eran FA5702 y
+  CL0801). *(10-12-2026 · chat, pregunta «AXA, liquidación 23303086…»)*
+
+  *Lo propuso Claude ese día* (falta que Yesid lo confirme). Son causales que
+  no están en la lista de AXA, con el código que el registro ya usa para lo
+  mismo:
+  - la terapia física «no pertinente en evento agudo» → CL5701, el apoyo
+    terapéutico no pertinente que él escogió para las terapias el 28-11;
+  - la estancia, «se reconoce 1 día de estancia» → CL0101, como la causal
+    6012 de MUNDIAL (P-124, confirmada el 09-12);
+  - los medicamentos que «hacen parte de los derechos de sala de materiales
+    del procedimiento quirúrgico» → FA0502, como los insumos con la misma
+    frase y la causal 1115 de MUNDIAL (P-124);
+  - el MVC de la tarifa de materiales del grupo quirúrgico (39304, $200) →
+    TA0601, el MVC de materiales. En SLNSERPRO va el SOAT de su cirugía,
+    13471 (P-80).
+  *(`bitacora/2026-12-10_1401_axa-23303086-objeciones-de-la-hus0000578509.md`)*
 - **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
   total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
   un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
