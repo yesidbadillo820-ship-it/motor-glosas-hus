@@ -437,6 +437,10 @@ Lo de esta semana, con su fuente:
     P-09, P-16, P-04, P-19 y P-172.
   - [ ] Lo que depende del PC o de Yesid: P-178 (F8, contar 30 días), P-185, P-210 y P-218
     (lecturas en el PC), y P-58, P-34 y P-273 (su palabra o su caso).
+  - [ ] P-295, lo que mostró la medición del 10-12 (#1493, en borrador, VERDE): el freno del
+    gate se decide con el texto final (también en «Corregir a mano» y «Refinar»), el gate
+    recibe la glosa (P-66) y la medición separa frenos, CUPS y avisos. Falta medir en el PC
+    un día posterior al despliegue.
 - Lo que espera a otros (grupo C, y P-44 y P-284): Contratación (FOMAG −15 % por escrito
   con el Acta 012, y los contratos nuevos de P-274), el abogado de SINAC y después
   Jurídica del HUS (P-285, P-288, P-290 y las demás de normas), Costos, Facturación,
