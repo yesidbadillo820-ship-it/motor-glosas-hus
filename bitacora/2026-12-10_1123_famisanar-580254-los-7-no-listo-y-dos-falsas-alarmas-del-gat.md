@@ -111,3 +111,8 @@ Se pasaron por el gate arreglado los escritos reales de la factura, tal como sal
   - los dos arreglos juntos en `post_validar_dictamen`.
 
   Sin el arreglo del gate fallan 10. Comprobado.
+- Batería (`bash scripts/verificar.sh`): VERDE, con 39.216 pruebas pasadas y 263
+  saltadas, en 26 min 52 s.
+  - La cobertura de `glosa_service.py` quedó en 88,10 %, con un piso de 87,70 %, igual
+    que en la batería anterior. El piso no se subió porque la subida no viene de este
+    cambio.
