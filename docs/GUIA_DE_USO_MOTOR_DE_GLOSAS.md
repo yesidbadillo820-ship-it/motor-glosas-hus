@@ -1069,6 +1069,28 @@ la cifra se compara solo por el código, como antes.
 > el 18 % de los escritos se podía radicar sin tocar. El veredicto ayuda, pero no
 > reemplaza la lectura de una persona.
 
+**Lo que cambió en los escritos el 09-12-2026** (G-73, P-43 y P-48):
+
+- Un escrito que **reconoce que lo facturado supera la tarifa de referencia y aun así
+  pide el pago completo** queda **NO LISTO**, con un recuadro rojo que copia la frase.
+  Se contradice en la cifra, y eso le da a la entidad el argumento para ratificar.
+  Se corrige con «✍ Corregir a mano»: se quita la frase que reconoce el excedente, o
+  se revisa la cifra con el auditor.
+- **Extemporánea:** ahora dice «SIN QUE **DENTRO DE ESE PLAZO** NUESTRA INSTITUCIÓN
+  RECIBIERA NOTIFICACIÓN FORMAL…». Antes negaba la notificación que el mismo texto
+  fechaba.
+- **Ratificación:** el cierre que se le pide a la IA ya no es «la ESE HUS se reserva el
+  derecho de acudir ante las autoridades competentes», sino la frase de MG-07: «DE NO
+  HACERLO, SE ACUDIRÁ A LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA
+  NACIONAL DE SALUD».
+- **Salud Total:** los textos de TARIFA y de SOPORTE del TXT ya no terminan con «SE DARÁ
+  POR LEVANTADA LA OBJECIÓN», sino con esa misma frase. Siguen por debajo de los 500
+  caracteres que acepta el archivo.
+- **Dispensario:** el texto fijo de tarifa dice «EL MANUAL TARIFARIO SOAT RIGE
+  SUPLETORIAMENTE», sin «A FALTA DE CONTRATO» (DS-09). En las demás entidades sin
+  contrato la frase sigue completa (MG-06). Y «DISPENSARIO MÉDICO», escrito con tilde,
+  ya se reconoce como el Dispensario: antes se contestaba como una entidad sin contrato.
+
 ### 3.6 Glosas ADRES
 
 **En el menú:** 3 · Enviar.

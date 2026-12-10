@@ -4102,9 +4102,9 @@ _RE_DICE_SOAT_PLENO = re.compile(r"\bSOAT\s+PLEN[AO]\b", re.IGNORECASE)
 #     «SIN ACUERDO …» dice cómo se hizo algo, no si hay contrato: después de
 #     «SIN», el acuerdo cuenta solo si la palabra de atrás habla del contrato
 #     (pactado, suscrito, vigente, contractual, de voluntades, tarifario, de
-#     tarifas). Así tampoco cuenta el cierre que el propio prompt manda en la
-#     ratificación: «DE PERSISTIR LA RATIFICACIÓN SIN ACUERDO EN MESA DE
-#     CONCILIACIÓN…».
+#     tarifas). Así tampoco cuenta el cierre que el propio prompt mandaba en la
+#     ratificación hasta el 09-12-2026 (P-48): «DE PERSISTIR LA RATIFICACIÓN SIN
+#     ACUERDO EN MESA DE CONCILIACIÓN…», que sigue en escritos guardados.
 #   · Después de NO EXISTE, NO MEDIA o NO SE SUSCRIBIÓ, el acuerdo sigue
 #     contando a secas («NO EXISTE ACUERDO ENTRE LAS PARTES SOBRE LA TARIFA»),
 #     menos el mutuo y el modificatorio, que hablan de cambiar lo pactado.
@@ -4976,6 +4976,25 @@ def _con_los_frenos_del_escrito(
             "(P-44). El dictamen quedó marcado como NO listo para radicar."
         )
         logger.warning(f"[FRENOS-DEL-ESCRITO] descuento de FOMAG: {frase}")
+
+    # 09-12-2026 (P-43, G-73): el escrito que reconoce que lo facturado supera la tarifa
+    # de referencia y aun así pide todo se contradice en la cifra.
+    frase = F.reconoce_el_excedente_y_pide_todo(escrito)
+    if frase:
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_EXCEDENTE_Y_PIDE_TODO,
+                f"El escrito dice «{escape(frase)}», y aun así pide el pago completo. Un "
+                "escrito que se contradice en la cifra le da a la entidad el argumento para "
+                "ratificar (P-43). <b>Revíselo: o defiende que lo facturado es lo que rige, "
+                "o decida usted cuánto se acepta.</b>",
+            )
+        )
+        correcciones.append(
+            "OJO: el escrito reconoce que lo facturado supera la tarifa de referencia y pide "
+            "el pago completo. El dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] reconoce el excedente y pide todo: {frase}")
 
     faltan = F.filas_que_no_nombra(escrito, filas_del_plan)
     if faltan:
@@ -12533,7 +12552,14 @@ def _es_dispensario_medico(eps: str) -> bool:
     """
     if not eps:
         return False
-    e = eps.upper().strip()
+    # 09-12-2026 (visto con P-48): se compara sin tildes. «DISPENSARIO MÉDICO»
+    # no contiene «DISPENSARIO MEDICO», y la glosa con tilde se contestaba como
+    # de una entidad sin contrato, con «A FALTA DE CONTRATO». El normalizador
+    # de pagadores ya lo trata como el mismo nombre (`mismos_nombres`).
+    import unicodedata as _ud
+
+    e = "".join(c for c in _ud.normalize("NFKD", str(eps)) if not _ud.combining(c))
+    e = e.upper().strip()
     # P-116: a otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no le cae
     # el texto fijo del de Bucaramanga.
     if _nombra_otra_unidad(e):
@@ -15091,10 +15117,16 @@ def generar_texto_extemporanea(dias: int, fecha_radicacion: str = "", fecha_glos
             f", CONTADOS ENTRE LA RADICACIÓN DE LA FACTURA ({fecha_radicacion}) "
             f"Y LA NOTIFICACIÓN DE LA GLOSA ({fecha_glosa})"
         )
+    # 09-12-2026 (P-48, G-73; Yesid: «E: de acuerdo con la propuesta de cada una»).
+    # Decía «SIN QUE NUESTRA INSTITUCIÓN RECIBIERA NOTIFICACIÓN FORMAL», y dos
+    # renglones antes daba la fecha en que se notificó la glosa: se contradecía
+    # (N21). La glosa sí llegó, pero tarde: lo que no hubo fue notificación
+    # DENTRO DEL PLAZO.
     return (
         "ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL PLAZO LEGAL DE "
         f"20 DÍAS HÁBILES ESTABLECIDO EN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 "
-        f"(HAN TRANSCURRIDO {dias} DÍAS HÁBILES{_computo}) SIN QUE NUESTRA INSTITUCIÓN RECIBIERA "
+        f"(HAN TRANSCURRIDO {dias} DÍAS HÁBILES{_computo}) SIN QUE DENTRO DE ESE PLAZO "
+        f"NUESTRA INSTITUCIÓN RECIBIERA "
         f"NOTIFICACIÓN FORMAL DE LAS OBJECIONES, HA OPERADO DE PLENO DERECHO EL FENÓMENO "
         f"JURÍDICO DE LA ACEPTACIÓN TÁCITA DE LA FACTURA. EN CONSECUENCIA, HA PRECLUIDO "
         f"DEFINITIVAMENTE LA OPORTUNIDAD LEGAL DE LA EPS PARA AUDITAR, GLOSAR O RETENER "
@@ -15956,6 +15988,13 @@ def generar_texto_injustificada(
     ):
         _premisa = ""
 
+    # 09-12-2026 (P-48, G-73; Yesid: «E: de acuerdo con la propuesta de cada una»).
+    # En el Dispensario el escrito no dice que falta el contrato: el 440-DIGSA
+    # terminó el 30-07-2026 sin prórroga, y decirlo es darle el argumento a la
+    # entidad (DS-09). El SOAT supletorio se queda. En las demás entidades sin
+    # contrato, «A FALTA DE CONTRATO» sigue (MG-06).
+    _a_falta_de_contrato = "" if _es_dispensario_medico(eps or "") else " A FALTA DE CONTRATO"
+
     # 27-10-2026: cuando el propio escrito dice que no hay contrato, no invoca
     # los principios del contrato (pacta sunt servanda, buena fe contractual).
     _principios_del_contrato = (
@@ -15995,14 +16034,14 @@ def generar_texto_injustificada(
         # bloquea el dictamen, que es lo correcto: sin la tarifa se pierde.
         f"{_tarifa_propia}"
         f"{_frase_uvb_segun_fecha(fecha_hecho)} Y "
-        f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE "
+        f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE"
         # 06-10-2026 (GL-4961) — decía «EL ARTÍCULO 177 DE LA LEY 100 DE 1993
         # ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA…», y el art. 177 define qué
         # es una EPS. La red del art. 177 lo cambiaba siempre por «EL RÉGIMEN
         # TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602
         # C.C. Y ART. 871 C.CO.)», y el 871 quedaba citado dos veces en la misma
         # oración. Ahora la plantilla dice lo mismo que salía, sin repetirlo.
-        f"CONTRATO. {_principios_del_contrato}"
+        f"{_a_falta_de_contrato}. {_principios_del_contrato}"
         f"EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO "
         f"DE LA GLOSA Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO CONFORME "
         f"AL MANUAL TARIFARIO SOAT. DE PERSISTIR LA OBJECIÓN, SE INVITA A MESA "
