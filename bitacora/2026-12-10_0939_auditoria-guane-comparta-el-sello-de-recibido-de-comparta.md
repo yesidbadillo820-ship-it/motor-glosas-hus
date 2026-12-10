@@ -81,6 +81,13 @@ dicen lo mismo; para las que no muestran sello, el lote dice qué oficio buscar.
   624 «NO REPORTA», 18 mal escritas y 85 «DEVOLUCION».
 - Pruebas: 97. De 65 daños hechos a propósito, las pruebas notaron los 65. Otro daño
   mostró un renglón que sobraba, y se quitó.
+- **PR #1497, fusionado el 10-12 a las 16:28.** La batería local sobre ese mismo código dio
+  VERDE: 39.335 pruebas pasaron y 259 se saltaron, en 27:06; la cobertura de
+  `glosa_service.py` quedó en 88,08 %. El CI de GitHub no corrió por la falla de pago
+  de la cuenta (NOCORRIO).
+- **La primera búsqueda del libro en el PC no lo encontró** en Descargas, el Escritorio ni
+  la carpeta de la auditoría. Se le dio a Yesid una búsqueda más amplia, y si tampoco
+  aparece, debe copiar el libro a `09_HALLAZGOS_E_INCONSISTENCIAS`.
 
 #### PENDIENTE
 
