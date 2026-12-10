@@ -26,6 +26,7 @@ from app.api.deps import get_coordinador_o_admin
 from app.core.logging_utils import huella_de_clave
 from app.database import get_db
 from app.models.db import AICallRecord, UsuarioRecord
+from app.services.estado_ia_modelos import es_admin
 
 router = APIRouter(prefix="/gobierno-ia", tags=["gobierno-ia"])
 
@@ -128,10 +129,14 @@ def resumen_gobierno_ia(
         .all()
     ]
 
+    # P-208 (G-73): el proveedor y el modelo solo los ve administración (regla
+    # del 06-10). Coordinación ve el gasto, el caché y las glosas más caras.
+    con_modelos = es_admin(current_user.rol)
     return {
         "ventana_dias": 30,
         "gasto": gasto,
-        "por_modelo": por_modelo,
+        "por_modelo": por_modelo if con_modelos else [],
+        "ve_los_modelos": con_modelos,
         "por_usuario": por_usuario,
         "cache": cache,
         "glosas_mas_caras": glosas_caras,

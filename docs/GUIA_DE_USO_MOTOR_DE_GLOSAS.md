@@ -1042,6 +1042,19 @@ Yesid pidió quitarlo por la tarde.
 | **📋 Respuesta de DGH** | Desde el 01-12-2026, en el lugar donde estaba **Refinar**, que salió de la pantalla. Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi no crees? y quita refinar mejor». Usted sube el trámite de DGH de la factura, el Excel que baja DGH desde el trámite de objeción con «Exportar». El motor pone la respuesta de la médica en el escrito de cada renglón, tal cual y sin IA (MG-26). Cada renglón del trámite va al renglón de la factura con el mismo código y el mismo valor; si dos quedan iguales, desempata el nombre del servicio. Primero sale un ensayo: la caja dice qué pasa con cada renglón, y solo **Guardar** cambia algo. Se guarda como **✍ Corregir a mano**: pasa por los frenos, queda LISTO o NO LISTO con el motivo, y deja su versión y su renglón en «Registro de actividad». No pega, y dice por qué, si el trámite no está «Confirmado» en DGH, si la médica aceptó plata, si respondió con otro código o si el renglón no tiene escrito todavía. En ese último caso use «Analizar» primero. Está en cada concepto del lote, en «Herramientas», en la tarjeta «Dictamen ya generado» y en la ventana del dictamen. |
 | **✍ Corregir a mano** | Desde el 26-11-2026. Usted cambia el escrito, sin IA: se abre el escrito guardado, lo corrige y lo guarda. Queda tal cual lo escribió, con su versión en «📜 Versiones» y su renglón en «Registro de actividad». Pasa por los mismos frenos que «Refinar», y los recuadros de esos frenos se ponen o se quitan según lo que escribió. Los avisos que el análisis puso con lo que leyó de los soportes no se pueden volver a mirar desde aquí: si el escrito estaba NO LISTO por uno de esos, sigue así, y la pantalla lo dice. Desde el 30-11-2026 hay una excepción: el aviso «la IA escribió una ubicación que el motor no halló» sí se vuelve a mirar. Si usted quitó la frase, el aviso sale. Ese mismo día salió `tools\pegar_escritos_en_el_motor.py`, que guarda de una vez los escritos de una factura que se arman fuera de la pantalla, con este mismo código: frenos, renglones gemelos, versión y Registro de actividad. Primero muestra lo que va a hacer, y con `--aplicar` lo guarda. También pone la respuesta de la médica que acepta una parte de una CL, si en el motor ya está hecho «◐ Aceptar parcial» por ese valor; si no, dice qué falta. Está también en cada concepto del lote, en la tarjeta «Dictamen ya generado» y en la ventana del dictamen («✍ A mano»). Si el dictamen trae un escrito por código, corrige el primero, el mismo que cambia «Refinar». |
 
+**💬 Comentarios del equipo** (desde el 09-12-2026, P-114). Están en «Herramientas»,
+al final: la caja se abre con un clic y el número dice cuántos comentarios tiene la
+glosa. Se escribe la nota y se oprime **Enviar**; queda con el nombre de quien la
+escribió. Son los mismos comentarios que se ven en la mesa de conciliación.
+
+**«📜 Versiones» → Restaurar** (P-91, 09-12-2026). Una versión vieja solo se restaura
+si dice la misma plata que la glosa de hoy: el mismo código de respuesta y la misma
+cifra, con un peso de tolerancia. Desde ese día eso vale también para las defensas
+(RE9901 y los demás códigos que no aceptan): la cifra que el cuadro de la versión
+dice objetada tiene que cuadrar con lo objetado hoy. Si no cuadra, sale «No se
+restauró» con las dos platas, y se usa «Re-analizar». Una defensa vieja que no trae
+la cifra se compara solo por el código, como antes.
+
 **Los atajos del pie de la pantalla:**
 
 | Atajo | Qué hace |
@@ -1735,7 +1748,7 @@ la Bandeja (3.2).
 | **📄 Requieren soportes** | Las que necesitan PDF del expediente. |
 | **💰 TA sin contrato** | Glosas de tarifas de entidades sin contrato. |
 | **💎 Alta cuantía** | Valor objetado de $5.000.000 o más. |
-| **⚠ Dictamen obsoleto** | Escritos que niegan el contrato cuando sí hay tarifa cargada, o que usan RE9602 cuando debería ser RE9901. Hay que volver a analizarlos. |
+| **⚠ Dictamen obsoleto** | Escritos que niegan el contrato cuando sí hay tarifa cargada, o que usan RE9602 cuando debería ser RE9901. También los que hablan de tarifas (una glosa TA, o un escrito que nombra la tarifa, el manual o el valor pactado) cuando se cargaron tarifas de esa entidad después de escribirlos: esos no se dejan radicar hasta volver a analizarlos. Un escrito que no habla de tarifas no se frena por eso, y el motor mira todas las tarifas cargadas, no solo las primeras (P-194, 09-12-2026). Hay que volver a analizarlos. |
 | **📥 Importar recepción** | Sube el Excel del DGH para crear glosas. |
 | **🔄 Recargar** y **Actualizar** | Vuelven a cargar la lista. |
 | **Ver todas (admin)** | Coordinación y administración ven las de todos. |
@@ -2124,7 +2137,7 @@ hora de lo último que sí cargó.
 | **Plata recuperada** | Recuperado, glosado, aceptado y efectividad de todas las glosas, por entidad, por código y por mes. |
 | **Las glosas que llegaron en los últimos días** | Qué pasó con ellas, por entidad, por código y por causal. Se escoge 30, 90, 180 o 365 días, o 2 años. Son cuentas de lo que ya pasó: no predicen ni recomiendan. |
 | **Cuánto se levanta, por entidad y código** | De lo que cada entidad ya decidió, cuánto levantó, y si va mejor o peor que antes. |
-| **Uso de la IA** | Cuántas veces se usó, cuánto costó en dólares y cuánto tarda. Solo coordinación y administración. |
+| **Uso de la IA** | Cuántas veces se usó, cuánto costó en dólares y cuánto tarda. Solo coordinación y administración. El detalle por modelo, y con qué modelo escribió cada llamada (aquí, en lo que costó una glosa y en su línea de tiempo), solo lo ve administración: coordinación ve el gasto sin el nombre del modelo (P-208, 09-12-2026). |
 | **Informe ejecutivo del mes** | Escoja el mes y el año, y oprima **Abrir el informe ejecutivo**: abre la hoja de ese mes en otra ventana, lista para imprimir. |
 
 **Dos botones que ya no están (11-11-2026).** Se apagaron después de probarlos:
@@ -2584,7 +2597,7 @@ desde «Expediente». Todas se abren dentro de la misma página.
 | **Alertas** | Las glosas que vencen en los próximos 10 días. | — |
 | **Plantillas Gold** | La biblioteca de los argumentos que ganaron. | Filtrar por entidad o por código, **Ver completo**, **Copiar**, **Eliminar** y **Actualizar** |
 | **Resumen del mes** | El resumen del mes, en el grupo Mando, Tablero y Glosas ADRES. | **Actualizar** |
-| **Gobierno de IA** | Cómo se usa la IA en el motor. | **🔌 Probar proveedores de IA** y **Actualizar** |
+| **Gobierno de IA** | Cómo se usa la IA en el motor. El desglose por modelo solo lo ve administración (P-208). | **🔌 Probar proveedores de IA** y **Actualizar** |
 
 ---
 

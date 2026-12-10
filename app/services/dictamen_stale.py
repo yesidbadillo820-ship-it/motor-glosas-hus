@@ -127,27 +127,59 @@ def _matchea_eps(eps_glosa: str, eps_tarifa: str) -> bool:
 
 
 def _eps_tiene_tarifas(db, eps: str, tercero_nombre: str = ""):
-    """Devuelve la primera tarifa activa que matchea la EPS o None.
+    """Devuelve una tarifa activa de la EPS, o None si no tiene.
 
     Prueba contra `eps` (plan EPS oficial) y `tercero_nombre` (nombre
     comercial corto del Tercero) usando matching por tokens permisivo.
+
+    09-12-2026 (P-194, G-73: «que mire todas las tarifas cargadas»): antes
+    miraba las primeras 200 tarifas de cualquier entidad, y con un tarifario
+    grande de otra entidad esta no aparecía. Ahora mira todas las entidades que
+    tienen tarifas activas, una vez cada una, sin traer las tarifas.
     """
     nombres_a_probar = [n for n in (eps, tercero_nombre) if n and n.strip()]
     if not nombres_a_probar:
         return None
     from app.models.db import TarifaContratadaRecord
 
-    candidatos = (
-        db.query(TarifaContratadaRecord).filter(TarifaContratadaRecord.activa == 1).limit(200).all()
+    entidades = (
+        db.query(TarifaContratadaRecord.eps)
+        .filter(TarifaContratadaRecord.activa == 1)
+        .distinct()
+        .all()
     )
-    for t in candidatos:
-        t_eps = (t.eps or "").strip()
-        if not t_eps:
+    for (t_eps,) in entidades:
+        if not (t_eps or "").strip():
             continue
-        for n in nombres_a_probar:
-            if _matchea_eps(n, t_eps):
-                return t
+        if any(_matchea_eps(n, t_eps.strip()) for n in nombres_a_probar):
+            return (
+                db.query(TarifaContratadaRecord)
+                .filter(TarifaContratadaRecord.activa == 1)
+                .filter(TarifaContratadaRecord.eps == t_eps)
+                .first()
+            )
     return None
+
+
+#: Lo que dice que un escrito habla de tarifas (P-194): la tarifa misma, el
+#: manual tarifario por su nombre, sus unidades (UVB del SOAT, UVR del ISS) o
+#: el valor pactado. «SOAT» solo no cuenta: también es la póliza del accidente.
+_HABLA_DE_TARIFAS = re.compile(
+    r"TARIF|\bUV[BR]\b|SOAT PLEN|MANUAL (?:SOAT|ISS)|\bISS (?:19|20)\d\d|"
+    r"(?:VALOR|PRECIO)(?:ES|S)? PACTAD"
+)
+
+
+def habla_de_tarifas(codigo_glosa: str, texto_normalizado: str) -> bool:
+    """¿El escrito habla de tarifas? (P-194, Yesid, 09-12-2026, G-73).
+
+    Una glosa de tarifas (código TA…) siempre; las demás, si el escrito nombra
+    una tarifa. Va sobre el texto ya normalizado (sin etiquetas ni tildes, en
+    mayúsculas: `_texto_dictamen_normalizado`).
+    """
+    if (codigo_glosa or "").strip().upper().startswith("TA"):
+        return True
+    return bool(_HABLA_DE_TARIFAS.search(texto_normalizado or ""))
 
 
 def _texto_dictamen_normalizado(html: str) -> str:
@@ -245,23 +277,31 @@ def motivo_stale(glosa, db) -> Optional[str]:
     #    la fecha del escrito; desde que la anota, sin esta salvedad cada
     #    cargue de tarifas habría frenado la radicación de todas las
     #    extemporáneas y ratificadas de esa entidad.
+    #    09-12-2026 (P-194, G-73). Yesid: «R: de acuerdo con las 54»; lo
+    #    propuesto: que frene solo las respuestas que hablan de tarifas y que
+    #    mire todas las tarifas cargadas. Antes miraba las primeras 80 tarifas
+    #    cargadas después del escrito, de cualquier entidad: con un tarifario
+    #    grande de otra entidad, esta no aparecía y el candado no avisaba.
     es_texto_fijo = _CANONICA_EXTEMPORANEA in texto or _CANONICA_RATIFICADA in texto
-    if generado and not es_texto_fijo:
+    if generado and not es_texto_fijo and habla_de_tarifas(codigo_glosa, texto):
+        from sqlalchemy import func
+
         from app.models.db import TarifaContratadaRecord
 
-        candidatos = (
-            db.query(TarifaContratadaRecord)
+        # Una fila por entidad (con su último cargue), no una por tarifa.
+        cargadas = (
+            db.query(TarifaContratadaRecord.eps, func.max(TarifaContratadaRecord.creado_en))
             .filter(TarifaContratadaRecord.activa == 1)
             .filter(TarifaContratadaRecord.creado_en > generado)
-            .limit(80)
+            .group_by(TarifaContratadaRecord.eps)
             .all()
         )
-        for t in candidatos:
-            t_eps = (t.eps or "").strip()
+        for t_eps, ultimo_cargue in cargadas:
+            t_eps = (t_eps or "").strip()
             if not t_eps:
                 continue
             if _matchea_eps(eps, t_eps) or (tercero and _matchea_eps(tercero, t_eps)):
-                fecha_str = t.creado_en.strftime("%d/%m/%Y") if t.creado_en else "?"
+                fecha_str = ultimo_cargue.strftime("%d/%m/%Y") if ultimo_cargue else "?"
                 return (
                     f"Hay tarifas nuevas cargadas el {fecha_str} para esta EPS. "
                     f"El dictamen puede estar desactualizado — re-analizar es recomendable."

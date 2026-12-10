@@ -12182,6 +12182,10 @@ function gobPintar(d){
     + '</div>';
 
   html += '<div class="exp-sec">Por modelo (30 días)</div><div class="exp-lista">';
+  // P-208 (G-73): el proveedor y el modelo solo los ve administración.
+  if(d.ve_los_modelos === false){
+    html += '<div class="exp-item"><span style="color:var(--text3)">El detalle por modelo de IA lo ve administración.</span></div>';
+  }
   (d.por_modelo || []).forEach(function(m){
     html += '<div class="exp-item"><span><b>' + escHtml(m.modelo) + '</b> · ' + escHtml(m.proveedor)
       + ' · ' + m.llamadas + ' llamadas · ' + Math.round(m.latencia_promedio_ms) + ' ms prom.</span>'
@@ -13754,6 +13758,9 @@ async function cargarMetricasIa(){
               + '<td class="num"><b>' + usd(m.cost_usd, 2) + '</b></td></tr>';
       });
       html += '</tbody></table></div>';
+    } else if(d.ve_los_modelos === false){
+      // P-208 (G-73): el proveedor y el modelo solo los ve administración.
+      html += '<div class="mia-sin-modelos" style="margin-top:.7rem;font-size:.78rem;color:var(--text3);">El detalle por modelo de IA lo ve administración.</div>';
     }
     cont.innerHTML = html;
   }catch(e){
@@ -26439,7 +26446,8 @@ function renderResult(d, destino){
     +'</div>'
     +'<div id="validar-result" class="validar-result" style="display:none"></div>'
     + panelRefinar
-    + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '');
+    + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '')
+    + (typeof cajaDeComentarios === 'function' ? cajaDeComentarios(_idDeLaGlosa, destino) : '');
   var pestanas = '<div class="res-pestanas">'
     + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" onkeydown="resTeclaPestana(event)">'
     +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" onclick="resCambiarPestana(this)">Por qué este veredicto</button>'
@@ -26522,6 +26530,28 @@ function resTeclaPestana(e){
   var j = (i + (e.key === 'ArrowRight' ? 1 : botones.length - 1)) % botones.length;
   resCambiarPestana(botones[j]);
   botones[j].focus();
+}
+
+// P-114 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»; poner la caja en la
+// pestaña «Herramientas»). Las funciones de los comentarios del equipo estaban
+// (cargarComentarios, enviarComentario, resolverComentario, eliminarComentario) y
+// también sus estilos, pero la pantalla no tenía la caja: ni la versión del 06-10 la
+// traía. Va solo en el resultado de una glosa guardada y no en los conceptos del lote,
+// donde cada concepto repite la pestaña y la lista tendría el mismo id.
+function cajaDeComentarios(glosaId, destino){
+  if(!glosaId || destino) return '';
+  return '<div class="thread-box thread-collapsed" id="thread-box">'
+    + '<div class="thread-hdr" role="button" tabindex="0" aria-controls="thread-body" onclick="toggleThread()"'
+    +   ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleThread();}">'
+    +   '💬 Comentarios del equipo <span class="thread-count" id="thread-count">0</span>'
+    +   '<span class="thread-toggle" id="thread-toggle" aria-hidden="true">▾</span></div>'
+    + '<div class="thread-body" id="thread-body" style="display:none">'
+    +   '<div class="thread-list" id="thread-list" aria-live="polite"></div>'
+    +   '<div class="thread-compose">'
+    +     '<textarea id="thread-input" rows="2" placeholder="Escriba un comentario para el equipo…" aria-label="Comentario para el equipo"></textarea>'
+    +     '<button type="button" class="btn btn-primary btn-sm" onclick="enviarComentario()">Enviar</button>'
+    +   '</div>'
+    + '</div></div>';
 }
 
 function toggleThread(){
@@ -36214,7 +36244,7 @@ async function verMetricasIaGlosa(){
       var hitPct = totalIn > 0 ? ((c.cache_read_input_tokens||0) / totalIn * 100).toFixed(0) : '0';
       var hitColor = hitPct > 50 ? '#16a34a' : (hitPct > 20 ? '#f59e0b' : '#94a3b8');
       html += '<tr style="border-bottom:1px solid var(--border);">'
-            + '<td style="padding:.3rem;font-family:ui-monospace,monospace;color:#1e40af;">' + escHtml(c.modelo||'?') + '</td>'
+            + '<td style="padding:.3rem;font-family:ui-monospace,monospace;color:#1e40af;">' + escHtml(c.modelo || (d.ve_los_modelos === false ? 'IA' : '?')) + '</td>'
             + '<td style="text-align:right;padding:.3rem;font-variant-numeric:tabular-nums;">' + (totalIn + (c.output_tokens||0)).toLocaleString() + '</td>'
             + '<td style="text-align:right;padding:.3rem;color:' + hitColor + ';font-variant-numeric:tabular-nums;">' + hitPct + '%</td>'
             + '<td style="text-align:right;padding:.3rem;font-variant-numeric:tabular-nums;">' + (c.latency_ms||0) + ' ms</td>'
