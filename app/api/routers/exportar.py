@@ -40,6 +40,34 @@ router = APIRouter(prefix="/exportar", tags=["exportar"])
 # Estados que cuentan como "respondidas" para el cargue al DGH.
 _ESTADOS_RESPONDIDAS = ("RESPONDIDA", "LEVANTADA")
 
+# P-83 (Yesid, 09-12-2026, G-73: «E: de acuerdo con la propuesta de cada una»; lo
+# propuesto: «Que salgan, con su código y su valor. En una hoja aparte «ACEPTADAS»,
+# para que no se pierdan y no se mezclen con lo defendido»). Hasta ese día las
+# aceptadas no salían en ninguna parte del Excel.
+_ESTADOS_ACEPTADAS = ("ACEPTADA", "PARCIALMENTE_ACEPTADA")
+
+
+def _aceptadas_con_los_mismos_filtros(
+    db: Session,
+    *,
+    eps: Optional[str],
+    desde: Optional[datetime],
+    hasta: Optional[datetime],
+    respondidas: Optional[tuple],
+) -> list[GlosaRecord]:
+    """Las ACEPTADAS y PARCIALMENTE_ACEPTADAS con los mismos filtros de la hoja
+    principal (entidad, fechas de entrada y fechas de respuesta), para su hoja."""
+    q = db.query(GlosaRecord).filter(GlosaRecord.estado.in_(_ESTADOS_ACEPTADAS))
+    if respondidas:
+        q = q.filter(respondidas_entre(*respondidas))
+    if eps:
+        q = q.filter(GlosaRecord.eps.ilike(f"%{eps}%"))
+    if desde:
+        q = q.filter(GlosaRecord.creado_en >= desde)
+    if hasta:
+        q = q.filter(GlosaRecord.creado_en < hasta.replace(hour=23, minute=59, second=59))
+    return q.order_by(GlosaRecord.creado_en.asc()).all()
+
 
 def _parse_date(s: Optional[str]) -> Optional[datetime]:
     if not s:
@@ -107,7 +135,29 @@ def exportar_formato_dgh(
     fuera: list[dict] = []
     sin_oid: list[dict] = []
     try:
-        buf = generar_excel_dgh(db, glosas, fuera=fuera, sin_oid=sin_oid)
+        buf = generar_excel_dgh(
+            db,
+            glosas,
+            fuera=fuera,
+            sin_oid=sin_oid,
+            # P-83: con el filtro de siempre (sin un estado escogido), las
+            # aceptadas van en su hoja aparte.
+            aceptadas=(
+                _aceptadas_con_los_mismos_filtros(
+                    db,
+                    eps=eps,
+                    desde=f_desde,
+                    hasta=f_hasta,
+                    respondidas=(
+                        ((r_desde or r_hasta).date(), (r_hasta or r_desde).date())
+                        if (r_desde or r_hasta)
+                        else None
+                    ),
+                )
+                if solo_respondidas and not estado
+                else None
+            ),
+        )
     except ImportError:
         raise HTTPException(status_code=503, detail="openpyxl no instalado en el servidor")
 
@@ -135,7 +185,11 @@ def exportar_formato_dgh(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
-            ENCABEZADO_GLOSAS_EN_EL_ARCHIVO: str(len(glosas) - len(fuera)),
+            # Las de la hoja ACEPTADAS que quedaron por fuera no se restan de la
+            # hoja principal (P-83).
+            ENCABEZADO_GLOSAS_EN_EL_ARCHIVO: str(
+                len(glosas) - len([f for f in fuera if f.get("hoja") != "ACEPTADAS"])
+            ),
             ENCABEZADO_SIN_OID: str(len(sin_oid)),
             # Sin factura, el motor la guarda como «N/A»: el aviso dice «sin factura».
             ENCABEZADO_FACTURAS_SIN_OID: quote(

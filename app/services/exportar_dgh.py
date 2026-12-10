@@ -770,12 +770,17 @@ def generar_excel_dgh(
     fecha_cargue: Optional[datetime] = None,
     fuera: Optional[list[dict]] = None,
     sin_oid: Optional[list[dict]] = None,
+    aceptadas: Optional[list[GlosaRecord]] = None,
 ) -> BytesIO:
     """Construye el Excel con exactamente las 26 columnas DGH.
 
     `fuera` recibe las glosas que no van porque su texto trae instrucciones del
     motor, y `sin_oid` las que van con un renglón sin el Oid de DGH (ver
     `generar_filas_dgh`).
+
+    `aceptadas` (P-83, 09-12-2026): las ACEPTADAS y PARCIALMENTE_ACEPTADAS van en
+    la hoja «ACEPTADAS», con las mismas columnas, su código y su valor aceptado,
+    para que no se pierdan y no se mezclen con lo defendido.
     """
     if not EXCEL_OK:
         raise ImportError("openpyxl no instalado")
@@ -783,7 +788,33 @@ def generar_excel_dgh(
     wb = Workbook()
     ws = wb.active
     ws.title = "Glosas_DGH"
+    _llenar_hoja_dgh(
+        ws, generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera, sin_oid=sin_oid)
+    )
+    if aceptadas:
+        # Lo que se queda por fuera de esta hoja también se avisa, marcado con su
+        # hoja: la cuenta de las glosas de la hoja principal no lo incluye.
+        fuera_ac: list[dict] = []
+        sin_oid_ac: list[dict] = []
+        _llenar_hoja_dgh(
+            wb.create_sheet("ACEPTADAS"),
+            generar_filas_dgh(
+                db, aceptadas, fecha_cargue=fecha_cargue, fuera=fuera_ac, sin_oid=sin_oid_ac
+            ),
+        )
+        if fuera is not None:
+            fuera.extend({**f, "hoja": "ACEPTADAS"} for f in fuera_ac)
+        if sin_oid is not None:
+            sin_oid.extend({**f, "hoja": "ACEPTADAS"} for f in sin_oid_ac)
 
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output
+
+
+def _llenar_hoja_dgh(ws, filas: list[dict]) -> None:
+    """Encabezado, renglones y anchos de una hoja con las 26 columnas DGH."""
     # Encabezado
     header_fill = PatternFill("solid", fgColor="1e40af")
     header_font = Font(size=10, bold=True, color="FFFFFF")
@@ -793,7 +824,6 @@ def generar_excel_dgh(
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    filas = generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera, sin_oid=sin_oid)
     for i, fila in enumerate(filas, start=2):
         for col_idx, col in enumerate(COLUMNAS_DGH, start=1):
             # Ronda 30: sanear — un carácter de control en cualquier
@@ -834,8 +864,3 @@ def generar_excel_dgh(
         ws.column_dimensions[letra].width = ANCHOS.get(col, 20)
 
     ws.freeze_panes = "A2"
-
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
-    return output

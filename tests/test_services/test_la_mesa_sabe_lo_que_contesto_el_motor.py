@@ -81,9 +81,12 @@ class TestLoQueSigueComoAntes:
         s = sm.sugerir("TA0201", 300_000, _glosa(codigo_respuesta="RE9901"), SIN)
         assert s.accion == sm.NO_ACEPTAR and "(RE9901)" in s.razones[0]
 
-    def test_con_algo_aceptado_es_aceptar_en_parte(self):
+    def test_con_algo_aceptado_se_revisa_con_lo_aceptado_a_la_vista(self):
+        """P-260 (09-12-2026): decía «Aceptar en parte»; ahora «Revisar», y lo que se
+        aceptó en el trámite va como dato."""
         s = sm.sugerir("TA0201", 300_000, _glosa(valor_aceptado=50_000), SIN)
-        assert s.accion == sm.ACEPTAR_PARCIAL
+        assert s.accion == sm.REVISAR and s.titulo == sm.TITULO_ACEPTADA_EN_PARTE
+        assert s.aceptado_en_el_tramite == 50_000
 
     def test_la_extemporanea_sigue_siendo_extemporanea(self):
         s = sm.sugerir("TA0201", 300_000, _glosa(estado="EXTEMPORANEA"), SIN)

@@ -17,7 +17,9 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 
-def pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
+def pdf_radicable(
+    db: Session, glosa, elaborado: str = "", paciente_visible: Optional[str] = None
+) -> Optional[tuple[bytes, str]]:
     """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
 
     23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
@@ -44,4 +46,6 @@ def pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[byt
         )
     if sin_dictamen_real(glosa.dictamen):
         return None
-    return generar_pdf_dictamen(glosa), nombre_archivo_pdf(glosa)
+    # P-158: `paciente_visible` son las iniciales para quien no ve al paciente. El
+    # consolidado de la factura no imprime el paciente.
+    return generar_pdf_dictamen(glosa, paciente_visible), nombre_archivo_pdf(glosa)

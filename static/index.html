@@ -37342,6 +37342,9 @@ function mesaInsigniaSugerencia(lineaId){
   if(!s) return '<span class="mesa-sug revisar" title="Calculando la sugerencia…">…</span>';
   var corto = MESA_SUG_CORTO[s.accion] || s.titulo;
   if(s.accion === 'ACEPTAR_PARCIAL' && s.valor_aceptado) corto = 'Aceptar ' + fmtCOP(s.valor_aceptado);
+  // P-260 (09-12-2026): la mesa ya no sugiere aceptar. Si en el trámite ya se aceptó,
+  // dice «Revisar (ya se aceptó)»; lo aceptado está en las razones y la cifra la pone el gestor.
+  if(s.accion === 'REVISAR' && s.aceptado_en_el_tramite) corto = 'Revisar (ya se aceptó)';
   return '<button type="button" class="mesa-sug ' + (MESA_SUG_CLASE[s.accion] || 'revisar') + '"'
     + ' title="' + escHtml((s.razones || [])[0] || s.titulo) + ' — pulse para ver todas las razones"'
     + ' onclick="mesaGestionar(' + lineaId + ')">' + escHtml(corto) + '</button>';
