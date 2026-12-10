@@ -66,16 +66,62 @@ Se pasaron por el gate arreglado los escritos reales de la factura, tal como sal
 - SO5801, TA0101 y TA0601 quedan aprobados;
 - el TA0701 se sigue frenando por su cita cortada de verdad, como debe ser.
 
+**Lo que se cerró por comando en el PC (10-12, tarde).** Yesid preguntó: «sin la
+necesidad de corregir a mano se podria dejar esto por medio de comandos?». Se usó
+`tools/pegar_escritos_en_el_motor.py`, que guarda igual que «✍ Corregir a mano». Cada
+bloque de PowerShell armaba el archivo de escritos fuera del repositorio, en
+`D:\USUARIO CARTERA\Documents\ESCRITOS MOTOR\HUS0000580254`, hacía el ensayo y después
+guardaba. Con eso iban consultas de solo lectura a la base del motor y a los archivos del
+contrato en el share (`7. CONTRATOS Y MINUTAS\FAMISANAR`).
+- **SO0101, los 2 renglones:** el texto de la médica, tal cual. Guardado y LISTO.
+- **TA0101 ($ 800):** guardado y LISTO en la tercera versión. Las dos primeras tenían
+  errores de Claude:
+  - la primera decía «SOAT UVB −5 %» sin la cuenta;
+  - la segunda decía «valor fijo pactado».
+
+  El anexo 3.0 firmado (abril y agosto, página 20) pacta el 129A01 a SOAT UVB vigente
+  −5 %. La cuenta del motor da lo facturado:
+  - 48,61 UVB × $ 12.110 = $ 588.667,1, que a la centena es $ 588.700;
+  - menos 5 %: $ 559.265, que a la centena es $ 559.300 por día.
+
+  Los $ 100 por día de FAMISANAR coinciden con aplicar el 5 % antes de llevar la tarifa
+  a la centena.
+- **TA0701 ($ 900): FAMISANAR tiene razón.** Los dos anexos 3.1 firmados (abril y
+  agosto, página 2, renglón 33) pactan la hidrocortisona P19940721-13 a $ 3.900. Se
+  facturó a $ 4.200: son 3 unidades de $ 300.
+  - El texto B que se le había dado decía que $ 4.200 era lo pactado. No se usó.
+- **TA0601 ($ 8.680):** el FMQ0164 (91010114 para FAMISANAR) no está en los anexos 3.2
+  de abril ni de agosto. Los dos traen otros equipos de macrogoteo: el FMQ4059 a $ 7.800
+  y el FMQ4057 a $ 10.300.
+  - FAMISANAR liquida a $ 2.160 («tarifa −5 %») contra $ 6.500 facturado.
+  - Falta la cláusula del contrato para lo que no está en el anexo.
+  - En junio y julio FAMISANAR glosó el mismo equipo por cobertura (CO0601), no por
+    tarifa: HUS0000515054 y HUS0000527405, en «COBERTURA MEDICAMENTOS INSUMOS.xlsx».
+- **Por qué el motor no hizo la cuenta de esos dos:** en «Contratos y tarifas» hay 6.660
+  tarifas de FAMISANAR, pero ninguna de medicamentos ni de suministros. Los anexos 3.1 y
+  3.2 no están cargados. La habitación sí está: sale de «PROPUESTA 2026 BASE FINAL
+  FAMISANAR.xlsx» y cuadra con el anexo firmado.
+
 #### PENDIENTE
 - **Yesid (margen de Cartera: 11-12):**
-  - corregir los 6 renglones con «✍ Corregir a mano»;
-  - en «Contratos y tarifas», mirar el valor fijo pactado de la hidrocortisona y del
-    macrogoteo, y llenar las dos cifras del TA0601;
+  - TA0701 ($ 900): decidir si lo acepta («✓ Aceptar 100%»). Según el anexo, FAMISANAR
+    tiene razón;
+  - TA0601 ($ 8.680): falta leer la cláusula del contrato para lo que no está en el
+    anexo; con ella se ve si se defiende;
   - decidir el SO5801;
   - si está de acuerdo, cambiar «13Y 14 DE OCTUBRE» por «13 Y 14 DE SEPTIEMBRE» en el
     texto de la médica: en los 3 CL0101 y en los 2 SO0101. El resto del texto y la
-    glosa dicen septiembre;
+    glosa dicen septiembre. Los 2 SO0101 se guardaron con el texto tal cual;
   - radicar por correo con su GI.
+- **Lo vio Claude, sin arreglar:** los anexos 3.1 (medicamentos) y 3.2 (suministros) de
+  FAMISANAR no están cargados en «Contratos y tarifas». En el share están en «1. Anexos 3
+  Servicios, medicamentos y dispositivos.xlsx», con tres hojas. Sin ellos, el motor no
+  hace la cuenta de una glosa de tarifa de un medicamento o un insumo. Por eso la IA
+  escribió en el TA0701 que lo facturado «coincide con lo pactado», y el anexo dice otra
+  cosa.
+- **Lo vio Claude, sin revisar:** el TA0701 salió sin el aviso «COMPLETE LA CUENTA DE
+  TARIFA ANTES DE RADICAR», aunque el motor no tenía el valor pactado de esa hidrocortisona.
+  Falta ver si ese aviso mira solo los CUPS y no los CUM.
 - **Lo vio Claude, sin arreglar:** el párrafo de tarifa del motor escribe el contrato
   sin guiones (S13103104958) y la IA lo escribe con guiones (S-13-1-03-1-04958). Así, el
   mismo escrito nombra el contrato de dos maneras. Para el auditor de la entidad pueden
