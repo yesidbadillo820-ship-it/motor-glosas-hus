@@ -414,6 +414,31 @@ def recuadro_no_aprobado(resultado: QualityGateResult) -> str:
     )
 
 
+def sin_el_recuadro_no_aprobado(html: str) -> str:
+    """El dictamen sin el recuadro rojo de `recuadro_no_aprobado`.
+
+    10-12-2026 (HUS0000580254, FAMISANAR). El recuadro dice que el gate no aprobó el
+    escrito que escribió la IA. Cuando una persona cambia ese escrito («✍ Corregir a
+    mano», la respuesta de la médica del trámite de DGH o
+    `tools/pegar_escritos_en_el_motor.py`), el recuadro habla de un texto que ya no
+    está, y su marca dejaba el renglón NO LISTO aunque el escrito nuevo estuviera bien.
+    El escrito nuevo pasa por los frenos de «Corregir a mano» (`escrito_cambiado`). El
+    gate no lo vuelve a mirar: revisa lo que escribe la IA, y el texto de una persona va
+    tal cual (MG-26). El aviso de una sección de varios códigos
+    (`nota_de_seccion_no_aprobada`) no se toca: puede ser de otra sección."""
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    if not html or MARCA_QUALITY_GATE_NO_APROBO not in html:
+        return html
+    patron = re.compile(
+        r"<div[^>]*>\s*<h4[^>]*>\s*⛔\s*"
+        + re.escape(MARCA_QUALITY_GATE_NO_APROBO)
+        + r"\s*</h4>.*?</div>",
+        re.DOTALL,
+    )
+    return patron.sub("", html)
+
+
 def nota_de_seccion_no_aprobada(codigo: str, resultado: QualityGateResult) -> str:
     """El aviso de una sección de varios códigos que el gate no aprobó, con la bandera.
 
