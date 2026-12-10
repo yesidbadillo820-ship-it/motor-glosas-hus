@@ -76,3 +76,10 @@ ninguna de las dos fechas ni el plazo que guardó el análisis.
   - `test_la_cabecera_dice_que_es_cada_dato.py` (5);
   - `test_un_concepto_no_contesta_la_glosa_de_otro.py` (1);
   - `test_lo_que_salio_en_la_prueba_de_radicacion_y_plazos.py` (4).
+- La segunda batería salió ROJA con 1 falla que no es del lote:
+  `test_glosin_el_robotcito.py`. El saludo de DAN va con la hora de Bogotá
+  (`copy_calido.saludo_por_hora`), y de 0 a 5 de la mañana dice «¡Trabajando temprano».
+  La prueba aceptaba solo «Buenos días», «Buenas tardes» y «Buenas noches», así que
+  fallaba en cualquier rama que corriera la batería de 0 a 5 de Bogotá; esta corrió a las
+  00:0x. Ahora acepta los cuatro saludos. El mismo arreglo va en E5 y E6, que corren a
+  esta hora, y se fusiona sin choque porque es idéntico.
