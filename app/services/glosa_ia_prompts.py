@@ -1057,6 +1057,31 @@ def contratos_ajenos_citados(texto: str, eps: str) -> list[str]:
     return ajenos
 
 
+def numero_sin_signos(numero: str | None) -> str:
+    """El número de un contrato sin guiones, puntos, barras ni espacios.
+
+    «S-13-1-03-1-04958» y «S13103104958» son el mismo contrato: el primero es como lo
+    trae `CONTRATOS_HUS` y el segundo, como lo guardó la base (10-12-2026)."""
+    return re.sub(r"[^A-Z0-9]", "", (numero or "").upper())
+
+
+def contratos_de_la_entidad(eps: str | None) -> set[str]:
+    """Los números de contrato que el catálogo (`catalogo_contratos_eps`) le da a `eps`,
+    sin signos (`numero_sin_signos`). Vacío para una entidad sin contrato identificado.
+
+    10-12-2026 (HUS0000580254, FAMISANAR). Con esto la revisión de contratos inventados
+    del gate deja de tomar por inventado el contrato de la propia entidad: el que viene
+    del catálogo del motor no lo puede inventar la IA."""
+    eps_up = (eps or "").upper().strip()
+    if not eps_up or eps_up in _EPS_SIN_CONTRATO:
+        return set()
+    return {
+        numero_sin_signos(tok)
+        for tok, duena in catalogo_contratos_eps().items()
+        if _es_misma_entidad(eps_up, duena)
+    }
+
+
 # ══════════════════════════════════════════════════════════════════
 #  2.  DETECCIÓN DE CONTEXTO (tipo atención, CUPS, CIE-10, médico)
 # ══════════════════════════════════════════════════════════════════
