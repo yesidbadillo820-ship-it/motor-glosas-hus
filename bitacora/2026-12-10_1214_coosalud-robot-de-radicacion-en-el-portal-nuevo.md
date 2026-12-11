@@ -341,8 +341,124 @@ con el código de antes.
 en el informe. Se supone que el equipo la corrigió, pero desde la nube no se puede ver.
 Yesid tiene el comando para mirarla en el registro.
 
+#### 11-12-2026, mañana — el portal cambió un letrero, y la v6 arregla sola los nombres
+
+**Por qué no mandaba nada esa mañana.** Yesid: «hoy amanecesio quedandose en enviar
+paquete no envia se queda hay». Desde las 08:16 las 4 ventanas dejaban en REVISAR cada
+factura que cargaban, con «el portal dice None factura(s) completa(s) y deberian ser 1».
+Su pantallazo lo explica: en el recuadro «Envío» el portal ya no dice «Facturas
+completas», sino **«Facturas para enviar»**. También cambió la ayuda: antes el botón se
+habilitaba cuando «al menos una factura está completa», y ahora cuando «trae su XML». El
+robot buscaba el letrero viejo, no encontraba el número y esperaba los 2 minutos de tope
+en cada factura. No se mandó nada mal: las que quedaron en REVISAR por esto están bien
+por fuera, y el robot las vuelve a mandar en la corrida siguiente.
+- El arreglo: el robot lee los dos letreros. Si el portal lo cambia otra vez, ya no dice
+  «None»: dice que no ve el número de «Facturas para enviar» y que manden la foto.
+- Se le pasó primero ese arreglo solo (en su propio commit), con el piloto en una ventana
+  antes de abrir las otras 3: si cambió algo más en el resumen del envío, se ve en el
+  piloto.
+
+**La v6: lo que el robot arregla solo (CO-39).** Yesid, ese mismo día: «necesito que el
+robot me mire esa por tipificacvion y demas y me las renombre me las deje listas para
+enviar». Lo que salió en REVISAR esa mañana, y lo que hace ahora la v6:
+- **El prefijo con las letras en otro orden** (`OFP_900006037_HUS592855.pdf`,
+  `PED_900006037_HUS601345.pdf`, `PED_90000603_HUS601343.pdf`) se corrige: OPF, PDE y el
+  NIT completo. En la lista del portal no hay dos prefijos con las mismas letras, y hay una
+  prueba que lo comprueba.
+- **`TAB_900006037_HUS592253.PDF`** no se cambia: con una letra distinta no se sabe si es
+  TAP. Queda en REVISAR hasta que Yesid diga (P-319).
+- **El PDF que es la factura y no se llama FEV_** pasa a `FEV_900006037_HUSnnn.pdf`.
+  Salieron estos casos:
+  - `HUS601282.pdf` y `HUS597577.pdf`, sin FEV_;
+  - `fv09000060370002600635276.pdf`, en la HUS601641: es el nombre que le pone la DIAN;
+  - `HUS599093.pdf` en la carpeta HUS599053, `HUS594869.pdf` en la HUS594896 y
+    `HUS59721.pdf` en la HUS594721.
+
+  Solo pasa si por dentro trae el número de esa factura y el CUFE (o «factura electrónica
+  de venta»), y no dice «nota crédito» ni «nota débito». Si por dentro es otra factura, lo
+  dice; si está escaneado, sigue en REVISAR y dice por qué.
+- **El XML, el RIPS y el CUV con otro nombre.** El `ad0900….xml` de la DIAN, el
+  `ResultadosMSPS_HUSnnn_…_CUV.json` del Ministerio y el `HUSnnn_RIPS.json` se reconocen
+  por dentro. Varias facturas de la mañana decían «falta el XML» junto al PDF con el
+  número cambiado; si su XML tiene el mismo error en el nombre, ahora se encuentra.
+- **El CUV en PDF** (`CUV_900006037_HUS600120.pdf`): si está el JSON, el PDF se quita.
+- **Lo que de verdad falta no se inventa.** Las 15 de LILIANA `ENV-241076`, sin RIPS ni
+  CUV, y las de SOFIA sin CUV siguen en REVISAR si los archivos no están en ninguna
+  parte con otro nombre.
+
+**Lo que no se ha comprobado con un caso real (mandamiento 12).** Las pruebas usan PDF
+armados con el texto «FACTURA ELECTRONICA DE VENTA No. HUSnnn» y «CUFE». No se ha visto
+cómo sale el texto de una factura real del HUS. Si el número sale partido o el CUFE
+no sale, la v6 no la tipifica y la deja en REVISAR, como antes: el error posible es no
+arreglarla, nunca tipificar mal.
+
+**El piloto que paró en la sexta (08:48).** Yesid: «se quedo y no envio mas». El robot no
+estaba pegado. El piloto dejaba pasar hasta 5 facturas que no se mandaban, y paraba en la
+sexta. Esa mañana, en la ventana 1:
+- 5 de las 6 primeras traían «Avisos de soportes». Al darle «Enviar paquete», el portal
+  decía que faltaba el DQX (descripción quirúrgica) en HUS589652 y HUS590762, el PDX
+  (resultado de apoyo diagnóstico) en HUS595546 y HUS590776, y el HAU (hoja de urgencias)
+  en HUS600017.
+- La otra, HUS590747, tiene un PDE que habla de la HUS590774.
+
+Por la regla de Yesid del 10-12 (CO-38), ninguna de esas se manda, así que no había nada
+que cuidar con el tope. Ahora el piloto sigue hasta la primera que el portal reciba, y
+cada 10 sin mandar avisa que sigue buscando. Lo propuso Claude, como arreglo del robot:
+no cambia ninguna regla de Yesid. Queda por ver si el portal empezó a exigir esos
+soportes en más facturas que el 10-12. Eso lo dirá el `INCONSISTENCIAS` o el registro de
+la primera corrida completa.
+
+**La revisión de la v6 contra la corrida real (09:30).** Antes de guardarla en GitHub se
+revisó la v6 entera. Se revisaron cinco cosas:
+- los renombres en `\\prime`;
+- lo que lee por dentro;
+- que nada tumbe la corrida;
+- lo que quedó en REVISAR esa mañana;
+- las pruebas.
+
+Lo que salió:
+- **Los renombres están bien.** Nunca pisan un archivo, aguantan el cambio de solo
+  mayúsculas, lo quitado se copia entero antes de borrarlo, y la opción 8 lo devuelve
+  todo.
+- **Dos facturas que la v6 debía dejar listas y no dejó.** La HUS599053
+  (`HUS599093.pdf`) y la HUS601641 (`fv0900….pdf` de la DIAN) ya tenían su `FEV_`. La
+  v6 solo miraba por dentro el PDF de más cuando la factura no tenía `FEV_`; con `FEV_`,
+  solo quitaba la copia idéntica byte a byte. Por eso quedaban en REVISAR sin pista.
+  Ahora, si los dos son esa factura por dentro, el de más se quita (reversible). Si no,
+  REVISAR dice por qué. La prueba de la v6 con la HUS599093 armaba la carpeta sin
+  `FEV_`, y por eso no lo vio: la carpeta real sí la tenía.
+- **Cuatro cosas que la v6 podía tomar por la factura, o por sus archivos, sin serlo:**
+  - el RIPS o el CUV de una nota crédito (traen `numFactura`, más `tipoNota` y
+    `numNota`);
+  - un XML que no es la factura, como el acuse ApplicationResponse de la DIAN o el
+    AttachedDocument de una nota, que nombran la factura en un `<ID>`;
+  - un PDF que nombra varias facturas;
+  - el CUV del Ministerio impreso.
+
+  Ninguna se vio en la corrida real. Ahora quedan en REVISAR con su porqué.
+
+Hay 13 pruebas nuevas, y 12 fallan con la v6 de antes de la revisión. La que pasa con las
+dos es la que comprueba que el XML de la DIAN y el Invoice sí se siguen aceptando.
+
+**El letrero nuevo ya se vio en el portal real.** En la corrida de las 08:45, el robot
+leyó «Facturas para enviar» y llegó hasta «Enviar paquete», que es donde salieron los
+avisos de soportes. El robot solo le da a ese botón si el número del letrero cuadra; antes
+del arreglo, se quedaba en «Cargar paquete». Falta ver una factura radicada con el
+letrero nuevo: esa mañana, el piloto no llegó a mandar ninguna.
+
+El PR de la rama (v1 a v5) se fusionó a las 08:20, antes de que subiera el arreglo del
+letrero. El letrero, la v6 y el piloto van en el PR #1508, en borrador, desde una rama nueva
+sobre `motor-glosas`: `claude/radicar-coosalud-179699834026908`. La rama de ayer no se
+pudo reescribir. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no lee
+el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
+
 #### PENDIENTE
 - **Yesid:**
+  - correr la v6: una ventana con la opción 3 hasta «PILOTO BIEN» y después las otras 3.
+    Mirar en `CORRECCIONES_EN_PRIME*.csv` lo que arregló, y mandar lo que siga en REVISAR;
+  - revisar y fusionar el PR #1508 (el letrero, la v6 y el piloto sin tope). Hasta que se
+    fusione, el robot y el informe se corren desde la carpeta de D:, con `.\`;
+  - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
     salidas de «Qué hacer», es un solo archivo para cambiar en la carpeta de D:;
   - decidir qué se hace con el PDF que sí es de su factura pero trae el número mal
@@ -363,17 +479,24 @@ Yesid tiene el comando para mirarla en el registro.
   - del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
     10:26): el PASO 2 completo y la LISTA.
 - **Claude:**
-  - la batería VERDE y el PR en borrador de la rama
-    `claude/radicar-coosalud-17969231359215`. Hasta que se fusione, el robot y el
-    informe se corren desde la carpeta de D:, con `.\`;
   - la tarjeta del robot en la página Robots del motor (CO-32).
 - **Sin probar todavía:**
+  - la v6 contra las carpetas reales. Falta ver la factura en PDF de verdad (el CUFE, el
+    número) y lo que arregla en `\\prime`. Si la factura impresa del HUS trae «Código
+    Único de Validación» o el número de otra factura, la revisión la deja en REVISAR
+    («parece el CUV», «nombra también otras facturas»): el error posible es no
+    arreglarla, no mandar algo equivocado. Si sale así, se ajusta con ese texto real;
+  - una factura radicada con el letrero nuevo. El robot ya lee el número (08:45), pero
+    falta ver si cambió algo más en el resumen que sale después de mandar. El piloto lo
+    dice;
   - que la sesión del portal dure toda la noche;
   - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
   - el informe con `--pdfs` (todos los PDF de las ya mandadas). Sin `--pdfs` ya corrió
     contra las carpetas reales: el de las 16:45.
 
 #### LO QUE SIGUE
+- Con la primera corrida de la v6, contar en `CORRECCIONES_EN_PRIME*.csv` cuántas arregló
+  por cada caso, y ver si alguna factura real no se tipificó por cómo sale su texto.
 - Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
   `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
 - En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
@@ -384,6 +507,10 @@ Yesid tiene el comando para mirarla en el registro.
   robot no las ve, y nadie se entera.
 - Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
   puede corregir solo, se agrega.
+- Cada vez que el robot vuelve a correr, intenta otra vez las que tuvieron avisos (unos
+  35 segundos cada una), por si el equipo ya las corrigió. Si son muchas, dejarlas al
+  final de la fila, y saltarlas si su carpeta no cambió desde el aviso. Lo propone
+  Claude; está pendiente.
 
 #### CHANGELOG
 **Primera versión (mañana del 10-12):**
@@ -507,3 +634,60 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
     que no se puede leer.
 - **`tests/test_tools/test_informe_otra_factura_coosalud.py`:** un HEV sin número por
   dentro, y el «Qué hacer» completo de los dos casos. Siguen siendo 6 pruebas.
+
+**El letrero nuevo y la v6 (11-12):**
+- **`tools/radicar_coosalud_portal.py`:**
+  - `Portal._contadores()` lee «Facturas completas» o «Facturas para enviar». Sin
+    ninguno, `_esperar_lectura()` lo dice claro, en vez de «None factura(s)».
+  - Va en su propio commit («el robot lee el letrero nuevo»), para dárselo primero a
+    Yesid.
+  - v6: `prefijo_volteado()` y su uso en `corregir_nombre()`, que ya no confunde el
+    prefijo corregido con «prefijo en mayuscula».
+  - v6: `parece_factura_por_nombre()`, `factura_por_dentro()` (con `RE_ES_FACTURA` y
+    `RE_ES_NOTA`), `es_cuv_en_pdf()`, `iguales()`, `que_es_por_dentro()` (guarda lo que
+    lee para no volverlo a leer) y `buscar_rips_por_dentro()`.
+  - `armar_factura()`: la factura en PDF a FEV_ y la copia de la FEV con otro número; el
+    XML, el RIPS y el CUV por dentro; el CUV en PDF; y el porqué en cada REVISAR.
+  - `XML_JSON_MAX` (50 MB): no se lee un XML o un JSON más grande.
+  - La cabecera dice lo de la v6.
+  - El piloto ya no tiene tope de 5 para las que quedan en REVISAR sin mandarse; cada 10
+    lo dice en pantalla.
+  - Revisión: en `armar_factura()`, con la `FEV_` ya puesta, el PDF de más que por dentro
+    es esta factura se quita si la `FEV_` también lo es (`fev_es_esta`, que se mira una
+    sola vez). Si no, queda la pista en REVISAR.
+  - Revisión: `factura_por_dentro()` no da «ESTA» si el PDF nombra otras facturas o si es
+    el CUV (`RE_ES_CUV`).
+  - Revisión: `que_es_por_dentro()` deja de lado el RIPS o el CUV de una nota (`tipoNota`
+    o `numNota`) y usa `numero_de_factura_xml()`, que solo acepta un XML cuya raíz es
+    AttachedDocument o Invoice y que no trae CreditNote ni DebitNote (`RE_RAIZ_XML`,
+    `RE_XML_DE_NOTA`). `numero_en_xml()` queda igual, partido en `leer_xml()` y
+    `numero_en_texto_xml()`. También atrapa `RecursionError`.
+- **`tests/test_tools/test_radicar_coosalud_portal.py`, el piloto:**
+  `TestElPilotoNoParaPorLasQueNoSeMandan`, contra la réplica: 6 con avisos y la séptima
+  se radica. Con el tope de antes falla, porque la HUS700039 no se manda.
+- **`tests/test_tools/test_radicar_coosalud_portal.py`, la revisión:**
+  - `TestV6ConLaFevYaPuesta` (5 pruebas), con las carpetas de la HUS599053 y la
+    HUS601641: se quita la copia y la opción 8 la devuelve; si es otra factura o está
+    escaneada, lo dice; si la `FEV_` no se puede leer, no se quita nada;
+  - `TestV6LoQueNoEsLaFactura` (8 pruebas): el PDF de varias facturas, el CUV impreso,
+    el RIPS y el CUV de una nota, el ApplicationResponse, el AttachedDocument de una
+    nota, y que el AttachedDocument y el Invoice sí sirven.
+- **`tests/test_tools/replica_portal_coosalud.py`:** el recuadro «Envío» con el letrero y
+  la ayuda nuevos.
+- **`tests/test_tools/test_radicar_coosalud_portal.py`:**
+  - `TestContadoresDeCargarPaquete` (4 pruebas): el letrero nuevo, el viejo, sin letrero
+    y que la ayuda nueva no es un aviso;
+  - `TestV6ArreglaSolo` (20 pruebas), con los nombres de la corrida real. Cubre los
+    prefijos, TAB, la factura en PDF, la nota crédito, el escaneado, el número cambiado
+    y el de otra factura. También la DIAN en la carpeta y en RIPS, el CUV del Ministerio,
+    el RIPS con otro nombre, los dos CUV, el CUV en PDF, la copia igual, y que la opción 8
+    deshace todo.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección de la v6.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-39 y P-319.
+- **Batería:** `bash scripts/verificar.sh` VERDE con `d6a6aa35`, el último commit con
+  código: 40.107 pruebas bien, 99 saltadas y 0 mal, en 30 minutos y 53 segundos.
+  Cobertura de `glosa_service.py`: 88,19 % (piso 87,80 %).
+- **GitHub:** el letrero, la v6 y el piloto van en el PR #1508, en borrador, desde la rama
+  nueva `claude/radicar-coosalud-179699834026908`. La de ayer
+  (`claude/radicar-coosalud-17969231359215`) quedó como estaba: el empuje forzado para
+  rehacerla no se aceptó, y su PR, el #1506, ya estaba fusionado.

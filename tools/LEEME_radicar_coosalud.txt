@@ -1,5 +1,42 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 10-12-2026 (v5, noche). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 11-12-2026 (v6). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v6 (11-12-2026): arregla solo lo que antes dejaba en REVISAR por el nombre.
+Yesid, 11-12-2026: «me las renombre me las deje listas para enviar».
+- EL LETRERO NUEVO DEL PORTAL: esa mañana el portal cambió «Facturas completas»
+  por «Facturas para enviar». La v5 no veía el número y dejaba todo en REVISAR
+  («el portal dice None factura(s) completa(s)»). La v6 lee los dos letreros, y
+  si el portal lo cambia otra vez, lo dice claro.
+- El prefijo con las mismas letras en otro orden se corrige: OFP -> OPF,
+  PED -> PDE (con el NIT incompleto 90000603 -> 900006037 de una vez). En la
+  lista del portal no hay dos prefijos con las mismas letras, así que no se
+  adivina. Una letra distinta (TAB_) NO se corrige: sigue en REVISAR.
+- El PDF que es la factura y no se llama FEV_ (HUS601282.pdf, el fv0900006037…
+  de la DIAN, o con el número mal escrito como HUS599093.pdf en la carpeta
+  HUS599053) pasa a FEV_900006037_HUSnnn.pdf, SOLO si por dentro trae el
+  número de esa factura y el CUFE (o «factura electrónica de venta») y no es
+  una nota crédito o débito. Si por dentro es otra factura, lo dice («revise el
+  número de la carpeta o del archivo»). Si está escaneado, sigue en REVISAR.
+- El XML, el RIPS y el CUV con otro nombre (ad0900…xml de la DIAN,
+  ResultadosMSPS_HUSnnn_…_CUV.json del Ministerio, HUSnnn_RIPS.json) se
+  reconocen por dentro. Los de la carpeta de la factura se renombran; los de la
+  carpeta RIPS del ENV se dejan como están y se suben con el nombre bueno. Si
+  hay dos CUV, usa el que el Ministerio validó; si hay dos distintos válidos, no
+  adivina: REVISAR.
+- El CUV en PDF (CUV_900006037_HUSnnn.pdf): el portal lo recibe en JSON. Si el
+  JSON está, el PDF se quita del servidor; si no está, REVISAR.
+- Si la factura YA tiene su FEV_ y hay otro PDF que por dentro también es esa
+  factura (HUS599093.pdf en la carpeta HUS599053, el fv0900006037… de la DIAN
+  en la HUS601641), el de más se quita del servidor. Solo si la FEV_ también se
+  confirma por dentro; si no, REVISAR dice por qué.
+- No se toma por la factura: un PDF que nombra varias facturas, el CUV del
+  Ministerio impreso, el acuse XML de la DIAN, ni el XML, el RIPS o el CUV de
+  una nota crédito o débito (traen el número de la factura, pero no son suyos).
+- El piloto ya no para en la sexta factura que no se manda (por avisos o por
+  un archivo de otra factura): sigue hasta la primera que el portal reciba.
+- Todo queda en CORRECCIONES_EN_PRIME*.csv, lo quitado en QUITADOS_DE_PRIME, y
+  la opción 8 lo deshace. Lo que falta de verdad (el XML, el RIPS o el CUV que no
+  están en ninguna parte) no se inventa: sigue en REVISAR.
 
 v5 (10-12-2026, noche): para dejarlo solo toda la noche sin que se quede pegado.
 - POR QUÉ SE QUEDABA PEGADO EN «ENVIAR PAQUETE»: al primer clic el portal
@@ -47,7 +84,9 @@ v5 (10-12-2026, noche): para dejarlo solo toda la noche sin que se quede pegado.
   lee. Al terminar hace una RONDA FINAL: baja los acuses que quedaron
   validando y repite una vez lo que falló (antes lo busca en el portal).
 - El piloto ya no para si la primera factura queda en REVISAR sin mandarse
-  (por ejemplo, por avisos): sigue con la siguiente, hasta 5.
+  (por ejemplo, por avisos): sigue con la siguiente. Desde el 11-12-2026 no
+  tiene tope (antes paraba en la sexta): busca la primera que el portal
+  reciba, y cada 10 sin mandar lo dice en pantalla.
 - Espera 30 segundos la validación de cada envío (120 en la opción 4); lo que
   no alcanzó a validar baja su acuse en la ronda final.
 - La opción 4 manda hasta 10 facturas por envío (antes 30). Si un paquete
@@ -133,8 +172,10 @@ LO QUE NO ENVÍA (queda en el registro como REVISAR)
 - Le falta el XML, el JSON de RIPS o el CUV.
 - Tiene un PDF fuera de la norma de nombres del portal que el robot no puede
   corregir sin adivinar (por ejemplo «RESUMEN DE ATENCION.pdf», sin prefijo,
-  o con el número de otra factura). El portal lo guardaría, pero no lo cuenta
-  como soporte. Se renombra y se vuelve a correr el robot.
+  un prefijo con otra letra como TAB_, un PDF escaneado, o con el número de
+  otra factura). El portal lo guardaría, pero no lo cuenta como soporte. Se
+  renombra y se vuelve a correr el robot. Lo que la v6 arregla sola está
+  arriba.
 - El PDF que solo lleva el número (HUSnnn.pdf) no se sube si la factura ya
   tiene su FEV_: es la copia sin tipificar, y desde la v5 se quita del
   servidor (queda guardada en QUITADOS_DE_PRIME).

@@ -2115,6 +2115,44 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
     - los PDF de más de 8 MB no se leen por dentro.
 
   *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-39 · El robot arregla solo los nombres y deja la factura lista para enviar.**
+  Yesid, 11-12-2026, después de ver las facturas que el robot dejó en REVISAR esa
+  mañana: «necesito que el robot me mire esa por tipificacvion y demas y me las renombre
+  me las deje listas para enviar ya se sabe como es la tipificacion y como debe ir
+  entonces que arregle los archivos».
+  → *Sin preguntar (v6 del robot), con el registro y la opción 8 de CO-38:*
+  - el prefijo con las mismas letras en otro orden se corrige (`OFP_` → `OPF_`,
+    `PED_` → `PDE_`), junto con el NIT (`90000603` → `900006037`);
+  - el PDF que es la factura y no se llama `FEV_` (`HUSnnn.pdf`, `fv0900006037….pdf` de
+    la DIAN, o con el número mal escrito) pasa a `FEV_900006037_HUSnnn.pdf`;
+  - el XML, el RIPS y el CUV con otro nombre (`ad0900….xml`, `ResultadosMSPS_…json`) se
+    usan si por dentro son de esa factura;
+  - el CUV en PDF no se sube.
+  - *Lo propuso Claude:*
+    - el prefijo se corrige solo si tiene las mismas letras en otro orden. En la lista del
+      portal no hay dos prefijos con las mismas letras, así que no se adivina; una letra
+      distinta (`TAB_`) sigue en REVISAR (P-319);
+    - el PDF pasa a `FEV_` solo si por dentro trae el número de esa factura y el CUFE o
+      «factura electrónica de venta», y no dice «nota crédito» ni «nota débito». Esto
+      cambia lo de CO-38 («sin FEV_, la copia HUSnnn.pdf va a REVISAR»): si por dentro es
+      la factura, ahora se tipifica `FEV_`; si está escaneado o es otra, sigue en REVISAR
+      y dice por qué;
+    - el XML, el RIPS o el CUV que se encuentra en la carpeta de la factura se renombra;
+      el de la carpeta RIPS del ENV se deja como está y se sube con el nombre bueno;
+    - si hay dos CUV de la factura, va el que el Ministerio validó; dos válidos y
+      distintos no se adivinan (REVISAR);
+    - el CUV en PDF se quita del servidor (a `QUITADOS_DE_PRIME`) si la factura tiene su
+      CUV en JSON; si no lo tiene, REVISAR;
+    - (revisión con la corrida real, 11-12) si la factura ya tiene su `FEV_` y aparece otro
+      PDF que por dentro también es esa factura (`HUS599093.pdf` en la HUS599053, el
+      `fv0900….pdf` de la DIAN en la HUS601641), el de más se quita a `QUITADOS_DE_PRIME`.
+      Pasa solo si la `FEV_` también se confirma por dentro; si no, queda en REVISAR y dice
+      por qué;
+    - no se toma por la factura ni por sus archivos: un PDF que nombra varias facturas, el
+      CUV del Ministerio impreso, el XML que no es AttachedDocument ni Invoice (el acuse de
+      la DIAN), ni el XML, el RIPS o el CUV de una nota crédito o débito.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11607,6 +11645,11 @@ aquí y pasa a su frente.
     al arrancar (CO-37).
   - De `ENV-239802-V` y `ENV-239798-V` ya se mandaron 9 facturas con la v3.
   *(10-12-2026 · chat · decide Yesid)*
+- **P-319 · ¿Qué tipo es `TAB_`?** En la corrida del 11-12-2026 salió
+  `TAB_900006037_HUS592253.PDF`. `TAB` no está en la lista del portal. Con una sola letra
+  distinta está `TAP` (traslado asistencial de pacientes), pero el robot v6 no lo cambia
+  sin que Yesid lo diga (CO-39): la factura sigue en REVISAR.
+  *(11-12-2026 · chat · decide Yesid)*
 
 ### OBJECIONES para DGH
 
