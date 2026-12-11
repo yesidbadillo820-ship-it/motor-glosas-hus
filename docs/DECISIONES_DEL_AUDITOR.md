@@ -2153,6 +2153,21 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
       la DIAN), ni el XML, el RIPS o el CUV de una nota crédito o débito.
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-40 · El informe de las facturas que el robot deja en REVISAR va en Excel, no en
+  Word.** Yesid, 11-12-2026. Había pedido «pasame el inofrme con esas que no tienen el
+  soporte y el sistemea lo pide», y Claude le armó un Excel y un Word con el membrete
+  (G-36). Corrigió: «no en word saca el informe de todos estos errores en excel».
+  → *Sin preguntar:* el informe de esos errores sale en un Excel, con todos los errores
+  juntos, y no se arma el Word. Es una excepción a G-36, como el acta de conciliación
+  (MC-25).
+  - *Lo propuso Claude:*
+    - las hojas: RESUMEN (tipo de error por gestora), TODAS (una fila por factura), una
+      por gestora, una por tipo de error y las DEVUELTAS de «Mis facturas». Cada fila dice
+      qué hacer y lleva el enlace a la carpeta del ENV;
+    - que valga para cualquier informe de errores de un robot, y no solo para el de
+      COOSALUD: falta que Yesid lo confirme.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5983,6 +5998,29 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **MC-25 · El acta de conciliación se entrega en el Excel de actas de SINAC,
+  no en Word.** Yesid, 27-11-2026, con el acta AHG-306-2026 de ASMET SALUD
+  (firma auditora Holding Garrido). Primero pidió: «NECESITO QUE ME AYUDES
+  HACER ESA ACTA CON EL MODELO DE SINAC ACOMODANDO TODO COMO DEBE SER». Se
+  empezó en el Word del membrete (habilidad `oficios-sinac`), y corrigió:
+  «DAMELA EN EL EXCEL DE ACTAS DE SINAC NO EL WORD». → *Sin preguntar:* el
+  acta de conciliación sale en `plantillas/ACTA_SINAC_2026.xlsx`, llenada con
+  `escribir_en_modelo` del motor (la misma del acta que descarga la mesa), un
+  renglón por glosa. El Word con el membrete queda para oficios, cartas e
+  informes.
+  - La habilidad `oficios-sinac` del repositorio ya lo dice. La de la cuenta de
+    claude.ai todavía pone «acta» entre lo que va en Word: manda esta decisión.
+  - *Lo propuso Claude* (falta que lo confirme). Para cuando llega el acta que
+    ya firmó la entidad, por factura, junto con el detalle de sus glosas:
+    - VALOR ACEPTA IPS es lo que aceptó el hospital en cada renglón;
+    - VALOR LEVANTA ENTIDAD es el resto, si el acta firmada deja $0 pendiente;
+    - la frase de cada renglón sale con la regla MC-01 y el concepto que
+      escribió el hospital.
+  *(27-11-2026 · chat de ese día ·
+  `bitacora/2026-11-27_0854_acta-ahg-306-2026-de-asmet-en-el-excel-de-actas-de-sinac.md`)*
+  *Repuesta el 11-12-2026, tal como se escribió (commit `192d3a97`): la fusión
+  `101c11d6` del 30-11-2026 la había borrado, aunque la habilidad `oficios-sinac`
+  y `docs/GUIA_USAR_CLAUDE.md` la seguían citando.*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -11650,6 +11688,19 @@ aquí y pasa a su frente.
   distinta está `TAP` (traslado asistencial de pacientes), pero el robot v6 no lo cambia
   sin que Yesid lo diga (CO-39): la factura sigue en REVISAR.
   *(11-12-2026 · chat · decide Yesid)*
+- **P-320 · Los PDE de las facturas nuevas que nombran una factura anterior.** En la
+  corrida del 10 y 11-12-2026 hay 32 PDE de facturas HUS606xxx (carpetas ENV-241580 a
+  ENV-241596) que por dentro nombran una factura anterior (HUS585908 a HUS587469). El
+  robot ya radicó 16 de esas anteriores. Si es el mismo trámite, el PDE puede servir para
+  las dos. ¿Se mandan así o el equipo los cambia? *Mientras tanto:* siguen en REVISAR.
+  *(11-12-2026 · chat; hoja ARCHIVO MALO de `REVISAR_COOSALUD_11122026.xlsx` · decide
+  Yesid)*
+- **P-321 · El PDE que sí es de su factura pero trae el número mal escrito.** Son 8:
+  HUS593881, HUS595268, HUS595257, HUS595263, HUS593439, HUS590469, HUS590417 y
+  HUS590481. Por dentro, el número de su propia factura tiene una cifra de más o de menos.
+  ¿El equipo consigue uno bueno, o se arma una lista de PDF autorizados que el robot lea
+  como `NOTAS_AUTORIZADAS.txt` (factura y archivo)? Lo de la lista lo propuso Claude.
+  *Mientras tanto:* siguen en REVISAR. *(11-12-2026 · chat · decide Yesid)*
 
 ### OBJECIONES para DGH
 
