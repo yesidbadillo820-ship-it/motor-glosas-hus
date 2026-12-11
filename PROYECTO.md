@@ -271,9 +271,11 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     camino del escrito (708 renglones) mudado tal cual a `_elegir_el_camino`.
   - 10-12: **etapa 10 hecha**, en la rama `opencode/auditoria-fase-2-etapa-10`: escribir el
     escrito por el camino elegido (274 renglones) mudado tal cual a `_escribir_el_escrito`.
-    - Siguen: las etapas 11 a 14, ya mudadas en ramas locales, una por PR.
+  - 10-12: **etapa 11 hecha**, en la rama `opencode/auditoria-fase-2-etapa-11`: lo de
+    después de escribir (328 renglones) mudado tal cual a `_despues_de_escribir`.
+    - Siguen: las etapas 12 a 14, ya mudadas en ramas locales, una por PR.
     - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3p).
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3q).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).

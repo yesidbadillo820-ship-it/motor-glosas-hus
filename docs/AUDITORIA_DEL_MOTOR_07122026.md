@@ -39,6 +39,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-9`: sección 3o.
 - La Fase 2, su décima etapa, el 10-12, en la rama
   `opencode/auditoria-fase-2-etapa-10`: sección 3p.
+- La Fase 2, su etapa 11, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-11`: sección 3q.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -876,6 +878,36 @@ plantilla o la IA (etapa 8).
 
 **Lo que sigue de la Fase 2:** la etapa 11, lo de después de escribir (sección 3q).
 
+## 3q. La Fase 2, etapa 11 (10-12-2026, rama `opencode/auditoria-fase-2-etapa-11`)
+
+Sale de la rama de la etapa 10 (#1511). Lo que pasa justo después de escribir el
+escrito (328 renglones) se mudó tal cual a `GlosaService._despues_de_escribir`, con sus
+comentarios y en el mismo orden: el porcentaje, la auditoría previa, la respuesta de varios
+códigos y los documentos que el hospital dice haber recibido.
+
+**Las trampas, revisadas antes de mudar.**
+
+- **Entran 39 valores.** 29 existen siempre y van por su nombre. 10 los crea solo el camino
+  de la IA (el argumento, la tarifa, el servicio, el contrato, el texto del prompt…): van
+  como `_NO_EXISTE` cuando no existen, y la etapa los borra antes de empezar.
+- **Salen 10.** 6 existen siempre al terminar, y 4 solo en algunos caminos: `analizar` solo
+  guarda los que existen.
+- **Lleva `await`**, como `analizar`. Lo que leen de afuera sus dos comprensiones es lo
+  mismo que antes.
+- **Las pruebas que leen el texto de `analizar`:** ninguna se tocó; la etapa se agregó a
+  `ETAPAS_DE_ANALIZAR`, y las 47 que leen el texto del motor pasan (1.937 pruebas).
+
+**Comprobado.**
+
+- Las 14 sentencias y los 93 comentarios se compararon con el original, uno por uno:
+  idénticos.
+- Se dañó a propósito, uno por uno, una muestra de 4 de los 39 valores que recibe la etapa: los que algún camino no crea y algunos de los que van por su nombre (cambiados por lo que llegaría si se perdieran en el camino). La red notó 3 de 4. No notó `servicio_ia`: ninguna prueba recorre un camino donde ese valor cambie el escrito. La mudanza lo pasa igual (comprobado con el árbol de Python), pero queda dicho que ninguna prueba lo cuida.
+- La batería completa, VERDE: 39.497 pruebas pasan y 112 se saltan, en 23 min 40 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,42 % (el piso de la Fase 1.3 sigue en 88,10 %).
+
+`analizar` queda en 709 renglones (979 después de la etapa 10).
+
+**Lo que sigue de la Fase 2:** la etapa 12, la confianza y el piloto (sección 3r).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -896,7 +928,7 @@ plantilla o la IA (etapa 8).
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y Yesid
    las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te detengas,
-   completa todo el plan», y se hicieron las etapas 4 a 10 (secciones 3j a 3p). *Lo
+   completa todo el plan», y se hicieron las etapas 4 a 11 (secciones 3j a 3q). *Lo
    entendió Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que
    espere, los PR de las etapas se quedan en borrador y no se sigue con la siguiente.
 

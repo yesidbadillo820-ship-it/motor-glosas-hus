@@ -17232,6 +17232,21 @@ _SALIDAS_DE_LA_ETAPA_10 = (
 )
 
 
+#: Lo que la etapa 11 (`GlosaService._despues_de_escribir`) le devuelve a `analizar`.
+_SALIDAS_DE_LA_ETAPA_11 = (
+    "_correcciones_previas",
+    "_recibidos",
+    "_texto_revisado",
+    "_ubicaciones_de_la_ia",
+    "score",
+    "verif_citas",
+    "_e",
+    "arg_ia",
+    "dictamen",
+    "riesgo",
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -18051,6 +18066,416 @@ class GlosaService:
             info_tarifa=info_tarifa,
             soat_de_la_entidad=_soat_de_la_entidad,
         )
+
+    async def _despues_de_escribir(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _dias_para_la_ia,
+        _evidencia_leida,
+        _fecha_del_anexo,
+        _fecha_limite,
+        _fecha_servicio,
+        _parcial,
+        _primera_del_rips,
+        _radicados,
+        _ubicacion,
+        _ubicaciones_de_la_ia,
+        arg_limpio,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        cups_verificado,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        es_urgencia,
+        modelo_usado,
+        modo_resp,
+        normas_clave,
+        texto_base,
+        tiene_contrato,
+        tiene_pdf,
+        tipo_glosa,
+        valor_de_la_glosa,
+        valor_raw,
+        _parr_tar=_NO_EXISTE,
+        _usa_quemados=_NO_EXISTE,
+        arg_ia=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+        contrato_ia=_NO_EXISTE,
+        desc_res=_NO_EXISTE,
+        documentos_a_la_vista=_NO_EXISTE,
+        servicio_ia=_NO_EXISTE,
+        tarifa_ia=_NO_EXISTE,
+        user_prompt=_NO_EXISTE,
+    ) -> dict:
+        """Etapa 11 de `analizar`: lo que sigue a escribir el escrito, antes de revisar sus citas.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones entre la etapa 10 (`_escribir_el_escrito`) y la etapa 7
+        (`_la_revision_de_las_citas`), movidos tal cual, con sus comentarios y en el mismo
+        orden: el porcentaje del escrito, el riesgo de ratificación, la auditoría previa, el
+        armado del dictamen con sus secciones (y las de los códigos adicionales, el
+        multicódigo), y qué documentos recibió la IA.
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
+        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar; si no se creó, no se
+        devuelve, y `analizar` no lo toca.
+        """
+        # Lo que no existía en `analizar` tampoco existe aquí.
+        if _parr_tar is _NO_EXISTE:
+            del _parr_tar
+        if _usa_quemados is _NO_EXISTE:
+            del _usa_quemados
+        if arg_ia is _NO_EXISTE:
+            del arg_ia
+        if cod_res is _NO_EXISTE:
+            del cod_res
+        if contrato_ia is _NO_EXISTE:
+            del contrato_ia
+        if desc_res is _NO_EXISTE:
+            del desc_res
+        if documentos_a_la_vista is _NO_EXISTE:
+            del documentos_a_la_vista
+        if servicio_ia is _NO_EXISTE:
+            del servicio_ia
+        if tarifa_ia is _NO_EXISTE:
+            del tarifa_ia
+        if user_prompt is _NO_EXISTE:
+            del user_prompt
+        score = self._calcular_score(
+            tipo_glosa,
+            es_extemporanea,
+            es_ratificacion,
+            tiene_pdf,
+            es_urgencia,
+            es_tarifa,
+            arg_limpio,
+        )
+
+        # Ronda 2 (12-jun-2026, fix #6): si tras el sanitizer quedó algún
+        # [PLACEHOLDER] crudo en el argumento, el dictamen NO está listo
+        # para radicar — warning + descuento en el gauge para que el gestor
+        # lo vea. En los flujos con Quality Gate el post_validator además lo
+        # marca GRAVE (regenera).
+        try:
+            # 11-11-2026 (M150): sin el corchete del nombre oficial del servicio
+            # («[DELAY]», «[ECMO]») ni el que viene en la glosa o en los soportes.
+            from app.utils.marcas_sin_llenar import marcas_sin_llenar as _marcas_ph
+
+            _residuales_ph = _marcas_ph(
+                arg_limpio or "", f"{texto_base or ''}\n{contexto_pdf or ''}"
+            )
+            if _residuales_ph:
+                logger.warning(
+                    f"[PLACEHOLDERS] dictamen final con {len(_residuales_ph)} "
+                    f"placeholder(s) crudo(s): {_residuales_ph[:3]} — score penalizado."
+                )
+                score = max(0, score - 10)
+        except Exception as _e_a3_marcas:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[PLACEHOLDERS] no se pudo buscar las marcas sin llenar del dictamen: {_e_a3_marcas}"
+            )
+
+        # 30-09-2026 — EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO. Se arma
+        # arriba, donde se lee la respuesta de la IA, pero se pone aquí: después
+        # de la autocrítica, que le pide a la IA reescribir el argumento cuando
+        # el puntaje sale bajo y puede soltarlo, y después de las limpiezas del
+        # texto de la IA. Va antes de la petición (`_antes_de_la_peticion`).
+        # Solo en el camino de la IA: el texto fijo no lo arma.
+        _parr_tar_final = locals().get("_parr_tar")
+        if (
+            _parr_tar_final
+            and modo_resp != "auditoria_previa"
+            and str(locals().get("modelo_usado") or "")
+            not in ("texto_fijo", "abstencion", "plantilla")
+            and arg_ia
+            and _parr_tar_final not in arg_ia
+        ):
+            try:
+                arg_ia = _antes_de_la_peticion(arg_ia, _parr_tar_final)
+                _correcciones_previas = list(locals().get("_correcciones_previas") or [])
+                _correcciones_previas.append(_nota_del_parrafo_tarifario(_parr_tar_final))
+                logger.info("[PARRAFO-TARIFARIO] puesto por el motor antes de la petición")
+            except Exception as _e_ptf:  # nunca puede tumbar un dictamen
+                logger.debug(f"[PARRAFO-TARIFARIO] no se pudo poner: {_e_ptf}")
+
+        # R59 P3: en modo auditoría usamos wrapper minimal — el LLM ya
+        # produjo el HTML estructurado con 6 secciones del informe; añadir
+        # tabla de defensa + bloque normas + bloque servicio confundiría
+        # al lector y rompería la estructura visual del diagnóstico.
+        if modo_resp == "auditoria_previa":
+            dictamen = self._wrapper_auditoria_html(
+                codigo=codigo_det,
+                eps=data.eps,
+                contenido_html=arg_ia,
+                numero_factura=data.numero_factura,
+                numero_radicado=data.numero_radicado,
+            )
+        else:
+            # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato y con la entidad
+            # pagando ya el SOAT pleno, el recuadro del papel no dice «Tarifa
+            # aplicada: SOAT PLENO». El hospital cobró más que ese manual: la
+            # casilla la llena la IA (<tarifa>) y era falsa. Se deja vacía.
+            try:
+                if (
+                    re.search(r"\bSOAT\b|\bUVB\b", str(tarifa_ia or ""), re.IGNORECASE)
+                    # La de la Unidad de Quemados la escribe el motor con su fuente.
+                    and not locals().get("_usa_quemados")
+                    and locals().get("es_tarifa")
+                    and not locals().get("tiene_contrato")
+                    and la_entidad_reconoce_el_soat_pleno(str(locals().get("texto_base") or ""))
+                ):
+                    tarifa_ia = ""
+                    _correcciones_previas.append(
+                        "El recuadro decía que la tarifa aplicada es el SOAT pleno. La "
+                        "entidad ya paga ese manual y el hospital cobró más: la casilla "
+                        "se dejó vacía."
+                    )
+            except Exception as _e_tsp:  # noqa: BLE001 — sin el freno, como antes
+                logger.debug(f"[SOAT-PLENO-RECONOCIDO] casilla no revisada: {_e_tsp}")
+            dictamen = self._generar_dictamen_html(
+                codigo_det,
+                valor_raw,
+                cod_res,
+                desc_res,
+                arg_ia,
+                data.eps,
+                tipo_glosa,
+                numero_factura=data.numero_factura,
+                numero_radicado=data.numero_radicado,
+                normas_clave=normas_clave if normas_clave else None,
+                # 01-09-2026 — el renglón del servicio ya no lo escribe el modelo.
+                servicio=(
+                    _linea_servicio_determinista(
+                        cups_verificado,
+                        servicio_ia,
+                        texto_base,
+                        str(locals().get("codigo_det") or ""),
+                    )
+                    or None
+                ),
+                contrato=contrato_ia if contrato_ia else None,
+                tarifa=tarifa_ia if tarifa_ia else None,
+                adjuntos=self._documentos_adjuntos(contexto_pdf),
+                # 10-11-2026: la nota del pie dice de dónde salió el escrito.
+                modelo_ia=modelo_usado,
+            )
+
+        # ── Ronda 19 (Bug BB) + Ronda 20 (Bug EE): el banner de alerta de
+        # EPS corregida se inyecta AL FINAL del flujo (más abajo, justo
+        # antes de construir GlosaResult), DESPUÉS de todos los sanitizers
+        # del dictamen. Antes (ronda 19) se inyectaba aquí y el sanitizer
+        # _sustituir_eps_inventada confundía "EPS corregida" con un nombre
+        # de EPS inventado → lo reemplazaba por "LA ENTIDAD PAGADORA",
+        # rompiendo el banner ("⚠️ la entidad pagadora automáticamente").
+
+        # ═══════════════════════════════════════════════════════════
+        #  Multi-código: un dictamen por código (jun-2026).
+        #  Glosas EPS con varios códigos en la misma fila ("SO0601 +
+        #  TA0201 + TA0701") recibían respuesta solo del primero y el
+        #  dictamen mezclaba familias sin declararlas. Ahora: encabezado
+        #  con TODOS los códigos + sección del principal (flujo de
+        #  arriba, intacto) + una sección IA por código adicional, cada
+        #  una protegida por el Quality Gate. Todo en el MISMO registro
+        #  (resultado.codigo_glosa sigue siendo el principal — sin
+        #  cambios de BD ni de radicación).
+        #  NO aplica a ratificadas/extemporáneas (defensas procesales
+        #  que cubren la glosa COMPLETA — fragmentarlas por código las
+        #  debilitaría) ni a aceptaciones/auditoría previa (no hay
+        #  defensa por concepto que generar).
+        # ═══════════════════════════════════════════════════════════
+        _mc = None
+        _aplica_mc = False
+        try:
+            from app.services import multi_codigo as _mc
+
+            # La misma regla con que el código principal decidió leer solo su
+            # tramo de la glosa (09-10-2026): si aquí no hay secciones, allá
+            # tampoco se recortó.
+            _aplica_mc = _mc.cada_codigo_con_su_seccion(
+                codigos_detectados,
+                modo_resp=modo_resp,
+                es_ratificacion=es_ratificacion,
+                es_extemporanea=es_extemporanea,
+            )
+        except Exception as _e_mc_imp:
+            logger.warning(f"[MULTI-CODIGO] módulo no disponible: {_e_mc_imp}")
+        if _aplica_mc:
+            _mc_adicionales = codigos_detectados[1 : _mc.MAX_CODIGOS_DICTAMEN]
+            _mc_excedentes = codigos_detectados[_mc.MAX_CODIGOS_DICTAMEN :]
+            # 12-11-2026: lo que el motor corrige en cada sección (las palabras mal
+            # escritas) también se le muestra al auditor.
+            _corregido_en_las_secciones: list[str] = []
+            try:
+                _mc_secciones, _mc_fallidos = await _mc.generar_secciones_adicionales(
+                    servicio=self,
+                    codigos=_mc_adicionales,
+                    codigo_principal=codigo_det,
+                    todos_los_codigos=codigos_detectados,
+                    texto_glosa=texto_base,
+                    eps=str(data.eps),
+                    # El de la glosa entera: es el respaldo de una sección
+                    # cuyo valor propio no se pudo repartir.
+                    valor_objetado=valor_de_la_glosa,
+                    contexto_pdf=contexto_pdf or "",
+                    numero_factura=data.numero_factura,
+                    numero_radicado=data.numero_radicado,
+                    dias_habiles=_dias_para_la_ia,
+                    es_extemporanea=es_extemporanea,
+                    es_ratificacion=es_ratificacion,
+                    tono=getattr(data, "tono", "conciliador") or "conciliador",
+                    # Lo que escribió el auditor manda (regla del 06-10): con un
+                    # valor aceptado parcial, sin la regla del cobro doble ni de
+                    # cantidades en las secciones (09-10).
+                    con_regla_del_auditor=not _parcial,
+                    # 13-10-2026 (batería 9c39ebc3): la fecha del servicio del
+                    # código principal; sin ella la sección decidía el contrato
+                    # con la fecha de hoy.
+                    fecha_hecho=_fecha_servicio,
+                    # 25-11-2026 (tarea 52): ver `clausulas_que_se_pueden_citar`.
+                    primer_dia_del_servicio=locals().get("_primera_del_rips"),
+                    # 03-11-2026: las del texto del 17-09 de la factura de compra.
+                    fecha_del_anexo=locals().get("_fecha_del_anexo"),
+                    fecha_limite=locals().get("_fecha_limite"),
+                    proveedores_disponibles={
+                        p
+                        for p, k in [
+                            ("anthropic", self.anthropic_key),
+                            ("groq", self.groq),
+                        ]
+                        if k
+                    },
+                    correcciones=_corregido_en_las_secciones,
+                )
+                if _corregido_en_las_secciones:
+                    _correcciones_previas = list(locals().get("_correcciones_previas") or [])
+                    _correcciones_previas += _corregido_en_las_secciones
+                dictamen = (
+                    _mc.construir_encabezado_html(codigos_detectados, no_procesados=_mc_excedentes)
+                    + dictamen
+                    + _mc_secciones
+                    + _mc.construir_nota_fallidos_html(_mc_fallidos)
+                )
+                # 28-10-2026 (MP-13, cuarta revisión en contra). La sección de cada
+                # código adicional la escribe otra llamada a la IA, con los nombres
+                # de los PDF de Y: a la vista, y su ubicación pasa por el mismo freno
+                # («Frenar, no corregir»): se juzga contra lo que el motor halló para
+                # el principal y para ese código, con el CUPS de su pedazo. No se mira
+                # el dictamen entero: la «RELACIÓN DE SOPORTES APORTADOS» nombra los
+                # PDF y frenaría sin razón.
+                try:
+                    if _mc_secciones and _radicados:
+                        _de_cada_codigo = []
+                        for _c_mc in _mc_adicionales:
+                            _t_mc = (
+                                _mc.tramo_del_codigo(texto_base, _c_mc, codigos_detectados)
+                                or texto_base
+                            )
+                            _de_cada_codigo.append(
+                                _ubic.ubicar_para_la_pantalla(
+                                    _t_mc, _c_mc, _radicados, _mc.cups_del_tramo(_t_mc)
+                                )
+                            )
+                        _u_mc = _ubic.para_el_freno(_ubicacion, *_de_cada_codigo)
+                        _de_las_secciones = _ubic.ubicaciones_sin_hallar(
+                            _ubic.texto_del_html(_mc_secciones),
+                            _u_mc,
+                            _ubic.folios_del_forense(_evidencia_leida),
+                        )
+                        if _de_las_secciones:
+                            _ubicaciones_de_la_ia = _ubicaciones_de_la_ia + _de_las_secciones
+                            _correcciones_previas = list(
+                                locals().get("_correcciones_previas") or []
+                            )
+                            _correcciones_previas += [
+                                _ubic.nota_de_ubicacion_sin_hallar(x, _u_mc)
+                                for x in _de_las_secciones
+                            ]
+                except Exception as _e_ub_mc:  # noqa: BLE001 — sin freno, como antes
+                    logger.debug(f"[SOPORTES-PAGINAS] secciones sin juzgar: {_e_ub_mc}")
+                if _mc_fallidos:
+                    logger.warning(
+                        f"[MULTI-CODIGO] códigos sin sección automática: {_mc_fallidos} "
+                        "— anotados en el dictamen para respuesta manual."
+                    )
+            except Exception as _e_mc:
+                # El dictamen del código principal JAMÁS se pierde por un
+                # fallo de los bloques adicionales: se entrega tal cual con
+                # la nota de los códigos pendientes de respuesta manual.
+                logger.warning(
+                    f"[MULTI-CODIGO] secciones adicionales fallaron: {_e_mc} "
+                    "— se entrega solo el dictamen del código principal."
+                )
+                try:
+                    dictamen = dictamen + _mc.construir_nota_fallidos_html(list(_mc_adicionales))
+                except Exception as _e_nota:
+                    # Sin la nota, el escrito salía como si contestara todos los
+                    # códigos (A3, 27-11-2026). Esta va sin nada que pueda fallar, y
+                    # su frase es la que deja NO LISTO (`marcas_de_bloqueo`).
+                    logger.error(
+                        f"[MULTI-CODIGO] no se pudo poner la nota de pendientes: {_e_nota}"
+                    )
+                    dictamen = (
+                        f"{dictamen or ''}<p>⚠ ATENCIÓN: códigos de esta glosa "
+                        f"{_mc.FRASE_DE_CODIGO_SIN_CONTESTAR} — responder manualmente.</p>"
+                    )
+
+        # Calcular riesgo de ratificación (heurística 0-100)
+        try:
+            from app.services.riesgo_ratificacion import calcular_riesgo
+
+            riesgo = calcular_riesgo(
+                codigo_glosa=codigo_det,
+                eps=str(data.eps),
+                tiene_contrato=tiene_contrato,
+                tiene_pdf_soportes=tiene_pdf,
+                texto_glosa=texto_base,
+                es_extemporanea=es_extemporanea,
+                es_ratificacion=es_ratificacion,
+                score_dictamen=score,
+            )
+        except Exception as _e:
+            logger.warning(f"Error calculando riesgo: {_e}")
+            riesgo = None
+
+        # Verificación de citas legales (post-IA) — detecta normas
+        # inexistentes, artículos fuera de norma y citas literales falsas.
+        # No bloquea el envío; sirve para que el gestor revise antes.
+        verif_citas = None
+        # 13-10-2026 — el texto que leyó la última revisión de citas. Si el
+        # escrito cambia después, la revisión se repite (ver más abajo, «EL
+        # SELLO TIENE QUE HABLAR DEL TEXTO FINAL», 3.ª y 4.ª vez).
+        _texto_revisado = None
+        # 28-09-2026 — los soportes que de verdad le llegaron a la IA, sacados
+        # del prompt que se envió: lo que el tope cortó no aparece ahí (ver
+        # `documentos_a_la_vista`). Solo si el escrito lo redactó la IA; una
+        # plantilla fija o el dictamen directo no leyeron nada. Va a las cuatro
+        # revisiones de abajo: la última es la que queda en pantalla.
+        _recibidos = None
+        try:
+            # Con secciones de códigos adicionales (multi-código), esas las
+            # escribe otra llamada a la IA que vio otros soportes: no se opina
+            # (revisión del 28-09).
+            if not locals().get("_aplica_mc") and str(locals().get("modelo_usado") or "") not in (
+                "",
+                "desconocido",
+                "texto_fijo",
+                "abstencion",
+                "plantilla",
+                "directo_auditor",
+            ):
+                from app.services.extractor_folios import documentos_a_la_vista
+
+                _recibidos = documentos_a_la_vista(str(locals().get("user_prompt") or ""))
+        except Exception as _e_rec:
+            logger.debug(f"[DOCS-RECIBIDOS] no se pudo saber qué recibió la IA: {_e_rec}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_11}
 
     async def _escribir_el_escrito(
         self,
@@ -27356,334 +27781,64 @@ class GlosaService:
         if _etapa10["user_prompt"] is not _NO_EXISTE:
             user_prompt = _etapa10["user_prompt"]
 
-        score = self._calcular_score(
-            tipo_glosa,
-            es_extemporanea,
-            es_ratificacion,
-            tiene_pdf,
-            es_urgencia,
-            es_tarifa,
-            arg_limpio,
+        # ── Etapa 11 (Fase 2 de la auditoría): movida tal cual a `_despues_de_escribir`. Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _etapa11 = await self._despues_de_escribir(
+            data,
+            _correcciones_previas=_correcciones_previas,
+            _dias_para_la_ia=_dias_para_la_ia,
+            _evidencia_leida=_evidencia_leida,
+            _fecha_del_anexo=_fecha_del_anexo,
+            _fecha_limite=_fecha_limite,
+            _fecha_servicio=_fecha_servicio,
+            _parcial=_parcial,
+            _primera_del_rips=_primera_del_rips,
+            _radicados=_radicados,
+            _ubicacion=_ubicacion,
+            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
+            arg_limpio=arg_limpio,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            cups_verificado=cups_verificado,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            es_tarifa=es_tarifa,
+            es_urgencia=es_urgencia,
+            modelo_usado=modelo_usado,
+            modo_resp=modo_resp,
+            normas_clave=normas_clave,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            tiene_pdf=tiene_pdf,
+            tipo_glosa=tipo_glosa,
+            valor_de_la_glosa=valor_de_la_glosa,
+            valor_raw=valor_raw,
+            _parr_tar=locals().get("_parr_tar", _NO_EXISTE),
+            _usa_quemados=locals().get("_usa_quemados", _NO_EXISTE),
+            arg_ia=locals().get("arg_ia", _NO_EXISTE),
+            cod_res=locals().get("cod_res", _NO_EXISTE),
+            contrato_ia=locals().get("contrato_ia", _NO_EXISTE),
+            desc_res=locals().get("desc_res", _NO_EXISTE),
+            documentos_a_la_vista=locals().get("documentos_a_la_vista", _NO_EXISTE),
+            servicio_ia=locals().get("servicio_ia", _NO_EXISTE),
+            tarifa_ia=locals().get("tarifa_ia", _NO_EXISTE),
+            user_prompt=locals().get("user_prompt", _NO_EXISTE),
         )
-
-        # Ronda 2 (12-jun-2026, fix #6): si tras el sanitizer quedó algún
-        # [PLACEHOLDER] crudo en el argumento, el dictamen NO está listo
-        # para radicar — warning + descuento en el gauge para que el gestor
-        # lo vea. En los flujos con Quality Gate el post_validator además lo
-        # marca GRAVE (regenera).
-        try:
-            # 11-11-2026 (M150): sin el corchete del nombre oficial del servicio
-            # («[DELAY]», «[ECMO]») ni el que viene en la glosa o en los soportes.
-            from app.utils.marcas_sin_llenar import marcas_sin_llenar as _marcas_ph
-
-            _residuales_ph = _marcas_ph(
-                arg_limpio or "", f"{texto_base or ''}\n{contexto_pdf or ''}"
-            )
-            if _residuales_ph:
-                logger.warning(
-                    f"[PLACEHOLDERS] dictamen final con {len(_residuales_ph)} "
-                    f"placeholder(s) crudo(s): {_residuales_ph[:3]} — score penalizado."
-                )
-                score = max(0, score - 10)
-        except Exception as _e_a3_marcas:
-            # Antes se callaba (A3 del plan, 27-11-2026).
-            logger.warning(
-                f"[PLACEHOLDERS] no se pudo buscar las marcas sin llenar del dictamen: {_e_a3_marcas}"
-            )
-
-        # 30-09-2026 — EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO. Se arma
-        # arriba, donde se lee la respuesta de la IA, pero se pone aquí: después
-        # de la autocrítica, que le pide a la IA reescribir el argumento cuando
-        # el puntaje sale bajo y puede soltarlo, y después de las limpiezas del
-        # texto de la IA. Va antes de la petición (`_antes_de_la_peticion`).
-        # Solo en el camino de la IA: el texto fijo no lo arma.
-        _parr_tar_final = locals().get("_parr_tar")
-        if (
-            _parr_tar_final
-            and modo_resp != "auditoria_previa"
-            and str(locals().get("modelo_usado") or "")
-            not in ("texto_fijo", "abstencion", "plantilla")
-            and arg_ia
-            and _parr_tar_final not in arg_ia
-        ):
-            try:
-                arg_ia = _antes_de_la_peticion(arg_ia, _parr_tar_final)
-                _correcciones_previas = list(locals().get("_correcciones_previas") or [])
-                _correcciones_previas.append(_nota_del_parrafo_tarifario(_parr_tar_final))
-                logger.info("[PARRAFO-TARIFARIO] puesto por el motor antes de la petición")
-            except Exception as _e_ptf:  # nunca puede tumbar un dictamen
-                logger.debug(f"[PARRAFO-TARIFARIO] no se pudo poner: {_e_ptf}")
-
-        # R59 P3: en modo auditoría usamos wrapper minimal — el LLM ya
-        # produjo el HTML estructurado con 6 secciones del informe; añadir
-        # tabla de defensa + bloque normas + bloque servicio confundiría
-        # al lector y rompería la estructura visual del diagnóstico.
-        if modo_resp == "auditoria_previa":
-            dictamen = self._wrapper_auditoria_html(
-                codigo=codigo_det,
-                eps=data.eps,
-                contenido_html=arg_ia,
-                numero_factura=data.numero_factura,
-                numero_radicado=data.numero_radicado,
-            )
-        else:
-            # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato y con la entidad
-            # pagando ya el SOAT pleno, el recuadro del papel no dice «Tarifa
-            # aplicada: SOAT PLENO». El hospital cobró más que ese manual: la
-            # casilla la llena la IA (<tarifa>) y era falsa. Se deja vacía.
-            try:
-                if (
-                    re.search(r"\bSOAT\b|\bUVB\b", str(tarifa_ia or ""), re.IGNORECASE)
-                    # La de la Unidad de Quemados la escribe el motor con su fuente.
-                    and not locals().get("_usa_quemados")
-                    and locals().get("es_tarifa")
-                    and not locals().get("tiene_contrato")
-                    and la_entidad_reconoce_el_soat_pleno(str(locals().get("texto_base") or ""))
-                ):
-                    tarifa_ia = ""
-                    _correcciones_previas.append(
-                        "El recuadro decía que la tarifa aplicada es el SOAT pleno. La "
-                        "entidad ya paga ese manual y el hospital cobró más: la casilla "
-                        "se dejó vacía."
-                    )
-            except Exception as _e_tsp:  # noqa: BLE001 — sin el freno, como antes
-                logger.debug(f"[SOAT-PLENO-RECONOCIDO] casilla no revisada: {_e_tsp}")
-            dictamen = self._generar_dictamen_html(
-                codigo_det,
-                valor_raw,
-                cod_res,
-                desc_res,
-                arg_ia,
-                data.eps,
-                tipo_glosa,
-                numero_factura=data.numero_factura,
-                numero_radicado=data.numero_radicado,
-                normas_clave=normas_clave if normas_clave else None,
-                # 01-09-2026 — el renglón del servicio ya no lo escribe el modelo.
-                servicio=(
-                    _linea_servicio_determinista(
-                        cups_verificado,
-                        servicio_ia,
-                        texto_base,
-                        str(locals().get("codigo_det") or ""),
-                    )
-                    or None
-                ),
-                contrato=contrato_ia if contrato_ia else None,
-                tarifa=tarifa_ia if tarifa_ia else None,
-                adjuntos=self._documentos_adjuntos(contexto_pdf),
-                # 10-11-2026: la nota del pie dice de dónde salió el escrito.
-                modelo_ia=modelo_usado,
-            )
-
-        # ── Ronda 19 (Bug BB) + Ronda 20 (Bug EE): el banner de alerta de
-        # EPS corregida se inyecta AL FINAL del flujo (más abajo, justo
-        # antes de construir GlosaResult), DESPUÉS de todos los sanitizers
-        # del dictamen. Antes (ronda 19) se inyectaba aquí y el sanitizer
-        # _sustituir_eps_inventada confundía "EPS corregida" con un nombre
-        # de EPS inventado → lo reemplazaba por "LA ENTIDAD PAGADORA",
-        # rompiendo el banner ("⚠️ la entidad pagadora automáticamente").
-
-        # ═══════════════════════════════════════════════════════════
-        #  Multi-código: un dictamen por código (jun-2026).
-        #  Glosas EPS con varios códigos en la misma fila ("SO0601 +
-        #  TA0201 + TA0701") recibían respuesta solo del primero y el
-        #  dictamen mezclaba familias sin declararlas. Ahora: encabezado
-        #  con TODOS los códigos + sección del principal (flujo de
-        #  arriba, intacto) + una sección IA por código adicional, cada
-        #  una protegida por el Quality Gate. Todo en el MISMO registro
-        #  (resultado.codigo_glosa sigue siendo el principal — sin
-        #  cambios de BD ni de radicación).
-        #  NO aplica a ratificadas/extemporáneas (defensas procesales
-        #  que cubren la glosa COMPLETA — fragmentarlas por código las
-        #  debilitaría) ni a aceptaciones/auditoría previa (no hay
-        #  defensa por concepto que generar).
-        # ═══════════════════════════════════════════════════════════
-        _mc = None
-        _aplica_mc = False
-        try:
-            from app.services import multi_codigo as _mc
-
-            # La misma regla con que el código principal decidió leer solo su
-            # tramo de la glosa (09-10-2026): si aquí no hay secciones, allá
-            # tampoco se recortó.
-            _aplica_mc = _mc.cada_codigo_con_su_seccion(
-                codigos_detectados,
-                modo_resp=modo_resp,
-                es_ratificacion=es_ratificacion,
-                es_extemporanea=es_extemporanea,
-            )
-        except Exception as _e_mc_imp:
-            logger.warning(f"[MULTI-CODIGO] módulo no disponible: {_e_mc_imp}")
-        if _aplica_mc:
-            _mc_adicionales = codigos_detectados[1 : _mc.MAX_CODIGOS_DICTAMEN]
-            _mc_excedentes = codigos_detectados[_mc.MAX_CODIGOS_DICTAMEN :]
-            # 12-11-2026: lo que el motor corrige en cada sección (las palabras mal
-            # escritas) también se le muestra al auditor.
-            _corregido_en_las_secciones: list[str] = []
-            try:
-                _mc_secciones, _mc_fallidos = await _mc.generar_secciones_adicionales(
-                    servicio=self,
-                    codigos=_mc_adicionales,
-                    codigo_principal=codigo_det,
-                    todos_los_codigos=codigos_detectados,
-                    texto_glosa=texto_base,
-                    eps=str(data.eps),
-                    # El de la glosa entera: es el respaldo de una sección
-                    # cuyo valor propio no se pudo repartir.
-                    valor_objetado=valor_de_la_glosa,
-                    contexto_pdf=contexto_pdf or "",
-                    numero_factura=data.numero_factura,
-                    numero_radicado=data.numero_radicado,
-                    dias_habiles=_dias_para_la_ia,
-                    es_extemporanea=es_extemporanea,
-                    es_ratificacion=es_ratificacion,
-                    tono=getattr(data, "tono", "conciliador") or "conciliador",
-                    # Lo que escribió el auditor manda (regla del 06-10): con un
-                    # valor aceptado parcial, sin la regla del cobro doble ni de
-                    # cantidades en las secciones (09-10).
-                    con_regla_del_auditor=not _parcial,
-                    # 13-10-2026 (batería 9c39ebc3): la fecha del servicio del
-                    # código principal; sin ella la sección decidía el contrato
-                    # con la fecha de hoy.
-                    fecha_hecho=_fecha_servicio,
-                    # 25-11-2026 (tarea 52): ver `clausulas_que_se_pueden_citar`.
-                    primer_dia_del_servicio=locals().get("_primera_del_rips"),
-                    # 03-11-2026: las del texto del 17-09 de la factura de compra.
-                    fecha_del_anexo=locals().get("_fecha_del_anexo"),
-                    fecha_limite=locals().get("_fecha_limite"),
-                    proveedores_disponibles={
-                        p
-                        for p, k in [
-                            ("anthropic", self.anthropic_key),
-                            ("groq", self.groq),
-                        ]
-                        if k
-                    },
-                    correcciones=_corregido_en_las_secciones,
-                )
-                if _corregido_en_las_secciones:
-                    _correcciones_previas = list(locals().get("_correcciones_previas") or [])
-                    _correcciones_previas += _corregido_en_las_secciones
-                dictamen = (
-                    _mc.construir_encabezado_html(codigos_detectados, no_procesados=_mc_excedentes)
-                    + dictamen
-                    + _mc_secciones
-                    + _mc.construir_nota_fallidos_html(_mc_fallidos)
-                )
-                # 28-10-2026 (MP-13, cuarta revisión en contra). La sección de cada
-                # código adicional la escribe otra llamada a la IA, con los nombres
-                # de los PDF de Y: a la vista, y su ubicación pasa por el mismo freno
-                # («Frenar, no corregir»): se juzga contra lo que el motor halló para
-                # el principal y para ese código, con el CUPS de su pedazo. No se mira
-                # el dictamen entero: la «RELACIÓN DE SOPORTES APORTADOS» nombra los
-                # PDF y frenaría sin razón.
-                try:
-                    if _mc_secciones and _radicados:
-                        _de_cada_codigo = []
-                        for _c_mc in _mc_adicionales:
-                            _t_mc = (
-                                _mc.tramo_del_codigo(texto_base, _c_mc, codigos_detectados)
-                                or texto_base
-                            )
-                            _de_cada_codigo.append(
-                                _ubic.ubicar_para_la_pantalla(
-                                    _t_mc, _c_mc, _radicados, _mc.cups_del_tramo(_t_mc)
-                                )
-                            )
-                        _u_mc = _ubic.para_el_freno(_ubicacion, *_de_cada_codigo)
-                        _de_las_secciones = _ubic.ubicaciones_sin_hallar(
-                            _ubic.texto_del_html(_mc_secciones),
-                            _u_mc,
-                            _ubic.folios_del_forense(_evidencia_leida),
-                        )
-                        if _de_las_secciones:
-                            _ubicaciones_de_la_ia = _ubicaciones_de_la_ia + _de_las_secciones
-                            _correcciones_previas = list(
-                                locals().get("_correcciones_previas") or []
-                            )
-                            _correcciones_previas += [
-                                _ubic.nota_de_ubicacion_sin_hallar(x, _u_mc)
-                                for x in _de_las_secciones
-                            ]
-                except Exception as _e_ub_mc:  # noqa: BLE001 — sin freno, como antes
-                    logger.debug(f"[SOPORTES-PAGINAS] secciones sin juzgar: {_e_ub_mc}")
-                if _mc_fallidos:
-                    logger.warning(
-                        f"[MULTI-CODIGO] códigos sin sección automática: {_mc_fallidos} "
-                        "— anotados en el dictamen para respuesta manual."
-                    )
-            except Exception as _e_mc:
-                # El dictamen del código principal JAMÁS se pierde por un
-                # fallo de los bloques adicionales: se entrega tal cual con
-                # la nota de los códigos pendientes de respuesta manual.
-                logger.warning(
-                    f"[MULTI-CODIGO] secciones adicionales fallaron: {_e_mc} "
-                    "— se entrega solo el dictamen del código principal."
-                )
-                try:
-                    dictamen = dictamen + _mc.construir_nota_fallidos_html(list(_mc_adicionales))
-                except Exception as _e_nota:
-                    # Sin la nota, el escrito salía como si contestara todos los
-                    # códigos (A3, 27-11-2026). Esta va sin nada que pueda fallar, y
-                    # su frase es la que deja NO LISTO (`marcas_de_bloqueo`).
-                    logger.error(
-                        f"[MULTI-CODIGO] no se pudo poner la nota de pendientes: {_e_nota}"
-                    )
-                    dictamen = (
-                        f"{dictamen or ''}<p>⚠ ATENCIÓN: códigos de esta glosa "
-                        f"{_mc.FRASE_DE_CODIGO_SIN_CONTESTAR} — responder manualmente.</p>"
-                    )
-
-        # Calcular riesgo de ratificación (heurística 0-100)
-        try:
-            from app.services.riesgo_ratificacion import calcular_riesgo
-
-            riesgo = calcular_riesgo(
-                codigo_glosa=codigo_det,
-                eps=str(data.eps),
-                tiene_contrato=tiene_contrato,
-                tiene_pdf_soportes=tiene_pdf,
-                texto_glosa=texto_base,
-                es_extemporanea=es_extemporanea,
-                es_ratificacion=es_ratificacion,
-                score_dictamen=score,
-            )
-        except Exception as _e:
-            logger.warning(f"Error calculando riesgo: {_e}")
-            riesgo = None
-
-        # Verificación de citas legales (post-IA) — detecta normas
-        # inexistentes, artículos fuera de norma y citas literales falsas.
-        # No bloquea el envío; sirve para que el gestor revise antes.
-        verif_citas = None
-        # 13-10-2026 — el texto que leyó la última revisión de citas. Si el
-        # escrito cambia después, la revisión se repite (ver más abajo, «EL
-        # SELLO TIENE QUE HABLAR DEL TEXTO FINAL», 3.ª y 4.ª vez).
-        _texto_revisado = None
-        # 28-09-2026 — los soportes que de verdad le llegaron a la IA, sacados
-        # del prompt que se envió: lo que el tope cortó no aparece ahí (ver
-        # `documentos_a_la_vista`). Solo si el escrito lo redactó la IA; una
-        # plantilla fija o el dictamen directo no leyeron nada. Va a las cuatro
-        # revisiones de abajo: la última es la que queda en pantalla.
-        _recibidos = None
-        try:
-            # Con secciones de códigos adicionales (multi-código), esas las
-            # escribe otra llamada a la IA que vio otros soportes: no se opina
-            # (revisión del 28-09).
-            if not locals().get("_aplica_mc") and str(locals().get("modelo_usado") or "") not in (
-                "",
-                "desconocido",
-                "texto_fijo",
-                "abstencion",
-                "plantilla",
-                "directo_auditor",
-            ):
-                from app.services.extractor_folios import documentos_a_la_vista
-
-                _recibidos = documentos_a_la_vista(str(locals().get("user_prompt") or ""))
-        except Exception as _e_rec:
-            logger.debug(f"[DOCS-RECIBIDOS] no se pudo saber qué recibió la IA: {_e_rec}")
+        _correcciones_previas = _etapa11["_correcciones_previas"]
+        _recibidos = _etapa11["_recibidos"]
+        _texto_revisado = _etapa11["_texto_revisado"]
+        _ubicaciones_de_la_ia = _etapa11["_ubicaciones_de_la_ia"]
+        score = _etapa11["score"]
+        verif_citas = _etapa11["verif_citas"]
+        if _etapa11["_e"] is not _NO_EXISTE:
+            _e = _etapa11["_e"]
+        if _etapa11["arg_ia"] is not _NO_EXISTE:
+            arg_ia = _etapa11["arg_ia"]
+        if _etapa11["dictamen"] is not _NO_EXISTE:
+            dictamen = _etapa11["dictamen"]
+        if _etapa11["riesgo"] is not _NO_EXISTE:
+            riesgo = _etapa11["riesgo"]
         # ── Etapa 7 (Fase 2 de la auditoría, 10-12-2026): la revisión de las citas y sus
         # redes, movidas tal cual a `_la_revision_de_las_citas`. Lo que algún camino no crea
         # llega con `locals().get`; las cláusulas y lo facturado y lo pactado, como no existían.
