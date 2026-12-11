@@ -31,6 +31,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-5`: sección 3k.
 - La Fase 2, su sexta etapa, el 10-12, en la rama
   `opencode/auditoria-fase-2-etapa-6`: sección 3l.
+- La Fase 2, su séptima etapa, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-7`: sección 3m.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -716,6 +718,50 @@ en duda, la acción, los dos valores y el porcentaje.
 `analizar` queda en 7.521 renglones (8.771 después de la etapa 5).
 
 **Lo que sigue de la Fase 2:** la etapa 7, el `try` de la revisión de citas (sección 3m).
+## 3m. La Fase 2, séptima etapa (10-12-2026, rama `opencode/auditoria-fase-2-etapa-7`)
+
+Sale de la rama de la etapa 6 (#1503). El `try` de la revisión de las citas, un
+solo bloque de 1.891 renglones, se mudó tal cual a `GlosaService._la_revision_de_las_citas`,
+con sus comentarios y en el mismo orden. Es lo que revisa cada cita del escrito contra el
+corpus del motor y lo que corrige o quita cuando no tiene respaldo: la cláusula sin
+respaldo, el contrato inventado o ajeno, el periodo inventado, los signos vacíos, lo que
+contradice la ficha del contrato y la cifra SOAT cambiada. (Los frenos del servicio y de la
+tarifa sin respaldo corren antes, en el camino de la IA: etapa 8.)
+
+`analizar` la llama con `await` en el mismo punto y recibe de vuelta nueve valores con sus
+nombres (`_LaRevisionDeLasCitas`): el escrito, el reporte de citas, el texto revisado, lo que
+corrigió el motor, el primer día, el revisor de citas y las tres cuentas de la cifra SOAT.
+
+**Las trampas, revisadas antes de mudar.**
+
+- **Entran 50 valores.** 32 existen siempre al llegar ahí y van por su nombre. 15 los leía
+  el tramo con `locals().get`, porque hay caminos que no los crean, y van igual, con
+  `locals().get`.
+- **Tres que algún camino no crea, y el tramo no los leía con `locals().get`**:
+  `_clausulas_contrato`, `_val_fact_str` y `_val_pact_str`. En el camino del texto fijo no
+  existen, y la red del valor inventado se salta por su `except` al no encontrarlos. Para
+  que eso siga igual, `analizar` los pasa como `_NO_EXISTE` cuando no existen, y la etapa
+  los borra antes de empezar: leerlos falla igual que antes, y la red se salta igual. Ahí
+  nació `_NO_EXISTE`.
+- **No sale a mitad de camino:** el único `return` es el del final, el que devuelve los
+  nueve valores.
+- **La llamada se revisó con el árbol de Python:** cada argumento es la variable del mismo
+  nombre, ningún parámetro se quedó sin el suyo y dentro del método no queda ningún nombre
+  sin dueño.
+- **Las pruebas que leen el texto de `analizar`:** ninguna se tocó; la etapa se agregó a
+  `ETAPAS_DE_ANALIZAR`, y las 47 que leen el texto del motor pasan (1.937 pruebas).
+
+**Comprobado.**
+
+- El bloque se comparó con el original, sentencia por sentencia y comentario por
+  comentario (597): idéntico.
+- Se dañó a propósito, uno por uno, una muestra de 8 de los 50 valores que recibe la etapa: los que algún camino no crea y algunos de los que van por su nombre (cambiados por lo que llegaría si se perdieran en el camino). La red notó 5 de 8. No notó `_val_fact_str`, `_val_pact_str`, `_texto_revisado`: ninguna prueba recorre un camino donde ese valor cambie el escrito. La mudanza lo pasa igual (comprobado con el árbol de Python), pero queda dicho que ninguna prueba lo cuida.
+- La batería completa, VERDE: 39.496 pruebas pasan y 112 se saltan, en 27 min 58 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,19 % (el piso de la Fase 1.3 sigue en 87,80 %).
+
+`analizar` queda en 5.695 renglones (7.521 después de la etapa 6).
+
+**Lo que sigue de la Fase 2:** la etapa 8, el camino de la IA (sección 3n).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -736,7 +782,7 @@ en duda, la acción, los dos valores y el porcentaje.
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y Yesid
    las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te detengas,
-   completa todo el plan», y se hicieron las etapas 4 a 6 (secciones 3j a 3l). *Lo entendió
+   completa todo el plan», y se hicieron las etapas 4 a 7 (secciones 3j a 3m). *Lo entendió
    Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que espere, los
    PR de las etapas se quedan en borrador y no se sigue con la siguiente.
 

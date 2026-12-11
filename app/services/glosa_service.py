@@ -17068,6 +17068,29 @@ class _LasRedesDelFinal:
     score: object
 
 
+#: Lo que `analizar` le pasa a una etapa cuando esa variable no existe en ese camino. La
+#: etapa la borra antes de empezar, y leerla falla igual que antes (etapa 7).
+_NO_EXISTE = object()
+
+
+@dataclass(frozen=True)
+class _LaRevisionDeLasCitas:
+    """Lo que sale de la etapa 7 de `GlosaService.analizar` (`_la_revision_de_las_citas`):
+    nueve valores que el resto de `analizar` usa, con sus mismos nombres (sin el `_` del
+    principio). Los seis que `analizar` lee después con `locals().get` van en None cuando
+    el tramo no los creó, que es lo que `locals().get` leía."""
+
+    dictamen: str
+    verif_citas: object
+    texto_revisado: object
+    correcciones: Optional[list]
+    primer_dia: object
+    vc: object
+    cifras_soat_cambiadas: object
+    cifras_soat_sin_fuente: object
+    cuenta_soat_del_contrato: object
+
+
 class GlosaService:
     def __init__(
         self,
@@ -17886,6 +17909,1991 @@ class GlosaService:
             texto_del_cups=_texto_del_cups,
             info_tarifa=info_tarifa,
             soat_de_la_entidad=_soat_de_la_entidad,
+        )
+
+    async def _la_revision_de_las_citas(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_expediente_vacio,
+        _correcciones_previas,
+        _evidencia_leida,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _fijo_compra,
+        _parcial,
+        _parrafo_de_citas,
+        _primera_del_rips,
+        _primera_soat,
+        _recibidos,
+        _revisiones_fallidas,
+        _rips_servicio,
+        _sin_soporte_alguno,
+        _texto_revisado,
+        _ubicaciones_de_la_ia,
+        argumento_fijo,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        cups_verificado,
+        dictamen,
+        es_extemporanea,
+        es_ratificacion,
+        info_tarifa,
+        modelo_usado,
+        modo_resp,
+        texto_base,
+        tipo_glosa,
+        valor_de_la_glosa,
+        valor_raw,
+        verif_citas,
+        _cuenta_tarifa=None,
+        _dato_del_plan=None,
+        _dictamen_via_qg=None,
+        _ejemplos_gold=None,
+        _ficha_vig=None,
+        _parr_dosis=None,
+        _parr_maos=None,
+        _parr_tar=None,
+        _qg_resultado=None,
+        _quito_la_causal_del_servicio=None,
+        _ubic_sin_buscar=None,
+        arg_ia=None,
+        ctx_oficial=None,
+        texto_ia=None,
+        user_prompt=None,
+        _clausulas_contrato=_NO_EXISTE,
+        _val_fact_str=_NO_EXISTE,
+        _val_pact_str=_NO_EXISTE,
+    ) -> "_LaRevisionDeLasCitas":
+        """Etapa 7 de `analizar`: la revisión de las citas del escrito y sus redes.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        El `try` de 1.891 renglones que va después de saber qué documentos recibió la IA,
+        movido tal cual, con sus comentarios y en el mismo orden: el primer día de atención,
+        la revisión de las citas del escrito contra el corpus de normas, y las redes que
+        corrigen o frenan el escrito según lo que encontró (las cifras de la cuenta SOAT, el
+        valor inventado, la cita que no se puede comprobar…). Si la revisión se cae, el
+        reporte queda vacío y la revisión fallida se anota, como antes.
+
+        No escribe en `self` ni lleva `return`: al terminar devuelve lo que `analizar` lee
+        después (`_LaRevisionDeLasCitas`). Lleva un `await`, así que es `async`.
+
+        Lo que el tramo lee con `locals().get` llega igual (con `locals().get`, o por su
+        nombre si siempre existe). Tres valores que algún camino no crea y que el tramo lee
+        por su nombre —las cláusulas del contrato y lo facturado y lo pactado de la tarifa—
+        no existen en el camino del texto fijo: ahí, leerlos falla, el `try` de la red del
+        valor inventado lo atrapa y esa red no corre. Para que siga igual, cuando no venían
+        tampoco existen aquí (se borran antes de empezar).
+        """
+        # Lo que no existía en `analizar` tampoco existe aquí (ver arriba).
+        if _clausulas_contrato is _NO_EXISTE:
+            del _clausulas_contrato
+        if _val_fact_str is _NO_EXISTE:
+            del _val_fact_str
+        if _val_pact_str is _NO_EXISTE:
+            del _val_pact_str
+        try:
+            from app.services.citation_verifier import verificar_citas as _vc
+
+            # 05-10-2026 (GL-4917, decisión de Yesid) — EL PRIMER DÍA DE
+            # ATENCIÓN, para la norma derogada: si la derogaron antes de ese
+            # día, no regía para nada de lo atendido y el escrito no se radica
+            # así. Sale del RIPS que ya se leyó (gratis) o del que leyó la
+            # cuenta SOAT. Si la fecha vino del formulario —la radicación, que
+            # no dice cuándo empezó el servicio—, el RIPS se lee solo cuando el
+            # escrito sí cita una norma derogada.
+            _primer_dia = (
+                getattr(_rips_servicio, "primera_fecha", None)
+                if _rips_servicio is not None
+                else (locals().get("_primera_soat") or locals().get("_primera_del_rips"))
+            )
+            # El revisor lee el escrito del hospital, no los avisos del motor.
+            _texto_revisado = _sin_la_voz_del_motor(dictamen)
+            verif_citas = _vc(
+                _texto_revisado,
+                eps=str(data.eps or ""),
+                evidencia=_evidencia_leida,
+                texto_glosa=texto_base,
+                documentos_recibidos=_recibidos,
+                primer_dia_del_servicio=_primer_dia,
+            )
+            if (
+                _primer_dia is None
+                and _rips_servicio is None
+                and any(
+                    (i or {}).get("tipo") == "NORMA_DEROGADA"
+                    for i in (verif_citas or {}).get("issues") or []
+                )
+            ):
+                try:
+                    _primer_dia = await asyncio.to_thread(_primera_fecha_del_rips, data)
+                except Exception as _e_pd:  # noqa: BLE001 — sin RIPS, el aviso queda como estaba
+                    logger.debug(f"[NORMA-DEROGADA] RIPS no leído: {_e_pd}")
+                if _primer_dia:
+                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
+                    verif_citas = _vc(
+                        _texto_revisado,
+                        eps=str(data.eps or ""),
+                        evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
+                        documentos_recibidos=_recibidos,
+                        primer_dia_del_servicio=_primer_dia,
+                    )
+
+            # ═══════════════════════════════════════════════════════════
+            #  RED FINAL ronda 2 (12-jun-2026, fix #2): NUNCA radicar una
+            #  cita literal FALSA. El caso osteosíntesis salió ENTREGADO
+            #  con la cita inventada «...veintidós (22) días hábiles...»
+            #  marcada CITA_LITERAL_FALSA ALTA porque (a) con el QG OFF el
+            #  camino legacy no regenera por citas y el limpiador dinámico
+            #  solo elimina citas con número de norma (no literales), y
+            #  (b) con QG ON el ESCALAR_HUMANO entrega el "mejor" intento
+            #  con la cita adentro. Aquí, sobre el dictamen YA ensamblado
+            #  (incluye secciones multi-código), cada CITA_LITERAL_FALSA
+            #  pierde las comillas → paráfrasis neutra "EN LOS TÉRMINOS
+            #  DE...", y se re-verifica para que el badge refleje el texto
+            #  final.
+            #
+            #  07-10-2026 — RETIRADA (decisión de Yesid: «que quede NO
+            #  LISTO»). Desde el 08-09 un hallazgo GRAVE ya deja el escrito
+            #  NO LISTO (`_bloqueos_para_radicar`), así que la cita falsa no
+            #  se radica aunque nadie la toque. Volverla paráfrasis dejaba
+            #  escritos «LISTO» con frases rotas («LA CLÁUSULA PRIMERA: EN LOS
+            #  TÉRMINOS DE REGULAR LAS RELACIONES…», «EN LOS TÉRMINOS DE DE
+            #  CONFORMIDAD CON…»; B05-2, B08-2 y B27-3 de las baterías) y con
+            #  lo inventado todavía adentro, ya sin comillas. Ahora la cita se
+            #  queda como está y el aviso dice qué parte no está en la norma
+            #  o el contrato. `_descomillar_citas_falsas` queda en el código,
+            #  sin usar, por si se decide volver.
+            # ═══════════════════════════════════════════════════════════
+
+            # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07; R1 y R2
+            # de la revisión en contra). ¿El escrito lo escribió la IA, y falta la
+            # fecha del servicio? Sin la fecha, las redes de abajo que quitan un
+            # contrato no ponen «VIGENTE» (`_el_contrato_entre_las_partes`), el freno
+            # del final mira lo que afirma el escrito y la red del contrato vencido
+            # deja el escrito como lo escribió la IA. El texto fijo, la plantilla y la
+            # abstención no tienen segundo intento: siguen como antes.
+            _escrito_de_la_ia = str(locals().get("modelo_usado") or "") not in (
+                "texto_fijo",
+                "abstencion",
+                "plantilla",
+            )
+            _sin_fecha_de_la_ia = False
+            try:
+                from app.services.contrato_sin_fecha import es_ficha_sin_fecha as _es_sf_redes
+
+                _sin_fecha_de_la_ia = _escrito_de_la_ia and _es_sf_redes(locals().get("_ficha_vig"))
+            except Exception as _e_sfr:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[CONTRATO-SIN-FECHA] redes: {_e_sfr}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 3 (16-jun-2026) — RED FINAL contratos ajenos.
+            #  Evidencia caso 5 (DISPENSARIO MEDICO citando "440-DIGSA/
+            #  DMBUG-2025"). El check_contrato_de_otra_eps del QG regenera
+            #  cuando dispara, pero el legacy (QG OFF) lo deja pasar. Esta
+            #  red, determinista, sustituye el número ajeno por "el
+            #  contrato vigente entre las partes" antes de entregar.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_ajeno = _neutralizar_contratos_ajenos(
+                    dictamen, str(data.eps or ""), sin_fecha=_sin_fecha_de_la_ia
+                )
+                if _dictamen_sin_ajeno != dictamen:
+                    dictamen = _dictamen_sin_ajeno
+            except Exception as _e_ca:
+                logger.debug(f"[CONTRATO-AJENO] red final no aplicada: {_e_ca}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  OT-027 (06-08-2026) — RED FINAL contrato inventado de cero.
+            #  La red de arriba solo caza números CONOCIDOS de otra
+            #  entidad. Uno que no existe en ninguna parte pasaba derecho:
+            #  la entidad lo busca en su sistema, no lo encuentra, y el
+            #  dictamen entero queda bajo sospecha. Va DESPUÉS de la de
+            #  contratos ajenos, que es más específica.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_inventado = _neutralizar_contratos_inventados(
+                    dictamen,
+                    str(data.eps or ""),
+                    texto_glosa=texto_base,
+                    sin_fecha=_sin_fecha_de_la_ia,
+                )
+                if _dictamen_sin_inventado != dictamen:
+                    dictamen = _dictamen_sin_inventado
+            except Exception as _e_ci:
+                logger.debug(f"[CONTRATO-INVENTADO] red final no aplicada: {_e_ci}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  OT-001 (05-08-2026) — RED FINAL cláusula sin respaldo.
+            #  Evidencia AU0401 FAMISANAR: "CLÁUSULA 4.2 DEL CONTRATO
+            #  S-13-1-03-1-04958" con 0 cláusulas cargadas en la base.
+            #  El contrato es real y es de FAMISANAR, así que las dos
+            #  guardas de contratos lo dejan pasar; nadie miraba el
+            #  número de cláusula.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_clausula = _neutralizar_clausulas_sin_respaldo(
+                    dictamen, str(data.eps or ""), texto_base, sin_fecha=_sin_fecha_de_la_ia
+                )
+                if _dictamen_sin_clausula != dictamen:
+                    dictamen = _dictamen_sin_clausula
+            except Exception as _e_cl:
+                logger.debug(f"[CLAUSULA-SIN-RESPALDO] red final no aplicada: {_e_cl}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  OT-015 (06-08-2026) — RED FINAL periodo inventado.
+            #  Evidencia AU0401 COMPENSAR: la glosa no traía fecha y el
+            #  dictamen salió con "EN EL PERIODO CORRESPONDIENTE AL AÑO
+            #  2023". Un año equivocado desacredita el documento entero.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_periodo = _neutralizar_periodo_inventado(
+                    dictamen,
+                    texto_base,
+                    contexto_pdf=contexto_pdf,
+                    # Las fechas del formulario también son del expediente:
+                    # si el gestor las escribió, el año no es una invención.
+                    fechas_expediente=" ".join(
+                        str(getattr(data, campo, "") or "")
+                        for campo in ("fecha_radicacion", "fecha_recepcion")
+                    ),
+                )
+                if _dictamen_sin_periodo != dictamen:
+                    dictamen = _dictamen_sin_periodo
+            except Exception as _e_pi:
+                logger.debug(f"[PERIODO-INVENTADO] red final no aplicada: {_e_pi}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  OT-017 (06-08-2026) — comillas huérfanas. Evidencia FA0201
+            #  de NUEVA EPS: «...SE RECHAZA LA GLOSA. "" SE SOLICITA...».
+            #  Va de última: limpia lo que dejen las redes anteriores.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_signos = _quitar_signos_vacios(dictamen)
+                if _dictamen_sin_signos != dictamen:
+                    dictamen = _dictamen_sin_signos
+                    logger.info("[SIGNOS-VACIOS] comillas o paréntesis huérfanos removidos")
+            except Exception as _e_sv:
+                logger.debug(f"[SIGNOS-VACIOS] limpieza no aplicada: {_e_sv}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 3 (16-jun-2026) — RED FINAL CUPS falsos.
+            #  Evidencia caso 4 (COOSALUD): "Verificar radicado 20260511"
+            #  → la IA escribió "código CUPS 20260511" (es yyyymmdd, no
+            #  CUPS). Se sustituye por "EL PROCEDIMIENTO FACTURADO".
+            # ═══════════════════════════════════════════════════════════
+            # 02-09-2026 — las pólizas, autorizaciones y radicados salen del
+            # texto mientras corren las redes numéricas y vuelven intactos.
+            _mapa_ids: dict[str, str] = {}
+            try:
+                dictamen, _mapa_ids = _enmascarar_identificadores(dictamen)
+            except Exception as _e_ma:
+                logger.debug(f"[IDENTIFICADORES] enmascarado no aplicado: {_e_ma}")
+            try:
+                _dictamen_sin_cups_falso = _neutralizar_cups_falsos(dictamen)
+                if _dictamen_sin_cups_falso != dictamen:
+                    dictamen = _dictamen_sin_cups_falso
+            except Exception as _e_cf:
+                logger.debug(f"[CUPS-FALSO] red final no aplicada: {_e_cf}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 32 (22-jul-2026) — RED FINAL factura citada como CUPS.
+            #  Evidencia: los 4 casos de prueba del 22-jul ("CUPS 224871",
+            #  "CUPS 225930", "CUPS 219004", "CUPS 220617") — en todos el
+            #  número citado era la FACTURA. La red estática no distingue
+            #  una factura de 6 dígitos de un CUPS real; esta compara
+            #  contra la factura del expediente, que sí conocemos.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_cups_factura = _neutralizar_cups_igual_factura(
+                    dictamen, str(getattr(data, "numero_factura", "") or "")
+                )
+                if _dictamen_sin_cups_factura != dictamen:
+                    dictamen = _dictamen_sin_cups_factura
+            except Exception as _e_cfx:
+                logger.debug(f"[CUPS-FACTURA] red final no aplicada: {_e_cfx}")
+
+            # 31-08-2026 — LO QUE LA MÁQUINA CORRIGIÓ, A LA VISTA.
+            # Las redes de abajo ya arreglan solas lo que la IA escribe mal, y
+            # lo hacían EN SILENCIO: el dictamen salía limpio y nadie sabía
+            # que se le habían quitado tres cosas. Se anota cada arreglo
+            # comparando el texto antes y después — sin tocar ninguna red, que
+            # siguen siendo funciones puras de texto a texto.
+            _correcciones: list[str] = []
+            # Lo que se corrigió ANTES de llegar aquí (la ficha contractual
+            # pisando el XML del modelo) también es una corrección que el
+            # gestor tiene que ver.
+            _correcciones += list(locals().get("_correcciones_previas") or [])
+            if locals().get("_quito_la_causal_del_servicio"):
+                _correcciones.append(
+                    "Quité del recuadro del servicio el código de la causal de la "
+                    "glosa. Una causal no es el código del procedimiento, y "
+                    "presentarla así deja al hospital en evidencia."
+                )
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 35 (25-08-2026) — RED FINAL CUPS sin respaldo.
+            #  Lote de 117 dictámenes de recepción: 19 citaron un CUPS
+            #  inexistente. El archivo de recepción no trae columna de
+            #  CUPS, así que la IA rellenó el hueco: el mismo 734101 salió
+            #  como "radiografía de maxilar inferior" y como "radiografía
+            #  de pierna". Se retira el número cuando no está en lo que la
+            #  IA leyó NI se puede verificar en el catálogo.
+            # ═══════════════════════════════════════════════════════════
+            # 31-08-2026 — la causal de ESTA glosa, fuera del cuerpo.
+            try:
+                _sin_causal_propia = _quitar_causal_propia_del_cuerpo(
+                    dictamen, str(locals().get("codigo_det") or "")
+                )
+                if _sin_causal_propia != dictamen:
+                    dictamen = _sin_causal_propia
+                    _correcciones.append(
+                        "El escrito presentaba el código de la glosa como si fuera "
+                        "el del procedimiento. Lo retiré: una causal de la entidad "
+                        "nunca es el CUPS del servicio, y presentarla así deja ver "
+                        "que el dictamen confundió las dos cosas."
+                    )
+            except Exception as _e_cp:
+                logger.debug(f"[CAUSAL-PROPIA] red no aplicada: {_e_cp}")
+
+            # 01-09-2026 — y la misma pasada, dirigida al renglón del servicio.
+            try:
+                _linea_ok = _limpiar_linea_servicio_objetado(
+                    dictamen, str(locals().get("codigo_det") or "")
+                )
+                if _linea_ok != dictamen:
+                    dictamen = _linea_ok
+                    logger.info("[LINEA-SERVICIO] causal retirada del renglón del servicio")
+            except Exception as _e_ls:
+                logger.debug(f"[LINEA-SERVICIO] red no aplicada: {_e_ls}")
+
+            # 28-09-2026 — si al final el escrito de una CL con plantilla del
+            # banco sigue sin la razón clínica (la IA ignoró la regla ④, o la
+            # puso después del cierre y se recortó), se dice en «Revisado».
+            try:
+                from app.services.few_shot_gold import (
+                    es_modo_plantilla as _modo_plantilla_f,
+                    tiene_razon_clinica as _razon_clinica_f,
+                )
+
+                if (
+                    str(locals().get("codigo_det") or "").upper().startswith("CL")
+                    and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
+                    and not _razon_clinica_f(
+                        _solo_texto_argumento(dictamen) or dictamen,
+                        sin_soportes=bool(locals().get("_aviso_expediente_vacio"))
+                        or _sin_soporte_alguno,
+                    )
+                ):
+                    _correcciones.append(
+                        "OJO: el escrito copia la plantilla de pertinencia del banco HUS y no "
+                        "trae la razón clínica del servicio objetado. Antes de radicar, agregue "
+                        "por qué hacía falta, con el documento, la página y la fecha de los "
+                        "soportes: es lo que la entidad objeta."
+                    )
+            except Exception as _e_r4f:
+                logger.debug(f"[REGLA-4] aviso final no aplicado: {_e_r4f}")
+
+            # 29-09-2026 (GL-4680) — si el escrito sale con dos encabezados
+            # «ESE HUS NO ACEPTA…», se dice. No se reescribe ni se reintenta
+            # (ver `validador_dictamen._RE_ENCABEZADO_DE_LA_CASA`): cuál bloque
+            # queda y cómo se une el otro lo decide el auditor.
+            try:
+                if _escrito_con_dos_encabezados(dictamen):
+                    _correcciones.append(
+                        "OJO: el escrito tiene dos encabezados «ESE HUS NO ACEPTA…» y se lee "
+                        "como dos escritos pegados. Antes de radicar, deje uno solo y pase el "
+                        "otro bloque a un párrafo del mismo escrito, sin borrar lo que dice: "
+                        "ahí suele estar la razón clínica."
+                    )
+            except Exception as _e_enc:
+                logger.debug(f"[DOS-ENCABEZADOS] aviso final no aplicado: {_e_enc}")
+
+            # 01-09-2026 (GL-149) — CIFRAS QUE NADIE CALCULÓ.
+            try:
+                # Si el argumento no lo escribió la IA (plantilla fija,
+                # abstención), no hay «modelo hablando de plata» que vigilar.
+                _es_de_la_ia = str(locals().get("modelo_usado") or "") not in (
+                    "texto_fijo",
+                    "abstencion",
+                    "plantilla",
+                )
+                _respaldo_plata = " ".join(
+                    str(x or "")
+                    for x in (
+                        (locals().get("_ficha_vig") or {}).get("tarifa"),
+                        locals().get("_parr_tar"),
+                    )
+                )
+                _plata = (
+                    _afirmacion_financiera_del_modelo(
+                        _solo_texto_argumento(dictamen) or "", _respaldo_plata
+                    )
+                    if _es_de_la_ia
+                    else []
+                )
+                if _plata:
+                    # Con la fecha del RIPS (25-09-2026) el motor sí sabe la
+                    # fecha: no se le dice al gestor que no la tiene.
+                    _por_que = (
+                        "El motor no tiene el tarifario ni la fecha del servicio"
+                        if _fecha_servicio is None
+                        else "El motor no hizo esa cuenta"
+                    )
+                    _correcciones.append(
+                        "OJO: la argumentación afirma cosas de dinero que el motor "
+                        "no calculó (" + ", ".join(_plata) + "). " + _por_que + ": a la "
+                        "entidad le basta pedir la liquidación para tumbar la "
+                        "respuesta. Bórrelas o respáldelas antes de radicar."
+                    )
+                    logger.warning(f"[PLATA-INVENTADA] el modelo escribió: {_plata}")
+            except Exception as _e_pi2:
+                logger.debug(f"[PLATA-INVENTADA] red no aplicada: {_e_pi2}")
+
+            # 08-09-2026 (caso 1, TA0701 COOSALUD) — EL ESCRITO CONTRA LA
+            # FICHA DEL PROPIO MOTOR. Esto BLOQUEA, no avisa: el aviso de
+            # «plata que el motor no calculó» ya había visto algo y el
+            # dictamen salió igual con el sello verde.
+            try:
+                _contra = _contradice_la_ficha_contractual(
+                    _solo_texto_argumento(dictamen) or "",
+                    locals().get("_ficha_vig"),
+                    texto_glosa=str(locals().get("texto_ia") or texto_base or ""),
+                )
+                if _contra:
+                    _detalle = "; ".join(_contra)
+                    # 14-10-2026 (b5dd0fd1, CON-01 y H06): «En una glosa de tarifa…»
+                    # solo si lo es (N12-3 es AU2302). El título no cambia: es la marca.
+                    _fin_cf = (
+                        "En una glosa de tarifa, eso es concederle lo que objetó. <b>Corrija "
+                        "la argumentación para que hable de la tarifa pactada real antes "
+                        "de radicar.</b>"
+                        if str(locals().get("codigo_det") or "").upper().startswith("TA")
+                        else "<b>Corrija la argumentación antes de radicar.</b>"
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO '
+                        "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"La argumentación {_detalle}. El contrato está cargado en el "
+                        "motor y sale impreso en el recuadro de este mismo dictamen: a "
+                        "la entidad le basta leerlo —o abrir su copia del contrato— "
+                        f"para tumbar la respuesta sin discutir el fondo. {_fin_cf}</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: la argumentación contradice el contrato que el motor "
+                        f"tiene cargado ({_detalle}). El dictamen quedó marcado como "
+                        "NO listo para radicar."
+                    )
+                    logger.warning(f"[CONTRADICE-FICHA] {_detalle}")
+            except Exception as _e_cf3:
+                logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
+            try:
+                _confirma_mat = confirmar_el_precio_del_material(
+                    _solo_texto_argumento(dictamen) or "", locals().get("_ficha_vig")
+                )
+                if _confirma_mat:
+                    dictamen = dictamen.rstrip() + "\n\n" + _confirma_mat
+            except Exception as _e_p99:  # noqa: BLE001 — sin el aviso, como antes
+                logger.debug(f"[P-99] aviso no aplicado: {_e_p99}")
+            # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): «El papel
+            # trae un aviso con la norma y la cuenta, y el gestor decide si acepta
+            # antes de radicar.» Con la entidad sin contrato y la fecha cierta del
+            # servicio. Es un dato que decide el gestor, no un defecto del texto
+            # (`marcas_de_bloqueo.MOTIVOS_QUE_SON_DATOS`). Va también con el texto
+            # fijo, que pide el valor facturado «conforme al manual tarifario SOAT».
+            try:
+                from app.services.soat_sin_contrato import (
+                    aviso as _aviso_sc,
+                    defiende_con_el_soat as _defiende_soat_fin,
+                    la_cuenta as _la_cuenta_fin,
+                )
+
+                _cuenta_fin = (
+                    _la_cuenta_fin(
+                        str(cups_verificado or ""),
+                        getattr(_fecha_servicio_cierta, "year", None),
+                        str(locals().get("texto_ia") or texto_base or ""),
+                    )
+                    if _entidad_sin_contrato(str(data.eps or ""), locals().get("_ficha_vig"))
+                    else None
+                )
+                if _cuenta_fin:
+                    dictamen = dictamen.rstrip() + _aviso_sc(
+                        _cuenta_fin,
+                        _defiende_soat_fin(_solo_texto_argumento(dictamen) or ""),
+                    )
+                    logger.info(
+                        f"[SOAT-SIN-CONTRATO] {_cuenta_fin['cups']}: facturado "
+                        f"{_cuenta_fin['facturado']}, SOAT {_cuenta_fin['valor_pleno']}"
+                    )
+            except Exception as _e_asc:  # noqa: BLE001 — sin el aviso, como antes
+                logger.debug(f"[SOAT-SIN-CONTRATO] aviso no aplicado: {_e_asc}")
+
+            # ── Sin la fecha del servicio no se afirma el contrato (14-10-2026) ──
+            # Decisión de Yesid del 14-10 (batería b5dd0fd1, H07 y H17): «No
+            # determinado, y NO LISTO — El recuadro dice "no determinado (falta la
+            # fecha del servicio)", sin liquidación. Si el escrito afirma la vigencia
+            # o la tarifa del contrato, segundo intento y NO LISTO.» El segundo
+            # intento ya se pidió (`_defectos_que_bloquean`); si el escrito sigue
+            # afirmándolo, esto lo deja NO LISTO. Solo lo que escribió la IA: el
+            # texto fijo y la plantilla no tienen segundo intento. No reescribe nada.
+            try:
+                from app.services.contrato_sin_fecha import (
+                    afirmaciones_del_contrato as _afirma_ctr_fin,
+                    es_ficha_sin_fecha as _es_ficha_fin,
+                )
+
+                _frases_ctr = (
+                    _afirma_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
+                    if _escrito_de_la_ia and _es_ficha_fin(locals().get("_ficha_vig"))
+                    else []
+                )
+                if _frases_ctr:
+                    _detalle_sf = " / ".join(f"«{f}»" for f in _frases_ctr)
+                    dictamen = dictamen.rstrip() + recuadro_contrato_sin_fecha(_frases_ctr)
+                    _correcciones.append(
+                        "OJO: falta la fecha del servicio y el escrito afirma la "
+                        "vigencia o la tarifa del contrato. El dictamen quedó marcado como "
+                        "NO listo para radicar."
+                    )
+                    logger.warning(f"[CONTRATO-SIN-FECHA] {_detalle_sf[:300]}")
+            except Exception as _e_sf3:
+                logger.debug(f"[CONTRATO-SIN-FECHA] freno no aplicado: {_e_sf3}")
+
+            # ── Con una entidad sin contrato, el escrito no afirma uno (24-11-2026) ──
+            # UISALUD, factura HUS0000550157: la respuesta GI-30-5502-2026 habló de un
+            # «ANEXO TARIFARIO ADJUNTO AL CONTRATO» que no existe. El segundo intento
+            # ya se pidió (`_defectos_que_bloquean`); si el escrito sigue afirmándolo,
+            # esto lo deja NO LISTO. Solo lo que escribió la IA, como el freno de
+            # arriba. No reescribe nada (no es una red).
+            try:
+                from app.services.contrato_sin_fecha import (
+                    afirmaciones_de_un_contrato as _afirma_un_ctr_fin,
+                )
+
+                _frases_sc_fin = (
+                    _afirma_un_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
+                    if _escrito_de_la_ia
+                    and _entidad_sin_contrato(str(data.eps or ""), locals().get("_ficha_vig"))
+                    else []
+                )
+                if _frases_sc_fin:
+                    from html import escape as _esc_sc
+
+                    _detalle_sc = " / ".join(f"«{f}»" for f in _frases_sc_fin)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA UN '
+                        "CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        # Sin la palabra «argumentación» (ver el recuadro de arriba).
+                        "Ni la malla ni coordinación tienen un contrato con esta entidad, y "
+                        f"el escrito afirma uno: {_esc_sc(_detalle_sc)}. <b>Quite esas "
+                        "frases antes de radicar.</b> Si el contrato sí existe, hay que "
+                        "cargarlo en el motor y volver a analizar."
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el motor no conoce ningún contrato con esta entidad y el "
+                        "escrito afirma uno. El dictamen quedó marcado como NO listo para "
+                        "radicar."
+                    )
+                    logger.warning(f"[CONTRATO-INVENTADO] {_detalle_sc[:300]}")
+            except Exception as _e_sc3:  # noqa: BLE001 — sin el freno, como antes
+                logger.debug(f"[CONTRATO-INVENTADO] freno no aplicado: {_e_sc3}")
+
+            # ── Los frenos del escrito de la IA, sin IA (25-11-2026, tarea 55) ──
+            # HUS0000577566 (FAMISANAR): «LA EPS APLICÓ UN CÓDIGO SOAT DIFERENTE
+            # (CÓDIGO 39130)» —el 39130 se lo dio el motor: es el SOAT del mismo
+            # servicio—, «EL DOCUMENTO SOLICITADO» en una glosa de tarifa y el escrito
+            # sin la fila del Anexo 1 que el motor le dio a la IA. Frenan y no
+            # corrigen (`frenos_del_escrito`). Solo lo que escribió la IA.
+            if _escrito_de_la_ia:
+                try:
+                    from app.services.cobertura_pbs import filas_que_se_le_dieron
+
+                    # Lo que el escrito puede mostrar: la glosa, los soportes leídos y
+                    # lo que el motor le dio a la IA (el prompt y la tarifa).
+                    _fuentes_del_escrito = [
+                        texto_base,
+                        contexto_pdf,
+                        locals().get("user_prompt"),
+                        info_tarifa,
+                        locals().get("cups_verificado"),
+                    ]
+                    _filas_dadas = (
+                        filas_que_se_le_dieron(locals().get("texto_ia") or texto_base)
+                        if locals().get("_dato_del_plan")
+                        else []
+                    )
+                    dictamen = _con_los_frenos_del_escrito(
+                        dictamen,
+                        texto_glosa=texto_base,
+                        fuentes="\n".join(str(x or "") for x in _fuentes_del_escrito),
+                        codigo=str(codigo_det or ""),
+                        filas_del_plan=_filas_dadas,
+                        correcciones=_correcciones,
+                        eps=str(data.eps or ""),
+                    )
+                except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
+                    logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
+
+            # ── F6 (02-12-2026): el quality gate no aprobó el escrito ──
+            # Con QUALITY_GATE_ENABLED, si ninguna versión pasó las revisiones del
+            # gate (ESCALAR_HUMANO), el «mejor intento» salía como un escrito más. El
+            # plan: «si el refinamiento falla, sale NO LISTO con el motivo». El
+            # recuadro lleva la marca de `marcas_de_bloqueo` y no toca el escrito.
+            _qg_final = locals().get("_qg_resultado")
+            if (
+                locals().get("_dictamen_via_qg")
+                and _qg_final is not None
+                and _qg_final.estado != "APROBADO"
+            ):
+                try:
+                    from app.services.quality_gate_adapter import (
+                        AVISO_DEL_FRENO,
+                        recuadro_no_aprobado,
+                    )
+
+                    dictamen = dictamen.rstrip() + recuadro_no_aprobado(_qg_final)
+                    _correcciones.append(AVISO_DEL_FRENO)
+                    logger.warning(
+                        f"[QG] escrito no aprobado ({_qg_final.estado}, "
+                        f"{_qg_final.score_final}/100): NO LISTO"
+                    )
+                except Exception as _e_qg:  # noqa: BLE001 — se dice en el registro
+                    logger.warning(f"[QG] no se pudo poner el freno del gate: {_e_qg}")
+
+            # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
+            # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
+            # el defecto era el mismo: afirmaban que el valor «se ajusta» o
+            # «corresponde EXACTAMENTE» sin escribir un número. Esto BLOQUEA,
+            # como la red de arriba: el motor ya le entrega a la IA la
+            # liquidación del CUPS (ver `contexto_tarifa_oficial`), así que un
+            # escrito sin cuenta es un escrito que no la usó.
+            try:
+                _sin_cuenta = _glosa_de_tarifa_sin_una_cifra(
+                    _solo_texto_argumento(dictamen) or "",
+                    str(locals().get("codigo_det") or ""),
+                )
+                # 09-10-2026 (revisión del freno ampliado): el texto fijo del
+                # match perfecto lo escribe el motor con lo facturado y lo
+                # pactado comprobados a un peso. Cuando lo objetado es lo mismo,
+                # las tres cifras son una sola y el freno lo leía «sin cifra».
+                if str(locals().get("tipo_glosa") or "") == "TARIFA_MATCH_PERFECTO":
+                    _sin_cuenta = ""
+                if _sin_cuenta:
+                    dictamen = dictamen.rstrip() + recuadro_tarifa_sin_una_cifra()
+                    _correcciones.append(
+                        "OJO: es una glosa de tarifa y la respuesta no trae una sola "
+                        "cifra. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning("[TARIFA-SIN-CUENTA] escrito de tarifa sin liquidación")
+            except Exception as _e_sc:
+                logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_sc}")
+
+            # 15-09-2026 (tanda 5) — LA CUENTA QUE EL MOTOR YA HIZO. La red de
+            # arriba se conformaba con una cifra cualquiera, y el valor objetado
+            # repetido de vuelta contaba como cifra. Esta pregunta lo único que
+            # importa: el motor liquidó el CUPS y se lo entregó a la IA, ¿la IA
+            # lo usó? Si no, no se radica.
+            try:
+                _sin_la_cuenta_del_motor = _la_liquidacion_calculada_no_aparece(
+                    _solo_texto_argumento(dictamen) or "",
+                    str(getattr(data, "tabla_excel", "") or ""),
+                    str(locals().get("codigo_det") or ""),
+                )
+                _ct_lq = locals().get("_cuenta_tarifa")
+                if _sin_la_cuenta_del_motor and getattr(_ct_lq, "decide_el_auditor", False):
+                    # 08-10-2026 (revisión del cambio del 07-10). El motor SÍ hizo
+                    # la cuenta con el contrato vigente y le da la razón a la
+                    # entidad (`generador.tarifas`, «favorece a la entidad»): un
+                    # escrito que pide el 100 % no es un dato que falta, es un
+                    # defecto. Queda NO LISTO como antes del 07-10, con su recuadro
+                    # rojo, y la decisión de cuánto defender es del auditor.
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL MOTOR HIZO LA '
+                        "CUENTA Y EL ESCRITO NO LA MUESTRA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El motor liquidó este servicio con el contrato que regía el día "
+                        "del servicio y la cuenta le da la razón a la entidad (lo dice el "
+                        "recuadro «LA CUENTA DE LA TARIFA FAVORECE A LA ENTIDAD»). El "
+                        "escrito pide el pago íntegro sin ninguna cifra. <b>Decida con el "
+                        "área cuánto se defiende y escriba la cuenta antes de radicar.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el motor hizo la cuenta con el contrato y le da la razón a la "
+                        "entidad, y el escrito pide el pago íntegro. El dictamen quedó "
+                        "marcado como NO listo para radicar."
+                    )
+                elif _sin_la_cuenta_del_motor:
+                    # 07-10-2026: es un dato que falta, no un defecto del texto.
+                    # Con contrato vigente y el CUPS en su anexo, el motor pone él
+                    # mismo la cuenta (`_parrafo_tarifario_determinista`) y esto no
+                    # sale. Sale cuando no pudo: sin fecha, con el contrato
+                    # vencido, sin contrato o sin el CUPS en el anexo. Qué tarifa
+                    # rige entonces es plata del hospital y lo decide el auditor;
+                    # el aviso le da la liquidación del tarifario como referencia.
+                    #
+                    # 08-10-2026: sin la frase «contrato vigente», que la red del
+                    # contrato vencido (`_no_afirmar_contrato_vencido`) reescribía
+                    # en «CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES».
+                    from html import escape as _esc_lq
+
+                    try:
+                        from app.services.tarifas_oficiales import (
+                            contexto_de_los_cups_del_texto as _liq_ref,
+                        )
+
+                        # 28-10-2026 (prueba a mano de Yesid, caso 4): la referencia
+                        # escrita para Cartera, de usted, y completa. Antes era la
+                        # que recibe la IA («úsalo como referencia»), cortada a los
+                        # 400 caracteres: terminaba en «…ESE HUS,».
+                        _referencia = _liq_ref(
+                            str(getattr(data, "tabla_excel", "") or ""), para_el_auditor=True
+                        )
+                    except Exception:  # noqa: BLE001 — sin la referencia, el aviso igual
+                        _referencia = ""
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ COMPLETE LA CUENTA '
+                        "DE TARIFA ANTES DE RADICAR</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                        "El motor no pudo hacer la cuenta con el contrato que regía el día "
+                        "del servicio, y por eso no la escribió. En una glosa de tarifa "
+                        "gana quien hace la cuenta: escriba en el escrito la tarifa que "
+                        "rige, las UVB o la multiplicación y el total, y compárelos con lo "
+                        "facturado. Es un dato que falta, no un error del escrito."
+                        + (
+                            "<br><b>Como referencia, el tarifario oficial da:</b><br>"
+                            # Renglón por renglón y sin cortar: un recorte por
+                            # caracteres deja la frase a medias.
+                            + "<br>".join(
+                                _esc_lq(" ".join(_renglon.split()))
+                                for _renglon in str(_referencia).splitlines()
+                                if _renglon.strip()
+                            )
+                            if _referencia
+                            else ""
+                        )
+                        + "</p></div>"
+                    )
+                    # Sin «antes de radicar»: eso la pantalla lo pinta en la caja
+                    # «Revise», y el dato ya va en la franja del veredicto.
+                    _correcciones.append(
+                        "OJO: es una glosa de tarifa y el motor no pudo hacer la cuenta "
+                        "con el contrato que regía ese día: la cifra queda como dato por "
+                        "completar (lo dice el recuadro ámbar)."
+                    )
+                    logger.warning("[LIQUIDACION-IGNORADA] la IA no usó la cuenta del motor")
+            except Exception as _e_lq:
+                logger.debug(f"[LIQUIDACION-IGNORADA] red no aplicada: {_e_lq}")
+
+            # 15-09-2026 — ¿EL ESCRITO CONTESTA LO QUE LE PREGUNTARON?
+            # La glosa del traslado en ambulancia pedía «la resolución interna de
+            # tarifas» y el dictamen habló de la historia clínica, con siete
+            # resoluciones y el sello verde. Todas las mallas del motor estaban en
+            # verde y la glosa se perdía igual, porque la entidad da por no
+            # contestado lo que no le nombran y descuenta sin entrar al fondo.
+            #
+            # El listón es bajo a propósito: basta con que el escrito nombre UNA de
+            # las palabras que distinguen el reclamo. No se califica la redacción —
+            # se caza al escrito que se fue por otro lado por completo.
+            #
+            # 28-09-2026 — y ahora también con la observación de la entidad, la
+            # frase que la caja de conceptos pone al final del texto (corrida de la
+            # tarde de la HUS0000538275: el AU0602 y el CL0101 contestaron otra
+            # cosa y salieron en verde). Ver `lo_que_pide_la_entidad`. El escrito
+            # se lee sin la tabla ni la relación de soportes (`_solo_texto_argumento`).
+            try:
+                from app.services.lo_que_pide_la_entidad import (
+                    el_escrito_contesta,
+                    lo_que_echa_de_menos,
+                    por_que_no_contesta,
+                )
+
+                # Solo en una defensa que redactó la IA (revisión del 28-09). Una
+                # aceptación (RE9702), una extemporánea o una abstención son textos
+                # fijos: no contestan la objeción porque no la discuten, y bloquearlas
+                # mandaba el recuadro rojo hasta la celda del Excel que se radica.
+                _defensa_de_la_ia = (
+                    str(locals().get("modo_resp") or "defender") == "defender"
+                    and not locals().get("es_extemporanea")
+                    and str(locals().get("modelo_usado") or "")
+                    not in ("texto_fijo", "abstencion", "plantilla")
+                )
+                _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
+                if not _defensa_de_la_ia:
+                    _reclamo_eps = {}
+                # 27-10-2026 (MP-13): sin la frase que puso el motor para nombrar
+                # el soporte. Trae las palabras de la objeción («… LA EPICRISIS»),
+                # y un escrito que se iba por otro lado salía LISTO.
+                _argumento_eps = _ubic.sin_el_parrafo(
+                    _solo_texto_argumento(dictamen) or "", _parrafo_de_citas
+                )
+                if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
+                    _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
+                    dictamen = dictamen.rstrip() + recuadro_no_contesta(_por_que)
+                    # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
+                    # en «Revisado» («no hace falta que haga nada»).
+                    _correcciones.append(
+                        f"OJO: {_por_que} Contéstelo antes de radicar: el dictamen quedó "
+                        "marcado como NO listo."
+                    )
+                    logger.warning(
+                        f"[NO-CONTESTA] la entidad {'objeta' if _reclamo_eps.get('origen') else 'pide'} "
+                        f"«{_reclamo_eps['objeto'][:60]}» y el escrito no lo contesta"
+                    )
+            except Exception as _e_tsc:
+                logger.debug(f"[NO-CONTESTA] red no aplicada: {_e_tsc}")
+
+            # 15-09-2026 — JURAR QUE SE CUMPLE UN ANEXO QUE NO SE PUEDE LEER.
+            # Tres de los cinco dictámenes de la tanda 1 (soportes) se
+            # defendieron así. Se levanta sola cuando el anexo se cargue.
+            try:
+                _sin_anexo = _afirma_cumplir_un_anexo_que_no_se_puede_leer(
+                    _solo_texto_argumento(dictamen) or ""
+                )
+                if _sin_anexo:
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">AFIRMA CUMPLIR UN '
+                        "ANEXO QUE EL MOTOR NO PUEDE LEER</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito jura cumplir un anexo técnico de soportes que el "
+                        "motor no tiene cargado. Ese anexo es el que dice qué soportes "
+                        "son exigibles y es el que decide una glosa de soportes: a la "
+                        "entidad le basta abrirlo para tumbar la respuesta. <b>Relacione "
+                        "los soportes que SÍ están en el expediente, con su folio, en "
+                        "vez de jurar que se cumple la lista completa.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el escrito afirma cumplir un anexo técnico que el motor no "
+                        "tiene cargado. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning("[ANEXO-NO-CARGADO] el escrito jura cumplir un anexo")
+            except Exception as _e_anx:
+                logger.debug(f"[ANEXO-NO-CARGADO] red no aplicada: {_e_anx}")
+
+            # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
+            # objetaba $19.500 y el texto radicable decía «POR UN VALOR
+            # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
+            # número no cuadra y desestima sin entrar al fondo.
+            try:
+                # 30-09-2026 (batería, B10 y B11): cada sección de otro código
+                # se compara con el valor que el motor le dio a SU código —el
+                # propio si el reparto es seguro; si no, el de la glosa entera,
+                # como en `multi_codigo._generar_seccion_codigo`—.
+                _valor_de_cada_codigo: dict[str, str] = {}
+                if len(codigos_detectados) > 1:
+                    from app.services.multi_codigo import valores_por_codigo as _vpc_cq
+
+                    _reparto_cq = _vpc_cq(texto_base, codigos_detectados)
+                    _glosa_entera_cq = str(locals().get("valor_de_la_glosa") or "")
+                    _valor_de_cada_codigo = {
+                        c: _reparto_cq.get(c) or _glosa_entera_cq for c in codigos_detectados
+                    }
+                    _valor_de_cada_codigo[codigo_det] = str(locals().get("valor_raw") or "")
+                _cifras_malas = _cifra_del_escrito_no_es_la_de_la_glosa(
+                    dictamen, locals().get("valor_raw"), _valor_de_cada_codigo
+                )
+                if _cifras_malas:
+                    _det_c = "; ".join(_cifras_malas)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA CIFRA DEL '
+                        "ESCRITO NO ES LA DE LA GLOSA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"En el texto que se radica, {_det_c}. La entidad tiene la "
+                        "factura: le basta comparar para desestimar la respuesta sin "
+                        "entrar en el fondo. <b>Corrija la cifra antes de radicar.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        f"OJO: la cifra del escrito no cuadra con la glosa ({_det_c}). "
+                        "El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(f"[CIFRA-QUE-NO-CUADRA] {_det_c}")
+            except Exception as _e_cq:
+                logger.debug(f"[CIFRA-QUE-NO-CUADRA] red no aplicada: {_e_cq}")
+
+            # 06-10-2026 (caso N17; decisión de Yesid, «sin adivinar»). Si el
+            # valor de la glosa mezcla las dos formas de escribir cifras
+            # («1.234,567.00»), el motor no lo convierte y el escrito no se
+            # radica hasta que el auditor ponga la cifra.
+            try:
+                _cifra_dudosa = _valor_sin_formato_claro(locals().get("valor_raw"))
+                if _cifra_dudosa:
+                    from html import escape as _esc_vd
+
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL VALOR DE LA GLOSA '
+                        "NO SE PUEDE LEER SIN ADIVINAR</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "La glosa trae el valor objetado escrito así: "
+                        f"«{_esc_vd(_cifra_dudosa)}». Mezcla puntos y comas de una forma "
+                        "que no dice cuáles son los miles y cuáles los centavos, y el "
+                        "motor no lo convirtió para no cambiar la plata. <b>Escriba el "
+                        "valor objetado en pesos colombianos (por ejemplo, $ 1.234.567) "
+                        "y vuelva a analizar, o corríjalo en el escrito antes de "
+                        "radicar.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        f"OJO: el valor de la glosa («{_cifra_dudosa}») no se puede leer "
+                        "sin adivinar. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(f"[VALOR-DUDOSO] {_cifra_dudosa}")
+            except Exception as _e_vd:
+                logger.debug(f"[VALOR-DUDOSO] red no aplicada: {_e_vd}")
+
+            # 02-09-2026 — TRIAGE, CIE-10 O FECHAS QUE NINGÚN PDF TRAE.
+            # 13-10-2026 (N17): lo que escribió el motor —su párrafo de tarifa,
+            # la ficha y las fechas de la malla— no se le pide al auditor en la
+            # historia clínica.
+            try:
+                _ficha_cl = locals().get("_ficha_vig") or {}
+                _lo_del_motor = " ".join(
+                    [
+                        str(locals().get("_parr_tar") or ""),
+                        " ".join(str(v or "") for v in _ficha_cl.values()),
+                        _fechas_de_la_malla(str(getattr(data, "eps", "") or "")),
+                    ]
+                )
+                _clinico = _hechos_clinicos_sin_respaldo(
+                    _solo_texto_argumento(dictamen) or "", contexto_pdf or "", _lo_del_motor
+                )
+                if _clinico:
+                    _correcciones.append(
+                        "OJO: el escrito afirma datos clínicos que no están en ningún "
+                        "PDF aportado (" + ", ".join(_clinico) + "). Si la entidad abre "
+                        "la historia y no los encuentra, no pierde la glosa: expone al "
+                        "hospital. Compruébelos en la historia clínica o bórrelos."
+                    )
+                    logger.warning(f"[CLINICO-SIN-RESPALDO] {_clinico}")
+            except Exception as _e_cl:
+                logger.debug(f"[CLINICO-SIN-RESPALDO] red no aplicada: {_e_cl}")
+
+            _codigos_rotulados: list[str] = []
+            try:
+                _codigo_del_renglon = (
+                    _servicio_del_renglon_del_concepto(texto_base or "") or ("", "")
+                )[0]
+                # Los servicios del grupo de «⚡ Analizar todos» (MG-24), si los hay.
+                from app.services.factura_de_compra import renglones_del_grupo
+
+                _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
+                    dictamen,
+                    _evidencia_leida,
+                    str(locals().get("codigo_det") or ""),
+                    _codigos_rotulados,
+                    codigo_del_renglon=_codigo_del_renglon,
+                    codigos_de_la_glosa=[
+                        r["codigo"] for r in renglones_del_grupo(texto_base or "")
+                    ],
+                )
+                if _dictamen_cups_respaldado != dictamen:
+                    dictamen = _dictamen_cups_respaldado
+                    _correcciones.append(
+                        "Retiré códigos que el escrito llamaba CUPS y no están en el "
+                        "catálogo oficial. La entidad cruza los CUPS contra su sistema: "
+                        "uno que no encuentre le sirve para ratificar la glosa."
+                    )
+                    # 28-08-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL.
+                    # Dictamen GL-134 corrido en el hospital: la red ya había
+                    # quitado el rótulo de CUPS al 380125 —en el escrito quedó
+                    # como «código»— y aun así el sello seguía diciendo
+                    # «CUPS_INEXISTENTE · CUPS 380125» en severidad ALTA.
+                    # El motivo: el revisor de citas corre ANTES que las redes,
+                    # así que describía una versión del documento que ya no
+                    # existe. El gestor lee un hallazgo grave sobre algo que ya
+                    # no está — y de ahí a no creerle al sello hay un paso.
+                    # Se vuelve a revisar, como ya se hacía tras descomillar.
+                    try:
+                        _texto_revisado = _sin_la_voz_del_motor(dictamen)
+                        verif_citas = _vc(
+                            _texto_revisado,
+                            eps=str(data.eps or ""),
+                            evidencia=_evidencia_leida,
+                            texto_glosa=texto_base,
+                            documentos_recibidos=_recibidos,
+                            primer_dia_del_servicio=locals().get("_primer_dia"),
+                        )
+                    except Exception as _e_rev:
+                        logger.debug(f"[CUPS-SIN-RESPALDO] no se pudo re-revisar: {_e_rev}")
+            except Exception as _e_csr:
+                logger.debug(f"[CUPS-SIN-RESPALDO] red final no aplicada: {_e_csr}")
+            try:
+                dictamen = _desenmascarar(dictamen, _mapa_ids)
+            except Exception as _e_dm:
+                logger.debug(f"[IDENTIFICADORES] desenmascarado no aplicado: {_e_dm}")
+
+            # Ronda 22 — RED FINAL: norma citada para el tema equivocado
+            # (caso ECOOPSOS: Ley 1388/2010 —cáncer— citada para discapacidad
+            # auditiva). Defensa en profundidad de la regla 8.terdecies.
+            try:
+                _dictamen_norma_ok = _corregir_norma_mal_aplicada(dictamen)
+                if _dictamen_norma_ok != dictamen:
+                    dictamen = _dictamen_norma_ok
+            except Exception as _e_nm:
+                logger.debug(f"[NORMA-TEMA-EQUIVOCADO] red final no aplicada: {_e_nm}")
+
+            # Foto del texto antes de las tres redes de normas, para saber
+            # después si hay que volver a revisar las citas.
+            _dictamen_antes_de_las_redes_de_normas = dictamen
+
+            # 25-08-2026 — RED FINAL: norma real citada con el año cambiado
+            # ("Resolución 3100 de 2020" cuando es de 2019). La entidad no
+            # la encuentra y la trata como inventada.
+            try:
+                _dictamen_anio_ok = _corregir_anio_de_norma(dictamen)
+                if _dictamen_anio_ok != dictamen:
+                    dictamen = _dictamen_anio_ok
+                    _correcciones.append(
+                        "Corregí el año de una norma real que estaba citada con el año "
+                        "cambiado. Es el primer dato que la entidad verifica; si no la "
+                        "encuentra, la trata como inventada."
+                    )
+            except Exception as _e_na:
+                logger.debug(f"[NORMA-ANIO-EQUIVOCADO] red final no aplicada: {_e_na}")
+
+            # 25-08-2026 — RED FINAL: el «de» que el modelo se come
+            # («LEVANTAMIENTO LA GLOSA», «ARTÍCULO 17 LA LEY»). Va de última
+            # para que también repare lo que dejen las redes anteriores.
+            # 25-08-2026 — RED FINAL: norma derogada citada sin decir desde
+            # cuándo (Res. 2275/2023, derogada por la 948/2026 el 14-05-2026).
+            # No se reemplaza: se completa con la regla de la fecha.
+            # 13-10-2026 (DER-3): con el primer día de la atención, la que ya
+            # no regía ese día se queda sin la regla (ver la función).
+            try:
+                _dictamen_derogada_ok = _completar_norma_derogada(
+                    dictamen, primer_dia=locals().get("_primer_dia")
+                )
+                if _dictamen_derogada_ok != dictamen:
+                    dictamen = _dictamen_derogada_ok
+                    _correcciones.append(
+                        "Le puse a una norma derogada su fecha de derogatoria y cuál "
+                        "rige hoy. No la quité: para un servicio anterior esa ERA la "
+                        "norma aplicable. Así la entidad no puede responder «esa "
+                        "resolución está derogada»."
+                    )
+            except Exception as _e_nd:
+                logger.debug(f"[NORMA-DEROGADA] red final no aplicada: {_e_nd}")
+
+            # 25-08-2026 — RED FINAL: artículo equivocado de una norma real.
+            # El Art. 20 del Decreto 4747 es el del RIPS; el del trámite de
+            # glosas es el 23. Salió en el 100 % de las ratificaciones.
+            try:
+                _dictamen_art_ok = _corregir_articulo_mal_citado(dictamen)
+                if _dictamen_art_ok != dictamen:
+                    dictamen = _dictamen_art_ok
+                    _correcciones.append(
+                        "Corregí el artículo de una norma real: estaba citado el de al "
+                        "lado. El art. 20 del Decreto 4747 es el del RIPS; el del "
+                        "trámite de glosas es el 23."
+                    )
+            except Exception as _e_am:
+                logger.debug(f"[ARTICULO-MAL-CITADO] red final no aplicada: {_e_am}")
+
+            # 09-09-2026 (caso 5) — EL RESTO QUE DEJA UNA CORRECCIÓN QUE CORTA
+            # MAL. Va DESPUÉS de todas las redes que reescriben citas, porque
+            # limpia lo que ellas dejan: un «ART.» sin número, pegado al
+            # arranque de la norma siguiente («…LEY 1438 DE 2011 ART. EL
+            # DECRETO 780…»). Se avisa además de limpiar: el artículo que se
+            # perdió puede hacerle falta al gestor.
+            try:
+                _sin_huerfano, _hubo_huerfano = _quitar_articulo_huerfano(dictamen)
+                if _hubo_huerfano:
+                    dictamen = _sin_huerfano
+                    _correcciones.append(
+                        "Una corrección anterior cortó una cita a mitad y dejó un "
+                        "«ART.» sin número delante de la norma siguiente. Retiré ese "
+                        "resto para que el escrito no salga con una cita rota. Si el "
+                        "artículo que se perdió le hacía falta al argumento, agrégalo "
+                        "a mano antes de radicar."
+                    )
+            except Exception as _e_ah:
+                logger.debug(f"[ART-HUERFANO] red final no aplicada: {_e_ah}")
+
+            # 31-08-2026 — LA SEGUNDA OBJECIÓN QUE NADIE CONTESTÓ (CL4506).
+            # No se escribe el argumento que falta: se avisa. El gestor sabe
+            # defender un tope contractual; lo que no puede es adivinar que el
+            # dictamen se saltó media glosa.
+            try:
+                _sin_contestar = _objeciones_sin_contestar(texto_base, dictamen)
+                for _obj in _sin_contestar:
+                    _correcciones.append(
+                        f"OJO: la glosa también objeta {_obj} y el dictamen no lo "
+                        "responde. Lo que no se contesta se ratifica: complételo "
+                        "antes de radicar."
+                    )
+                if _sin_contestar:
+                    logger.info(
+                        f"[OBJECION-SIN-CONTESTAR] {len(_sin_contestar)} objecion(es) "
+                        f"sin respuesta: {_sin_contestar}"
+                    )
+            except Exception as _e_os:
+                logger.debug(f"[OBJECION-SIN-CONTESTAR] red no aplicada: {_e_os}")
+
+            # 31-08-2026 — PERTINENCIA QUIRÚRGICA SIN LA NOTA OPERATORIA.
+            # No se escribe la justificación clínica que falta: eso sería
+            # inventar historia clínica. Se avisa, que es lo que el gestor
+            # necesita para ir a buscarla antes de radicar.
+            try:
+                if _nota_operatoria_sin_citar(codigo_det, texto_base, contexto_pdf or "", dictamen):
+                    _correcciones.append(
+                        "OJO: es una glosa de pertinencia quirúrgica, la nota "
+                        "operatoria está entre los soportes y el dictamen no la "
+                        "cita. La autonomía médica sola no sostiene esta defensa: "
+                        "traiga del expediente lo que escribió el cirujano, con "
+                        "folio y fecha, antes de radicar."
+                    )
+                    logger.info("[NOTA-OPERATORIA] pertinencia quirúrgica sin citar la nota")
+            except Exception as _e_no:
+                logger.debug(f"[NOTA-OPERATORIA] red no aplicada: {_e_no}")
+
+            # 01-09-2026 (PRUEBA 3) — CLÁUSULAS TRANSCRITAS QUE NADIE LEYÓ.
+            try:
+                _clau_diferencias: list = []
+                _dict_sin_clausulas, _clau_borradas = _clausulas_transcritas_sin_respaldo(
+                    dictamen,
+                    contexto_pdf or "",
+                    eps=str(data.eps or ""),
+                    diferencias=_clau_diferencias,
+                )
+                if _clau_borradas:
+                    dictamen = _dict_sin_clausulas
+                    _correcciones.extend(
+                        _aviso_de_clausulas_borradas(len(_clau_borradas), _clau_diferencias)
+                    )
+                    logger.warning(f"[CLAUSULA-INVENTADA] borradas: {len(_clau_borradas)}")
+            except Exception as _e_ci:
+                logger.debug(f"[CLAUSULA-INVENTADA] red no aplicada: {_e_ci}")
+
+            # 31-08-2026 — LA OBJECIÓN DE DINERO DESPACHADA CON UN ADJETIVO.
+            try:
+                if _objecion_de_dinero_con_relleno(texto_base, dictamen):
+                    _correcciones.append(
+                        "OJO: la glosa objeta el valor o el tope, y el dictamen lo "
+                        "contesta con una frase de relleno («se ajusta a la "
+                        "complejidad» y parecidas), sin número de contrato, sin "
+                        "tarifa y sin exigir la cláusula del tope. Así se ratifica "
+                        "sola: complete esos tres datos antes de radicar."
+                    )
+                    logger.info("[RELLENO-TARIFARIO] objeción de dinero sin datos duros")
+            except Exception as _e_rt:
+                logger.debug(f"[RELLENO-TARIFARIO] red no aplicada: {_e_rt}")
+
+            # 28-08-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL (2.ª vez).
+            # Ayer se arregló para la red de CUPS y quedó el mismo defecto en
+            # las tres redes de normas —año equivocado, norma derogada,
+            # artículo mal citado—: corren DESPUÉS de que se revisaron las
+            # citas, así que el sello describe una versión del dictamen que ya
+            # no existe. Caso concreto: la red le acaba de poner a la Res. 3047
+            # de 2008 su fecha de derogatoria y quién la derogó, y el sello
+            # seguiría avisando «NORMA_DEROGADA» de algo que el escrito ya
+            # explica. Una sola revisión al final cubre las tres.
+            try:
+                if dictamen != _dictamen_antes_de_las_redes_de_normas:
+                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
+                    verif_citas = _vc(
+                        _texto_revisado,
+                        eps=str(data.eps or ""),
+                        evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
+                        documentos_recibidos=_recibidos,
+                        primer_dia_del_servicio=locals().get("_primer_dia"),
+                    )
+            except Exception as _e_rn:
+                logger.debug(f"[REDES-DE-NORMAS] no se pudo re-revisar: {_e_rn}")
+
+            # 25-08-2026 — AVISO: la respuesta habla de la factura y la glosa
+            # era de fondo (FA1606 = quién paga; FA0703 = si ya estaba en el
+            # paquete). No se reescribe el argumento: se marca para que el
+            # gestor lo devuelva antes de radicar.
+            try:
+                _dictamen_avisado = _avisar_si_contesta_la_forma(dictamen, str(codigo_det or ""))
+                if _dictamen_avisado != dictamen:
+                    dictamen = _dictamen_avisado
+            except Exception as _e_cf2:
+                logger.debug(f"[CONTESTA-LA-FORMA] aviso no aplicado: {_e_cf2}")
+
+            # 25-08-2026 (3.ª auditoría, GL-129) — AVISO: no sabemos a quién le
+            # estamos respondiendo. El dictamen salió con la entidad pagadora
+            # en «OTRA / SIN DEFINIR» y aun así construyó una defensa normativa
+            # específica. Sin saber el pagador no se puede afirmar qué contrato
+            # rige, qué tarifa se pactó ni qué régimen aplica — y el gestor no
+            # tiene cómo notarlo si el dictamen se lee bien redactado.
+            try:
+                _eps_final = str(getattr(data, "eps", "") or "").upper().strip()
+                if _eps_final in ("", "OTRA", "SIN DEFINIR", "OTRA / SIN DEFINIR"):
+                    if "NO SE IDENTIFICÓ LA ENTIDAD PAGADORA" not in dictamen:
+                        logger.warning(
+                            "[PAGADOR-SIN-IDENTIFICAR] el dictamen se generó sin saber la "
+                            "entidad pagadora — se marcó para revisión del gestor."
+                        )
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⚠ REVISAR ANTES DE RADICAR: NO SE IDENTIFICÓ LA ENTIDAD "
+                            "PAGADORA (quedó como «OTRA / SIN DEFINIR»). Sin saber quién "
+                            "es, no se puede afirmar qué contrato rige ni qué tarifa se "
+                            "pactó: confirme la entidad antes de radicar."
+                        )
+            except Exception as _e_psi:
+                logger.debug(f"[PAGADOR-SIN-IDENTIFICAR] aviso no aplicado: {_e_psi}")
+
+            # 06-10-2026 (GL-4964) — LA FILA PEGADA ES DE OTRA FACTURA. Se usa
+            # la del campo, que es la que escribió el auditor, y se avisa: el
+            # escrito queda NO LISTO hasta que confirme cuál es.
+            try:
+                _campo_fact = str(getattr(data, "numero_factura", "") or "").strip()
+                _otra_fact = factura_de_otra_fila(texto_base, _campo_fact)
+                if _otra_fact and "LA FILA PEGADA ES DE OTRA FACTURA" not in dictamen:
+                    logger.warning(
+                        f"[FACTURA-DE-OTRA-FILA] el texto es de {_otra_fact} y el campo "
+                        f"dice {_campo_fact}"
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        f"\n\n⚠ LA FILA PEGADA ES DE OTRA FACTURA: el texto de la glosa es "
+                        f"de la {_otra_fact} y el campo «N° Factura» dice {_campo_fact.upper()}. "
+                        f"Este escrito se armó con el expediente de la {_campo_fact.upper()}: "
+                        "confirme cuál es y vuelva a analizar antes de radicar."
+                    )
+            except Exception as _e_fof:
+                logger.debug(f"[FACTURA-DE-OTRA-FILA] aviso no aplicado: {_e_fof}")
+
+            # 20-10-2026 (cuarta revisión en contra, p75) — LA FACTURA SALIÓ DEL
+            # TEXTO. El campo venía vacío y la ruta tomó un número rotulado como
+            # factura fuera de la celda de la fila (`factura_por_confirmar`):
+            # puede ser la que la entidad nombra en la observación. El escrito
+            # se armó con ese expediente y la nombra en el encabezado: NO LISTO
+            # hasta que el auditor la escriba en el campo y vuelva a analizar.
+            try:
+                if (
+                    getattr(data, "factura_por_confirmar", False)
+                    and "LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA" not in dictamen
+                ):
+                    _fact_tx = str(getattr(data, "numero_factura", "") or "").strip().upper()
+                    logger.warning(
+                        f"[FACTURA-POR-CONFIRMAR] {_fact_tx} salió de un rótulo del texto"
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⚠ LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA: el campo "
+                        f"«N° Factura» venía vacío y el motor tomó la {_fact_tx}, que el texto "
+                        "nombra fuera de la celda de la fila (puede ser la que la entidad cita "
+                        f"en su observación). Este escrito se armó con el expediente de la "
+                        f"{_fact_tx}: escriba en el campo «N° Factura» la de esta glosa y "
+                        "vuelva a analizar antes de radicar."
+                    )
+            except Exception as _e_fpc:
+                logger.debug(f"[FACTURA-POR-CONFIRMAR] aviso no aplicado: {_e_fpc}")
+
+            # 26-08-2026 — NO RADICAR SIN EL SOPORTE DE LA CAUSAL.
+            # Nueve de cada diez dictámenes del lote del 25 afirmaban cosas de
+            # la historia clínica sin un solo soporte anexo. El aviso existía
+            # pero era genérico; ahora dice QUÉ falta y por qué importa en este
+            # caso concreto, que es lo que hace que no se ignore.
+            try:
+                _faltan = self._falta_el_soporte_de_la_causal(
+                    str(getattr(data, "numero_factura", "") or ""), str(codigo_det or "")
+                )
+                # 28-10-2026 (MP-13). La epicrisis que solo está como hoja dentro
+                # del HEV ya no quita el «NO RADICAR» (Yesid, 28-10: «Solo lo
+                # seguro»; reemplaza el «Se quita, pero queda para revisar» del
+                # 27-10): sale en la pantalla como pista y él la confirma.
+                if _faltan:
+                    _lista = _faltan[0] if len(_faltan) == 1 else " o ".join(_faltan)
+                    logger.warning(
+                        f"[FALTA-SOPORTE] {codigo_det}: no está {_lista} en el expediente "
+                        "— el dictamen se marcó como NO listo para radicar."
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        f"\n\n⛔ NO RADICAR TODAVÍA: para responder una glosa {codigo_det} "
+                        f"hace falta {_lista}, y no aparece en el expediente de la factura. "
+                        "Este documento argumenta, pero no prueba: anexe el soporte antes "
+                        "de radicarlo o la entidad ratifica la glosa."
+                    )
+            except Exception as _e_fs:
+                logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
+
+            # 28-10-2026 (MP-13) — UNA UBICACIÓN QUE EL MOTOR NO HALLÓ EN Y:.
+            # Yesid: «Frenar, no corregir». La IA escribió un archivo, una página o
+            # un folio que no es lo que el motor halló en los PDF radicados. El
+            # texto no se toca: el escrito queda NO LISTO con esas frases
+            # señaladas, con el freno que ya existía para un dato que el motor no
+            # pudo confirmar. Solo las que siguen en el escrito final.
+            try:
+                _sin_hallar = _ubic.siguen_en_el_escrito(_ubicaciones_de_la_ia, dictamen)
+                if _sin_hallar:
+                    logger.warning(
+                        f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
+                        "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
+                    )
+                    dictamen = (
+                        dictamen.rstrip()
+                        + "\n\n"
+                        + _ubic.aviso_de_ubicaciones(
+                            _sin_hallar, sin_buscar=bool(locals().get("_ubic_sin_buscar"))
+                        )
+                    )
+            except Exception as _e_ub:
+                logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
+
+            # 28-10-2026 (batería del 28-10, N15; Yesid: «dale, haz la tanda de la
+            # batería»). La entidad cita un artículo que no existe y, después del
+            # segundo intento, el escrito sigue sin decirlo: NO LISTO, con la marca
+            # que ya existía para un dato que hay que confirmar. Solo marca.
+            try:
+                from app.services.citation_verifier import (
+                    articulos_que_el_escrito_no_refuta as _sin_refutar_fin,
+                )
+
+                # Lo que escribió la IA cuenta: una red del motor puede recortar la
+                # refutación del papel («…SOLO TIENE 26 ARTÍCULOS» quedaba «…26»).
+                _lo_que_escribio = str(locals().get("arg_ia") or "")
+                _glosa_ai = str(locals().get("texto_ia") or "")
+                _en_la_ia = (
+                    {a["articulo"] for a in _sin_refutar_fin(_lo_que_escribio, _glosa_ai)}
+                    if _lo_que_escribio
+                    else None
+                )
+                _no_lo_refuta = [
+                    _a
+                    for _a in _sin_refutar_fin(_sin_la_voz_del_motor(dictamen), _glosa_ai)
+                    if _en_la_ia is None or _a["articulo"] in _en_la_ia
+                ]
+                for _a in _no_lo_refuta:
+                    _de = "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la entidad cita el "
+                        f"ARTÍCULO {_a['articulo']} {_de} {_a['norma']}, que no existe (esa norma "
+                        f"termina en el artículo {_a['ultimo']}), y el escrito no lo dice. Dígalo "
+                        "en una línea antes de radicar: callarlo es darle por bueno el artículo."
+                    )
+            except Exception as _e_ai2:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[ARTICULO-INEXISTENTE] freno no aplicado: {_e_ai2}")
+
+            # 29-10-2026 (batería del 29-10, N17-2; Yesid: «dale, arregla lo del
+            # N17-2»). Después del segundo intento, el escrito de la IA sigue sin
+            # pedir el levantamiento: NO LISTO. Solo marca; el texto no se toca.
+            try:
+                from app.services.validador_dictamen import pide_el_levantamiento as _pide_fin
+
+                # 10-11-2026: el texto de la abstención no pide el levantamiento a
+                # propósito («pedir el levantamiento es una defensa de fondo, y aquí
+                # no hay fondo», 01-09-2026). Este freno es para el escrito de la IA:
+                # a la abstención la dejaba NO LISTO con la orden de agregarle la
+                # petición que no debe llevar.
+                if (
+                    modo_resp == "defender"
+                    and str(locals().get("modelo_usado") or "") != "abstencion"
+                    and str(locals().get("arg_ia") or "").strip()
+                    and not _pide_fin(
+                        _sin_la_voz_del_motor(dictamen), bool(locals().get("es_ratificacion"))
+                    )
+                ):
+                    dictamen = dictamen.rstrip() + (
+                        "\n\n⛔ EL ESCRITO NO PIDE EL LEVANTAMIENTO DE LA GLOSA: cierra sin "
+                        "pedirle a la entidad que la levante. Agregue al final «SE SOLICITA EL "
+                        "LEVANTAMIENTO DE LA GLOSA.» antes de radicar."
+                    )
+            except Exception as _e_pl2:  # noqa: BLE001 — sin el freno, como antes
+                logger.debug(f"[PETICION] freno no aplicado: {_e_pl2}")
+
+            # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
+            # Lo que el texto no puede probar solo, el gestor lo completa antes:
+            # en un FMQ, el acto de Costos que fija el precio (el corchete del
+            # escrito) y que el expediente tenga la descripción quirúrgica y la
+            # epicrisis que el escrito nombra; en un FMO, que lo objetado cuadre
+            # con el precio del anexo. Es lo mismo que el bot pone en «Verificar
+            # antes de radicar».
+            try:
+                if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra:
+                    _faltan_fc = list(_fijo_compra.get("faltan") or [])
+                    _confirmar_fc = list(_fijo_compra.get("confirmar") or [])
+                    _no_contesta_fc = list(_fijo_compra.get("no_contesta") or [])
+                    # Las mismas frases que lleva la sección de un código (`avisos_del_texto`).
+                    from app.services.factura_de_compra import avisos_del_texto
+
+                    _avisos_fc = avisos_del_texto(_fijo_compra)
+                    if _avisos_fc:
+                        dictamen = dictamen.rstrip() + "\n\n" + _avisos_fc
+                    if _faltan_fc or _confirmar_fc or _no_contesta_fc:
+                        _correcciones.append(
+                            "OJO: el texto del 17-09 necesita algo que el motor no tiene "
+                            "(lo dice el recuadro). Complételo antes de radicar."
+                        )
+            except Exception as _e_fc2:
+                logger.debug(f"[FACTURA-DE-COMPRA] aviso no aplicado: {_e_fc2}")
+
+            # 09-09-2026 (caso 4) — NO SE MANTIENE UNA RESPUESTA QUE NO EXISTE.
+            # El texto fijo de ratificación abre afirmando que «se mantiene la
+            # respuesta dada en trámite de la glosa inicial». Cuando en el
+            # historial no hay ninguna respuesta anterior de esa factura, esa
+            # primera frase es falsa — y es justo lo primero que la entidad va
+            # a pedir para tumbar la ratificación completa.
+            try:
+                if es_ratificacion and "NO HAY RESPUESTA INICIAL REGISTRADA" not in dictamen:
+                    _hubo_respuesta = _hay_respuesta_inicial_registrada(
+                        getattr(data, "numero_factura", None)
+                    )
+                    # Solo False bloquea. `None` es «no se sabe» —factura que
+                    # no está en el historial, o base no disponible— y con eso
+                    # no se acusa a nadie de inventar.
+                    if _hubo_respuesta is False:
+                        logger.warning(
+                            f"[RATIFICADA-SIN-RESPUESTA] factura "
+                            f"{getattr(data, 'numero_factura', '')!r}: el escrito dice que "
+                            "mantiene la respuesta inicial y el historial no tiene ninguna."
+                        )
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⛔ NO HAY RESPUESTA INICIAL REGISTRADA. "
+                            "Este escrito dice que se mantiene la respuesta dada a la glosa "
+                            "inicial, y en el historial de esta factura no aparece ninguna "
+                            "respuesta anterior. Es lo primero que la entidad va a pedir. "
+                            "Antes de radicar: cargue la respuesta inicial si se dio por "
+                            "fuera del motor, o —si de verdad nunca se respondió— conteste "
+                            "el fondo de la objeción en vez de remitirse a un trámite que "
+                            "no consta."
+                        )
+            except Exception as _e_rsr:
+                logger.debug(f"[RATIFICADA-SIN-RESPUESTA] aviso no aplicado: {_e_rsr}")
+
+            # 27-08-2026 — LA GLOSA DE SOPORTES SE CONTESTA CON EL FOLIO.
+            # Va después del aviso de arriba a propósito: aquel dice que el
+            # soporte NO está en el expediente; este dice que SÍ está (o que
+            # se afirmó que estaba) y aun así el escrito no señala dónde.
+            try:
+                dictamen = _avisar_si_afirma_soportes_sin_probarlos(
+                    dictamen,
+                    str(codigo_det or ""),
+                    str(getattr(data, "tabla_excel", "") or ""),
+                    _evidencia_leida or "",
+                    sin_numero_de_factura=not str(
+                        getattr(data, "numero_factura", "") or ""
+                    ).strip(),
+                    # 09-10-2026: sin ningún soporte leído, en cualquier causal.
+                    # Revisión del 09-10: ni leído ni conocido en el servidor.
+                    sin_soportes=_sin_soporte_alguno and modo_resp == "defender",
+                )
+            except Exception as _e_sf:
+                logger.debug(f"[SOPORTE-SIN-FOLIO] aviso no aplicado: {_e_sf}")
+
+            # 26-08-2026 — EL AUDITOR DE LA EPS, ANTES DE RADICAR.
+            # Se enchufa donde de verdad hace falta: cuando el revisor de citas
+            # NO encontró nada. Ese es justo el caso que quemó esta semana —
+            # tres auditorías destaparon defectos graves en dictámenes que
+            # habían salido con el sello «citas verificadas · 0 hallazgos».
+            # Cuando el revisor SÍ marca algo, el gestor ya tiene qué mirar y
+            # este recordatorio sobraría.
+            try:
+                # El sello que va a ver el auditor ya está calculado más
+                # arriba (`verif_citas`), y se calculó CON la evidencia leída.
+                # Se lee ese mismo resultado en vez de volver a revisar: si se
+                # revisara otra vez aquí, sería sin evidencia — y un folio
+                # inventado no se vería. Si el revisor no pudo correr,
+                # `verif_citas` es None y no se promete nada.
+                _hallazgos_previos = (
+                    len(verif_citas.get("issues") or []) if isinstance(verif_citas, dict) else -1
+                )
+                if _hallazgos_previos == 0:
+                    from app.services.multi_agente import agente_auditor_eps
+
+                    _adv = agente_auditor_eps(dictamen, str(codigo_det or ""), str(data.eps or ""))
+                    _fl = _adv.get("flancos") or []
+                    if _fl:
+                        _lineas = "\n".join(
+                            f"   · {x['flanco']}: {x['como_lo_tumbaria']}" for x in _fl[:6]
+                        )
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⚠ ANTES DE RADICAR, LÉALO COMO EL AUDITOR DE LA ENTIDAD. "
+                            "La revisión automática de citas no encontró nada, y eso no basta: "
+                            "los defectos graves de agosto salieron en dictámenes con ese mismo "
+                            "sello. Estos son los flancos por los que la entidad lo tumbaría:\n"
+                            + _lineas
+                        )
+                        logger.info(
+                            f"[AUDITOR-EPS] {codigo_det}: {len(_fl)} flanco(s) señalados "
+                            "(el revisor de citas no había encontrado nada)."
+                        )
+            except Exception as _e_ae:
+                logger.debug(f"[AUDITOR-EPS] no se aplicó: {_e_ae}")
+
+            try:
+                _dictamen_con_de = _reponer_preposicion_comida(dictamen)
+                if _dictamen_con_de != dictamen:
+                    dictamen = _dictamen_con_de
+            except Exception as _e_pc:
+                logger.debug(f"[PREPOSICION-COMIDA] red final no aplicada: {_e_pc}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 5 (16-jun-2026) — RED FINAL EPS inventada.
+            #  Evidencia caso 4: con EPS=COOSALUD el dictamen escribió
+            #  "EPS SaludCo" (nombre fabricado). Esta red sustituye
+            #  cualquier "EPS X" donde X ≠ la EPS del input por "la
+            #  entidad pagadora". NO toca el sintagma cuando la EPS del
+            #  input es "OTRA / SIN DEFINIR" (no hay referencia).
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_eps_falsa = _neutralizar_eps_inventada(dictamen, str(data.eps or ""))
+                if _dictamen_sin_eps_falsa != dictamen:
+                    dictamen = _dictamen_sin_eps_falsa
+            except Exception as _e_ei:
+                logger.debug(f"[EPS-INVENTADA] red final no aplicada: {_e_ei}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 6 (16-jun-2026) — RED FINAL frases absurdas (fix J).
+            #  Caso 10 PPL: "cualquier intento de rebatir será improcedente".
+            #  Caso 12 Compensar: "Esta respuesta es definitiva y no admite
+            #  rebatimiento alguno". Sin valor legal — la EPS siempre puede
+            #  ratificar. Eliminadas antes de entregar.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_absurdos = _neutralizar_frases_absurdas(dictamen)
+                if _dictamen_sin_absurdos != dictamen:
+                    dictamen = _dictamen_sin_absurdos
+            except Exception as _e_fa:
+                logger.debug(f"[FRASE-ABSURDA] red final no aplicada: {_e_fa}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 9 (17-jun-2026) — RED FINAL placeholders del template.
+            #  Casos 14, 16 ronda 8: Llama 4 Scout copió literal "$X",
+            #  "código YX", "paciente Z" del esqueleto del prompt en
+            #  lugar de rellenarlos. Esta red los sustituye por frases
+            #  neutras del estilo institucional HUS.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_sin_placeholders = _neutralizar_placeholders_template(dictamen)
+                if _dictamen_sin_placeholders != dictamen:
+                    dictamen = _dictamen_sin_placeholders
+            except Exception as _e_pt:
+                logger.debug(f"[PLACEHOLDERS-TEMPLATE] red final no aplicada: {_e_pt}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 11 (18-jun-2026) — RED FINAL alucinaciones del prompt.
+            #  Evidencia: FAMISANAR CO0701 TRAMADOL $1.800 → la IA escribió
+            #  "$100.000", "CUPS 1234", "GLOSA 12345", "Resolución 2641 de
+            #  2024", "10 de enero de 2023". Esos placeholders venían de las
+            #  reglas anti-alucinación del system prompt que los mostraban
+            #  como EJEMPLOS prohibidos — la IA los copiaba (anti-patrón
+            #  conocido). Las reglas se reescribieron en el mismo commit
+            #  para no enseñar los ejemplos. Esta red es la malla final.
+            # ═══════════════════════════════════════════════════════════
+            # 20-10-2026 (novena revisión en contra): los otros textos que arma el
+            # motor y que van al escrito, o a la IA con la orden de escribirlos.
+            # Los reciben las dos redes (esta y la de la Ronda 13). Sin ellos, el
+            # papel decía «180,12 UVB × $12.110 = EL VALOR OBJETADO CONSIGNADO EN
+            # EL EXPEDIENTE» (la liquidación SOAT de la cirugía, del bloque «LA
+            # CUENTA YA ESTÁ HECHA»), «CUYO PRECIO DE VENTA UNITARIO ES DEL VALOR
+            # OBJETADO…» (el párrafo del Anexo No. 9) y «OBJETA 15 DOSIS POR EL
+            # VALOR OBJETADO…» (la partición por dosis). Solo cuando existen: en el
+            # texto fijo no están, y sin el `locals().get` las redes no correrían.
+            #
+            # 20-10-2026 (décima revisión, frente «soat-pct»): y el −X % del contrato
+            # sobre el total de ese bloque, que el bloque le pide calcular a la IA y
+            # no le daba. Con la cesárea 740001 de FAMISANAR (−5 %) el papel decía
+            # «CON EL −5 % PACTADO SON EL VALOR OBJETADO CONSIGNADO EN EL
+            # EXPEDIENTE»: los $2.072.200 que calculó bien la IA. Es la misma cuenta,
+            # con la regla de Yesid del 05-10 (`uvb.aplicar_porcentaje`, a la centena),
+            # y solo con un porcentaje claro y único (`porcentaje_soat_claro`): con
+            # COOSALUD, FOMAG, un contrato vencido o sin fecha no se agrega nada.
+            _hay_bloque_soat = False
+            _totales_soat: list[int] = []
+            _cuenta_soat_del_contrato: list[int] = []
+            try:
+                from app.services.generador.tarifas import porcentaje_soat_claro
+                from app.services.tarifas_oficiales import (
+                    totales_soat_del_bloque,
+                    trae_cuenta_soat,
+                )
+                from app.services.uvb import aplicar_porcentaje
+
+                _ctx_soat = str(locals().get("ctx_oficial") or "")
+                _hay_bloque_soat = trae_cuenta_soat(_ctx_soat)
+                _totales_soat = totales_soat_del_bloque(_ctx_soat)
+                _pct_soat = (
+                    porcentaje_soat_claro(
+                        str(data.eps or ""), _fecha_servicio, locals().get("_ficha_vig")
+                    )
+                    if _totales_soat
+                    else None
+                )
+                if _pct_soat:
+                    _cuenta_soat_del_contrato = [
+                        aplicar_porcentaje(t, _pct_soat) for t in _totales_soat
+                    ]
+            except Exception as _e_pct:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[SOAT-PCT] cuenta del contrato no calculada: {_e_pct}")
+            _textos_del_motor = (
+                str(locals().get("ctx_oficial") or ""),
+                str(locals().get("_parr_maos") or ""),
+                str(locals().get("_parr_dosis") or ""),
+                " ".join(str(v) for v in _cuenta_soat_del_contrato),
+            )
+            # Para el freno de abajo: el escrito antes de las dos limpiezas.
+            _antes_de_las_limpiezas = dictamen
+            try:
+                # 20-10-2026 (séptima revisión en contra): con las cifras que no
+                # inventó la IA, las de plata que recibe la red de la Ronda 13 de
+                # abajo (sin los números de factura, radicado y contrato). Sin
+                # ellas, «LA SUMA DE $100.000» de una parcial salía «LA SUMA DE
+                # EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Las variables
+                # de lo facturado, lo pactado, la cuenta de la tarifa y las
+                # cláusulas solo se arman en el camino de la IA: sin el
+                # `locals().get`, en un texto fijo la red entera dejaría de correr.
+                #
+                # Revisión del arreglo (20-10): el texto fijo también trae la
+                # tarifa. La ratificación con la cuenta («…CONSTA EN EL ANEXO
+                # TARIFARIO DE ESE CONTRATO: $ 100.000.»), el texto del
+                # Dispensario con el ítem del anexo («TARIFADO EN $100.000») y la
+                # tarifa exacta («EL VALOR UNITARIO FACTURADO ($ 100.000)») salían
+                # diciendo que la tarifa era «EL VALOR OBJETADO CONSIGNADO EN EL
+                # EXPEDIENTE». Por eso va `argumento_fijo`: lo escribe el motor,
+                # y por el camino de la IA vale None, así que no salva nada que
+                # la IA se haya inventado.
+                #
+                # Octava revisión en contra (20-10): también las cifras que salen
+                # de una cuenta con las de la glosa (la regla del 07-10 que ya usa
+                # la Ronda 13, `_cifras_de_las_cuentas`). Con 2 días de la
+                # incubadora a $500.000, «TOTALIZANDO $ 1.000.000» salía
+                # «TOTALIZANDO EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE»: el
+                # papel decía que lo facturado era lo objetado.
+                #
+                # Novena revisión en contra (20-10): también los otros textos que
+                # arma el motor (`_textos_del_motor`, arriba).
+                _texto_de_la_glosa = str(getattr(data, "tabla_excel", "") or "")
+                _plata_de_la_glosa = (
+                    str(locals().get("_val_fact_str") or ""),
+                    str(locals().get("_val_pact_str") or ""),
+                    str(locals().get("_parr_tar") or ""),
+                    *_textos_del_motor,
+                    *(
+                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
+                        if _parcial
+                        else ()
+                    ),
+                )
+                _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(
+                    dictamen,
+                    cifras_legitimas=(
+                        _texto_de_la_glosa,
+                        str(valor_raw or ""),
+                        str(argumento_fijo or ""),
+                        *_plata_de_la_glosa,
+                        *(
+                            str(c.get("texto_literal") or c.get("texto") or "")
+                            for c in (locals().get("_clausulas_contrato") or [])
+                            if isinstance(c, dict)
+                        ),
+                        *sorted(
+                            _cifras_de_las_cuentas(
+                                _montos_sin_centavos(
+                                    str(valor_raw or ""), _texto_de_la_glosa, *_plata_de_la_glosa
+                                ),
+                                str(valor_raw or ""),
+                                _texto_de_la_glosa,
+                            )
+                        ),
+                    ),
+                )
+                if _dictamen_sin_alucs != dictamen:
+                    dictamen = _dictamen_sin_alucs
+            except Exception as _e_alc:
+                logger.debug(f"[ALUCINACIONES-PROMPT] red final no aplicada: {_e_alc}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 13 (24-jun-2026) — RED FINAL valores inventados (Bug J).
+            #  Evidencia (24-jun, doppler obstétrica): usuario no aportó
+            #  valor_objetado pero la IA escribió "$950.000" en el dictamen
+            #  (estimación por conocimiento general de tarifas, sin soporte
+            #  en factura). Esta red detecta toda cifra $N del dictamen que
+            #  NO esté en el input (valor_raw / texto_glosa / factura /
+            #  radicado) y la sustituye por "el valor objetado consignado en
+            #  el expediente". Tolerante a formato ($950.000 == 950000).
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _texto_glosa_input = str(getattr(data, "tabla_excel", "") or "")
+                # 10-09-2026 — LA CLÁUSULA DEL CONTRATO TAMBIÉN ES LEGÍTIMA.
+                # El caso: el dictamen citó la CLÁUSULA SEGUNDA del contrato
+                # 440-DIGSA y salió así radicado:
+                #
+                #   «…ES POR LA SUMA DE TRES MIL DOSCIENTOS TREINTA Y CINCO
+                #    MILLONES CINCUENTA MIL PESOS MCTE (el valor objetado
+                #    consignado en el expediente), RESPALDADO CON EL CDP NO
+                #    58925 … POR CINCUENTA MIL PESOS M/CTE (el valor objetado
+                #    consignado en el expediente)…»
+                #
+                # Las cifras de esa cláusula no venían en la glosa, así que
+                # esta red las tomó por inventadas y las pisó — dentro de una
+                # transcripción literal del contrato. Una cláusula citada mal
+                # es peor que no citarla: la entidad abre su propio contrato,
+                # ve que no dice eso, y el dictamen entero pierde el peso.
+                # Las cláusulas se las inyecta el motor al prompt (arriba,
+                # `_clausulas_contrato`): sus cifras son del contrato firmado,
+                # no de la imaginación del modelo.
+                _texto_clausulas = " ".join(
+                    str(c.get("texto_literal") or c.get("texto") or "")
+                    for c in (_clausulas_contrato or [])
+                    if isinstance(c, dict)
+                )
+                _extras_legitimos = (
+                    *_cifras_de_la_entidad_legitimas(_texto_glosa_input),
+                    str(getattr(data, "numero_factura", "") or ""),
+                    str(getattr(data, "numero_radicado", "") or ""),
+                    str(getattr(data, "numero_contrato", "") or ""),
+                    _texto_clausulas,
+                    str(_val_fact_str or ""),
+                    str(_val_pact_str or ""),
+                    # 30-09-2026: la cuenta del motor (su párrafo de tarifa). Sin
+                    # esto, la diferencia «$ 6.300 POR DEBAJO DE LO PACTADO» salía
+                    # como «el valor objetado consignado en el expediente».
+                    str(locals().get("_parr_tar") or ""),
+                    # 20-10-2026 (novena revisión en contra): la liquidación SOAT de
+                    # la cirugía, el párrafo del Anexo No. 9 y el de la partición
+                    # por dosis (ver `_textos_del_motor`, en la Ronda 11).
+                    *_textos_del_motor,
+                    # 06-10-2026: lo que aceptó el auditor y lo que queda por
+                    # defender. Sin esto, «LA SUMA DE $80.000» y «LA DIFERENCIA DE
+                    # $724.000» salían como «el valor objetado consignado…».
+                    *(
+                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
+                        if _parcial
+                        else ()
+                    ),
+                )
+                _dictamen_sin_valor_falso = _neutralizar_valores_inventados(
+                    dictamen,
+                    valor_raw_input=str(valor_raw or ""),
+                    texto_input_usuario=_texto_glosa_input,
+                    extras=_extras_legitimos,
+                )
+                if _dictamen_sin_valor_falso != dictamen:
+                    dictamen = _dictamen_sin_valor_falso
+            except Exception as _e_vi:
+                logger.debug(f"[VALOR-INVENTADO] red final no aplicada: {_e_vi}")
+
+            # 20-10-2026 (décima revisión, frente «soat-pct») — EL FRENO, del lado
+            # seguro. Con el bloque SOAT, si una de las dos limpiezas cambió una cifra
+            # del escrito de la IA, el papel dice que esa cifra (una UVB, el −X % del
+            # contrato) es «el valor objetado consignado en el expediente», que es
+            # falso. No se reescribe nada: el escrito queda NO LISTO (el recuadro va
+            # más abajo, `recuadro_cifra_soat_cambiada`). Solo con el bloque SOAT,
+            # para no subir los NO LISTO en general.
+            #
+            # Revisión del arreglo (20-10): y las cifras que la Ronda 13 dejó pasar
+            # solo por el parecido con otra («$2.000.000» por el 200000 del auxilio de
+            # transporte). Con las mismas fuentes que recibió esa limpieza
+            # (`_extras_legitimos`), en lo que va bajo «ARGUMENTACIÓN JURÍDICA». Si
+            # esa limpieza no llegó a armarlas, no se mira: como antes.
+            _cifras_soat_cambiadas: list[str] = []
+            _cifras_soat_sin_fuente: list[str] = []
+            if _hay_bloque_soat and _escrito_de_la_ia:
+                _cifras_soat_cambiadas = _cifras_que_se_cambiaron(_antes_de_las_limpiezas, dictamen)
+                _fuentes_de_la_ronda_13 = locals().get("_extras_legitimos")
+                if _fuentes_de_la_ronda_13 is not None:
+                    try:
+                        from app.services.dictamen_secciones import argumentacion_html
+
+                        _cifras_soat_sin_fuente = _cifras_que_quedaron_sin_fuente(
+                            argumentacion_html(dictamen) or dictamen,
+                            str(valor_raw or ""),
+                            str(getattr(data, "tabla_excel", "") or ""),
+                            tuple(_fuentes_de_la_ronda_13),
+                        )
+                    except Exception as _e_sf:  # noqa: BLE001 — sin el dato, como antes
+                        logger.debug(f"[SOAT-PCT] cifras sin fuente no revisadas: {_e_sf}")
+                if _cifras_soat_cambiadas or _cifras_soat_sin_fuente:
+                    logger.warning(
+                        f"[SOAT-PCT] en una cuenta SOAT la limpieza cambió "
+                        f"{_cifras_soat_cambiadas} y dejó por el parecido "
+                        f"{_cifras_soat_sin_fuente}: NO LISTO hasta que el gestor las escriba "
+                        "o las quite"
+                    )
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 13 (24-jun-2026) — RED FINAL muletillas normativas
+            #  (Bugs D, F, G). Citas-comodín que la IA usaba como relleno
+            #  pero que en la mayoría de los casos NO aplican y un auditor
+            #  EPS las desestima inmediatamente:
+            #    D — Art. 168 Ley 100 ("urgencias") en glosas crónicas
+            #    F — "evento adverso prevenible" aceptado tácitamente
+            #    G — Art. 177 Ley 100 ("POS") como relleno en tarifa/ARL
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _texto_glosa_input_md = str(getattr(data, "tabla_excel", "") or "")
+                # 14-10-2026 (decisión de Yesid, H09): con la entidad, para que en
+                # un régimen del art. 279 la red no reescriba el art. 168 (lo marca
+                # el freno `_el_168_a_un_regimen_del_279`).
+                _dict_d = _neutralizar_art_168_fuera_de_contexto(
+                    dictamen, texto_glosa=_texto_glosa_input_md, eps=str(data.eps or "")
+                )
+                _dict_f = _refutar_evento_adverso_prevenible(
+                    _dict_d, texto_glosa=_texto_glosa_input_md
+                )
+                _dict_g = _neutralizar_art_177_relleno(
+                    _dict_f,
+                    texto_glosa=_texto_glosa_input_md,
+                    codigo_glosa=str(getattr(data, "codigo_glosa", "") or codigo_det or ""),
+                )
+                # Ronda 16 (Bug U): rechazo de sanciones unilaterales EPS
+                # — la EPS NO tiene facultad sancionatoria (Ley 1438/2011
+                # Art. 126 reserva esa función a SuperSalud). Inyecta
+                # rechazo por vicio de competencia o reescribe aceptación
+                # tácita cuando la glosa de entrada habla de "sanción del
+                # N%", "multa del N%", etc.
+                _dict_u = _rechazar_sancion_eps_ilegal(_dict_g, texto_glosa=_texto_glosa_input_md)
+                # Ronda 18 (Bug Y): si la glosa cita CTR-XXXX-XXX-HUS y el
+                # dictamen dice "SIN CONTRATO PACTADO", reescribirlo.
+                _dict_y = _reescribir_negacion_contrato(_dict_u, texto_glosa=_texto_glosa_input_md)
+                # 25-08-2026: un contrato vencido no «permanece vigente». Ver
+                # _no_afirmar_contrato_vencido — GL-118 y GL-119.
+                # 14-10-2026 (decisión de Yesid del 14-10, H07): con la fecha del
+                # servicio, para que sin ella la red no reescriba lo que escribió
+                # la IA (ver la función). El texto fijo sigue como antes (R2).
+                _dict_y = _no_afirmar_contrato_vencido(
+                    _dict_y,
+                    eps=str(data.eps or ""),
+                    fecha_servicio=locals().get("_fecha_servicio"),
+                    escrito_de_la_ia=_escrito_de_la_ia,
+                )
+                # Ronda 18 (Bug Z): audita cláusulas evadidas (no modifica;
+                # registra warning para que el gestor revise).
+                try:
+                    _auditar_clausulas_citadas_en_glosa(_dict_y, texto_glosa=_texto_glosa_input_md)
+                except Exception as _e_z:
+                    logger.debug(f"[CLAUSULAS-EVADIDAS] no auditadas: {_e_z}")
+                if _dict_y != dictamen:
+                    dictamen = _dict_y
+            except Exception as _e_mu:
+                logger.debug(f"[MULETILLAS-RONDA13-16-18] red final no aplicada: {_e_mu}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 14 (25-jun-2026) — Bug I v2: EPS detectada del texto
+            #  debe reemplazar "OTRA / SIN DEFINIR" en el dictamen final
+            #  (incluyendo header de tabla). Bug L: dictámenes en
+            #  MAYÚSCULAS sostenidas se normalizan a sentence case.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                from app.services.glosa_ia_prompts import _detectar_pagador_en_texto
+
+                _texto_glosa_input_lh = str(getattr(data, "tabla_excel", "") or "")
+                _eps_input = str(getattr(data, "eps", "") or "").strip().upper()
+                _eps_detectada = ""
+                if _eps_input in ("", "OTRA / SIN DEFINIR", "OTRA", "SIN DEFINIR"):
+                    _eps_detectada = _detectar_pagador_en_texto(_texto_glosa_input_lh)
+                if _eps_detectada:
+                    _dict_i = _sustituir_eps_generica_en_dictamen(
+                        dictamen, _nombre_visible(_eps_detectada)
+                    )
+                    if _dict_i != dictamen:
+                        dictamen = _dict_i
+            except Exception as _e_eh:
+                logger.debug(f"[EPS-HEADER-RONDA14] red final no aplicada: {_e_eh}")
+
+            try:
+                # Bug L: normaliza mayúsculas sostenidas a sentence case
+                # institucional. Por seguridad solo aplica si el texto
+                # tiene más de 55% de letras en uppercase (umbral default
+                # de _normalizar_mayusculas_sostenidas).
+                _dict_l = _normalizar_mayusculas_sostenidas(dictamen)
+                if _dict_l != dictamen:
+                    dictamen = _dict_l
+            except Exception as _e_may:
+                logger.debug(f"[MAYUSCULAS-RONDA14] red final no aplicada: {_e_may}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 6 (16-jun-2026) — RED FINAL código coherente (fix I).
+            #  Caso 9 (FOMAG): cabecera "N/A". Caso 12 (Compensar, CL0801):
+            #  "CÓDIGO 12345". Caso 13 (NUEVA EPS, TA0201): "CÓDIGO 118800"
+            #  (es número de factura). Si el código del dictamen no es el
+            #  del input, lo corregimos.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                # En multi-código el dictamen agrupa varios códigos con
+                # secciones por cada uno — todos son válidos.
+                _codigos_validos = list(codigos_detectados) if codigos_detectados else None
+                # Los códigos que la red de los CUPS dejó como «código» nombran
+                # el servicio: no son la causal mal escrita (24-09-2026, GL-4639).
+                # El CUPS del renglón de la glosa tampoco (13-10-2026, N12-2).
+                _dictamen_cod_ok = _normalizar_codigo_dictamen(
+                    dictamen,
+                    codigo_det or "",
+                    _codigos_validos,
+                    _codigos_rotulados,
+                    codigo_del_renglon=str(locals().get("_codigo_del_renglon") or ""),
+                )
+                if _dictamen_cod_ok != dictamen:
+                    dictamen = _dictamen_cod_ok
+            except Exception as _e_ci:
+                logger.debug(f"[CODIGO-INCOHERENTE] red final no aplicada: {_e_ci}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Ronda 7 (16-jun-2026) — RED FINAL truncamiento (fix S).
+            #  Caso 13 NUEVA EPS: dictamen terminó "(ART. 2284/2023».)"
+            #  — paréntesis sin cerrar tras quedarse sin tokens. Cortamos
+            #  al último punto limpio y agregamos petición estándar.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_cerrado = _cerrar_truncamiento(dictamen)
+                if _dictamen_cerrado != dictamen:
+                    dictamen = _dictamen_cerrado
+            except Exception as _e_tr:
+                logger.debug(f"[TRUNCAMIENTO] red final no aplicada: {_e_tr}")
+
+            # 13-10-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL (3.ª vez).
+            # Batería 9c39ebc3, N19-1: la red del art. 168 de arriba quitó una
+            # cita que se apartaba de la norma, y el escrito salió NO LISTO por
+            # «un hallazgo GRAVE en la revisión de citas» de una cita que ya no
+            # estaba. Las redes de muletillas, la de la EPS genérica, la de
+            # mayúsculas, la del código y la del truncamiento corren después de
+            # la última revisión. Se repite aquí, si el texto cambió, para que la
+            # confianza y el porcentaje de abajo lean el reporte al día.
+            try:
+                if _texto_revisado is not None and _cambio_el_texto(
+                    _texto_revisado, _sin_la_voz_del_motor(dictamen)
+                ):
+                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
+                    verif_citas = _vc(
+                        _texto_revisado,
+                        eps=str(data.eps or ""),
+                        evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
+                        documentos_recibidos=_recibidos,
+                        primer_dia_del_servicio=locals().get("_primer_dia"),
+                    )
+            except Exception as _e_rf:
+                # Antes, `logger.debug`: el reporte quedaba del texto de antes (A3).
+                logger.warning(f"[REDES-FINALES] no se pudo re-revisar las citas: {_e_rf}")
+                _revisiones_fallidas.append("la segunda revisión de las citas")
+
+        except Exception as _e:
+            # Antes, `logger.debug` y a seguir: sin reporte no había hallazgo GRAVE que
+            # frenara, y el escrito salía LISTO sin revisar una cita (A3, 27-11-2026).
+            logger.warning(f"[CONFIDENCE] la revisión de citas falló: {_e}")
+            verif_citas = None
+            _revisiones_fallidas.append("la revisión de las citas")
+        return _LaRevisionDeLasCitas(
+            dictamen=dictamen,
+            verif_citas=verif_citas,
+            texto_revisado=_texto_revisado,
+            correcciones=locals().get("_correcciones"),
+            primer_dia=locals().get("_primer_dia"),
+            vc=locals().get("_vc"),
+            cifras_soat_cambiadas=locals().get("_cifras_soat_cambiadas"),
+            cifras_soat_sin_fuente=locals().get("_cifras_soat_sin_fuente"),
+            cuenta_soat_del_contrato=locals().get("_cuenta_soat_del_contrato"),
         )
 
     async def _las_redes_del_final(
@@ -24977,1897 +26985,71 @@ class GlosaService:
                 _recibidos = documentos_a_la_vista(str(locals().get("user_prompt") or ""))
         except Exception as _e_rec:
             logger.debug(f"[DOCS-RECIBIDOS] no se pudo saber qué recibió la IA: {_e_rec}")
-        try:
-            from app.services.citation_verifier import verificar_citas as _vc
-
-            # 05-10-2026 (GL-4917, decisión de Yesid) — EL PRIMER DÍA DE
-            # ATENCIÓN, para la norma derogada: si la derogaron antes de ese
-            # día, no regía para nada de lo atendido y el escrito no se radica
-            # así. Sale del RIPS que ya se leyó (gratis) o del que leyó la
-            # cuenta SOAT. Si la fecha vino del formulario —la radicación, que
-            # no dice cuándo empezó el servicio—, el RIPS se lee solo cuando el
-            # escrito sí cita una norma derogada.
-            _primer_dia = (
-                getattr(_rips_servicio, "primera_fecha", None)
-                if _rips_servicio is not None
-                else (locals().get("_primera_soat") or locals().get("_primera_del_rips"))
-            )
-            # El revisor lee el escrito del hospital, no los avisos del motor.
-            _texto_revisado = _sin_la_voz_del_motor(dictamen)
-            verif_citas = _vc(
-                _texto_revisado,
-                eps=str(data.eps or ""),
-                evidencia=_evidencia_leida,
-                texto_glosa=texto_base,
-                documentos_recibidos=_recibidos,
-                primer_dia_del_servicio=_primer_dia,
-            )
-            if (
-                _primer_dia is None
-                and _rips_servicio is None
-                and any(
-                    (i or {}).get("tipo") == "NORMA_DEROGADA"
-                    for i in (verif_citas or {}).get("issues") or []
-                )
-            ):
-                try:
-                    _primer_dia = await asyncio.to_thread(_primera_fecha_del_rips, data)
-                except Exception as _e_pd:  # noqa: BLE001 — sin RIPS, el aviso queda como estaba
-                    logger.debug(f"[NORMA-DEROGADA] RIPS no leído: {_e_pd}")
-                if _primer_dia:
-                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
-                    verif_citas = _vc(
-                        _texto_revisado,
-                        eps=str(data.eps or ""),
-                        evidencia=_evidencia_leida,
-                        texto_glosa=texto_base,
-                        documentos_recibidos=_recibidos,
-                        primer_dia_del_servicio=_primer_dia,
-                    )
-
-            # ═══════════════════════════════════════════════════════════
-            #  RED FINAL ronda 2 (12-jun-2026, fix #2): NUNCA radicar una
-            #  cita literal FALSA. El caso osteosíntesis salió ENTREGADO
-            #  con la cita inventada «...veintidós (22) días hábiles...»
-            #  marcada CITA_LITERAL_FALSA ALTA porque (a) con el QG OFF el
-            #  camino legacy no regenera por citas y el limpiador dinámico
-            #  solo elimina citas con número de norma (no literales), y
-            #  (b) con QG ON el ESCALAR_HUMANO entrega el "mejor" intento
-            #  con la cita adentro. Aquí, sobre el dictamen YA ensamblado
-            #  (incluye secciones multi-código), cada CITA_LITERAL_FALSA
-            #  pierde las comillas → paráfrasis neutra "EN LOS TÉRMINOS
-            #  DE...", y se re-verifica para que el badge refleje el texto
-            #  final.
-            #
-            #  07-10-2026 — RETIRADA (decisión de Yesid: «que quede NO
-            #  LISTO»). Desde el 08-09 un hallazgo GRAVE ya deja el escrito
-            #  NO LISTO (`_bloqueos_para_radicar`), así que la cita falsa no
-            #  se radica aunque nadie la toque. Volverla paráfrasis dejaba
-            #  escritos «LISTO» con frases rotas («LA CLÁUSULA PRIMERA: EN LOS
-            #  TÉRMINOS DE REGULAR LAS RELACIONES…», «EN LOS TÉRMINOS DE DE
-            #  CONFORMIDAD CON…»; B05-2, B08-2 y B27-3 de las baterías) y con
-            #  lo inventado todavía adentro, ya sin comillas. Ahora la cita se
-            #  queda como está y el aviso dice qué parte no está en la norma
-            #  o el contrato. `_descomillar_citas_falsas` queda en el código,
-            #  sin usar, por si se decide volver.
-            # ═══════════════════════════════════════════════════════════
-
-            # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07; R1 y R2
-            # de la revisión en contra). ¿El escrito lo escribió la IA, y falta la
-            # fecha del servicio? Sin la fecha, las redes de abajo que quitan un
-            # contrato no ponen «VIGENTE» (`_el_contrato_entre_las_partes`), el freno
-            # del final mira lo que afirma el escrito y la red del contrato vencido
-            # deja el escrito como lo escribió la IA. El texto fijo, la plantilla y la
-            # abstención no tienen segundo intento: siguen como antes.
-            _escrito_de_la_ia = str(locals().get("modelo_usado") or "") not in (
-                "texto_fijo",
-                "abstencion",
-                "plantilla",
-            )
-            _sin_fecha_de_la_ia = False
-            try:
-                from app.services.contrato_sin_fecha import es_ficha_sin_fecha as _es_sf_redes
-
-                _sin_fecha_de_la_ia = _escrito_de_la_ia and _es_sf_redes(locals().get("_ficha_vig"))
-            except Exception as _e_sfr:  # noqa: BLE001 — sin el dato, como antes
-                logger.debug(f"[CONTRATO-SIN-FECHA] redes: {_e_sfr}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 3 (16-jun-2026) — RED FINAL contratos ajenos.
-            #  Evidencia caso 5 (DISPENSARIO MEDICO citando "440-DIGSA/
-            #  DMBUG-2025"). El check_contrato_de_otra_eps del QG regenera
-            #  cuando dispara, pero el legacy (QG OFF) lo deja pasar. Esta
-            #  red, determinista, sustituye el número ajeno por "el
-            #  contrato vigente entre las partes" antes de entregar.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_ajeno = _neutralizar_contratos_ajenos(
-                    dictamen, str(data.eps or ""), sin_fecha=_sin_fecha_de_la_ia
-                )
-                if _dictamen_sin_ajeno != dictamen:
-                    dictamen = _dictamen_sin_ajeno
-            except Exception as _e_ca:
-                logger.debug(f"[CONTRATO-AJENO] red final no aplicada: {_e_ca}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  OT-027 (06-08-2026) — RED FINAL contrato inventado de cero.
-            #  La red de arriba solo caza números CONOCIDOS de otra
-            #  entidad. Uno que no existe en ninguna parte pasaba derecho:
-            #  la entidad lo busca en su sistema, no lo encuentra, y el
-            #  dictamen entero queda bajo sospecha. Va DESPUÉS de la de
-            #  contratos ajenos, que es más específica.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_inventado = _neutralizar_contratos_inventados(
-                    dictamen,
-                    str(data.eps or ""),
-                    texto_glosa=texto_base,
-                    sin_fecha=_sin_fecha_de_la_ia,
-                )
-                if _dictamen_sin_inventado != dictamen:
-                    dictamen = _dictamen_sin_inventado
-            except Exception as _e_ci:
-                logger.debug(f"[CONTRATO-INVENTADO] red final no aplicada: {_e_ci}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  OT-001 (05-08-2026) — RED FINAL cláusula sin respaldo.
-            #  Evidencia AU0401 FAMISANAR: "CLÁUSULA 4.2 DEL CONTRATO
-            #  S-13-1-03-1-04958" con 0 cláusulas cargadas en la base.
-            #  El contrato es real y es de FAMISANAR, así que las dos
-            #  guardas de contratos lo dejan pasar; nadie miraba el
-            #  número de cláusula.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_clausula = _neutralizar_clausulas_sin_respaldo(
-                    dictamen, str(data.eps or ""), texto_base, sin_fecha=_sin_fecha_de_la_ia
-                )
-                if _dictamen_sin_clausula != dictamen:
-                    dictamen = _dictamen_sin_clausula
-            except Exception as _e_cl:
-                logger.debug(f"[CLAUSULA-SIN-RESPALDO] red final no aplicada: {_e_cl}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  OT-015 (06-08-2026) — RED FINAL periodo inventado.
-            #  Evidencia AU0401 COMPENSAR: la glosa no traía fecha y el
-            #  dictamen salió con "EN EL PERIODO CORRESPONDIENTE AL AÑO
-            #  2023". Un año equivocado desacredita el documento entero.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_periodo = _neutralizar_periodo_inventado(
-                    dictamen,
-                    texto_base,
-                    contexto_pdf=contexto_pdf,
-                    # Las fechas del formulario también son del expediente:
-                    # si el gestor las escribió, el año no es una invención.
-                    fechas_expediente=" ".join(
-                        str(getattr(data, campo, "") or "")
-                        for campo in ("fecha_radicacion", "fecha_recepcion")
-                    ),
-                )
-                if _dictamen_sin_periodo != dictamen:
-                    dictamen = _dictamen_sin_periodo
-            except Exception as _e_pi:
-                logger.debug(f"[PERIODO-INVENTADO] red final no aplicada: {_e_pi}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  OT-017 (06-08-2026) — comillas huérfanas. Evidencia FA0201
-            #  de NUEVA EPS: «...SE RECHAZA LA GLOSA. "" SE SOLICITA...».
-            #  Va de última: limpia lo que dejen las redes anteriores.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_signos = _quitar_signos_vacios(dictamen)
-                if _dictamen_sin_signos != dictamen:
-                    dictamen = _dictamen_sin_signos
-                    logger.info("[SIGNOS-VACIOS] comillas o paréntesis huérfanos removidos")
-            except Exception as _e_sv:
-                logger.debug(f"[SIGNOS-VACIOS] limpieza no aplicada: {_e_sv}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 3 (16-jun-2026) — RED FINAL CUPS falsos.
-            #  Evidencia caso 4 (COOSALUD): "Verificar radicado 20260511"
-            #  → la IA escribió "código CUPS 20260511" (es yyyymmdd, no
-            #  CUPS). Se sustituye por "EL PROCEDIMIENTO FACTURADO".
-            # ═══════════════════════════════════════════════════════════
-            # 02-09-2026 — las pólizas, autorizaciones y radicados salen del
-            # texto mientras corren las redes numéricas y vuelven intactos.
-            _mapa_ids: dict[str, str] = {}
-            try:
-                dictamen, _mapa_ids = _enmascarar_identificadores(dictamen)
-            except Exception as _e_ma:
-                logger.debug(f"[IDENTIFICADORES] enmascarado no aplicado: {_e_ma}")
-            try:
-                _dictamen_sin_cups_falso = _neutralizar_cups_falsos(dictamen)
-                if _dictamen_sin_cups_falso != dictamen:
-                    dictamen = _dictamen_sin_cups_falso
-            except Exception as _e_cf:
-                logger.debug(f"[CUPS-FALSO] red final no aplicada: {_e_cf}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 32 (22-jul-2026) — RED FINAL factura citada como CUPS.
-            #  Evidencia: los 4 casos de prueba del 22-jul ("CUPS 224871",
-            #  "CUPS 225930", "CUPS 219004", "CUPS 220617") — en todos el
-            #  número citado era la FACTURA. La red estática no distingue
-            #  una factura de 6 dígitos de un CUPS real; esta compara
-            #  contra la factura del expediente, que sí conocemos.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_cups_factura = _neutralizar_cups_igual_factura(
-                    dictamen, str(getattr(data, "numero_factura", "") or "")
-                )
-                if _dictamen_sin_cups_factura != dictamen:
-                    dictamen = _dictamen_sin_cups_factura
-            except Exception as _e_cfx:
-                logger.debug(f"[CUPS-FACTURA] red final no aplicada: {_e_cfx}")
-
-            # 31-08-2026 — LO QUE LA MÁQUINA CORRIGIÓ, A LA VISTA.
-            # Las redes de abajo ya arreglan solas lo que la IA escribe mal, y
-            # lo hacían EN SILENCIO: el dictamen salía limpio y nadie sabía
-            # que se le habían quitado tres cosas. Se anota cada arreglo
-            # comparando el texto antes y después — sin tocar ninguna red, que
-            # siguen siendo funciones puras de texto a texto.
-            _correcciones: list[str] = []
-            # Lo que se corrigió ANTES de llegar aquí (la ficha contractual
-            # pisando el XML del modelo) también es una corrección que el
-            # gestor tiene que ver.
-            _correcciones += list(locals().get("_correcciones_previas") or [])
-            if locals().get("_quito_la_causal_del_servicio"):
-                _correcciones.append(
-                    "Quité del recuadro del servicio el código de la causal de la "
-                    "glosa. Una causal no es el código del procedimiento, y "
-                    "presentarla así deja al hospital en evidencia."
-                )
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 35 (25-08-2026) — RED FINAL CUPS sin respaldo.
-            #  Lote de 117 dictámenes de recepción: 19 citaron un CUPS
-            #  inexistente. El archivo de recepción no trae columna de
-            #  CUPS, así que la IA rellenó el hueco: el mismo 734101 salió
-            #  como "radiografía de maxilar inferior" y como "radiografía
-            #  de pierna". Se retira el número cuando no está en lo que la
-            #  IA leyó NI se puede verificar en el catálogo.
-            # ═══════════════════════════════════════════════════════════
-            # 31-08-2026 — la causal de ESTA glosa, fuera del cuerpo.
-            try:
-                _sin_causal_propia = _quitar_causal_propia_del_cuerpo(
-                    dictamen, str(locals().get("codigo_det") or "")
-                )
-                if _sin_causal_propia != dictamen:
-                    dictamen = _sin_causal_propia
-                    _correcciones.append(
-                        "El escrito presentaba el código de la glosa como si fuera "
-                        "el del procedimiento. Lo retiré: una causal de la entidad "
-                        "nunca es el CUPS del servicio, y presentarla así deja ver "
-                        "que el dictamen confundió las dos cosas."
-                    )
-            except Exception as _e_cp:
-                logger.debug(f"[CAUSAL-PROPIA] red no aplicada: {_e_cp}")
-
-            # 01-09-2026 — y la misma pasada, dirigida al renglón del servicio.
-            try:
-                _linea_ok = _limpiar_linea_servicio_objetado(
-                    dictamen, str(locals().get("codigo_det") or "")
-                )
-                if _linea_ok != dictamen:
-                    dictamen = _linea_ok
-                    logger.info("[LINEA-SERVICIO] causal retirada del renglón del servicio")
-            except Exception as _e_ls:
-                logger.debug(f"[LINEA-SERVICIO] red no aplicada: {_e_ls}")
-
-            # 28-09-2026 — si al final el escrito de una CL con plantilla del
-            # banco sigue sin la razón clínica (la IA ignoró la regla ④, o la
-            # puso después del cierre y se recortó), se dice en «Revisado».
-            try:
-                from app.services.few_shot_gold import (
-                    es_modo_plantilla as _modo_plantilla_f,
-                    tiene_razon_clinica as _razon_clinica_f,
-                )
-
-                if (
-                    str(locals().get("codigo_det") or "").upper().startswith("CL")
-                    and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
-                    and not _razon_clinica_f(
-                        _solo_texto_argumento(dictamen) or dictamen,
-                        sin_soportes=bool(locals().get("_aviso_expediente_vacio"))
-                        or _sin_soporte_alguno,
-                    )
-                ):
-                    _correcciones.append(
-                        "OJO: el escrito copia la plantilla de pertinencia del banco HUS y no "
-                        "trae la razón clínica del servicio objetado. Antes de radicar, agregue "
-                        "por qué hacía falta, con el documento, la página y la fecha de los "
-                        "soportes: es lo que la entidad objeta."
-                    )
-            except Exception as _e_r4f:
-                logger.debug(f"[REGLA-4] aviso final no aplicado: {_e_r4f}")
-
-            # 29-09-2026 (GL-4680) — si el escrito sale con dos encabezados
-            # «ESE HUS NO ACEPTA…», se dice. No se reescribe ni se reintenta
-            # (ver `validador_dictamen._RE_ENCABEZADO_DE_LA_CASA`): cuál bloque
-            # queda y cómo se une el otro lo decide el auditor.
-            try:
-                if _escrito_con_dos_encabezados(dictamen):
-                    _correcciones.append(
-                        "OJO: el escrito tiene dos encabezados «ESE HUS NO ACEPTA…» y se lee "
-                        "como dos escritos pegados. Antes de radicar, deje uno solo y pase el "
-                        "otro bloque a un párrafo del mismo escrito, sin borrar lo que dice: "
-                        "ahí suele estar la razón clínica."
-                    )
-            except Exception as _e_enc:
-                logger.debug(f"[DOS-ENCABEZADOS] aviso final no aplicado: {_e_enc}")
-
-            # 01-09-2026 (GL-149) — CIFRAS QUE NADIE CALCULÓ.
-            try:
-                # Si el argumento no lo escribió la IA (plantilla fija,
-                # abstención), no hay «modelo hablando de plata» que vigilar.
-                _es_de_la_ia = str(locals().get("modelo_usado") or "") not in (
-                    "texto_fijo",
-                    "abstencion",
-                    "plantilla",
-                )
-                _respaldo_plata = " ".join(
-                    str(x or "")
-                    for x in (
-                        (locals().get("_ficha_vig") or {}).get("tarifa"),
-                        locals().get("_parr_tar"),
-                    )
-                )
-                _plata = (
-                    _afirmacion_financiera_del_modelo(
-                        _solo_texto_argumento(dictamen) or "", _respaldo_plata
-                    )
-                    if _es_de_la_ia
-                    else []
-                )
-                if _plata:
-                    # Con la fecha del RIPS (25-09-2026) el motor sí sabe la
-                    # fecha: no se le dice al gestor que no la tiene.
-                    _por_que = (
-                        "El motor no tiene el tarifario ni la fecha del servicio"
-                        if _fecha_servicio is None
-                        else "El motor no hizo esa cuenta"
-                    )
-                    _correcciones.append(
-                        "OJO: la argumentación afirma cosas de dinero que el motor "
-                        "no calculó (" + ", ".join(_plata) + "). " + _por_que + ": a la "
-                        "entidad le basta pedir la liquidación para tumbar la "
-                        "respuesta. Bórrelas o respáldelas antes de radicar."
-                    )
-                    logger.warning(f"[PLATA-INVENTADA] el modelo escribió: {_plata}")
-            except Exception as _e_pi2:
-                logger.debug(f"[PLATA-INVENTADA] red no aplicada: {_e_pi2}")
-
-            # 08-09-2026 (caso 1, TA0701 COOSALUD) — EL ESCRITO CONTRA LA
-            # FICHA DEL PROPIO MOTOR. Esto BLOQUEA, no avisa: el aviso de
-            # «plata que el motor no calculó» ya había visto algo y el
-            # dictamen salió igual con el sello verde.
-            try:
-                _contra = _contradice_la_ficha_contractual(
-                    _solo_texto_argumento(dictamen) or "",
-                    locals().get("_ficha_vig"),
-                    texto_glosa=str(locals().get("texto_ia") or texto_base or ""),
-                )
-                if _contra:
-                    _detalle = "; ".join(_contra)
-                    # 14-10-2026 (b5dd0fd1, CON-01 y H06): «En una glosa de tarifa…»
-                    # solo si lo es (N12-3 es AU2302). El título no cambia: es la marca.
-                    _fin_cf = (
-                        "En una glosa de tarifa, eso es concederle lo que objetó. <b>Corrija "
-                        "la argumentación para que hable de la tarifa pactada real antes "
-                        "de radicar.</b>"
-                        if str(locals().get("codigo_det") or "").upper().startswith("TA")
-                        else "<b>Corrija la argumentación antes de radicar.</b>"
-                    )
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO '
-                        "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"La argumentación {_detalle}. El contrato está cargado en el "
-                        "motor y sale impreso en el recuadro de este mismo dictamen: a "
-                        "la entidad le basta leerlo —o abrir su copia del contrato— "
-                        f"para tumbar la respuesta sin discutir el fondo. {_fin_cf}</p></div>"
-                    )
-                    _correcciones.append(
-                        "OJO: la argumentación contradice el contrato que el motor "
-                        f"tiene cargado ({_detalle}). El dictamen quedó marcado como "
-                        "NO listo para radicar."
-                    )
-                    logger.warning(f"[CONTRADICE-FICHA] {_detalle}")
-            except Exception as _e_cf3:
-                logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
-            try:
-                _confirma_mat = confirmar_el_precio_del_material(
-                    _solo_texto_argumento(dictamen) or "", locals().get("_ficha_vig")
-                )
-                if _confirma_mat:
-                    dictamen = dictamen.rstrip() + "\n\n" + _confirma_mat
-            except Exception as _e_p99:  # noqa: BLE001 — sin el aviso, como antes
-                logger.debug(f"[P-99] aviso no aplicado: {_e_p99}")
-            # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): «El papel
-            # trae un aviso con la norma y la cuenta, y el gestor decide si acepta
-            # antes de radicar.» Con la entidad sin contrato y la fecha cierta del
-            # servicio. Es un dato que decide el gestor, no un defecto del texto
-            # (`marcas_de_bloqueo.MOTIVOS_QUE_SON_DATOS`). Va también con el texto
-            # fijo, que pide el valor facturado «conforme al manual tarifario SOAT».
-            try:
-                from app.services.soat_sin_contrato import (
-                    aviso as _aviso_sc,
-                    defiende_con_el_soat as _defiende_soat_fin,
-                    la_cuenta as _la_cuenta_fin,
-                )
-
-                _cuenta_fin = (
-                    _la_cuenta_fin(
-                        str(cups_verificado or ""),
-                        getattr(_fecha_servicio_cierta, "year", None),
-                        str(locals().get("texto_ia") or texto_base or ""),
-                    )
-                    if _entidad_sin_contrato(str(data.eps or ""), locals().get("_ficha_vig"))
-                    else None
-                )
-                if _cuenta_fin:
-                    dictamen = dictamen.rstrip() + _aviso_sc(
-                        _cuenta_fin,
-                        _defiende_soat_fin(_solo_texto_argumento(dictamen) or ""),
-                    )
-                    logger.info(
-                        f"[SOAT-SIN-CONTRATO] {_cuenta_fin['cups']}: facturado "
-                        f"{_cuenta_fin['facturado']}, SOAT {_cuenta_fin['valor_pleno']}"
-                    )
-            except Exception as _e_asc:  # noqa: BLE001 — sin el aviso, como antes
-                logger.debug(f"[SOAT-SIN-CONTRATO] aviso no aplicado: {_e_asc}")
-
-            # ── Sin la fecha del servicio no se afirma el contrato (14-10-2026) ──
-            # Decisión de Yesid del 14-10 (batería b5dd0fd1, H07 y H17): «No
-            # determinado, y NO LISTO — El recuadro dice "no determinado (falta la
-            # fecha del servicio)", sin liquidación. Si el escrito afirma la vigencia
-            # o la tarifa del contrato, segundo intento y NO LISTO.» El segundo
-            # intento ya se pidió (`_defectos_que_bloquean`); si el escrito sigue
-            # afirmándolo, esto lo deja NO LISTO. Solo lo que escribió la IA: el
-            # texto fijo y la plantilla no tienen segundo intento. No reescribe nada.
-            try:
-                from app.services.contrato_sin_fecha import (
-                    afirmaciones_del_contrato as _afirma_ctr_fin,
-                    es_ficha_sin_fecha as _es_ficha_fin,
-                )
-
-                _frases_ctr = (
-                    _afirma_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
-                    if _escrito_de_la_ia and _es_ficha_fin(locals().get("_ficha_vig"))
-                    else []
-                )
-                if _frases_ctr:
-                    _detalle_sf = " / ".join(f"«{f}»" for f in _frases_ctr)
-                    dictamen = dictamen.rstrip() + recuadro_contrato_sin_fecha(_frases_ctr)
-                    _correcciones.append(
-                        "OJO: falta la fecha del servicio y el escrito afirma la "
-                        "vigencia o la tarifa del contrato. El dictamen quedó marcado como "
-                        "NO listo para radicar."
-                    )
-                    logger.warning(f"[CONTRATO-SIN-FECHA] {_detalle_sf[:300]}")
-            except Exception as _e_sf3:
-                logger.debug(f"[CONTRATO-SIN-FECHA] freno no aplicado: {_e_sf3}")
-
-            # ── Con una entidad sin contrato, el escrito no afirma uno (24-11-2026) ──
-            # UISALUD, factura HUS0000550157: la respuesta GI-30-5502-2026 habló de un
-            # «ANEXO TARIFARIO ADJUNTO AL CONTRATO» que no existe. El segundo intento
-            # ya se pidió (`_defectos_que_bloquean`); si el escrito sigue afirmándolo,
-            # esto lo deja NO LISTO. Solo lo que escribió la IA, como el freno de
-            # arriba. No reescribe nada (no es una red).
-            try:
-                from app.services.contrato_sin_fecha import (
-                    afirmaciones_de_un_contrato as _afirma_un_ctr_fin,
-                )
-
-                _frases_sc_fin = (
-                    _afirma_un_ctr_fin(_todo_el_escrito(dictamen), eps=str(data.eps or ""))
-                    if _escrito_de_la_ia
-                    and _entidad_sin_contrato(str(data.eps or ""), locals().get("_ficha_vig"))
-                    else []
-                )
-                if _frases_sc_fin:
-                    from html import escape as _esc_sc
-
-                    _detalle_sc = " / ".join(f"«{f}»" for f in _frases_sc_fin)
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA UN '
-                        "CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        # Sin la palabra «argumentación» (ver el recuadro de arriba).
-                        "Ni la malla ni coordinación tienen un contrato con esta entidad, y "
-                        f"el escrito afirma uno: {_esc_sc(_detalle_sc)}. <b>Quite esas "
-                        "frases antes de radicar.</b> Si el contrato sí existe, hay que "
-                        "cargarlo en el motor y volver a analizar."
-                        "</p></div>"
-                    )
-                    _correcciones.append(
-                        "OJO: el motor no conoce ningún contrato con esta entidad y el "
-                        "escrito afirma uno. El dictamen quedó marcado como NO listo para "
-                        "radicar."
-                    )
-                    logger.warning(f"[CONTRATO-INVENTADO] {_detalle_sc[:300]}")
-            except Exception as _e_sc3:  # noqa: BLE001 — sin el freno, como antes
-                logger.debug(f"[CONTRATO-INVENTADO] freno no aplicado: {_e_sc3}")
-
-            # ── Los frenos del escrito de la IA, sin IA (25-11-2026, tarea 55) ──
-            # HUS0000577566 (FAMISANAR): «LA EPS APLICÓ UN CÓDIGO SOAT DIFERENTE
-            # (CÓDIGO 39130)» —el 39130 se lo dio el motor: es el SOAT del mismo
-            # servicio—, «EL DOCUMENTO SOLICITADO» en una glosa de tarifa y el escrito
-            # sin la fila del Anexo 1 que el motor le dio a la IA. Frenan y no
-            # corrigen (`frenos_del_escrito`). Solo lo que escribió la IA.
-            if _escrito_de_la_ia:
-                try:
-                    from app.services.cobertura_pbs import filas_que_se_le_dieron
-
-                    # Lo que el escrito puede mostrar: la glosa, los soportes leídos y
-                    # lo que el motor le dio a la IA (el prompt y la tarifa).
-                    _fuentes_del_escrito = [
-                        texto_base,
-                        contexto_pdf,
-                        locals().get("user_prompt"),
-                        info_tarifa,
-                        locals().get("cups_verificado"),
-                    ]
-                    _filas_dadas = (
-                        filas_que_se_le_dieron(locals().get("texto_ia") or texto_base)
-                        if locals().get("_dato_del_plan")
-                        else []
-                    )
-                    dictamen = _con_los_frenos_del_escrito(
-                        dictamen,
-                        texto_glosa=texto_base,
-                        fuentes="\n".join(str(x or "") for x in _fuentes_del_escrito),
-                        codigo=str(codigo_det or ""),
-                        filas_del_plan=_filas_dadas,
-                        correcciones=_correcciones,
-                        eps=str(data.eps or ""),
-                    )
-                except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
-                    logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
-
-            # ── F6 (02-12-2026): el quality gate no aprobó el escrito ──
-            # Con QUALITY_GATE_ENABLED, si ninguna versión pasó las revisiones del
-            # gate (ESCALAR_HUMANO), el «mejor intento» salía como un escrito más. El
-            # plan: «si el refinamiento falla, sale NO LISTO con el motivo». El
-            # recuadro lleva la marca de `marcas_de_bloqueo` y no toca el escrito.
-            _qg_final = locals().get("_qg_resultado")
-            if (
-                locals().get("_dictamen_via_qg")
-                and _qg_final is not None
-                and _qg_final.estado != "APROBADO"
-            ):
-                try:
-                    from app.services.quality_gate_adapter import (
-                        AVISO_DEL_FRENO,
-                        recuadro_no_aprobado,
-                    )
-
-                    dictamen = dictamen.rstrip() + recuadro_no_aprobado(_qg_final)
-                    _correcciones.append(AVISO_DEL_FRENO)
-                    logger.warning(
-                        f"[QG] escrito no aprobado ({_qg_final.estado}, "
-                        f"{_qg_final.score_final}/100): NO LISTO"
-                    )
-                except Exception as _e_qg:  # noqa: BLE001 — se dice en el registro
-                    logger.warning(f"[QG] no se pudo poner el freno del gate: {_e_qg}")
-
-            # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
-            # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
-            # el defecto era el mismo: afirmaban que el valor «se ajusta» o
-            # «corresponde EXACTAMENTE» sin escribir un número. Esto BLOQUEA,
-            # como la red de arriba: el motor ya le entrega a la IA la
-            # liquidación del CUPS (ver `contexto_tarifa_oficial`), así que un
-            # escrito sin cuenta es un escrito que no la usó.
-            try:
-                _sin_cuenta = _glosa_de_tarifa_sin_una_cifra(
-                    _solo_texto_argumento(dictamen) or "",
-                    str(locals().get("codigo_det") or ""),
-                )
-                # 09-10-2026 (revisión del freno ampliado): el texto fijo del
-                # match perfecto lo escribe el motor con lo facturado y lo
-                # pactado comprobados a un peso. Cuando lo objetado es lo mismo,
-                # las tres cifras son una sola y el freno lo leía «sin cifra».
-                if str(locals().get("tipo_glosa") or "") == "TARIFA_MATCH_PERFECTO":
-                    _sin_cuenta = ""
-                if _sin_cuenta:
-                    dictamen = dictamen.rstrip() + recuadro_tarifa_sin_una_cifra()
-                    _correcciones.append(
-                        "OJO: es una glosa de tarifa y la respuesta no trae una sola "
-                        "cifra. El dictamen quedó marcado como NO listo para radicar."
-                    )
-                    logger.warning("[TARIFA-SIN-CUENTA] escrito de tarifa sin liquidación")
-            except Exception as _e_sc:
-                logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_sc}")
-
-            # 15-09-2026 (tanda 5) — LA CUENTA QUE EL MOTOR YA HIZO. La red de
-            # arriba se conformaba con una cifra cualquiera, y el valor objetado
-            # repetido de vuelta contaba como cifra. Esta pregunta lo único que
-            # importa: el motor liquidó el CUPS y se lo entregó a la IA, ¿la IA
-            # lo usó? Si no, no se radica.
-            try:
-                _sin_la_cuenta_del_motor = _la_liquidacion_calculada_no_aparece(
-                    _solo_texto_argumento(dictamen) or "",
-                    str(getattr(data, "tabla_excel", "") or ""),
-                    str(locals().get("codigo_det") or ""),
-                )
-                _ct_lq = locals().get("_cuenta_tarifa")
-                if _sin_la_cuenta_del_motor and getattr(_ct_lq, "decide_el_auditor", False):
-                    # 08-10-2026 (revisión del cambio del 07-10). El motor SÍ hizo
-                    # la cuenta con el contrato vigente y le da la razón a la
-                    # entidad (`generador.tarifas`, «favorece a la entidad»): un
-                    # escrito que pide el 100 % no es un dato que falta, es un
-                    # defecto. Queda NO LISTO como antes del 07-10, con su recuadro
-                    # rojo, y la decisión de cuánto defender es del auditor.
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL MOTOR HIZO LA '
-                        "CUENTA Y EL ESCRITO NO LA MUESTRA</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El motor liquidó este servicio con el contrato que regía el día "
-                        "del servicio y la cuenta le da la razón a la entidad (lo dice el "
-                        "recuadro «LA CUENTA DE LA TARIFA FAVORECE A LA ENTIDAD»). El "
-                        "escrito pide el pago íntegro sin ninguna cifra. <b>Decida con el "
-                        "área cuánto se defiende y escriba la cuenta antes de radicar.</b>"
-                        "</p></div>"
-                    )
-                    _correcciones.append(
-                        "OJO: el motor hizo la cuenta con el contrato y le da la razón a la "
-                        "entidad, y el escrito pide el pago íntegro. El dictamen quedó "
-                        "marcado como NO listo para radicar."
-                    )
-                elif _sin_la_cuenta_del_motor:
-                    # 07-10-2026: es un dato que falta, no un defecto del texto.
-                    # Con contrato vigente y el CUPS en su anexo, el motor pone él
-                    # mismo la cuenta (`_parrafo_tarifario_determinista`) y esto no
-                    # sale. Sale cuando no pudo: sin fecha, con el contrato
-                    # vencido, sin contrato o sin el CUPS en el anexo. Qué tarifa
-                    # rige entonces es plata del hospital y lo decide el auditor;
-                    # el aviso le da la liquidación del tarifario como referencia.
-                    #
-                    # 08-10-2026: sin la frase «contrato vigente», que la red del
-                    # contrato vencido (`_no_afirmar_contrato_vencido`) reescribía
-                    # en «CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES».
-                    from html import escape as _esc_lq
-
-                    try:
-                        from app.services.tarifas_oficiales import (
-                            contexto_de_los_cups_del_texto as _liq_ref,
-                        )
-
-                        # 28-10-2026 (prueba a mano de Yesid, caso 4): la referencia
-                        # escrita para Cartera, de usted, y completa. Antes era la
-                        # que recibe la IA («úsalo como referencia»), cortada a los
-                        # 400 caracteres: terminaba en «…ESE HUS,».
-                        _referencia = _liq_ref(
-                            str(getattr(data, "tabla_excel", "") or ""), para_el_auditor=True
-                        )
-                    except Exception:  # noqa: BLE001 — sin la referencia, el aviso igual
-                        _referencia = ""
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ COMPLETE LA CUENTA '
-                        "DE TARIFA ANTES DE RADICAR</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                        "El motor no pudo hacer la cuenta con el contrato que regía el día "
-                        "del servicio, y por eso no la escribió. En una glosa de tarifa "
-                        "gana quien hace la cuenta: escriba en el escrito la tarifa que "
-                        "rige, las UVB o la multiplicación y el total, y compárelos con lo "
-                        "facturado. Es un dato que falta, no un error del escrito."
-                        + (
-                            "<br><b>Como referencia, el tarifario oficial da:</b><br>"
-                            # Renglón por renglón y sin cortar: un recorte por
-                            # caracteres deja la frase a medias.
-                            + "<br>".join(
-                                _esc_lq(" ".join(_renglon.split()))
-                                for _renglon in str(_referencia).splitlines()
-                                if _renglon.strip()
-                            )
-                            if _referencia
-                            else ""
-                        )
-                        + "</p></div>"
-                    )
-                    # Sin «antes de radicar»: eso la pantalla lo pinta en la caja
-                    # «Revise», y el dato ya va en la franja del veredicto.
-                    _correcciones.append(
-                        "OJO: es una glosa de tarifa y el motor no pudo hacer la cuenta "
-                        "con el contrato que regía ese día: la cifra queda como dato por "
-                        "completar (lo dice el recuadro ámbar)."
-                    )
-                    logger.warning("[LIQUIDACION-IGNORADA] la IA no usó la cuenta del motor")
-            except Exception as _e_lq:
-                logger.debug(f"[LIQUIDACION-IGNORADA] red no aplicada: {_e_lq}")
-
-            # 15-09-2026 — ¿EL ESCRITO CONTESTA LO QUE LE PREGUNTARON?
-            # La glosa del traslado en ambulancia pedía «la resolución interna de
-            # tarifas» y el dictamen habló de la historia clínica, con siete
-            # resoluciones y el sello verde. Todas las mallas del motor estaban en
-            # verde y la glosa se perdía igual, porque la entidad da por no
-            # contestado lo que no le nombran y descuenta sin entrar al fondo.
-            #
-            # El listón es bajo a propósito: basta con que el escrito nombre UNA de
-            # las palabras que distinguen el reclamo. No se califica la redacción —
-            # se caza al escrito que se fue por otro lado por completo.
-            #
-            # 28-09-2026 — y ahora también con la observación de la entidad, la
-            # frase que la caja de conceptos pone al final del texto (corrida de la
-            # tarde de la HUS0000538275: el AU0602 y el CL0101 contestaron otra
-            # cosa y salieron en verde). Ver `lo_que_pide_la_entidad`. El escrito
-            # se lee sin la tabla ni la relación de soportes (`_solo_texto_argumento`).
-            try:
-                from app.services.lo_que_pide_la_entidad import (
-                    el_escrito_contesta,
-                    lo_que_echa_de_menos,
-                    por_que_no_contesta,
-                )
-
-                # Solo en una defensa que redactó la IA (revisión del 28-09). Una
-                # aceptación (RE9702), una extemporánea o una abstención son textos
-                # fijos: no contestan la objeción porque no la discuten, y bloquearlas
-                # mandaba el recuadro rojo hasta la celda del Excel que se radica.
-                _defensa_de_la_ia = (
-                    str(locals().get("modo_resp") or "defender") == "defender"
-                    and not locals().get("es_extemporanea")
-                    and str(locals().get("modelo_usado") or "")
-                    not in ("texto_fijo", "abstencion", "plantilla")
-                )
-                _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
-                if not _defensa_de_la_ia:
-                    _reclamo_eps = {}
-                # 27-10-2026 (MP-13): sin la frase que puso el motor para nombrar
-                # el soporte. Trae las palabras de la objeción («… LA EPICRISIS»),
-                # y un escrito que se iba por otro lado salía LISTO.
-                _argumento_eps = _ubic.sin_el_parrafo(
-                    _solo_texto_argumento(dictamen) or "", _parrafo_de_citas
-                )
-                if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
-                    _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
-                    dictamen = dictamen.rstrip() + recuadro_no_contesta(_por_que)
-                    # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
-                    # en «Revisado» («no hace falta que haga nada»).
-                    _correcciones.append(
-                        f"OJO: {_por_que} Contéstelo antes de radicar: el dictamen quedó "
-                        "marcado como NO listo."
-                    )
-                    logger.warning(
-                        f"[NO-CONTESTA] la entidad {'objeta' if _reclamo_eps.get('origen') else 'pide'} "
-                        f"«{_reclamo_eps['objeto'][:60]}» y el escrito no lo contesta"
-                    )
-            except Exception as _e_tsc:
-                logger.debug(f"[NO-CONTESTA] red no aplicada: {_e_tsc}")
-
-            # 15-09-2026 — JURAR QUE SE CUMPLE UN ANEXO QUE NO SE PUEDE LEER.
-            # Tres de los cinco dictámenes de la tanda 1 (soportes) se
-            # defendieron así. Se levanta sola cuando el anexo se cargue.
-            try:
-                _sin_anexo = _afirma_cumplir_un_anexo_que_no_se_puede_leer(
-                    _solo_texto_argumento(dictamen) or ""
-                )
-                if _sin_anexo:
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">AFIRMA CUMPLIR UN '
-                        "ANEXO QUE EL MOTOR NO PUEDE LEER</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El escrito jura cumplir un anexo técnico de soportes que el "
-                        "motor no tiene cargado. Ese anexo es el que dice qué soportes "
-                        "son exigibles y es el que decide una glosa de soportes: a la "
-                        "entidad le basta abrirlo para tumbar la respuesta. <b>Relacione "
-                        "los soportes que SÍ están en el expediente, con su folio, en "
-                        "vez de jurar que se cumple la lista completa.</b></p></div>"
-                    )
-                    _correcciones.append(
-                        "OJO: el escrito afirma cumplir un anexo técnico que el motor no "
-                        "tiene cargado. El dictamen quedó marcado como NO listo para radicar."
-                    )
-                    logger.warning("[ANEXO-NO-CARGADO] el escrito jura cumplir un anexo")
-            except Exception as _e_anx:
-                logger.debug(f"[ANEXO-NO-CARGADO] red no aplicada: {_e_anx}")
-
-            # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
-            # objetaba $19.500 y el texto radicable decía «POR UN VALOR
-            # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
-            # número no cuadra y desestima sin entrar al fondo.
-            try:
-                # 30-09-2026 (batería, B10 y B11): cada sección de otro código
-                # se compara con el valor que el motor le dio a SU código —el
-                # propio si el reparto es seguro; si no, el de la glosa entera,
-                # como en `multi_codigo._generar_seccion_codigo`—.
-                _valor_de_cada_codigo: dict[str, str] = {}
-                if len(codigos_detectados) > 1:
-                    from app.services.multi_codigo import valores_por_codigo as _vpc_cq
-
-                    _reparto_cq = _vpc_cq(texto_base, codigos_detectados)
-                    _glosa_entera_cq = str(locals().get("valor_de_la_glosa") or "")
-                    _valor_de_cada_codigo = {
-                        c: _reparto_cq.get(c) or _glosa_entera_cq for c in codigos_detectados
-                    }
-                    _valor_de_cada_codigo[codigo_det] = str(locals().get("valor_raw") or "")
-                _cifras_malas = _cifra_del_escrito_no_es_la_de_la_glosa(
-                    dictamen, locals().get("valor_raw"), _valor_de_cada_codigo
-                )
-                if _cifras_malas:
-                    _det_c = "; ".join(_cifras_malas)
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA CIFRA DEL '
-                        "ESCRITO NO ES LA DE LA GLOSA</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"En el texto que se radica, {_det_c}. La entidad tiene la "
-                        "factura: le basta comparar para desestimar la respuesta sin "
-                        "entrar en el fondo. <b>Corrija la cifra antes de radicar.</b>"
-                        "</p></div>"
-                    )
-                    _correcciones.append(
-                        f"OJO: la cifra del escrito no cuadra con la glosa ({_det_c}). "
-                        "El dictamen quedó marcado como NO listo para radicar."
-                    )
-                    logger.warning(f"[CIFRA-QUE-NO-CUADRA] {_det_c}")
-            except Exception as _e_cq:
-                logger.debug(f"[CIFRA-QUE-NO-CUADRA] red no aplicada: {_e_cq}")
-
-            # 06-10-2026 (caso N17; decisión de Yesid, «sin adivinar»). Si el
-            # valor de la glosa mezcla las dos formas de escribir cifras
-            # («1.234,567.00»), el motor no lo convierte y el escrito no se
-            # radica hasta que el auditor ponga la cifra.
-            try:
-                _cifra_dudosa = _valor_sin_formato_claro(locals().get("valor_raw"))
-                if _cifra_dudosa:
-                    from html import escape as _esc_vd
-
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL VALOR DE LA GLOSA '
-                        "NO SE PUEDE LEER SIN ADIVINAR</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "La glosa trae el valor objetado escrito así: "
-                        f"«{_esc_vd(_cifra_dudosa)}». Mezcla puntos y comas de una forma "
-                        "que no dice cuáles son los miles y cuáles los centavos, y el "
-                        "motor no lo convirtió para no cambiar la plata. <b>Escriba el "
-                        "valor objetado en pesos colombianos (por ejemplo, $ 1.234.567) "
-                        "y vuelva a analizar, o corríjalo en el escrito antes de "
-                        "radicar.</b></p></div>"
-                    )
-                    _correcciones.append(
-                        f"OJO: el valor de la glosa («{_cifra_dudosa}») no se puede leer "
-                        "sin adivinar. El dictamen quedó marcado como NO listo para radicar."
-                    )
-                    logger.warning(f"[VALOR-DUDOSO] {_cifra_dudosa}")
-            except Exception as _e_vd:
-                logger.debug(f"[VALOR-DUDOSO] red no aplicada: {_e_vd}")
-
-            # 02-09-2026 — TRIAGE, CIE-10 O FECHAS QUE NINGÚN PDF TRAE.
-            # 13-10-2026 (N17): lo que escribió el motor —su párrafo de tarifa,
-            # la ficha y las fechas de la malla— no se le pide al auditor en la
-            # historia clínica.
-            try:
-                _ficha_cl = locals().get("_ficha_vig") or {}
-                _lo_del_motor = " ".join(
-                    [
-                        str(locals().get("_parr_tar") or ""),
-                        " ".join(str(v or "") for v in _ficha_cl.values()),
-                        _fechas_de_la_malla(str(getattr(data, "eps", "") or "")),
-                    ]
-                )
-                _clinico = _hechos_clinicos_sin_respaldo(
-                    _solo_texto_argumento(dictamen) or "", contexto_pdf or "", _lo_del_motor
-                )
-                if _clinico:
-                    _correcciones.append(
-                        "OJO: el escrito afirma datos clínicos que no están en ningún "
-                        "PDF aportado (" + ", ".join(_clinico) + "). Si la entidad abre "
-                        "la historia y no los encuentra, no pierde la glosa: expone al "
-                        "hospital. Compruébelos en la historia clínica o bórrelos."
-                    )
-                    logger.warning(f"[CLINICO-SIN-RESPALDO] {_clinico}")
-            except Exception as _e_cl:
-                logger.debug(f"[CLINICO-SIN-RESPALDO] red no aplicada: {_e_cl}")
-
-            _codigos_rotulados: list[str] = []
-            try:
-                _codigo_del_renglon = (
-                    _servicio_del_renglon_del_concepto(texto_base or "") or ("", "")
-                )[0]
-                # Los servicios del grupo de «⚡ Analizar todos» (MG-24), si los hay.
-                from app.services.factura_de_compra import renglones_del_grupo
-
-                _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
-                    dictamen,
-                    _evidencia_leida,
-                    str(locals().get("codigo_det") or ""),
-                    _codigos_rotulados,
-                    codigo_del_renglon=_codigo_del_renglon,
-                    codigos_de_la_glosa=[
-                        r["codigo"] for r in renglones_del_grupo(texto_base or "")
-                    ],
-                )
-                if _dictamen_cups_respaldado != dictamen:
-                    dictamen = _dictamen_cups_respaldado
-                    _correcciones.append(
-                        "Retiré códigos que el escrito llamaba CUPS y no están en el "
-                        "catálogo oficial. La entidad cruza los CUPS contra su sistema: "
-                        "uno que no encuentre le sirve para ratificar la glosa."
-                    )
-                    # 28-08-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL.
-                    # Dictamen GL-134 corrido en el hospital: la red ya había
-                    # quitado el rótulo de CUPS al 380125 —en el escrito quedó
-                    # como «código»— y aun así el sello seguía diciendo
-                    # «CUPS_INEXISTENTE · CUPS 380125» en severidad ALTA.
-                    # El motivo: el revisor de citas corre ANTES que las redes,
-                    # así que describía una versión del documento que ya no
-                    # existe. El gestor lee un hallazgo grave sobre algo que ya
-                    # no está — y de ahí a no creerle al sello hay un paso.
-                    # Se vuelve a revisar, como ya se hacía tras descomillar.
-                    try:
-                        _texto_revisado = _sin_la_voz_del_motor(dictamen)
-                        verif_citas = _vc(
-                            _texto_revisado,
-                            eps=str(data.eps or ""),
-                            evidencia=_evidencia_leida,
-                            texto_glosa=texto_base,
-                            documentos_recibidos=_recibidos,
-                            primer_dia_del_servicio=locals().get("_primer_dia"),
-                        )
-                    except Exception as _e_rev:
-                        logger.debug(f"[CUPS-SIN-RESPALDO] no se pudo re-revisar: {_e_rev}")
-            except Exception as _e_csr:
-                logger.debug(f"[CUPS-SIN-RESPALDO] red final no aplicada: {_e_csr}")
-            try:
-                dictamen = _desenmascarar(dictamen, _mapa_ids)
-            except Exception as _e_dm:
-                logger.debug(f"[IDENTIFICADORES] desenmascarado no aplicado: {_e_dm}")
-
-            # Ronda 22 — RED FINAL: norma citada para el tema equivocado
-            # (caso ECOOPSOS: Ley 1388/2010 —cáncer— citada para discapacidad
-            # auditiva). Defensa en profundidad de la regla 8.terdecies.
-            try:
-                _dictamen_norma_ok = _corregir_norma_mal_aplicada(dictamen)
-                if _dictamen_norma_ok != dictamen:
-                    dictamen = _dictamen_norma_ok
-            except Exception as _e_nm:
-                logger.debug(f"[NORMA-TEMA-EQUIVOCADO] red final no aplicada: {_e_nm}")
-
-            # Foto del texto antes de las tres redes de normas, para saber
-            # después si hay que volver a revisar las citas.
-            _dictamen_antes_de_las_redes_de_normas = dictamen
-
-            # 25-08-2026 — RED FINAL: norma real citada con el año cambiado
-            # ("Resolución 3100 de 2020" cuando es de 2019). La entidad no
-            # la encuentra y la trata como inventada.
-            try:
-                _dictamen_anio_ok = _corregir_anio_de_norma(dictamen)
-                if _dictamen_anio_ok != dictamen:
-                    dictamen = _dictamen_anio_ok
-                    _correcciones.append(
-                        "Corregí el año de una norma real que estaba citada con el año "
-                        "cambiado. Es el primer dato que la entidad verifica; si no la "
-                        "encuentra, la trata como inventada."
-                    )
-            except Exception as _e_na:
-                logger.debug(f"[NORMA-ANIO-EQUIVOCADO] red final no aplicada: {_e_na}")
-
-            # 25-08-2026 — RED FINAL: el «de» que el modelo se come
-            # («LEVANTAMIENTO LA GLOSA», «ARTÍCULO 17 LA LEY»). Va de última
-            # para que también repare lo que dejen las redes anteriores.
-            # 25-08-2026 — RED FINAL: norma derogada citada sin decir desde
-            # cuándo (Res. 2275/2023, derogada por la 948/2026 el 14-05-2026).
-            # No se reemplaza: se completa con la regla de la fecha.
-            # 13-10-2026 (DER-3): con el primer día de la atención, la que ya
-            # no regía ese día se queda sin la regla (ver la función).
-            try:
-                _dictamen_derogada_ok = _completar_norma_derogada(
-                    dictamen, primer_dia=locals().get("_primer_dia")
-                )
-                if _dictamen_derogada_ok != dictamen:
-                    dictamen = _dictamen_derogada_ok
-                    _correcciones.append(
-                        "Le puse a una norma derogada su fecha de derogatoria y cuál "
-                        "rige hoy. No la quité: para un servicio anterior esa ERA la "
-                        "norma aplicable. Así la entidad no puede responder «esa "
-                        "resolución está derogada»."
-                    )
-            except Exception as _e_nd:
-                logger.debug(f"[NORMA-DEROGADA] red final no aplicada: {_e_nd}")
-
-            # 25-08-2026 — RED FINAL: artículo equivocado de una norma real.
-            # El Art. 20 del Decreto 4747 es el del RIPS; el del trámite de
-            # glosas es el 23. Salió en el 100 % de las ratificaciones.
-            try:
-                _dictamen_art_ok = _corregir_articulo_mal_citado(dictamen)
-                if _dictamen_art_ok != dictamen:
-                    dictamen = _dictamen_art_ok
-                    _correcciones.append(
-                        "Corregí el artículo de una norma real: estaba citado el de al "
-                        "lado. El art. 20 del Decreto 4747 es el del RIPS; el del "
-                        "trámite de glosas es el 23."
-                    )
-            except Exception as _e_am:
-                logger.debug(f"[ARTICULO-MAL-CITADO] red final no aplicada: {_e_am}")
-
-            # 09-09-2026 (caso 5) — EL RESTO QUE DEJA UNA CORRECCIÓN QUE CORTA
-            # MAL. Va DESPUÉS de todas las redes que reescriben citas, porque
-            # limpia lo que ellas dejan: un «ART.» sin número, pegado al
-            # arranque de la norma siguiente («…LEY 1438 DE 2011 ART. EL
-            # DECRETO 780…»). Se avisa además de limpiar: el artículo que se
-            # perdió puede hacerle falta al gestor.
-            try:
-                _sin_huerfano, _hubo_huerfano = _quitar_articulo_huerfano(dictamen)
-                if _hubo_huerfano:
-                    dictamen = _sin_huerfano
-                    _correcciones.append(
-                        "Una corrección anterior cortó una cita a mitad y dejó un "
-                        "«ART.» sin número delante de la norma siguiente. Retiré ese "
-                        "resto para que el escrito no salga con una cita rota. Si el "
-                        "artículo que se perdió le hacía falta al argumento, agrégalo "
-                        "a mano antes de radicar."
-                    )
-            except Exception as _e_ah:
-                logger.debug(f"[ART-HUERFANO] red final no aplicada: {_e_ah}")
-
-            # 31-08-2026 — LA SEGUNDA OBJECIÓN QUE NADIE CONTESTÓ (CL4506).
-            # No se escribe el argumento que falta: se avisa. El gestor sabe
-            # defender un tope contractual; lo que no puede es adivinar que el
-            # dictamen se saltó media glosa.
-            try:
-                _sin_contestar = _objeciones_sin_contestar(texto_base, dictamen)
-                for _obj in _sin_contestar:
-                    _correcciones.append(
-                        f"OJO: la glosa también objeta {_obj} y el dictamen no lo "
-                        "responde. Lo que no se contesta se ratifica: complételo "
-                        "antes de radicar."
-                    )
-                if _sin_contestar:
-                    logger.info(
-                        f"[OBJECION-SIN-CONTESTAR] {len(_sin_contestar)} objecion(es) "
-                        f"sin respuesta: {_sin_contestar}"
-                    )
-            except Exception as _e_os:
-                logger.debug(f"[OBJECION-SIN-CONTESTAR] red no aplicada: {_e_os}")
-
-            # 31-08-2026 — PERTINENCIA QUIRÚRGICA SIN LA NOTA OPERATORIA.
-            # No se escribe la justificación clínica que falta: eso sería
-            # inventar historia clínica. Se avisa, que es lo que el gestor
-            # necesita para ir a buscarla antes de radicar.
-            try:
-                if _nota_operatoria_sin_citar(codigo_det, texto_base, contexto_pdf or "", dictamen):
-                    _correcciones.append(
-                        "OJO: es una glosa de pertinencia quirúrgica, la nota "
-                        "operatoria está entre los soportes y el dictamen no la "
-                        "cita. La autonomía médica sola no sostiene esta defensa: "
-                        "traiga del expediente lo que escribió el cirujano, con "
-                        "folio y fecha, antes de radicar."
-                    )
-                    logger.info("[NOTA-OPERATORIA] pertinencia quirúrgica sin citar la nota")
-            except Exception as _e_no:
-                logger.debug(f"[NOTA-OPERATORIA] red no aplicada: {_e_no}")
-
-            # 01-09-2026 (PRUEBA 3) — CLÁUSULAS TRANSCRITAS QUE NADIE LEYÓ.
-            try:
-                _clau_diferencias: list = []
-                _dict_sin_clausulas, _clau_borradas = _clausulas_transcritas_sin_respaldo(
-                    dictamen,
-                    contexto_pdf or "",
-                    eps=str(data.eps or ""),
-                    diferencias=_clau_diferencias,
-                )
-                if _clau_borradas:
-                    dictamen = _dict_sin_clausulas
-                    _correcciones.extend(
-                        _aviso_de_clausulas_borradas(len(_clau_borradas), _clau_diferencias)
-                    )
-                    logger.warning(f"[CLAUSULA-INVENTADA] borradas: {len(_clau_borradas)}")
-            except Exception as _e_ci:
-                logger.debug(f"[CLAUSULA-INVENTADA] red no aplicada: {_e_ci}")
-
-            # 31-08-2026 — LA OBJECIÓN DE DINERO DESPACHADA CON UN ADJETIVO.
-            try:
-                if _objecion_de_dinero_con_relleno(texto_base, dictamen):
-                    _correcciones.append(
-                        "OJO: la glosa objeta el valor o el tope, y el dictamen lo "
-                        "contesta con una frase de relleno («se ajusta a la "
-                        "complejidad» y parecidas), sin número de contrato, sin "
-                        "tarifa y sin exigir la cláusula del tope. Así se ratifica "
-                        "sola: complete esos tres datos antes de radicar."
-                    )
-                    logger.info("[RELLENO-TARIFARIO] objeción de dinero sin datos duros")
-            except Exception as _e_rt:
-                logger.debug(f"[RELLENO-TARIFARIO] red no aplicada: {_e_rt}")
-
-            # 28-08-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL (2.ª vez).
-            # Ayer se arregló para la red de CUPS y quedó el mismo defecto en
-            # las tres redes de normas —año equivocado, norma derogada,
-            # artículo mal citado—: corren DESPUÉS de que se revisaron las
-            # citas, así que el sello describe una versión del dictamen que ya
-            # no existe. Caso concreto: la red le acaba de poner a la Res. 3047
-            # de 2008 su fecha de derogatoria y quién la derogó, y el sello
-            # seguiría avisando «NORMA_DEROGADA» de algo que el escrito ya
-            # explica. Una sola revisión al final cubre las tres.
-            try:
-                if dictamen != _dictamen_antes_de_las_redes_de_normas:
-                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
-                    verif_citas = _vc(
-                        _texto_revisado,
-                        eps=str(data.eps or ""),
-                        evidencia=_evidencia_leida,
-                        texto_glosa=texto_base,
-                        documentos_recibidos=_recibidos,
-                        primer_dia_del_servicio=locals().get("_primer_dia"),
-                    )
-            except Exception as _e_rn:
-                logger.debug(f"[REDES-DE-NORMAS] no se pudo re-revisar: {_e_rn}")
-
-            # 25-08-2026 — AVISO: la respuesta habla de la factura y la glosa
-            # era de fondo (FA1606 = quién paga; FA0703 = si ya estaba en el
-            # paquete). No se reescribe el argumento: se marca para que el
-            # gestor lo devuelva antes de radicar.
-            try:
-                _dictamen_avisado = _avisar_si_contesta_la_forma(dictamen, str(codigo_det or ""))
-                if _dictamen_avisado != dictamen:
-                    dictamen = _dictamen_avisado
-            except Exception as _e_cf2:
-                logger.debug(f"[CONTESTA-LA-FORMA] aviso no aplicado: {_e_cf2}")
-
-            # 25-08-2026 (3.ª auditoría, GL-129) — AVISO: no sabemos a quién le
-            # estamos respondiendo. El dictamen salió con la entidad pagadora
-            # en «OTRA / SIN DEFINIR» y aun así construyó una defensa normativa
-            # específica. Sin saber el pagador no se puede afirmar qué contrato
-            # rige, qué tarifa se pactó ni qué régimen aplica — y el gestor no
-            # tiene cómo notarlo si el dictamen se lee bien redactado.
-            try:
-                _eps_final = str(getattr(data, "eps", "") or "").upper().strip()
-                if _eps_final in ("", "OTRA", "SIN DEFINIR", "OTRA / SIN DEFINIR"):
-                    if "NO SE IDENTIFICÓ LA ENTIDAD PAGADORA" not in dictamen:
-                        logger.warning(
-                            "[PAGADOR-SIN-IDENTIFICAR] el dictamen se generó sin saber la "
-                            "entidad pagadora — se marcó para revisión del gestor."
-                        )
-                        dictamen = dictamen.rstrip() + (
-                            "\n\n⚠ REVISAR ANTES DE RADICAR: NO SE IDENTIFICÓ LA ENTIDAD "
-                            "PAGADORA (quedó como «OTRA / SIN DEFINIR»). Sin saber quién "
-                            "es, no se puede afirmar qué contrato rige ni qué tarifa se "
-                            "pactó: confirme la entidad antes de radicar."
-                        )
-            except Exception as _e_psi:
-                logger.debug(f"[PAGADOR-SIN-IDENTIFICAR] aviso no aplicado: {_e_psi}")
-
-            # 06-10-2026 (GL-4964) — LA FILA PEGADA ES DE OTRA FACTURA. Se usa
-            # la del campo, que es la que escribió el auditor, y se avisa: el
-            # escrito queda NO LISTO hasta que confirme cuál es.
-            try:
-                _campo_fact = str(getattr(data, "numero_factura", "") or "").strip()
-                _otra_fact = factura_de_otra_fila(texto_base, _campo_fact)
-                if _otra_fact and "LA FILA PEGADA ES DE OTRA FACTURA" not in dictamen:
-                    logger.warning(
-                        f"[FACTURA-DE-OTRA-FILA] el texto es de {_otra_fact} y el campo "
-                        f"dice {_campo_fact}"
-                    )
-                    dictamen = dictamen.rstrip() + (
-                        f"\n\n⚠ LA FILA PEGADA ES DE OTRA FACTURA: el texto de la glosa es "
-                        f"de la {_otra_fact} y el campo «N° Factura» dice {_campo_fact.upper()}. "
-                        f"Este escrito se armó con el expediente de la {_campo_fact.upper()}: "
-                        "confirme cuál es y vuelva a analizar antes de radicar."
-                    )
-            except Exception as _e_fof:
-                logger.debug(f"[FACTURA-DE-OTRA-FILA] aviso no aplicado: {_e_fof}")
-
-            # 20-10-2026 (cuarta revisión en contra, p75) — LA FACTURA SALIÓ DEL
-            # TEXTO. El campo venía vacío y la ruta tomó un número rotulado como
-            # factura fuera de la celda de la fila (`factura_por_confirmar`):
-            # puede ser la que la entidad nombra en la observación. El escrito
-            # se armó con ese expediente y la nombra en el encabezado: NO LISTO
-            # hasta que el auditor la escriba en el campo y vuelva a analizar.
-            try:
-                if (
-                    getattr(data, "factura_por_confirmar", False)
-                    and "LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA" not in dictamen
-                ):
-                    _fact_tx = str(getattr(data, "numero_factura", "") or "").strip().upper()
-                    logger.warning(
-                        f"[FACTURA-POR-CONFIRMAR] {_fact_tx} salió de un rótulo del texto"
-                    )
-                    dictamen = dictamen.rstrip() + (
-                        "\n\n⚠ LA FACTURA DEL ESCRITO SALIÓ DEL TEXTO DE LA GLOSA: el campo "
-                        f"«N° Factura» venía vacío y el motor tomó la {_fact_tx}, que el texto "
-                        "nombra fuera de la celda de la fila (puede ser la que la entidad cita "
-                        f"en su observación). Este escrito se armó con el expediente de la "
-                        f"{_fact_tx}: escriba en el campo «N° Factura» la de esta glosa y "
-                        "vuelva a analizar antes de radicar."
-                    )
-            except Exception as _e_fpc:
-                logger.debug(f"[FACTURA-POR-CONFIRMAR] aviso no aplicado: {_e_fpc}")
-
-            # 26-08-2026 — NO RADICAR SIN EL SOPORTE DE LA CAUSAL.
-            # Nueve de cada diez dictámenes del lote del 25 afirmaban cosas de
-            # la historia clínica sin un solo soporte anexo. El aviso existía
-            # pero era genérico; ahora dice QUÉ falta y por qué importa en este
-            # caso concreto, que es lo que hace que no se ignore.
-            try:
-                _faltan = self._falta_el_soporte_de_la_causal(
-                    str(getattr(data, "numero_factura", "") or ""), str(codigo_det or "")
-                )
-                # 28-10-2026 (MP-13). La epicrisis que solo está como hoja dentro
-                # del HEV ya no quita el «NO RADICAR» (Yesid, 28-10: «Solo lo
-                # seguro»; reemplaza el «Se quita, pero queda para revisar» del
-                # 27-10): sale en la pantalla como pista y él la confirma.
-                if _faltan:
-                    _lista = _faltan[0] if len(_faltan) == 1 else " o ".join(_faltan)
-                    logger.warning(
-                        f"[FALTA-SOPORTE] {codigo_det}: no está {_lista} en el expediente "
-                        "— el dictamen se marcó como NO listo para radicar."
-                    )
-                    dictamen = dictamen.rstrip() + (
-                        f"\n\n⛔ NO RADICAR TODAVÍA: para responder una glosa {codigo_det} "
-                        f"hace falta {_lista}, y no aparece en el expediente de la factura. "
-                        "Este documento argumenta, pero no prueba: anexe el soporte antes "
-                        "de radicarlo o la entidad ratifica la glosa."
-                    )
-            except Exception as _e_fs:
-                logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
-
-            # 28-10-2026 (MP-13) — UNA UBICACIÓN QUE EL MOTOR NO HALLÓ EN Y:.
-            # Yesid: «Frenar, no corregir». La IA escribió un archivo, una página o
-            # un folio que no es lo que el motor halló en los PDF radicados. El
-            # texto no se toca: el escrito queda NO LISTO con esas frases
-            # señaladas, con el freno que ya existía para un dato que el motor no
-            # pudo confirmar. Solo las que siguen en el escrito final.
-            try:
-                _sin_hallar = _ubic.siguen_en_el_escrito(_ubicaciones_de_la_ia, dictamen)
-                if _sin_hallar:
-                    logger.warning(
-                        f"[SOPORTES-PAGINAS] {codigo_det}: {len(_sin_hallar)} ubicación(es) de "
-                        "la IA que el motor no halló en Y: — NO LISTO, sin tocar el texto"
-                    )
-                    dictamen = (
-                        dictamen.rstrip()
-                        + "\n\n"
-                        + _ubic.aviso_de_ubicaciones(
-                            _sin_hallar, sin_buscar=bool(locals().get("_ubic_sin_buscar"))
-                        )
-                    )
-            except Exception as _e_ub:
-                logger.debug(f"[SOPORTES-PAGINAS] freno de ubicaciones no aplicado: {_e_ub}")
-
-            # 28-10-2026 (batería del 28-10, N15; Yesid: «dale, haz la tanda de la
-            # batería»). La entidad cita un artículo que no existe y, después del
-            # segundo intento, el escrito sigue sin decirlo: NO LISTO, con la marca
-            # que ya existía para un dato que hay que confirmar. Solo marca.
-            try:
-                from app.services.citation_verifier import (
-                    articulos_que_el_escrito_no_refuta as _sin_refutar_fin,
-                )
-
-                # Lo que escribió la IA cuenta: una red del motor puede recortar la
-                # refutación del papel («…SOLO TIENE 26 ARTÍCULOS» quedaba «…26»).
-                _lo_que_escribio = str(locals().get("arg_ia") or "")
-                _glosa_ai = str(locals().get("texto_ia") or "")
-                _en_la_ia = (
-                    {a["articulo"] for a in _sin_refutar_fin(_lo_que_escribio, _glosa_ai)}
-                    if _lo_que_escribio
-                    else None
-                )
-                _no_lo_refuta = [
-                    _a
-                    for _a in _sin_refutar_fin(_sin_la_voz_del_motor(dictamen), _glosa_ai)
-                    if _en_la_ia is None or _a["articulo"] in _en_la_ia
-                ]
-                for _a in _no_lo_refuta:
-                    _de = "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
-                    dictamen = dictamen.rstrip() + (
-                        "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la entidad cita el "
-                        f"ARTÍCULO {_a['articulo']} {_de} {_a['norma']}, que no existe (esa norma "
-                        f"termina en el artículo {_a['ultimo']}), y el escrito no lo dice. Dígalo "
-                        "en una línea antes de radicar: callarlo es darle por bueno el artículo."
-                    )
-            except Exception as _e_ai2:  # noqa: BLE001 — sin el dato, como antes
-                logger.debug(f"[ARTICULO-INEXISTENTE] freno no aplicado: {_e_ai2}")
-
-            # 29-10-2026 (batería del 29-10, N17-2; Yesid: «dale, arregla lo del
-            # N17-2»). Después del segundo intento, el escrito de la IA sigue sin
-            # pedir el levantamiento: NO LISTO. Solo marca; el texto no se toca.
-            try:
-                from app.services.validador_dictamen import pide_el_levantamiento as _pide_fin
-
-                # 10-11-2026: el texto de la abstención no pide el levantamiento a
-                # propósito («pedir el levantamiento es una defensa de fondo, y aquí
-                # no hay fondo», 01-09-2026). Este freno es para el escrito de la IA:
-                # a la abstención la dejaba NO LISTO con la orden de agregarle la
-                # petición que no debe llevar.
-                if (
-                    modo_resp == "defender"
-                    and str(locals().get("modelo_usado") or "") != "abstencion"
-                    and str(locals().get("arg_ia") or "").strip()
-                    and not _pide_fin(
-                        _sin_la_voz_del_motor(dictamen), bool(locals().get("es_ratificacion"))
-                    )
-                ):
-                    dictamen = dictamen.rstrip() + (
-                        "\n\n⛔ EL ESCRITO NO PIDE EL LEVANTAMIENTO DE LA GLOSA: cierra sin "
-                        "pedirle a la entidad que la levante. Agregue al final «SE SOLICITA EL "
-                        "LEVANTAMIENTO DE LA GLOSA.» antes de radicar."
-                    )
-            except Exception as _e_pl2:  # noqa: BLE001 — sin el freno, como antes
-                logger.debug(f"[PETICION] freno no aplicado: {_e_pl2}")
-
-            # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
-            # Lo que el texto no puede probar solo, el gestor lo completa antes:
-            # en un FMQ, el acto de Costos que fija el precio (el corchete del
-            # escrito) y que el expediente tenga la descripción quirúrgica y la
-            # epicrisis que el escrito nombra; en un FMO, que lo objetado cuadre
-            # con el precio del anexo. Es lo mismo que el bot pone en «Verificar
-            # antes de radicar».
-            try:
-                if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra:
-                    _faltan_fc = list(_fijo_compra.get("faltan") or [])
-                    _confirmar_fc = list(_fijo_compra.get("confirmar") or [])
-                    _no_contesta_fc = list(_fijo_compra.get("no_contesta") or [])
-                    # Las mismas frases que lleva la sección de un código (`avisos_del_texto`).
-                    from app.services.factura_de_compra import avisos_del_texto
-
-                    _avisos_fc = avisos_del_texto(_fijo_compra)
-                    if _avisos_fc:
-                        dictamen = dictamen.rstrip() + "\n\n" + _avisos_fc
-                    if _faltan_fc or _confirmar_fc or _no_contesta_fc:
-                        _correcciones.append(
-                            "OJO: el texto del 17-09 necesita algo que el motor no tiene "
-                            "(lo dice el recuadro). Complételo antes de radicar."
-                        )
-            except Exception as _e_fc2:
-                logger.debug(f"[FACTURA-DE-COMPRA] aviso no aplicado: {_e_fc2}")
-
-            # 09-09-2026 (caso 4) — NO SE MANTIENE UNA RESPUESTA QUE NO EXISTE.
-            # El texto fijo de ratificación abre afirmando que «se mantiene la
-            # respuesta dada en trámite de la glosa inicial». Cuando en el
-            # historial no hay ninguna respuesta anterior de esa factura, esa
-            # primera frase es falsa — y es justo lo primero que la entidad va
-            # a pedir para tumbar la ratificación completa.
-            try:
-                if es_ratificacion and "NO HAY RESPUESTA INICIAL REGISTRADA" not in dictamen:
-                    _hubo_respuesta = _hay_respuesta_inicial_registrada(
-                        getattr(data, "numero_factura", None)
-                    )
-                    # Solo False bloquea. `None` es «no se sabe» —factura que
-                    # no está en el historial, o base no disponible— y con eso
-                    # no se acusa a nadie de inventar.
-                    if _hubo_respuesta is False:
-                        logger.warning(
-                            f"[RATIFICADA-SIN-RESPUESTA] factura "
-                            f"{getattr(data, 'numero_factura', '')!r}: el escrito dice que "
-                            "mantiene la respuesta inicial y el historial no tiene ninguna."
-                        )
-                        dictamen = dictamen.rstrip() + (
-                            "\n\n⛔ NO HAY RESPUESTA INICIAL REGISTRADA. "
-                            "Este escrito dice que se mantiene la respuesta dada a la glosa "
-                            "inicial, y en el historial de esta factura no aparece ninguna "
-                            "respuesta anterior. Es lo primero que la entidad va a pedir. "
-                            "Antes de radicar: cargue la respuesta inicial si se dio por "
-                            "fuera del motor, o —si de verdad nunca se respondió— conteste "
-                            "el fondo de la objeción en vez de remitirse a un trámite que "
-                            "no consta."
-                        )
-            except Exception as _e_rsr:
-                logger.debug(f"[RATIFICADA-SIN-RESPUESTA] aviso no aplicado: {_e_rsr}")
-
-            # 27-08-2026 — LA GLOSA DE SOPORTES SE CONTESTA CON EL FOLIO.
-            # Va después del aviso de arriba a propósito: aquel dice que el
-            # soporte NO está en el expediente; este dice que SÍ está (o que
-            # se afirmó que estaba) y aun así el escrito no señala dónde.
-            try:
-                dictamen = _avisar_si_afirma_soportes_sin_probarlos(
-                    dictamen,
-                    str(codigo_det or ""),
-                    str(getattr(data, "tabla_excel", "") or ""),
-                    _evidencia_leida or "",
-                    sin_numero_de_factura=not str(
-                        getattr(data, "numero_factura", "") or ""
-                    ).strip(),
-                    # 09-10-2026: sin ningún soporte leído, en cualquier causal.
-                    # Revisión del 09-10: ni leído ni conocido en el servidor.
-                    sin_soportes=_sin_soporte_alguno and modo_resp == "defender",
-                )
-            except Exception as _e_sf:
-                logger.debug(f"[SOPORTE-SIN-FOLIO] aviso no aplicado: {_e_sf}")
-
-            # 26-08-2026 — EL AUDITOR DE LA EPS, ANTES DE RADICAR.
-            # Se enchufa donde de verdad hace falta: cuando el revisor de citas
-            # NO encontró nada. Ese es justo el caso que quemó esta semana —
-            # tres auditorías destaparon defectos graves en dictámenes que
-            # habían salido con el sello «citas verificadas · 0 hallazgos».
-            # Cuando el revisor SÍ marca algo, el gestor ya tiene qué mirar y
-            # este recordatorio sobraría.
-            try:
-                # El sello que va a ver el auditor ya está calculado más
-                # arriba (`verif_citas`), y se calculó CON la evidencia leída.
-                # Se lee ese mismo resultado en vez de volver a revisar: si se
-                # revisara otra vez aquí, sería sin evidencia — y un folio
-                # inventado no se vería. Si el revisor no pudo correr,
-                # `verif_citas` es None y no se promete nada.
-                _hallazgos_previos = (
-                    len(verif_citas.get("issues") or []) if isinstance(verif_citas, dict) else -1
-                )
-                if _hallazgos_previos == 0:
-                    from app.services.multi_agente import agente_auditor_eps
-
-                    _adv = agente_auditor_eps(dictamen, str(codigo_det or ""), str(data.eps or ""))
-                    _fl = _adv.get("flancos") or []
-                    if _fl:
-                        _lineas = "\n".join(
-                            f"   · {x['flanco']}: {x['como_lo_tumbaria']}" for x in _fl[:6]
-                        )
-                        dictamen = dictamen.rstrip() + (
-                            "\n\n⚠ ANTES DE RADICAR, LÉALO COMO EL AUDITOR DE LA ENTIDAD. "
-                            "La revisión automática de citas no encontró nada, y eso no basta: "
-                            "los defectos graves de agosto salieron en dictámenes con ese mismo "
-                            "sello. Estos son los flancos por los que la entidad lo tumbaría:\n"
-                            + _lineas
-                        )
-                        logger.info(
-                            f"[AUDITOR-EPS] {codigo_det}: {len(_fl)} flanco(s) señalados "
-                            "(el revisor de citas no había encontrado nada)."
-                        )
-            except Exception as _e_ae:
-                logger.debug(f"[AUDITOR-EPS] no se aplicó: {_e_ae}")
-
-            try:
-                _dictamen_con_de = _reponer_preposicion_comida(dictamen)
-                if _dictamen_con_de != dictamen:
-                    dictamen = _dictamen_con_de
-            except Exception as _e_pc:
-                logger.debug(f"[PREPOSICION-COMIDA] red final no aplicada: {_e_pc}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 5 (16-jun-2026) — RED FINAL EPS inventada.
-            #  Evidencia caso 4: con EPS=COOSALUD el dictamen escribió
-            #  "EPS SaludCo" (nombre fabricado). Esta red sustituye
-            #  cualquier "EPS X" donde X ≠ la EPS del input por "la
-            #  entidad pagadora". NO toca el sintagma cuando la EPS del
-            #  input es "OTRA / SIN DEFINIR" (no hay referencia).
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_eps_falsa = _neutralizar_eps_inventada(dictamen, str(data.eps or ""))
-                if _dictamen_sin_eps_falsa != dictamen:
-                    dictamen = _dictamen_sin_eps_falsa
-            except Exception as _e_ei:
-                logger.debug(f"[EPS-INVENTADA] red final no aplicada: {_e_ei}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 6 (16-jun-2026) — RED FINAL frases absurdas (fix J).
-            #  Caso 10 PPL: "cualquier intento de rebatir será improcedente".
-            #  Caso 12 Compensar: "Esta respuesta es definitiva y no admite
-            #  rebatimiento alguno". Sin valor legal — la EPS siempre puede
-            #  ratificar. Eliminadas antes de entregar.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_absurdos = _neutralizar_frases_absurdas(dictamen)
-                if _dictamen_sin_absurdos != dictamen:
-                    dictamen = _dictamen_sin_absurdos
-            except Exception as _e_fa:
-                logger.debug(f"[FRASE-ABSURDA] red final no aplicada: {_e_fa}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 9 (17-jun-2026) — RED FINAL placeholders del template.
-            #  Casos 14, 16 ronda 8: Llama 4 Scout copió literal "$X",
-            #  "código YX", "paciente Z" del esqueleto del prompt en
-            #  lugar de rellenarlos. Esta red los sustituye por frases
-            #  neutras del estilo institucional HUS.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_sin_placeholders = _neutralizar_placeholders_template(dictamen)
-                if _dictamen_sin_placeholders != dictamen:
-                    dictamen = _dictamen_sin_placeholders
-            except Exception as _e_pt:
-                logger.debug(f"[PLACEHOLDERS-TEMPLATE] red final no aplicada: {_e_pt}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 11 (18-jun-2026) — RED FINAL alucinaciones del prompt.
-            #  Evidencia: FAMISANAR CO0701 TRAMADOL $1.800 → la IA escribió
-            #  "$100.000", "CUPS 1234", "GLOSA 12345", "Resolución 2641 de
-            #  2024", "10 de enero de 2023". Esos placeholders venían de las
-            #  reglas anti-alucinación del system prompt que los mostraban
-            #  como EJEMPLOS prohibidos — la IA los copiaba (anti-patrón
-            #  conocido). Las reglas se reescribieron en el mismo commit
-            #  para no enseñar los ejemplos. Esta red es la malla final.
-            # ═══════════════════════════════════════════════════════════
-            # 20-10-2026 (novena revisión en contra): los otros textos que arma el
-            # motor y que van al escrito, o a la IA con la orden de escribirlos.
-            # Los reciben las dos redes (esta y la de la Ronda 13). Sin ellos, el
-            # papel decía «180,12 UVB × $12.110 = EL VALOR OBJETADO CONSIGNADO EN
-            # EL EXPEDIENTE» (la liquidación SOAT de la cirugía, del bloque «LA
-            # CUENTA YA ESTÁ HECHA»), «CUYO PRECIO DE VENTA UNITARIO ES DEL VALOR
-            # OBJETADO…» (el párrafo del Anexo No. 9) y «OBJETA 15 DOSIS POR EL
-            # VALOR OBJETADO…» (la partición por dosis). Solo cuando existen: en el
-            # texto fijo no están, y sin el `locals().get` las redes no correrían.
-            #
-            # 20-10-2026 (décima revisión, frente «soat-pct»): y el −X % del contrato
-            # sobre el total de ese bloque, que el bloque le pide calcular a la IA y
-            # no le daba. Con la cesárea 740001 de FAMISANAR (−5 %) el papel decía
-            # «CON EL −5 % PACTADO SON EL VALOR OBJETADO CONSIGNADO EN EL
-            # EXPEDIENTE»: los $2.072.200 que calculó bien la IA. Es la misma cuenta,
-            # con la regla de Yesid del 05-10 (`uvb.aplicar_porcentaje`, a la centena),
-            # y solo con un porcentaje claro y único (`porcentaje_soat_claro`): con
-            # COOSALUD, FOMAG, un contrato vencido o sin fecha no se agrega nada.
-            _hay_bloque_soat = False
-            _totales_soat: list[int] = []
-            _cuenta_soat_del_contrato: list[int] = []
-            try:
-                from app.services.generador.tarifas import porcentaje_soat_claro
-                from app.services.tarifas_oficiales import (
-                    totales_soat_del_bloque,
-                    trae_cuenta_soat,
-                )
-                from app.services.uvb import aplicar_porcentaje
-
-                _ctx_soat = str(locals().get("ctx_oficial") or "")
-                _hay_bloque_soat = trae_cuenta_soat(_ctx_soat)
-                _totales_soat = totales_soat_del_bloque(_ctx_soat)
-                _pct_soat = (
-                    porcentaje_soat_claro(
-                        str(data.eps or ""), _fecha_servicio, locals().get("_ficha_vig")
-                    )
-                    if _totales_soat
-                    else None
-                )
-                if _pct_soat:
-                    _cuenta_soat_del_contrato = [
-                        aplicar_porcentaje(t, _pct_soat) for t in _totales_soat
-                    ]
-            except Exception as _e_pct:  # noqa: BLE001 — sin el dato, como antes
-                logger.debug(f"[SOAT-PCT] cuenta del contrato no calculada: {_e_pct}")
-            _textos_del_motor = (
-                str(locals().get("ctx_oficial") or ""),
-                str(locals().get("_parr_maos") or ""),
-                str(locals().get("_parr_dosis") or ""),
-                " ".join(str(v) for v in _cuenta_soat_del_contrato),
-            )
-            # Para el freno de abajo: el escrito antes de las dos limpiezas.
-            _antes_de_las_limpiezas = dictamen
-            try:
-                # 20-10-2026 (séptima revisión en contra): con las cifras que no
-                # inventó la IA, las de plata que recibe la red de la Ronda 13 de
-                # abajo (sin los números de factura, radicado y contrato). Sin
-                # ellas, «LA SUMA DE $100.000» de una parcial salía «LA SUMA DE
-                # EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE». Las variables
-                # de lo facturado, lo pactado, la cuenta de la tarifa y las
-                # cláusulas solo se arman en el camino de la IA: sin el
-                # `locals().get`, en un texto fijo la red entera dejaría de correr.
-                #
-                # Revisión del arreglo (20-10): el texto fijo también trae la
-                # tarifa. La ratificación con la cuenta («…CONSTA EN EL ANEXO
-                # TARIFARIO DE ESE CONTRATO: $ 100.000.»), el texto del
-                # Dispensario con el ítem del anexo («TARIFADO EN $100.000») y la
-                # tarifa exacta («EL VALOR UNITARIO FACTURADO ($ 100.000)») salían
-                # diciendo que la tarifa era «EL VALOR OBJETADO CONSIGNADO EN EL
-                # EXPEDIENTE». Por eso va `argumento_fijo`: lo escribe el motor,
-                # y por el camino de la IA vale None, así que no salva nada que
-                # la IA se haya inventado.
-                #
-                # Octava revisión en contra (20-10): también las cifras que salen
-                # de una cuenta con las de la glosa (la regla del 07-10 que ya usa
-                # la Ronda 13, `_cifras_de_las_cuentas`). Con 2 días de la
-                # incubadora a $500.000, «TOTALIZANDO $ 1.000.000» salía
-                # «TOTALIZANDO EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE»: el
-                # papel decía que lo facturado era lo objetado.
-                #
-                # Novena revisión en contra (20-10): también los otros textos que
-                # arma el motor (`_textos_del_motor`, arriba).
-                _texto_de_la_glosa = str(getattr(data, "tabla_excel", "") or "")
-                _plata_de_la_glosa = (
-                    str(locals().get("_val_fact_str") or ""),
-                    str(locals().get("_val_pact_str") or ""),
-                    str(locals().get("_parr_tar") or ""),
-                    *_textos_del_motor,
-                    *(
-                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
-                        if _parcial
-                        else ()
-                    ),
-                )
-                _dictamen_sin_alucs = _neutralizar_alucinaciones_prompt(
-                    dictamen,
-                    cifras_legitimas=(
-                        _texto_de_la_glosa,
-                        str(valor_raw or ""),
-                        str(argumento_fijo or ""),
-                        *_plata_de_la_glosa,
-                        *(
-                            str(c.get("texto_literal") or c.get("texto") or "")
-                            for c in (locals().get("_clausulas_contrato") or [])
-                            if isinstance(c, dict)
-                        ),
-                        *sorted(
-                            _cifras_de_las_cuentas(
-                                _montos_sin_centavos(
-                                    str(valor_raw or ""), _texto_de_la_glosa, *_plata_de_la_glosa
-                                ),
-                                str(valor_raw or ""),
-                                _texto_de_la_glosa,
-                            )
-                        ),
-                    ),
-                )
-                if _dictamen_sin_alucs != dictamen:
-                    dictamen = _dictamen_sin_alucs
-            except Exception as _e_alc:
-                logger.debug(f"[ALUCINACIONES-PROMPT] red final no aplicada: {_e_alc}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 13 (24-jun-2026) — RED FINAL valores inventados (Bug J).
-            #  Evidencia (24-jun, doppler obstétrica): usuario no aportó
-            #  valor_objetado pero la IA escribió "$950.000" en el dictamen
-            #  (estimación por conocimiento general de tarifas, sin soporte
-            #  en factura). Esta red detecta toda cifra $N del dictamen que
-            #  NO esté en el input (valor_raw / texto_glosa / factura /
-            #  radicado) y la sustituye por "el valor objetado consignado en
-            #  el expediente". Tolerante a formato ($950.000 == 950000).
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _texto_glosa_input = str(getattr(data, "tabla_excel", "") or "")
-                # 10-09-2026 — LA CLÁUSULA DEL CONTRATO TAMBIÉN ES LEGÍTIMA.
-                # El caso: el dictamen citó la CLÁUSULA SEGUNDA del contrato
-                # 440-DIGSA y salió así radicado:
-                #
-                #   «…ES POR LA SUMA DE TRES MIL DOSCIENTOS TREINTA Y CINCO
-                #    MILLONES CINCUENTA MIL PESOS MCTE (el valor objetado
-                #    consignado en el expediente), RESPALDADO CON EL CDP NO
-                #    58925 … POR CINCUENTA MIL PESOS M/CTE (el valor objetado
-                #    consignado en el expediente)…»
-                #
-                # Las cifras de esa cláusula no venían en la glosa, así que
-                # esta red las tomó por inventadas y las pisó — dentro de una
-                # transcripción literal del contrato. Una cláusula citada mal
-                # es peor que no citarla: la entidad abre su propio contrato,
-                # ve que no dice eso, y el dictamen entero pierde el peso.
-                # Las cláusulas se las inyecta el motor al prompt (arriba,
-                # `_clausulas_contrato`): sus cifras son del contrato firmado,
-                # no de la imaginación del modelo.
-                _texto_clausulas = " ".join(
-                    str(c.get("texto_literal") or c.get("texto") or "")
-                    for c in (_clausulas_contrato or [])
-                    if isinstance(c, dict)
-                )
-                _extras_legitimos = (
-                    *_cifras_de_la_entidad_legitimas(_texto_glosa_input),
-                    str(getattr(data, "numero_factura", "") or ""),
-                    str(getattr(data, "numero_radicado", "") or ""),
-                    str(getattr(data, "numero_contrato", "") or ""),
-                    _texto_clausulas,
-                    str(_val_fact_str or ""),
-                    str(_val_pact_str or ""),
-                    # 30-09-2026: la cuenta del motor (su párrafo de tarifa). Sin
-                    # esto, la diferencia «$ 6.300 POR DEBAJO DE LO PACTADO» salía
-                    # como «el valor objetado consignado en el expediente».
-                    str(locals().get("_parr_tar") or ""),
-                    # 20-10-2026 (novena revisión en contra): la liquidación SOAT de
-                    # la cirugía, el párrafo del Anexo No. 9 y el de la partición
-                    # por dosis (ver `_textos_del_motor`, en la Ronda 11).
-                    *_textos_del_motor,
-                    # 06-10-2026: lo que aceptó el auditor y lo que queda por
-                    # defender. Sin esto, «LA SUMA DE $80.000» y «LA DIFERENCIA DE
-                    # $724.000» salían como «el valor objetado consignado…».
-                    *(
-                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
-                        if _parcial
-                        else ()
-                    ),
-                )
-                _dictamen_sin_valor_falso = _neutralizar_valores_inventados(
-                    dictamen,
-                    valor_raw_input=str(valor_raw or ""),
-                    texto_input_usuario=_texto_glosa_input,
-                    extras=_extras_legitimos,
-                )
-                if _dictamen_sin_valor_falso != dictamen:
-                    dictamen = _dictamen_sin_valor_falso
-            except Exception as _e_vi:
-                logger.debug(f"[VALOR-INVENTADO] red final no aplicada: {_e_vi}")
-
-            # 20-10-2026 (décima revisión, frente «soat-pct») — EL FRENO, del lado
-            # seguro. Con el bloque SOAT, si una de las dos limpiezas cambió una cifra
-            # del escrito de la IA, el papel dice que esa cifra (una UVB, el −X % del
-            # contrato) es «el valor objetado consignado en el expediente», que es
-            # falso. No se reescribe nada: el escrito queda NO LISTO (el recuadro va
-            # más abajo, `recuadro_cifra_soat_cambiada`). Solo con el bloque SOAT,
-            # para no subir los NO LISTO en general.
-            #
-            # Revisión del arreglo (20-10): y las cifras que la Ronda 13 dejó pasar
-            # solo por el parecido con otra («$2.000.000» por el 200000 del auxilio de
-            # transporte). Con las mismas fuentes que recibió esa limpieza
-            # (`_extras_legitimos`), en lo que va bajo «ARGUMENTACIÓN JURÍDICA». Si
-            # esa limpieza no llegó a armarlas, no se mira: como antes.
-            _cifras_soat_cambiadas: list[str] = []
-            _cifras_soat_sin_fuente: list[str] = []
-            if _hay_bloque_soat and _escrito_de_la_ia:
-                _cifras_soat_cambiadas = _cifras_que_se_cambiaron(_antes_de_las_limpiezas, dictamen)
-                _fuentes_de_la_ronda_13 = locals().get("_extras_legitimos")
-                if _fuentes_de_la_ronda_13 is not None:
-                    try:
-                        from app.services.dictamen_secciones import argumentacion_html
-
-                        _cifras_soat_sin_fuente = _cifras_que_quedaron_sin_fuente(
-                            argumentacion_html(dictamen) or dictamen,
-                            str(valor_raw or ""),
-                            str(getattr(data, "tabla_excel", "") or ""),
-                            tuple(_fuentes_de_la_ronda_13),
-                        )
-                    except Exception as _e_sf:  # noqa: BLE001 — sin el dato, como antes
-                        logger.debug(f"[SOAT-PCT] cifras sin fuente no revisadas: {_e_sf}")
-                if _cifras_soat_cambiadas or _cifras_soat_sin_fuente:
-                    logger.warning(
-                        f"[SOAT-PCT] en una cuenta SOAT la limpieza cambió "
-                        f"{_cifras_soat_cambiadas} y dejó por el parecido "
-                        f"{_cifras_soat_sin_fuente}: NO LISTO hasta que el gestor las escriba "
-                        "o las quite"
-                    )
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 13 (24-jun-2026) — RED FINAL muletillas normativas
-            #  (Bugs D, F, G). Citas-comodín que la IA usaba como relleno
-            #  pero que en la mayoría de los casos NO aplican y un auditor
-            #  EPS las desestima inmediatamente:
-            #    D — Art. 168 Ley 100 ("urgencias") en glosas crónicas
-            #    F — "evento adverso prevenible" aceptado tácitamente
-            #    G — Art. 177 Ley 100 ("POS") como relleno en tarifa/ARL
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _texto_glosa_input_md = str(getattr(data, "tabla_excel", "") or "")
-                # 14-10-2026 (decisión de Yesid, H09): con la entidad, para que en
-                # un régimen del art. 279 la red no reescriba el art. 168 (lo marca
-                # el freno `_el_168_a_un_regimen_del_279`).
-                _dict_d = _neutralizar_art_168_fuera_de_contexto(
-                    dictamen, texto_glosa=_texto_glosa_input_md, eps=str(data.eps or "")
-                )
-                _dict_f = _refutar_evento_adverso_prevenible(
-                    _dict_d, texto_glosa=_texto_glosa_input_md
-                )
-                _dict_g = _neutralizar_art_177_relleno(
-                    _dict_f,
-                    texto_glosa=_texto_glosa_input_md,
-                    codigo_glosa=str(getattr(data, "codigo_glosa", "") or codigo_det or ""),
-                )
-                # Ronda 16 (Bug U): rechazo de sanciones unilaterales EPS
-                # — la EPS NO tiene facultad sancionatoria (Ley 1438/2011
-                # Art. 126 reserva esa función a SuperSalud). Inyecta
-                # rechazo por vicio de competencia o reescribe aceptación
-                # tácita cuando la glosa de entrada habla de "sanción del
-                # N%", "multa del N%", etc.
-                _dict_u = _rechazar_sancion_eps_ilegal(_dict_g, texto_glosa=_texto_glosa_input_md)
-                # Ronda 18 (Bug Y): si la glosa cita CTR-XXXX-XXX-HUS y el
-                # dictamen dice "SIN CONTRATO PACTADO", reescribirlo.
-                _dict_y = _reescribir_negacion_contrato(_dict_u, texto_glosa=_texto_glosa_input_md)
-                # 25-08-2026: un contrato vencido no «permanece vigente». Ver
-                # _no_afirmar_contrato_vencido — GL-118 y GL-119.
-                # 14-10-2026 (decisión de Yesid del 14-10, H07): con la fecha del
-                # servicio, para que sin ella la red no reescriba lo que escribió
-                # la IA (ver la función). El texto fijo sigue como antes (R2).
-                _dict_y = _no_afirmar_contrato_vencido(
-                    _dict_y,
-                    eps=str(data.eps or ""),
-                    fecha_servicio=locals().get("_fecha_servicio"),
-                    escrito_de_la_ia=_escrito_de_la_ia,
-                )
-                # Ronda 18 (Bug Z): audita cláusulas evadidas (no modifica;
-                # registra warning para que el gestor revise).
-                try:
-                    _auditar_clausulas_citadas_en_glosa(_dict_y, texto_glosa=_texto_glosa_input_md)
-                except Exception as _e_z:
-                    logger.debug(f"[CLAUSULAS-EVADIDAS] no auditadas: {_e_z}")
-                if _dict_y != dictamen:
-                    dictamen = _dict_y
-            except Exception as _e_mu:
-                logger.debug(f"[MULETILLAS-RONDA13-16-18] red final no aplicada: {_e_mu}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 14 (25-jun-2026) — Bug I v2: EPS detectada del texto
-            #  debe reemplazar "OTRA / SIN DEFINIR" en el dictamen final
-            #  (incluyendo header de tabla). Bug L: dictámenes en
-            #  MAYÚSCULAS sostenidas se normalizan a sentence case.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                from app.services.glosa_ia_prompts import _detectar_pagador_en_texto
-
-                _texto_glosa_input_lh = str(getattr(data, "tabla_excel", "") or "")
-                _eps_input = str(getattr(data, "eps", "") or "").strip().upper()
-                _eps_detectada = ""
-                if _eps_input in ("", "OTRA / SIN DEFINIR", "OTRA", "SIN DEFINIR"):
-                    _eps_detectada = _detectar_pagador_en_texto(_texto_glosa_input_lh)
-                if _eps_detectada:
-                    _dict_i = _sustituir_eps_generica_en_dictamen(
-                        dictamen, _nombre_visible(_eps_detectada)
-                    )
-                    if _dict_i != dictamen:
-                        dictamen = _dict_i
-            except Exception as _e_eh:
-                logger.debug(f"[EPS-HEADER-RONDA14] red final no aplicada: {_e_eh}")
-
-            try:
-                # Bug L: normaliza mayúsculas sostenidas a sentence case
-                # institucional. Por seguridad solo aplica si el texto
-                # tiene más de 55% de letras en uppercase (umbral default
-                # de _normalizar_mayusculas_sostenidas).
-                _dict_l = _normalizar_mayusculas_sostenidas(dictamen)
-                if _dict_l != dictamen:
-                    dictamen = _dict_l
-            except Exception as _e_may:
-                logger.debug(f"[MAYUSCULAS-RONDA14] red final no aplicada: {_e_may}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 6 (16-jun-2026) — RED FINAL código coherente (fix I).
-            #  Caso 9 (FOMAG): cabecera "N/A". Caso 12 (Compensar, CL0801):
-            #  "CÓDIGO 12345". Caso 13 (NUEVA EPS, TA0201): "CÓDIGO 118800"
-            #  (es número de factura). Si el código del dictamen no es el
-            #  del input, lo corregimos.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                # En multi-código el dictamen agrupa varios códigos con
-                # secciones por cada uno — todos son válidos.
-                _codigos_validos = list(codigos_detectados) if codigos_detectados else None
-                # Los códigos que la red de los CUPS dejó como «código» nombran
-                # el servicio: no son la causal mal escrita (24-09-2026, GL-4639).
-                # El CUPS del renglón de la glosa tampoco (13-10-2026, N12-2).
-                _dictamen_cod_ok = _normalizar_codigo_dictamen(
-                    dictamen,
-                    codigo_det or "",
-                    _codigos_validos,
-                    _codigos_rotulados,
-                    codigo_del_renglon=str(locals().get("_codigo_del_renglon") or ""),
-                )
-                if _dictamen_cod_ok != dictamen:
-                    dictamen = _dictamen_cod_ok
-            except Exception as _e_ci:
-                logger.debug(f"[CODIGO-INCOHERENTE] red final no aplicada: {_e_ci}")
-
-            # ═══════════════════════════════════════════════════════════
-            #  Ronda 7 (16-jun-2026) — RED FINAL truncamiento (fix S).
-            #  Caso 13 NUEVA EPS: dictamen terminó "(ART. 2284/2023».)"
-            #  — paréntesis sin cerrar tras quedarse sin tokens. Cortamos
-            #  al último punto limpio y agregamos petición estándar.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_cerrado = _cerrar_truncamiento(dictamen)
-                if _dictamen_cerrado != dictamen:
-                    dictamen = _dictamen_cerrado
-            except Exception as _e_tr:
-                logger.debug(f"[TRUNCAMIENTO] red final no aplicada: {_e_tr}")
-
-            # 13-10-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL (3.ª vez).
-            # Batería 9c39ebc3, N19-1: la red del art. 168 de arriba quitó una
-            # cita que se apartaba de la norma, y el escrito salió NO LISTO por
-            # «un hallazgo GRAVE en la revisión de citas» de una cita que ya no
-            # estaba. Las redes de muletillas, la de la EPS genérica, la de
-            # mayúsculas, la del código y la del truncamiento corren después de
-            # la última revisión. Se repite aquí, si el texto cambió, para que la
-            # confianza y el porcentaje de abajo lean el reporte al día.
-            try:
-                if _texto_revisado is not None and _cambio_el_texto(
-                    _texto_revisado, _sin_la_voz_del_motor(dictamen)
-                ):
-                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
-                    verif_citas = _vc(
-                        _texto_revisado,
-                        eps=str(data.eps or ""),
-                        evidencia=_evidencia_leida,
-                        texto_glosa=texto_base,
-                        documentos_recibidos=_recibidos,
-                        primer_dia_del_servicio=locals().get("_primer_dia"),
-                    )
-            except Exception as _e_rf:
-                # Antes, `logger.debug`: el reporte quedaba del texto de antes (A3).
-                logger.warning(f"[REDES-FINALES] no se pudo re-revisar las citas: {_e_rf}")
-                _revisiones_fallidas.append("la segunda revisión de las citas")
-
-        except Exception as _e:
-            # Antes, `logger.debug` y a seguir: sin reporte no había hallazgo GRAVE que
-            # frenara, y el escrito salía LISTO sin revisar una cita (A3, 27-11-2026).
-            logger.warning(f"[CONFIDENCE] la revisión de citas falló: {_e}")
-            verif_citas = None
-            _revisiones_fallidas.append("la revisión de las citas")
+        # ── Etapa 7 (Fase 2 de la auditoría, 10-12-2026): la revisión de las citas y sus
+        # redes, movidas tal cual a `_la_revision_de_las_citas`. Lo que algún camino no crea
+        # llega con `locals().get`; las cláusulas y lo facturado y lo pactado, como no existían.
+        _etapa7 = await self._la_revision_de_las_citas(
+            data,
+            _aviso_expediente_vacio=_aviso_expediente_vacio,
+            _correcciones_previas=_correcciones_previas,
+            _evidencia_leida=_evidencia_leida,
+            _fecha_servicio=_fecha_servicio,
+            _fecha_servicio_cierta=_fecha_servicio_cierta,
+            _fijo_compra=_fijo_compra,
+            _parcial=_parcial,
+            _parrafo_de_citas=_parrafo_de_citas,
+            _primera_del_rips=_primera_del_rips,
+            _primera_soat=_primera_soat,
+            _recibidos=_recibidos,
+            _revisiones_fallidas=_revisiones_fallidas,
+            _rips_servicio=_rips_servicio,
+            _sin_soporte_alguno=_sin_soporte_alguno,
+            _texto_revisado=_texto_revisado,
+            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
+            argumento_fijo=argumento_fijo,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            cups_verificado=cups_verificado,
+            dictamen=dictamen,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            info_tarifa=info_tarifa,
+            modelo_usado=modelo_usado,
+            modo_resp=modo_resp,
+            texto_base=texto_base,
+            tipo_glosa=tipo_glosa,
+            valor_de_la_glosa=valor_de_la_glosa,
+            valor_raw=valor_raw,
+            verif_citas=verif_citas,
+            _cuenta_tarifa=locals().get("_cuenta_tarifa"),
+            _dato_del_plan=locals().get("_dato_del_plan"),
+            _dictamen_via_qg=locals().get("_dictamen_via_qg"),
+            _ejemplos_gold=locals().get("_ejemplos_gold"),
+            _ficha_vig=locals().get("_ficha_vig"),
+            _parr_dosis=locals().get("_parr_dosis"),
+            _parr_maos=locals().get("_parr_maos"),
+            _parr_tar=locals().get("_parr_tar"),
+            _qg_resultado=locals().get("_qg_resultado"),
+            _quito_la_causal_del_servicio=locals().get("_quito_la_causal_del_servicio"),
+            _ubic_sin_buscar=locals().get("_ubic_sin_buscar"),
+            arg_ia=locals().get("arg_ia"),
+            ctx_oficial=locals().get("ctx_oficial"),
+            texto_ia=locals().get("texto_ia"),
+            user_prompt=locals().get("user_prompt"),
+            _clausulas_contrato=locals().get("_clausulas_contrato", _NO_EXISTE),
+            _val_fact_str=locals().get("_val_fact_str", _NO_EXISTE),
+            _val_pact_str=locals().get("_val_pact_str", _NO_EXISTE),
+        )
+        dictamen = _etapa7.dictamen
+        verif_citas = _etapa7.verif_citas
+        _texto_revisado = _etapa7.texto_revisado
+        _correcciones = _etapa7.correcciones
+        _primer_dia = _etapa7.primer_dia
+        _vc = _etapa7.vc
+        _cifras_soat_cambiadas = _etapa7.cifras_soat_cambiadas
+        _cifras_soat_sin_fuente = _etapa7.cifras_soat_sin_fuente
+        _cuenta_soat_del_contrato = _etapa7.cuenta_soat_del_contrato
 
         # Score de confianza 0-1 + breakdown — la UI muestra badge color
         # verde/amarillo/rojo + qué le falta al dictamen.
