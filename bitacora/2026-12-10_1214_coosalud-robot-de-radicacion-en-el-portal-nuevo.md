@@ -660,12 +660,26 @@ del motor (`/sistema/ocupacion`), no a los robots: a los 5 minutos de fusionar c
 archivos del robot, y un `.cmd` que Windows está leyendo puede fallar si le cambian el
 archivo por debajo.
 
+**Se fusionó a las 17:11, y la verificación salió en ROJO por una prueba.** Yesid: «pero
+necesito rapido». Fusionó el PR #1514 a las 17:11, con la verificación al 61 %. GitHub no
+corrió sus revisiones (por lo del pago de la cuenta), y así el autodespliegue lo aplica
+igual. La verificación terminó a los 22 minutos, en ROJO por una sola prueba de 40.132:
+`test_cada_cmd_y_bat_tiene_pausa`, porque `RADICAR_COOSALUD_TODO.cmd` no tenía su propia
+pausa. Eso no cambiaba lo que Yesid iba a correr: ese archivo solo llama a
+`RADICAR_COOSALUD.cmd`, y ese sí espera antes de cerrarse. Lo que quedaba sin cubrir era
+el caso en que `RADICAR_COOSALUD.cmd` no estuviera junto a él: la ventana se cerraba sin
+decir nada. Ahora lo dice y espera. Antes de entregar se habían corrido tres pruebas de
+los `.cmd`, y esa no estaba entre ellas. Con un `.cmd` nuevo se corren todas las que
+revisan los bots de Windows (`tests/test_tools/test_los_bots_*.py` y las demás de la
+lista del CHANGELOG).
+
 #### PENDIENTE
 - **Yesid:**
-  - fusionar el PR de la v7 cuando Claude avise que la verificación salió VERDE y ya no
-    haya ninguna ventana del robot corriendo; después correr
-    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` y
-    `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal;
+  - correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` y
+    `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal. La v7 ya
+    está fusionada (PR #1514, 17:11);
+  - fusionar el PR del arreglo del lanzador TODO cuando su verificación salga VERDE, sin
+    ninguna ventana del robot corriendo;
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
     con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
     carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
@@ -936,3 +950,19 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
   `TestV7DosVentanas` (1, con otro proceso del robot de verdad); en
   `tests/test_tools/test_lista_revisar_coosalud.py`, la de `SIGUE_IGUAL`.
 - **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-42 y P-322.
+- **Verificación** (`bash scripts/verificar.sh` sobre 1cb174c2; terminó después de la
+  fusión): ROJO. Pasaron 40.131, se saltaron 99 y falló 1,
+  `test_los_bots_no_se_cierran_sin_avisar.py::…::test_cada_cmd_y_bat_tiene_pausa`:
+  `RADICAR_COOSALUD_TODO.cmd` no decía «pause». Tardó 22 min 15 s. La cobertura de
+  `glosa_service.py` quedó en 88,42 % (el piso es 88,10 %).
+
+**Arreglo del lanzador TODO (11-12, después de la fusión del #1514):**
+- **`tools/RADICAR_COOSALUD_TODO.cmd`** (CRLF, solo ASCII): si no encuentra
+  `RADICAR_COOSALUD.cmd` junto a él, lo dice y espera (`pause`). Si lo encuentra, lo llama
+  con `TODO` como antes y devuelve su código de salida.
+- Pruebas de los bots de Windows: `test_los_bots_no_se_cierran_sin_avisar`,
+  `test_los_bots_de_windows_abren_bien`, `test_los_bots_cmd_llevan_su_motor_al_dia`,
+  `test_no_desplegar_lo_que_esta_en_rojo`, `test_arranque_unificado`,
+  `test_el_rojo_que_nadie_corrio`, `test_los_robots_avisan_lo_que_saltan`,
+  `test_robots_no_confirmada` y `test_la_red_apagada_deja_arrancar_el_bucle_en_windows`.
+  Pasaron 182 y se saltaron 16.
