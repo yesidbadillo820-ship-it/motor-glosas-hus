@@ -99,8 +99,17 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    el LOTE 03 (19-10-2026) y con el paquete del 09-11-2026 él mandó sacar la
    radicación de la BD de Cartera; se saca con `tools\sacar_de_bd_radicacion.py`.
    El 09-11 escogió contar desde esa radicación hasta la fecha de cada glosa
-   («Fecha de cada glosa»). Lo que falta decidir sigue en el registro
-   (P-172), y el detalle está en `tools/README_consolidar_coosalud.md`.
+   («Fecha de cada glosa») y el 11-11 lo cambió a la recepción del paquete.
+   **Desde el 09-12-2026 (P-172, G-73): «Siempre hasta la recepción del
+   paquete»**, para los paquetes que siguen (el LOTE 03 se deja como salió).
+   La factura sin la cuenta de la hoja (no está, o está sin días ni FECHA
+   RECEPCION, como la de la BD) se cuenta desde su radicación hasta esa
+   recepción. Es `--recepcion-paquete DD/MM/AAAA` en `consolidar_coosalud.py` y
+   en `respuesta_tramites_dgh.py`; sin ella, la FECHA RECEPCION que más se
+   repite en la hoja para las demás facturas del paquete, y el bot dice cuál
+   tomó. El paquete del motor hace lo mismo con los libros de Cartera. La
+   decisión está en el registro (P-172), y el detalle está en
+   `tools/README_consolidar_coosalud.md`.
 2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
    glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
    vencidas, vencen hoy, vencen en los próximos días.

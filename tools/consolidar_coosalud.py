@@ -110,7 +110,9 @@ import logging
 import re
 import sys
 import unicodedata
-from datetime import datetime
+from collections import Counter
+from collections.abc import Iterable
+from datetime import date, datetime
 from pathlib import Path
 from typing import Iterator
 
@@ -1047,6 +1049,64 @@ def leer_hoja_control(ruta: Path) -> dict[str, tuple[object, int | None]]:
     return out
 
 
+def recepciones_de_la_hoja(ruta: Path) -> dict[str, object]:
+    """factura_norm -> FECHA RECEPCION de la hoja de Cartera, del primer renglón que la
+    trae (el mismo que toma `leer_hoja_control`). Sirve para saber la recepción del
+    paquete (P-172)."""
+    out: dict[str, object] = {}
+    for f, _rad, _dias, recepcion in filas_de_la_hoja_control(ruta):
+        if recepcion is not None:
+            out.setdefault(f, recepcion)
+    return out
+
+
+def recepcion_del_paquete(recepciones: Iterable[object]) -> date | None:
+    """La recepción del paquete: la FECHA RECEPCION que más se repite en la hoja de
+    Cartera entre las facturas del paquete (P-172). Si dos empatan, la más nueva.
+
+    Yesid, 09-12-2026 (G-73, P-172): para la factura que no tiene la cuenta de la hoja
+    de Cartera, «siempre hasta la recepción del paquete», para los paquetes que
+    siguen. El paquete llega junto y Cartera le anota una sola FECHA RECEPCION (el
+    09-10 y el 09-11 de 2026): por eso se toma la de las demás facturas del paquete.
+    Es una deducción, y el que llama dice de dónde salió la fecha; en el PC se puede
+    dar a mano con --recepcion-paquete.
+    """
+    cuenta = Counter(r.date() if isinstance(r, datetime) else r for r in recepciones if r)
+    if not cuenta:
+        return None
+    return max(cuenta.items(), key=lambda kv: (kv[1], kv[0]))[0]
+
+
+def lineas_de_la_recepcion_del_paquete(
+    res_rta: dict, como_darla: str = "désela con --recepcion-paquete DD/MM/AAAA"
+) -> list[str]:
+    """Lo que se le dice al auditor de P-172, con la fecha y de dónde salió.
+
+    `como_darla` dice cómo se da la fecha a mano: en el PC, la opción del bot; en el
+    motor, la hoja de Cartera que se sube con el paquete."""
+    sin_cuenta = res_rta.get("facturas_sin_la_cuenta_de_cartera") or []
+    if not sin_cuenta:
+        return []
+    fecha = res_rta.get("recepcion_paquete")
+    hasta = res_rta.get("facturas_hasta_el_paquete") or []
+    if fecha is None:
+        return [
+            f"{len(sin_cuenta)} factura(s) sin la cuenta de la hoja de Cartera se contaron "
+            "hasta la fecha de cada glosa: no se supo la recepción del paquete. Desde el "
+            f"09-12-2026 (P-172) se cuentan hasta esa recepción: {como_darla}."
+        ]
+    de_donde = (
+        "la que se dio"
+        if res_rta.get("recepcion_paquete_dada")
+        else "la FECHA RECEPCION que más se repite en la hoja de Cartera para las demás "
+        f"facturas del paquete; si no es esa, {como_darla}"
+    )
+    return [
+        f"{len(hasta)} factura(s) sin la cuenta de la hoja de Cartera se contaron hasta la "
+        f"recepción del paquete, el {fecha.strftime('%d/%m/%Y')} ({de_donde}) (P-172)."
+    ]
+
+
 def resumen_hoja_control(nombre: str, control: dict[str, tuple[object, int | None]]) -> list[str]:
     """Lo que se le dice al auditor de la hoja de Cartera (CO-04), igual en los
     dos bots. Las facturas sin días ni FECHA RECEPCION van aparte: contarlas en
@@ -1077,8 +1137,18 @@ def generar_respuestas_glosas(
     f_fact: list[list],
     fecha_masivo,
     control: dict[str, tuple[object, int | None]] | None = None,
+    recepciones: dict[str, object] | None = None,
+    recepcion_paquete: date | None = None,
 ) -> tuple[list[str], list[list], dict]:
     """Arma el consolidado de RESPUESTAS a las glosas (respuestas predeterminadas).
+
+    P-172 (Yesid, 09-12-2026, G-73): la factura que no tiene la cuenta de la hoja de
+    Cartera (no está en ella, o está sin días ni FECHA RECEPCION, como la de la BD de
+    radicación) se cuenta desde su radicación hasta la RECEPCIÓN DEL PAQUETE, no hasta
+    la fecha de cada glosa: «siempre hasta la recepción del paquete». Es
+    `recepcion_paquete`; sin ella, la que más se repite en `recepciones` (la FECHA
+    RECEPCION de la hoja) entre las facturas del paquete. Sin ninguna de las dos se
+    cuenta como antes, hasta cada glosa, y el resumen lo dice.
 
     `control` = `leer_hoja_control(...)`: si la factura está en la hoja de
     Cartera con sus días, MANDA esa cuenta (CO-04, 13-10-2026): su radicación y
@@ -1121,6 +1191,16 @@ def generar_respuestas_glosas(
 
     fecha_glosa_masivo = fecha_masivo.date() if hasattr(fecha_masivo, "date") else fecha_masivo
     vencimientos: dict = {}
+
+    # P-172: la recepción del paquete, dada o sacada de la hoja de Cartera.
+    recepcion_dada = recepcion_paquete is not None
+    if recepcion_paquete is None and recepciones and idx_fact_g is not None:
+        del_paquete = {norm_factura(r[idx_fact_g]) for r in f_glosas}
+        recepcion_paquete = recepcion_del_paquete(recepciones.get(f) for f in del_paquete)
+    if isinstance(recepcion_paquete, datetime):
+        recepcion_paquete = recepcion_paquete.date()
+    hasta_el_paquete: set[str] = set()
+    sin_la_cuenta_de_cartera: set[str] = set()
 
     def vence(fecha_g):
         if fecha_g not in vencimientos:
@@ -1173,11 +1253,19 @@ def generar_respuestas_glosas(
             filas_sin_rad += 1
             filas.append(base + [None, fecha_g, vencimiento, "NO", None, "", "", "", ""])
             continue
+        al_paquete = False
         if ctl is not None and ctl[1] is not None:
             # La cuenta de la hoja de Cartera: radicación del hospital contra la
             # recepción de la glosa, tal cual la trae la hoja.
             dia = ctl[1]
             extemporanea = dia > DIAS_HABILES_EPS
+        elif recepcion_paquete is not None:
+            # P-172: sin la cuenta de la hoja de Cartera, hasta la recepción del
+            # paquete (no hasta la fecha de cada glosa).
+            dia = dias_habiles_entre(rad, recepcion_paquete)
+            extemporanea = dia > DIAS_HABILES_EPS
+            al_paquete = True
+            hasta_el_paquete.add(fkey)
         elif fecha_g is None:
             # El portal trae la columna, pero esta celda viene vacía o no se pudo
             # leer. No se supone ninguna fecha: suponer el --fecha puede volver
@@ -1194,6 +1282,8 @@ def generar_respuestas_glosas(
         else:
             dia = dias_habiles_entre(rad, fecha_g)
             extemporanea = dia > DIAS_HABILES_EPS
+        if ctl is None or ctl[1] is None:
+            sin_la_cuenta_de_cartera.add(fkey)
         if extemporanea:
             n_ext += 1
             cod, desc = COD_RTA_EXTEMPORANEA, DESC_RTA_EXTEMPORANEA
@@ -1217,7 +1307,9 @@ def generar_respuestas_glosas(
                 vencimiento,
                 devol,
                 dia,
-                "SI" if extemporanea else ("NO" if fecha_g is not None else "SIN FECHA"),
+                "SI"
+                if extemporanea
+                else ("NO" if fecha_g is not None or al_paquete else "SIN FECHA"),
                 desc,
                 cod,
                 obs,
@@ -1231,6 +1323,11 @@ def generar_respuestas_glosas(
         "sin_texto": sin_texto,
         "sin_fecha_glosa": sin_fecha_glosa,
         "fecha_glosa_ilegible": fecha_ilegible,
+        # P-172: hasta qué fecha se contaron las facturas sin la cuenta de Cartera.
+        "recepcion_paquete": recepcion_paquete,
+        "recepcion_paquete_dada": recepcion_dada,
+        "facturas_hasta_el_paquete": sorted(hasta_el_paquete),
+        "facturas_sin_la_cuenta_de_cartera": sorted(sin_la_cuenta_de_cartera),
     }
     return headers, filas, resumen
 
@@ -2686,6 +2783,8 @@ def armar_lote(
     con_consolidados: bool = True,
     nombres: dict[str, str] | None = None,
     verificar: bool = True,
+    recepciones: dict[str, object] | None = None,
+    recepcion_paquete: date | None = None,
 ) -> dict:
     """Los archivos de UN lote (punto 5 de `main`): consolidados, respuestas,
     SERVICIOS FACTURADOS, OBJECIONES y REVISAR, y el verificador al final.
@@ -2820,8 +2919,17 @@ def armar_lote(
         # área para TODAS las glosas del lote (RE9502 extemporánea / RE9901
         # a tiempo con el texto según tipo de glosa).
         h_rta, f_rta, res_rta = generar_respuestas_glosas(
-            d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha, control
+            d["h_glosas"],
+            d["f_glosas"],
+            d["h_fact"],
+            d["f_fact"],
+            fecha,
+            control,
+            recepciones=recepciones,
+            recepcion_paquete=recepcion_paquete,
         )
+        for linea in lineas_de_la_recepcion_del_paquete(res_rta):
+            logger.info("  %s", linea)
         escribir_respuestas(
             salida_lote / f"CONSOLIDADO RESPUESTAS GLOSAS{sufijo}.xlsx", h_rta, f_rta
         )
@@ -3162,6 +3270,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     p.add_argument(
+        "--recepcion-paquete",
+        default=None,
+        metavar="DD/MM/AAAA",
+        help=(
+            "Fecha en que se recibió el paquete de glosas. Las facturas sin la cuenta de la "
+            "hoja de Cartera se cuentan hasta ella (P-172, Yesid 09-12-2026). Sin esta opción, "
+            "la FECHA RECEPCION que más se repite en la hoja para las facturas del paquete."
+        ),
+    )
+    p.add_argument(
         "--servicios",
         default=None,
         help="Base DGH de servicios facturados (xlsx/csv/txt) para el punto 4 y el cruce SLNSERPRO.",
@@ -3258,6 +3376,17 @@ def main(argv: list[str] | None = None) -> int:
 
     # La hoja de control de Cartera manda en la extemporaneidad (CO-04).
     control: dict[str, tuple[object, int | None]] = {}
+    recepciones: dict[str, object] = {}
+    recepcion_paquete = None
+    if args.recepcion_paquete:
+        try:
+            recepcion_paquete = datetime.strptime(args.recepcion_paquete, "%d/%m/%Y").date()
+        except ValueError:
+            logger.error(
+                "ERROR: --recepcion-paquete debe ser DD/MM/AAAA (ej: 09/11/2026). Recibido: %s",
+                args.recepcion_paquete,
+            )
+            return 1
     if args.glosas_y_devoluciones:
         p_ctl = Path(args.glosas_y_devoluciones)
         if not p_ctl.is_file():
@@ -3267,6 +3396,7 @@ def main(argv: list[str] | None = None) -> int:
         if not control:
             logger.error("ERROR: %s no trae FACTURA y FECHA RADICACION.", p_ctl.name)
             return 1
+        recepciones = recepciones_de_la_hoja(p_ctl)
         for linea in resumen_hoja_control(p_ctl.name, control):
             logger.info(linea)
     else:
@@ -3406,6 +3536,8 @@ def main(argv: list[str] | None = None) -> int:
                     a_mano=a_mano,
                     sacar_no_seleccionables=args.sacar_no_seleccionables,
                     incluir_no_cruzados=args.incluir_no_cruzados,
+                    recepciones=recepciones,
+                    recepcion_paquete=recepcion_paquete,
                 )
             )
 
