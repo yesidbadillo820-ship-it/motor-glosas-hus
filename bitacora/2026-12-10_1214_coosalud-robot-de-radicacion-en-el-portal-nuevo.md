@@ -548,9 +548,10 @@ Se comprobó contra los archivos del ZIP, sin el script que lo armó:
 De paso se encontró que la decisión MC-25 (el acta de conciliación va en el Excel de
 actas, no en Word) ya no estaba en `docs/DECISIONES_DEL_AUDITOR.md`. La había borrado la
 fusión `101c11d6` del 30-11, aunque la habilidad `oficios-sinac` la sigue citando. Se
-repuso tal como se escribió el 27-11. Esa fusión quitó otros 12 renglones que no
-aparecen en el registro de hoy. Pueden ser cambios de número, como MG-26, que pasó a ser
-MG-30, o pérdidas; está en LO QUE SIGUE.
+repuso tal como se escribió el 27-11. Esa fusión quitó otros 12 renglones, y se
+revisaron uno por uno. Siguen en el registro, pero con otro número (MG-26 es MG-30 y
+P-255 es P-275), con otra ruta (`docs/historico/`) o reemplazados por algo más nuevo (lo
+de GENESIS del 25-11). Solo se había perdido la MC-25.
 
 #### PENDIENTE
 - **Yesid:**
@@ -605,10 +606,6 @@ MG-30, o pérdidas; está en LO QUE SIGUE.
 - Si se vuelve a pedir el Excel de las REVISAR (en Excel, no en Word: CO-40), meter sus
   hojas en `lista_revisar_coosalud.py`, que mira las carpetas como están y no solo el
   registro: las de cada tipo de error y las DEVUELTAS de «Mis facturas».
-- Revisar los otros 12 renglones que quitó la fusión `101c11d6` del 30-11 en
-  `docs/DECISIONES_DEL_AUDITOR.md` y no están en el registro de hoy. Entre ellos están
-  P-255 («La ratificada de una aseguradora…»), lo de GENESIS y «Notificación Glosa», y las
-  fuentes D26 y D36. Si alguno es una decisión de Yesid perdida, se repone como la MC-25.
 - Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
   `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
 - En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
