@@ -440,15 +440,24 @@ Lo que salió:
 Hay 13 pruebas nuevas, y 12 fallan con la v6 de antes de la revisión. La que pasa con las
 dos es la que comprueba que el XML de la DIAN y el Invoice sí se siguen aceptando.
 
+**El letrero nuevo ya se vio en el portal real.** En la corrida de las 08:45, el robot
+leyó «Facturas para enviar» y llegó hasta «Enviar paquete», que es donde salieron los
+avisos de soportes. El robot solo le da a ese botón si el número del letrero cuadra; antes
+del arreglo, se quedaba en «Cargar paquete». Falta ver una factura radicada con el
+letrero nuevo: esa mañana, el piloto no llegó a mandar ninguna.
+
 El PR de la rama (v1 a v5) se fusionó a las 08:20, antes de que subiera el arreglo del
-letrero. El letrero, la v6 y el piloto van en un PR nuevo, desde la misma rama rehecha
-sobre `motor-glosas`. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no
-lee el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
+letrero. El letrero, la v6 y el piloto van en el PR #1508, en borrador, desde una rama nueva
+sobre `motor-glosas`: `claude/radicar-coosalud-179699834026908`. La rama de ayer no se
+pudo reescribir. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no lee
+el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
 
 #### PENDIENTE
 - **Yesid:**
   - correr la v6: una ventana con la opción 3 hasta «PILOTO BIEN» y después las otras 3.
     Mirar en `CORRECCIONES_EN_PRIME*.csv` lo que arregló, y mandar lo que siga en REVISAR;
+  - revisar y fusionar el PR #1508 (el letrero, la v6 y el piloto sin tope). Hasta que se
+    fusione, el robot y el informe se corren desde la carpeta de D:, con `.\`;
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
     salidas de «Qué hacer», es un solo archivo para cambiar en la carpeta de D:;
@@ -470,10 +479,6 @@ lee el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:
   - del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
     10:26): el PASO 2 completo y la LISTA.
 - **Claude:**
-  - la batería VERDE del letrero, la v6 y el piloto sin tope, y el PR nuevo en borrador
-    de la rama `claude/radicar-coosalud-17969231359215` (el #1506 ya se fusionó con v1
-    a v5). Hasta que se fusione el nuevo, el robot y el informe se corren desde la
-    carpeta de D:, con `.\`;
   - la tarjeta del robot en la página Robots del motor (CO-32).
 - **Sin probar todavía:**
   - la v6 contra las carpetas reales. Falta ver la factura en PDF de verdad (el CUFE, el
@@ -481,7 +486,9 @@ lee el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:
     Único de Validación» o el número de otra factura, la revisión la deja en REVISAR
     («parece el CUV», «nombra también otras facturas»): el error posible es no
     arreglarla, no mandar algo equivocado. Si sale así, se ajusta con ese texto real;
-  - si en el resumen del envío cambió algo más con el letrero nuevo. El piloto lo dice;
+  - una factura radicada con el letrero nuevo. El robot ya lee el número (08:45), pero
+    falta ver si cambió algo más en el resumen que sale después de mandar. El piloto lo
+    dice;
   - que la sesión del portal dure toda la noche;
   - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
   - el informe con `--pdfs` (todos los PDF de las ya mandadas). Sin `--pdfs` ya corrió
@@ -677,3 +684,10 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
     deshace todo.
 - **`tools/LEEME_radicar_coosalud.txt`:** la sección de la v6.
 - **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-39 y P-319.
+- **Batería:** `bash scripts/verificar.sh` VERDE con `d6a6aa35`, el último commit con
+  código: 40.107 pruebas bien, 99 saltadas y 0 mal, en 30 minutos y 53 segundos.
+  Cobertura de `glosa_service.py`: 88,19 % (piso 87,80 %).
+- **GitHub:** el letrero, la v6 y el piloto van en el PR #1508, en borrador, desde la rama
+  nueva `claude/radicar-coosalud-179699834026908`. La de ayer
+  (`claude/radicar-coosalud-17969231359215`) quedó como estaba: el empuje forzado para
+  rehacerla no se aceptó, y su PR, el #1506, ya estaba fusionado.
