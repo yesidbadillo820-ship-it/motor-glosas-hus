@@ -941,6 +941,12 @@ RE_SOLO_NUMERO = re.compile(r"^[A-Za-z]{2,6}[\s_\-]?0*\d{4,8}$")
 RE_ES_FACTURA = re.compile(r"(?i)\bCUFE\b|factura\s+electr\S*\s+de\s+venta")
 # Una nota credito o debito trae el numero y el CUFE de la factura, pero no es la factura.
 RE_ES_NOTA = re.compile(r"(?i)nota\s+(?:cr\S*dito|d\S*bito)|\bCUDE\b")
+# El CUV del Ministerio en PDF tambien trae el numero (y a veces el CUFE): no es la factura.
+RE_ES_CUV = re.compile(r"(?i)c\S*digo\s+\S*nico\s+de\s+validaci|\bResultState\b")
+# El XML de la factura es el AttachedDocument de la DIAN o el Invoice. Un ApplicationResponse
+# o el de una nota credito tambien nombran la factura, pero no son su XML.
+RE_RAIZ_XML = re.compile(r"<(?![?!])(?:[\w.\-]+:)?([\w.\-]+)")
+RE_XML_DE_NOTA = re.compile(r"(?:<|&lt;)(?:[\w.\-]+:)?(?:CreditNote|DebitNote)[\s>/&]")
 
 
 def parece_factura_por_nombre(nombre: str) -> bool:
@@ -971,6 +977,12 @@ def factura_por_dentro(ruta: Path, fac: str) -> tuple[str, str]:
     if norm(fac) in nums:
         if RE_ES_NOTA.search(texto):
             return "NO_SE", "parece una nota credito o debito, no la factura"
+        if RE_ES_CUV.search(texto):
+            return "NO_SE", "parece el CUV del Ministerio, no la factura"
+        otras = sorted(nums - {norm(fac)})
+        if otras:
+            # Una relacion de envio trae varias facturas con su CUFE: no es la factura.
+            return "NO_SE", "nombra tambien otras facturas (" + ", ".join(otras[:3]) + ")"
         if RE_ES_FACTURA.search(texto):
             return "ESTA", ""
         return "NO_SE", "trae el numero, pero no dice que sea la factura electronica"
@@ -1008,17 +1020,21 @@ def que_es_por_dentro(ruta: Path) -> tuple[str, str, str]:
         try:
             if ruta.stat().st_size <= XML_JSON_MAX:
                 if ruta.suffix.lower() == ".xml":
-                    num = numero_en_xml(ruta)
+                    num = numero_de_factura_xml(ruta)
                     tipo = "XML" if num else ""
                 else:
                     obj = leer_json(ruta)
                     claves = {str(x).lower() for x in obj} if isinstance(obj, dict) else set()
-                    if "codigounicovalidacion" in claves or "resultstate" in claves:
+                    if campo(obj, "tipoNota", "numNota"):
+                        tipo = (
+                            ""  # el RIPS o el CUV de una nota: trae la factura, pero no es el suyo
+                        )
+                    elif "codigounicovalidacion" in claves or "resultstate" in claves:
                         tipo, num = "CUV", campo(obj, "NumFactura")
                         estado = campo(obj, "ResultState").lower()
                     elif "numfactura" in claves and "usuarios" in claves:
                         tipo, num = "RIPS", campo(obj, "numFactura")
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             tipo, num, estado = "", "", ""
         _POR_DENTRO[k] = (tipo, norm(num) if num else "", estado)
     return _POR_DENTRO[k]
@@ -1157,19 +1173,36 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
     if not fevs:
         posibles += [carpeta / n for n in copias]
     listos: set[str] = set()
+    fev_es_esta: bool | None = None  # si la FEV_ que ya tiene es esta factura (se mira una vez)
     for ruta in posibles:
-        if fevs:
-            if any(iguales(ruta, x) for x in fevs):
-                f.quitar.append((ruta, "copia de la FEV con otro nombre"))
-                f.notas.append(f"no se sube {ruta.name}: es igual a la FEV")
-                listos.add(ruta.name)
+        if fevs and any(iguales(ruta, x) for x in fevs):
+            f.quitar.append((ruta, "copia de la FEV con otro nombre"))
+            f.notas.append(f"no se sube {ruta.name}: es igual a la FEV")
+            listos.add(ruta.name)
             continue
         veredicto, detalle = factura_por_dentro(ruta, fac)
-        if veredicto == "ESTA":
+        if veredicto == "ESTA" and not fevs:
             candidatos.append(
                 (ruta, f"FEV_{NIT}_{fac}.pdf", "por dentro es la factura: se tipifica FEV")
             )
             listos.add(ruta.name)
+        elif veredicto == "ESTA":
+            # Corrida del 11-12-2026: HUS599093.pdf en la HUS599053 y el fv0900...pdf de la
+            # DIAN en la HUS601641 ya tenian su FEV_. Si las dos son por dentro esta factura,
+            # la otra sobra y se quita (queda en QUITADOS_DE_PRIME; la opcion 8 la devuelve).
+            if fev_es_esta is None:
+                fev_es_esta = any(factura_por_dentro(x, fac)[0] == "ESTA" for x in fevs)
+            if fev_es_esta:
+                f.quitar.append((ruta, "otra copia de esta factura: ya tiene su FEV_"))
+                f.notas.append(
+                    f"no se sube {ruta.name}: por dentro es esta factura y ya esta la FEV_"
+                )
+                listos.add(ruta.name)
+            else:
+                por_dentro[ruta.name] = (
+                    "por dentro es esta factura, pero no pude confirmar que la FEV_ que ya tiene"
+                    " tambien lo sea: deje solo la buena"
+                )
         elif veredicto == "OTRA":
             por_dentro[ruta.name] = (
                 f"por dentro es la factura {detalle}, no la {fac}: revise el numero de la"
@@ -1492,8 +1525,24 @@ RE_NUM_HUS = re.compile(r"(?<![A-Za-z0-9])HUS[\s_\-]?0*(\d{5,7})(?!\d)", re.I)
 
 def numero_en_xml(ruta: Path) -> str:
     """El numero de la factura que trae el XML por dentro ("" si no se encuentra)."""
+    return numero_en_texto_xml(leer_xml(ruta))
+
+
+def leer_xml(ruta: Path) -> str:
     with open(ruta, "rb") as fh:
-        texto = fh.read(20_000_000).decode("utf-8", errors="ignore")
+        return fh.read(20_000_000).decode("utf-8", errors="ignore")
+
+
+def numero_de_factura_xml(ruta: Path) -> str:
+    """v6: el numero, solo si el XML es una factura (AttachedDocument o Invoice) y no una nota."""
+    texto = leer_xml(ruta)
+    m = RE_RAIZ_XML.search(texto)
+    if not m or m.group(1) not in ("AttachedDocument", "Invoice") or RE_XML_DE_NOTA.search(texto):
+        return ""
+    return numero_en_texto_xml(texto)
+
+
+def numero_en_texto_xml(texto: str) -> str:
     for pat in (
         r"<(?:\w+:)?ParentDocumentID\b[^>]*>\s*([^<\s]+)\s*<",
         r"<(?:\w+:)?ID\b[^>]*>\s*([A-Za-z]{2,6}\d+)\s*</",

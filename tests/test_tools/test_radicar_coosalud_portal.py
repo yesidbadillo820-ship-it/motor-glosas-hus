@@ -1962,3 +1962,158 @@ class TestV6ArreglaSolo:
         )
         assert rc.deshacer_correcciones(salida) == 0
         assert sorted(p.name for p in carpeta.iterdir()) == antes
+
+
+# ---------------------------------------------------------------------------
+# v6, revisión del 11-12-2026 con la corrida real de las 08:45: lo que quedó en REVISAR
+# aunque la v6 lo podía arreglar, y lo que no debe tomarse por la factura.
+# ---------------------------------------------------------------------------
+
+
+def _pdf(*renglones: str) -> bytes:
+    from .replica_portal_coosalud import pdf_simple
+
+    return pdf_simple(list(renglones))
+
+
+class TestV6ConLaFevYaPuesta:
+    """HUS599053 (HUS599093.pdf) y HUS601641 (fv0900...pdf) ya tenían su FEV_: la v6 no
+    miraba por dentro el PDF de más, y quedaban en REVISAR sin decir por qué."""
+
+    def _carpeta(self, tmp_path, fac: str, extra: str, contenido: bytes) -> Path:
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241136"
+        carpeta = _factura(env, fac, pdfs=("HEV",))
+        (carpeta / f"FEV_{NIT}_{fac}.pdf").write_bytes(_factura_pdf(fac))
+        (carpeta / extra).write_bytes(contenido)
+        return carpeta
+
+    @pytest.mark.parametrize(
+        "fac, extra",
+        [("HUS599053", "HUS599093.pdf"), ("HUS601641", "fv09000060370002600635276.pdf")],
+    )
+    def test_la_otra_copia_de_la_factura_se_quita_y_la_opcion_8_la_devuelve(
+        self, tmp_path, fac, extra
+    ):
+        # Otra copia de la misma factura, pero no igual byte a byte (la de la DIAN).
+        copia = _pdf("REPRESENTACION GRAFICA", f"FACTURA ELECTRONICA DE VENTA No. {fac}", "CUFE: 9")
+        carpeta = self._carpeta(tmp_path, fac, extra, copia)
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert [(o.name, m) for o, m in f.quitar] == [
+            (extra, "otra copia de esta factura: ya tiene su FEV_")
+        ]
+        assert not f.correcciones
+        assert extra not in _nombres(f)
+        salida = tmp_path / "salida"
+        r = rc.aplicar_correcciones(f, salida, "1/1")
+        assert (r["renombrados"], r["quitados"], r["fallas"]) == (0, 1, 0)
+        assert not (carpeta / extra).exists()
+        guardado = salida / rc.NOMBRE_QUITADOS / "LILIANA" / "ENV-241136" / fac / extra
+        assert guardado.read_bytes() == copia
+        assert rc.deshacer_correcciones(salida) == 0
+        assert (carpeta / extra).read_bytes() == copia
+
+    def test_si_por_dentro_es_otra_factura_lo_dice(self, tmp_path):
+        carpeta = self._carpeta(tmp_path, "HUS599053", "HUS599093.pdf", _factura_pdf("HUS599093"))
+        f = rc.armar_factura(carpeta)
+        assert not f.lista and not f.quitar
+        assert any(
+            r.startswith("HUS599093.pdf: PDF sin tipificar")
+            and "por dentro es la factura HUS599093, no la HUS599053" in r
+            for r in f.revisar
+        ), f.revisar
+
+    def test_si_la_fev_no_se_puede_leer_no_se_quita_nada(self, tmp_path):
+        carpeta = self._carpeta(tmp_path, "HUS599053", "HUS599093.pdf", _factura_pdf("HUS599053"))
+        (carpeta / f"FEV_{NIT}_HUS599053.pdf").write_bytes(b"%PDF-1.4 escaneada")
+        f = rc.armar_factura(carpeta)
+        assert not f.lista and not f.quitar
+        assert any("no pude confirmar que la FEV_" in r for r in f.revisar), f.revisar
+
+    def test_si_la_copia_esta_escaneada_lo_dice(self, tmp_path):
+        carpeta = self._carpeta(tmp_path, "HUS601641", "fv09000060370002600635276.pdf", b"%PDF-1.4")
+        f = rc.armar_factura(carpeta)
+        assert not f.lista and not f.quitar
+        assert any("escaneado" in r for r in f.revisar), f.revisar
+
+
+class TestV6LoQueNoEsLaFactura:
+    def test_el_pdf_que_nombra_varias_facturas_no_se_tipifica(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS601282", pdfs=("HEV",))
+        (carpeta / "HUS601282.pdf").write_bytes(
+            _pdf("RELACION DE ENVIO", "FACTURA ELECTRONICA DE VENTA HUS601282 CUFE 1", "HUS601283")
+        )
+        f = rc.armar_factura(carpeta)
+        assert not f.correcciones and not f.lista
+        assert any("nombra tambien otras facturas (HUS601283)" in r for r in f.revisar), f.revisar
+
+    def test_el_cuv_impreso_con_el_numero_por_nombre_no_es_la_factura(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS600120", pdfs=("HEV",))
+        (carpeta / "HUS600120.pdf").write_bytes(
+            _pdf("Codigo Unico de Validacion", "Factura HUS600120", "CUFE: 4f1a")
+        )
+        f = rc.armar_factura(carpeta)
+        assert not f.correcciones and not f.lista
+        assert any("parece el CUV del Ministerio" in r for r in f.revisar), f.revisar
+
+    @pytest.mark.parametrize("nota", [{"tipoNota": "NC", "numNota": "NC123"}, {"numNota": "1"}])
+    def test_el_rips_de_una_nota_credito_no_es_el_de_la_factura(self, tmp_path, nota):
+        import json
+
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241588"
+        carpeta = _factura(env, "HUS606819")
+        (env / "RIPS" / "HUS606819.json").unlink()
+        rips = {"numDocumentoIdObligado": NIT, "numFactura": "HUS606819", "usuarios": []}
+        (carpeta / "NC_HUS606819.json").write_text(json.dumps({**rips, **nota}))
+        f = rc.armar_factura(carpeta)
+        assert any(r == "falta el JSON de RIPS (HUS606819.json)" for r in f.revisar), f.revisar
+        # El de la factura (con tipoNota y numNota vacíos) sí se reconoce.
+        (carpeta / "NC_HUS606819.json").unlink()
+        sin_nota = {**rips, "tipoNota": None, "numNota": None}
+        (carpeta / "HUS606819_RIPS.json").write_text(json.dumps(sin_nota))
+        rc.olvidar_listados()
+        assert rc.armar_factura(carpeta).lista
+
+    def test_el_cuv_de_una_nota_no_es_el_de_la_factura(self, tmp_path):
+        import json
+
+        env = _coosalud(tmp_path) / "SOFIA" / "ENV-240712-"
+        carpeta = _factura(env, "HUS597254", con_cuv=False)
+        cuv = {"ResultState": True, "NumFactura": "HUS597254", "NumNota": "NC9"}
+        (env / "RIPS" / "ResultadosMSPS_HUS597254_ID9_A_CUV.json").write_text(json.dumps(cuv))
+        f = rc.armar_factura(carpeta)
+        assert any(r == "falta el CUV (CUV_HUS597254.json)" for r in f.revisar), f.revisar
+
+    @pytest.mark.parametrize(
+        "xml",
+        [
+            # El acuse de la DIAN (ApplicationResponse) nombra la factura en un <ID>.
+            "<ApplicationResponse><cbc:ID>12345</cbc:ID><cac:DocumentReference>"
+            "<cbc:ID>HUS598654</cbc:ID></cac:DocumentReference></ApplicationResponse>",
+            # El AttachedDocument de una nota credito.
+            "<AttachedDocument><cbc:ParentDocumentID>HUS598654</cbc:ParentDocumentID>"
+            "<![CDATA[<CreditNote xmlns='x'><cbc:ID>NC1</cbc:ID></CreditNote>]]></AttachedDocument>",
+        ],
+    )
+    def test_el_xml_que_no_es_la_factura_no_se_usa(self, tmp_path, xml):
+        env = _coosalud(tmp_path) / "SOFIA" / "ENV-240738-"
+        carpeta = _factura(env, "HUS598654")
+        (env / "RIPS" / "HUS598654.xml").unlink()
+        (carpeta / "ar09000060370002600611111.xml").write_text(xml)
+        f = rc.armar_factura(carpeta)
+        assert any(r == "falta el XML (HUS598654.xml)" for r in f.revisar), f.revisar
+        assert not f.correcciones
+
+    def test_el_attached_document_y_el_invoice_si_son_el_xml(self, tmp_path):
+        for raiz in ("AttachedDocument", "Invoice"):
+            base = tmp_path / raiz
+            env = _coosalud(base) / "SOFIA" / "ENV-240738-"
+            carpeta = _factura(env, "HUS598654")
+            (env / "RIPS" / "HUS598654.xml").unlink()
+            (carpeta / "ad09000060370002600611111.xml").write_text(
+                f'<?xml version="1.0"?><!-- DIAN --><{raiz} xmlns="x">'
+                f"<cbc:ParentDocumentID>HUS598654</cbc:ParentDocumentID></{raiz}>"
+            )
+            assert rc.armar_factura(carpeta).lista, raiz

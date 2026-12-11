@@ -25,6 +25,15 @@ Yesid, 11-12-2026: «me las renombre me las deje listas para enviar».
   adivina: REVISAR.
 - El CUV en PDF (CUV_900006037_HUSnnn.pdf): el portal lo recibe en JSON. Si el
   JSON está, el PDF se quita del servidor; si no está, REVISAR.
+- Si la factura YA tiene su FEV_ y hay otro PDF que por dentro también es esa
+  factura (HUS599093.pdf en la carpeta HUS599053, el fv0900006037… de la DIAN
+  en la HUS601641), el de más se quita del servidor. Solo si la FEV_ también se
+  confirma por dentro; si no, REVISAR dice por qué.
+- No se toma por la factura: un PDF que nombra varias facturas, el CUV del
+  Ministerio impreso, el acuse XML de la DIAN, ni el XML, el RIPS o el CUV de
+  una nota crédito o débito (traen el número de la factura, pero no son suyos).
+- El piloto ya no para en la sexta factura que no se manda (por avisos o por
+  un archivo de otra factura): sigue hasta la primera que el portal reciba.
 - Todo queda en CORRECCIONES_EN_PRIME*.csv, lo quitado en QUITADOS_DE_PRIME, y
   la opción 8 lo deshace. Lo que falta de verdad (el XML, el RIPS o el CUV que no
   están en ninguna parte) no se inventa: sigue en REVISAR.

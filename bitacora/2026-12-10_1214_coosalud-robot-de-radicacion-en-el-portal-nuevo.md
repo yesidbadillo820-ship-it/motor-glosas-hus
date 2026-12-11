@@ -408,6 +408,38 @@ no cambia ninguna regla de Yesid. Queda por ver si el portal empezó a exigir es
 soportes en más facturas que el 10-12. Eso lo dirá el `INCONSISTENCIAS` o el registro de
 la primera corrida completa.
 
+**La revisión de la v6 contra la corrida real (09:30).** Antes de guardarla en GitHub se
+revisó la v6 entera. Se revisaron cinco cosas:
+- los renombres en `\\prime`;
+- lo que lee por dentro;
+- que nada tumbe la corrida;
+- lo que quedó en REVISAR esa mañana;
+- las pruebas.
+
+Lo que salió:
+- **Los renombres están bien.** Nunca pisan un archivo, aguantan el cambio de solo
+  mayúsculas, lo quitado se copia entero antes de borrarlo, y la opción 8 lo devuelve
+  todo.
+- **Dos facturas que la v6 debía dejar listas y no dejó.** La HUS599053
+  (`HUS599093.pdf`) y la HUS601641 (`fv0900….pdf` de la DIAN) ya tenían su `FEV_`. La
+  v6 solo miraba por dentro el PDF de más cuando la factura no tenía `FEV_`; con `FEV_`,
+  solo quitaba la copia idéntica byte a byte. Por eso quedaban en REVISAR sin pista.
+  Ahora, si los dos son esa factura por dentro, el de más se quita (reversible). Si no,
+  REVISAR dice por qué. La prueba de la v6 con la HUS599093 armaba la carpeta sin
+  `FEV_`, y por eso no lo vio: la carpeta real sí la tenía.
+- **Cuatro cosas que la v6 podía tomar por la factura, o por sus archivos, sin serlo:**
+  - el RIPS o el CUV de una nota crédito (traen `numFactura`, más `tipoNota` y
+    `numNota`);
+  - un XML que no es la factura, como el acuse ApplicationResponse de la DIAN o el
+    AttachedDocument de una nota, que nombran la factura en un `<ID>`;
+  - un PDF que nombra varias facturas;
+  - el CUV del Ministerio impreso.
+
+  Ninguna se vio en la corrida real. Ahora quedan en REVISAR con su porqué.
+
+Hay 13 pruebas nuevas, y 12 fallan con la v6 de antes de la revisión. La que pasa con las
+dos es la que comprueba que el XML de la DIAN y el Invoice sí se siguen aceptando.
+
 El PR de la rama (v1 a v5) se fusionó a las 08:20, antes de que subiera el arreglo del
 letrero. El letrero, la v6 y el piloto van en un PR nuevo, desde la misma rama rehecha
 sobre `motor-glosas`. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no
@@ -445,7 +477,10 @@ lee el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:
   - la tarjeta del robot en la página Robots del motor (CO-32).
 - **Sin probar todavía:**
   - la v6 contra las carpetas reales. Falta ver la factura en PDF de verdad (el CUFE, el
-    número) y lo que arregla en `\\prime`;
+    número) y lo que arregla en `\\prime`. Si la factura impresa del HUS trae «Código
+    Único de Validación» o el número de otra factura, la revisión la deja en REVISAR
+    («parece el CUV», «nombra también otras facturas»): el error posible es no
+    arreglarla, no mandar algo equivocado. Si sale así, se ajusta con ese texto real;
   - si en el resumen del envío cambió algo más con el letrero nuevo. El piloto lo dice;
   - que la sesión del portal dure toda la noche;
   - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
@@ -610,9 +645,26 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
   - La cabecera dice lo de la v6.
   - El piloto ya no tiene tope de 5 para las que quedan en REVISAR sin mandarse; cada 10
     lo dice en pantalla.
+  - Revisión: en `armar_factura()`, con la `FEV_` ya puesta, el PDF de más que por dentro
+    es esta factura se quita si la `FEV_` también lo es (`fev_es_esta`, que se mira una
+    sola vez). Si no, queda la pista en REVISAR.
+  - Revisión: `factura_por_dentro()` no da «ESTA» si el PDF nombra otras facturas o si es
+    el CUV (`RE_ES_CUV`).
+  - Revisión: `que_es_por_dentro()` deja de lado el RIPS o el CUV de una nota (`tipoNota`
+    o `numNota`) y usa `numero_de_factura_xml()`, que solo acepta un XML cuya raíz es
+    AttachedDocument o Invoice y que no trae CreditNote ni DebitNote (`RE_RAIZ_XML`,
+    `RE_XML_DE_NOTA`). `numero_en_xml()` queda igual, partido en `leer_xml()` y
+    `numero_en_texto_xml()`. También atrapa `RecursionError`.
 - **`tests/test_tools/test_radicar_coosalud_portal.py`, el piloto:**
   `TestElPilotoNoParaPorLasQueNoSeMandan`, contra la réplica: 6 con avisos y la séptima
   se radica. Con el tope de antes falla, porque la HUS700039 no se manda.
+- **`tests/test_tools/test_radicar_coosalud_portal.py`, la revisión:**
+  - `TestV6ConLaFevYaPuesta` (5 pruebas), con las carpetas de la HUS599053 y la
+    HUS601641: se quita la copia y la opción 8 la devuelve; si es otra factura o está
+    escaneada, lo dice; si la `FEV_` no se puede leer, no se quita nada;
+  - `TestV6LoQueNoEsLaFactura` (8 pruebas): el PDF de varias facturas, el CUV impreso,
+    el RIPS y el CUV de una nota, el ApplicationResponse, el AttachedDocument de una
+    nota, y que el AttachedDocument y el Invoice sí sirven.
 - **`tests/test_tools/replica_portal_coosalud.py`:** el recuadro «Envío» con el letrero y
   la ayuda nuevos.
 - **`tests/test_tools/test_radicar_coosalud_portal.py`:**

@@ -2142,7 +2142,15 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
     - si hay dos CUV de la factura, va el que el Ministerio validó; dos válidos y
       distintos no se adivinan (REVISAR);
     - el CUV en PDF se quita del servidor (a `QUITADOS_DE_PRIME`) si la factura tiene su
-      CUV en JSON; si no lo tiene, REVISAR.
+      CUV en JSON; si no lo tiene, REVISAR;
+    - (revisión con la corrida real, 11-12) si la factura ya tiene su `FEV_` y aparece otro
+      PDF que por dentro también es esa factura (`HUS599093.pdf` en la HUS599053, el
+      `fv0900….pdf` de la DIAN en la HUS601641), el de más se quita a `QUITADOS_DE_PRIME`.
+      Pasa solo si la `FEV_` también se confirma por dentro; si no, queda en REVISAR y dice
+      por qué;
+    - no se toma por la factura ni por sus archivos: un PDF que nombra varias facturas, el
+      CUV del Ministerio impreso, el XML que no es AttachedDocument ni Invoice (el acuse de
+      la DIAN), ni el XML, el RIPS o el CUV de una nota crédito o débito.
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
