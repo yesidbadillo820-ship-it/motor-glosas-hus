@@ -17247,6 +17247,15 @@ _SALIDAS_DE_LA_ETAPA_11 = (
 )
 
 
+#: Lo que la etapa 12 (`GlosaService._la_confianza_y_el_piloto`) le devuelve a `analizar`.
+_SALIDAS_DE_LA_ETAPA_12 = (
+    "auto_pilot",
+    "confianza",
+    "dictamen",
+    "score",
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -25732,6 +25741,188 @@ class GlosaService:
             cuenta_soat_del_contrato=locals().get("_cuenta_soat_del_contrato"),
         )
 
+    def _la_confianza_y_el_piloto(
+        self,
+        data: GlosaInput,
+        *,
+        codigo_det,
+        contexto_pdf,
+        dictamen,
+        es_extemporanea,
+        es_ratificacion,
+        modo_resp,
+        score,
+        texto_base,
+        tiene_contrato,
+        valor_raw,
+        verif_citas,
+        _e=_NO_EXISTE,
+        _val_fact_str=_NO_EXISTE,
+        _val_pact_str=_NO_EXISTE,
+        _vf=_NO_EXISTE,
+        _vp=_NO_EXISTE,
+        c=_NO_EXISTE,
+    ) -> dict:
+        """Etapa 12 de `analizar`: la confianza, el piloto automático y el porcentaje, ya con
+        el reporte de citas.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones entre la etapa 7 (`_la_revision_de_las_citas`) y la etapa 6
+        (`_las_redes_del_final`), movidos tal cual, con sus comentarios y en el mismo orden:
+        la confianza del escrito (0 a 1, con lo que le falta), la decisión del piloto
+        automático, el porcentaje ajustado a lo que encontró la revisión de las citas, y el
+        letrero de la entidad pagadora corregida, que va después de todas las limpiezas del
+        texto para que ninguna lo cambie.
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
+        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar; si no se creó, no se
+        devuelve, y `analizar` no lo toca.
+        """
+        # Lo que no existía en `analizar` tampoco existe aquí.
+        if _e is _NO_EXISTE:
+            del _e
+        if _val_fact_str is _NO_EXISTE:
+            del _val_fact_str
+        if _val_pact_str is _NO_EXISTE:
+            del _val_pact_str
+        if _vf is _NO_EXISTE:
+            del _vf
+        if _vp is _NO_EXISTE:
+            del _vp
+        if c is _NO_EXISTE:
+            del c
+
+        # Score de confianza 0-1 + breakdown — la UI muestra badge color
+        # verde/amarillo/rojo + qué le falta al dictamen.
+        confianza = None
+        try:
+            from app.services.confidence_scorer import calcular_confianza
+
+            # Cuenta soportes contando el separador que usa
+            # app/api/routers/analizar.py:212-216 ("═══ DOCUMENTO: ... ═══").
+            # Antes contaba "\n--- ARCHIVO " que no existe → soportes_n=0 siempre.
+            soportes_n = 0
+            try:
+                txt = contexto_pdf or ""
+                # Si tiene el separador ═══ DOCUMENTO: → un PDF por aparición
+                soportes_n = max(soportes_n, txt.count("═══ DOCUMENTO:"))
+                # 19-08-2026. Los soportes que el motor encuentra SOLO en el
+                # servidor de radicación se marcan «═══ SOPORTE AUTO», y nadie
+                # los contaba. Resultado: la factura HUS468334 tenía DOCE
+                # soportes en el expediente y el desglose de confianza decía
+                # «No se anexaron soportes. La defensa documental es débil»,
+                # descontando puntos por algo que el sistema ya había resuelto.
+                # El auditor no tiene por qué bajar y volver a subir a mano
+                # unos PDF que el motor ya está leyendo.
+                soportes_n = max(soportes_n, txt.count("═══ SOPORTE AUTO"))
+                # Fallback al formato viejo "--- ARCHIVO " por si algún call site
+                # aún lo usa (no se ha encontrado, pero defensivo).
+                soportes_n = max(soportes_n, len(txt.split("\n--- ARCHIVO ")) - 1)
+                soportes_n = max(0, soportes_n)
+            except Exception:
+                pass  # adorno: si falla, no pasa nada (solo el desglose de confianza cuenta de menos soportes)
+            _vf = locals().get("_val_fact_str") or None
+            _vp = locals().get("_val_pact_str") or None
+
+            # Auditor pre-IA: re-ejecutamos (es deterministic + barato,
+            # solo regex matching) para saber si encontró discrepancias
+            # entre lo que afirma la EPS y la realidad de BD. Esto
+            # alimenta el factor "auditor_sin_discrepancias" del scorer.
+            _auditor_ok = False
+            try:
+                from app.services.auditor_glosa import auditar as _auditar
+
+                def _num(s):
+                    if not s:
+                        return 0.0
+                    try:
+                        return float("".join(c for c in str(s) if c.isdigit() or c == "."))
+                    except (ValueError, TypeError):
+                        return 0.0
+
+                _audit_res = _auditar(
+                    texto_glosa=texto_base,
+                    eps=str(data.eps or ""),
+                    codigo=codigo_det,
+                    tiene_contrato=tiene_contrato,
+                    valor_facturado=_num(_vf),
+                    valor_pactado=_num(_vp),
+                    valor_objetado=_num(valor_raw),
+                    contexto_pdf=contexto_pdf or "",
+                )
+                hallazgos_altos = [
+                    h for h in (_audit_res.get("hallazgos") or []) if h.get("severidad") == "ALTA"
+                ]
+                # Sin discrepancias = auditor no encontró nada ALTA
+                _auditor_ok = len(hallazgos_altos) == 0
+            except Exception as _e_aud:
+                logger.debug(f"[CONFIDENCE] auditor_glosa falló: {_e_aud}")
+                _auditor_ok = False
+
+            confianza = calcular_confianza(
+                eps=str(data.eps or ""),
+                codigo=str(codigo_det or ""),
+                dictamen=dictamen,
+                soportes_count=soportes_n,
+                auditor_sin_discrepancias=_auditor_ok,
+                valor_objetado=valor_raw,
+                valor_facturado=_vf,
+                valor_pactado=_vp,
+                verificacion_citas=verif_citas,
+            )
+        except Exception as _e:
+            logger.debug(f"[CONFIDENCE] confidence_scorer falló: {_e}")
+            confianza = None
+
+        # Auto-pilot v2 (Yesid mayo 2026): decide si el dictamen es
+        # auto-enviable sin revisión humana basándose en confianza +
+        # detección de "caso difícil" (>=5M COP + multi-conceptos).
+        # El resultado se adjunta al GlosaResult para que la UI pueda
+        # mostrar el badge "AUTO-PILOT: enviable / requiere revisión / intervenir".
+        auto_pilot = None
+        try:
+            from app.services.auto_pilot_decision import decidir_auto_envio
+
+            score_conf = (confianza or {}).get("score") if confianza else None
+            auto_pilot = decidir_auto_envio(
+                confianza_score=score_conf,
+                valor_objetado_raw=valor_raw,
+                texto_glosa=texto_base,
+                soportes_count=soportes_n,
+                es_ratificacion=es_ratificacion,
+                es_extemporanea=es_extemporanea,
+            )
+        except Exception as _e_ap:
+            logger.debug(f"[AUTO-PILOT] decidir_auto_envio falló: {_e_ap}")
+            auto_pilot = None
+
+        # Auditoría 10-jun-2026 P1-4: el gauge "% éxito" se calculaba ANTES
+        # de verificar citas y confianza, con bonus por cada cita detectada
+        # (¡las fabricadas SUBÍAN el score!) y sin descuento alguno — marcó
+        # 87-92% en 10 casos de estrés mientras la confianza honesta decía
+        # 41-65% REVISAR. El gestor veía dos señales contradictorias y la
+        # inflada era la más visible. Ahora el gauge responde a la evidencia:
+        # cada cita inválida descuenta, y nunca supera confianza_real + 10.
+        score = _ajustar_score_por_evidencia(score, verif_citas, confianza)
+
+        # ── Ronda 20 (Bug EE): banner de EPS corregida — inyectado AL FINAL,
+        # después de TODOS los sanitizers del dictamen, para que ninguno lo
+        # modifique. La palabra "EPS" del banner ya no es tocada por
+        # _sustituir_eps_inventada (que corrió mucho antes sobre el cuerpo).
+        _eps_alerta = getattr(self, "_eps_alerta_actual", "")
+        if _eps_alerta and modo_resp != "auditoria_previa":
+            _banner_eps = (
+                '<div style="margin-bottom:12px;padding:10px 14px;'
+                "background:#fef9c3;border:2px solid #eab308;border-radius:8px;"
+                'font-size:12px;color:#854d0e;">'
+                f"⚠️ <b>Entidad pagadora corregida:</b> {_eps_alerta}"
+                "</div>"
+            )
+            dictamen = _banner_eps + dictamen
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_12}
+
     async def _las_redes_del_final(
         self,
         data: GlosaInput,
@@ -27904,134 +28095,32 @@ class GlosaService:
         _cifras_soat_cambiadas = _etapa7.cifras_soat_cambiadas
         _cifras_soat_sin_fuente = _etapa7.cifras_soat_sin_fuente
         _cuenta_soat_del_contrato = _etapa7.cuenta_soat_del_contrato
-
-        # Score de confianza 0-1 + breakdown — la UI muestra badge color
-        # verde/amarillo/rojo + qué le falta al dictamen.
-        confianza = None
-        try:
-            from app.services.confidence_scorer import calcular_confianza
-
-            # Cuenta soportes contando el separador que usa
-            # app/api/routers/analizar.py:212-216 ("═══ DOCUMENTO: ... ═══").
-            # Antes contaba "\n--- ARCHIVO " que no existe → soportes_n=0 siempre.
-            soportes_n = 0
-            try:
-                txt = contexto_pdf or ""
-                # Si tiene el separador ═══ DOCUMENTO: → un PDF por aparición
-                soportes_n = max(soportes_n, txt.count("═══ DOCUMENTO:"))
-                # 19-08-2026. Los soportes que el motor encuentra SOLO en el
-                # servidor de radicación se marcan «═══ SOPORTE AUTO», y nadie
-                # los contaba. Resultado: la factura HUS468334 tenía DOCE
-                # soportes en el expediente y el desglose de confianza decía
-                # «No se anexaron soportes. La defensa documental es débil»,
-                # descontando puntos por algo que el sistema ya había resuelto.
-                # El auditor no tiene por qué bajar y volver a subir a mano
-                # unos PDF que el motor ya está leyendo.
-                soportes_n = max(soportes_n, txt.count("═══ SOPORTE AUTO"))
-                # Fallback al formato viejo "--- ARCHIVO " por si algún call site
-                # aún lo usa (no se ha encontrado, pero defensivo).
-                soportes_n = max(soportes_n, len(txt.split("\n--- ARCHIVO ")) - 1)
-                soportes_n = max(0, soportes_n)
-            except Exception:
-                pass  # adorno: si falla, no pasa nada (solo el desglose de confianza cuenta de menos soportes)
-            _vf = locals().get("_val_fact_str") or None
-            _vp = locals().get("_val_pact_str") or None
-
-            # Auditor pre-IA: re-ejecutamos (es deterministic + barato,
-            # solo regex matching) para saber si encontró discrepancias
-            # entre lo que afirma la EPS y la realidad de BD. Esto
-            # alimenta el factor "auditor_sin_discrepancias" del scorer.
-            _auditor_ok = False
-            try:
-                from app.services.auditor_glosa import auditar as _auditar
-
-                def _num(s):
-                    if not s:
-                        return 0.0
-                    try:
-                        return float("".join(c for c in str(s) if c.isdigit() or c == "."))
-                    except (ValueError, TypeError):
-                        return 0.0
-
-                _audit_res = _auditar(
-                    texto_glosa=texto_base,
-                    eps=str(data.eps or ""),
-                    codigo=codigo_det,
-                    tiene_contrato=tiene_contrato,
-                    valor_facturado=_num(_vf),
-                    valor_pactado=_num(_vp),
-                    valor_objetado=_num(valor_raw),
-                    contexto_pdf=contexto_pdf or "",
-                )
-                hallazgos_altos = [
-                    h for h in (_audit_res.get("hallazgos") or []) if h.get("severidad") == "ALTA"
-                ]
-                # Sin discrepancias = auditor no encontró nada ALTA
-                _auditor_ok = len(hallazgos_altos) == 0
-            except Exception as _e_aud:
-                logger.debug(f"[CONFIDENCE] auditor_glosa falló: {_e_aud}")
-                _auditor_ok = False
-
-            confianza = calcular_confianza(
-                eps=str(data.eps or ""),
-                codigo=str(codigo_det or ""),
-                dictamen=dictamen,
-                soportes_count=soportes_n,
-                auditor_sin_discrepancias=_auditor_ok,
-                valor_objetado=valor_raw,
-                valor_facturado=_vf,
-                valor_pactado=_vp,
-                verificacion_citas=verif_citas,
-            )
-        except Exception as _e:
-            logger.debug(f"[CONFIDENCE] confidence_scorer falló: {_e}")
-            confianza = None
-
-        # Auto-pilot v2 (Yesid mayo 2026): decide si el dictamen es
-        # auto-enviable sin revisión humana basándose en confianza +
-        # detección de "caso difícil" (>=5M COP + multi-conceptos).
-        # El resultado se adjunta al GlosaResult para que la UI pueda
-        # mostrar el badge "AUTO-PILOT: enviable / requiere revisión / intervenir".
-        auto_pilot = None
-        try:
-            from app.services.auto_pilot_decision import decidir_auto_envio
-
-            score_conf = (confianza or {}).get("score") if confianza else None
-            auto_pilot = decidir_auto_envio(
-                confianza_score=score_conf,
-                valor_objetado_raw=valor_raw,
-                texto_glosa=texto_base,
-                soportes_count=soportes_n,
-                es_ratificacion=es_ratificacion,
-                es_extemporanea=es_extemporanea,
-            )
-        except Exception as _e_ap:
-            logger.debug(f"[AUTO-PILOT] decidir_auto_envio falló: {_e_ap}")
-            auto_pilot = None
-
-        # Auditoría 10-jun-2026 P1-4: el gauge "% éxito" se calculaba ANTES
-        # de verificar citas y confianza, con bonus por cada cita detectada
-        # (¡las fabricadas SUBÍAN el score!) y sin descuento alguno — marcó
-        # 87-92% en 10 casos de estrés mientras la confianza honesta decía
-        # 41-65% REVISAR. El gestor veía dos señales contradictorias y la
-        # inflada era la más visible. Ahora el gauge responde a la evidencia:
-        # cada cita inválida descuenta, y nunca supera confianza_real + 10.
-        score = _ajustar_score_por_evidencia(score, verif_citas, confianza)
-
-        # ── Ronda 20 (Bug EE): banner de EPS corregida — inyectado AL FINAL,
-        # después de TODOS los sanitizers del dictamen, para que ninguno lo
-        # modifique. La palabra "EPS" del banner ya no es tocada por
-        # _sustituir_eps_inventada (que corrió mucho antes sobre el cuerpo).
-        _eps_alerta = getattr(self, "_eps_alerta_actual", "")
-        if _eps_alerta and modo_resp != "auditoria_previa":
-            _banner_eps = (
-                '<div style="margin-bottom:12px;padding:10px 14px;'
-                "background:#fef9c3;border:2px solid #eab308;border-radius:8px;"
-                'font-size:12px;color:#854d0e;">'
-                f"⚠️ <b>Entidad pagadora corregida:</b> {_eps_alerta}"
-                "</div>"
-            )
-            dictamen = _banner_eps + dictamen
+        # ── Etapa 12 (Fase 2 de la auditoría): movida tal cual a `_la_confianza_y_el_piloto`. Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _etapa12 = self._la_confianza_y_el_piloto(
+            data,
+            codigo_det=codigo_det,
+            contexto_pdf=contexto_pdf,
+            dictamen=dictamen,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            modo_resp=modo_resp,
+            score=score,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            valor_raw=valor_raw,
+            verif_citas=verif_citas,
+            _e=locals().get("_e", _NO_EXISTE),
+            _val_fact_str=locals().get("_val_fact_str", _NO_EXISTE),
+            _val_pact_str=locals().get("_val_pact_str", _NO_EXISTE),
+            _vf=locals().get("_vf", _NO_EXISTE),
+            _vp=locals().get("_vp", _NO_EXISTE),
+            c=locals().get("c", _NO_EXISTE),
+        )
+        auto_pilot = _etapa12["auto_pilot"]
+        confianza = _etapa12["confianza"]
+        dictamen = _etapa12["dictamen"]
+        score = _etapa12["score"]
 
         # ── Etapa 6 (Fase 2 de la auditoría, 10-12-2026): las redes del final, sobre el
         # escrito ya escrito, movidas tal cual a `_las_redes_del_final`. Lo que el tramo leía

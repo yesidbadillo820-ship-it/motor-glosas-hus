@@ -41,6 +41,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-10`: sección 3p.
 - La Fase 2, su etapa 11, el 10-12, en la rama
   `opencode/auditoria-fase-2-etapa-11`: sección 3q.
+- La Fase 2, su etapa 12, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-12`: sección 3r.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -908,6 +910,38 @@ códigos y los documentos que el hospital dice haber recibido.
 
 **Lo que sigue de la Fase 2:** la etapa 12, la confianza y el piloto (sección 3r).
 
+## 3r. La Fase 2, etapa 12 (10-12-2026, rama `opencode/auditoria-fase-2-etapa-12`)
+
+Sale de la rama de la etapa 11 (#1512). Los 128 renglones que van entre la revisión
+de las citas y las redes del final se mudaron tal cual a
+`GlosaService._la_confianza_y_el_piloto`, con sus comentarios y en el mismo orden: la
+confianza del dictamen, el piloto automático, el ajuste del porcentaje por la evidencia y el
+letrero de la entidad pagadora corregida.
+
+**Las trampas, revisadas antes de mudar.**
+
+- **Entran 17 valores.** 11 existen siempre y van por su nombre. 6 (`_e`, `_val_fact_str`,
+  `_val_pact_str`, `_vf`, `_vp` y `c`) solo existen en algunos caminos: van como
+  `_NO_EXISTE` cuando no existen, y la etapa los borra antes de empezar.
+- **Salen 4**, que existen siempre: el escrito, el porcentaje, la confianza y el piloto.
+- **El orden se mantiene:** el letrero de la entidad corregida va después del ajuste del
+  porcentaje y antes del resultado (lo cuida `test_ronda20_fixes.py`, que lee el análisis
+  completo).
+- **Las pruebas que leen el texto de `analizar`:** ninguna se tocó; la etapa se agregó a
+  `ETAPAS_DE_ANALIZAR`, y las 47 que leen el texto del motor pasan (1.937 pruebas).
+
+**Comprobado.**
+
+- Las 7 sentencias y los 38 comentarios se compararon con el original, uno por uno:
+  idénticos. Lo que leen de afuera su función interna y sus comprensiones (3 en total) es
+  lo mismo que antes.
+- Se dañó a propósito, uno por uno, una muestra de 4 de los 17 valores que recibe la etapa: los que algún camino no crea y algunos de los que van por su nombre (cambiados por lo que llegaría si se perdieran en el camino). La red notó 0 de 4. No notó `_e`, `_val_fact_str`, `_val_pact_str`, `_vf`: ninguna prueba recorre un camino donde ese valor cambie el escrito. La mudanza lo pasa igual (comprobado con el árbol de Python), pero queda dicho que ninguna prueba lo cuida.
+- La batería completa, VERDE: 39.497 pruebas pasan y 112 se saltan, en 24 min 5 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,45 % (el piso de la Fase 1.3 sigue en 88,10 %).
+
+`analizar` queda en 607 renglones (709 después de la etapa 11).
+
+**Lo que sigue de la Fase 2:** la etapa 13, lo que se sabe de la glosa (sección 3s).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -928,7 +962,7 @@ códigos y los documentos que el hospital dice haber recibido.
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y Yesid
    las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te detengas,
-   completa todo el plan», y se hicieron las etapas 4 a 11 (secciones 3j a 3q). *Lo
+   completa todo el plan», y se hicieron las etapas 4 a 12 (secciones 3j a 3r). *Lo
    entendió Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que
    espere, los PR de las etapas se quedan en borrador y no se sigue con la siguiente.
 
