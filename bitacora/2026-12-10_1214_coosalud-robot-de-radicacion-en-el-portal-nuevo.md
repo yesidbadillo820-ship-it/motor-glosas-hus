@@ -678,8 +678,8 @@ lista del CHANGELOG).
   - correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` y
     `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal. La v7 ya
     está fusionada (PR #1514, 17:11);
-  - fusionar el PR del arreglo del lanzador TODO cuando su verificación salga VERDE, sin
-    ninguna ventana del robot corriendo;
+  - fusionar el PR #1516, el arreglo del lanzador TODO (su verificación salió VERDE),
+    sin ninguna ventana del robot corriendo;
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
     con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
     carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
@@ -966,3 +966,7 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
   `test_el_rojo_que_nadie_corrio`, `test_los_robots_avisan_lo_que_saltan`,
   `test_robots_no_confirmada` y `test_la_red_apagada_deja_arrancar_el_bucle_en_windows`.
   Pasaron 182 y se saltaron 16.
+- **Verificación** (`bash scripts/verificar.sh` sobre 9d07b4b9, PR #1516): VERDE.
+  Pasaron 40.132 y se saltaron 99, en 21 min 52 s. El juego dorado (347), el formato y
+  los errores, bien. La cobertura de `glosa_service.py` quedó en 88,42 % (el piso es
+  88,10 %).
