@@ -83,10 +83,14 @@ motivos salieron tres cosas que no estaban bien:
    (`quality_gate_adapter.frenos_sobre_el_texto_final`, al final de `analizar`): lo que el
    texto final ya no trae deja de frenar, y el auditor lo lee en «lo que corrigió el motor».
    Lo que el motor no arregla sigue frenando, con el motivo al día. Un freno que no se puede
-   leer se queda como estaba. Lo mismo al cambiar el escrito con «Corregir a mano» o
-   «Refinar»: si el escrito nuevo ya no trae la cita que el gate objetó, el freno sale (antes
-   se quedaba siempre, marcado «sin revisar»). Es la quinta vez de la misma regla: el sello
-   tiene que hablar del texto final.
+   leer se queda como estaba. Lo mismo con «Refinar» y al recalificar lo LISTO viejo: si el
+   escrito nuevo ya no trae la cita que el gate objetó, el freno sale (antes se quedaba
+   siempre, marcado «sin revisar»). Con «Corregir a mano», la respuesta de DGH y
+   `tools/pegar_escritos_en_el_motor.py`, el recuadro sale siempre desde el mismo 10-12
+   (HUS0000580254, `sin_el_recuadro_no_aprobado`), porque el texto es de una persona y el
+   gate revisa lo que escribe la IA; ahí lo de arriba solo alcanza la nota de una sección de
+   varios códigos. Es la quinta vez de la misma regla: el sello tiene que hablar del texto
+   final.
 3. **El gate no recibía el texto de la glosa** y frenaba como cita falsa el escrito que la
    copiaba entre comillas, cuando el resto del motor ya lo aceptaba por la decisión P-66 de
    Yesid (09-12-2026: «citarla tal cual no es inventar»). Desde el 10-12 la recibe. Lo que no
