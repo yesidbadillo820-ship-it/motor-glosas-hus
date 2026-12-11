@@ -132,9 +132,9 @@ PAG_CARGAR = """<h1>Cargar paquete</h1><div>PRESTADOR ESE HOSPITAL UNIVERSITARIO
 <input type="file" id="fa" multiple hidden><input type="file" id="fc" webkitdirectory hidden>
 <div id="lista"></div><div id="facs"></div>
 <div id="panel"><h4>Envío</h4><div>Sede 680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER</div>
-<div>Facturas completas <b id="nc">0</b></div><div>Facturas pendientes <b id="np">0</b></div><div>Archivos sin asociar <b id="ns">0</b></div>
+<div>Facturas para enviar <b id="nc">0</b></div><div>Facturas pendientes <b id="np">0</b></div><div>Archivos sin asociar <b id="ns">0</b></div>
 <button id="env" disabled>Enviar paquete</button><div id="aviso"></div>
-<div>Se habilita cuando eliges la sede, al menos una factura está completa y no hay archivos leyéndose o subiéndose. Los avisos de soportes no impiden enviar.</div></div>
+<div>Se habilita cuando eliges la sede, al menos una factura trae su XML y no hay archivos leyéndose o subiéndose. Los avisos de soportes no impiden enviar.</div></div>
 <script>
 const files=[];const fa=document.getElementById('fa');
 const AVISOS=__AVISOS__;let avisado=false;let perdidos=__PERDIDOS__;

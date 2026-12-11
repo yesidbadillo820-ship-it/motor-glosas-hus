@@ -1450,6 +1450,42 @@ class TestMirarPorDentro:
         assert rc.revisar_contenido(rc.armar_factura(carpeta))[0] == []
 
 
+class TestContadoresDeCargarPaquete:
+    """El 11-12-2026 el portal cambió «Facturas completas» por «Facturas para enviar»
+    (pantallazo de Yesid, HUS591699). El robot no veía el número y dejó en REVISAR, en
+    las 4 ventanas, todas las que cargó: «el portal dice None factura(s) completa(s)»."""
+
+    # El recuadro «Envío» tal como lo copió el navegador del portal el 11-12-2026.
+    NUEVO = (
+        "Envío\nSede\n680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER · Bucaramanga\n"
+        "Facturas para enviar\n1\nFacturas pendientes\n0\nArchivos sin asociar\n0\n"
+        "Enviar paquete\nSe habilita cuando eliges la sede, al menos una factura trae su XML"
+        " y no hay archivos leyéndose o subiéndose. Los avisos de soportes no impiden enviar."
+    )
+
+    def test_lee_el_letrero_nuevo(self):
+        assert rc.Portal._contadores(None, self.NUEVO) == {
+            "completas": 1,
+            "pendientes": 0,
+            "sin_asociar": 0,
+        }
+
+    def test_sigue_leyendo_el_letrero_viejo(self):
+        viejo = "Facturas completas 2\nFacturas pendientes 1\nArchivos sin asociar 3"
+        assert rc.Portal._contadores(None, viejo) == {
+            "completas": 2,
+            "pendientes": 1,
+            "sin_asociar": 3,
+        }
+
+    def test_sin_el_letrero_no_inventa_un_numero(self):
+        assert rc.Portal._contadores(None, "Envío\nEnviar paquete")["completas"] is None
+
+    def test_la_ayuda_nueva_no_es_un_aviso(self):
+        assert not rc.RE_AVISOS.search(self.NUEVO)
+        assert rc.lineas_de_aviso(self.NUEVO) == []
+
+
 class TestAvisosDeSoportes:
     def test_el_texto_fijo_de_la_pagina_no_es_un_aviso(self):
         fijo = (
