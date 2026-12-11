@@ -553,6 +553,26 @@ revisaron uno por uno. Siguen en el registro, pero con otro número (MG-26 es MG
 P-255 es P-275), con otra ruta (`docs/historico/`) o reemplazados por algo más nuevo (lo
 de GENESIS del 25-11). Solo se había perdido la MC-25.
 
+**Lo interno lo arregla el equipo (CO-41).** Con el Excel en la mano, Yesid dijo: «todos
+los errores que ya sean cosas internas elequipo las pide y lasarregla y volvemos a
+cargarlas». Con eso se cerraron P-320 (los 32 PDE que nombran una factura anterior) y
+P-321 (los 8 PDE con el número mal escrito): no se mandan así ni con una lista de PDF
+autorizados. El equipo consigue el documento bueno, y la factura se vuelve a cargar.
+
+Para volver a cargarlas, el robot no necesita ningún cambio. Se revisó en el código
+(`resumen_local` y `procesar_paquete`): toda factura que quedó en REVISAR se vuelve a
+mirar en cada corrida. Si quedó bien, sale; si no, vuelve a REVISAR con el motivo. Se
+puede correr sobre COOSALUD completo o sobre la carpeta de una gestora o de un ENV.
+
+Lo que cuesta volver a probar una que sigue mal se midió en los 4 registros del ZIP:
+- una con aviso del portal tarda 16 segundos (la mitad de los intentos tardó entre 11 y
+  32 s);
+- una con un archivo malo por dentro tarda 1 segundo, porque se ve antes de subir nada.
+
+En la corrida del 10 y 11-12, 235 de las 339 que tuvieron aviso se probaron más de una
+vez, siempre con el mismo aviso. Si se vuelve a correr con las 337 sin arreglar, son unos
+87 minutos de ventana, o unos 22 con 4 ventanas.
+
 #### PENDIENTE
 - **Yesid:**
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`
@@ -560,17 +580,12 @@ de GENESIS del 25-11). Solo se había perdido la MC-25.
     por eso no arregló los cinco PDF de más en carpetas con `FEV_` (HUS594896,
     HUS597051, HUS599053, HUS595109 y HUS601641);
   - pasarle al equipo el Excel `REVISAR_COOSALUD_11122026.xlsx` (las 428, con una hoja por
-    gestora) y decir si los 32 PDE de las HUS606xxx que nombran una factura anterior se
-    mandan así (si es el mismo trámite) o se cambian (P-320);
+    gestora) para que pida y arregle lo suyo (CO-41). Cuando terminen, volver a correr el
+    robot con la opción 3, sobre COOSALUD o sobre la carpeta de la gestora;
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
     salidas de «Qué hacer», ya está en `C:\motor-glosas\repo\tools`
     (`informe_otra_factura_coosalud.py`);
-  - decidir qué se hace con el PDF que sí es de su factura pero trae el número mal
-    escrito por dentro. Ya son 8 PDE: HUS593881, HUS595268, HUS595257, HUS595263,
-    HUS593439, HUS590469, HUS590417 y HUS590481. O el equipo consigue uno bueno, o se
-    arma una lista de PDF autorizados, como `NOTAS_AUTORIZADAS.txt`. Eso último lo
-    propuso Claude, y no se hace sin su sí (P-321);
   - decir si el informe de errores va en Excel para cualquier robot, y no solo para el
     de COOSALUD (CO-40 lo deja como propuesta de Claude);
   - que una persona mire la HUS603303 (su FEV se llama HUS603288) y la HUS602989;
@@ -606,8 +621,6 @@ de GENESIS del 25-11). Solo se había perdido la MC-25.
 - Si se vuelve a pedir el Excel de las REVISAR (en Excel, no en Word: CO-40), meter sus
   hojas en `lista_revisar_coosalud.py`, que mira las carpetas como están y no solo el
   registro: las de cada tipo de error y las DEVUELTAS de «Mis facturas».
-- Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
-  `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
 - En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
   número de otra cosa dentro de un PDF). Mirarlo otra vez en el próximo.
 - Con la salida del robot en el PC, revisar las facturas de carpetas con nota que
@@ -616,10 +629,13 @@ de GENESIS del 25-11). Solo se había perdido la MC-25.
   robot no las ve, y nadie se entera.
 - Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
   puede corregir solo, se agrega.
-- Cada vez que el robot vuelve a correr, intenta otra vez las que tuvieron avisos (unos
-  35 segundos cada una), por si el equipo ya las corrigió. Si son muchas, dejarlas al
-  final de la fila, y saltarlas si su carpeta no cambió desde el aviso. Lo propone
-  Claude; está pendiente.
+- Cada vez que el robot vuelve a correr, intenta otra vez las que tuvieron avisos, por si
+  el equipo ya las corrigió: 16 segundos cada una, medido el 11-12. Se podrían saltar sin
+  ir al portal las que siguen sin el soporte que pidió el aviso y con los mismos archivos.
+  Lo propone Claude, y solo se hace si Yesid dice que sí, por dos razones:
+  - hoy el costo es chico: unos 22 minutos con 4 ventanas si ninguna está arreglada;
+  - el riesgo es saltarse una que el equipo arregló de otra forma, por ejemplo cambiando
+    el RIPS y no agregando el soporte. Esa se quedaría sin radicar y se podría vencer.
 
 #### CHANGELOG
 **Primera versión (mañana del 10-12):**
