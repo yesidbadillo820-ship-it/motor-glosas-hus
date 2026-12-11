@@ -29,6 +29,7 @@ import re
 from typing import Optional
 
 from app.services.pagador_normalizer import nombre_visible
+from app.services.tramos import _NO_EXISTE, _Entradas, _guardar, _tomar
 
 logger = logging.getLogger("motor_glosas")
 
@@ -5195,77 +5196,56 @@ def recortar_soportes_con_reparto(contexto: str, tope: int) -> str:
     return (prefijo + lo_que_cabe + aviso + servidor).strip()
 
 
-def build_user_prompt(
-    texto_glosa: str,
-    contexto_pdf: str,
-    codigo: str,
-    eps: str,
-    numero_factura: Optional[str] = None,
-    numero_radicado: Optional[str] = None,
-    dias_habiles: Optional[int] = None,
-    es_extemporanea: bool = False,
-    variante: int = -1,
-    cups_verificado: Optional[str] = None,
-    valor_objetado: Optional[str] = None,
-    valor_facturado: Optional[str] = None,
-    valor_pactado: Optional[str] = None,
-    tono: Optional[str] = "conciliador",
-    clausulas_contrato: Optional[list] = None,
-    fecha_hecho=None,
-    es_ratificacion: bool = False,
-    sin_soportes: bool = False,
-    soportes_en_el_servidor: bool = False,
-    regla_del_caso: bool = False,
-    documento_que_precisa: str = "",
-    referencia_no_pactada: Optional[str] = None,
-    facturado_es_unitario: bool = False,
-    unidades: int = 0,
-    hecho_sin_historia: bool = False,
-    primer_dia_del_servicio=None,
-) -> str:
-    """Construye el user prompt estructurado para la IA.
+#: Lo que `_el_pedido_la_entidad_y_los_conceptos` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_1 = (
+    "_viene_el_168",
+    "bloque_multicodigo_str",
+    "codigos_completos",
+    "eps",
+    "nombre_tipo",
+    "prefijo",
+    "sin_soportes",
+    "texto_up",
+    "_regimen_279",
+    "c",
+    "nombre",
+    "obtener_concepto",
+)
 
-    `primer_dia_del_servicio` (25-11-2026, tarea 52): el primer día de la atención
-    según el RIPS. Con él, la cláusula del contrato que nombra una norma que ese
-    día ya no regía no se le da a la IA para citarla (`clausulas_que_se_pueden_citar`).
 
-    `hecho_sin_historia` (14-10-2026, decisión de Yesid, batería b5dd0fd1, H08 y
-    N09-B): el caso trae la «REGLA DE ESTE CASO» de un hecho que la entidad
-    afirma y que no se puede desmentir sin la historia clínica
-    (`hecho_sin_historia_clinica`). Solo cambian las dos órdenes que acompañan
-    al resumen de la causal: dejan de pedir que se explique por qué el supuesto
-    de la causal no concurre o si el hecho se configura, que es negar el hecho.
+#: Lo que `_el_pedido_la_entidad_y_los_conceptos` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_1 = _Entradas(
+    nombre=(
+        "codigo",
+        "contexto_pdf",
+        "eps",
+        "fecha_hecho",
+        "sin_soportes",
+        "soportes_en_el_servidor",
+        "texto_glosa",
+    )
+)
 
-    `facturado_es_unitario` y `unidades` (14-10-2026, batería b5dd0fd1, N06-C):
-    la glosa dice que `valor_facturado` es de una unidad y, si la cuenta cierra,
-    de cuántas unidades es lo objetado. Solo cambian el renglón «Valor
-    facturado» del BLOQUE 1.
 
-    `referencia_no_pactada` (13-10-2026, batería 9c39ebc3, BB-2): `valor_pactado`
-    no está pactado con la entidad; es del catálogo oficial del hospital. Trae
-    su fuente («Catálogo oficial HUS», «Catálogo oficial SOAT 2026») y el
-    renglón se llama «Tarifa de referencia (…, no pactada)».
+def _el_pedido_la_entidad_y_los_conceptos(
+    *,
+    codigo,
+    contexto_pdf,
+    eps,
+    fecha_hecho,
+    sin_soportes,
+    soportes_en_el_servidor,
+    texto_glosa,
+) -> dict:
+    """El pedido a la IA, 1 de 10.
 
-    `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
-    la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
-    afirman soportes (ver `clausulas_para_codigo`).
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: los soportes que se le muestran a la IA, la entidad que se detecta en el
+    texto, el régimen del art. 279, el tipo de glosa y los conceptos que trae (la glosa de
+    varios códigos).
 
-    `soportes_en_el_servidor` (09-10-2026): el índice del servidor conoce
-    soportes de la factura aunque su texto no venga en `contexto_pdf` (cargue
-    masivo, respuesta automática). Sin texto y sin eso, cuenta como sin
-    soportes: ver el comentario al comienzo de la función.
-
-    `regla_del_caso` y `documento_que_precisa` (13-10-2026, batería 9c39ebc3):
-    el caso trae la «REGLA DE ESTE CASO» (cobro doble o diferencia de
-    cantidades), o la glosa ya nombra el documento que falta. El aviso de
-    expediente y el respaldo sin soportes no le piden a la entidad precisar ni
-    probar lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
-
-    Devuelve un prompt en 4 bloques claros:
-      1. DATOS DEL CASO (estructurado, listo para usar textualmente)
-      2. CONCEPTO OFICIAL (Manual Único)
-      3. GLOSA ORIGINAL (texto exacto del motivo EPS)
-      4. INSTRUCCIÓN (salida XML + estructura 4 párrafos)
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
     """
     # 09-10-2026 (batería 1775d4c6; decisión de Yesid del 09-10: soportes
     # afirmados sin soportes → NO LISTO). El freno del final mira si el motor
@@ -5482,7 +5462,64 @@ def build_user_prompt(
             "En la TABLA CODIGOS DE LA RESPUESTA debe aparecer una FILA por cada concepto, "
             "no una sola fila combinada.\n"
         )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_1}
 
+
+#: Lo que `_el_pedido_las_objeciones_y_los_vicios` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_2 = (
+    "bloque_nota_operatoria_str",
+    "bloque_ratificacion_str",
+    "bloque_segunda_objecion_str",
+    "bloque_soat_str",
+    "bloque_vicios_str",
+    "contrato",
+    "numero_contrato",
+    "tarifa",
+    "v",
+)
+
+
+#: Lo que `_el_pedido_las_objeciones_y_los_vicios` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_2 = _Entradas(
+    nombre=(
+        "_viene_el_168",
+        "codigo",
+        "contexto_pdf",
+        "eps",
+        "es_ratificacion",
+        "fecha_hecho",
+        "texto_glosa",
+        "texto_up",
+    ),
+    centinela=("_regimen_279",),
+)
+
+
+def _el_pedido_las_objeciones_y_los_vicios(
+    *,
+    _viene_el_168,
+    codigo,
+    contexto_pdf,
+    eps,
+    es_ratificacion,
+    fecha_hecho,
+    texto_glosa,
+    texto_up,
+    _regimen_279=_NO_EXISTE,
+) -> dict:
+    """El pedido a la IA, 2 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: la segunda objeción en prosa, la cobertura SOAT/ADRES, la pertinencia
+    quirúrgica, los vicios del procedimiento, la ratificación y los datos del contrato.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if _regimen_279 is _NO_EXISTE:
+        del _regimen_279
     # ─── SEGUNDA OBJECION EN PROSA (31-08-2026, prueba 2 CL4506) ───
     # El bloque multi-concepto de arriba exige DOS CODIGOS. Acá hay uno solo
     # y dos objeciones dentro del mismo párrafo. Es el caso que se perdía.
@@ -5720,7 +5757,93 @@ def build_user_prompt(
             + "\n".join(lineas_v)
             + "\n"
         )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_2}
 
+
+#: Lo que `_el_pedido_los_datos_del_caso` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_3 = (
+    "_alerta_vigencia_block",
+    "_dia_de_la_alerta",
+    "_es_arl_del_bloque",
+    "_etiqueta_codigo",
+    "_nota_cups",
+    "_regimen_propio_no_arl",
+    "bloque_regimen",
+    "bloque_regimen_str",
+    "cups",
+    "diagnostico",
+    "medico",
+    "paciente",
+    "servicio",
+    "trazabilidad",
+    "valor_fmt",
+    "concepto_oficial",
+    "contexto_tiempo",
+    "obtener_concepto",
+    "v",
+)
+
+
+#: Lo que `_el_pedido_los_datos_del_caso` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_3 = _Entradas(
+    nombre=(
+        "codigo",
+        "contexto_pdf",
+        "contrato",
+        "cups_verificado",
+        "dias_habiles",
+        "eps",
+        "es_extemporanea",
+        "hecho_sin_historia",
+        "numero_factura",
+        "numero_radicado",
+        "texto_glosa",
+        "valor_objetado",
+    ),
+    centinela=(
+        "_regimen_279",
+        "obtener_concepto",
+        "v",
+    ),
+)
+
+
+def _el_pedido_los_datos_del_caso(
+    *,
+    codigo,
+    contexto_pdf,
+    contrato,
+    cups_verificado,
+    dias_habiles,
+    eps,
+    es_extemporanea,
+    hecho_sin_historia,
+    numero_factura,
+    numero_radicado,
+    texto_glosa,
+    valor_objetado,
+    _regimen_279=_NO_EXISTE,
+    obtener_concepto=_NO_EXISTE,
+    v=_NO_EXISTE,
+) -> dict:
+    """El pedido a la IA, 3 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: los datos del caso: el CUPS, el paciente, el médico, el diagnóstico, el
+    servicio, el valor, la trazabilidad, el tiempo, la vigencia, el concepto del Manual Único y
+    el régimen especial.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if _regimen_279 is _NO_EXISTE:
+        del _regimen_279
+    if obtener_concepto is _NO_EXISTE:
+        del obtener_concepto
+    if v is _NO_EXISTE:
+        del v
     # Datos del PDF (si hay)
     datos = extraer_datos_soporte(contexto_pdf)
     cups = cups_verificado or datos["cups"]
@@ -5894,7 +6017,77 @@ def build_user_prompt(
     # el plan de beneficios de las EPS. A la ARL ya se le quitaba todo eso.
     _es_arl_del_bloque = "RIESGOS LABORALES" in (bloque_regimen or "").upper()
     _regimen_propio_no_arl = bool(bloque_regimen) and not _es_arl_del_bloque
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_3}
 
+
+#: Lo que `_el_pedido_la_norma_y_la_causal` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_4 = (
+    "bloque_normativa_str",
+    "bloque_taxativo_str",
+    "a",
+    "c",
+)
+
+
+#: Lo que `_el_pedido_la_norma_y_la_causal` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_4 = _Entradas(
+    nombre=(
+        "_es_arl_del_bloque",
+        "_regimen_propio_no_arl",
+        "_viene_el_168",
+        "bloque_regimen",
+        "codigo",
+        "hecho_sin_historia",
+        "primer_dia_del_servicio",
+        "texto_glosa",
+    ),
+    centinela=(
+        "_regimen_279",
+        "c",
+        "nombre",
+        "obtener_concepto",
+        "v",
+    ),
+)
+
+
+def _el_pedido_la_norma_y_la_causal(
+    *,
+    _es_arl_del_bloque,
+    _regimen_propio_no_arl,
+    _viene_el_168,
+    bloque_regimen,
+    codigo,
+    hecho_sin_historia,
+    primer_dia_del_servicio,
+    texto_glosa,
+    _regimen_279=_NO_EXISTE,
+    c=_NO_EXISTE,
+    nombre=_NO_EXISTE,
+    obtener_concepto=_NO_EXISTE,
+    v=_NO_EXISTE,
+) -> dict:
+    """El pedido a la IA, 4 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: la normativa con el texto exacto de sus artículos, lo que se le dice a la
+    IA cuando no hay norma, de qué trata el código de glosa y el art. 168 junto a la causal.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if _regimen_279 is _NO_EXISTE:
+        del _regimen_279
+    if c is _NO_EXISTE:
+        del c
+    if nombre is _NO_EXISTE:
+        del nombre
+    if obtener_concepto is _NO_EXISTE:
+        del obtener_concepto
+    if v is _NO_EXISTE:
+        del v
     # Normativa relevante con TEXTO EXACTO de artículos (para citación literal)
     bloque_normativa_str = ""
     try:
@@ -6110,7 +6303,87 @@ def build_user_prompt(
         )
     except Exception:  # noqa: BLE001 — sin el dato, como antes
         logger.debug("[ART-168] dato del caso no inyectado", exc_info=True)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_4}
 
+
+#: Lo que `_el_pedido_las_clausulas` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_5 = (
+    "_alerta_vigencia_block",
+    "_contrato_sin_fecha",
+    "_el_contrato_rige",
+    "_la_causal_toca_el_contrato",
+    "_sin_contrato_ese_dia",
+    "bloque_antirebatimiento_str",
+    "bloque_clausulas_contrato_str",
+    "bloque_contexto_enriquecido_str",
+)
+
+
+#: Lo que `_el_pedido_las_clausulas` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_5 = _Entradas(
+    nombre=(
+        "_alerta_vigencia_block",
+        "_dia_de_la_alerta",
+        "_regimen_propio_no_arl",
+        "_viene_el_168",
+        "bloque_regimen",
+        "clausulas_contrato",
+        "codigo",
+        "codigos_completos",
+        "contrato",
+        "documento_que_precisa",
+        "eps",
+        "fecha_hecho",
+        "numero_contrato",
+        "prefijo",
+        "primer_dia_del_servicio",
+        "sin_soportes",
+        "texto_glosa",
+    ),
+    centinela=(
+        "c",
+        "concepto_oficial",
+    ),
+)
+
+
+def _el_pedido_las_clausulas(
+    *,
+    _alerta_vigencia_block,
+    _dia_de_la_alerta,
+    _regimen_propio_no_arl,
+    _viene_el_168,
+    bloque_regimen,
+    clausulas_contrato,
+    codigo,
+    codigos_completos,
+    contrato,
+    documento_que_precisa,
+    eps,
+    fecha_hecho,
+    numero_contrato,
+    prefijo,
+    primer_dia_del_servicio,
+    sin_soportes,
+    texto_glosa,
+    c=_NO_EXISTE,
+    concepto_oficial=_NO_EXISTE,
+) -> dict:
+    """El pedido a la IA, 5 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: las cláusulas anti-rebatimiento, las cláusulas literales del contrato (si
+    rige ese día) y el contexto contractual.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if c is _NO_EXISTE:
+        del c
+    if concepto_oficial is _NO_EXISTE:
+        del concepto_oficial
     # Cláusulas anti-rebatimiento típicas por tipo de glosa (pre-anulan
     # contra-argumentos comunes de la EPS). Ronda 2 (12-jun-2026): se pasa
     # el texto de la glosa para que la familia AU bifurque urgencias vs
@@ -6321,7 +6594,74 @@ def build_user_prompt(
         import logging as _lg
 
         _lg.getLogger("motor_glosas").debug(f"[CONTEXTO-ENRIQUECIDO] no se inyectó: {_e_cc}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_5}
 
+
+#: Lo que `_el_pedido_lo_clinico_y_la_cuenta` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_6 = (
+    "bloque_articulo_inexistente_str",
+    "bloque_calculo_str",
+    "bloque_datos_clinicos_str",
+    "bloque_perfil_str",
+    "bloque_referencias_str",
+    "clinicos_str",
+)
+
+
+#: Lo que `_el_pedido_lo_clinico_y_la_cuenta` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_6 = _Entradas(
+    nombre=(
+        "_el_contrato_rige",
+        "_la_causal_toca_el_contrato",
+        "codigo",
+        "contexto_pdf",
+        "contrato",
+        "diagnostico",
+        "eps",
+        "medico",
+        "paciente",
+        "prefijo",
+        "servicio",
+        "sin_soportes",
+        "texto_glosa",
+        "valor_facturado",
+    ),
+    centinela=("a",),
+)
+
+
+def _el_pedido_lo_clinico_y_la_cuenta(
+    *,
+    _el_contrato_rige,
+    _la_causal_toca_el_contrato,
+    codigo,
+    contexto_pdf,
+    contrato,
+    diagnostico,
+    eps,
+    medico,
+    paciente,
+    prefijo,
+    servicio,
+    sin_soportes,
+    texto_glosa,
+    valor_facturado,
+    a=_NO_EXISTE,
+) -> dict:
+    """El pedido a la IA, 6 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: los datos clínicos del enunciado, la cuenta de una glosa TA con contrato,
+    el estilo de la entidad, las referencias documentales del PDF y los datos clínicos que
+    aparecen.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if a is _NO_EXISTE:
+        del a
     # DATOS CLÍNICOS DEL ENUNCIADO (12-jun-2026, ronda 2): si la glosa trae
     # datos clínicos concretos (NYHA, FE%, Glasgow, Kellgren, días de UCI,
     # lista de trasplante...), se inyectan como bloque imperativo — la
@@ -6524,7 +6864,61 @@ def build_user_prompt(
     clinicos_str = (
         "\n".join(clinicos) if clinicos else "  • (No se extrajeron datos clínicos del expediente)"
     )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_6}
 
+
+#: Lo que `_el_pedido_la_complejidad_y_el_expediente` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_7 = (
+    "_num_docs_pdf",
+    "_pdf_len",
+    "_puntos_complejidad",
+    "_texto_glosa_len",
+    "es_complejo",
+    "pdf_texto",
+)
+
+
+#: Lo que `_el_pedido_la_complejidad_y_el_expediente` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_7 = _Entradas(
+    nombre=(
+        "_la_causal_toca_el_contrato",
+        "codigo",
+        "contexto_pdf",
+        "documento_que_precisa",
+        "regla_del_caso",
+        "sin_soportes",
+        "texto_glosa",
+        "valor_objetado",
+    ),
+    centinela=("_regimen_279",),
+)
+
+
+def _el_pedido_la_complejidad_y_el_expediente(
+    *,
+    _la_causal_toca_el_contrato,
+    codigo,
+    contexto_pdf,
+    documento_que_precisa,
+    regla_del_caso,
+    sin_soportes,
+    texto_glosa,
+    valor_objetado,
+    _regimen_279=_NO_EXISTE,
+) -> dict:
+    """El pedido a la IA, 7 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: la complejidad del caso, cuánto del PDF se manda y el expediente (los
+    soportes que trae y los que faltan).
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if _regimen_279 is _NO_EXISTE:
+        del _regimen_279
     # ═══ DETECCIÓN DE COMPLEJIDAD ═══
     # Analiza señales para decidir si es caso SIMPLE (respuesta 2 párrafos,
     # ~130-180 palabras) o COMPLEJO (4 párrafos, 230-310 palabras).
@@ -6719,7 +7113,65 @@ def build_user_prompt(
             logger.warning(
                 f"[PROMPT] no se pudo poner el aviso de soportes sin texto legible: {_e_a3_pdf}"
             )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_7}
 
+
+#: Lo que `_el_pedido_la_longitud_el_tono_y_el_excedente` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_8 = (
+    "_vf",
+    "bloque_excedente_str",
+    "bloque_instrucciones_usuario_str",
+    "bloque_tono_str",
+    "bloque_complejidad_str",
+)
+
+
+#: Lo que `_el_pedido_la_longitud_el_tono_y_el_excedente` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_8 = _Entradas(
+    nombre=(
+        "_num_docs_pdf",
+        "_pdf_len",
+        "_puntos_complejidad",
+        "_texto_glosa_len",
+        "codigo",
+        "es_complejo",
+        "hecho_sin_historia",
+        "referencia_no_pactada",
+        "texto_glosa",
+        "tono",
+        "valor_facturado",
+        "valor_objetado",
+        "valor_pactado",
+    )
+)
+
+
+def _el_pedido_la_longitud_el_tono_y_el_excedente(
+    *,
+    _num_docs_pdf,
+    _pdf_len,
+    _puntos_complejidad,
+    _texto_glosa_len,
+    codigo,
+    es_complejo,
+    hecho_sin_historia,
+    referencia_no_pactada,
+    texto_glosa,
+    tono,
+    valor_facturado,
+    valor_objetado,
+    valor_pactado,
+) -> dict:
+    """El pedido a la IA, 8 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: la longitud que se pide, el tono, el excedente y las cifras de lo
+    facturado, lo pactado y lo objetado.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
     # Instrucción adaptativa de longitud
     if es_complejo:
         bloque_complejidad_str = (
@@ -6897,7 +7349,75 @@ def build_user_prompt(
                 f"  <valor_aceptar>{_fmt_cop(0)}</valor_aceptar>\n"
                 f"  <valor_defender>{_fmt_cop(_vo)}</valor_defender>\n"
             )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_8}
 
+
+#: Lo que `_el_pedido_el_contrato_y_las_cifras` le devuelve a `build_user_prompt`.
+_SALIDAS_DE_EL_PEDIDO_9 = (
+    "_etiqueta_contrato",
+    "_etiqueta_tarifa",
+    "_nota_contrato",
+    "_renglon_valor_facturado",
+    "_renglon_valor_pactado",
+    "_vigencia_contrato",
+    "numero_contrato",
+    "tarifa",
+)
+
+
+#: Lo que `_el_pedido_el_contrato_y_las_cifras` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_9 = _Entradas(
+    nombre=(
+        "_contrato_sin_fecha",
+        "_la_causal_toca_el_contrato",
+        "_sin_contrato_ese_dia",
+        "_vf",
+        "contrato",
+        "eps",
+        "facturado_es_unitario",
+        "fecha_hecho",
+        "nombre_tipo",
+        "numero_contrato",
+        "referencia_no_pactada",
+        "texto_glosa",
+        "unidades",
+        "valor_facturado",
+        "valor_fmt",
+        "valor_pactado",
+    )
+)
+
+
+def _el_pedido_el_contrato_y_las_cifras(
+    *,
+    _contrato_sin_fecha,
+    _la_causal_toca_el_contrato,
+    _sin_contrato_ese_dia,
+    _vf,
+    contrato,
+    eps,
+    facturado_es_unitario,
+    fecha_hecho,
+    nombre_tipo,
+    numero_contrato,
+    referencia_no_pactada,
+    texto_glosa,
+    unidades,
+    valor_facturado,
+    valor_fmt,
+    valor_pactado,
+) -> dict:
+    """El pedido a la IA, 9 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: el aviso de contrato cruzado, la entidad sin contrato ese día, el
+    contrato confirmado, la referencia no pactada, los moldes sin contrato, las cifras de la
+    glosa, las contradicciones y la fecha del servicio.
+
+    Devuelve, con los mismos nombres, lo que `build_user_prompt` lee después.
+    """
     # Aviso anti contrato-cruzado (12-jun-2026, ronda 2): cuando la entidad
     # NO tiene contrato identificado ("OTRA / SIN DEFINIR", fallback), la IA
     # arrastraba números de contrato de OTRAS EPS desde ejemplos/históricos.
@@ -7119,7 +7639,123 @@ def build_user_prompt(
             "usas una cláusula del bloque de cláusulas literales, nómbrala por su número. "
             "Deja vacíos <contrato> y <tarifa>.\n" + _molde_sin_contrato
         )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_PEDIDO_9}
 
+
+#: Lo que `_el_pedido_armado` toma de lo sabido en `build_user_prompt`.
+_ENTRADAS_DE_EL_PEDIDO_10 = _Entradas(
+    nombre=(
+        "_alerta_vigencia_block",
+        "_etiqueta_codigo",
+        "_etiqueta_contrato",
+        "_etiqueta_tarifa",
+        "_nota_contrato",
+        "_nota_cups",
+        "_renglon_valor_facturado",
+        "_renglon_valor_pactado",
+        "_vigencia_contrato",
+        "bloque_antirebatimiento_str",
+        "bloque_articulo_inexistente_str",
+        "bloque_calculo_str",
+        "bloque_clausulas_contrato_str",
+        "bloque_contexto_enriquecido_str",
+        "bloque_datos_clinicos_str",
+        "bloque_excedente_str",
+        "bloque_instrucciones_usuario_str",
+        "bloque_multicodigo_str",
+        "bloque_normativa_str",
+        "bloque_nota_operatoria_str",
+        "bloque_perfil_str",
+        "bloque_ratificacion_str",
+        "bloque_referencias_str",
+        "bloque_regimen_str",
+        "bloque_segunda_objecion_str",
+        "bloque_soat_str",
+        "bloque_taxativo_str",
+        "bloque_tono_str",
+        "bloque_vicios_str",
+        "clinicos_str",
+        "codigo",
+        "cups",
+        "eps",
+        "nombre_tipo",
+        "numero_contrato",
+        "pdf_texto",
+        "tarifa",
+        "texto_glosa",
+        "trazabilidad",
+        "valor_fmt",
+    ),
+    centinela=(
+        "bloque_complejidad_str",
+        "concepto_oficial",
+        "contexto_tiempo",
+    ),
+)
+
+
+def _el_pedido_armado(
+    *,
+    _alerta_vigencia_block,
+    _etiqueta_codigo,
+    _etiqueta_contrato,
+    _etiqueta_tarifa,
+    _nota_contrato,
+    _nota_cups,
+    _renglon_valor_facturado,
+    _renglon_valor_pactado,
+    _vigencia_contrato,
+    bloque_antirebatimiento_str,
+    bloque_articulo_inexistente_str,
+    bloque_calculo_str,
+    bloque_clausulas_contrato_str,
+    bloque_contexto_enriquecido_str,
+    bloque_datos_clinicos_str,
+    bloque_excedente_str,
+    bloque_instrucciones_usuario_str,
+    bloque_multicodigo_str,
+    bloque_normativa_str,
+    bloque_nota_operatoria_str,
+    bloque_perfil_str,
+    bloque_ratificacion_str,
+    bloque_referencias_str,
+    bloque_regimen_str,
+    bloque_segunda_objecion_str,
+    bloque_soat_str,
+    bloque_taxativo_str,
+    bloque_tono_str,
+    bloque_vicios_str,
+    clinicos_str,
+    codigo,
+    cups,
+    eps,
+    nombre_tipo,
+    numero_contrato,
+    pdf_texto,
+    tarifa,
+    texto_glosa,
+    trazabilidad,
+    valor_fmt,
+    bloque_complejidad_str=_NO_EXISTE,
+    concepto_oficial=_NO_EXISTE,
+    contexto_tiempo=_NO_EXISTE,
+) -> str:
+    """El pedido a la IA, 10 de 10.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `build_user_prompt`, con sus comentarios y
+    en el mismo orden: el pedido armado (el `return` de la función).
+
+    Devuelve el pedido, igual que antes lo devolvía `build_user_prompt`.
+    """
+    # Lo que no existía en `build_user_prompt` tampoco existe aquí.
+    if bloque_complejidad_str is _NO_EXISTE:
+        del bloque_complejidad_str
+    if concepto_oficial is _NO_EXISTE:
+        del concepto_oficial
+    if contexto_tiempo is _NO_EXISTE:
+        del contexto_tiempo
     # Regla de oro para la IA: los datos del BLOQUE 1 son AUTORITATIVOS.
     # La EPS a veces menciona CUPS o valores alternativos en el texto de
     # la glosa ("se reconoce tarifa SOAT UVB vigente código 39143") — eso
@@ -7194,6 +7830,141 @@ RECUERDA:
 3. Tono: conciliador institucional. NUNCA "SE EXIGE", "OBLIGA A", "ACTO ABUSIVO".
 4. Texto fuera de los tags XML será rechazado.
 """
+
+
+def build_user_prompt(
+    texto_glosa: str,
+    contexto_pdf: str,
+    codigo: str,
+    eps: str,
+    numero_factura: Optional[str] = None,
+    numero_radicado: Optional[str] = None,
+    dias_habiles: Optional[int] = None,
+    es_extemporanea: bool = False,
+    variante: int = -1,
+    cups_verificado: Optional[str] = None,
+    valor_objetado: Optional[str] = None,
+    valor_facturado: Optional[str] = None,
+    valor_pactado: Optional[str] = None,
+    tono: Optional[str] = "conciliador",
+    clausulas_contrato: Optional[list] = None,
+    fecha_hecho=None,
+    es_ratificacion: bool = False,
+    sin_soportes: bool = False,
+    soportes_en_el_servidor: bool = False,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+    referencia_no_pactada: Optional[str] = None,
+    facturado_es_unitario: bool = False,
+    unidades: int = 0,
+    hecho_sin_historia: bool = False,
+    primer_dia_del_servicio=None,
+) -> str:
+    """Construye el user prompt estructurado para la IA.
+
+    `primer_dia_del_servicio` (25-11-2026, tarea 52): el primer día de la atención
+    según el RIPS. Con él, la cláusula del contrato que nombra una norma que ese
+    día ya no regía no se le da a la IA para citarla (`clausulas_que_se_pueden_citar`).
+
+    `hecho_sin_historia` (14-10-2026, decisión de Yesid, batería b5dd0fd1, H08 y
+    N09-B): el caso trae la «REGLA DE ESTE CASO» de un hecho que la entidad
+    afirma y que no se puede desmentir sin la historia clínica
+    (`hecho_sin_historia_clinica`). Solo cambian las dos órdenes que acompañan
+    al resumen de la causal: dejan de pedir que se explique por qué el supuesto
+    de la causal no concurre o si el hecho se configura, que es negar el hecho.
+
+    `facturado_es_unitario` y `unidades` (14-10-2026, batería b5dd0fd1, N06-C):
+    la glosa dice que `valor_facturado` es de una unidad y, si la cuenta cierra,
+    de cuántas unidades es lo objetado. Solo cambian el renglón «Valor
+    facturado» del BLOQUE 1.
+
+    `referencia_no_pactada` (13-10-2026, batería 9c39ebc3, BB-2): `valor_pactado`
+    no está pactado con la entidad; es del catálogo oficial del hospital. Trae
+    su fuente («Catálogo oficial HUS», «Catálogo oficial SOAT 2026») y el
+    renglón se llama «Tarifa de referencia (…, no pactada)».
+
+    `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
+    la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
+    afirman soportes (ver `clausulas_para_codigo`).
+
+    `soportes_en_el_servidor` (09-10-2026): el índice del servidor conoce
+    soportes de la factura aunque su texto no venga en `contexto_pdf` (cargue
+    masivo, respuesta automática). Sin texto y sin eso, cuenta como sin
+    soportes: ver el comentario al comienzo de la función.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026, batería 9c39ebc3):
+    el caso trae la «REGLA DE ESTE CASO» (cobro doble o diferencia de
+    cantidades), o la glosa ya nombra el documento que falta. El aviso de
+    expediente y el respaldo sin soportes no le piden a la entidad precisar ni
+    probar lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
+
+    Devuelve un prompt en 4 bloques claros:
+      1. DATOS DEL CASO (estructurado, listo para usar textualmente)
+      2. CONCEPTO OFICIAL (Manual Único)
+      3. GLOSA ORIGINAL (texto exacto del motivo EPS)
+      4. INSTRUCCIÓN (salida XML + estructura 4 párrafos)
+
+    Fase 2b de la auditoría del motor (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7:
+    ninguna función de más de 300 renglones). Sus renglones están, tal cual y en el mismo orden,
+    en diez tramos (`_el_pedido_…`), y esta función quedó como coordinador, igual que `analizar`:
+    lo que se va sabiendo vive en `sabido`, cada tramo toma de ahí lo que pide
+    (`_ENTRADAS_DE_EL_PEDIDO_N`) y lo que devuelve se guarda ahí. El último arma el pedido y lo
+    devuelve.
+    """
+    sabido: dict = {}
+    _guardar(
+        sabido,
+        {
+            "texto_glosa": texto_glosa,
+            "contexto_pdf": contexto_pdf,
+            "codigo": codigo,
+            "eps": eps,
+            "numero_factura": numero_factura,
+            "numero_radicado": numero_radicado,
+            "dias_habiles": dias_habiles,
+            "es_extemporanea": es_extemporanea,
+            "variante": variante,
+            "cups_verificado": cups_verificado,
+            "valor_objetado": valor_objetado,
+            "valor_facturado": valor_facturado,
+            "valor_pactado": valor_pactado,
+            "tono": tono,
+            "clausulas_contrato": clausulas_contrato,
+            "fecha_hecho": fecha_hecho,
+            "es_ratificacion": es_ratificacion,
+            "sin_soportes": sin_soportes,
+            "soportes_en_el_servidor": soportes_en_el_servidor,
+            "regla_del_caso": regla_del_caso,
+            "documento_que_precisa": documento_que_precisa,
+            "referencia_no_pactada": referencia_no_pactada,
+            "facturado_es_unitario": facturado_es_unitario,
+            "unidades": unidades,
+            "hecho_sin_historia": hecho_sin_historia,
+            "primer_dia_del_servicio": primer_dia_del_servicio,
+        },
+    )
+    _guardar(
+        sabido, _el_pedido_la_entidad_y_los_conceptos(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_1))
+    )
+    _guardar(
+        sabido, _el_pedido_las_objeciones_y_los_vicios(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_2))
+    )
+    _guardar(sabido, _el_pedido_los_datos_del_caso(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_3)))
+    _guardar(sabido, _el_pedido_la_norma_y_la_causal(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_4)))
+    _guardar(sabido, _el_pedido_las_clausulas(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_5)))
+    _guardar(sabido, _el_pedido_lo_clinico_y_la_cuenta(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_6)))
+    _guardar(
+        sabido,
+        _el_pedido_la_complejidad_y_el_expediente(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_7)),
+    )
+    _guardar(
+        sabido,
+        _el_pedido_la_longitud_el_tono_y_el_excedente(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_8)),
+    )
+    _guardar(
+        sabido, _el_pedido_el_contrato_y_las_cifras(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_9))
+    )
+    return _el_pedido_armado(**_tomar(sabido, _ENTRADAS_DE_EL_PEDIDO_10))
 
 
 # ── R59 P2: prompt de auditoría previa (modo neutral) ──────────────

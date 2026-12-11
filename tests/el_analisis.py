@@ -155,3 +155,45 @@ def arboles_del_analisis() -> list[tuple[str, ast.AST, bool]]:
 
     _visitar("analizar", False)
     return arboles
+
+
+#: Las funciones del módulo partidas en tramos (Fase 2b), con sus tramos. Una prueba que lee una
+#: de ellas como texto la lee con `fuente_con_sus_tramos`.
+TRAMOS_DE_LAS_FUNCIONES: dict[str, tuple[str, ...]] = {
+    "app.services.glosa_ia_prompts.build_user_prompt": (
+        "_el_pedido_la_entidad_y_los_conceptos",
+        "_el_pedido_las_objeciones_y_los_vicios",
+        "_el_pedido_los_datos_del_caso",
+        "_el_pedido_la_norma_y_la_causal",
+        "_el_pedido_las_clausulas",
+        "_el_pedido_lo_clinico_y_la_cuenta",
+        "_el_pedido_la_complejidad_y_el_expediente",
+        "_el_pedido_la_longitud_el_tono_y_el_excedente",
+        "_el_pedido_el_contrato_y_las_cifras",
+        "_el_pedido_armado",
+    ),
+}
+
+
+def fuente_con_sus_tramos(ruta: str) -> str:
+    """El código de una función del módulo partida en tramos (`"paquete.modulo.funcion"`), con
+    el de cada tramo justo antes del renglón que lo llama, como si siguiera siendo una sola."""
+    import importlib
+    import re
+
+    modulo, _, nombre = ruta.rpartition(".")
+    mod = importlib.import_module(modulo)
+    tramos = TRAMOS_DE_LAS_FUNCIONES.get(ruta, ())
+
+    def _con_los_suyos(n: str) -> str:
+        renglones: list[str] = []
+        for renglon in inspect.getsource(getattr(mod, n)).splitlines():
+            # El renglón del `def` también lleva el nombre: ese no es una llamada.
+            if not renglon.lstrip().startswith(("def ", "async def ")):
+                for t in tramos:
+                    if re.search(rf"(?<![\w.]){t}\(", renglon):
+                        renglones.append(_con_los_suyos(t))
+            renglones.append(renglon)
+        return "\n".join(renglones)
+
+    return _con_los_suyos(nombre)
