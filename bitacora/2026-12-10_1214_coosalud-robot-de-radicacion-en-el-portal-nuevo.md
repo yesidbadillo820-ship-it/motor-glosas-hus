@@ -577,7 +577,8 @@ le dijo a Yesid 22 minutos, con la mediana, y se corrigió al pasarle los comand
 **Los comandos para volver a cargarlas.** Yesid: «pasame los comandos para corrr
 nuevamente el bot para que radique lo que ya estan corrigiendo». Se le pasaron, desde
 `C:\motor-glosas\repo` y en sesión normal:
-- comprobar que el robot pese 183.905 bytes, o correr el autodespliegue con `YA`;
+- comprobar el tamaño del robot, o correr el autodespliegue con `YA`. Se le dijo que
+  debía pesar 183.905 bytes, y en el PC son 188.237 (ver abajo);
 - cerrar las ventanas del robot que sigan abiertas, también las de la copia vieja de D:;
 - abrir la ventana 1 con la opción 3, que hace el piloto, y las ventanas 2, 3 y 4 después
   de que la 1 diga «PILOTO BIEN»;
@@ -587,12 +588,23 @@ nuevamente el bot para que radique lo que ya estan corrigiendo». Se le pasaron,
 Si todas están arregladas, son unos 40 minutos con 4 ventanas: una radicada tarda 22 s en
 promedio. A eso se suma el arranque.
 
+Yesid midió el robot y le salió 188.237 bytes, antes y después del `YA`. Está bien: es el
+revisado (`d6a6aa35`). Claude le había dicho 183.905, que es lo que pesa en GitHub, y se
+equivocó. En el PC, Git le pone a cada renglón el fin de renglón de Windows, que lleva un
+carácter más. El robot tiene 4.332 renglones: 183.905 + 4.332 = 188.237. Las copias que
+se pasan por el chat no cambian: la de D: que vino en el ZIP pesaba 180.740, lo mismo que
+el primer v6 en GitHub.
+
+Para la próxima: un `.py` de `C:\motor-glosas\repo` pesa lo de GitHub más un byte por
+renglón. `.gitattributes` solo fija el fin de renglón de Windows para los `.cmd`, `.bat` y
+`.ps1`, y a los `.py` se lo pone Git en el PC.
+
 #### PENDIENTE
 - **Yesid:**
-  - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`
-    (183.905 bytes), con el piloto. El de la carpeta de D: es el primer v6 (180.740), y
-    por eso no arregló los cinco PDF de más en carpetas con `FEV_` (HUS594896,
-    HUS597051, HUS599053, HUS595109 y HUS601641);
+  - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
+    con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
+    carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
+    carpetas con `FEV_` (HUS594896, HUS597051, HUS599053, HUS595109 y HUS601641);
   - pasarle al equipo el Excel `REVISAR_COOSALUD_11122026.xlsx` (las 428, con una hoja por
     gestora) para que pida y arregle lo suyo (CO-41). Cuando terminen, volver a correr el
     robot con la opción 3, sobre COOSALUD o sobre la carpeta de la gestora;
