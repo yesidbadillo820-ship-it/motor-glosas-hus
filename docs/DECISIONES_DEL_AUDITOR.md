@@ -2168,6 +2168,25 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
       COOSALUD: falta que Yesid lo confirme.
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-41 · Lo que está mal por dentro lo pide y lo arregla el equipo, y después se
+  vuelve a cargar.** Yesid, 11-12-2026, con el Excel de las 428 en REVISAR (CO-40) y las
+  preguntas P-320 y P-321: «todos los errores que ya sean cosas internas elequipo las pide
+  y lasarregla y volvemos a cargarlas».
+  → *Sin preguntar:*
+  - una factura con un error interno no se manda así, ni con una lista de PDF
+    autorizados: el equipo pide el documento o arregla el archivo en la carpeta de
+    `\\prime`;
+  - cuando terminen, se vuelve a correr el robot, con la opción 3 o la 4. Ya lo hace solo,
+    sin marcar nada: vuelve a revisar cada factura que no esté radicada, manda la que
+    quedó bien y deja en REVISAR, con el motivo, la que sigue mal. Se puede correr sobre
+    COOSALUD completo o solo sobre la carpeta de una gestora o de un ENV.
+  - *Lo propuso Claude:*
+    - son internas las 428 que quedaron en REVISAR: el archivo malo por dentro, el
+      soporte que pide el portal, el RIPS, el XML o el CUV que falta, y los nombres;
+    - las 22 que devolvió COOSALUD no son internas (21 son por afiliación, DE1601). El
+      robot no las vuelve a mandar, porque ya tienen su acuse.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11695,12 +11714,18 @@ aquí y pasa a su frente.
   las dos. ¿Se mandan así o el equipo los cambia? *Mientras tanto:* siguen en REVISAR.
   *(11-12-2026 · chat; hoja ARCHIVO MALO de `REVISAR_COOSALUD_11122026.xlsx` · decide
   Yesid)*
+  → *Resuelta el 11-12-2026 (CO-41). Yesid: «todos los errores que ya sean cosas internas
+  elequipo las pide y lasarregla y volvemos a cargarlas». Queda: no se mandan así; el
+  equipo consigue el PDE de cada factura nueva y el robot la vuelve a cargar.*
 - **P-321 · El PDE que sí es de su factura pero trae el número mal escrito.** Son 8:
   HUS593881, HUS595268, HUS595257, HUS595263, HUS593439, HUS590469, HUS590417 y
   HUS590481. Por dentro, el número de su propia factura tiene una cifra de más o de menos.
   ¿El equipo consigue uno bueno, o se arma una lista de PDF autorizados que el robot lea
   como `NOTAS_AUTORIZADAS.txt` (factura y archivo)? Lo de la lista lo propuso Claude.
   *Mientras tanto:* siguen en REVISAR. *(11-12-2026 · chat · decide Yesid)*
+  → *Resuelta el 11-12-2026 (CO-41), con la misma frase de Yesid. Queda: el equipo
+  consigue un PDE bueno y el robot vuelve a cargar la factura; la lista de PDF autorizados
+  no se hace.*
 
 ### OBJECIONES para DGH
 
