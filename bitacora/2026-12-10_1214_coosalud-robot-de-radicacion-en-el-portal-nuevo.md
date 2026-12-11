@@ -452,21 +452,91 @@ sobre `motor-glosas`: `claude/radicar-coosalud-179699834026908`. La rama de ayer
 pudo reescribir. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no lee
 el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
 
+#### 11-12-2026, tarde — la corrida leída: el Excel de los archivos malos por dentro
+
+Yesid subió el ZIP de la corrida: los 4 registros, las 4 `CORRECCIONES_EN_PRIME`, 14
+«Mis facturas» y su robot. Pidió: «sacame el excel de los errores delos archivos interns
+vienen mal solo que sea de lo que esta mal por que su archivo en su interior este mal nada
+de tipificaciones ya que eso lo arregla el bot». Después: «y los otros 400 casos por
+revisar de que son?».
+
+**Lo que dicen los registros** (del 10-12 a las 13:34 al 11-12 a las 09:48; el último
+renglón de cada factura):
+- 4.458 facturas: 4.030 RADICADA y 428 en REVISAR.
+- En «Mis facturas» de las 09:27 hay 4.018. De ellas, 22 las devolvió COOSALUD: 21 por
+  DE1601 (el usuario no estaba afiliado en la fecha) y 1 por DE5601 (se presentó
+  después de los 22 días hábiles). Ninguna se devolvió por un archivo.
+
+**Las 428 en REVISAR, por qué:**
+- **63 con un archivo malo por dentro (67 archivos).** Son las del Excel
+  `ERRORES_INTERNOS_COOSALUD_11122026.xlsx` (RESUMEN, TODAS y una hoja por gestora):
+  - 48 PDE o HEV que nombran otra factura;
+  - 8 PDE con el número de su propia factura mal escrito: le sobra o le falta una cifra;
+  - 2 PDE cruzados entre la HUS589490 y la HUS589491;
+  - 5 FEV que son la factura de otra;
+  - 4 CUV que dicen que el Ministerio no validó el RIPS.
+
+  Ojo: 32 de esos PDE son de facturas nuevas (HUS606xxx, carpetas ENV-241580 a
+  ENV-241596) y nombran una factura anterior (HUS585908 a HUS587469). De esas
+  anteriores, el robot ya radicó 16. Puede ser el mismo trámite para las dos facturas:
+  eso lo decide Yesid.
+- **337 con aviso del portal: falta un soporte que el portal exige.** DQX en 167, PDX en
+  127, HAU en 63, HEV en 33 y HAM en 3; una factura puede pedir dos. En las 337, ese
+  soporte no estaba entre los archivos que se subieron.
+- **19 sin el RIPS, el XML o el CUV**, que no aparecieron ni con otro nombre.
+- **8 con un nombre que el robot no se atrevió a arreglar:**
+  - `TAB_` (P-319) y `PD_`;
+  - los tres soportes de la HUS595401, con el número HUS565401;
+  - cinco PDF de más en carpetas que ya tienen su `FEV_`: HUS594896, HUS597051,
+    HUS599053, HUS595109 y HUS601641.
+
+  Esos cinco son el caso que arregla la revisión de la v6 (09:30). Yesid todavía no la
+  tiene: el robot del ZIP es el primer v6 (d8e78b40, 180.740 bytes). El revisado pesa
+  183.905.
+- **1, la HUS600428:** el robot de antes del arreglo no leyó el contador del portal. No
+  es de archivos.
+
+La HUS589652 ya no tiene el XML de otra factura: el 11-12 llegó hasta los avisos (le
+falta el DQX).
+
+**Lo que arregló el robot en `\\prime`:** 1.722 cambios en 1.253 facturas.
+- El 10-12, con la v5: 834 copias sin tipificar quitadas, 648 extensiones, 20 NIT, 1
+  con la extensión y el NIT, y 17 nombres con separadores.
+- El 11-12, con la v6:
+  - 68 XML y 65 CUV que tenían otro nombre, reconocidos por dentro;
+  - 2 FEV tipificadas por dentro;
+  - 3 prefijos con las letras en otro orden;
+  - 1 CUV en PDF quitado;
+  - 19 copias, 43 extensiones y 1 nombre con separadores.
+
+Caso real (mandamiento 12): la HUS601282 (`HUS601282.pdf`, tipificada FEV por dentro) y
+la HUS592855 (OFP → OPF) se radicaron después del arreglo. Con eso se comprobó que la
+factura real del HUS trae el número y el CUFE como los lee la v6.
+
+El Excel salió de un script de un solo uso, hecho en el chat y fuera del repositorio. Lee
+los registros, no las carpetas: lo que el equipo corrigió después de las 09:48 del 11-12
+no se ve ahí.
+
 #### PENDIENTE
 - **Yesid:**
-  - correr la v6: una ventana con la opción 3 hasta «PILOTO BIEN» y después las otras 3.
-    Mirar en `CORRECCIONES_EN_PRIME*.csv` lo que arregló, y mandar lo que siga en REVISAR;
+  - cambiar el robot de la carpeta de D: por el revisado (183.905 bytes). El que corre es
+    el primer v6 (180.740), y por eso no arregló los cinco PDF de más en carpetas con
+    `FEV_` (HUS594896, HUS597051, HUS599053, HUS595109 y HUS601641);
+  - pasarle al equipo el Excel de los archivos malos por dentro (63 facturas) y decir si
+    los 32 PDE de las HUS606xxx que nombran una factura anterior se mandan así (si es el
+    mismo trámite) o se cambian;
   - revisar y fusionar el PR #1508 (el letrero, la v6 y el piloto sin tope). Hasta que se
     fusione, el robot y el informe se corren desde la carpeta de D:, con `.\`;
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
     salidas de «Qué hacer», es un solo archivo para cambiar en la carpeta de D:;
   - decidir qué se hace con el PDF que sí es de su factura pero trae el número mal
-    escrito por dentro (los PDE de HUS593881 y HUS595268). O el equipo consigue uno
-    bueno, o se arma una lista de PDF autorizados, como `NOTAS_AUTORIZADAS.txt`. Eso
-    último lo propuso Claude, y no se hace sin su sí;
+    escrito por dentro. Ya son 8 PDE: HUS593881, HUS595268, HUS595257, HUS595263,
+    HUS593439, HUS590469, HUS590417 y HUS590481. O el equipo consigue uno bueno, o se
+    arma una lista de PDF autorizados, como `NOTAS_AUTORIZADAS.txt`. Eso último lo
+    propuso Claude, y no se hace sin su sí;
+  - decir si quiere la lista de las 337 con aviso (el soporte que falta, por gestora);
   - que una persona mire la HUS603303 (su FEV se llama HUS603288) y la HUS602989;
-  - mirar en el registro qué pasó con la HUS589652;
   - decidir qué se hace con las facturas que ya se mandaron con el archivo de otra
     factura; en el informe salen como «Ya se mandó». En el de las 16:45 no salió
     ninguna;
@@ -481,11 +551,12 @@ el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
 - **Claude:**
   - la tarjeta del robot en la página Robots del motor (CO-32).
 - **Sin probar todavía:**
-  - la v6 contra las carpetas reales. Falta ver la factura en PDF de verdad (el CUFE, el
-    número) y lo que arregla en `\\prime`. Si la factura impresa del HUS trae «Código
-    Único de Validación» o el número de otra factura, la revisión la deja en REVISAR
-    («parece el CUV», «nombra también otras facturas»): el error posible es no
-    arreglarla, no mandar algo equivocado. Si sale así, se ajusta con ese texto real;
+  - la revisión de la v6 (la del PR #1508) contra las carpetas reales: Yesid sigue con
+    el primer v6. El primer v6 ya tipificó por dentro dos facturas reales, y una se
+    radicó (HUS601282). Si una factura impresa del HUS trae «Código Único de Validación»
+    o el número de otra factura, la revisión la deja en REVISAR («parece el CUV»,
+    «nombra también otras facturas»): el error posible es no arreglarla, no mandar algo
+    equivocado. Si sale así, se ajusta con ese texto real;
   - una factura radicada con el letrero nuevo. El robot ya lee el número (08:45), pero
     falta ver si cambió algo más en el resumen que sale después de mandar. El piloto lo
     dice;
@@ -495,8 +566,8 @@ el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
     contra las carpetas reales: el de las 16:45.
 
 #### LO QUE SIGUE
-- Con la primera corrida de la v6, contar en `CORRECCIONES_EN_PRIME*.csv` cuántas arregló
-  por cada caso, y ver si alguna factura real no se tipificó por cómo sale su texto.
+- Si se vuelve a pedir el Excel de los archivos malos por dentro, meterlo como una hoja
+  de `lista_revisar_coosalud.py`, que mira las carpetas como están, y no el registro.
 - Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
   `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
 - En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
