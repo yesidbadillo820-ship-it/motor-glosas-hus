@@ -1533,8 +1533,26 @@ ESC.archivo_soltado = async (nav) => {
 // 6. El dictamen en pantalla: el aviso se minimiza y deja ver los botones; si
 // nadie toca nada, recarga, y la glosa ya analizada NO vuelve a la caja: se
 // dice dónde quedó.
-ESC.dictamen_en_pantalla = async (nav, ancho, alto) => {
-  const { ctx, estado } = await contexto(nav, { inactivo: 15000 }, { width: ancho || 390, height: alto || 780 });
+//
+// 10-12-2026: la página cuenta los 15 s sin tocarla desde el último toque, y
+// aquí ese toque era el clic en «Analizar». En la batería, con varios
+// navegadores a la vez, el análisis tardó tanto que al ir a medir ya habían
+// pasado los 15 s: la página había quitado el aviso para recargar, y la prueba
+// reventó con «null». Ahora, cuando sale el dictamen, la persona mueve la rueda
+// del ratón para leerlo (un toque de verdad: la rueda cuenta y el «scroll» no),
+// y los 15 s se cuentan desde ahí, tarde lo que tarde el análisis. En el
+// escritorio, además, la persona lee más que el tope antes de mover la rueda:
+// si alguien quita la rueda, esa corrida falla siempre, no solo con el equipo
+// cargado.
+//
+// La recarga, por lo mismo, se espera desde antes del clic en «minimizar». La
+// prueba empezaba a esperarla después de medir, y con el equipo muy cargado
+// las medidas tardaron tanto que la recarga podía llegar antes y perderse.
+// También «esperó» se mide con el reloj: la recarga tiene que llegar después
+// del tope, contado desde ese clic, que es el último toque.
+const INACTIVO_DICTAMEN = 15000;
+ESC.dictamen_en_pantalla = async (nav, ancho, alto, leyendo) => {
+  const { ctx, estado } = await contexto(nav, { inactivo: INACTIVO_DICTAMEN }, { width: ancho || 390, height: alto || 780 });
   const page = await ctx.newPage();
   const n = cargas(page);
   await entrar(page);
@@ -1553,6 +1571,8 @@ ESC.dictamen_en_pantalla = async (nav, ancho, alto) => {
   await page.click('#btn-analizar');
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => typeof lastResult !== 'undefined' && !!lastResult)) break; await espera(500); }
   s.glosa_id = await page.evaluate(() => lastResult && lastResult.glosa_id);
+  if (leyendo) await espera(leyendo);
+  await page.mouse.wheel(0, 1);
   const n0 = n.n;
   estado.version = V.b;
   await page.waitForSelector('#sds-version-aviso', { timeout: 20000 });
@@ -1560,6 +1580,8 @@ ESC.dictamen_en_pantalla = async (nav, ancho, alto) => {
     window.scrollTo(0, document.documentElement.scrollHeight);
     document.querySelectorAll('*').forEach((el) => { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 5) el.scrollTop = el.scrollHeight; });
     const a = document.getElementById('sds-version-aviso');
+    // Sin el aviso es que la página ya lo quitó para recargar: se dice claro.
+    if (!a) return { sin_aviso: true };
     const r = a.getBoundingClientRect();
     const out = [];
     document.querySelectorAll('button, a.btn, [role="button"]').forEach((b) => {
@@ -1576,13 +1598,16 @@ ESC.dictamen_en_pantalla = async (nav, ancho, alto) => {
   await espera(600);
   s.abierto = await tapados();
   await foto(page, 'dictamen_aviso_' + (ancho || 390) + '.png');
+  const antesDelClic = Date.now();
+  const recarga = page.waitForEvent('load', { timeout: 120000 }).then(() => Date.now(), (e) => e);
   await page.click('#sds-version-minimizar');
   await espera(400);
   s.minimizado = await tapados();
   await foto(page, 'dictamen_minimizado_' + (ancho || 390) + '.png');
   s.recargar_visible = await page.isVisible('#sds-version-recargar');
-  s.espero = n.n === n0;
-  await page.waitForEvent('load', { timeout: 40000 });
+  const horaDeLaRecarga = await recarga;
+  if (horaDeLaRecarga instanceof Error) throw horaDeLaRecarga;
+  s.espero = horaDeLaRecarga - antesDelClic >= INACTIVO_DICTAMEN;
   await page.waitForSelector('#app.show', { timeout: 120000 });
   await espera(1500);
   s.recargo = n.n === n0 + 1;
@@ -1592,7 +1617,7 @@ ESC.dictamen_en_pantalla = async (nav, ancho, alto) => {
   await ctx.close();
   return s;
 };
-ESC.dictamen_escritorio = (nav) => ESC.dictamen_en_pantalla(nav, 1366, 768);
+ESC.dictamen_escritorio = (nav) => ESC.dictamen_en_pantalla(nav, 1366, 768, INACTIVO_DICTAMEN + 1000);
 
 (async () => {
   let nav;
@@ -1691,6 +1716,11 @@ def test_en_el_navegador_el_aviso_no_tapa_botones(trabajo_en_el_navegador, caso)
     """«Ver detalle» del piloto automático quedaba debajo del aviso (390 y 1366 px)."""
     c = _caso(trabajo_en_el_navegador, caso)
     assert c["glosa_id"], "no salió el dictamen"
+    for momento in ("abierto", "minimizado"):
+        assert not c[momento].get("sin_aviso"), (
+            f"{momento}: al medir ya no estaba el aviso. La página lo quitó para "
+            "recargar, porque pasó el tope sin que nadie la tocara."
+        )
     assert c["abierto"]["tapados"] == [], c["abierto"]
     assert c["minimizado"]["tapados"] == [], c["minimizado"]
     assert c["minimizado"]["alto"] <= 48, c["minimizado"]
