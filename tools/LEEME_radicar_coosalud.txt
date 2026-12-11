@@ -27,8 +27,9 @@ salga okay».
   cuanto el equipo pone, quita, cambia o renombra un archivo de esa carpeta, se
   manda sola. Para intentarlas igual: --reintentar-revisar.
 - En la lista REVISAR salen con «La carpeta sigue igual que el …».
-- Lo propuso Claude (falta que Yesid lo confirme): una ventana por cada 30
-  facturas, las esperas de 2 y 5 minutos, y el ZIP en la carpeta Salida.
+- Lo propuso Claude y Yesid lo aprobó el 11-12-2026 («si me sirve asi»): una
+  ventana por cada 30 facturas, las esperas de 2 y 5 minutos, y el ZIP en la
+  carpeta Salida.
 
 v6 (11-12-2026): arregla solo lo que antes dejaba en REVISAR por el nombre.
 Yesid, 11-12-2026: «me las renombre me las deje listas para enviar».

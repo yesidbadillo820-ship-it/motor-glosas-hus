@@ -2200,10 +2200,11 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
   Excel (CO-40) y vuelve a leer todo hasta que no queda nada por enviar, ni acuses por
   bajar, ni carpetas por corregir. Si una factura falla, sigue con la otra. Cada ventana
   sigue entrando con la clave y el código del correo que escribe Yesid (CO-34).
-  - *Lo propuso Claude (P-322):* una ventana por cada 30 facturas (hasta 4), abrirlas de
-    a una, volver a leer a los 2 minutos (5 si no avanzó nada), el ZIP
-    `CORRIDA_COOSALUD.zip` en la carpeta de salida, y no volver a intentar la que no se
-    mandó por un problema de su carpeta mientras la carpeta siga igual.
+  - *Lo propuso Claude (P-322), y Yesid lo aprobó el mismo día: «si me sirve asi».* Una
+    ventana por cada 30 facturas (hasta 4), abrirlas de a una, volver a leer a los 2
+    minutos (5 si no avanzó nada), el ZIP `CORRIDA_COOSALUD.zip` en la carpeta de salida,
+    y no volver a intentar la que no se mandó por un problema de su carpeta mientras la
+    carpeta siga igual.
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
@@ -11753,6 +11754,7 @@ aquí y pasa a su frente.
   el aviso del portal se quitara sin tocar la carpeta, la factura espera hasta que algo
   cambie o se corra con `--reintentar-revisar`. *Mientras tanto:* así quedó la v7.
   *(11-12-2026 · chat · decide Yesid)*
+  → *Resuelta el 11-12-2026 (CO-42). Yesid: «si me sirve asi». Queda como está en la v7.*
 
 ### OBJECIONES para DGH
 

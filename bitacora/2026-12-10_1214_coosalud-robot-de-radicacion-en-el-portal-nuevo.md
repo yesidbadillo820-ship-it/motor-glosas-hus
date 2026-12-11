@@ -649,12 +649,23 @@ solo se dejan de leer las que ya tienen su acuse.
   en el PC): la 1 hace el piloto, abre la 2 y la espera; la 2 manda lo de su ENV sin
   otro piloto; ninguna factura va dos veces, y la rechazada sale en la lista REVISAR.
 
+**Yesid lo aprobó.** Lo que eligió Claude para el modo TODO (una ventana por cada 30
+facturas, las esperas de 2 y 5 minutos, el ZIP en la carpeta de salida y no repetir la
+que sigue igual): «si me sirve asi» (11-12-2026). P-322 queda resuelta en CO-42.
+
+**Cuándo fusionar.** Yesid preguntó «lo fusiono?» mientras corría la verificación. Se le
+dijo que no todavía: primero la verificación en VERDE, y que termine la corrida del robot
+que tenga abierta. El autodespliegue solo espera a la gente que está usando la página
+del motor (`/sistema/ocupacion`), no a los robots: a los 5 minutos de fusionar cambia los
+archivos del robot, y un `.cmd` que Windows está leyendo puede fallar si le cambian el
+archivo por debajo.
+
 #### PENDIENTE
 - **Yesid:**
-  - fusionar el PR de la v7 cuando termine la corrida que tiene abierta, y después correr
+  - fusionar el PR de la v7 cuando Claude avise que la verificación salió VERDE y ya no
+    haya ninguna ventana del robot corriendo; después correr
     `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` y
     `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal;
-  - decir si le sirve lo que eligió Claude para el modo TODO (P-322);
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
     con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
     carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
