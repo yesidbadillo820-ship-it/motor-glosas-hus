@@ -267,9 +267,11 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     `_la_revision_de_las_citas`.
   - 10-12: **etapa 8 hecha**, en la rama `opencode/auditoria-fase-2-etapa-8`: el camino de
     la IA (la rama `else`, 4.076 renglones) mudado tal cual a `_el_camino_de_la_ia`.
-    - Siguen: las etapas 9 a 14, ya mudadas en ramas locales, una por PR.
+  - 10-12: **etapa 9 hecha**, en la rama `opencode/auditoria-fase-2-etapa-9`: elegir el
+    camino del escrito (708 renglones) mudado tal cual a `_elegir_el_camino`.
+    - Siguen: las etapas 10 a 14, ya mudadas en ramas locales, una por PR.
     - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3n).
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3o).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).

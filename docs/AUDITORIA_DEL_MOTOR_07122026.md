@@ -35,6 +35,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-7`: sección 3m.
 - La Fase 2, su octava etapa, el 10-12, en la rama
   `opencode/auditoria-fase-2-etapa-8`: sección 3n.
+- La Fase 2, su novena etapa, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-9`: sección 3o.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -812,6 +814,38 @@ y no deja que vuelva a pasar. Falla con el código de la etapa 6 y pasa con este
 
 **Lo que sigue de la Fase 2:** la etapa 9, elegir el camino (sección 3o).
 
+## 3o. La Fase 2, novena etapa (10-12-2026, rama `opencode/auditoria-fase-2-etapa-9`)
+
+Sale de la rama de la etapa 8 (#1509). Los 708 renglones que deciden el camino del
+escrito se mudaron tal cual a `GlosaService._elegir_el_camino`, con sus comentarios y en el
+mismo orden: el texto fijo de cada caso (ratificación, cobertura, compra, FOMAG, quemados,
+tarifa sin contrato, devolución…), la plantilla o la IA, y lo que cada camino necesita: el
+CUPS verificado, si se abstiene, el párrafo de citas, las ubicaciones y las correcciones
+previas.
+
+**Las trampas, revisadas antes de mudar.**
+
+- **Entran 23 valores**, todos existen al llegar ahí y van por su nombre.
+- **Salen 31.** 24 existen siempre al terminar, y 7 solo en algunos caminos: vuelven como
+  `_NO_EXISTE` cuando no existen, y `analizar` solo guarda los que existen. `tipo_glosa` es
+  uno de esos 7: si el camino no lo cambia, se queda el que ya traía.
+- **No escribe en `self` ni espera nada**, y no sale a mitad de camino.
+- **Las pruebas que leen el texto de `analizar`:** ninguna se tocó; la etapa se agregó a
+  `ETAPAS_DE_ANALIZAR`, y las 47 que leen el texto del motor pasan (1.937 pruebas). Antes del
+  arreglo de la sección 3k, aquí fallaban cinco: las de la abstención con el CUPS y la de
+  pertinencia contra tarifa.
+
+**Comprobado.**
+
+- Las 46 sentencias y los 238 comentarios se compararon con el original, uno por uno:
+  idénticos.
+- Se dañó a propósito, uno por uno, una muestra de 4 de los 23 valores que recibe la etapa: los que algún camino no crea y algunos de los que van por su nombre (cambiados por lo que llegaría si se perdieran en el camino). La red notó 4 de 4: cada daño hizo fallar al menos una prueba que ya existía, y después el archivo volvió a quedar como estaba.
+- La batería completa, VERDE: 39.497 pruebas pasan y 112 se saltan, en 28 min 49 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,35 % (el piso de la Fase 1.3 sigue en 88,00 %).
+
+`analizar` queda en 1.109 renglones (1.750 después de la etapa 8).
+
+**Lo que sigue de la Fase 2:** la etapa 10, escribir el escrito (sección 3p).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -832,7 +866,7 @@ y no deja que vuelva a pasar. Falla con el código de la etapa 6 y pasa con este
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y Yesid
    las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te detengas,
-   completa todo el plan», y se hicieron las etapas 4 a 8 (secciones 3j a 3n). *Lo entendió
+   completa todo el plan», y se hicieron las etapas 4 a 9 (secciones 3j a 3o). *Lo entendió
    Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que espere, los
    PR de las etapas se quedan en borrador y no se sigue con la siguiente.
 

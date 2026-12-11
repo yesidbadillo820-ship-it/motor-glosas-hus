@@ -17143,6 +17143,42 @@ _SALIDAS_DE_LA_IA = (
 )
 
 
+#: Lo que la etapa 9 (`GlosaService._elegir_el_camino`) le devuelve a `analizar`.
+_SALIDAS_DE_LA_ETAPA_9 = (
+    "_abstenerse",
+    "_aviso_del_forzado",
+    "_aviso_expediente_vacio",
+    "_citas_puestas",
+    "_correcciones_previas",
+    "_fijo_cobertura",
+    "_fijo_compra",
+    "_fomag_fijo",
+    "_parcial",
+    "_parrafo_de_citas",
+    "_quemados_fijo",
+    "_ubicacion",
+    "_ubicaciones_de_la_ia",
+    "accion_ia",
+    "arg_limpio",
+    "argumento_fijo",
+    "cups_verificado",
+    "modelo_usado",
+    "modo_resp",
+    "normas_clave",
+    "plantilla",
+    "usa_plantilla",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+    "_aviso_pide_menos",
+    "c",
+    "cada_codigo_con_su_seccion",
+    "cod_res",
+    "desc_res",
+    "rec",
+    "tipo_glosa",
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -17962,6 +17998,760 @@ class GlosaService:
             info_tarifa=info_tarifa,
             soat_de_la_entidad=_soat_de_la_entidad,
         )
+
+    def _elegir_el_camino(
+        self,
+        data: GlosaInput,
+        *,
+        _anio_del_plan,
+        _aviso_fila_apartada,
+        _fecha_del_anexo,
+        _fecha_limite,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _soat_de_la_entidad,
+        _texto_del_cups,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        dias,
+        eps_key,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        info_tarifa,
+        prefijo,
+        texto_base,
+        tiene_contrato,
+        tiene_pdf,
+        tramo_del_principal,
+        valor_raw,
+    ) -> dict:
+        """Etapa 9 de `analizar`: elegir el camino del escrito.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que van entre lo que se sabe de la glosa (la entidad, los códigos, el
+        valor y los días) y el `if argumento_fijo:`, movidos tal cual, con sus comentarios y
+        en el mismo orden. Deciden por dónde va el escrito: el texto fijo de las
+        contradicciones que el modelo no debe razonar, el de la factura de compra, el de
+        cobertura, el de los quemados y el de FOMAG; la ratificación; lo que pidió el
+        auditor (defender, aceptar todo o una parte); el párrafo de la tarifa del motor; la
+        abstención y la plantilla; y lo que el camino de la IA necesita en blanco.
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
+        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar, y si no se creó, no se
+        devuelve y `analizar` no lo toca.
+        """
+        argumento_fijo = None
+        # Casos F, I, L, M, O (02-09-2026) — CONTRADICCIONES QUE EL MODELO NO
+        # DEBE «RAZONAR». La glosa trae en su propio texto un hecho que decide
+        # la respuesta: glosado $0 (informativa), incompatibilidad clínica
+        # (parto en hombre), fechas invertidas (alta antes del ingreso), tope
+        # SOAT no agotado con matemática correcta, u objeción de soportes bajo
+        # un código de tarifa. Python decide el dictamen; se aplica más abajo,
+        # con prioridad sobre las ramas de tarifa pero por debajo de la
+        # extemporaneidad y la ratificación (que ganan por plazo/etapa).
+        _forzado = None
+        _modo_pre = (getattr(data, "modo_respuesta", None) or "defender").lower()
+        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
+            try:
+                _forzado = _rcf.dictamen_forzado_por_contradiccion(
+                    texto_base, prefijo, codigo_det, valor_raw, str(data.eps or "")
+                )
+            except Exception as _e_fz:
+                logger.debug(f"[FORZADO] no evaluado: {_e_fz}")
+        # 29-09-2026 (GL-4675) — LA FACTURA DE COMPRA DEL DISPENSARIO SE
+        # CONTESTA CON EL TEXTO DEL 17-09, Y LO ESCRIBE EL MOTOR.
+        # La microguía FMQ6276 de la HUS0000541440 («NO SE EVIDENCIA FRA DE
+        # COMPRA Y COTIZACION AVALADA POR SANIDAD MILITAR») la contestó la IA:
+        # dijo que los dos documentos «HAN SIDO ENTREGADOS EN LOS CATORCE
+        # SOPORTES LISTADOS» y salió con 81 % ENVIAR. El texto que gana esa
+        # glosa existía desde el 17-09 en el bot RESPONDER_OSTEOSINTESIS, y
+        # Yesid decidió el 28-09 que se contesta con él. Con una sola
+        # objeción, como el texto fijo de tarifas del Dispensario. Lo que el
+        # texto no puede probar solo (el acto de Costos de un FMQ, la cantidad)
+        # deja el dictamen NO LISTO, más abajo.
+        #
+        # 03-11-2026 — PARA TODAS LAS ENTIDADES Y CON VARIOS CÓDIGOS. Yesid: «en
+        # las glosas de todas las entidades no solo de una». Además el texto del
+        # Excel de recepción (la mayoría de las glosas) no se reconocía, y un
+        # lote del Dispensario con siete tornillos lo escribía la IA. Ahora
+        # `factura_de_compra.le_toca` lee la caja y el lote, y exige que TODOS
+        # los renglones sean de soportes y echen de menos la factura de compra.
+        _fijo_compra = None
+        _correcciones_previas: list[str] = []
+        if _aviso_fila_apartada:
+            _correcciones_previas.append(_aviso_fila_apartada)
+        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
+            try:
+                from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
+
+                if le_toca(texto_base):
+                    # Las fechas se leyeron al empezar, junto a `_fecha_del_servicio`
+                    # y antes de escribir en `self`: acá no hay `await`.
+                    _fijo_compra = respuesta_para_el_motor(
+                        texto_base,
+                        _fecha_del_anexo,
+                        getattr(data, "numero_factura", None),
+                        fecha_limite=_fecha_limite,
+                        eps=str(data.eps or ""),
+                    )
+            except Exception as _e_fdc:
+                # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
+                # que quede en el registro, no en silencio.
+                logger.warning(f"[FACTURA-DE-COMPRA] no evaluada, escribe la IA: {_e_fdc}")
+        # 17-11-2026 — MG-21 (era P-212; Yesid: «Sí, que lo arme el motor» y «Sí, una
+        # fija»). El cobro doble o la diferencia de cantidades que la entidad precisa
+        # con sus cifras: el escrito de esa causal lo arma el motor, sin la IA
+        # (`cobro_doble_y_cantidades`). En nueve corridas de la batería «al límite» la
+        # IA siguió escribiendo, con la fórmula al lado, que la entidad no probó o que
+        # la glosa no vale, y cada freno la llevó a otra frase. Solo en una defensa,
+        # sin «Valor aceptado», sin texto fijo del auditor y sin soportes leídos (con
+        # el registro a la vista, la IA puede nombrarlo con su folio: MG-01); con
+        # varias causales, solo si cada una va en su sección. Si algo falla, escribe
+        # la IA, como antes.
+        _escrito_mg21 = ""
+        if (
+            _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and not tiene_pdf
+        ):
+            try:
+                from app.services import cobro_doble_y_cantidades as _cdc
+
+                _con_su_seccion = True
+                if len(codigos_detectados or []) > 1:
+                    from app.services.multi_codigo import cada_codigo_con_su_seccion
+
+                    _con_su_seccion = cada_codigo_con_su_seccion(
+                        codigos_detectados,
+                        modo_resp=_modo_pre,
+                        es_ratificacion=es_ratificacion,
+                        es_extemporanea=es_extemporanea,
+                    )
+                if (
+                    _cdc.habilitado()
+                    and _con_su_seccion
+                    and not aceptacion_parcial_pedida(
+                        _modo_pre,
+                        getattr(data, "valor_aceptado", None),
+                        getattr(data, "valor_aceptado_parcial", None),
+                        valor_raw,
+                    )
+                ):
+                    _escrito_mg21 = _cdc.escrito(
+                        tramo_del_principal or texto_base,
+                        str(codigo_det or ""),
+                        eps=str(data.eps or ""),
+                        valor_objetado=str(valor_raw or ""),
+                        numero_factura=str(getattr(data, "numero_factura", "") or ""),
+                        texto_contextual=texto_base,
+                        la_glosa_entera_de_varias_causales=(
+                            not tramo_del_principal and len(codigos_detectados or []) > 1
+                        ),
+                    )
+            except Exception as _e_mg21:
+                logger.warning(f"[MG-21] el motor no armó el escrito, escribe la IA: {_e_mg21}")
+                _escrito_mg21 = ""
+        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601) — LA COBERTURA DEL PLAN DE
+        # BENEFICIOS LA MIRA EL MOTOR, EN LA NORMA. Yesid: «si claro revisar en
+        # normatima que todo tenga la cobertura». Cada medicamento con su fila del
+        # Anexo 1 de la Res. 2765 de 2025 y cada insumo con el art. 53
+        # (`cobertura_pbs`). Solo con una EPS del régimen de salud (los regímenes
+        # propios, el SOAT y el ADRES tienen otro plan), con el servicio de 2026 según
+        # el RIPS (para 2025 rige la Res. 2718 de 2024, que no está cargada) y si todo
+        # lo objetado se puede afirmar. Si no, escribe la IA, como antes.
+        _fijo_cobertura: dict | None = None
+        if (
+            _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and _anio_del_plan == 2026
+            and str(codigo_det or "").upper()[:4] in ("CO06", "CO07")
+            and all(str(c).upper()[:4] in ("CO06", "CO07") for c in (codigos_detectados or []))
+            and not aceptacion_parcial_pedida(
+                _modo_pre,
+                getattr(data, "valor_aceptado", None),
+                getattr(data, "valor_aceptado_parcial", None),
+                valor_raw,
+            )
+        ):
+            try:
+                from app.services import cobertura_pbs as _cpbs
+
+                if _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base):
+                    _fijo_cobertura = _cpbs.escrito(
+                        texto_base,
+                        entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+                        valor_objetado=str(valor_raw or ""),
+                    )
+            except Exception as _e_cob:  # noqa: BLE001 — sin el escrito, escribe la IA
+                logger.warning(f"[COBERTURA-PBS] el motor no armó el escrito: {_e_cob}")
+                _fijo_cobertura = None
+        # 24-11-2026 (HUS0000574344, PROTEGER) — LA UNIDAD DE QUEMADOS, SIN
+        # CONTRATO, CUANDO LA ENTIDAD YA PAGA EL SOAT PLENO: el escrito lo arma el
+        # motor con las cifras de la glosa y la tarifa del Acuerdo 03 de 2018
+        # (`soat_pleno_reconocido.escrito_de_quemados`). Con la IA salió «CÓDIGO
+        # 18300», un contrato que no existe y ninguna cifra. Si falta un dato o
+        # las cifras no cuadran, no hay escrito y escribe la IA, con la regla.
+        _quemados_fijo: dict | None = None
+        if (
+            es_tarifa
+            and not tiene_contrato
+            and _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and len(set(codigos_detectados or [])) <= 1
+            and not _es_dispensario_medico(eps_key)
+            and not _glosa_es_de_pertinencia(texto_base)
+            and not aceptacion_parcial_pedida(
+                _modo_pre,
+                getattr(data, "valor_aceptado", None),
+                getattr(data, "valor_aceptado_parcial", None),
+                valor_raw,
+            )
+        ):
+            try:
+                _quemados_fijo = escrito_de_quemados(
+                    texto_base,
+                    codigo=str(codigo_det or ""),
+                    entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+                    valor_objetado=str(valor_raw or ""),
+                    anio=_anio_de(_fecha_servicio_cierta or _fecha_servicio),
+                )
+            except Exception as _e_qm:  # noqa: BLE001 — sin el escrito, escribe la IA
+                logger.warning(f"[QUEMADOS] el motor no armó el escrito: {_e_qm}")
+                _quemados_fijo = None
+        # 27-11-2026 (G-59, FOMAG HUS0000580849) — LA GLOSA DE TARIFA DE FOMAG QUE NO DICE
+        # QUÉ VALOR RECONOCE: el escrito lo arma el motor, sin la IA
+        # (`tarifa_sin_valor_reconocido`). Con la IA salió «corresponde exactamente» al
+        # Acta 012 con el −15 % y, en el mismo escrito, la cita del −20 %: el descuento de
+        # FOMAG no está decidido (P-44) y ninguna de esas cuentas se puede afirmar. Si la
+        # glosa dice qué reconoce, o falta un dato, escribe la IA, como antes.
+        _fomag_fijo: dict | None = None
+        if (
+            es_tarifa
+            and eps_key == "FOMAG"
+            and _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and len(set(codigos_detectados or [])) <= 1
+            and not aceptacion_parcial_pedida(
+                _modo_pre,
+                getattr(data, "valor_aceptado", None),
+                getattr(data, "valor_aceptado_parcial", None),
+                valor_raw,
+            )
+        ):
+            try:
+                from app.services.tarifa_sin_valor_reconocido import escrito as _escrito_fomag
+
+                _fomag_fijo = _escrito_fomag(
+                    texto_base,
+                    codigo=str(codigo_det or ""),
+                    entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+                    valor_objetado=str(valor_raw or ""),
+                    factura=str(getattr(data, "numero_factura", "") or ""),
+                )
+            except Exception as _e_fm:  # noqa: BLE001 — sin el escrito, escribe la IA
+                logger.warning(f"[FOMAG-TARIFA] el motor no armó el escrito: {_e_fm}")
+                _fomag_fijo = None
+        # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
+        # refute el motivo concreto. Con las demás sigue la plantilla del área.
+        # P-254 (G-73): si la aseguradora ratifica solo con su fórmula, sin motivo
+        # (POSITIVA), no hay qué refutar y va la plantilla.
+        _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
+        if _rat_al_analisis and ratificacion_sin_motivo(texto_base):
+            _rat_al_analisis = False
+            _correcciones_previas.append(
+                "La ratificación de la entidad no trae un motivo que refutar (solo su "
+                "fórmula): va el texto fijo de ratificada, sin la IA (P-254)."
+            )
+            logger.info(f"[RATIFICADA-SIN-MOTIVO] {data.eps}: texto fijo de ratificada (P-254)")
+        if es_ratificacion and not _rat_al_analisis:
+            # 07-10-2026 (decisión de Yesid): en una glosa de tarifa, con la
+            # cuenta del motor cuando la tiene comprobada.
+            argumento_fijo = _ratificacion_con_la_cuenta(
+                texto_base,
+                str(codigo_det or ""),
+                eps=str(data.eps or ""),
+                fecha_servicio=_fecha_servicio,
+                info_tarifa=info_tarifa,
+                valor_objetado=str(valor_raw or ""),
+            )
+            tipo_glosa = "RATIFICADA"
+        elif _rat_al_analisis:
+            tipo_glosa = "RATIFICADA"
+            logger.info(
+                f"[RATIFICADA-ASEGURADORA] {data.eps} — se analiza el motivo en vez de "
+                "usar la plantilla fija (decisión del área, 25-08-2026)."
+            )
+        elif es_extemporanea:
+            argumento_fijo = generar_texto_extemporanea(
+                dias,
+                str(getattr(data, "fecha_radicacion", "") or ""),
+                str(getattr(data, "fecha_recepcion", "") or ""),
+            )
+            tipo_glosa = "EXTEMPORANEA"
+        # Si hay camino forzado (casos F, I, L, M, O), gana él más abajo: acá no
+        # se entra, para no anotar en «Revisado» un texto que no va a salir.
+        elif _fijo_compra and _fijo_compra.get("argumento") and not _forzado:
+            argumento_fijo = _fijo_compra["argumento"]
+            tipo_glosa = "SO_FACTURA_DE_COMPRA"
+            _correcciones_previas.append(
+                "El escrito es el texto del 17-09 para la factura de compra: lo armé con "
+                "el código, el valor y la norma de este renglón, sin la IA."
+            )
+            logger.info(
+                f"[FACTURA-DE-COMPRA] {codigo_det}: texto del 17-09 ({_fijo_compra['tipo']})"
+            )
+        elif _escrito_mg21 and not _forzado:
+            # MG-21 (17-11-2026): el cobro doble o la diferencia de cantidades.
+            argumento_fijo = _escrito_mg21
+            tipo_glosa = "COBRO_DOBLE_O_CANTIDADES"
+            _correcciones_previas.append(
+                "El escrito de esta causal lo armó el motor, sin la IA (MG-21): la entidad "
+                "precisa lo que objeta con sus cifras, y sin el registro del servicio el "
+                "hospital solo puede decir que lo verificará y lo pondrá a disposición de "
+                "la entidad en la mesa de conciliación."
+            )
+            logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif _fijo_cobertura and _fijo_cobertura.get("argumento") and not _forzado:
+            # G-60 (24-11-2026): la cobertura del plan de beneficios, con la norma.
+            argumento_fijo = _fijo_cobertura["argumento"]
+            tipo_glosa = "CO_PLAN_DE_BENEFICIOS"
+            _correcciones_previas.append(
+                "El escrito de cobertura lo armó el motor, sin la IA (G-60): cada "
+                "medicamento con su fila del Anexo 1 de la Resolución 2765 de 2025 "
+                f"({_fijo_cobertura.get('filas_del_anexo') or 'sin medicamentos'}) y cada "
+                "insumo con el artículo 53. Las filas se pueden comprobar en la página del PDF."
+            )
+            logger.info(f"[COBERTURA-PBS] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif (
+            es_tarifa
+            and _es_dispensario_medico(eps_key)
+            and _glosa_es_del_tema_dmbug(texto_base)
+            # Y una sola objeción. Con varias, el texto canónico refutaría
+            # una y dejaría mudas las demás — y en auditoría callar sobre un
+            # concepto equivale a aceptarlo: la EPS descuenta lo no refutado.
+            and len(self._subconceptos_actuales) < 2
+            # 25-08-2026: y que el servicio esté DENTRO del plazo del
+            # contrato. Fuera del plazo el texto canónico afirma algo falso.
+            and _dmbug_cubierto_por_el_contrato(_fecha_servicio)
+        ):
+            # Override institucional (Yesid abr 2026): las glosas TA* del
+            # Dispensario Médico Bucaramanga (DMBUG) responden con el texto
+            # canónico que cita el contrato 440-DIGSA/DMBUG-2025. NO se
+            # llama al motor IA — ahorra tokens y garantiza consistencia
+            # jurídica entre todas las glosas de este pagador.
+            #
+            # 05-08-2026: se acota al TEMA. Antes bastaba con que el código
+            # empezara por TA, así que una glosa de habitación cobrada como
+            # suite, insumos no pactados y días sin autorización recibió un
+            # texto sobre agotamiento presupuestal — y encima por este
+            # camino no pasa el Quality Gate, así que nadie lo detectó.
+            argumento_fijo = TEXTO_DMBUG_TARIFAS
+            # 26-08-2026: si el catálogo del contrato tiene el código, se nombra
+            # el ítem con su descripción y su valor. Eso es una prueba; decir
+            # «está entre los 7.141» sin más era una generalización.
+            try:
+                _cups_dmbug = ""
+                try:
+                    from app.main import _extraer_cups_servicio as _extcups_dm
+
+                    # Con varias causales, el CUPS de este código (09-10, N24).
+                    _cups_dmbug = (_extcups_dm(_texto_del_cups, "") or ("", ""))[0] or ""
+                except Exception:
+                    _cups_dmbug = ""
+                _item = _item_del_anexo_dmbug(_cups_dmbug or None)
+                if _item:
+                    argumento_fijo = argumento_fijo.replace(
+                        "7.141 ÍTEMS TARIFADOS.",
+                        "7.141 ÍTEMS TARIFADOS." + _item,
+                    )
+                    logger.info(f"[DMBUG-ITEM] anexo probado con el ítem: {_item.strip()[:90]}")
+            except Exception as _e_it:
+                logger.debug(f"[DMBUG-ITEM] no se pudo nombrar el ítem: {_e_it}")
+            # 15-09-2026 — el texto cierra pidiendo «el valor pactado en el
+            # Anexo No. 1» sin haber mirado nunca cuánto es. Si resulta ser
+            # menos de lo que la entidad ya reconoció, radicar eso es firmarle
+            # un descuento al pagador: se avisa y el dictamen no sale a radicar.
+            #
+            # 08-10-2026 (revisión del cambio del 07-10): el aviso ya no va
+            # DENTRO del escrito. Ahí `_suavizar_tono` le quitaba el doble salto
+            # y quedaba pegado a la petición, y el papel radicable no podía
+            # quitarlo sin llevarse el escrito. Se pega al dictamen con los
+            # demás avisos del motor (ver «PIDE-MENOS» más abajo).
+            try:
+                _menos, _pact, _recon = _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_base)
+                if _menos:
+                    _aviso_pide_menos = (
+                        "\n\n⚠ EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA "
+                        f"RECONOCIÓ. El escrito reclama la tarifa del contrato "
+                        f"(${_pact:,.0f}) y la entidad ya reconoció ${_recon:,.0f}: "
+                        f"radicarlo así le regala ${_recon - _pact:,.0f} en este "
+                        "renglón. Revise con el área si la tarifa del anexo es la que "
+                        "corresponde antes de responder."
+                    )
+                    logger.warning(f"[DMBUG-PIDE-MENOS] pactado={_pact} < reconocido={_recon}")
+            except Exception as _e_pm:
+                logger.debug(f"[DMBUG-PIDE-MENOS] no evaluado: {_e_pm}")
+            tipo_glosa = "TA_DMBUG_FIJO"
+        elif _quemados_fijo and not _forzado:
+            argumento_fijo = _quemados_fijo["argumento"]
+            # `tipo_glosa` sigue «TA_TARIFA» (`_determinar_tipo_glosa`): «TA TARIFA»
+            # en el papel, como el texto fijo de abajo.
+            _correcciones_previas.append(
+                "El escrito lo armó el motor, sin la IA: la tarifa de la Unidad de "
+                "Quemados (Acuerdo 03 de 2018 de la ESE HUS, art. 1, parágrafo "
+                "primero, y art. 4, vigente según las Resoluciones 054 y 283 de 2026) "
+                "con las cifras de la glosa. El escrito dice que se aporta copia del "
+                "Acuerdo 03 de 2018: póngala en la carpeta del GI."
+            )
+            logger.info(f"[QUEMADOS] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif _fomag_fijo and not _forzado:
+            argumento_fijo = _fomag_fijo["argumento"]
+            # `tipo_glosa` sigue «TA_TARIFA», como el de Quemados.
+            _correcciones_previas.append(
+                "El escrito lo armó el motor, sin la IA: FOMAG objeta la tarifa sin decir "
+                "qué valor reconoce, y el descuento de su contrato no está decidido (P-44). "
+                "El escrito defiende todo lo objetado y pide el desglose y la mesa de "
+                "conciliación."
+            )
+            logger.info(f"[FOMAG-TARIFA] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif (
+            es_tarifa
+            and not tiene_contrato
+            and not _es_dispensario_medico(eps_key)
+            # 05-08-2026 (OT-003): si el motivo escrito es clínico, el texto
+            # fijo de tarifas responde otra pregunta. Caso TA0601 de PPL:
+            # "TAC de abdomen no pertinente" contestado con SOAT y UVB. Esas
+            # van al motor, que sí lee el motivo y pasa por control de calidad.
+            and not _glosa_es_de_pertinencia(texto_base)
+            # 24-11-2026: si ya paga el SOAT pleno, lo decide el auditor.
+            and not la_entidad_reconoce_el_soat_pleno(texto_base)
+        ):
+            # La exclusión del Dispensario evita que una glosa TA suya que
+            # no calzó con el tema caiga en el OTRO texto fijo ("no hay
+            # contrato pactado"), que contradiría al RE9901 de más abajo:
+            # con DMBUG el contrato 440 SÍ está vigente.
+            # Pasamos texto_base como contexto — si eps_key es "OTRA / SIN DEFINIR",
+            # la funcion extrae el nombre real del Excel (ej. COMPAÑIA MUNDIAL DE
+            # SEGUROS S.A. SOAT UVB) y lo usa en el texto.
+            argumento_fijo = generar_texto_injustificada(
+                eps_key,
+                codigo_det,
+                valor_raw,
+                texto_contextual=texto_base,
+                # P-71 (09-12-2026): sin la fecha del RIPS, no se dice que no regía.
+                fecha_cierta=_fecha_servicio_cierta is not None,
+                fecha_hecho=_fecha_servicio,
+                codigo_de_la_entidad=_frase_del_codigo_de_la_entidad(_soat_de_la_entidad),
+            )
+            tipo_glosa = "TA_TARIFA"
+
+        # Aplicación del camino forzado (casos F, I, L, M, O). Gana sobre las
+        # ramas de tarifa de arriba —por eso va después—, pero no sobre la
+        # extemporaneidad ni la ratificación, que ya se descartaron al calcular
+        # `_forzado`. El texto lo arma Python; no pasa por la IA.
+        if _forzado:
+            argumento_fijo = _forzado["arg"]
+            tipo_glosa = _forzado["tipo"]
+            logger.info(f"[FORZADO] {_forzado['tipo']} ({codigo_det}): {_forzado['nota']}")
+
+        # Modo de respuesta explicito por concepto (Sprint 1):
+        # Si el auditor marco "aceptar_total" o "aceptar_parcial", sobreescribe
+        # el argumento con la plantilla correspondiente (RE9702 o RE9801).
+        # El flujo por defecto "defender" mantiene el comportamiento previo.
+        modo_resp = (getattr(data, "modo_respuesta", None) or "defender").lower()
+        # 06-10-2026 (decisión de Yesid) — la aceptación parcial, por cualquiera
+        # de los dos caminos, va por la IA: defiende la diferencia y el párrafo de
+        # la aceptación va arriba (ver `aceptacion_parcial_pedida`).
+        _parcial = aceptacion_parcial_pedida(
+            modo_resp,
+            getattr(data, "valor_aceptado", None),
+            getattr(data, "valor_aceptado_parcial", None),
+            valor_raw,
+        )
+        if _parcial:
+            modo_resp = "defender"
+            logger.info(
+                f"[ACEPTACION-PARCIAL] {codigo_det}: se aceptan "
+                f"{_pesos_de_la_parcial(_parcial['aceptado'])} y la IA defiende "
+                f"{_pesos_de_la_parcial(_parcial['diferencia'])}"
+            )
+        if modo_resp == "aceptar_total":
+            argumento_fijo = generar_texto_aceptacion_total(
+                codigo_glosa=codigo_det, valor=valor_raw, servicio=""
+            )
+            tipo_glosa = "ACEPTADA_TOTAL"
+        elif modo_resp == "aceptar_parcial":
+            val_obj_num = 0.0
+            val_ace_num = float(getattr(data, "valor_aceptado_parcial", 0.0) or 0.0)
+            try:
+                import re as _rex
+
+                # Remover decimales tipo .00 antes de extraer digitos para
+                # que "$100.00" no se convierta en "10000" (concatenacion de
+                # "100" + "00"). Los valores del Excel son enteros COP.
+                sin_dec = _rex.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
+                numeros = _rex.findall(r"\d+", sin_dec)
+                if numeros:
+                    val_obj_num = float("".join(numeros))
+            except Exception:
+                pass  # adorno: si falla, no pasa nada (solo saca los dígitos del valor)
+            argumento_fijo = generar_texto_aceptacion_parcial(
+                codigo_glosa=codigo_det,
+                valor_objetado=val_obj_num,
+                valor_aceptado=val_ace_num,
+                servicio="",
+            )
+            tipo_glosa = "ACEPTADA_PARCIAL"
+
+        # Optimización #7: si hay match perfecto de tarifa pactada
+        # (DEFENDER_TOTAL con valor_pactado > 0 y facturado ≈ pactado),
+        # generar dictamen determinístico SIN llamar al LLM. Ahorra ~8k
+        # tokens por glosa. Solo se activa si no hay ya un argumento_fijo
+        # (extemporánea/ratificada/aceptada tienen prioridad).
+        if argumento_fijo is None and es_tarifa and info_tarifa and info_tarifa.get("encontrada"):
+            rec = info_tarifa.get("recomendacion") or {}
+            pact = float(info_tarifa.get("valor_pactado_calc") or 0.0)
+            fact = float(info_tarifa.get("valor_facturado") or 0.0)
+            # Match perfecto: DEFENDER_TOTAL + valor_pactado real + fact ≈ pact
+            #
+            # 01-10-2026 (aprobado por Yesid): el texto dice «COINCIDE
+            # EXACTAMENTE CON LA TARIFA PACTADA», así que va solo con un valor
+            # pactado leído del anexo del contrato que regía ese día
+            # (`tarifa_pactada_comprobada`), con lo facturado leído —no
+            # supuesto igual a lo objetado— y exacto a un peso. Con «SOAT −X %»
+            # sin la base del servicio, lo pactado sale de lo mismo que se
+            # facturó y «coincidía» siempre; y con el 0,5 % de antes, una
+            # factura de $17.080 contra $17.000 «coincidía exactamente». Si no
+            # se cumple, contesta la IA y la cuenta la mira el auditor.
+            from app.services.generador.tarifas import tarifa_pactada_comprobada
+
+            _tarifa_comprobada = (
+                rec.get("accion") == "DEFENDER_TOTAL"
+                and pact > 0
+                and fact > 0
+                and not info_tarifa.get("facturado_asumido")
+                and tarifa_pactada_comprobada(
+                    info_tarifa, eps=str(data.eps or ""), fecha_servicio=_fecha_servicio
+                )
+            )
+            val_obj_mt = 0.0
+            try:
+                import re as _rem
+
+                sin_dec_m = _rem.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
+                nums_m = _rem.findall(r"\d+", sin_dec_m)
+                if nums_m:
+                    val_obj_mt = float("".join(nums_m))
+            except Exception:
+                pass  # adorno: si falla, no pasa nada (solo saca los dígitos del valor)
+            # MG-28 (25-11-2026, Yesid: «Lo escribe el motor»): lo facturado POR
+            # DEBAJO de lo pactado tampoco va a la IA. Con las mismas condiciones
+            # de arriba y, además, la fecha del servicio del RIPS (P-45): la cuenta
+            # afirma la vigencia del contrato. El texto lleva la cuenta comprobada
+            # del motor (`cuenta_de_tarifa`), la misma del párrafo de tarifa.
+            _cuenta_por_debajo = ""
+            if _tarifa_comprobada and fact < pact - 1.0 and _fecha_servicio_cierta is not None:
+                try:
+                    from app.services.generador.tarifas import cuenta_de_tarifa
+
+                    _cta_pd = cuenta_de_tarifa(
+                        info_tarifa,
+                        str(codigo_det or ""),
+                        eps=str(data.eps or ""),
+                        fecha_servicio=_fecha_servicio,
+                        valor_objetado=str(valor_raw or ""),
+                    )
+                    if (
+                        _cta_pd is not None
+                        and not _cta_pd.decide_el_auditor
+                        and "ES INFERIOR AL PACTADO" in _cta_pd.texto()
+                    ):
+                        _cuenta_por_debajo = _cta_pd.texto()
+                except Exception as _e_pd:  # noqa: BLE001 — sin la cuenta, contesta la IA
+                    logger.debug(f"[TARIFA-POR-DEBAJO] sin cuenta: {_e_pd}")
+            if _cuenta_por_debajo:
+                argumento_fijo = generar_texto_tarifa_por_debajo(
+                    codigo_glosa=codigo_det,
+                    valor_objetado=val_obj_mt,
+                    info_tarifa=info_tarifa,
+                    cuenta_texto=_cuenta_por_debajo,
+                )
+                tipo_glosa = "TARIFA_POR_DEBAJO_DE_LO_PACTADO"
+                logger.info(
+                    f"[AHORRO-IA] Facturado por debajo de lo pactado: pactado=${pact:,.0f} "
+                    f"facturado=${fact:,.0f} — plantilla fija usada (MG-28, 0 tokens)"
+                )
+            elif _tarifa_comprobada and abs(fact - pact) <= 1.0:
+                argumento_fijo = generar_texto_tarifa_match(
+                    codigo_glosa=codigo_det,
+                    valor_objetado=val_obj_mt,
+                    info_tarifa=info_tarifa,
+                )
+                tipo_glosa = "TARIFA_MATCH_PERFECTO"
+                logger.info(
+                    f"[AHORRO-IA] Match perfecto detectado: cups={info_tarifa.get('tarifa', {}).get('codigo_cups')} "
+                    f"pactado=${pact:,.0f} facturado=${fact:,.0f} — plantilla fija usada (0 tokens)"
+                )
+
+        # Selección RE según Manual Único (Res. 2284/2023) y práctica HUS:
+        #   RE9702 → IPS acepta 100%
+        #   RE9801 → IPS acepta parcial y subsana
+        #   RE9901 → defensa estándar: IPS no acepta y subsana aportando
+        #            soporte / referencia contractual. Es el código más
+        #            común cuando hay contrato pactado y el HUS defiende
+        #            la tarifa contractual.
+        #   RE9502 → glosa extemporánea (aceptación tácita Art. 57 Ley 1438)
+        #   RE9602 → glosa injustificada al 100% (IPS aporta evidencia
+        #            de la injustificación). Aplica cuando NO hay contrato
+        #            pactado y la defensa se apoya en SOAT pleno + ausencia
+        #            de pacto distinto. Si hay contrato cargado, va RE9901.
+        if modo_resp == "aceptar_total":
+            cod_res, desc_res = "RE9702", "GLOSA ACEPTADA AL 100% POR EL PRESTADOR"
+        elif modo_resp == "aceptar_parcial":
+            cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
+        elif es_ratificacion:
+            cod_res, desc_res = (
+                "RE9901",
+                "GLOSA RATIFICADA - SE MANTIENE RESPUESTA INICIAL, SE SOLICITA CONCILIACIÓN",
+            )
+        elif es_extemporanea:
+            cod_res, desc_res = (
+                "RE9502",
+                "GLOSA NO PROCEDE - ACEPTACIÓN TÁCITA (Art. 57 Ley 1438/2011)",
+            )
+        elif es_tarifa and _es_dispensario_medico(eps_key):
+            # Override DMBUG: contrato 440-DIGSA/DMBUG-2025 está vigente,
+            # por lo que la respuesta es RE9901 (defensa con contrato),
+            # NO RE9602 (injustificada). Aún si tiene_contrato es False
+            # porque el eps_key viene con prefijo U220311.
+            cod_res, desc_res = "RE9901", "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
+        elif es_tarifa and not tiene_contrato:
+            cod_res, desc_res = (
+                "RE9602",
+                "GLOSA INJUSTIFICADA - APORTA EVIDENCIA DE INJUSTIFICACIÓN",
+            )
+        else:
+            cod_res, desc_res = "RE9901", "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
+
+        # El camino forzado (casos F, I, L, M, O) impone su propio código de
+        # respuesta: informativa (RE9701) o no aceptada (RE9901). Va después de la
+        # cascada para ganarle. Los casos I, L y M aceptaban con RE9702 hasta el
+        # 26-11-2026 (MG-25): ahora traen el aviso para el auditor, que va abajo.
+        _aviso_del_forzado: tuple[str, str] | None = None
+        if _forzado and argumento_fijo == _forzado["arg"]:
+            cod_res, desc_res = _forzado["cod"], _forzado["desc"]
+            if _forzado.get("aviso"):
+                _aviso_del_forzado = (_forzado["aviso_titulo"], _forzado["aviso"])
+
+        plantilla = obtener_plantilla_por_codigo(codigo_det)
+        # 06-08-2026 (OT-012) — la plantilla del código corta el paso a la IA
+        # y responde sola. Con una sola objeción está bien: es texto aprobado.
+        # Con varias, contesta una y deja mudas las demás, y en auditoría
+        # callar sobre un concepto equivale a aceptarlo. Prueba real de
+        # MUTUAL SER: "no se evidencia epicrisis, no se aporta hoja de
+        # administración de medicamentos, la orden médica no tiene firma
+        # legible y el consentimiento informado está incompleto" recibió el
+        # texto genérico de soportes, sin contestar ninguna de las cuatro.
+        # Misma decisión que ya se tomó con el texto fijo del Dispensario.
+        usa_plantilla = plantilla is not None and len(self._subconceptos_actuales) < 2
+        # 01-09-2026 (PRUEBA 5) — ¿hay con qué responder? Se decide acá, antes
+        # de elegir camino, porque la abstención es un camino más: sin IA.
+        #
+        # 09-09-2026 — EL CUPS TENÍA QUE ESTAR AQUÍ Y NUNCA LLEGABA.
+        # Abajo, `_glosa_sin_elementos` corta en seco cuando hay un CUPS
+        # verificado: un servicio identificado ES un elemento, y con él no hay
+        # nada de qué abstenerse. Pero el CUPS se extraía 270 líneas más
+        # abajo, DENTRO de la rama de la IA —o sea, después de que esta
+        # decisión ya estaba tomada— y aquí se leía con `locals().get()`, que
+        # devolvía None siempre. El atajo del CUPS nunca se activó.
+        #
+        # Consecuencia: el motor podía negarse a responder una glosa que sí
+        # traía el servicio identificado, y devolver el texto de abstención en
+        # vez de una defensa. Se extrae acá, y la rama de la IA reutiliza este
+        # valor en vez de volver a calcularlo.
+        cups_verificado = ""
+        try:
+            from app.main import _extraer_cups_servicio as _extcups_pre
+
+            _c_pre, _ = _extcups_pre(_texto_del_cups, "")
+            cups_verificado = _c_pre or ""
+        except Exception as _e_cp:
+            # Sin extractor no se bloquea nada: queda vacío y la rama de la IA
+            # vuelve a intentarlo con su propio respaldo, como siempre.
+            logger.debug(f"[CUPS-PRE] no extraído antes de la abstención: {_e_cp}")
+
+        _abstenerse = False
+        try:
+            # El formulario también trae evidencia: fechas (con ellas la
+            # extemporaneidad SÍ se calcula), una tabla de Excel del
+            # expediente, o una decisión ya tomada por el gestor (aceptar,
+            # ratificar). Con cualquiera de esas, hay con qué responder.
+            # 09-09-2026 — SE QUITÓ `locals().get("tabla_excel")`.
+            # No existe ninguna variable local con ese nombre en este método
+            # (el texto pegado vive en `data.tabla_excel`, y de ahí sale
+            # `texto_base` al principio), así que esa línea devolvía None
+            # siempre: era código muerto.
+            #
+            # Y NO se arregla apuntándola a `data.tabla_excel`: ese campo es
+            # obligatorio en el formulario (`min_length=3`), o sea que
+            # `_hay_algo_mas` daría True SIEMPRE y la abstención no volvería a
+            # activarse nunca. La abstención existe por un caso real —la
+            # PRUEBA 5, FA0205: sin evidencia no se llama a la IA— y apagarla
+            # sería peor que el defecto.
+            #
+            # Lo que esa línea quería mirar ya lo mira quien corresponde:
+            # `_glosa_sin_elementos(texto_base, …)`, dos renglones abajo, se
+            # dedica justamente a decidir si ese texto trae elementos.
+            _hay_algo_mas = bool(
+                getattr(data, "fecha_radicacion", None)
+                or getattr(data, "fecha_recepcion", None)
+                or es_ratificacion
+                or es_extemporanea
+                or modo_resp != "defender"
+                or bool(_parcial)
+            )
+            _abstenerse = (not _hay_algo_mas) and _glosa_sin_elementos(
+                texto_base, contexto_pdf or "", cups_verificado
+            )
+        except Exception as _e_ab:
+            logger.debug(f"[ABSTENCION] predicado no evaluado: {_e_ab}")
+        arg_limpio = ""
+        normas_clave = ""
+        modelo_usado = "desconocido"
+
+        # Inicializar variables de decisión IA — pueden ser sobreescritas
+        # por texto fijo (mapping abajo) o por XML extraído del LLM.
+        accion_ia = ""
+        valor_aceptar_ia = 0.0
+        valor_defender_ia = 0.0
+        # 30-09-2026 (GL-4683) — el aviso de que la IA no tiene ningún soporte
+        # del caso. Se arma en la rama de la IA; aquí se deja vacío para que
+        # la regla ④ lo pueda consultar siempre.
+        _aviso_expediente_vacio = ""
+        # 27-10-2026 (MP-13) — dónde está cada soporte que pide la glosa. Se arma
+        # en la rama de la IA; el texto fijo, la plantilla y la abstención no
+        # cambian. `_citas_puestas`: el escrito ya pasó por `con_las_citas`.
+        _ubicacion = None
+        _citas_puestas = False
+        _cups_del_texto = ""
+        # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
+        # cosa» lee el escrito sin eso (juzga lo que escribió la IA). Desde la
+        # segunda revisión del 28-10, la lista de lo que de verdad puso
+        # (`poner_las_citas`).
+        _parrafo_de_citas: list[str] = []
+        # 28-10-2026 (Yesid: «Frenar, no corregir»): las frases de la IA con una
+        # ubicación que el motor no halló en Y:. El texto no se toca; al final el
+        # escrito queda NO LISTO con esas frases señaladas.
+        _ubicaciones_de_la_ia: list[dict] = []
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_9}
 
     async def _el_camino_de_la_ia(
         self,
@@ -25938,713 +26728,72 @@ class GlosaService:
             or _hay_contrato_confirmado(eps_key)
         )
 
-        argumento_fijo = None
-        # Casos F, I, L, M, O (02-09-2026) — CONTRADICCIONES QUE EL MODELO NO
-        # DEBE «RAZONAR». La glosa trae en su propio texto un hecho que decide
-        # la respuesta: glosado $0 (informativa), incompatibilidad clínica
-        # (parto en hombre), fechas invertidas (alta antes del ingreso), tope
-        # SOAT no agotado con matemática correcta, u objeción de soportes bajo
-        # un código de tarifa. Python decide el dictamen; se aplica más abajo,
-        # con prioridad sobre las ramas de tarifa pero por debajo de la
-        # extemporaneidad y la ratificación (que ganan por plazo/etapa).
-        _forzado = None
-        _modo_pre = (getattr(data, "modo_respuesta", None) or "defender").lower()
-        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
-            try:
-                _forzado = _rcf.dictamen_forzado_por_contradiccion(
-                    texto_base, prefijo, codigo_det, valor_raw, str(data.eps or "")
-                )
-            except Exception as _e_fz:
-                logger.debug(f"[FORZADO] no evaluado: {_e_fz}")
-        # 29-09-2026 (GL-4675) — LA FACTURA DE COMPRA DEL DISPENSARIO SE
-        # CONTESTA CON EL TEXTO DEL 17-09, Y LO ESCRIBE EL MOTOR.
-        # La microguía FMQ6276 de la HUS0000541440 («NO SE EVIDENCIA FRA DE
-        # COMPRA Y COTIZACION AVALADA POR SANIDAD MILITAR») la contestó la IA:
-        # dijo que los dos documentos «HAN SIDO ENTREGADOS EN LOS CATORCE
-        # SOPORTES LISTADOS» y salió con 81 % ENVIAR. El texto que gana esa
-        # glosa existía desde el 17-09 en el bot RESPONDER_OSTEOSINTESIS, y
-        # Yesid decidió el 28-09 que se contesta con él. Con una sola
-        # objeción, como el texto fijo de tarifas del Dispensario. Lo que el
-        # texto no puede probar solo (el acto de Costos de un FMQ, la cantidad)
-        # deja el dictamen NO LISTO, más abajo.
-        #
-        # 03-11-2026 — PARA TODAS LAS ENTIDADES Y CON VARIOS CÓDIGOS. Yesid: «en
-        # las glosas de todas las entidades no solo de una». Además el texto del
-        # Excel de recepción (la mayoría de las glosas) no se reconocía, y un
-        # lote del Dispensario con siete tornillos lo escribía la IA. Ahora
-        # `factura_de_compra.le_toca` lee la caja y el lote, y exige que TODOS
-        # los renglones sean de soportes y echen de menos la factura de compra.
-        _fijo_compra = None
-        _correcciones_previas: list[str] = []
-        if _aviso_fila_apartada:
-            _correcciones_previas.append(_aviso_fila_apartada)
-        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
-            try:
-                from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
-
-                if le_toca(texto_base):
-                    # Las fechas se leyeron al empezar, junto a `_fecha_del_servicio`
-                    # y antes de escribir en `self`: acá no hay `await`.
-                    _fijo_compra = respuesta_para_el_motor(
-                        texto_base,
-                        _fecha_del_anexo,
-                        getattr(data, "numero_factura", None),
-                        fecha_limite=_fecha_limite,
-                        eps=str(data.eps or ""),
-                    )
-            except Exception as _e_fdc:
-                # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
-                # que quede en el registro, no en silencio.
-                logger.warning(f"[FACTURA-DE-COMPRA] no evaluada, escribe la IA: {_e_fdc}")
-        # 17-11-2026 — MG-21 (era P-212; Yesid: «Sí, que lo arme el motor» y «Sí, una
-        # fija»). El cobro doble o la diferencia de cantidades que la entidad precisa
-        # con sus cifras: el escrito de esa causal lo arma el motor, sin la IA
-        # (`cobro_doble_y_cantidades`). En nueve corridas de la batería «al límite» la
-        # IA siguió escribiendo, con la fórmula al lado, que la entidad no probó o que
-        # la glosa no vale, y cada freno la llevó a otra frase. Solo en una defensa,
-        # sin «Valor aceptado», sin texto fijo del auditor y sin soportes leídos (con
-        # el registro a la vista, la IA puede nombrarlo con su folio: MG-01); con
-        # varias causales, solo si cada una va en su sección. Si algo falla, escribe
-        # la IA, como antes.
-        _escrito_mg21 = ""
-        if (
-            _modo_pre == "defender"
-            and not es_ratificacion
-            and not es_extemporanea
-            and not tiene_pdf
-        ):
-            try:
-                from app.services import cobro_doble_y_cantidades as _cdc
-
-                _con_su_seccion = True
-                if len(codigos_detectados or []) > 1:
-                    from app.services.multi_codigo import cada_codigo_con_su_seccion
-
-                    _con_su_seccion = cada_codigo_con_su_seccion(
-                        codigos_detectados,
-                        modo_resp=_modo_pre,
-                        es_ratificacion=es_ratificacion,
-                        es_extemporanea=es_extemporanea,
-                    )
-                if (
-                    _cdc.habilitado()
-                    and _con_su_seccion
-                    and not aceptacion_parcial_pedida(
-                        _modo_pre,
-                        getattr(data, "valor_aceptado", None),
-                        getattr(data, "valor_aceptado_parcial", None),
-                        valor_raw,
-                    )
-                ):
-                    _escrito_mg21 = _cdc.escrito(
-                        tramo_del_principal or texto_base,
-                        str(codigo_det or ""),
-                        eps=str(data.eps or ""),
-                        valor_objetado=str(valor_raw or ""),
-                        numero_factura=str(getattr(data, "numero_factura", "") or ""),
-                        texto_contextual=texto_base,
-                        la_glosa_entera_de_varias_causales=(
-                            not tramo_del_principal and len(codigos_detectados or []) > 1
-                        ),
-                    )
-            except Exception as _e_mg21:
-                logger.warning(f"[MG-21] el motor no armó el escrito, escribe la IA: {_e_mg21}")
-                _escrito_mg21 = ""
-        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601) — LA COBERTURA DEL PLAN DE
-        # BENEFICIOS LA MIRA EL MOTOR, EN LA NORMA. Yesid: «si claro revisar en
-        # normatima que todo tenga la cobertura». Cada medicamento con su fila del
-        # Anexo 1 de la Res. 2765 de 2025 y cada insumo con el art. 53
-        # (`cobertura_pbs`). Solo con una EPS del régimen de salud (los regímenes
-        # propios, el SOAT y el ADRES tienen otro plan), con el servicio de 2026 según
-        # el RIPS (para 2025 rige la Res. 2718 de 2024, que no está cargada) y si todo
-        # lo objetado se puede afirmar. Si no, escribe la IA, como antes.
-        _fijo_cobertura: dict | None = None
-        if (
-            _modo_pre == "defender"
-            and not es_ratificacion
-            and not es_extemporanea
-            and _anio_del_plan == 2026
-            and str(codigo_det or "").upper()[:4] in ("CO06", "CO07")
-            and all(str(c).upper()[:4] in ("CO06", "CO07") for c in (codigos_detectados or []))
-            and not aceptacion_parcial_pedida(
-                _modo_pre,
-                getattr(data, "valor_aceptado", None),
-                getattr(data, "valor_aceptado_parcial", None),
-                valor_raw,
-            )
-        ):
-            try:
-                from app.services import cobertura_pbs as _cpbs
-
-                if _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base):
-                    _fijo_cobertura = _cpbs.escrito(
-                        texto_base,
-                        entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
-                        valor_objetado=str(valor_raw or ""),
-                    )
-            except Exception as _e_cob:  # noqa: BLE001 — sin el escrito, escribe la IA
-                logger.warning(f"[COBERTURA-PBS] el motor no armó el escrito: {_e_cob}")
-                _fijo_cobertura = None
-        # 24-11-2026 (HUS0000574344, PROTEGER) — LA UNIDAD DE QUEMADOS, SIN
-        # CONTRATO, CUANDO LA ENTIDAD YA PAGA EL SOAT PLENO: el escrito lo arma el
-        # motor con las cifras de la glosa y la tarifa del Acuerdo 03 de 2018
-        # (`soat_pleno_reconocido.escrito_de_quemados`). Con la IA salió «CÓDIGO
-        # 18300», un contrato que no existe y ninguna cifra. Si falta un dato o
-        # las cifras no cuadran, no hay escrito y escribe la IA, con la regla.
-        _quemados_fijo: dict | None = None
-        if (
-            es_tarifa
-            and not tiene_contrato
-            and _modo_pre == "defender"
-            and not es_ratificacion
-            and not es_extemporanea
-            and len(set(codigos_detectados or [])) <= 1
-            and not _es_dispensario_medico(eps_key)
-            and not _glosa_es_de_pertinencia(texto_base)
-            and not aceptacion_parcial_pedida(
-                _modo_pre,
-                getattr(data, "valor_aceptado", None),
-                getattr(data, "valor_aceptado_parcial", None),
-                valor_raw,
-            )
-        ):
-            try:
-                _quemados_fijo = escrito_de_quemados(
-                    texto_base,
-                    codigo=str(codigo_det or ""),
-                    entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
-                    valor_objetado=str(valor_raw or ""),
-                    anio=_anio_de(_fecha_servicio_cierta or _fecha_servicio),
-                )
-            except Exception as _e_qm:  # noqa: BLE001 — sin el escrito, escribe la IA
-                logger.warning(f"[QUEMADOS] el motor no armó el escrito: {_e_qm}")
-                _quemados_fijo = None
-        # 27-11-2026 (G-59, FOMAG HUS0000580849) — LA GLOSA DE TARIFA DE FOMAG QUE NO DICE
-        # QUÉ VALOR RECONOCE: el escrito lo arma el motor, sin la IA
-        # (`tarifa_sin_valor_reconocido`). Con la IA salió «corresponde exactamente» al
-        # Acta 012 con el −15 % y, en el mismo escrito, la cita del −20 %: el descuento de
-        # FOMAG no está decidido (P-44) y ninguna de esas cuentas se puede afirmar. Si la
-        # glosa dice qué reconoce, o falta un dato, escribe la IA, como antes.
-        _fomag_fijo: dict | None = None
-        if (
-            es_tarifa
-            and eps_key == "FOMAG"
-            and _modo_pre == "defender"
-            and not es_ratificacion
-            and not es_extemporanea
-            and len(set(codigos_detectados or [])) <= 1
-            and not aceptacion_parcial_pedida(
-                _modo_pre,
-                getattr(data, "valor_aceptado", None),
-                getattr(data, "valor_aceptado_parcial", None),
-                valor_raw,
-            )
-        ):
-            try:
-                from app.services.tarifa_sin_valor_reconocido import escrito as _escrito_fomag
-
-                _fomag_fijo = _escrito_fomag(
-                    texto_base,
-                    codigo=str(codigo_det or ""),
-                    entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
-                    valor_objetado=str(valor_raw or ""),
-                    factura=str(getattr(data, "numero_factura", "") or ""),
-                )
-            except Exception as _e_fm:  # noqa: BLE001 — sin el escrito, escribe la IA
-                logger.warning(f"[FOMAG-TARIFA] el motor no armó el escrito: {_e_fm}")
-                _fomag_fijo = None
-        # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
-        # refute el motivo concreto. Con las demás sigue la plantilla del área.
-        # P-254 (G-73): si la aseguradora ratifica solo con su fórmula, sin motivo
-        # (POSITIVA), no hay qué refutar y va la plantilla.
-        _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
-        if _rat_al_analisis and ratificacion_sin_motivo(texto_base):
-            _rat_al_analisis = False
-            _correcciones_previas.append(
-                "La ratificación de la entidad no trae un motivo que refutar (solo su "
-                "fórmula): va el texto fijo de ratificada, sin la IA (P-254)."
-            )
-            logger.info(f"[RATIFICADA-SIN-MOTIVO] {data.eps}: texto fijo de ratificada (P-254)")
-        if es_ratificacion and not _rat_al_analisis:
-            # 07-10-2026 (decisión de Yesid): en una glosa de tarifa, con la
-            # cuenta del motor cuando la tiene comprobada.
-            argumento_fijo = _ratificacion_con_la_cuenta(
-                texto_base,
-                str(codigo_det or ""),
-                eps=str(data.eps or ""),
-                fecha_servicio=_fecha_servicio,
-                info_tarifa=info_tarifa,
-                valor_objetado=str(valor_raw or ""),
-            )
-            tipo_glosa = "RATIFICADA"
-        elif _rat_al_analisis:
-            tipo_glosa = "RATIFICADA"
-            logger.info(
-                f"[RATIFICADA-ASEGURADORA] {data.eps} — se analiza el motivo en vez de "
-                "usar la plantilla fija (decisión del área, 25-08-2026)."
-            )
-        elif es_extemporanea:
-            argumento_fijo = generar_texto_extemporanea(
-                dias,
-                str(getattr(data, "fecha_radicacion", "") or ""),
-                str(getattr(data, "fecha_recepcion", "") or ""),
-            )
-            tipo_glosa = "EXTEMPORANEA"
-        # Si hay camino forzado (casos F, I, L, M, O), gana él más abajo: acá no
-        # se entra, para no anotar en «Revisado» un texto que no va a salir.
-        elif _fijo_compra and _fijo_compra.get("argumento") and not _forzado:
-            argumento_fijo = _fijo_compra["argumento"]
-            tipo_glosa = "SO_FACTURA_DE_COMPRA"
-            _correcciones_previas.append(
-                "El escrito es el texto del 17-09 para la factura de compra: lo armé con "
-                "el código, el valor y la norma de este renglón, sin la IA."
-            )
-            logger.info(
-                f"[FACTURA-DE-COMPRA] {codigo_det}: texto del 17-09 ({_fijo_compra['tipo']})"
-            )
-        elif _escrito_mg21 and not _forzado:
-            # MG-21 (17-11-2026): el cobro doble o la diferencia de cantidades.
-            argumento_fijo = _escrito_mg21
-            tipo_glosa = "COBRO_DOBLE_O_CANTIDADES"
-            _correcciones_previas.append(
-                "El escrito de esta causal lo armó el motor, sin la IA (MG-21): la entidad "
-                "precisa lo que objeta con sus cifras, y sin el registro del servicio el "
-                "hospital solo puede decir que lo verificará y lo pondrá a disposición de "
-                "la entidad en la mesa de conciliación."
-            )
-            logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
-        elif _fijo_cobertura and _fijo_cobertura.get("argumento") and not _forzado:
-            # G-60 (24-11-2026): la cobertura del plan de beneficios, con la norma.
-            argumento_fijo = _fijo_cobertura["argumento"]
-            tipo_glosa = "CO_PLAN_DE_BENEFICIOS"
-            _correcciones_previas.append(
-                "El escrito de cobertura lo armó el motor, sin la IA (G-60): cada "
-                "medicamento con su fila del Anexo 1 de la Resolución 2765 de 2025 "
-                f"({_fijo_cobertura.get('filas_del_anexo') or 'sin medicamentos'}) y cada "
-                "insumo con el artículo 53. Las filas se pueden comprobar en la página del PDF."
-            )
-            logger.info(f"[COBERTURA-PBS] {codigo_det}: escrito armado por el motor, sin la IA")
-        elif (
-            es_tarifa
-            and _es_dispensario_medico(eps_key)
-            and _glosa_es_del_tema_dmbug(texto_base)
-            # Y una sola objeción. Con varias, el texto canónico refutaría
-            # una y dejaría mudas las demás — y en auditoría callar sobre un
-            # concepto equivale a aceptarlo: la EPS descuenta lo no refutado.
-            and len(self._subconceptos_actuales) < 2
-            # 25-08-2026: y que el servicio esté DENTRO del plazo del
-            # contrato. Fuera del plazo el texto canónico afirma algo falso.
-            and _dmbug_cubierto_por_el_contrato(_fecha_servicio)
-        ):
-            # Override institucional (Yesid abr 2026): las glosas TA* del
-            # Dispensario Médico Bucaramanga (DMBUG) responden con el texto
-            # canónico que cita el contrato 440-DIGSA/DMBUG-2025. NO se
-            # llama al motor IA — ahorra tokens y garantiza consistencia
-            # jurídica entre todas las glosas de este pagador.
-            #
-            # 05-08-2026: se acota al TEMA. Antes bastaba con que el código
-            # empezara por TA, así que una glosa de habitación cobrada como
-            # suite, insumos no pactados y días sin autorización recibió un
-            # texto sobre agotamiento presupuestal — y encima por este
-            # camino no pasa el Quality Gate, así que nadie lo detectó.
-            argumento_fijo = TEXTO_DMBUG_TARIFAS
-            # 26-08-2026: si el catálogo del contrato tiene el código, se nombra
-            # el ítem con su descripción y su valor. Eso es una prueba; decir
-            # «está entre los 7.141» sin más era una generalización.
-            try:
-                _cups_dmbug = ""
-                try:
-                    from app.main import _extraer_cups_servicio as _extcups_dm
-
-                    # Con varias causales, el CUPS de este código (09-10, N24).
-                    _cups_dmbug = (_extcups_dm(_texto_del_cups, "") or ("", ""))[0] or ""
-                except Exception:
-                    _cups_dmbug = ""
-                _item = _item_del_anexo_dmbug(_cups_dmbug or None)
-                if _item:
-                    argumento_fijo = argumento_fijo.replace(
-                        "7.141 ÍTEMS TARIFADOS.",
-                        "7.141 ÍTEMS TARIFADOS." + _item,
-                    )
-                    logger.info(f"[DMBUG-ITEM] anexo probado con el ítem: {_item.strip()[:90]}")
-            except Exception as _e_it:
-                logger.debug(f"[DMBUG-ITEM] no se pudo nombrar el ítem: {_e_it}")
-            # 15-09-2026 — el texto cierra pidiendo «el valor pactado en el
-            # Anexo No. 1» sin haber mirado nunca cuánto es. Si resulta ser
-            # menos de lo que la entidad ya reconoció, radicar eso es firmarle
-            # un descuento al pagador: se avisa y el dictamen no sale a radicar.
-            #
-            # 08-10-2026 (revisión del cambio del 07-10): el aviso ya no va
-            # DENTRO del escrito. Ahí `_suavizar_tono` le quitaba el doble salto
-            # y quedaba pegado a la petición, y el papel radicable no podía
-            # quitarlo sin llevarse el escrito. Se pega al dictamen con los
-            # demás avisos del motor (ver «PIDE-MENOS» más abajo).
-            try:
-                _menos, _pact, _recon = _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_base)
-                if _menos:
-                    _aviso_pide_menos = (
-                        "\n\n⚠ EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA "
-                        f"RECONOCIÓ. El escrito reclama la tarifa del contrato "
-                        f"(${_pact:,.0f}) y la entidad ya reconoció ${_recon:,.0f}: "
-                        f"radicarlo así le regala ${_recon - _pact:,.0f} en este "
-                        "renglón. Revise con el área si la tarifa del anexo es la que "
-                        "corresponde antes de responder."
-                    )
-                    logger.warning(f"[DMBUG-PIDE-MENOS] pactado={_pact} < reconocido={_recon}")
-            except Exception as _e_pm:
-                logger.debug(f"[DMBUG-PIDE-MENOS] no evaluado: {_e_pm}")
-            tipo_glosa = "TA_DMBUG_FIJO"
-        elif _quemados_fijo and not _forzado:
-            argumento_fijo = _quemados_fijo["argumento"]
-            # `tipo_glosa` sigue «TA_TARIFA» (`_determinar_tipo_glosa`): «TA TARIFA»
-            # en el papel, como el texto fijo de abajo.
-            _correcciones_previas.append(
-                "El escrito lo armó el motor, sin la IA: la tarifa de la Unidad de "
-                "Quemados (Acuerdo 03 de 2018 de la ESE HUS, art. 1, parágrafo "
-                "primero, y art. 4, vigente según las Resoluciones 054 y 283 de 2026) "
-                "con las cifras de la glosa. El escrito dice que se aporta copia del "
-                "Acuerdo 03 de 2018: póngala en la carpeta del GI."
-            )
-            logger.info(f"[QUEMADOS] {codigo_det}: escrito armado por el motor, sin la IA")
-        elif _fomag_fijo and not _forzado:
-            argumento_fijo = _fomag_fijo["argumento"]
-            # `tipo_glosa` sigue «TA_TARIFA», como el de Quemados.
-            _correcciones_previas.append(
-                "El escrito lo armó el motor, sin la IA: FOMAG objeta la tarifa sin decir "
-                "qué valor reconoce, y el descuento de su contrato no está decidido (P-44). "
-                "El escrito defiende todo lo objetado y pide el desglose y la mesa de "
-                "conciliación."
-            )
-            logger.info(f"[FOMAG-TARIFA] {codigo_det}: escrito armado por el motor, sin la IA")
-        elif (
-            es_tarifa
-            and not tiene_contrato
-            and not _es_dispensario_medico(eps_key)
-            # 05-08-2026 (OT-003): si el motivo escrito es clínico, el texto
-            # fijo de tarifas responde otra pregunta. Caso TA0601 de PPL:
-            # "TAC de abdomen no pertinente" contestado con SOAT y UVB. Esas
-            # van al motor, que sí lee el motivo y pasa por control de calidad.
-            and not _glosa_es_de_pertinencia(texto_base)
-            # 24-11-2026: si ya paga el SOAT pleno, lo decide el auditor.
-            and not la_entidad_reconoce_el_soat_pleno(texto_base)
-        ):
-            # La exclusión del Dispensario evita que una glosa TA suya que
-            # no calzó con el tema caiga en el OTRO texto fijo ("no hay
-            # contrato pactado"), que contradiría al RE9901 de más abajo:
-            # con DMBUG el contrato 440 SÍ está vigente.
-            # Pasamos texto_base como contexto — si eps_key es "OTRA / SIN DEFINIR",
-            # la funcion extrae el nombre real del Excel (ej. COMPAÑIA MUNDIAL DE
-            # SEGUROS S.A. SOAT UVB) y lo usa en el texto.
-            argumento_fijo = generar_texto_injustificada(
-                eps_key,
-                codigo_det,
-                valor_raw,
-                texto_contextual=texto_base,
-                # P-71 (09-12-2026): sin la fecha del RIPS, no se dice que no regía.
-                fecha_cierta=_fecha_servicio_cierta is not None,
-                fecha_hecho=_fecha_servicio,
-                codigo_de_la_entidad=_frase_del_codigo_de_la_entidad(_soat_de_la_entidad),
-            )
-            tipo_glosa = "TA_TARIFA"
-
-        # Aplicación del camino forzado (casos F, I, L, M, O). Gana sobre las
-        # ramas de tarifa de arriba —por eso va después—, pero no sobre la
-        # extemporaneidad ni la ratificación, que ya se descartaron al calcular
-        # `_forzado`. El texto lo arma Python; no pasa por la IA.
-        if _forzado:
-            argumento_fijo = _forzado["arg"]
-            tipo_glosa = _forzado["tipo"]
-            logger.info(f"[FORZADO] {_forzado['tipo']} ({codigo_det}): {_forzado['nota']}")
-
-        # Modo de respuesta explicito por concepto (Sprint 1):
-        # Si el auditor marco "aceptar_total" o "aceptar_parcial", sobreescribe
-        # el argumento con la plantilla correspondiente (RE9702 o RE9801).
-        # El flujo por defecto "defender" mantiene el comportamiento previo.
-        modo_resp = (getattr(data, "modo_respuesta", None) or "defender").lower()
-        # 06-10-2026 (decisión de Yesid) — la aceptación parcial, por cualquiera
-        # de los dos caminos, va por la IA: defiende la diferencia y el párrafo de
-        # la aceptación va arriba (ver `aceptacion_parcial_pedida`).
-        _parcial = aceptacion_parcial_pedida(
-            modo_resp,
-            getattr(data, "valor_aceptado", None),
-            getattr(data, "valor_aceptado_parcial", None),
-            valor_raw,
+        # ── Etapa 9 (Fase 2 de la auditoría): movida tal cual a `_elegir_el_camino`. Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _etapa9 = self._elegir_el_camino(
+            data,
+            _anio_del_plan=_anio_del_plan,
+            _aviso_fila_apartada=_aviso_fila_apartada,
+            _fecha_del_anexo=_fecha_del_anexo,
+            _fecha_limite=_fecha_limite,
+            _fecha_servicio=_fecha_servicio,
+            _fecha_servicio_cierta=_fecha_servicio_cierta,
+            _soat_de_la_entidad=_soat_de_la_entidad,
+            _texto_del_cups=_texto_del_cups,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            dias=dias,
+            eps_key=eps_key,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            es_tarifa=es_tarifa,
+            info_tarifa=info_tarifa,
+            prefijo=prefijo,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            tiene_pdf=tiene_pdf,
+            tramo_del_principal=tramo_del_principal,
+            valor_raw=valor_raw,
         )
-        if _parcial:
-            modo_resp = "defender"
-            logger.info(
-                f"[ACEPTACION-PARCIAL] {codigo_det}: se aceptan "
-                f"{_pesos_de_la_parcial(_parcial['aceptado'])} y la IA defiende "
-                f"{_pesos_de_la_parcial(_parcial['diferencia'])}"
-            )
-        if modo_resp == "aceptar_total":
-            argumento_fijo = generar_texto_aceptacion_total(
-                codigo_glosa=codigo_det, valor=valor_raw, servicio=""
-            )
-            tipo_glosa = "ACEPTADA_TOTAL"
-        elif modo_resp == "aceptar_parcial":
-            val_obj_num = 0.0
-            val_ace_num = float(getattr(data, "valor_aceptado_parcial", 0.0) or 0.0)
-            try:
-                import re as _rex
-
-                # Remover decimales tipo .00 antes de extraer digitos para
-                # que "$100.00" no se convierta en "10000" (concatenacion de
-                # "100" + "00"). Los valores del Excel son enteros COP.
-                sin_dec = _rex.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
-                numeros = _rex.findall(r"\d+", sin_dec)
-                if numeros:
-                    val_obj_num = float("".join(numeros))
-            except Exception:
-                pass  # adorno: si falla, no pasa nada (solo saca los dígitos del valor)
-            argumento_fijo = generar_texto_aceptacion_parcial(
-                codigo_glosa=codigo_det,
-                valor_objetado=val_obj_num,
-                valor_aceptado=val_ace_num,
-                servicio="",
-            )
-            tipo_glosa = "ACEPTADA_PARCIAL"
-
-        # Optimización #7: si hay match perfecto de tarifa pactada
-        # (DEFENDER_TOTAL con valor_pactado > 0 y facturado ≈ pactado),
-        # generar dictamen determinístico SIN llamar al LLM. Ahorra ~8k
-        # tokens por glosa. Solo se activa si no hay ya un argumento_fijo
-        # (extemporánea/ratificada/aceptada tienen prioridad).
-        if argumento_fijo is None and es_tarifa and info_tarifa and info_tarifa.get("encontrada"):
-            rec = info_tarifa.get("recomendacion") or {}
-            pact = float(info_tarifa.get("valor_pactado_calc") or 0.0)
-            fact = float(info_tarifa.get("valor_facturado") or 0.0)
-            # Match perfecto: DEFENDER_TOTAL + valor_pactado real + fact ≈ pact
-            #
-            # 01-10-2026 (aprobado por Yesid): el texto dice «COINCIDE
-            # EXACTAMENTE CON LA TARIFA PACTADA», así que va solo con un valor
-            # pactado leído del anexo del contrato que regía ese día
-            # (`tarifa_pactada_comprobada`), con lo facturado leído —no
-            # supuesto igual a lo objetado— y exacto a un peso. Con «SOAT −X %»
-            # sin la base del servicio, lo pactado sale de lo mismo que se
-            # facturó y «coincidía» siempre; y con el 0,5 % de antes, una
-            # factura de $17.080 contra $17.000 «coincidía exactamente». Si no
-            # se cumple, contesta la IA y la cuenta la mira el auditor.
-            from app.services.generador.tarifas import tarifa_pactada_comprobada
-
-            _tarifa_comprobada = (
-                rec.get("accion") == "DEFENDER_TOTAL"
-                and pact > 0
-                and fact > 0
-                and not info_tarifa.get("facturado_asumido")
-                and tarifa_pactada_comprobada(
-                    info_tarifa, eps=str(data.eps or ""), fecha_servicio=_fecha_servicio
-                )
-            )
-            val_obj_mt = 0.0
-            try:
-                import re as _rem
-
-                sin_dec_m = _rem.sub(r"\.\d{1,2}(?=\s|$|[^\d])", "", str(valor_raw))
-                nums_m = _rem.findall(r"\d+", sin_dec_m)
-                if nums_m:
-                    val_obj_mt = float("".join(nums_m))
-            except Exception:
-                pass  # adorno: si falla, no pasa nada (solo saca los dígitos del valor)
-            # MG-28 (25-11-2026, Yesid: «Lo escribe el motor»): lo facturado POR
-            # DEBAJO de lo pactado tampoco va a la IA. Con las mismas condiciones
-            # de arriba y, además, la fecha del servicio del RIPS (P-45): la cuenta
-            # afirma la vigencia del contrato. El texto lleva la cuenta comprobada
-            # del motor (`cuenta_de_tarifa`), la misma del párrafo de tarifa.
-            _cuenta_por_debajo = ""
-            if _tarifa_comprobada and fact < pact - 1.0 and _fecha_servicio_cierta is not None:
-                try:
-                    from app.services.generador.tarifas import cuenta_de_tarifa
-
-                    _cta_pd = cuenta_de_tarifa(
-                        info_tarifa,
-                        str(codigo_det or ""),
-                        eps=str(data.eps or ""),
-                        fecha_servicio=_fecha_servicio,
-                        valor_objetado=str(valor_raw or ""),
-                    )
-                    if (
-                        _cta_pd is not None
-                        and not _cta_pd.decide_el_auditor
-                        and "ES INFERIOR AL PACTADO" in _cta_pd.texto()
-                    ):
-                        _cuenta_por_debajo = _cta_pd.texto()
-                except Exception as _e_pd:  # noqa: BLE001 — sin la cuenta, contesta la IA
-                    logger.debug(f"[TARIFA-POR-DEBAJO] sin cuenta: {_e_pd}")
-            if _cuenta_por_debajo:
-                argumento_fijo = generar_texto_tarifa_por_debajo(
-                    codigo_glosa=codigo_det,
-                    valor_objetado=val_obj_mt,
-                    info_tarifa=info_tarifa,
-                    cuenta_texto=_cuenta_por_debajo,
-                )
-                tipo_glosa = "TARIFA_POR_DEBAJO_DE_LO_PACTADO"
-                logger.info(
-                    f"[AHORRO-IA] Facturado por debajo de lo pactado: pactado=${pact:,.0f} "
-                    f"facturado=${fact:,.0f} — plantilla fija usada (MG-28, 0 tokens)"
-                )
-            elif _tarifa_comprobada and abs(fact - pact) <= 1.0:
-                argumento_fijo = generar_texto_tarifa_match(
-                    codigo_glosa=codigo_det,
-                    valor_objetado=val_obj_mt,
-                    info_tarifa=info_tarifa,
-                )
-                tipo_glosa = "TARIFA_MATCH_PERFECTO"
-                logger.info(
-                    f"[AHORRO-IA] Match perfecto detectado: cups={info_tarifa.get('tarifa', {}).get('codigo_cups')} "
-                    f"pactado=${pact:,.0f} facturado=${fact:,.0f} — plantilla fija usada (0 tokens)"
-                )
-
-        # Selección RE según Manual Único (Res. 2284/2023) y práctica HUS:
-        #   RE9702 → IPS acepta 100%
-        #   RE9801 → IPS acepta parcial y subsana
-        #   RE9901 → defensa estándar: IPS no acepta y subsana aportando
-        #            soporte / referencia contractual. Es el código más
-        #            común cuando hay contrato pactado y el HUS defiende
-        #            la tarifa contractual.
-        #   RE9502 → glosa extemporánea (aceptación tácita Art. 57 Ley 1438)
-        #   RE9602 → glosa injustificada al 100% (IPS aporta evidencia
-        #            de la injustificación). Aplica cuando NO hay contrato
-        #            pactado y la defensa se apoya en SOAT pleno + ausencia
-        #            de pacto distinto. Si hay contrato cargado, va RE9901.
-        if modo_resp == "aceptar_total":
-            cod_res, desc_res = "RE9702", "GLOSA ACEPTADA AL 100% POR EL PRESTADOR"
-        elif modo_resp == "aceptar_parcial":
-            cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
-        elif es_ratificacion:
-            cod_res, desc_res = (
-                "RE9901",
-                "GLOSA RATIFICADA - SE MANTIENE RESPUESTA INICIAL, SE SOLICITA CONCILIACIÓN",
-            )
-        elif es_extemporanea:
-            cod_res, desc_res = (
-                "RE9502",
-                "GLOSA NO PROCEDE - ACEPTACIÓN TÁCITA (Art. 57 Ley 1438/2011)",
-            )
-        elif es_tarifa and _es_dispensario_medico(eps_key):
-            # Override DMBUG: contrato 440-DIGSA/DMBUG-2025 está vigente,
-            # por lo que la respuesta es RE9901 (defensa con contrato),
-            # NO RE9602 (injustificada). Aún si tiene_contrato es False
-            # porque el eps_key viene con prefijo U220311.
-            cod_res, desc_res = "RE9901", "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
-        elif es_tarifa and not tiene_contrato:
-            cod_res, desc_res = (
-                "RE9602",
-                "GLOSA INJUSTIFICADA - APORTA EVIDENCIA DE INJUSTIFICACIÓN",
-            )
-        else:
-            cod_res, desc_res = "RE9901", "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
-
-        # El camino forzado (casos F, I, L, M, O) impone su propio código de
-        # respuesta: informativa (RE9701) o no aceptada (RE9901). Va después de la
-        # cascada para ganarle. Los casos I, L y M aceptaban con RE9702 hasta el
-        # 26-11-2026 (MG-25): ahora traen el aviso para el auditor, que va abajo.
-        _aviso_del_forzado: tuple[str, str] | None = None
-        if _forzado and argumento_fijo == _forzado["arg"]:
-            cod_res, desc_res = _forzado["cod"], _forzado["desc"]
-            if _forzado.get("aviso"):
-                _aviso_del_forzado = (_forzado["aviso_titulo"], _forzado["aviso"])
-
-        plantilla = obtener_plantilla_por_codigo(codigo_det)
-        # 06-08-2026 (OT-012) — la plantilla del código corta el paso a la IA
-        # y responde sola. Con una sola objeción está bien: es texto aprobado.
-        # Con varias, contesta una y deja mudas las demás, y en auditoría
-        # callar sobre un concepto equivale a aceptarlo. Prueba real de
-        # MUTUAL SER: "no se evidencia epicrisis, no se aporta hoja de
-        # administración de medicamentos, la orden médica no tiene firma
-        # legible y el consentimiento informado está incompleto" recibió el
-        # texto genérico de soportes, sin contestar ninguna de las cuatro.
-        # Misma decisión que ya se tomó con el texto fijo del Dispensario.
-        usa_plantilla = plantilla is not None and len(self._subconceptos_actuales) < 2
-        # 01-09-2026 (PRUEBA 5) — ¿hay con qué responder? Se decide acá, antes
-        # de elegir camino, porque la abstención es un camino más: sin IA.
-        #
-        # 09-09-2026 — EL CUPS TENÍA QUE ESTAR AQUÍ Y NUNCA LLEGABA.
-        # Abajo, `_glosa_sin_elementos` corta en seco cuando hay un CUPS
-        # verificado: un servicio identificado ES un elemento, y con él no hay
-        # nada de qué abstenerse. Pero el CUPS se extraía 270 líneas más
-        # abajo, DENTRO de la rama de la IA —o sea, después de que esta
-        # decisión ya estaba tomada— y aquí se leía con `locals().get()`, que
-        # devolvía None siempre. El atajo del CUPS nunca se activó.
-        #
-        # Consecuencia: el motor podía negarse a responder una glosa que sí
-        # traía el servicio identificado, y devolver el texto de abstención en
-        # vez de una defensa. Se extrae acá, y la rama de la IA reutiliza este
-        # valor en vez de volver a calcularlo.
-        cups_verificado = ""
-        try:
-            from app.main import _extraer_cups_servicio as _extcups_pre
-
-            _c_pre, _ = _extcups_pre(_texto_del_cups, "")
-            cups_verificado = _c_pre or ""
-        except Exception as _e_cp:
-            # Sin extractor no se bloquea nada: queda vacío y la rama de la IA
-            # vuelve a intentarlo con su propio respaldo, como siempre.
-            logger.debug(f"[CUPS-PRE] no extraído antes de la abstención: {_e_cp}")
-
-        _abstenerse = False
-        try:
-            # El formulario también trae evidencia: fechas (con ellas la
-            # extemporaneidad SÍ se calcula), una tabla de Excel del
-            # expediente, o una decisión ya tomada por el gestor (aceptar,
-            # ratificar). Con cualquiera de esas, hay con qué responder.
-            # 09-09-2026 — SE QUITÓ `locals().get("tabla_excel")`.
-            # No existe ninguna variable local con ese nombre en este método
-            # (el texto pegado vive en `data.tabla_excel`, y de ahí sale
-            # `texto_base` al principio), así que esa línea devolvía None
-            # siempre: era código muerto.
-            #
-            # Y NO se arregla apuntándola a `data.tabla_excel`: ese campo es
-            # obligatorio en el formulario (`min_length=3`), o sea que
-            # `_hay_algo_mas` daría True SIEMPRE y la abstención no volvería a
-            # activarse nunca. La abstención existe por un caso real —la
-            # PRUEBA 5, FA0205: sin evidencia no se llama a la IA— y apagarla
-            # sería peor que el defecto.
-            #
-            # Lo que esa línea quería mirar ya lo mira quien corresponde:
-            # `_glosa_sin_elementos(texto_base, …)`, dos renglones abajo, se
-            # dedica justamente a decidir si ese texto trae elementos.
-            _hay_algo_mas = bool(
-                getattr(data, "fecha_radicacion", None)
-                or getattr(data, "fecha_recepcion", None)
-                or es_ratificacion
-                or es_extemporanea
-                or modo_resp != "defender"
-                or bool(_parcial)
-            )
-            _abstenerse = (not _hay_algo_mas) and _glosa_sin_elementos(
-                texto_base, contexto_pdf or "", cups_verificado
-            )
-        except Exception as _e_ab:
-            logger.debug(f"[ABSTENCION] predicado no evaluado: {_e_ab}")
-        arg_limpio = ""
-        normas_clave = ""
-        modelo_usado = "desconocido"
-
-        # Inicializar variables de decisión IA — pueden ser sobreescritas
-        # por texto fijo (mapping abajo) o por XML extraído del LLM.
-        accion_ia = ""
-        valor_aceptar_ia = 0.0
-        valor_defender_ia = 0.0
-        # 30-09-2026 (GL-4683) — el aviso de que la IA no tiene ningún soporte
-        # del caso. Se arma en la rama de la IA; aquí se deja vacío para que
-        # la regla ④ lo pueda consultar siempre.
-        _aviso_expediente_vacio = ""
-        # 27-10-2026 (MP-13) — dónde está cada soporte que pide la glosa. Se arma
-        # en la rama de la IA; el texto fijo, la plantilla y la abstención no
-        # cambian. `_citas_puestas`: el escrito ya pasó por `con_las_citas`.
-        _ubicacion = None
-        _citas_puestas = False
-        _cups_del_texto = ""
-        # Lo que `con_las_citas` le pone al escrito: el freno «Responde a otra
-        # cosa» lee el escrito sin eso (juzga lo que escribió la IA). Desde la
-        # segunda revisión del 28-10, la lista de lo que de verdad puso
-        # (`poner_las_citas`).
-        _parrafo_de_citas: list[str] = []
-        # 28-10-2026 (Yesid: «Frenar, no corregir»): las frases de la IA con una
-        # ubicación que el motor no halló en Y:. El texto no se toca; al final el
-        # escrito queda NO LISTO con esas frases señaladas.
-        _ubicaciones_de_la_ia: list[dict] = []
+        _abstenerse = _etapa9["_abstenerse"]
+        _aviso_del_forzado = _etapa9["_aviso_del_forzado"]
+        _aviso_expediente_vacio = _etapa9["_aviso_expediente_vacio"]
+        _citas_puestas = _etapa9["_citas_puestas"]
+        _correcciones_previas = _etapa9["_correcciones_previas"]
+        _fijo_cobertura = _etapa9["_fijo_cobertura"]
+        _fijo_compra = _etapa9["_fijo_compra"]
+        _fomag_fijo = _etapa9["_fomag_fijo"]
+        _parcial = _etapa9["_parcial"]
+        _parrafo_de_citas = _etapa9["_parrafo_de_citas"]
+        _quemados_fijo = _etapa9["_quemados_fijo"]
+        _ubicacion = _etapa9["_ubicacion"]
+        _ubicaciones_de_la_ia = _etapa9["_ubicaciones_de_la_ia"]
+        accion_ia = _etapa9["accion_ia"]
+        arg_limpio = _etapa9["arg_limpio"]
+        argumento_fijo = _etapa9["argumento_fijo"]
+        cups_verificado = _etapa9["cups_verificado"]
+        modelo_usado = _etapa9["modelo_usado"]
+        modo_resp = _etapa9["modo_resp"]
+        normas_clave = _etapa9["normas_clave"]
+        plantilla = _etapa9["plantilla"]
+        usa_plantilla = _etapa9["usa_plantilla"]
+        valor_aceptar_ia = _etapa9["valor_aceptar_ia"]
+        valor_defender_ia = _etapa9["valor_defender_ia"]
+        if _etapa9["_aviso_pide_menos"] is not _NO_EXISTE:
+            _aviso_pide_menos = _etapa9["_aviso_pide_menos"]
+        if _etapa9["c"] is not _NO_EXISTE:
+            c = _etapa9["c"]
+        if _etapa9["cada_codigo_con_su_seccion"] is not _NO_EXISTE:
+            cada_codigo_con_su_seccion = _etapa9["cada_codigo_con_su_seccion"]
+        if _etapa9["cod_res"] is not _NO_EXISTE:
+            cod_res = _etapa9["cod_res"]
+        if _etapa9["desc_res"] is not _NO_EXISTE:
+            desc_res = _etapa9["desc_res"]
+        if _etapa9["rec"] is not _NO_EXISTE:
+            rec = _etapa9["rec"]
+        if _etapa9["tipo_glosa"] is not _NO_EXISTE:
+            tipo_glosa = _etapa9["tipo_glosa"]
 
         if argumento_fijo:
             pac_ia = "N/A"
