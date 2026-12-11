@@ -523,15 +523,44 @@ El Excel salió de un script de un solo uso, hecho en el chat y fuera del reposi
 los registros, no las carpetas: lo que el equipo corrigió después de las 09:48 del 11-12
 no se ve ahí.
 
+**Después, todo en un solo Excel (CO-40).** Yesid pidió «pasame el inofrme con esas que
+no tienen el soporte y el sistemea lo pide». Claude armó un Excel y un Word con el
+membrete, y él corrigió: «no en word saca el informe de todos estos errores en excel». El
+Word no se entregó. Se entregó `REVISAR_COOSALUD_11122026.xlsx`, que reemplaza al de los
+archivos malos por dentro (ese quedó como su hoja ARCHIVO MALO):
+- RESUMEN: el tipo de error por gestora. KARIN tiene 93, LILIANA 171 y SOFIA 164, que
+  suman las 428. También van las 22 devueltas;
+- TODAS (una fila por factura) y una hoja por gestora, con «Qué hacer» y el enlace a la
+  carpeta del ENV;
+- una hoja por tipo de error:
+  - ARCHIVO MALO (67 archivos);
+  - FALTA SOPORTE (337), con una columna por soporte y el enlace a la foto del aviso;
+  - FALTA RIPS-XML-CUV (19);
+  - NOMBRES Y OTROS (9);
+- DEVUELTAS: las 22 del portal, con el código, el motivo, la fecha y el plazo para
+  responder que da el portal.
+
+Se comprobó contra los archivos del ZIP, sin el script que lo armó:
+- las 428 son las mismas del registro, y las de cada hoja de tipo son las de TODAS;
+- en ninguna de las 337 se subió el soporte que pide el aviso;
+- las 22 devueltas son las de «Mis facturas», y ninguna está en REVISAR.
+
+De paso se encontró que la decisión MC-25 (el acta de conciliación va en el Excel de
+actas, no en Word) ya no estaba en `docs/DECISIONES_DEL_AUDITOR.md`. La había borrado la
+fusión `101c11d6` del 30-11, aunque la habilidad `oficios-sinac` la sigue citando. Se
+repuso tal como se escribió el 27-11. Esa fusión quitó otros 12 renglones que no
+aparecen en el registro de hoy. Pueden ser cambios de número, como MG-26, que pasó a ser
+MG-30, o pérdidas; está en LO QUE SIGUE.
+
 #### PENDIENTE
 - **Yesid:**
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`
     (183.905 bytes), con el piloto. El de la carpeta de D: es el primer v6 (180.740), y
     por eso no arregló los cinco PDF de más en carpetas con `FEV_` (HUS594896,
     HUS597051, HUS599053, HUS595109 y HUS601641);
-  - pasarle al equipo el Excel de los archivos malos por dentro (63 facturas) y decir si
-    los 32 PDE de las HUS606xxx que nombran una factura anterior se mandan así (si es el
-    mismo trámite) o se cambian;
+  - pasarle al equipo el Excel `REVISAR_COOSALUD_11122026.xlsx` (las 428, con una hoja por
+    gestora) y decir si los 32 PDE de las HUS606xxx que nombran una factura anterior se
+    mandan así (si es el mismo trámite) o se cambian (P-320);
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
     salidas de «Qué hacer», ya está en `C:\motor-glosas\repo\tools`
@@ -540,8 +569,9 @@ no se ve ahí.
     escrito por dentro. Ya son 8 PDE: HUS593881, HUS595268, HUS595257, HUS595263,
     HUS593439, HUS590469, HUS590417 y HUS590481. O el equipo consigue uno bueno, o se
     arma una lista de PDF autorizados, como `NOTAS_AUTORIZADAS.txt`. Eso último lo
-    propuso Claude, y no se hace sin su sí;
-  - decir si quiere la lista de las 337 con aviso (el soporte que falta, por gestora);
+    propuso Claude, y no se hace sin su sí (P-321);
+  - decir si el informe de errores va en Excel para cualquier robot, y no solo para el
+    de COOSALUD (CO-40 lo deja como propuesta de Claude);
   - que una persona mire la HUS603303 (su FEV se llama HUS603288) y la HUS602989;
   - decidir qué se hace con las facturas que ya se mandaron con el archivo de otra
     factura; en el informe salen como «Ya se mandó». En el de las 16:45 no salió
@@ -572,8 +602,13 @@ no se ve ahí.
     contra las carpetas reales: el de las 16:45.
 
 #### LO QUE SIGUE
-- Si se vuelve a pedir el Excel de los archivos malos por dentro, meterlo como una hoja
-  de `lista_revisar_coosalud.py`, que mira las carpetas como están, y no el registro.
+- Si se vuelve a pedir el Excel de las REVISAR (en Excel, no en Word: CO-40), meter sus
+  hojas en `lista_revisar_coosalud.py`, que mira las carpetas como están y no solo el
+  registro: las de cada tipo de error y las DEVUELTAS de «Mis facturas».
+- Revisar los otros 12 renglones que quitó la fusión `101c11d6` del 30-11 en
+  `docs/DECISIONES_DEL_AUDITOR.md` y no están en el registro de hoy. Entre ellos están
+  P-255 («La ratificada de una aseguradora…»), lo de GENESIS y «Notificación Glosa», y las
+  fuentes D26 y D36. Si alguno es una decisión de Yesid perdida, se repone como la MC-25.
 - Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
   `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
 - En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
