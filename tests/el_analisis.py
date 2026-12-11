@@ -34,6 +34,7 @@ ETAPAS_DE_ANALIZAR: tuple[str, ...] = (
     "_la_revision_de_las_citas",  # etapa 7
     "_el_camino_de_la_ia",  # etapa 8
     "_elegir_el_camino",  # etapa 9
+    "_escribir_el_escrito",  # etapa 10
 )
 
 

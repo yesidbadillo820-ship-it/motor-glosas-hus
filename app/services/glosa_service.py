@@ -17179,6 +17179,59 @@ _SALIDAS_DE_LA_ETAPA_9 = (
 )
 
 
+#: Lo que la etapa 10 (`GlosaService._escribir_el_escrito`) le devuelve a `analizar`.
+_SALIDAS_DE_LA_ETAPA_10 = (
+    "_aviso_expediente_vacio",
+    "_citas_puestas",
+    "_correcciones_previas",
+    "_evidencia_leida",
+    "_parrafo_de_citas",
+    "_pidio_la_cifra",
+    "_ubicacion",
+    "_ubicaciones_de_la_ia",
+    "accion_ia",
+    "arg_limpio",
+    "cups_verificado",
+    "modelo_usado",
+    "normas_clave",
+    "prefijo",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+    "_campos_finales",
+    "_clausulas_contrato",
+    "_cuenta_tarifa",
+    "_dato_del_plan",
+    "_dictamen_via_qg",
+    "_documento_precisado",
+    "_dosis_en_duda_de_lectura",
+    "_dosis_por_verificar",
+    "_ejemplos_gold",
+    "_ficha_vig",
+    "_parr_dosis",
+    "_parr_maos",
+    "_parr_tar",
+    "_qg_resultado",
+    "_quito_la_causal_del_servicio",
+    "_ubic_sin_buscar",
+    "_usa_quemados",
+    "_val_fact_str",
+    "_val_pact_str",
+    "_vf",
+    "_vp",
+    "arg_ia",
+    "cod_res",
+    "contrato_ia",
+    "ctx_oficial",
+    "desc_res",
+    "documentos_a_la_vista",
+    "pac_ia",
+    "servicio_ia",
+    "tarifa_ia",
+    "texto_ia",
+    "user_prompt",
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -17998,6 +18051,369 @@ class GlosaService:
             info_tarifa=info_tarifa,
             soat_de_la_entidad=_soat_de_la_entidad,
         )
+
+    async def _escribir_el_escrito(
+        self,
+        data: GlosaInput,
+        *,
+        _abstenerse,
+        _anio_del_plan,
+        _aviso_expediente_vacio,
+        _citas_puestas,
+        _correcciones_previas,
+        _dias_para_la_ia,
+        _etapa_procesal,
+        _evidencia_leida,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _fijo_cobertura,
+        _fijo_compra,
+        _flag_campos,
+        _fomag_fijo,
+        _parcial,
+        _parrafo_de_citas,
+        _pidio_la_cifra,
+        _primera_del_rips,
+        _quemados_fijo,
+        _radicados,
+        _sin_soporte_alguno,
+        _soat_de_la_entidad,
+        _texto_del_cups,
+        _ubicacion,
+        _ubicaciones_de_la_ia,
+        accion_ia,
+        arg_limpio,
+        argumento_fijo,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        contratos_db,
+        cups_verificado,
+        eps_key,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        few_shots,
+        hint_gestor,
+        info_tarifa,
+        modelo_usado,
+        modo_resp,
+        normas_clave,
+        pdfs_raw_para_multimodal,
+        plantilla,
+        prefijo,
+        texto_base,
+        tiene_contrato,
+        tiene_pdf,
+        tipo_glosa,
+        tramo_del_principal,
+        usa_plantilla,
+        valor_aceptar_ia,
+        valor_defender_ia,
+        valor_raw,
+        cada_codigo_con_su_seccion=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+        desc_res=_NO_EXISTE,
+        rec=_NO_EXISTE,
+    ) -> dict:
+        """Etapa 10 de `analizar`: escribir el escrito por el camino que se eligió.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        El `if argumento_fijo:` entero, movido tal cual, con sus comentarios y en el mismo
+        orden: el texto fijo, la abstención, la plantilla y, si no hubo ninguno, el camino
+        de la IA (la etapa 8, `_el_camino_de_la_ia`, que se llama desde aquí igual que
+        antes se llamaba desde `analizar`).
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
+        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar; si no se creó, no se
+        devuelve, y `analizar` no lo toca.
+        """
+        # Lo que no existía en `analizar` tampoco existe aquí.
+        if cada_codigo_con_su_seccion is _NO_EXISTE:
+            del cada_codigo_con_su_seccion
+        if cod_res is _NO_EXISTE:
+            del cod_res
+        if desc_res is _NO_EXISTE:
+            del desc_res
+        if rec is _NO_EXISTE:
+            del rec
+        if argumento_fijo:
+            pac_ia = "N/A"
+            # Mapeo fijo: el tipo de texto canónico determina la acción.
+            _mapa_accion = {
+                "RATIFICADA": "DEFENDER_TOTAL",
+                "EXTEMPORANEA": "DEFENDER_TOTAL",
+                "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
+                # MG-28 (25-11-2026): lo facturado está por debajo de lo pactado.
+                "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
+                "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
+                "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
+                # Casos forzados (02-09-2026). Hasta el 26-11-2026 los tres de
+                # abajo aceptaban solos (RE9702); desde MG-25 lo decide el auditor.
+                "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
+                "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
+                "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
+                # 01-12-2026 (Caso P): la aseguradora del SOAT dice que agotó la póliza.
+                "SOAT_AGOTADO_POR_VERIFICAR": "REVISAR",
+                "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
+                "INFORMATIVA_CERO": "",
+                # 29-09-2026: el texto del 17-09 pide el levantamiento total.
+                "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
+                # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
+                "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
+                # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
+                "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
+            }
+            accion_ia = _mapa_accion.get(tipo_glosa, "")
+            # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
+            _usa_quemados = bool(_quemados_fijo) and argumento_fijo == (
+                (_quemados_fijo or {}).get("argumento")
+            )
+            # 27-11-2026: el de la tarifa de FOMAG también defiende todo (MG-25).
+            _usa_fomag = bool(_fomag_fijo) and argumento_fijo == (
+                (_fomag_fijo or {}).get("argumento")
+            )
+            if _usa_quemados or _usa_fomag:
+                accion_ia = "DEFENDER_TOTAL"
+            try:
+                from app.services.auto_pilot_decision import _parse_valor as _pval_vobj
+
+                _vobj = _pval_vobj(valor_raw)
+            except Exception as _e_vobj:
+                logger.warning(f"[TEXTO-FIJO] valor objetado ilegible ({valor_raw!r}): {_e_vobj}")
+                _vobj = 0.0
+            if accion_ia == "DEFENDER_TOTAL":
+                valor_defender_ia = _vobj
+            elif accion_ia == "ACEPTAR_TOTAL":
+                valor_aceptar_ia = _vobj
+            # EXTEMPORANEA y ACEPTADA_* usan textos 100% fijos curados por el
+            # equipo juridico — NO pasan por _suavizar_tono() porque ese
+            # reemplaza frases como "SE EXIGE EL LEVANTAMIENTO" o "CARECE DE
+            # TODO SUSTENTO LEGAL" que son intencionales en estos textos.
+            # Las ratificadas tampoco deben tocarse (TEXTO_RATIFICADA es fijo).
+            _saltar_suavizar = tipo_glosa in (
+                "EXTEMPORANEA",
+                "RATIFICADA",
+                "ACEPTADA_TOTAL",
+                "ACEPTADA_PARCIAL",
+                "TARIFA_MATCH_PERFECTO",
+                "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
+                # Casos forzados: texto curado en Python, no se retoca.
+                *_rcf.TIPOS_POR_VERIFICAR,
+                "FA_SOPORTES_FORZADO",
+                "INFORMATIVA_CERO",
+                # El texto del 17-09 (factura de compra) cita entre comillas el
+                # art. 21 del Decreto 4747: no se retoca ni una palabra.
+                "SO_FACTURA_DE_COMPRA",
+                # MG-21: copia tal cual lo que precisa la entidad; tampoco.
+                "COBRO_DOBLE_O_CANTIDADES",
+                # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
+                "CO_PLAN_DE_BENEFICIOS",
+            )
+            # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
+            _saltar_suavizar = _saltar_suavizar or _usa_quemados or _usa_fomag
+            arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
+            # Sanitizer: aplicar al camino de texto_fijo para garantizar que
+            # ninguna plantilla hardcoded use "injustific*", EXCEPTO cuando el
+            # codigo de respuesta es RE9602 (concepto canonico del catalogo).
+            arg_ia = limpiar_palabra_injustificado(arg_ia, codigo_respuesta=cod_res)
+            # Sanitizer cierre canónico: solo ratificadas/extemporáneas
+            # llevan el "...10 días hábiles... mesa de conciliación...
+            # CARTERA@HUS.GOV.CO". Cualquier otra defensa lo pierde.
+            arg_ia = limpiar_cierre_extemporanea_indebido(
+                arg_ia,
+                es_ratificacion=es_ratificacion,
+                es_extemporanea=es_extemporanea,
+                codigo_respuesta=cod_res,
+            )
+            arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "").replace("\n", " ")
+            modelo_usado = "texto_fijo"
+            servicio_ia = ""
+            contrato_ia = ""
+            tarifa_ia = ""
+            normas_clave = ""
+            if _usa_quemados:
+                # El papel dice el servicio, la tarifa y su fuente, no «TARIFA NO
+                # DETERMINADA».
+                servicio_ia = _quemados_fijo["servicio"]
+                contrato_ia = _quemados_fijo["contrato"]
+                tarifa_ia = _quemados_fijo["tarifa"]
+                normas_clave = _quemados_fijo["normas"]
+            elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
+                servicio_ia = _fijo_cobertura["servicio"]
+                normas_clave = _fijo_cobertura["normas"]
+            elif _usa_fomag:
+                # El servicio y sus normas. Ni el contrato ni la tarifa: no se afirman (P-44).
+                servicio_ia = _fomag_fijo["servicio"]
+                normas_clave = _fomag_fijo["normas"]
+        elif _abstenerse:
+            # 01-09-2026 (PRUEBA 5, FA0205) — SIN EVIDENCIA NO SE LLAMA A LA IA.
+            # Ver _glosa_sin_elementos. El texto es fijo: lo único que puede
+            # decir un dictamen sin elementos es que no hay elementos.
+            pac_ia = "NO IDENTIFICADO"
+            arg_ia = ARGUMENTO_ABSTENCION
+            arg_limpio = arg_ia
+            modelo_usado = "abstencion"
+            servicio_ia = ""
+            contrato_ia = ""
+            tarifa_ia = ""
+            normas_clave = ""
+            # No existe en el Manual Único un código de «pídame precisión»: la
+            # respuesta formal sigue siendo NO ACEPTADA (RE99), pero el rótulo
+            # dice lo que de verdad pasa, para que nadie lea «subsanada».
+            cod_res, desc_res = (
+                "RE9901",
+                "GLOSA NO ACEPTADA - OBJECIÓN IMPRECISA: SE SOLICITA A LA ENTIDAD "
+                "PRECISAR LOS ELEMENTOS MATERIALES DE LA OBJECIÓN",
+            )
+            logger.warning(
+                f"[ABSTENCION] glosa {codigo_det} sin soportes ni elementos "
+                "materiales: no se llama a la IA, dictamen no concluyente"
+            )
+        elif usa_plantilla:
+            pac_ia = "N/A (PLANTILLA)"
+            arg_ia = _suavizar_tono(plantilla["plantilla"])
+            arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "").replace("\n", " ")
+            modelo_usado = "plantilla"
+            servicio_ia = ""
+            contrato_ia = ""
+            tarifa_ia = ""
+            normas_clave = ""
+        else:
+            # ── Etapa 8 (Fase 2 de la auditoría, 10-12-2026): el camino de la IA, movido tal
+            # cual a `_el_camino_de_la_ia`. Lo que algún camino no crea va y vuelve como no
+            # existía (`_NO_EXISTE`): lo que la etapa no crea, aquí tampoco se toca.
+            _etapa8 = await self._el_camino_de_la_ia(
+                data,
+                _anio_del_plan=_anio_del_plan,
+                _aviso_expediente_vacio=_aviso_expediente_vacio,
+                _citas_puestas=_citas_puestas,
+                _correcciones_previas=_correcciones_previas,
+                _dias_para_la_ia=_dias_para_la_ia,
+                _etapa_procesal=_etapa_procesal,
+                _evidencia_leida=_evidencia_leida,
+                _fecha_servicio=_fecha_servicio,
+                _fecha_servicio_cierta=_fecha_servicio_cierta,
+                _fijo_compra=_fijo_compra,
+                _flag_campos=_flag_campos,
+                _parcial=_parcial,
+                _parrafo_de_citas=_parrafo_de_citas,
+                _pidio_la_cifra=_pidio_la_cifra,
+                _primera_del_rips=_primera_del_rips,
+                _radicados=_radicados,
+                _sin_soporte_alguno=_sin_soporte_alguno,
+                _soat_de_la_entidad=_soat_de_la_entidad,
+                _texto_del_cups=_texto_del_cups,
+                _ubicacion=_ubicacion,
+                _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
+                accion_ia=accion_ia,
+                arg_limpio=arg_limpio,
+                codigo_det=codigo_det,
+                codigos_detectados=codigos_detectados,
+                contexto_pdf=contexto_pdf,
+                contratos_db=contratos_db,
+                cups_verificado=cups_verificado,
+                eps_key=eps_key,
+                es_extemporanea=es_extemporanea,
+                es_ratificacion=es_ratificacion,
+                es_tarifa=es_tarifa,
+                few_shots=few_shots,
+                hint_gestor=hint_gestor,
+                info_tarifa=info_tarifa,
+                modelo_usado=modelo_usado,
+                modo_resp=modo_resp,
+                normas_clave=normas_clave,
+                pdfs_raw_para_multimodal=pdfs_raw_para_multimodal,
+                prefijo=prefijo,
+                texto_base=texto_base,
+                tiene_contrato=tiene_contrato,
+                tiene_pdf=tiene_pdf,
+                tipo_glosa=tipo_glosa,
+                tramo_del_principal=tramo_del_principal,
+                valor_aceptar_ia=valor_aceptar_ia,
+                valor_defender_ia=valor_defender_ia,
+                valor_raw=valor_raw,
+                _cuenta_tarifa=locals().get("_cuenta_tarifa", _NO_EXISTE),
+                _dato_del_plan=locals().get("_dato_del_plan", _NO_EXISTE),
+                _dosis_en_duda_de_lectura=locals().get("_dosis_en_duda_de_lectura", _NO_EXISTE),
+                _dosis_por_verificar=locals().get("_dosis_por_verificar", _NO_EXISTE),
+                _ficha_vig=locals().get("_ficha_vig", _NO_EXISTE),
+                _parr_tar=locals().get("_parr_tar", _NO_EXISTE),
+                _qg_resultado=locals().get("_qg_resultado", _NO_EXISTE),
+                _ubic_sin_buscar=locals().get("_ubic_sin_buscar", _NO_EXISTE),
+                _vf=locals().get("_vf", _NO_EXISTE),
+                _vp=locals().get("_vp", _NO_EXISTE),
+                cada_codigo_con_su_seccion=locals().get("cada_codigo_con_su_seccion", _NO_EXISTE),
+                cod_res=locals().get("cod_res", _NO_EXISTE),
+                ctx_oficial=locals().get("ctx_oficial", _NO_EXISTE),
+                desc_res=locals().get("desc_res", _NO_EXISTE),
+                documentos_a_la_vista=locals().get("documentos_a_la_vista", _NO_EXISTE),
+                rec=locals().get("rec", _NO_EXISTE),
+            )
+            _aviso_expediente_vacio = _etapa8["_aviso_expediente_vacio"]
+            _campos_finales = _etapa8["_campos_finales"]
+            _citas_puestas = _etapa8["_citas_puestas"]
+            _clausulas_contrato = _etapa8["_clausulas_contrato"]
+            _correcciones_previas = _etapa8["_correcciones_previas"]
+            _dictamen_via_qg = _etapa8["_dictamen_via_qg"]
+            _documento_precisado = _etapa8["_documento_precisado"]
+            _ejemplos_gold = _etapa8["_ejemplos_gold"]
+            _evidencia_leida = _etapa8["_evidencia_leida"]
+            _parr_dosis = _etapa8["_parr_dosis"]
+            _parr_maos = _etapa8["_parr_maos"]
+            _parrafo_de_citas = _etapa8["_parrafo_de_citas"]
+            _pidio_la_cifra = _etapa8["_pidio_la_cifra"]
+            _quito_la_causal_del_servicio = _etapa8["_quito_la_causal_del_servicio"]
+            _ubicacion = _etapa8["_ubicacion"]
+            _ubicaciones_de_la_ia = _etapa8["_ubicaciones_de_la_ia"]
+            _val_fact_str = _etapa8["_val_fact_str"]
+            _val_pact_str = _etapa8["_val_pact_str"]
+            accion_ia = _etapa8["accion_ia"]
+            arg_ia = _etapa8["arg_ia"]
+            arg_limpio = _etapa8["arg_limpio"]
+            contrato_ia = _etapa8["contrato_ia"]
+            cups_verificado = _etapa8["cups_verificado"]
+            modelo_usado = _etapa8["modelo_usado"]
+            normas_clave = _etapa8["normas_clave"]
+            pac_ia = _etapa8["pac_ia"]
+            prefijo = _etapa8["prefijo"]
+            servicio_ia = _etapa8["servicio_ia"]
+            tarifa_ia = _etapa8["tarifa_ia"]
+            texto_ia = _etapa8["texto_ia"]
+            user_prompt = _etapa8["user_prompt"]
+            valor_aceptar_ia = _etapa8["valor_aceptar_ia"]
+            valor_defender_ia = _etapa8["valor_defender_ia"]
+            if _etapa8["_cuenta_tarifa"] is not _NO_EXISTE:
+                _cuenta_tarifa = _etapa8["_cuenta_tarifa"]
+            if _etapa8["_dato_del_plan"] is not _NO_EXISTE:
+                _dato_del_plan = _etapa8["_dato_del_plan"]
+            if _etapa8["_dosis_en_duda_de_lectura"] is not _NO_EXISTE:
+                _dosis_en_duda_de_lectura = _etapa8["_dosis_en_duda_de_lectura"]
+            if _etapa8["_dosis_por_verificar"] is not _NO_EXISTE:
+                _dosis_por_verificar = _etapa8["_dosis_por_verificar"]
+            if _etapa8["_ficha_vig"] is not _NO_EXISTE:
+                _ficha_vig = _etapa8["_ficha_vig"]
+            if _etapa8["_parr_tar"] is not _NO_EXISTE:
+                _parr_tar = _etapa8["_parr_tar"]
+            if _etapa8["_qg_resultado"] is not _NO_EXISTE:
+                _qg_resultado = _etapa8["_qg_resultado"]
+            if _etapa8["_ubic_sin_buscar"] is not _NO_EXISTE:
+                _ubic_sin_buscar = _etapa8["_ubic_sin_buscar"]
+            if _etapa8["_vf"] is not _NO_EXISTE:
+                _vf = _etapa8["_vf"]
+            if _etapa8["_vp"] is not _NO_EXISTE:
+                _vp = _etapa8["_vp"]
+            if _etapa8["cod_res"] is not _NO_EXISTE:
+                cod_res = _etapa8["cod_res"]
+            if _etapa8["ctx_oficial"] is not _NO_EXISTE:
+                ctx_oficial = _etapa8["ctx_oficial"]
+            if _etapa8["desc_res"] is not _NO_EXISTE:
+                desc_res = _etapa8["desc_res"]
+            if _etapa8["documentos_a_la_vista"] is not _NO_EXISTE:
+                documentos_a_la_vista = _etapa8["documentos_a_la_vista"]
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_10}
 
     def _elegir_el_camino(
         self,
@@ -26795,280 +27211,150 @@ class GlosaService:
         if _etapa9["tipo_glosa"] is not _NO_EXISTE:
             tipo_glosa = _etapa9["tipo_glosa"]
 
-        if argumento_fijo:
-            pac_ia = "N/A"
-            # Mapeo fijo: el tipo de texto canónico determina la acción.
-            _mapa_accion = {
-                "RATIFICADA": "DEFENDER_TOTAL",
-                "EXTEMPORANEA": "DEFENDER_TOTAL",
-                "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
-                # MG-28 (25-11-2026): lo facturado está por debajo de lo pactado.
-                "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
-                "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
-                "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
-                # Casos forzados (02-09-2026). Hasta el 26-11-2026 los tres de
-                # abajo aceptaban solos (RE9702); desde MG-25 lo decide el auditor.
-                "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
-                "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
-                "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
-                # 01-12-2026 (Caso P): la aseguradora del SOAT dice que agotó la póliza.
-                "SOAT_AGOTADO_POR_VERIFICAR": "REVISAR",
-                "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
-                "INFORMATIVA_CERO": "",
-                # 29-09-2026: el texto del 17-09 pide el levantamiento total.
-                "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
-                # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
-                "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
-                # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
-                "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
-            }
-            accion_ia = _mapa_accion.get(tipo_glosa, "")
-            # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
-            _usa_quemados = bool(_quemados_fijo) and argumento_fijo == (
-                (_quemados_fijo or {}).get("argumento")
-            )
-            # 27-11-2026: el de la tarifa de FOMAG también defiende todo (MG-25).
-            _usa_fomag = bool(_fomag_fijo) and argumento_fijo == (
-                (_fomag_fijo or {}).get("argumento")
-            )
-            if _usa_quemados or _usa_fomag:
-                accion_ia = "DEFENDER_TOTAL"
-            try:
-                from app.services.auto_pilot_decision import _parse_valor as _pval_vobj
-
-                _vobj = _pval_vobj(valor_raw)
-            except Exception as _e_vobj:
-                logger.warning(f"[TEXTO-FIJO] valor objetado ilegible ({valor_raw!r}): {_e_vobj}")
-                _vobj = 0.0
-            if accion_ia == "DEFENDER_TOTAL":
-                valor_defender_ia = _vobj
-            elif accion_ia == "ACEPTAR_TOTAL":
-                valor_aceptar_ia = _vobj
-            # EXTEMPORANEA y ACEPTADA_* usan textos 100% fijos curados por el
-            # equipo juridico — NO pasan por _suavizar_tono() porque ese
-            # reemplaza frases como "SE EXIGE EL LEVANTAMIENTO" o "CARECE DE
-            # TODO SUSTENTO LEGAL" que son intencionales en estos textos.
-            # Las ratificadas tampoco deben tocarse (TEXTO_RATIFICADA es fijo).
-            _saltar_suavizar = tipo_glosa in (
-                "EXTEMPORANEA",
-                "RATIFICADA",
-                "ACEPTADA_TOTAL",
-                "ACEPTADA_PARCIAL",
-                "TARIFA_MATCH_PERFECTO",
-                "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
-                # Casos forzados: texto curado en Python, no se retoca.
-                *_rcf.TIPOS_POR_VERIFICAR,
-                "FA_SOPORTES_FORZADO",
-                "INFORMATIVA_CERO",
-                # El texto del 17-09 (factura de compra) cita entre comillas el
-                # art. 21 del Decreto 4747: no se retoca ni una palabra.
-                "SO_FACTURA_DE_COMPRA",
-                # MG-21: copia tal cual lo que precisa la entidad; tampoco.
-                "COBRO_DOBLE_O_CANTIDADES",
-                # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
-                "CO_PLAN_DE_BENEFICIOS",
-            )
-            # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
-            _saltar_suavizar = _saltar_suavizar or _usa_quemados or _usa_fomag
-            arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
-            # Sanitizer: aplicar al camino de texto_fijo para garantizar que
-            # ninguna plantilla hardcoded use "injustific*", EXCEPTO cuando el
-            # codigo de respuesta es RE9602 (concepto canonico del catalogo).
-            arg_ia = limpiar_palabra_injustificado(arg_ia, codigo_respuesta=cod_res)
-            # Sanitizer cierre canónico: solo ratificadas/extemporáneas
-            # llevan el "...10 días hábiles... mesa de conciliación...
-            # CARTERA@HUS.GOV.CO". Cualquier otra defensa lo pierde.
-            arg_ia = limpiar_cierre_extemporanea_indebido(
-                arg_ia,
-                es_ratificacion=es_ratificacion,
-                es_extemporanea=es_extemporanea,
-                codigo_respuesta=cod_res,
-            )
-            arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "").replace("\n", " ")
-            modelo_usado = "texto_fijo"
-            servicio_ia = ""
-            contrato_ia = ""
-            tarifa_ia = ""
-            normas_clave = ""
-            if _usa_quemados:
-                # El papel dice el servicio, la tarifa y su fuente, no «TARIFA NO
-                # DETERMINADA».
-                servicio_ia = _quemados_fijo["servicio"]
-                contrato_ia = _quemados_fijo["contrato"]
-                tarifa_ia = _quemados_fijo["tarifa"]
-                normas_clave = _quemados_fijo["normas"]
-            elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
-                servicio_ia = _fijo_cobertura["servicio"]
-                normas_clave = _fijo_cobertura["normas"]
-            elif _usa_fomag:
-                # El servicio y sus normas. Ni el contrato ni la tarifa: no se afirman (P-44).
-                servicio_ia = _fomag_fijo["servicio"]
-                normas_clave = _fomag_fijo["normas"]
-        elif _abstenerse:
-            # 01-09-2026 (PRUEBA 5, FA0205) — SIN EVIDENCIA NO SE LLAMA A LA IA.
-            # Ver _glosa_sin_elementos. El texto es fijo: lo único que puede
-            # decir un dictamen sin elementos es que no hay elementos.
-            pac_ia = "NO IDENTIFICADO"
-            arg_ia = ARGUMENTO_ABSTENCION
-            arg_limpio = arg_ia
-            modelo_usado = "abstencion"
-            servicio_ia = ""
-            contrato_ia = ""
-            tarifa_ia = ""
-            normas_clave = ""
-            # No existe en el Manual Único un código de «pídame precisión»: la
-            # respuesta formal sigue siendo NO ACEPTADA (RE99), pero el rótulo
-            # dice lo que de verdad pasa, para que nadie lea «subsanada».
-            cod_res, desc_res = (
-                "RE9901",
-                "GLOSA NO ACEPTADA - OBJECIÓN IMPRECISA: SE SOLICITA A LA ENTIDAD "
-                "PRECISAR LOS ELEMENTOS MATERIALES DE LA OBJECIÓN",
-            )
-            logger.warning(
-                f"[ABSTENCION] glosa {codigo_det} sin soportes ni elementos "
-                "materiales: no se llama a la IA, dictamen no concluyente"
-            )
-        elif usa_plantilla:
-            pac_ia = "N/A (PLANTILLA)"
-            arg_ia = _suavizar_tono(plantilla["plantilla"])
-            arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "").replace("\n", " ")
-            modelo_usado = "plantilla"
-            servicio_ia = ""
-            contrato_ia = ""
-            tarifa_ia = ""
-            normas_clave = ""
-        else:
-            # ── Etapa 8 (Fase 2 de la auditoría, 10-12-2026): el camino de la IA, movido tal
-            # cual a `_el_camino_de_la_ia`. Lo que algún camino no crea va y vuelve como no
-            # existía (`_NO_EXISTE`): lo que la etapa no crea, aquí tampoco se toca.
-            _etapa8 = await self._el_camino_de_la_ia(
-                data,
-                _anio_del_plan=_anio_del_plan,
-                _aviso_expediente_vacio=_aviso_expediente_vacio,
-                _citas_puestas=_citas_puestas,
-                _correcciones_previas=_correcciones_previas,
-                _dias_para_la_ia=_dias_para_la_ia,
-                _etapa_procesal=_etapa_procesal,
-                _evidencia_leida=_evidencia_leida,
-                _fecha_servicio=_fecha_servicio,
-                _fecha_servicio_cierta=_fecha_servicio_cierta,
-                _fijo_compra=_fijo_compra,
-                _flag_campos=_flag_campos,
-                _parcial=_parcial,
-                _parrafo_de_citas=_parrafo_de_citas,
-                _pidio_la_cifra=_pidio_la_cifra,
-                _primera_del_rips=_primera_del_rips,
-                _radicados=_radicados,
-                _sin_soporte_alguno=_sin_soporte_alguno,
-                _soat_de_la_entidad=_soat_de_la_entidad,
-                _texto_del_cups=_texto_del_cups,
-                _ubicacion=_ubicacion,
-                _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
-                accion_ia=accion_ia,
-                arg_limpio=arg_limpio,
-                codigo_det=codigo_det,
-                codigos_detectados=codigos_detectados,
-                contexto_pdf=contexto_pdf,
-                contratos_db=contratos_db,
-                cups_verificado=cups_verificado,
-                eps_key=eps_key,
-                es_extemporanea=es_extemporanea,
-                es_ratificacion=es_ratificacion,
-                es_tarifa=es_tarifa,
-                few_shots=few_shots,
-                hint_gestor=hint_gestor,
-                info_tarifa=info_tarifa,
-                modelo_usado=modelo_usado,
-                modo_resp=modo_resp,
-                normas_clave=normas_clave,
-                pdfs_raw_para_multimodal=pdfs_raw_para_multimodal,
-                prefijo=prefijo,
-                texto_base=texto_base,
-                tiene_contrato=tiene_contrato,
-                tiene_pdf=tiene_pdf,
-                tipo_glosa=tipo_glosa,
-                tramo_del_principal=tramo_del_principal,
-                valor_aceptar_ia=valor_aceptar_ia,
-                valor_defender_ia=valor_defender_ia,
-                valor_raw=valor_raw,
-                _cuenta_tarifa=locals().get("_cuenta_tarifa", _NO_EXISTE),
-                _dato_del_plan=locals().get("_dato_del_plan", _NO_EXISTE),
-                _dosis_en_duda_de_lectura=locals().get("_dosis_en_duda_de_lectura", _NO_EXISTE),
-                _dosis_por_verificar=locals().get("_dosis_por_verificar", _NO_EXISTE),
-                _ficha_vig=locals().get("_ficha_vig", _NO_EXISTE),
-                _parr_tar=locals().get("_parr_tar", _NO_EXISTE),
-                _qg_resultado=locals().get("_qg_resultado", _NO_EXISTE),
-                _ubic_sin_buscar=locals().get("_ubic_sin_buscar", _NO_EXISTE),
-                _vf=locals().get("_vf", _NO_EXISTE),
-                _vp=locals().get("_vp", _NO_EXISTE),
-                cada_codigo_con_su_seccion=locals().get("cada_codigo_con_su_seccion", _NO_EXISTE),
-                cod_res=locals().get("cod_res", _NO_EXISTE),
-                ctx_oficial=locals().get("ctx_oficial", _NO_EXISTE),
-                desc_res=locals().get("desc_res", _NO_EXISTE),
-                documentos_a_la_vista=locals().get("documentos_a_la_vista", _NO_EXISTE),
-                rec=locals().get("rec", _NO_EXISTE),
-            )
-            _aviso_expediente_vacio = _etapa8["_aviso_expediente_vacio"]
-            _campos_finales = _etapa8["_campos_finales"]
-            _citas_puestas = _etapa8["_citas_puestas"]
-            _clausulas_contrato = _etapa8["_clausulas_contrato"]
-            _correcciones_previas = _etapa8["_correcciones_previas"]
-            _dictamen_via_qg = _etapa8["_dictamen_via_qg"]
-            _documento_precisado = _etapa8["_documento_precisado"]
-            _ejemplos_gold = _etapa8["_ejemplos_gold"]
-            _evidencia_leida = _etapa8["_evidencia_leida"]
-            _parr_dosis = _etapa8["_parr_dosis"]
-            _parr_maos = _etapa8["_parr_maos"]
-            _parrafo_de_citas = _etapa8["_parrafo_de_citas"]
-            _pidio_la_cifra = _etapa8["_pidio_la_cifra"]
-            _quito_la_causal_del_servicio = _etapa8["_quito_la_causal_del_servicio"]
-            _ubicacion = _etapa8["_ubicacion"]
-            _ubicaciones_de_la_ia = _etapa8["_ubicaciones_de_la_ia"]
-            _val_fact_str = _etapa8["_val_fact_str"]
-            _val_pact_str = _etapa8["_val_pact_str"]
-            accion_ia = _etapa8["accion_ia"]
-            arg_ia = _etapa8["arg_ia"]
-            arg_limpio = _etapa8["arg_limpio"]
-            contrato_ia = _etapa8["contrato_ia"]
-            cups_verificado = _etapa8["cups_verificado"]
-            modelo_usado = _etapa8["modelo_usado"]
-            normas_clave = _etapa8["normas_clave"]
-            pac_ia = _etapa8["pac_ia"]
-            prefijo = _etapa8["prefijo"]
-            servicio_ia = _etapa8["servicio_ia"]
-            tarifa_ia = _etapa8["tarifa_ia"]
-            texto_ia = _etapa8["texto_ia"]
-            user_prompt = _etapa8["user_prompt"]
-            valor_aceptar_ia = _etapa8["valor_aceptar_ia"]
-            valor_defender_ia = _etapa8["valor_defender_ia"]
-            if _etapa8["_cuenta_tarifa"] is not _NO_EXISTE:
-                _cuenta_tarifa = _etapa8["_cuenta_tarifa"]
-            if _etapa8["_dato_del_plan"] is not _NO_EXISTE:
-                _dato_del_plan = _etapa8["_dato_del_plan"]
-            if _etapa8["_dosis_en_duda_de_lectura"] is not _NO_EXISTE:
-                _dosis_en_duda_de_lectura = _etapa8["_dosis_en_duda_de_lectura"]
-            if _etapa8["_dosis_por_verificar"] is not _NO_EXISTE:
-                _dosis_por_verificar = _etapa8["_dosis_por_verificar"]
-            if _etapa8["_ficha_vig"] is not _NO_EXISTE:
-                _ficha_vig = _etapa8["_ficha_vig"]
-            if _etapa8["_parr_tar"] is not _NO_EXISTE:
-                _parr_tar = _etapa8["_parr_tar"]
-            if _etapa8["_qg_resultado"] is not _NO_EXISTE:
-                _qg_resultado = _etapa8["_qg_resultado"]
-            if _etapa8["_ubic_sin_buscar"] is not _NO_EXISTE:
-                _ubic_sin_buscar = _etapa8["_ubic_sin_buscar"]
-            if _etapa8["_vf"] is not _NO_EXISTE:
-                _vf = _etapa8["_vf"]
-            if _etapa8["_vp"] is not _NO_EXISTE:
-                _vp = _etapa8["_vp"]
-            if _etapa8["cod_res"] is not _NO_EXISTE:
-                cod_res = _etapa8["cod_res"]
-            if _etapa8["ctx_oficial"] is not _NO_EXISTE:
-                ctx_oficial = _etapa8["ctx_oficial"]
-            if _etapa8["desc_res"] is not _NO_EXISTE:
-                desc_res = _etapa8["desc_res"]
-            if _etapa8["documentos_a_la_vista"] is not _NO_EXISTE:
-                documentos_a_la_vista = _etapa8["documentos_a_la_vista"]
+        # ── Etapa 10 (Fase 2 de la auditoría): movida tal cual a `_escribir_el_escrito`. Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _etapa10 = await self._escribir_el_escrito(
+            data,
+            _abstenerse=_abstenerse,
+            _anio_del_plan=_anio_del_plan,
+            _aviso_expediente_vacio=_aviso_expediente_vacio,
+            _citas_puestas=_citas_puestas,
+            _correcciones_previas=_correcciones_previas,
+            _dias_para_la_ia=_dias_para_la_ia,
+            _etapa_procesal=_etapa_procesal,
+            _evidencia_leida=_evidencia_leida,
+            _fecha_servicio=_fecha_servicio,
+            _fecha_servicio_cierta=_fecha_servicio_cierta,
+            _fijo_cobertura=_fijo_cobertura,
+            _fijo_compra=_fijo_compra,
+            _flag_campos=_flag_campos,
+            _fomag_fijo=_fomag_fijo,
+            _parcial=_parcial,
+            _parrafo_de_citas=_parrafo_de_citas,
+            _pidio_la_cifra=_pidio_la_cifra,
+            _primera_del_rips=_primera_del_rips,
+            _quemados_fijo=_quemados_fijo,
+            _radicados=_radicados,
+            _sin_soporte_alguno=_sin_soporte_alguno,
+            _soat_de_la_entidad=_soat_de_la_entidad,
+            _texto_del_cups=_texto_del_cups,
+            _ubicacion=_ubicacion,
+            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
+            accion_ia=accion_ia,
+            arg_limpio=arg_limpio,
+            argumento_fijo=argumento_fijo,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            contratos_db=contratos_db,
+            cups_verificado=cups_verificado,
+            eps_key=eps_key,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            es_tarifa=es_tarifa,
+            few_shots=few_shots,
+            hint_gestor=hint_gestor,
+            info_tarifa=info_tarifa,
+            modelo_usado=modelo_usado,
+            modo_resp=modo_resp,
+            normas_clave=normas_clave,
+            pdfs_raw_para_multimodal=pdfs_raw_para_multimodal,
+            plantilla=plantilla,
+            prefijo=prefijo,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            tiene_pdf=tiene_pdf,
+            tipo_glosa=tipo_glosa,
+            tramo_del_principal=tramo_del_principal,
+            usa_plantilla=usa_plantilla,
+            valor_aceptar_ia=valor_aceptar_ia,
+            valor_defender_ia=valor_defender_ia,
+            valor_raw=valor_raw,
+            cada_codigo_con_su_seccion=locals().get("cada_codigo_con_su_seccion", _NO_EXISTE),
+            cod_res=locals().get("cod_res", _NO_EXISTE),
+            desc_res=locals().get("desc_res", _NO_EXISTE),
+            rec=locals().get("rec", _NO_EXISTE),
+        )
+        _aviso_expediente_vacio = _etapa10["_aviso_expediente_vacio"]
+        _citas_puestas = _etapa10["_citas_puestas"]
+        _correcciones_previas = _etapa10["_correcciones_previas"]
+        _evidencia_leida = _etapa10["_evidencia_leida"]
+        _parrafo_de_citas = _etapa10["_parrafo_de_citas"]
+        _pidio_la_cifra = _etapa10["_pidio_la_cifra"]
+        _ubicacion = _etapa10["_ubicacion"]
+        _ubicaciones_de_la_ia = _etapa10["_ubicaciones_de_la_ia"]
+        accion_ia = _etapa10["accion_ia"]
+        arg_limpio = _etapa10["arg_limpio"]
+        cups_verificado = _etapa10["cups_verificado"]
+        modelo_usado = _etapa10["modelo_usado"]
+        normas_clave = _etapa10["normas_clave"]
+        prefijo = _etapa10["prefijo"]
+        valor_aceptar_ia = _etapa10["valor_aceptar_ia"]
+        valor_defender_ia = _etapa10["valor_defender_ia"]
+        if _etapa10["_campos_finales"] is not _NO_EXISTE:
+            _campos_finales = _etapa10["_campos_finales"]
+        if _etapa10["_clausulas_contrato"] is not _NO_EXISTE:
+            _clausulas_contrato = _etapa10["_clausulas_contrato"]
+        if _etapa10["_cuenta_tarifa"] is not _NO_EXISTE:
+            _cuenta_tarifa = _etapa10["_cuenta_tarifa"]
+        if _etapa10["_dato_del_plan"] is not _NO_EXISTE:
+            _dato_del_plan = _etapa10["_dato_del_plan"]
+        if _etapa10["_dictamen_via_qg"] is not _NO_EXISTE:
+            _dictamen_via_qg = _etapa10["_dictamen_via_qg"]
+        if _etapa10["_documento_precisado"] is not _NO_EXISTE:
+            _documento_precisado = _etapa10["_documento_precisado"]
+        if _etapa10["_dosis_en_duda_de_lectura"] is not _NO_EXISTE:
+            _dosis_en_duda_de_lectura = _etapa10["_dosis_en_duda_de_lectura"]
+        if _etapa10["_dosis_por_verificar"] is not _NO_EXISTE:
+            _dosis_por_verificar = _etapa10["_dosis_por_verificar"]
+        if _etapa10["_ejemplos_gold"] is not _NO_EXISTE:
+            _ejemplos_gold = _etapa10["_ejemplos_gold"]
+        if _etapa10["_ficha_vig"] is not _NO_EXISTE:
+            _ficha_vig = _etapa10["_ficha_vig"]
+        if _etapa10["_parr_dosis"] is not _NO_EXISTE:
+            _parr_dosis = _etapa10["_parr_dosis"]
+        if _etapa10["_parr_maos"] is not _NO_EXISTE:
+            _parr_maos = _etapa10["_parr_maos"]
+        if _etapa10["_parr_tar"] is not _NO_EXISTE:
+            _parr_tar = _etapa10["_parr_tar"]
+        if _etapa10["_qg_resultado"] is not _NO_EXISTE:
+            _qg_resultado = _etapa10["_qg_resultado"]
+        if _etapa10["_quito_la_causal_del_servicio"] is not _NO_EXISTE:
+            _quito_la_causal_del_servicio = _etapa10["_quito_la_causal_del_servicio"]
+        if _etapa10["_ubic_sin_buscar"] is not _NO_EXISTE:
+            _ubic_sin_buscar = _etapa10["_ubic_sin_buscar"]
+        if _etapa10["_usa_quemados"] is not _NO_EXISTE:
+            _usa_quemados = _etapa10["_usa_quemados"]
+        if _etapa10["_val_fact_str"] is not _NO_EXISTE:
+            _val_fact_str = _etapa10["_val_fact_str"]
+        if _etapa10["_val_pact_str"] is not _NO_EXISTE:
+            _val_pact_str = _etapa10["_val_pact_str"]
+        if _etapa10["_vf"] is not _NO_EXISTE:
+            _vf = _etapa10["_vf"]
+        if _etapa10["_vp"] is not _NO_EXISTE:
+            _vp = _etapa10["_vp"]
+        if _etapa10["arg_ia"] is not _NO_EXISTE:
+            arg_ia = _etapa10["arg_ia"]
+        if _etapa10["cod_res"] is not _NO_EXISTE:
+            cod_res = _etapa10["cod_res"]
+        if _etapa10["contrato_ia"] is not _NO_EXISTE:
+            contrato_ia = _etapa10["contrato_ia"]
+        if _etapa10["ctx_oficial"] is not _NO_EXISTE:
+            ctx_oficial = _etapa10["ctx_oficial"]
+        if _etapa10["desc_res"] is not _NO_EXISTE:
+            desc_res = _etapa10["desc_res"]
+        if _etapa10["documentos_a_la_vista"] is not _NO_EXISTE:
+            documentos_a_la_vista = _etapa10["documentos_a_la_vista"]
+        if _etapa10["pac_ia"] is not _NO_EXISTE:
+            pac_ia = _etapa10["pac_ia"]
+        if _etapa10["servicio_ia"] is not _NO_EXISTE:
+            servicio_ia = _etapa10["servicio_ia"]
+        if _etapa10["tarifa_ia"] is not _NO_EXISTE:
+            tarifa_ia = _etapa10["tarifa_ia"]
+        if _etapa10["texto_ia"] is not _NO_EXISTE:
+            texto_ia = _etapa10["texto_ia"]
+        if _etapa10["user_prompt"] is not _NO_EXISTE:
+            user_prompt = _etapa10["user_prompt"]
 
         score = self._calcular_score(
             tipo_glosa,
