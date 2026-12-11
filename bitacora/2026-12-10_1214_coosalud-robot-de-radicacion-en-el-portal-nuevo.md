@@ -452,6 +452,12 @@ sobre `motor-glosas`: `claude/radicar-coosalud-179699834026908`. La rama de ayer
 pudo reescribir. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no lee
 el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
 
+Yesid fusionó el PR #1508 el 11-12 a las 11:16. Cuando el autodespliegue lo baje (o con
+`autodeploy_motor_local.cmd YA`), el robot se corre desde
+`C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`, con la sesión normal. El registro, las
+fotos y el perfil del navegador siguen en la carpeta de D: (CO-35): el robot los busca ahí
+aunque se corra desde el repositorio.
+
 #### 11-12-2026, tarde — la corrida leída: el Excel de los archivos malos por dentro
 
 Yesid subió el ZIP de la corrida: los 4 registros, las 4 `CORRECCIONES_EN_PRIME`, 14
@@ -490,9 +496,9 @@ renglón de cada factura):
   - cinco PDF de más en carpetas que ya tienen su `FEV_`: HUS594896, HUS597051,
     HUS599053, HUS595109 y HUS601641.
 
-  Esos cinco son el caso que arregla la revisión de la v6 (09:30). Yesid todavía no la
-  tiene: el robot del ZIP es el primer v6 (d8e78b40, 180.740 bytes). El revisado pesa
-  183.905.
+  Esos cinco son el caso que arregla la revisión de la v6 (09:30). El robot del ZIP era
+  el primer v6 (d8e78b40, 180.740 bytes). El revisado (183.905) entró con la fusión del
+  PR #1508.
 - **1, la HUS600428:** el robot de antes del arreglo no leyó el contador del portal. No
   es de archivos.
 
@@ -519,17 +525,17 @@ no se ve ahí.
 
 #### PENDIENTE
 - **Yesid:**
-  - cambiar el robot de la carpeta de D: por el revisado (183.905 bytes). El que corre es
-    el primer v6 (180.740), y por eso no arregló los cinco PDF de más en carpetas con
-    `FEV_` (HUS594896, HUS597051, HUS599053, HUS595109 y HUS601641);
+  - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`
+    (183.905 bytes), con el piloto. El de la carpeta de D: es el primer v6 (180.740), y
+    por eso no arregló los cinco PDF de más en carpetas con `FEV_` (HUS594896,
+    HUS597051, HUS599053, HUS595109 y HUS601641);
   - pasarle al equipo el Excel de los archivos malos por dentro (63 facturas) y decir si
     los 32 PDE de las HUS606xxx que nombran una factura anterior se mandan así (si es el
     mismo trámite) o se cambian;
-  - revisar y fusionar el PR #1508 (el letrero, la v6 y el piloto sin tope). Hasta que se
-    fusione, el robot y el informe se corren desde la carpeta de D:, con `.\`;
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
-    salidas de «Qué hacer», es un solo archivo para cambiar en la carpeta de D:;
+    salidas de «Qué hacer», ya está en `C:\motor-glosas\repo\tools`
+    (`informe_otra_factura_coosalud.py`);
   - decidir qué se hace con el PDF que sí es de su factura pero trae el número mal
     escrito por dentro. Ya son 8 PDE: HUS593881, HUS595268, HUS595257, HUS595263,
     HUS593439, HUS590469, HUS590417 y HUS590481. O el equipo consigue uno bueno, o se
@@ -551,8 +557,8 @@ no se ve ahí.
 - **Claude:**
   - la tarjeta del robot en la página Robots del motor (CO-32).
 - **Sin probar todavía:**
-  - la revisión de la v6 (la del PR #1508) contra las carpetas reales: Yesid sigue con
-    el primer v6. El primer v6 ya tipificó por dentro dos facturas reales, y una se
+  - la revisión de la v6 (la del PR #1508) contra las carpetas reales: hasta el ZIP del
+    11-12, corría el primer v6. El primer v6 ya tipificó por dentro dos facturas reales, y una se
     radicó (HUS601282). Si una factura impresa del HUS trae «Código Único de Validación»
     o el número de otra factura, la revisión la deja en REVISAR («parece el CUV»,
     «nombra también otras facturas»): el error posible es no arreglarla, no mandar algo
