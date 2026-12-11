@@ -599,8 +599,62 @@ Para la próxima: un `.py` de `C:\motor-glosas\repo` pesa lo de GitHub más un b
 renglón. `.gitattributes` solo fija el fin de renglón de Windows para los `.cmd`, `.bat` y
 `.ps1`, y a los `.py` se lo pone Git en el PC.
 
+#### 11-12-2026, tarde — v7: todo en un solo comando, y no para hasta que no queda nada
+
+Yesid: «ayudame a mejorar ese bot y que hago todos esos paso en un solo comando o algo
+que permita que vaya mas rapido pero con un buen trabajo», y «que no se detenga [...]
+si salen errores pues sigue a la otra pero apenas ternima vuelva otra vez a leer todo
+hasta que ya todo salga okay». Quedó anotado como CO-42.
+
+**Lo que hace ahora.** Un doble clic en `tools\RADICAR_COOSALUD_TODO.cmd` (o la opción 0
+del menú), en sesión normal:
+1. corrige las carpetas en `\\prime` (lo de la opción 7);
+2. hace el piloto de 1 factura y pregunta S o N (G-31);
+3. si son más de 30 facturas, abre las otras ventanas (una por cada 30, hasta 4), de a
+   una: abre la siguiente cuando Yesid ya entró al portal en la anterior. Cada una entra
+   con la clave y el código del correo que escribe él (CO-34), trabaja sus carpetas ENV
+   y se cierra sola al terminar;
+4. si una factura falla, sigue con la otra. Al final de cada vuelta copia los acuses a su
+   ENV (opción 6), deja la lista REVISAR en Excel para el equipo (CO-40) y un ZIP,
+   `CORRIDA_COOSALUD.zip`, en la carpeta de salida, para mandárselo a Claude;
+5. vuelve a leer todas las carpetas a los 2 minutos (5 si no avanzó nada): manda lo que
+   el equipo corrigió y repite lo que falló. Para cuando no queda nada por enviar, ni
+   acuses por bajar, ni carpetas por corregir («TODO LISTO»), o con Ctrl+C.
+
+**Lo que no se manda no se repite mientras su carpeta siga igual.** El 11-12 hubo 574
+intentos con «Avisos de soportes», de unos 20 segundos cada uno, siempre con el mismo
+aviso. Ahora, cuando una factura no se manda por un problema de su carpeta (el aviso o
+un archivo de otra factura), el robot anota la huella de la carpeta en
+`HUELLAS_DE_REVISAR.csv`: el nombre, el tamaño y la fecha de cada archivo de la carpeta
+de la factura y de los que se suben (el XML, el RIPS y el CUV de la carpeta RIPS). En la
+corrida siguiente, si la huella es la misma, no la intenta; en cuanto el equipo pone,
+quita, cambia o renombra un archivo, va sola. Las de los avisos de antes de la v7, que
+no tienen huella, cuentan igual si se subieron los mismos archivos y ninguno se puso o
+cambió después. En la lista REVISAR salen con «La carpeta sigue igual que el …». Para
+intentarlas igual: `--reintentar-revisar`. Esto lo propuso Claude (P-322), y lo de antes
+en LO QUE SIGUE queda hecho: el riesgo que se anotó ahí (que el equipo arregle el RIPS y
+no el soporte) no pasa, porque la huella también mira el RIPS, el XML y el CUV.
+
+**Un error que se arregló antes de entregarlo.** En la primera versión, desde la vuelta 2
+las rechazadas por el portal no se volvían a leer, y se salían de la lista REVISAR. Ahora
+solo se dejan de leer las que ya tienen su acuse.
+
+**Probado** con la réplica del portal y navegadores de verdad (sin portal real):
+- la que tuvo avisos no se intenta en la corrida siguiente (ni se abre el portal); con
+  `--reintentar-revisar` sí, y cuando el equipo pone el soporte, se radica;
+- modo TODO en una ventana: la vuelta 1 radica la lista y deja una sin CUV y otra con
+  avisos; entre vueltas «el equipo» las corrige, y el robot las manda en la 2 y en la 3,
+  sin intentar en la 2 la que seguía igual. Termina con «TODO LISTO»;
+- modo TODO en dos ventanas, con otro robot de verdad en la segunda (otro proceso, como
+  en el PC): la 1 hace el piloto, abre la 2 y la espera; la 2 manda lo de su ENV sin
+  otro piloto; ninguna factura va dos veces, y la rechazada sale en la lista REVISAR.
+
 #### PENDIENTE
 - **Yesid:**
+  - fusionar el PR de la v7 cuando termine la corrida que tiene abierta, y después correr
+    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` y
+    `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal;
+  - decir si le sirve lo que eligió Claude para el modo TODO (P-322);
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
     con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
     carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
@@ -641,7 +695,9 @@ renglón. `.gitattributes` solo fija el fin de renglón de Windows para los `.cm
   - que la sesión del portal dure toda la noche;
   - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
   - el informe con `--pdfs` (todos los PDF de las ya mandadas). Sin `--pdfs` ya corrió
-    contra las carpetas reales: el de las 16:45.
+    contra las carpetas reales: el de las 16:45;
+  - el modo TODO en el PC: las ventanas nuevas de Windows (en las pruebas se abren sin
+    ventana), y que la sesión del portal siga viva entre vueltas.
 
 #### LO QUE SIGUE
 - Si se vuelve a pedir el Excel de las REVISAR (en Excel, no en Word: CO-40), meter sus
@@ -655,13 +711,8 @@ renglón. `.gitattributes` solo fija el fin de renglón de Windows para los `.cm
   robot no las ve, y nadie se entera.
 - Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
   puede corregir solo, se agrega.
-- Cada vez que el robot vuelve a correr, intenta otra vez las que tuvieron avisos, por si
-  el equipo ya las corrigió: 16 segundos cada una, medido el 11-12. Se podrían saltar sin
-  ir al portal las que siguen sin el soporte que pidió el aviso y con los mismos archivos.
-  Lo propone Claude, y solo se hace si Yesid dice que sí, por dos razones:
-  - hoy el costo es chico: unos 30 minutos con 4 ventanas si ninguna está arreglada;
-  - el riesgo es saltarse una que el equipo arregló de otra forma, por ejemplo cambiando
-    el RIPS y no agregando el soporte. Esa se quedaría sin radicar y se podría vencer.
+- Con el primer ZIP del modo TODO (`CORRIDA_COOSALUD.zip`), ver cuántas vueltas dio,
+  cuánto tardó cada una y cuántas facturas quedaron «con la carpeta igual».
 
 #### CHANGELOG
 **Primera versión (mañana del 10-12):**
@@ -842,3 +893,35 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
   nueva `claude/radicar-coosalud-179699834026908`. La de ayer
   (`claude/radicar-coosalud-17969231359215`) quedó como estaba: el empuje forzado para
   rehacerla no se aceptó, y su PR, el #1506, ya estaba fusionado.
+
+**v7, todo en un solo comando (tarde del 11-12):**
+- **`tools/radicar_coosalud_portal.py`** (sigue solo ASCII):
+  - `huella_paquete()`, `sin_cambios()`, `leer_huellas()` y `Registro.anotar_huella()`:
+    la huella de la carpeta de lo que no se mandó, en `HUELLAS_DE_REVISAR{ventana}.csv`.
+    `procesar_paquete()` la anota en los dos casos de «NO se envio» (el contenido y los
+    avisos; en los avisos, la huella de antes de cargar). `resumen_local()` tiene el grupo
+    nuevo `sin_cambio`, que no va con `--reintentar-revisar`.
+  - `Registro.cambiar_ventana()` y `sufijo_ventana()`: la ventana 1 pasa de «1/1» a «1/N».
+  - `--modo todo` (opción 0 del menú), con `--ventanas` y `--vueltas`. `preparar()` lee y
+    corrige; `correr()` hace las vueltas (`pasada()`), espera a las otras ventanas, y al
+    final de cada vuelta `fase_final()`: los acuses nuevos a su ENV
+    (`organizar_acuses(solo_nuevos=True)`), la lista REVISAR (solo si cambió) y
+    `armar_zip()`. Para con «TODO LISTO» (`lo_que_falta()` en cero), con `--vueltas` o
+    con Ctrl+C. Una vuelta que se cae se repite hasta 3 veces.
+  - `Orquestador`, `comando_hija()` y `abrir_ventana()`: las ventanas 2 a 4 son el mismo
+    robot con `--modo masivo --hija`. Cuentan cómo van en
+    `VENTANAS\estado_ventana_{k}de{n}.txt`, y la 1 abre la siguiente cuando la anterior
+    entró al portal (o a los 25 minutos). `main()` suelta el candado antes de decir
+    «TERMINO».
+  - Desde la vuelta 2 solo se dejan de leer las carpetas con su acuse (las rechazadas sí
+    se leen, para que sigan en la lista REVISAR).
+- **`tools/lista_revisar_coosalud.py`:** `filas_revisar()` recibe las facturas y el
+  registro del robot, y las de `sin_cambio` salen con `SIGUE_IGUAL`.
+- **`tools/RADICAR_COOSALUD.cmd`:** con el argumento `TODO` corre `--modo todo` sin menú.
+  **`tools/RADICAR_COOSALUD_TODO.cmd`** (nuevo, CRLF): el doble clic.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección de la v7 y la opción 0.
+- **Pruebas:** en `tests/test_tools/test_radicar_coosalud_portal.py`,
+  `TestV7LaCarpetaSigueIgual` (5), `TestV7Ventanas` (14), `TestV7ContraLaReplica` (2) y
+  `TestV7DosVentanas` (1, con otro proceso del robot de verdad); en
+  `tests/test_tools/test_lista_revisar_coosalud.py`, la de `SIGUE_IGUAL`.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-42 y P-322.
