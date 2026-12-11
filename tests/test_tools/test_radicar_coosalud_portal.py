@@ -1658,3 +1658,268 @@ class TestV5ContraLaReplica:
             assert ultimos[fac]["Resultado"] == rc.R_RADICADA, (fac, ultimos[fac])
         enviados = [x["numero"] for x in estado["intentos"] if x["envio"]]
         assert sorted(enviados) == sorted(set(enviados))  # ninguna dos veces
+
+
+# ---------------------------------------------------------------------------
+# v6: lo que el robot arregla solo (Yesid, 11-12-2026: «me las renombre me las deje
+# listas para enviar»). Los nombres son los de la corrida real de esa mañana.
+# ---------------------------------------------------------------------------
+
+
+def _xml_de(fac: str) -> str:
+    return (
+        f"<AttachedDocument><cbc:ParentDocumentID>{fac}</cbc:ParentDocumentID></AttachedDocument>"
+    )
+
+
+def _factura_pdf(fac: str, cufe: bool = True) -> bytes:
+    from .replica_portal_coosalud import pdf_simple
+
+    renglones = ["HOSPITAL UNIVERSITARIO DE SANTANDER", f"FACTURA ELECTRONICA DE VENTA No. {fac}"]
+    if cufe:
+        renglones.append("CUFE: 4f1a2b3c")
+    return pdf_simple(renglones)
+
+
+class TestV6ArreglaSolo:
+    def test_en_la_lista_del_portal_no_hay_dos_prefijos_con_las_mismas_letras(self):
+        assert len({"".join(sorted(p)) for p in rc.PREFIJOS}) == len(rc.PREFIJOS)
+
+    def test_prefijo_con_las_letras_en_otro_orden(self):
+        assert rc.corregir_nombre(f"OFP_{NIT}_HUS592855.pdf", "HUS592855") == (
+            f"OPF_{NIT}_HUS592855.pdf",
+            "prefijo OFP -> OPF (las mismas letras en otro orden)",
+        )
+        assert rc.corregir_nombre(f"PED_{NIT}_HUS601345.pdf", "HUS601345")[0] == (
+            f"PDE_{NIT}_HUS601345.pdf"
+        )
+        nuevo, motivo = rc.corregir_nombre("PED_90000603_HUS601343.pdf", "HUS601343")
+        assert nuevo == f"PDE_{NIT}_HUS601343.pdf"
+        assert "PED -> PDE" in motivo and "NIT 90000603 -> 900006037" in motivo
+
+    def test_una_letra_distinta_no_se_adivina(self):
+        assert rc.corregir_nombre(f"TAB_{NIT}_HUS592253.PDF", "HUS592253") == ("", "")
+        assert rc.prefijo_volteado("TAB") == ""
+
+    def test_armar_corrige_los_prefijos_de_la_corrida_real(self, tmp_path):
+        env = _coosalud(tmp_path) / "SOFIA" / "ENV-240711-"
+        carpeta = _factura(
+            env, "HUS601343", extra=(f"OFP_{NIT}_HUS601343.pdf", "PED_90000603_HUS601343.pdf")
+        )
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        cambios = {o.name: nuevo for o, nuevo, _ in f.correcciones}
+        assert cambios == {
+            f"OFP_{NIT}_HUS601343.pdf": f"OPF_{NIT}_HUS601343.pdf",
+            "PED_90000603_HUS601343.pdf": f"PDE_{NIT}_HUS601343.pdf",
+        }
+
+    def test_el_pdf_que_es_la_factura_se_tipifica_fev(self, tmp_path):
+        """HUS601282.pdf sin FEV_ (corrida del 11-12-2026)."""
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS601282", pdfs=("HEV",))
+        (carpeta / "HUS601282.pdf").write_bytes(_factura_pdf("HUS601282"))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert [(o.name, n) for o, n, _ in f.correcciones] == [
+            ("HUS601282.pdf", f"FEV_{NIT}_HUS601282.pdf")
+        ]
+        assert f"FEV_{NIT}_HUS601282.pdf" in [f.nombre_de(p) for p in f.subir]
+        assert not f.quitar
+
+    def test_sin_cufe_ni_factura_electronica_no_se_tipifica(self, tmp_path):
+        from .replica_portal_coosalud import pdf_simple
+
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS601282", pdfs=("HEV",))
+        (carpeta / "HUS601282.pdf").write_bytes(pdf_simple(["Epicrisis del paciente HUS601282"]))
+        f = rc.armar_factura(carpeta)
+        assert not f.correcciones
+        assert any("no dice que sea la factura electronica" in r for r in f.revisar), f.revisar
+
+    def test_la_nota_credito_no_se_toma_por_la_factura(self, tmp_path):
+        from .replica_portal_coosalud import pdf_simple
+
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS601282", pdfs=("HEV",))
+        (carpeta / "HUS601282.pdf").write_bytes(
+            pdf_simple(["NOTA CREDITO ELECTRONICA NC1234", "Factura HUS601282", "CUFE: 4f1a"])
+        )
+        f = rc.armar_factura(carpeta)
+        assert not f.correcciones
+        assert any("nota credito o debito" in r for r in f.revisar), f.revisar
+
+    def test_el_escaneado_sigue_en_revisar_y_dice_por_que(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS597577", pdfs=())
+        (carpeta / "HUS597577.pdf").write_bytes(b"%PDF-1.4 escaneado sin texto")
+        f = rc.armar_factura(carpeta)
+        assert not f.correcciones and not f.lista
+        assert any(
+            r.startswith("HUS597577.pdf: solo lleva el numero") and "escaneado" in r
+            for r in f.revisar
+        ), f.revisar
+
+    def test_numero_cambiado_en_el_nombre_pero_por_dentro_es_esta(self, tmp_path):
+        """HUS599093.pdf (y su XML) en la carpeta HUS599053: por dentro son de la HUS599053."""
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241076"
+        carpeta = _factura(env, "HUS599053", pdfs=("HEV",), rips_en=None)
+        (carpeta / "HUS599053.xml").unlink()
+        (carpeta / "HUS599093.xml").write_text(_xml_de("HUS599053"))
+        (carpeta / "HUS599093.pdf").write_bytes(_factura_pdf("HUS599053"))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert {o.name: n for o, n, _ in f.correcciones} == {
+            "HUS599093.pdf": f"FEV_{NIT}_HUS599053.pdf",
+            "HUS599093.xml": "HUS599053.xml",
+        }
+        assert "HUS599053.xml" in [f.nombre_de(p) for p in f.subir]
+
+    def test_si_por_dentro_es_otra_factura_lo_dice_y_no_la_manda(self, tmp_path):
+        """HUS597091.pdf en la carpeta HUS597051, y por dentro es la HUS597091."""
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240645-"
+        carpeta = _factura(env, "HUS597051", pdfs=("HEV",), rips_en=None)
+        (carpeta / "HUS597051.xml").unlink()
+        (carpeta / "HUS597091.xml").write_text(_xml_de("HUS597091"))
+        (carpeta / "HUS597091.pdf").write_bytes(_factura_pdf("HUS597091"))
+        f = rc.armar_factura(carpeta)
+        assert not f.lista and not f.correcciones
+        texto = " | ".join(f.revisar)
+        assert "falta el XML (HUS597051.xml)" in texto
+        assert "HUS597091.xml: por dentro es el XML de la factura HUS597091" in texto
+        assert "por dentro es la factura HUS597091, no la HUS597051" in texto
+
+    def test_la_factura_con_los_nombres_de_la_dian(self, tmp_path):
+        """fv0900006037...pdf y ad0900006037...xml (HUS601641, corrida del 11-12-2026)."""
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-241582-"
+        carpeta = _factura(env, "HUS601641", pdfs=("HEV",), rips_en=None)
+        (carpeta / "HUS601641.xml").unlink()
+        (carpeta / "ad09000060370002600635276.xml").write_text(_xml_de("HUS601641"))
+        (carpeta / "fv09000060370002600635276.pdf").write_bytes(_factura_pdf("HUS601641"))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert {o.name: n for o, n, _ in f.correcciones} == {
+            "fv09000060370002600635276.pdf": f"FEV_{NIT}_HUS601641.pdf",
+            "ad09000060370002600635276.xml": "HUS601641.xml",
+        }
+
+    def test_el_xml_de_la_dian_en_la_carpeta_rips_se_usa_sin_renombrarlo(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-241583-"
+        carpeta = _factura(env, "HUS601700", rips_en="RIPS")
+        (env / "RIPS" / "HUS601700.xml").unlink()
+        (env / "RIPS" / "ad09000060370002600699999.xml").write_text(_xml_de("HUS601700"))
+        (env / "RIPS" / "ad09000060370002600688888.xml").write_text(_xml_de("HUS601701"))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert not f.correcciones  # lo de la carpeta del ENV no se renombra
+        xml = [p for p in f.subir if p.suffix == ".xml"]
+        assert [p.name for p in xml] == ["ad09000060370002600699999.xml"]
+        assert f.nombre_de(xml[0]) == "HUS601700.xml"
+
+    def test_el_cuv_del_ministerio_con_su_nombre_largo(self, tmp_path):
+        import json
+
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241076"
+        carpeta = _factura(env, "HUS598962", con_cuv=False)
+        cuv = {"ResultState": True, "NumFactura": "HUS598962", "CodigoUnicoValidacion": "abc"}
+        (env / "RIPS" / "ResultadosMSPS_HUS598962_ID123_A_CUV.json").write_text(json.dumps(cuv))
+        otro = dict(cuv, NumFactura="HUS598963")
+        (env / "RIPS" / "ResultadosMSPS_HUS598963_ID124_A_CUV.json").write_text(json.dumps(otro))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        nombres = {p.name: f.nombre_de(p) for p in f.subir}
+        assert nombres["ResultadosMSPS_HUS598962_ID123_A_CUV.json"] == "CUV_HUS598962.json"
+
+    def test_el_rips_con_otro_nombre_se_reconoce_por_dentro(self, tmp_path):
+        import json
+
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241076"
+        carpeta = _factura(env, "HUS598970")
+        (env / "RIPS" / "HUS598970.json").unlink()
+        rips = {"numDocumentoIdObligado": NIT, "numFactura": "HUS598970", "usuarios": []}
+        (env / "RIPS" / "HUS598970_RIPS.json").write_text(json.dumps(rips))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert "HUS598970.json" in [f.nombre_de(p) for p in f.subir]
+
+    def test_un_cuv_rechazado_y_otro_valido_usa_el_valido(self, tmp_path):
+        import json
+
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241076"
+        carpeta = _factura(env, "HUS598980", con_cuv=False)
+        base = {"NumFactura": "HUS598980", "CodigoUnicoValidacion": "x"}
+        (env / "RIPS" / "ResultadosMSPS_HUS598980_ID1_R_CUV.json").write_text(
+            json.dumps(dict(base, ResultState=False))
+        )
+        (env / "RIPS" / "ResultadosMSPS_HUS598980_ID2_A_CUV.json").write_text(
+            json.dumps(dict(base, ResultState=True))
+        )
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert "ResultadosMSPS_HUS598980_ID2_A_CUV.json" in _nombres(f)
+
+    def test_dos_cuv_validos_distintos_no_se_adivinan(self, tmp_path):
+        import json
+
+        env = _coosalud(tmp_path) / "LILIANA" / "ENV-241076"
+        carpeta = _factura(env, "HUS598981", con_cuv=False)
+        for i in (1, 2):
+            datos = {"ResultState": True, "NumFactura": "HUS598981", "CodigoUnicoValidacion": i}
+            (env / "RIPS" / f"ResultadosMSPS_HUS598981_ID{i}_A_CUV.json").write_text(
+                json.dumps(datos)
+            )
+        f = rc.armar_factura(carpeta)
+        assert not f.lista
+        assert any("2 archivos distintos" in r and "CUV" in r for r in f.revisar), f.revisar
+
+    def test_el_cuv_en_pdf_sobra_si_esta_el_json(self, tmp_path):
+        env = _coosalud(tmp_path) / "SOFIA" / "ENV-240707-"
+        carpeta = _factura(env, "HUS600120", extra=(f"CUV_{NIT}_HUS600120.pdf",))
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert [o.name for o, _ in f.quitar] == [f"CUV_{NIT}_HUS600120.pdf"]
+        assert f"CUV_{NIT}_HUS600120.pdf" not in _nombres(f)
+
+    def test_el_cuv_en_pdf_sin_el_json_queda_en_revisar(self, tmp_path):
+        env = _coosalud(tmp_path) / "SOFIA" / "ENV-240707-"
+        carpeta = _factura(env, "HUS600121", con_cuv=False, extra=(f"CUV_{NIT}_HUS600121.pdf",))
+        f = rc.armar_factura(carpeta)
+        assert not f.quitar
+        assert any("el CUV se sube en JSON, no en PDF" in r for r in f.revisar), f.revisar
+
+    def test_la_copia_de_la_fev_con_otro_numero_se_quita_si_es_igual(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-240808-"
+        carpeta = _factura(env, "HUS594896", pdfs=())
+        (carpeta / f"FEV_{NIT}_HUS594896.pdf").write_bytes(b"%PDF-1.4 la factura")
+        (carpeta / "HUS594869.pdf").write_bytes(b"%PDF-1.4 la factura")
+        f = rc.armar_factura(carpeta)
+        assert f.lista, f.revisar
+        assert [o.name for o, _ in f.quitar] == ["HUS594869.pdf"]
+
+    def test_corrige_en_el_servidor_y_la_opcion_8_lo_deshace(self, tmp_path):
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-241582-"
+        carpeta = _factura(env, "HUS601641", pdfs=("HEV",), rips_en=None)
+        (carpeta / "HUS601641.xml").unlink()
+        (carpeta / "ad09000060370002600635276.xml").write_text(_xml_de("HUS601641"))
+        (carpeta / "fv09000060370002600635276.pdf").write_bytes(_factura_pdf("HUS601641"))
+        (carpeta / f"OFP_{NIT}_HUS601641.pdf").write_bytes(b"%PDF-1.4 orden")
+        (carpeta / f"CUV_{NIT}_HUS601641.pdf").write_bytes(b"%PDF-1.4 cuv impreso")
+        antes = sorted(p.name for p in carpeta.iterdir())
+        salida = tmp_path / "salida"
+        f = rc.armar_factura(carpeta)
+        r = rc.aplicar_correcciones(f, salida, "1/1")
+        assert (r["renombrados"], r["quitados"], r["fallas"]) == (3, 1, 0)
+        nf = rc.armar_factura(carpeta)
+        assert nf.lista and not nf.correcciones and not nf.quitar, nf.revisar
+        assert sorted(p.name for p in carpeta.iterdir()) == sorted(
+            [
+                "HUS601641.xml",
+                "HUS601641.json",
+                "CUV_HUS601641.json",
+                f"HEV_{NIT}_HUS601641.pdf",
+                f"FEV_{NIT}_HUS601641.pdf",
+                f"OPF_{NIT}_HUS601641.pdf",
+            ]
+        )
+        assert rc.deshacer_correcciones(salida) == 0
+        assert sorted(p.name for p in carpeta.iterdir()) == antes

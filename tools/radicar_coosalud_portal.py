@@ -32,6 +32,14 @@ Que hace, factura por factura
    puede deshacer (opcion 8). Lo pidio Yesid el 10-12-2026: "si que los
    corrija tan en //prime y de paso buscar todas las inconsistencias ejemplo
    si salen HUSxxxx.pdf quitarlas".
+   Desde la v6 (11-12-2026) tambien arregla, sin adivinar: el prefijo con las
+   letras en otro orden (OFP -> OPF, PED -> PDE); el PDF que por dentro es la
+   factura y no se llama FEV_ (HUSnnn.pdf, fv0900006037...pdf de la DIAN, o
+   con el numero mal escrito), si trae el numero de la factura y el CUFE; el
+   XML, el RIPS y el CUV con otro nombre (ad0900...xml, ResultadosMSPS_...json),
+   si por dentro son de esa factura; y el CUV en PDF, que sobra si esta el JSON.
+   Lo pidio Yesid el 11-12-2026: "me las renombre me las deje listas para
+   enviar".
 3. Revisa en "Mis facturas" que la factura no este ya radicada ni en
    validacion (asi no se radica dos veces lo que alguien subio a mano).
    Antes de mandarla mira por dentro el XML, el RIPS, el CUV y los PDF: que
@@ -57,9 +65,10 @@ Cuando NO envia una factura (queda en el registro como REVISAR)
   validacion.
 - Le falta el XML, el JSON de RIPS o el CUV.
 - Tiene un PDF que no sigue la norma de nombres y que el robot no sabe
-  corregir sin adivinar (por ejemplo "RESUMEN DE ATENCION.pdf", o un nombre
-  con el numero de otra factura). El portal lo guardaria, pero "no cuenta
-  como soporte exigido". Se renombra y se vuelve a correr el robot.
+  corregir sin adivinar (por ejemplo "RESUMEN DE ATENCION.pdf", un prefijo
+  con otra letra como TAB_, un PDF escaneado, o un nombre con el numero de
+  otra factura). El portal lo guardaria, pero "no cuenta como soporte
+  exigido". Se renombra y se vuelve a correr el robot.
 - Por dentro, el XML, el RIPS, el CUV o un PDF son de otra factura.
 - El portal mostro "Avisos de soportes" al enviarla.
 - Su carpeta tiene una nota en el nombre ("ENV-239690-VENCE 7-12-dev. la
@@ -274,6 +283,7 @@ ESPERA_SESION_MIN = 14 * 60  # si el portal cierra la sesion de noche, espera a 
 PDF_MAX_REVISAR = (
     8 * 1024 * 1024
 )  # los PDF mas grandes (historias escaneadas) no se leen por dentro
+XML_JSON_MAX = 50 * 1024 * 1024  # v6: el XML o el JSON mas grande que se lee por dentro
 RE_RUIDO = re.compile(
     r"google-analytics|googletagmanager|doubleclick|clarity\.ms|hotjar|sentry|newrelic"
     r"|nr-data|datadog|segment\.io|facebook",
@@ -814,6 +824,19 @@ def _tronco_pdf(nombre: str) -> tuple[str, int]:
     return tronco.strip(), veces
 
 
+def prefijo_volteado(pre: str) -> str:
+    """El prefijo de la lista con las mismas letras en otro orden (OFP -> OPF, PED -> PDE).
+
+    En la lista del portal no hay dos prefijos con las mismas letras, asi que no se
+    adivina: hay uno solo o ninguno. Una letra distinta (TAB) no se corrige. Lo pidio
+    Yesid el 11-12-2026: "me las renombre me las deje listas para enviar"."""
+    pre = pre.upper()
+    if pre in PREFIJOS:
+        return pre
+    iguales = [p for p in PREFIJOS if sorted(p) == sorted(pre)]
+    return iguales[0] if len(iguales) == 1 else ""
+
+
 def corregir_nombre(nombre: str, fac: str) -> tuple[str, str]:
     """El nombre que pide el portal para un PDF de soporte de la factura `fac`, y por que cambia.
 
@@ -840,8 +863,14 @@ def corregir_nombre(nombre: str, fac: str) -> tuple[str, str]:
     if not m:
         return "", ""
     pre = m.group("pre").upper()
-    if pre not in PREFIJOS or norm(m.group("letras") + m.group("num")) != norm(fac):
+    if norm(m.group("letras") + m.group("num")) != norm(fac):
         return "", ""
+    if pre not in PREFIJOS:
+        bueno = prefijo_volteado(pre)
+        if not bueno:
+            return "", ""  # otra letra (TAB): no se adivina cual es
+        motivos.append(f"prefijo {pre} -> {bueno} (las mismas letras en otro orden)")
+        pre = bueno
     nit = m.group("nit")
     if nit is None:
         motivos.append("le faltaba el NIT")
@@ -851,7 +880,7 @@ def corregir_nombre(nombre: str, fac: str) -> tuple[str, str]:
         motivos.append("el NIT va sin digito de verificacion")
     if m.group("letras") + m.group("num") != fac.upper():
         motivos.append("numero de la factura como el de la carpeta")
-    if m.group("pre") != pre:
+    if m.group("pre").upper() == pre and m.group("pre") != pre:
         motivos.append("prefijo en mayuscula")
     multi = ""
     if m.group("tdoc"):
@@ -890,6 +919,163 @@ MOTIVOS = {
     "PREFIJO_DESCONOCIDO": "prefijo que no esta en la lista del portal",
     "TIPO": "tipo de archivo que el portal no recibe (solo XML, JSON y PDF)",
 }
+
+
+# ---------------------------------------------------------------------------
+# v6: lo que el robot arregla solo (11-12-2026)
+# ---------------------------------------------------------------------------
+# Yesid, 11-12-2026: "necesito que el robot me mire esa por tipificacion y demas y me
+# las renombre me las deje listas para enviar ya se sabe como es la tipificacion y como
+# debe ir entonces que arregle los archivos". Lo que se arregla sin adivinar:
+#   - el prefijo con las mismas letras en otro orden (OFP -> OPF, PED -> PDE);
+#   - el PDF que es la factura y no se llama FEV_ (HUS601282.pdf, fv0900006037...pdf
+#     de la DIAN, HUS599093.pdf en la carpeta HUS599053), si por dentro trae el numero
+#     de esta factura y dice que es la factura electronica (CUFE);
+#   - el XML, el RIPS y el CUV con otro nombre (ad0900...xml, ResultadosMSPS_...json),
+#     si por dentro son de esta factura;
+#   - el CUV en PDF, si la factura ya tiene su CUV en JSON (el portal no lo recibe en PDF).
+# Lo que no se sabe (una letra distinta como TAB, un PDF escaneado) sigue en REVISAR.
+
+RE_PDF_DIAN = re.compile(r"(?i)^fv0?" + NIT + r"\d{5,}$")
+RE_SOLO_NUMERO = re.compile(r"^[A-Za-z]{2,6}[\s_\-]?0*\d{4,8}$")
+RE_ES_FACTURA = re.compile(r"(?i)\bCUFE\b|factura\s+electr\S*\s+de\s+venta")
+# Una nota credito o debito trae el numero y el CUFE de la factura, pero no es la factura.
+RE_ES_NOTA = re.compile(r"(?i)nota\s+(?:cr\S*dito|d\S*bito)|\bCUDE\b")
+
+
+def parece_factura_por_nombre(nombre: str) -> bool:
+    """HUSnnn.pdf (con el numero que sea) o la factura con el nombre de la DIAN
+    (fv0900006037...pdf): puede ser el PDF de la factura sin tipificar."""
+    tronco = RE_COPIA_WINDOWS.sub("", _tronco_pdf(nombre)[0]).strip()
+    return bool(RE_SOLO_NUMERO.match(tronco) or RE_PDF_DIAN.match(tronco))
+
+
+def factura_por_dentro(ruta: Path, fac: str) -> tuple[str, str]:
+    """Que es por dentro un PDF que puede ser la factura.
+
+    ("ESTA", "") si es la factura `fac`: trae su numero y el CUFE o "factura electronica
+    de venta". ("OTRA", "HUS1, HUS2") si solo nombra otras facturas. ("NO_SE", por que) si
+    no se puede saber: eso no se adivina, queda en REVISAR."""
+    try:
+        if ruta.stat().st_size > PDF_MAX_REVISAR:
+            return "NO_SE", "es muy grande para leerlo por dentro"
+        with open(ruta, "rb") as fh:
+            if b"%PDF" not in fh.read(1024):
+                return "NO_SE", "no es un PDF (esta danado o vacio)"
+    except OSError as e:
+        return "NO_SE", f"no se pudo abrir ({type(e).__name__})"
+    texto = texto_pdf(ruta)
+    if not texto or not texto.strip():
+        return "NO_SE", "no se pudo leer el texto (escaneado?)"
+    nums = {"HUS" + m.group(1) for m in RE_NUM_HUS.finditer(texto)}
+    if norm(fac) in nums:
+        if RE_ES_NOTA.search(texto):
+            return "NO_SE", "parece una nota credito o debito, no la factura"
+        if RE_ES_FACTURA.search(texto):
+            return "ESTA", ""
+        return "NO_SE", "trae el numero, pero no dice que sea la factura electronica"
+    if nums:
+        return "OTRA", ", ".join(sorted(nums)[:3])
+    return "NO_SE", "no trae el numero de ninguna factura"
+
+
+def es_cuv_en_pdf(nombre: str, fac: str) -> bool:
+    """CUV_900006037_HUSnnn.pdf: el CUV de esta factura, pero en PDF."""
+    tronco = RE_COPIA_WINDOWS.sub("", _tronco_pdf(nombre)[0]).strip(" _.-")
+    m = RE_FLEX.match(tronco)
+    return bool(
+        m
+        and m.group("pre").upper() == "CUV"
+        and norm(m.group("letras") + m.group("num")) == norm(fac)
+    )
+
+
+def iguales(a: Path, b: Path) -> bool:
+    try:
+        return huella(a) == huella(b)
+    except OSError:
+        return False
+
+
+_POR_DENTRO: dict[str, tuple[str, str, str]] = {}  # ruta -> (tipo, numero, estado del CUV)
+
+
+def que_es_por_dentro(ruta: Path) -> tuple[str, str, str]:
+    """("XML" | "RIPS" | "CUV" | "", numero de la factura, ResultState del CUV), leyendo el archivo."""
+    k = str(ruta)
+    if k not in _POR_DENTRO:
+        tipo, num, estado = "", "", ""
+        try:
+            if ruta.stat().st_size <= XML_JSON_MAX:
+                if ruta.suffix.lower() == ".xml":
+                    num = numero_en_xml(ruta)
+                    tipo = "XML" if num else ""
+                else:
+                    obj = leer_json(ruta)
+                    claves = {str(x).lower() for x in obj} if isinstance(obj, dict) else set()
+                    if "codigounicovalidacion" in claves or "resultstate" in claves:
+                        tipo, num = "CUV", campo(obj, "NumFactura")
+                        estado = campo(obj, "ResultState").lower()
+                    elif "numfactura" in claves and "usuarios" in claves:
+                        tipo, num = "RIPS", campo(obj, "numFactura")
+        except (OSError, ValueError):
+            tipo, num, estado = "", "", ""
+        _POR_DENTRO[k] = (tipo, norm(num) if num else "", estado)
+    return _POR_DENTRO[k]
+
+
+def buscar_rips_por_dentro(
+    fac: str, carpeta: Path, env: Path, ya: dict[str, Path | None]
+) -> tuple[dict[str, Path | None], list[str], list[str]]:
+    """v6: el XML, el RIPS o el CUV que faltan, buscados por lo que traen por dentro.
+
+    En la carpeta de la factura se mira todo XML y JSON que sobre; en las del ENV solo
+    los que traen en el nombre el numero de esta factura o ninguno (ad0900...xml), nunca
+    los de otra factura. Devuelve (lo encontrado, dudas, pistas): una duda (dos archivos
+    distintos para lo mismo) no deja mandar la factura; una pista dice que XML hay en la
+    carpeta cuando el de esta factura no esta."""
+    nf = norm(fac)
+    hallados: dict[str, list[tuple[Path, str]]] = {"XML": [], "RIPS": [], "CUV": []}
+    dudas: list[str] = []
+    pistas: list[str] = []
+    usados = {str(p) for p in ya.values() if p is not None}
+    lugares: list[Path] = []
+    for lugar in (carpeta, env / "RIPS", env, env / "IMG"):
+        if lugar not in lugares:
+            lugares.append(lugar)
+    for lugar in lugares:
+        for nombre, ruta, es_archivo in listar(lugar):
+            ext = os.path.splitext(nombre)[1].lower()
+            if not es_archivo or ext not in (".xml", ".json") or ruta in usados:
+                continue
+            en_nombre = {"HUS" + m.group(1) for m in RE_NUM_HUS.finditer(nombre)}
+            if lugar != carpeta and en_nombre and nf not in en_nombre:
+                continue  # en el ENV: es de otra factura
+            tipo, num, estado = que_es_por_dentro(Path(ruta))
+            if not tipo or ya.get(tipo) is not None:
+                continue
+            if num == nf:
+                hallados[tipo].append((Path(ruta), estado))
+            elif lugar == carpeta and tipo == "XML" and num:
+                pistas.append(f"{nombre}: por dentro es el XML de la factura {num}, no la {fac}")
+    encontrados = dict(ya)
+    for tipo, lista in hallados.items():
+        if not lista:
+            continue
+        if tipo == "CUV" and len(lista) > 1:
+            lista = [x for x in lista if x[1] != "false"] or lista
+        distintos = []
+        for p, _ in lista:
+            if not any(iguales(p, q) for q in distintos):
+                distintos.append(p)
+        if len(distintos) == 1:
+            encontrados[tipo] = distintos[0]
+        else:
+            dudas.append(
+                f"hay {len(distintos)} archivos distintos que por dentro son el {tipo} de esta"
+                " factura (" + ", ".join(p.name for p in distintos[:3]) + "): deje solo el bueno"
+            )
+    return encontrados, dudas, pistas
 
 
 def buscar_rips(fac: str, carpeta: Path, env: Path):
@@ -960,6 +1146,39 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
             continue  # el XML, el RIPS y el CUV se buscan abajo
         else:
             raros.append((nombre, ruta, "TIPO"))
+    # v6: el PDF que es la factura y no se llama FEV_ (HUS601282.pdf; HUS599093.pdf en la
+    # carpeta HUS599053; fv0900006037...pdf de la DIAN). Si la factura no tiene su FEV_ y
+    # por dentro es esta factura, se tipifica FEV_. Si ya la tiene y es igual, sobra.
+    por_dentro: dict[str, str] = {}
+    fevs = [c[0] for c in candidatos if c[1].upper().startswith("FEV_")]
+    posibles = [
+        Path(r) for n, r, m in raros if m == "SIN_TIPIFICAR" and parece_factura_por_nombre(n)
+    ]
+    if not fevs:
+        posibles += [carpeta / n for n in copias]
+    listos: set[str] = set()
+    for ruta in posibles:
+        if fevs:
+            if any(iguales(ruta, x) for x in fevs):
+                f.quitar.append((ruta, "copia de la FEV con otro nombre"))
+                f.notas.append(f"no se sube {ruta.name}: es igual a la FEV")
+                listos.add(ruta.name)
+            continue
+        veredicto, detalle = factura_por_dentro(ruta, fac)
+        if veredicto == "ESTA":
+            candidatos.append(
+                (ruta, f"FEV_{NIT}_{fac}.pdf", "por dentro es la factura: se tipifica FEV")
+            )
+            listos.add(ruta.name)
+        elif veredicto == "OTRA":
+            por_dentro[ruta.name] = (
+                f"por dentro es la factura {detalle}, no la {fac}: revise el numero de la"
+                " carpeta o del archivo"
+            )
+        else:
+            por_dentro[ruta.name] = f"no pude confirmar por dentro que sea la factura: {detalle}"
+    raros = [x for x in raros if x[0] not in listos]
+    copias = [n for n in copias if n not in listos]
     pdfs: list[Path] = []
     # Dos archivos que quedan con el mismo nombre (FEV_..._HUS1.pdf y FEV_..._HUS1 (1).pdf):
     # si son iguales sobra uno; si son distintos, no se adivina cual es el bueno.
@@ -989,6 +1208,27 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
             f.notas.append(f"se sube con el nombre corregido: {ruta.name} -> {nuevo} ({motivo})")
     hay_fev = any(f.nombre_de(p).upper().startswith("FEV_") for p in pdfs)
     xml, rips, cuv = buscar_rips(fac, carpeta, env)
+    if xml is None or rips is None or cuv is None:
+        ya = {"XML": xml, "RIPS": rips, "CUV": cuv}
+        hallados, dudas, pistas = buscar_rips_por_dentro(fac, carpeta, env, ya)
+        for tipo, bueno in (
+            ("XML", f"{fac}.xml"),
+            ("RIPS", f"{fac}.json"),
+            ("CUV", f"CUV_{fac}.json"),
+        ):
+            nuevo = hallados.get(tipo)
+            if ya[tipo] is None and nuevo is not None:
+                f.notas.append(
+                    f"el {tipo} tenia otro nombre ({nuevo.name}): por dentro es de esta factura"
+                )
+                if nuevo.parent == carpeta and nuevo.name != bueno:
+                    f.correcciones.append(
+                        (nuevo, bueno, f"por dentro es el {tipo} de esta factura")
+                    )
+        xml, rips, cuv = hallados["XML"], hallados["RIPS"], hallados["CUV"]
+        f.revisar.extend(dudas)
+        if xml is None:
+            f.revisar.extend(pistas)
     if xml is None:
         f.revisar.append(f"falta el XML ({fac}.xml)")
     if rips is None:
@@ -1008,13 +1248,27 @@ def armar_factura(carpeta: Path, enviar_sin_tipificar: bool = False) -> Factura:
             pdfs.append(carpeta / nombre)
             f.notas.append(f"se sube sin tipificar: {nombre}")
         else:
-            f.revisar.append(f"{nombre}: solo lleva el numero y la factura no tiene FEV_")
+            extra = f" ({por_dentro[nombre]})" if nombre in por_dentro else ""
+            f.revisar.append(f"{nombre}: solo lleva el numero y la factura no tiene FEV_{extra}")
     for nombre, ruta, motivo in raros:
+        if motivo == "PREFIJO_DESCONOCIDO" and es_cuv_en_pdf(nombre, fac):
+            # v6: el portal recibe el CUV en JSON. Si el JSON esta, el PDF sobra.
+            if cuv is not None:
+                f.quitar.append(
+                    (Path(ruta), "es el CUV en PDF; el portal lo recibe en JSON, y el JSON esta")
+                )
+                f.notas.append(f"no se sube {nombre}: es el CUV en PDF (se sube {cuv.name})")
+            else:
+                f.revisar.append(
+                    f"{nombre}: el CUV se sube en JSON, no en PDF, y falta CUV_{fac}.json"
+                )
+            continue
         if enviar_sin_tipificar and motivo != "TIPO":
             pdfs.append(Path(ruta))
             f.notas.append(f"se sube sin tipificar: {nombre}")
         else:
-            f.revisar.append(f"{nombre}: {MOTIVOS.get(motivo, motivo)}")
+            extra = f" ({por_dentro[nombre]})" if nombre in por_dentro else ""
+            f.revisar.append(f"{nombre}: {MOTIVOS.get(motivo, motivo)}{extra}")
     if not pdfs:
         f.revisar.append("no tiene ningun PDF de soporte tipificado")
     f.subir = [x for x in (xml, rips, cuv) if x is not None] + sorted(
