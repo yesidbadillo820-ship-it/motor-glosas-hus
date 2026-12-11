@@ -205,19 +205,19 @@ class TestElCableadoNoSeSuelta:
 
     @staticmethod
     def _llamadas_en_analizar(nombres: set[str]) -> list:
-        import ast
-        import pathlib
+        """Las llamadas de `analizar` y de sus etapas.
 
-        fuente = pathlib.Path("app/services/glosa_service.py").read_text(encoding="utf-8")
-        arbol = ast.parse(fuente)
-        analizar = next(
-            n
-            for n in ast.walk(arbol)
-            if isinstance(n, ast.AsyncFunctionDef) and n.name == "analizar"
-        )
+        10-12-2026 (Fase 2 de la auditoría): las llamadas se mudaron con sus etapas. Se
+        recorre cada función del análisis (`tests/el_analisis.py`), no solo `analizar`.
+        """
+        import ast
+
+        from tests.el_analisis import arboles_del_analisis
+
         return [
             n
-            for n in ast.walk(analizar)
+            for _nombre, arbol, _protegida in arboles_del_analisis()
+            for n in ast.walk(arbol)
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in nombres
         ]
 
@@ -242,6 +242,7 @@ class TestElCableadoNoSeSuelta:
     def test_la_evidencia_incluye_los_pdf_y_el_texto_de_la_glosa(self):
         import ast
         import pathlib
+        import re
 
         fuente = pathlib.Path("app/services/glosa_service.py").read_text(encoding="utf-8")
         arbol = ast.parse(fuente)
@@ -252,8 +253,12 @@ class TestElCableadoNoSeSuelta:
             and any(isinstance(t, ast.Name) and t.id == "_evidencia_leida" for t in n.targets)
             # 08-12-2026 (Fase 2 de la auditoría): la evidencia se arma en la etapa 1
             # (`_leer_la_entrada`) y `analizar` la recibe de vuelta. Recibirla no es
-            # armarla otra vez.
-            and ast.unparse(n.value) != "_entrada.evidencia_leida"
+            # armarla otra vez. 10-12-2026: tampoco cuando la devuelve otra etapa
+            # (`_etapa8["_evidencia_leida"]`, `_etapa10["_evidencia_leida"]`).
+            and not re.fullmatch(
+                r"_(entrada|etapa\d+)(\.evidencia_leida|\['_evidencia_leida'\])",
+                ast.unparse(n.value),
+            )
         ]
         # 27-10-2026 (MP-13): la única suma permitida después es la página que
         # ubicó el MOTOR en los PDF radicados (`paginas_como_evidencia`), que la

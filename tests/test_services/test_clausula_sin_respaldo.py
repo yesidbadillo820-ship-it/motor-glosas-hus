@@ -27,6 +27,7 @@ from app.services.glosa_service import (
     _clausulas_cargadas,
     _neutralizar_clausulas_sin_respaldo,
 )
+from tests.el_analisis import fuente_del_analisis
 
 # Se captura ANTES de que la fixture lo parchee, para poder probar el lector
 # real de la base sin desarmar el resto del archivo.
@@ -192,11 +193,8 @@ class TestOtrasFormasDeCitarla:
 
 class TestLaRedEstaEnchufada:
     def test_la_llama_la_cadena_de_redes_finales(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_neutralizar_clausulas_sin_respaldo(" in src
         i = src.index("_neutralizar_clausulas_sin_respaldo(")
         bloque = src[max(0, i - 400) : i + 400]

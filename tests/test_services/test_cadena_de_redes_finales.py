@@ -24,10 +24,9 @@ from __future__ import annotations
 
 import ast
 import inspect
-import textwrap
 
 from app.services import glosa_service as gs
-from app.services.glosa_service import GlosaService
+from tests.el_analisis import arboles_del_analisis, fuente_del_analisis
 
 _PREFIJOS = ("_neutralizar", "_quitar_signos", "_rechazar", "_reescribir", "_corregir", "_refutar")
 
@@ -47,7 +46,7 @@ class TestNingunaRedQuedaDesconectada:
         assert len(_redes()) >= 15
 
     def test_todas_se_llaman_desde_el_analisis(self):
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         sueltas = [r for r in _redes() if f"{r}(" not in src]
         assert not sueltas, (
             f"redes definidas que NUNCA se llaman al armar el dictamen: {sueltas}. "
@@ -63,7 +62,6 @@ class TestNingunaRedPuedeTumbarElDictamen:
         Se lee el árbol del código, no líneas alrededor: contar líneas da
         falsos positivos cuando un solo `try` cubre varias redes seguidas.
         """
-        arbol = ast.parse(textwrap.dedent(inspect.getsource(GlosaService.analizar)))
         redes = set(_redes())
         protegidas: set[str] = set()
         llamadas: set[str] = set()
@@ -87,7 +85,11 @@ class TestNingunaRedPuedeTumbarElDictamen:
                         continue
                 _recorrer(hijo, dentro_de_try)
 
-        _recorrer(arbol, False)
+        # 10-12-2026 (Fase 2 de la auditoría): `analizar` y cada una de sus etapas se leen
+        # por separado. Lo que corre en una etapa llamada dentro de un `try` queda
+        # protegido por ese `try` (`tests/el_analisis.py`).
+        for _nombre, arbol, protegida in arboles_del_analisis():
+            _recorrer(arbol, protegida)
         sin_proteccion = sorted(llamadas - protegidas)
         assert not sin_proteccion, (
             f"redes llamadas sin try/except alrededor: {sin_proteccion}. "

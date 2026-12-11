@@ -22,6 +22,7 @@ y pasan.
 from __future__ import annotations
 
 from app.services.glosa_service import _tarifa_con_respaldo
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_AURORA = (
     "FA0101 - Se glosa el procedimiento por cuanto la tarifa pactada en el "
@@ -93,11 +94,8 @@ class TestElPorcentajeQueTraeLaGlosa:
 
 class TestLaGuardaEstaEnchufada:
     def test_el_dictamen_la_llama(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_tarifa_con_respaldo(" in src
         i = src.index("_tarifa_con_respaldo(")
         bloque = src[i : i + 600]
@@ -106,11 +104,8 @@ class TestLaGuardaEstaEnchufada:
 
     def test_los_tres_datos_duros_tienen_guarda(self):
         """Servicio, contrato y tarifa: los tres que la entidad verifica."""
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         for guarda in (
             "_servicio_con_respaldo(",
             "_neutralizar_contratos_ajenos(",

@@ -25,6 +25,10 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-4-3`: sección 3h.
 - La Fase 2, su tercera etapa, el 08-12, en la rama
   `opencode/auditoria-fase-2-etapa-3`: sección 3i.
+- La Fase 2, su cuarta etapa, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-4`: sección 3j.
+- La Fase 2, su quinta etapa, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-5`: sección 3k.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -553,6 +557,106 @@ texto final, del #1493).
 gigante del medio, por partes, una etapa por PR.
 
 
+## 3k. La Fase 2, quinta etapa (10-12-2026, rama `opencode/auditoria-fase-2-etapa-5`)
+
+Sale de la rama de la etapa 4 (#1500). Los últimos 233 renglones de `analizar`, los que
+siguen a los retoques del texto final, se mudaron tal cual a
+`GlosaService._armar_el_resultado`, con sus comentarios y en el mismo orden. Hacen esto:
+
+- lo que deja el escrito NO LISTO y, aparte, lo que falta completar antes de radicar;
+- el riesgo, la confianza, el piloto y el porcentaje, que no pueden contradecir al
+  bloqueo;
+- los avisos del final: el escrito que no dice el valor objetado y el que no dice con qué
+  código SOAT liquidó la entidad (P-60);
+- la nota de la fecha del RIPS, primero entre lo que corrigió el motor;
+- el `GlosaResult` que devuelve `analizar`;
+- liberar la memoria que dejó el análisis;
+- el registro de uso en PostHog (`glosa_analizada`): solo métricas, nunca texto del
+  paciente ni del escrito.
+
+`analizar` termina ahora con `return self._armar_el_resultado(...)`. Antes de esa llamada
+quedan los retoques del texto final (del 1 al 5), que cambian el escrito. Esta etapa ya no
+lo cambia: solo decide con él.
+
+**Las trampas, revisadas antes de mudar.**
+
+- **Nada sale del tramo:** termina con el `return` de `analizar`. No escribe en `self` ni
+  espera nada (no lleva `await`).
+- **Entran 38 valores:** `data`, `hint_gestor` y 36 más. Con el árbol de Python se miró
+  que cada uno de los 36 existe siempre al llegar ahí:
+  - 33 tienen su asignación en el primer nivel de `analizar` antes del tramo, o ya se leían
+    sin protección dentro de él; se pasan por su nombre;
+  - 3 (`_correcciones`, `_etapa_procesal` y `_campos_finales`) se leían con
+    `locals().get`, porque hay caminos que no los crean. `analizar` los pasa también con
+    `locals().get`, y adentro se siguen leyendo igual: un parámetro es una variable local, y
+    si no venía, llega en None, que es lo que `locals().get` leía. `verif_citas` también se
+    leía así, pero aquí siempre existe: va por su nombre, y su `locals().get` de adentro
+    encuentra el parámetro.
+- **La llamada se revisó con el árbol de Python:** cada argumento es la variable del mismo
+  nombre, y ningún parámetro se quedó sin el suyo. Dentro del método no queda ningún nombre
+  sin dueño.
+
+**Las pruebas que leen el código del análisis, arregladas de raíz.**
+
+- 26 archivos de pruebas leen el texto de `analizar` para comprobar algo del código: que
+  una red se llame, que algo ya no esté, que una cosa vaya antes que otra. Veintidós lo
+  leen con `inspect`, y cuatro leen el archivo entero como texto. Con `analizar`
+  partida, esas pruebas tenían un defecto que no se veía. Las de «esto sí está» fallaban
+  cuando el código se mudaba, y en las etapas 4 y 5 se acomodaron una por una. Las de «esto
+  ya no está» no fallaban: pasaban solas, sin mirar nada, porque el código ya no estaba en
+  `analizar` sino en la etapa. Si un arreglo viejo se deshacía dentro de una etapa, nadie
+  se enteraba.
+- Desde esta etapa, las 26 leen el análisis completo con `tests/el_analisis.py`: el código
+  de `analizar` con el de cada etapa puesto en el sitio donde se la llama, como si siguiera
+  siendo una sola función. Las tres que se habían acomodado en las etapas 4 y 5
+  (`test_subobjeciones_en_todos_los_caminos.py`, `test_ronda20_fixes.py` y
+  `test_lo_que_salio_en_la_segunda_corrida.py`) volvieron a como estaban antes de la Fase 2.
+  La que cuida que cada red vaya dentro de un `try` lee cada función por separado; lo que
+  corre en una etapa llamada dentro de un `try` cuenta como protegido. Y pasar el escrito
+  de una etapa a otra (`dictamen=dictamen` al llamarla, `dictamen = _etapa6.dictamen` al
+  recibirlo) no cuenta como cambiarlo: no lo cambia.
+- **Una la cogió la batería.** `test_la_cita_que_no_era_una_cita.py` lee el archivo como
+  texto, no con `inspect`, y la búsqueda de la primera vez no la vio: buscaba el armado del
+  resultado después de la red de comillas, y el resultado ahora se arma en la etapa 5. Se
+  buscaron entonces todas las pruebas que leen el archivo del motor, de una u otra forma:
+  son 94.
+- **Comprobado con un daño:** se volvió a meter, dentro de esta etapa, un
+  `locals().get("tabla_excel")` que se había retirado. Con el arreglo, `test_ya_no_esta` lo
+  notó. Leyendo solo `analizar`, habría pasado.
+- Cada etapa que siga agrega su función a `ETAPAS_DE_ANALIZAR`, y nada más. Se probó con
+  las etapas 6 a 14, que ya estaban mudadas en ramas locales: con cada una, las 94 pruebas
+  que leen el texto del motor pasan (3.490), sin acomodar ninguna otra. Antes del arreglo
+  fallaban hasta 13, que se habrían tenido que acomodar a mano, una por una.
+
+**Dos cosas que ninguna prueba cuidaba, y ahora sí.**
+`tests/test_services/test_la_etapa_5_de_analizar_registra_su_uso.py` (6 pruebas, a través
+de `analizar` y sin la IA):
+
+- **El registro de uso en PostHog.** Si `analizar` registraba mal si la glosa era
+  extemporánea, si era una ratificación, si traía soportes o el modo de la respuesta, nadie
+  lo notaba. Ahora se mira lo que decidió el análisis (entidad, códigos, tipo, modelo y
+  porcentaje), el gestor y los soportes, que no lleve el nombre del paciente ni el escrito,
+  la glosa extemporánea y la ratificación.
+- **El porcentaje que ve el auditor.** Lo destapó un daño a propósito: con el porcentaje en
+  0 al llegar a la etapa, ninguna de las 12.645 pruebas de la red falló. Ahora una prueba
+  mira que el porcentaje del resultado sea el último que calculó el análisis (el del ajuste
+  por la evidencia), y con ella ese daño se nota.
+
+**Comprobado.**
+
+- Los 233 renglones se compararon con el original, renglón por renglón: idénticos.
+- La red de esta etapa (el juego dorado, el contrato de `analizar`, los archivos que lo
+  llaman por su nombre o por las rutas de la página, los que leen su texto y los de los
+  temas del tramo): 459 archivos, 12.644 pruebas, pasan. La única que cayó era la nueva,
+  con un valor por llenar.
+- Se dañó a propósito, uno por uno, 14 de los 36 valores que `analizar` le pasa a la etapa: los 10 primeros de la lista y los 4 más arriesgados (los tres que algún camino no crea y el tipo de glosa), cambiados por lo que llegaría si se perdieran en el camino. La red notó 13. El que no notó, el porcentaje en 0, destapó un hueco: ninguna prueba cuidaba el porcentaje que ve el auditor. Se agregó la prueba (arriba), y con ella ese daño se nota. Los otros 22 no se corrieron: cada uno tarda hasta 12 minutos, y se le dio prioridad a la cadena de etapas.
+- La batería completa, VERDE: 39.496 pruebas pasan y 112 se saltan, en 28 min 41 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,12 % (el piso de la Fase 1.3 sigue en 87,80 %).
+
+`analizar` queda en 8.771 renglones (8.961 después de la etapa 4).
+
+**Lo que sigue de la Fase 2:** las etapas 6 a 14, ya mudadas y comprobadas en ramas
+locales, una por PR. La 14 deja a `analizar` como coordinador.
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -573,9 +677,9 @@ gigante del medio, por partes, una etapa por PR.
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y
    Yesid las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te
-   detengas, completa todo el plan», y se hizo la etapa 4 (sección 3j). *Lo entendió
-   Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que espere, el
-   PR de la etapa 4 se queda en borrador y no se sigue con la siguiente.
+   detengas, completa todo el plan», y se hicieron las etapas 4 y 5 (secciones 3j y 3k).
+   *Lo entendió Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere
+   que espere, los PR de las etapas se quedan en borrador y no se sigue con la siguiente.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 

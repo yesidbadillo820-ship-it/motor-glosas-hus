@@ -20,6 +20,7 @@ from app.services.glosa_service import (
     _facturado_y_objetado,
     _monto_por_etiqueta,
 )
+from tests.el_analisis import fuente_del_analisis
 
 
 class TestLeeLosDosMontos:
@@ -86,11 +87,8 @@ class TestLaResta:
 
 class TestElAvisoEstaEnchufado:
     def test_el_dictamen_lo_agrega(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_facturado_y_objetado(" in src
         i = src.index("_facturado_y_objetado(")
         bloque = src[max(0, i - 1000) : i + 2000]
@@ -98,11 +96,8 @@ class TestElAvisoEstaEnchufado:
         assert "GLOSA-MAYOR-QUE-FACTURA" in bloque, "un fallo no puede tumbar el dictamen"
 
     def test_manda_el_valor_que_escribio_el_auditor(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("_facturado_y_objetado(")
         bloque = src[i : i + 900]
         assert "valor_raw" in bloque
@@ -143,11 +138,8 @@ class TestLaReglaViveEnElMotor:
             assert _excede_lo_facturado(f, o) is False, (f, o)
 
     def test_el_dictamen_llama_a_la_regla_y_no_repite_el_umbral(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_excede_lo_facturado(" in src
         assert "* 0.01)" not in src, "el umbral volvió a quedar escrito en línea"
 

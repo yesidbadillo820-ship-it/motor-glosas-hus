@@ -77,7 +77,9 @@ class TestElRevisorNoLeeLoQueEscribioElMotor:
         llamadas = re.findall(r"_vc\(\s*([^,]+),", fuente)
         assert len(llamadas) >= 4, llamadas
         assert set(llamadas) <= {"_sin_la_voz_del_motor(dictamen)", "_texto_revisado"}, llamadas
-        guardados = re.findall(r"\b_texto_revisado = (?!None\b)([^\n]+)", fuente)
+        # 10-12-2026 (Fase 2 de la auditoría): recibir de vuelta el texto revisado de una etapa
+        # (`_etapa7.texto_revisado`, `_etapa11["_texto_revisado"]`) no es guardarlo otra vez.
+        guardados = re.findall(r"\b_texto_revisado = (?!None\b)(?!_etapa\d+[.\[])([^\n]+)", fuente)
         assert guardados and set(guardados) == {"_sin_la_voz_del_motor(dictamen)"}, guardados
 
 

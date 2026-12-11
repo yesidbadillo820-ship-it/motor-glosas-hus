@@ -23,22 +23,20 @@ defectos de placeholders/cosmética:
     reparar a "salud total, respecto del servicio".
 """
 
-import inspect
-
 from app.services.glosa_service import (
     _detectar_contrato_citado_en_glosa,
     _neutralizar_alucinaciones_prompt,
     _reescribir_negacion_contrato,
 )
+from tests.el_analisis import fuente_del_analisis
 
 
 class TestBugEEBannerEPS:
     def test_banner_se_inyecta_al_final_tras_sanitizers(self):
         # El banner debe inyectarse justo antes de construir GlosaResult,
         # no antes de los sanitizers (donde _sustituir_eps_inventada lo rompía).
-        import app.services.glosa_service as gs
 
-        src = inspect.getsource(gs.GlosaService.analizar)
+        src = fuente_del_analisis()
         idx_banner = src.find("Entidad pagadora corregida")
         idx_result = src.find("resultado = GlosaResult(")
         assert idx_banner > 0, "banner no encontrado"
@@ -52,9 +50,8 @@ class TestBugEEBannerEPS:
     def test_banner_usa_entidad_pagadora_no_eps(self):
         # El texto del banner NO debe contener "EPS corregida" (que el
         # sanitizer rompía). Debe decir "Entidad pagadora corregida".
-        import app.services.glosa_service as gs
 
-        src = inspect.getsource(gs.GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "Entidad pagadora corregida" in src
 
 

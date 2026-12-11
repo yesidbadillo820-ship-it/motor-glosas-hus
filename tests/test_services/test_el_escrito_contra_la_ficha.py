@@ -27,6 +27,7 @@ from app.services.glosa_service import (
     _contradice_la_ficha_contractual,
     _hay_tarifa_pactada_de_verdad,
 )
+from tests.el_analisis import fuente_del_analisis
 
 # La ficha real de COOSALUD, tal como la devuelve `get_contrato`.
 COOSALUD = {
@@ -205,11 +206,8 @@ class TestEstoBloquea:
 
 class TestElAvisoEstaEnchufado:
     def test_el_analisis_lo_llama_y_bloquea(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_contradice_la_ficha_contractual(" in src
         i = src.index("_contradice_la_ficha_contractual(")
         bloque = src[max(0, i - 400) : i + 2200]
