@@ -1120,7 +1120,13 @@ def procesar(
 
     # Todo pasa dentro de una carpeta temporal que se borra sola: los archivos
     # del auditor no quedan tirados en el servidor.
-    with tempfile.TemporaryDirectory(prefix="objeciones-") as carpeta:
+    # 10-12-2026: si Windows no deja borrar un archivo porque quedó abierto, ese
+    # error no puede tapar el de verdad. Ese día tapó el aviso de DGH-13 («no
+    # trae la columna del código») y la pantalla dijo «error inesperado». Con
+    # ignore_cleanup_errors se borra lo que se deja y el aviso llega al auditor.
+    # El archivo que quedó abierto ese día ya se cierra
+    # (`_cruce_dgh.leer_servicios_dgh`).
+    with tempfile.TemporaryDirectory(prefix="objeciones-", ignore_cleanup_errors=True) as carpeta:
         base = Path(carpeta)
         ruta_dgh = base / "servicios_dgh.xlsx"
         salida_obj = base / "objeciones.xlsx"

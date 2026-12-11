@@ -50,7 +50,12 @@ COLUMNAS_DGH_SERVICIOS = {
     # 26-11-2026: el de FAMISANAR del 23-NOV trae «SERVICIOS SGH», con S. Sin
     # el alias, DGH rechazó 178 renglones (897011 por 897011S1, 5DSA01 por
     # 5DSA01S1…).
+    # 10-12-2026: el que subió Yesid a la pantalla de OBJECIONES trae
+    # «SERVICIOS DE FACTURAS DGH», con las otras ocho columnas de siempre. Sin el
+    # alias, el botón se paró con el aviso de DGH-13.
     "codigo": {
+        "SERVICIOS DE FACTURAS DGH",
+        "SERVICIOS_DE_FACTURAS_DGH",
         "SERVICIOS SGH",
         "SERVICIOS_SGH",
         "SERVICIOS FACTURADOS DGH",
@@ -467,6 +472,7 @@ def leer_servicios_dgh(
     from openpyxl import load_workbook
 
     wb = load_workbook(filename=str(ruta), data_only=True, read_only=True)
+    filas = None
     try:
         ws = wb.active
         filas = ws.iter_rows(values_only=True)
@@ -537,6 +543,13 @@ def leer_servicios_dgh(
                 linea.indice = indice
         return servicios
     finally:
+        # 10-12-2026: cerrar el libro no suelta el archivo si el lector de filas
+        # quedó a medio camino, porque él lo tiene abierto, y el error que va
+        # saliendo lo mantiene vivo. En Windows, la carpeta temporal del botón
+        # no se pudo borrar, y ese error tapó el aviso de DGH-13: la pantalla
+        # dijo «error inesperado». Primero se cierra el lector, después el libro.
+        if filas is not None:
+            filas.close()
         wb.close()
 
 
