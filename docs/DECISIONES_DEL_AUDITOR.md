@@ -2004,6 +2004,118 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(03-12-2026 · chat; `bitacora/2026-12-03_0847_coosalud-en-el-motor-…`)*
 
+### 2.7 Radicación en el portal nuevo de COOSALUD (desde el 10-12-2026)
+
+Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de glosas VCO.**
+
+- **CO-34 · Un robot que radica factura por factura y baja el PDF del acuse.** Yesid,
+  10-12-2026: «necesito un script que me ayude a radicar unos soportes factura por factura y
+  me saque el pdf de que si se envio». Mandó su prueba manual (HUS587764, acuse
+  RAD-33917_20261210_112403), el manual con los pantallazos y las rutas:
+  `\\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD` (con dos
+  espacios), con las carpetas KARIN, LILIANA, SOFIA y FACTURAS DEVUELTAS.
+  → *Sin preguntar:*
+  - se corre con `tools/RADICAR_COOSALUD.cmd`, en sesión normal;
+  - primero el simulacro, después el piloto de 1 factura, y el robot pregunta antes de
+    seguir (G-31);
+  - la clave la escribe él en la ventana del navegador, y el robot no la guarda.
+  - *Lo propuso Claude:*
+    - no se envía la factura a la que le falta el XML, el JSON de RIPS o el CUV, ni la que
+      tiene un PDF fuera de la norma de nombres del portal (`PREFIJO_900006037_HUSnnn.pdf`):
+      queda en REVISAR;
+    - la copia con solo el número (`HUSnnn.pdf`) no se sube si la factura tiene su FEV_;
+    - antes de enviar, se busca en «Mis facturas», para no radicar dos veces;
+    - lo enviado sin acuse se busca primero, y nunca se reenvía a ciegas.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-35 · Los acuses se bajan a `COOSALUD\DESCARGAS DE ACUSE`, y después se organizan en
+  la carpeta de cada ENV.** Yesid, 10-12-2026, primero: «esos PDF LOS VAMOS A DEJAR EN CADA
+  CARPETA DE ENVIOS ASI COMO EN EL PANTALLAZASO». El pantallazo mostraba
+  `KARIN\ENV-239688\Acuse_HUS587764.pdf`, al lado de IMG y RIPS. El mismo día, más tarde:
+  «podemos dejar las descargas en una carpeta ejemplo
+  "`\\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE ACUSE`"
+  Y LUEGO LAS ORGANIZAMOS».
+  → *Sin preguntar:*
+  - el robot baja cada acuse a `DESCARGAS DE ACUSE`, con el nombre que le pone el portal
+    (`Acuse_HUSnnn.pdf`);
+  - la opción ORGANIZAR ACUSES lo copia a la carpeta de su ENV;
+  - es una excepción, dada por él, a G-46 (`\\Prime` de solo lectura para los bots). Vale
+    lo que dice la misma G-46: «Si el auditor pasa una ruta, se usa esa tal cual»;
+  - el registro, las fotos y el perfil del navegador siguen en
+    `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026` (G-46).
+  - *Lo propuso Claude:* ORGANIZAR copia y no mueve (el acuse de DESCARGAS se queda), y
+    nunca pisa el acuse que ya esté en el ENV. Si la factura está en dos ENV, usa el que
+    dice el registro; si el registro no lo dice, no adivina y la deja en REVISAR.
+
+  *(10-12-2026 · chat)*
+- **CO-36 · Las mejoras del robot, y varias ventanas a la vez.** Yesid, 10-12-2026, sobre
+  las tres mejoras que le ofreció Claude: «listo implementa las tres mejoras ya». Después:
+  «ya esta corriendo como hago lo mismo en otras 4 pestañas mas?».
+  → *Sin preguntar:*
+  - el robot compara la huella SHA-256 de cada archivo del acuse con la del archivo de la
+    carpeta;
+  - usa el Excel de «Mis facturas» para no buscar una por una las facturas que no están
+    en el portal;
+  - corre en 1 a 4 ventanas a la vez, cada una con sus carpetas ENV.
+  - La tarjeta en la página Robots del motor (CO-32), que era la tercera mejora, sigue
+    pendiente.
+  - *Lo propuso Claude:*
+    - el soporte con la extensión en mayúscula (`.PDF`) se sube como una copia en
+      minúscula, sin cambiar nada en `\\prime`;
+    - la ventana de cada ENV sale de su nombre, y un candado no deja abrir dos ventanas
+      con el mismo número;
+    - cada ventana tiene su propia carpeta `tmp`.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-37 · La factura de una carpeta con una nota en el nombre no se manda sin que Yesid
+  lo diga.** *Lo propuso Claude* el 10-12-2026; Yesid no lo ha confirmado.
+  - Motivo: la v3 no leía esas notas. Según su consulta del registro, 18 facturas salieron
+    de carpetas con nota:
+    - 9 de `KARIN\ENV-239690-VENCE 7-12-dev. la factura-sacar del envio`, todas radicadas
+      menos HUS588142, que quedó con el acuse pendiente;
+    - 3 de `ENV-239802-V`;
+    - 6 de `ENV-239798-V`.
+  - Así quedó en la v4:
+    - la nota que dice que no va (SACAR, QUITAR, RETIRAR, ANULAR, NO ENVIAR, NO RADICAR…) no
+      se manda nunca, aunque `NOTAS_AUTORIZADAS.txt` diga SI. Si va, el equipo le quita la
+      nota al nombre de la carpeta;
+    - cualquier otra nota se pregunta una vez, al arrancar la opción 3 o 4. La respuesta
+      queda en `NOTAS_AUTORIZADAS.txt`, en la carpeta de salida, y vale para todas las
+      ventanas.
+  - Qué quieren decir «V» y «OK-C» quedó para que Yesid lo diga (P-318).
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-38 · Los avisos de soportes se corrigen, no se mandan así; los nombres se corrigen en
+  `\\prime` y el robot mira por dentro.** Yesid, 10-12-2026:
+  - «revisar los avisos y corregirlos ejemplo si tienen .PDF pasarlo a .pdf si tiene
+    920000_xxxx_xxxx pasarlo a 900006037_xxxx_xxx osea corregir todos los errores que
+    salgan»;
+  - «si que los corrija tan en //prime y de paso buscar todas las inconsistencias ejemplo
+    si salen HUSxxxx.pdf quitarlas»;
+  - «mirar que los pdf que se estan enviando si sean los de esa factura … colocaron un
+    hus56454.xml pero dentro de ese viene es la hus54541 entonces revisar eso tambien»;
+  - «la idea es que sin necesidad que yo lo este vigilando lo pueda dejar trabajando todo
+    la noche».
+  → *Sin preguntar:*
+  - la factura con «Avisos de soportes» no se manda: queda en REVISAR con el texto del
+    aviso;
+  - el robot corrige los nombres en `\\prime` antes de mandar: .PDF, NIT y lo demás que
+    se entiende sin adivinar;
+  - quita las copias HUSnnn.pdf de las facturas que tienen FEV_;
+  - lo que trae otra factura por dentro (XML, RIPS, CUV o PDF) no se manda.
+  - *Lo propuso Claude:*
+    - lo quitado no se borra: se guarda en `QUITADOS_DE_PRIME`, en la carpeta de salida.
+      Cada cambio queda en `CORRECCIONES_EN_PRIME*.csv`, y la opción 8 lo deshace;
+    - sin FEV_, la copia HUSnnn.pdf no se quita (puede ser la única factura): va a REVISAR;
+    - no se toca lo que ya tiene acuse ni las carpetas con una nota de que no van;
+    - las esperas: 90 s sin movimiento en «Enviar paquete», 30 s de validación por
+      factura (120 s por paquete) y 10 facturas por envío en la opción 4;
+    - para la noche: pausas de 5, 15 y 30 minutos tras tres errores seguidos, y hasta 14
+      horas esperando a que alguien entre si el portal cierra la sesión;
+    - los PDF de más de 8 MB no se leen por dentro.
+
+  *(10-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+
 ### Ya no se hace (cambiado después)
 
 - Contar la extemporaneidad con la radicación del portal VCO hasta la fecha de
@@ -11476,6 +11588,13 @@ aquí y pasa a su frente.
     - se hace con el botón, después de que la página muestra qué va a tocar; no solo.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Así, y probarlo
   con el próximo paquete real.*
+- **P-318 · Qué quieren decir las notas en el nombre de las carpetas ENV de radicación.**
+  En `COOSALUD` hay carpetas como `ENV-239778-V`, `ENV-239789-V-REFACTURACION` y
+  `ENV-237885-OK-C`. ¿«V» es verificada o vencida? ¿Y «OK-C»?
+  - Mientras tanto, el robot v4 no manda esas carpetas hasta que Yesid conteste su pregunta
+    al arrancar (CO-37).
+  - De `ENV-239802-V` y `ENV-239798-V` ya se mandaron 9 facturas con la v3.
+  *(10-12-2026 · chat · decide Yesid)*
 
 ### OBJECIONES para DGH
 
