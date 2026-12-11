@@ -2153,6 +2153,60 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
       la DIAN), ni el XML, el RIPS o el CUV de una nota crédito o débito.
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-40 · El informe de las facturas que el robot deja en REVISAR va en Excel, no en
+  Word.** Yesid, 11-12-2026. Había pedido «pasame el inofrme con esas que no tienen el
+  soporte y el sistemea lo pide», y Claude le armó un Excel y un Word con el membrete
+  (G-36). Corrigió: «no en word saca el informe de todos estos errores en excel».
+  → *Sin preguntar:* el informe de esos errores sale en un Excel, con todos los errores
+  juntos, y no se arma el Word. Es una excepción a G-36, como el acta de conciliación
+  (MC-25).
+  - *Lo propuso Claude:*
+    - las hojas: RESUMEN (tipo de error por gestora), TODAS (una fila por factura), una
+      por gestora, una por tipo de error y las DEVUELTAS de «Mis facturas». Cada fila dice
+      qué hacer y lleva el enlace a la carpeta del ENV;
+    - que valga para cualquier informe de errores de un robot, y no solo para el de
+      COOSALUD: falta que Yesid lo confirme.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-41 · Lo que está mal por dentro lo pide y lo arregla el equipo, y después se
+  vuelve a cargar.** Yesid, 11-12-2026, con el Excel de las 428 en REVISAR (CO-40) y las
+  preguntas P-320 y P-321: «todos los errores que ya sean cosas internas elequipo las pide
+  y lasarregla y volvemos a cargarlas».
+  → *Sin preguntar:*
+  - una factura con un error interno no se manda así, ni con una lista de PDF
+    autorizados: el equipo pide el documento o arregla el archivo en la carpeta de
+    `\\prime`;
+  - cuando terminen, se vuelve a correr el robot, con la opción 3 o la 4. Ya lo hace solo,
+    sin marcar nada: vuelve a revisar cada factura que no esté radicada, manda la que
+    quedó bien y deja en REVISAR, con el motivo, la que sigue mal. Se puede correr sobre
+    COOSALUD completo o solo sobre la carpeta de una gestora o de un ENV.
+  - *Lo propuso Claude:*
+    - son internas las 428 que quedaron en REVISAR: el archivo malo por dentro, el
+      soporte que pide el portal, el RIPS, el XML o el CUV que falta, y los nombres;
+    - las 22 que devolvió COOSALUD no son internas (21 son por afiliación, DE1601). El
+      robot no las vuelve a mandar, porque ya tienen su acuse.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+
+- **CO-42 · El robot de radicación COOSALUD hace todo en un solo comando y no para hasta
+  que no queda nada.** Yesid, 11-12-2026: «ayudame a mejorar ese bot y que hago todos esos
+  paso en un solo comando o algo que permita que vaya mas rapido pero con un buen
+  trabajo», y «que no se detenga osea desde que lo corro siga y si salen errores pues
+  sigue a la otra pero apenas ternima vuelva otra vez a leer todo hasta que ya todo salga
+  okay».
+  → *Sin preguntar:* `tools\RADICAR_COOSALUD_TODO.cmd` (o la opción 0 del menú), en
+  sesión normal. Corrige las carpetas, hace el piloto de 1 factura y pregunta S o N
+  (G-31), abre las otras ventanas, copia los acuses a su ENV, deja la lista REVISAR en
+  Excel (CO-40) y vuelve a leer todo hasta que no queda nada por enviar, ni acuses por
+  bajar, ni carpetas por corregir. Si una factura falla, sigue con la otra. Cada ventana
+  sigue entrando con la clave y el código del correo que escribe Yesid (CO-34).
+  - *Lo propuso Claude (P-322), y Yesid lo aprobó el mismo día: «si me sirve asi».* Una
+    ventana por cada 30 facturas (hasta 4), abrirlas de a una, volver a leer a los 2
+    minutos (5 si no avanzó nada), el ZIP `CORRIDA_COOSALUD.zip` en la carpeta de salida,
+    y no volver a intentar la que no se mandó por un problema de su carpeta mientras la
+    carpeta siga igual.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -5983,6 +6037,29 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **MC-25 · El acta de conciliación se entrega en el Excel de actas de SINAC,
+  no en Word.** Yesid, 27-11-2026, con el acta AHG-306-2026 de ASMET SALUD
+  (firma auditora Holding Garrido). Primero pidió: «NECESITO QUE ME AYUDES
+  HACER ESA ACTA CON EL MODELO DE SINAC ACOMODANDO TODO COMO DEBE SER». Se
+  empezó en el Word del membrete (habilidad `oficios-sinac`), y corrigió:
+  «DAMELA EN EL EXCEL DE ACTAS DE SINAC NO EL WORD». → *Sin preguntar:* el
+  acta de conciliación sale en `plantillas/ACTA_SINAC_2026.xlsx`, llenada con
+  `escribir_en_modelo` del motor (la misma del acta que descarga la mesa), un
+  renglón por glosa. El Word con el membrete queda para oficios, cartas e
+  informes.
+  - La habilidad `oficios-sinac` del repositorio ya lo dice. La de la cuenta de
+    claude.ai todavía pone «acta» entre lo que va en Word: manda esta decisión.
+  - *Lo propuso Claude* (falta que lo confirme). Para cuando llega el acta que
+    ya firmó la entidad, por factura, junto con el detalle de sus glosas:
+    - VALOR ACEPTA IPS es lo que aceptó el hospital en cada renglón;
+    - VALOR LEVANTA ENTIDAD es el resto, si el acta firmada deja $0 pendiente;
+    - la frase de cada renglón sale con la regla MC-01 y el concepto que
+      escribió el hospital.
+  *(27-11-2026 · chat de ese día ·
+  `bitacora/2026-11-27_0854_acta-ahg-306-2026-de-asmet-en-el-excel-de-actas-de-sinac.md`)*
+  *Repuesta el 11-12-2026, tal como se escribió (commit `192d3a97`): la fusión
+  `101c11d6` del 30-11-2026 la había borrado, aunque la habilidad `oficios-sinac`
+  y `docs/GUIA_USAR_CLAUDE.md` la seguían citando.*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -11650,6 +11727,34 @@ aquí y pasa a su frente.
   distinta está `TAP` (traslado asistencial de pacientes), pero el robot v6 no lo cambia
   sin que Yesid lo diga (CO-39): la factura sigue en REVISAR.
   *(11-12-2026 · chat · decide Yesid)*
+- **P-320 · Los PDE de las facturas nuevas que nombran una factura anterior.** En la
+  corrida del 10 y 11-12-2026 hay 32 PDE de facturas HUS606xxx (carpetas ENV-241580 a
+  ENV-241596) que por dentro nombran una factura anterior (HUS585908 a HUS587469). El
+  robot ya radicó 16 de esas anteriores. Si es el mismo trámite, el PDE puede servir para
+  las dos. ¿Se mandan así o el equipo los cambia? *Mientras tanto:* siguen en REVISAR.
+  *(11-12-2026 · chat; hoja ARCHIVO MALO de `REVISAR_COOSALUD_11122026.xlsx` · decide
+  Yesid)*
+  → *Resuelta el 11-12-2026 (CO-41). Yesid: «todos los errores que ya sean cosas internas
+  elequipo las pide y lasarregla y volvemos a cargarlas». Queda: no se mandan así; el
+  equipo consigue el PDE de cada factura nueva y el robot la vuelve a cargar.*
+- **P-321 · El PDE que sí es de su factura pero trae el número mal escrito.** Son 8:
+  HUS593881, HUS595268, HUS595257, HUS595263, HUS593439, HUS590469, HUS590417 y
+  HUS590481. Por dentro, el número de su propia factura tiene una cifra de más o de menos.
+  ¿El equipo consigue uno bueno, o se arma una lista de PDF autorizados que el robot lea
+  como `NOTAS_AUTORIZADAS.txt` (factura y archivo)? Lo de la lista lo propuso Claude.
+  *Mientras tanto:* siguen en REVISAR. *(11-12-2026 · chat · decide Yesid)*
+  → *Resuelta el 11-12-2026 (CO-41), con la misma frase de Yesid. Queda: el equipo
+  consigue un PDE bueno y el robot vuelve a cargar la factura; la lista de PDF autorizados
+  no se hace.*
+- **P-322 · Lo que eligió Claude para el modo TODO del robot COOSALUD (CO-42).** Una
+  ventana por cada 30 facturas (hasta 4), abiertas de a una; volver a leer las carpetas a
+  los 2 minutos, o a los 5 si no avanzó nada; el ZIP en la carpeta de salida; y no volver
+  a intentar la factura que no se mandó por un problema de su carpeta (avisos del portal,
+  un archivo de otra factura) mientras esa carpeta siga igual. El riesgo de lo último: si
+  el aviso del portal se quitara sin tocar la carpeta, la factura espera hasta que algo
+  cambie o se corra con `--reintentar-revisar`. *Mientras tanto:* así quedó la v7.
+  *(11-12-2026 · chat · decide Yesid)*
+  → *Resuelta el 11-12-2026 (CO-42). Yesid: «si me sirve asi». Queda como está en la v7.*
 
 ### OBJECIONES para DGH
 
