@@ -45,6 +45,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-12`: sección 3r.
 - La Fase 2, su etapa 13, el 10-12, en la rama
   `opencode/auditoria-fase-2-etapa-13`: sección 3s.
+- La Fase 2, su etapa 14, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-14`: sección 3t.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -973,6 +975,76 @@ solo las llamadas a las etapas y lo que se hace con lo que devuelven.
 **Lo que sigue de la Fase 2:** la etapa 14, que deja a `analizar` como coordinador (sección
 3t).
 
+## 3t. La Fase 2, etapa 14: `analizar` queda como coordinador (10-12-2026, rama `opencode/auditoria-fase-2-etapa-14`)
+
+Sale de la rama de la etapa 13 (#1515). Después de la etapa 13, a `analizar` no le
+quedaba ni una regla: solo llamaba a las doce etapas y pasaba de una a otra, nombre por
+nombre, lo que cada una devolvía. Eran 565 renglones, casi todos de eso. Ahora:
+
+- todo lo que se va sabiendo vive en un dict, `sabido`, con el nombre que cada cosa tenía
+  adentro de `analizar`;
+- cada etapa declara lo que toma en su `_ENTRADAS_DE_LA_ETAPA_N`, de una de tres maneras:
+  - «por nombre», lo que siempre existe;
+  - «si existe», que llega en None cuando ese camino no lo creó, como `locals().get`;
+  - «centinela», que llega como `_NO_EXISTE`, y la etapa lo borra antes de empezar;
+- lo que devuelve cada etapa se guarda en `sabido`:
+  - los dict de las etapas 9 a 13, sin lo que vuelve como `_NO_EXISTE` (`_guardar`);
+  - los de las etapas 1, 2, 3, 4, 6 y 7, campo por campo, con el nombre que tenía en
+    `analizar` (`_guardar_campos`);
+- la explicación de `analizar` (su docstring) dice las doce etapas en el orden en que
+  corren.
+
+`analizar` queda en **102 renglones**. Eran 565 después de la etapa 13 y 9.327 cuando
+empezó la auditoría. La meta de la sección 5 es menos de 300.
+
+**Por qué no cambia nada.**
+
+- **Cada etapa recibe lo mismo que antes.** Se comprobó con el árbol de Python contra el
+  `analizar` de la etapa 13, etapa por etapa: los mismos nombres, y cada uno de la misma
+  manera (por nombre, con `locals().get` o como centinela). Lo que devuelve se guarda con
+  los mismos nombres, y los dict de salida coinciden con sus tuplas `_SALIDAS`.
+- **Lo que antes no existía sigue sin existir:** no entra en `sabido`. Así, «si existe» da
+  None y «centinela» da `_NO_EXISTE`, igual que antes.
+- **Si una etapa pidiera por nombre algo que no existe, revienta igual que antes:**
+  `_tomar` da el mismo error que daba Python (`UnboundLocalError`).
+- **Fuera de `analizar` y del bloque de las tablas, el archivo no cambió.** Se comparó
+  renglón por renglón; lo único más es el `import` de `NamedTuple`.
+- **Ninguna función interna cruza el borde de una etapa.** Ninguna etapa recibe una
+  función definida fuera de ella, y ninguna devuelve una de las suyas. Así, cada función
+  interna sigue leyendo de afuera exactamente lo mismo que antes. Se miró con el árbol de
+  Python, de la etapa 5 a la 13.
+- **Una advertencia que ya existía, y sigue igual:** la etapa 7 pide por nombre `dictamen`,
+  y la 5, `riesgo`, `cod_res` y `pac_ia`. En el árbol de Python, esos cuatro solo salen en
+  algunos caminos. En los casos de la batería siempre existen. Si algún día faltaran,
+  `analizar` reventaría igual que antes.
+
+**Una prueba nueva:** `tests/test_services/test_analizar_es_un_coordinador.py`, con 52
+pruebas, cuida esto:
+
+- `analizar` tiene menos de 300 renglones y ni un `if`, `for` ni `try`: solo el orden;
+- llama las doce etapas en su orden;
+- la tabla de entradas de cada etapa es exactamente su firma;
+- lo que llega como centinela es justo lo que la etapa borra, y al revés;
+- nadie pide por nombre lo que todavía no existe;
+- cada campo de los dataclass se guarda;
+- las tres ayudas se portan como `analizar` con sus variables.
+
+Se dañó a propósito de cuatro maneras: quitar una entrada, pasar una centinela a «por
+nombre», quitar un campo y guardar lo que no existe. La prueba notó los cuatro daños.
+
+**Comprobado.**
+
+- Las 47 pruebas que leen el texto del motor pasan, leyendo el análisis completo
+  (`tests/el_analisis.py`).
+- La batería completa, VERDE: 39.549 pruebas pasan y 112 se saltan, en 22 min 43 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,28 % (el piso de la Fase 1.3 sigue en 88,10 %).
+
+**Lo que queda, dicho claro.** La meta de la Fase 2 se cumple: la sección 5 dice
+«analizar debería quedar como un coordinador de menos de 300 líneas». La señal de la
+sección 7, «Función más grande: menos de 300», todavía no. Ahora la más grande es
+`_el_camino_de_la_ia`, con 4.152 renglones, y le siguen `_la_revision_de_las_citas`, con
+1.984, y `_las_redes_del_final`, con 1.390. Partirlas es el mismo trabajo, por dentro de
+cada etapa, y se puede seguir igual: una parte por PR.
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -993,9 +1065,10 @@ solo las llamadas a las etapas y lo que se hace con lo que devuelven.
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y Yesid
    las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te detengas,
-   completa todo el plan», y se hicieron las etapas 4 a 13 (secciones 3j a 3s). *Lo
-   entendió Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que
-   espere, los PR de las etapas se quedan en borrador y no se sigue con la siguiente.
+   completa todo el plan», y se hicieron las etapas 4 a 14 (secciones 3j a 3t). Con la 14,
+   `analizar` quedó como coordinador de 102 renglones. *Lo entendió Claude:* las fusiones y
+   esa orden dicen que la Fase 2 sigue. Si prefiere que espere, los PR de las etapas se
+   quedan en borrador y no se sigue con la siguiente.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 

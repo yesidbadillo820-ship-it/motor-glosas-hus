@@ -12,7 +12,7 @@ from datetime import datetime
 
 from app.services import reglas_casos_fno as _rcf
 from app.services import ubicacion_soportes as _ubic
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import httpx
 from cachetools import TTLCache
@@ -17271,6 +17271,520 @@ _SALIDAS_DE_LA_ETAPA_13 = (
 )
 
 
+class _Entradas(NamedTuple):
+    """Lo que una etapa de `GlosaService.analizar` toma de lo sabido (etapa 14 de la Fase 2).
+
+    `nombre`: lo que siempre existe cuando la etapa corre; si faltara, revienta igual que
+    antes reventaba leer una variable que no existía. `si_existe`: llega None cuando ese
+    camino no lo creó (antes, `locals().get(n)`). `centinela`: llega `_NO_EXISTE` cuando ese
+    camino no lo creó, y la etapa lo borra antes de empezar (antes, `locals().get(n,
+    _NO_EXISTE)`).
+    """
+
+    nombre: tuple = ()
+    si_existe: tuple = ()
+    centinela: tuple = ()
+
+
+def _tomar(sabido: dict, entradas: _Entradas) -> dict:
+    """Los argumentos de una etapa, sacados de lo sabido según su `_Entradas`."""
+    argumentos = {}
+    for n in entradas.nombre:
+        if n not in sabido:
+            # El mismo error que daba `analizar` al leer una variable que ese camino no creó.
+            raise UnboundLocalError(
+                f"cannot access local variable '{n}' where it is not associated with a value"
+            )
+        argumentos[n] = sabido[n]
+    for n in entradas.si_existe:
+        argumentos[n] = sabido.get(n)
+    for n in entradas.centinela:
+        argumentos[n] = sabido.get(n, _NO_EXISTE)
+    return argumentos
+
+
+def _guardar(sabido: dict, salida: dict) -> None:
+    """Deja en lo sabido lo que una etapa devolvió en un dict. Lo que vuelve como
+    `_NO_EXISTE` no se guarda: ese camino no lo creó, y lo que ya se sabía queda igual."""
+    sabido.update({n: v for n, v in salida.items() if v is not _NO_EXISTE})
+
+
+def _guardar_campos(sabido: dict, resultado: object, campos: tuple) -> None:
+    """Deja en lo sabido los campos de una etapa que devuelve un dataclass (etapas 1, 2, 3,
+    4, 6 y 7), con el nombre que cada uno tenía dentro de `analizar`."""
+    for campo, nombre in campos:
+        sabido[nombre] = getattr(resultado, campo)
+
+
+#: Lo que la etapa 1 (`GlosaService._leer_la_entrada`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_1 = _Entradas(
+    nombre=(
+        "contexto_pdf",
+        "few_shots",
+        "hint_gestor",
+    )
+)
+
+#: Lo que la etapa 1 devuelve, campo por campo, con el nombre que tenía en `analizar`.
+_CAMPOS_DE_LA_ETAPA_1 = (
+    ("revisiones_fallidas", "_revisiones_fallidas"),
+    ("few_shots", "few_shots"),
+    ("pidio_la_cifra", "_pidio_la_cifra"),
+    ("texto_base", "texto_base"),
+    ("evidencia_leida", "_evidencia_leida"),
+    ("fecha_servicio", "_fecha_servicio"),
+    ("rips_servicio", "_rips_servicio"),
+    ("fecha_servicio_cierta", "_fecha_servicio_cierta"),
+    ("nota_fecha_rips", "_nota_fecha_rips"),
+)
+
+
+#: Lo que la etapa 2 (`GlosaService._preparar_tarifa_y_fechas`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_2 = _Entradas(
+    nombre=(
+        "info_tarifa",
+        "texto_base",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_rips_servicio",
+    )
+)
+
+#: Lo que la etapa 2 devuelve, campo por campo, con el nombre que tenía en `analizar`.
+_CAMPOS_DE_LA_ETAPA_2 = (
+    ("aviso_fila_apartada", "_aviso_fila_apartada"),
+    ("info_tarifa", "info_tarifa"),
+    ("primera_soat", "_primera_soat"),
+    ("fecha_del_anexo", "_fecha_del_anexo"),
+    ("fecha_limite", "_fecha_limite"),
+    ("primera_del_rips", "_primera_del_rips"),
+    ("rips_del_plan_leido", "_rips_del_plan_leido"),
+    ("anio_del_plan", "_anio_del_plan"),
+    ("radicados", "_radicados"),
+)
+
+
+#: Lo que la etapa 3 (`GlosaService._contar_los_dias`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_3 = _Entradas(
+    nombre=(
+        "texto_base",
+        "valor_raw",
+    )
+)
+
+#: Lo que la etapa 3 devuelve, campo por campo, con el nombre que tenía en `analizar`.
+_CAMPOS_DE_LA_ETAPA_3 = (
+    ("msg_tiempo", "msg_tiempo"),
+    ("color_tiempo", "color_tiempo"),
+    ("dias", "dias"),
+    ("dias_para_la_ia", "_dias_para_la_ia"),
+    ("ext_texto_det", "_ext_texto_det"),
+    ("sin_extemporaneidad", "_sin_extemporaneidad"),
+    ("acept_ips_det", "_acept_ips_det"),
+)
+
+
+#: Lo que la etapa 4 (`GlosaService._la_entidad_y_los_codigos`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_4 = _Entradas(
+    nombre=(
+        "texto_base",
+        "few_shots",
+        "hint_gestor",
+        "info_tarifa",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+    )
+)
+
+#: Lo que la etapa 4 devuelve, campo por campo, con el nombre que tenía en `analizar`.
+_CAMPOS_DE_LA_ETAPA_4 = (
+    ("few_shots", "few_shots"),
+    ("flag_campos", "_flag_campos"),
+    ("codigos_detectados", "codigos_detectados"),
+    ("codigo_det", "codigo_det"),
+    ("valor_raw", "valor_raw"),
+    ("valor_de_la_glosa", "valor_de_la_glosa"),
+    ("info_tarifa", "info_tarifa"),
+    ("prefijo", "prefijo"),
+    ("tramo_del_principal", "tramo_del_principal"),
+    ("texto_del_cups", "_texto_del_cups"),
+    ("soat_de_la_entidad", "_soat_de_la_entidad"),
+)
+
+
+#: Lo que la etapa 5 (`GlosaService._armar_el_resultado`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_5 = _Entradas(
+    nombre=(
+        "hint_gestor",
+        "dictamen",
+        "verif_citas",
+        "_dosis_duda",
+        "_revisiones_fallidas",
+        "riesgo",
+        "confianza",
+        "auto_pilot",
+        "score",
+        "valor_raw",
+        "_pidio_la_cifra",
+        "_soat_de_la_entidad",
+        "_nota_fecha_rips",
+        "cod_res",
+        "pac_ia",
+        "codigo_det",
+        "valor_de_la_glosa",
+        "msg_tiempo",
+        "color_tiempo",
+        "dias",
+        "modelo_usado",
+        "accion_ia",
+        "valor_aceptar_ia",
+        "valor_defender_ia",
+        "_fecha_servicio",
+        "_rips_servicio",
+        "tipo_glosa",
+        "_fijo_compra",
+        "_citas_puestas",
+        "_ubicacion",
+        "es_extemporanea",
+        "es_ratificacion",
+        "tiene_pdf",
+        "modo_resp",
+    ),
+    si_existe=(
+        "_correcciones",
+        "_etapa_procesal",
+        "_campos_finales",
+    ),
+)
+
+
+#: Lo que la etapa 6 (`GlosaService._las_redes_del_final`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_6 = _Entradas(
+    nombre=(
+        "texto_base",
+        "contexto_pdf",
+        "info_tarifa",
+        "pdfs_raw_para_multimodal",
+        "dictamen",
+        "score",
+        "verif_citas",
+        "accion_ia",
+        "valor_aceptar_ia",
+        "valor_defender_ia",
+        "modo_resp",
+        "modelo_usado",
+        "argumento_fijo",
+        "tipo_glosa",
+        "prefijo",
+        "codigo_det",
+        "codigos_detectados",
+        "valor_raw",
+        "tiene_pdf",
+        "tiene_contrato",
+        "es_tarifa",
+        "_parcial",
+        "_acept_ips_det",
+        "_ext_texto_det",
+        "_aviso_del_forzado",
+        "_evidencia_leida",
+        "_fecha_servicio",
+        "_rips_servicio",
+        "_revisiones_fallidas",
+        "_texto_revisado",
+        "_recibidos",
+        "_anio_del_plan",
+        "_rips_del_plan_leido",
+        "_aviso_expediente_vacio",
+    ),
+    si_existe=(
+        "_correcciones",
+        "_vc",
+        "_primer_dia",
+        "_aviso_pide_menos",
+        "_cifras_soat_cambiadas",
+        "_cifras_soat_sin_fuente",
+        "_cuenta_soat_del_contrato",
+        "_cuenta_tarifa",
+        "_dosis_en_duda_de_lectura",
+        "_dosis_por_verificar",
+        "texto_ia",
+    ),
+    centinela=("_documento_precisado",),
+)
+
+#: Lo que la etapa 6 devuelve, campo por campo, con el nombre que tenía en `analizar`.
+_CAMPOS_DE_LA_ETAPA_6 = (
+    ("dictamen", "dictamen"),
+    ("verif_citas", "verif_citas"),
+    ("correcciones", "_correcciones"),
+    ("dosis_duda", "_dosis_duda"),
+    ("accion_ia", "accion_ia"),
+    ("valor_aceptar_ia", "valor_aceptar_ia"),
+    ("valor_defender_ia", "valor_defender_ia"),
+    ("score", "score"),
+)
+
+
+#: Lo que la etapa 7 (`GlosaService._la_revision_de_las_citas`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_7 = _Entradas(
+    nombre=(
+        "_aviso_expediente_vacio",
+        "_correcciones_previas",
+        "_evidencia_leida",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_fijo_compra",
+        "_parcial",
+        "_parrafo_de_citas",
+        "_primera_del_rips",
+        "_primera_soat",
+        "_recibidos",
+        "_revisiones_fallidas",
+        "_rips_servicio",
+        "_sin_soporte_alguno",
+        "_texto_revisado",
+        "_ubicaciones_de_la_ia",
+        "argumento_fijo",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "cups_verificado",
+        "dictamen",
+        "es_extemporanea",
+        "es_ratificacion",
+        "info_tarifa",
+        "modelo_usado",
+        "modo_resp",
+        "texto_base",
+        "tipo_glosa",
+        "valor_de_la_glosa",
+        "valor_raw",
+        "verif_citas",
+    ),
+    si_existe=(
+        "_cuenta_tarifa",
+        "_dato_del_plan",
+        "_dictamen_via_qg",
+        "_ejemplos_gold",
+        "_ficha_vig",
+        "_parr_dosis",
+        "_parr_maos",
+        "_parr_tar",
+        "_qg_resultado",
+        "_quito_la_causal_del_servicio",
+        "_ubic_sin_buscar",
+        "arg_ia",
+        "ctx_oficial",
+        "texto_ia",
+        "user_prompt",
+    ),
+    centinela=(
+        "_clausulas_contrato",
+        "_val_fact_str",
+        "_val_pact_str",
+    ),
+)
+
+#: Lo que la etapa 7 devuelve, campo por campo, con el nombre que tenía en `analizar`.
+_CAMPOS_DE_LA_ETAPA_7 = (
+    ("dictamen", "dictamen"),
+    ("verif_citas", "verif_citas"),
+    ("texto_revisado", "_texto_revisado"),
+    ("correcciones", "_correcciones"),
+    ("primer_dia", "_primer_dia"),
+    ("vc", "_vc"),
+    ("cifras_soat_cambiadas", "_cifras_soat_cambiadas"),
+    ("cifras_soat_sin_fuente", "_cifras_soat_sin_fuente"),
+    ("cuenta_soat_del_contrato", "_cuenta_soat_del_contrato"),
+)
+
+
+#: Lo que la etapa 9 (`GlosaService._elegir_el_camino`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_9 = _Entradas(
+    nombre=(
+        "_anio_del_plan",
+        "_aviso_fila_apartada",
+        "_fecha_del_anexo",
+        "_fecha_limite",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_soat_de_la_entidad",
+        "_texto_del_cups",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "dias",
+        "eps_key",
+        "es_extemporanea",
+        "es_ratificacion",
+        "es_tarifa",
+        "info_tarifa",
+        "prefijo",
+        "texto_base",
+        "tiene_contrato",
+        "tiene_pdf",
+        "tramo_del_principal",
+        "valor_raw",
+    )
+)
+
+
+#: Lo que la etapa 10 (`GlosaService._escribir_el_escrito`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_10 = _Entradas(
+    nombre=(
+        "_abstenerse",
+        "_anio_del_plan",
+        "_aviso_expediente_vacio",
+        "_citas_puestas",
+        "_correcciones_previas",
+        "_dias_para_la_ia",
+        "_etapa_procesal",
+        "_evidencia_leida",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_fijo_cobertura",
+        "_fijo_compra",
+        "_flag_campos",
+        "_fomag_fijo",
+        "_parcial",
+        "_parrafo_de_citas",
+        "_pidio_la_cifra",
+        "_primera_del_rips",
+        "_quemados_fijo",
+        "_radicados",
+        "_sin_soporte_alguno",
+        "_soat_de_la_entidad",
+        "_texto_del_cups",
+        "_ubicacion",
+        "_ubicaciones_de_la_ia",
+        "accion_ia",
+        "arg_limpio",
+        "argumento_fijo",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "contratos_db",
+        "cups_verificado",
+        "eps_key",
+        "es_extemporanea",
+        "es_ratificacion",
+        "es_tarifa",
+        "few_shots",
+        "hint_gestor",
+        "info_tarifa",
+        "modelo_usado",
+        "modo_resp",
+        "normas_clave",
+        "pdfs_raw_para_multimodal",
+        "plantilla",
+        "prefijo",
+        "texto_base",
+        "tiene_contrato",
+        "tiene_pdf",
+        "tipo_glosa",
+        "tramo_del_principal",
+        "usa_plantilla",
+        "valor_aceptar_ia",
+        "valor_defender_ia",
+        "valor_raw",
+    ),
+    centinela=(
+        "cada_codigo_con_su_seccion",
+        "cod_res",
+        "desc_res",
+        "rec",
+    ),
+)
+
+
+#: Lo que la etapa 11 (`GlosaService._despues_de_escribir`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_11 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "_dias_para_la_ia",
+        "_evidencia_leida",
+        "_fecha_del_anexo",
+        "_fecha_limite",
+        "_fecha_servicio",
+        "_parcial",
+        "_primera_del_rips",
+        "_radicados",
+        "_ubicacion",
+        "_ubicaciones_de_la_ia",
+        "arg_limpio",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "cups_verificado",
+        "es_extemporanea",
+        "es_ratificacion",
+        "es_tarifa",
+        "es_urgencia",
+        "modelo_usado",
+        "modo_resp",
+        "normas_clave",
+        "texto_base",
+        "tiene_contrato",
+        "tiene_pdf",
+        "tipo_glosa",
+        "valor_de_la_glosa",
+        "valor_raw",
+    ),
+    centinela=(
+        "_parr_tar",
+        "_usa_quemados",
+        "arg_ia",
+        "cod_res",
+        "contrato_ia",
+        "desc_res",
+        "documentos_a_la_vista",
+        "servicio_ia",
+        "tarifa_ia",
+        "user_prompt",
+    ),
+)
+
+
+#: Lo que la etapa 12 (`GlosaService._la_confianza_y_el_piloto`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_12 = _Entradas(
+    nombre=(
+        "codigo_det",
+        "contexto_pdf",
+        "dictamen",
+        "es_extemporanea",
+        "es_ratificacion",
+        "modo_resp",
+        "score",
+        "texto_base",
+        "tiene_contrato",
+        "valor_raw",
+        "verif_citas",
+    ),
+    centinela=(
+        "_e",
+        "_val_fact_str",
+        "_val_pact_str",
+        "_vf",
+        "_vp",
+        "c",
+    ),
+)
+
+
+#: Lo que la etapa 13 (`GlosaService._lo_que_se_sabe_de_la_glosa`) toma de lo sabido.
+_ENTRADAS_DE_LA_ETAPA_13 = _Entradas(
+    nombre=(
+        "_fecha_servicio",
+        "_sin_extemporaneidad",
+        "contexto_pdf",
+        "contratos_db",
+        "dias",
+        "prefijo",
+        "texto_base",
+    )
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -27734,561 +28248,98 @@ class GlosaService:
         hint_gestor: str = "",
         pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
     ) -> GlosaResult:
-        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
-        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
-        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
-        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
-        few_shots = _entrada.few_shots
-        _pidio_la_cifra = _entrada.pidio_la_cifra
-        texto_base = _entrada.texto_base
-        _evidencia_leida = _entrada.evidencia_leida
-        _fecha_servicio = _entrada.fecha_servicio
-        _rips_servicio = _entrada.rips_servicio
-        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
-        _nota_fecha_rips = _entrada.nota_fecha_rips
-        # ── Etapa 2 (Fase 2 de la auditoría, 08-12-2026): la tarifa del contrato, la base
-        # SOAT, las fechas y las páginas radicadas. Movida tal cual a
-        # `_preparar_tarifa_y_fechas`, sin cambiar una regla ni el orden.
-        _etapa2 = await self._preparar_tarifa_y_fechas(
-            data, info_tarifa, texto_base, _fecha_servicio, _fecha_servicio_cierta, _rips_servicio
-        )
-        _aviso_fila_apartada = _etapa2.aviso_fila_apartada
-        info_tarifa = _etapa2.info_tarifa
-        # Se lee más abajo con `locals().get("_primera_soat")`: vuelve aunque sea None.
-        _primera_soat = _etapa2.primera_soat
-        _fecha_del_anexo = _etapa2.fecha_del_anexo
-        _fecha_limite = _etapa2.fecha_limite
-        _primera_del_rips = _etapa2.primera_del_rips
-        # Se lee más abajo con `locals().get("_rips_del_plan_leido")`.
-        _rips_del_plan_leido = _etapa2.rips_del_plan_leido
-        _anio_del_plan = _etapa2.anio_del_plan
-        _radicados = _etapa2.radicados
+        """Analiza una glosa y devuelve el dictamen: coordina las etapas, en orden.
 
-        # ── Etapa 4 (Fase 2 de la auditoría, 10-12-2026): la entidad efectiva, los
-        # ejemplos, los códigos, los subconceptos y el valor de la glosa. Movida tal cual a
-        # `_la_entidad_y_los_codigos`, sin cambiar una regla ni el orden.
-        _etapa4 = self._la_entidad_y_los_codigos(
-            data,
-            texto_base,
-            few_shots,
-            hint_gestor,
-            info_tarifa,
-            _fecha_servicio,
-            _fecha_servicio_cierta,
-        )
-        few_shots = _etapa4.few_shots
-        _flag_campos = _etapa4.flag_campos
-        codigos_detectados = _etapa4.codigos_detectados
-        # Estos cuatro se leen más abajo también con `locals().get(...)`.
-        codigo_det = _etapa4.codigo_det
-        valor_raw = _etapa4.valor_raw
-        valor_de_la_glosa = _etapa4.valor_de_la_glosa
-        info_tarifa = _etapa4.info_tarifa
-        prefijo = _etapa4.prefijo
-        tramo_del_principal = _etapa4.tramo_del_principal
-        _texto_del_cups = _etapa4.texto_del_cups
-        _soat_de_la_entidad = _etapa4.soat_de_la_entidad
+        Fase 2 de la auditoría del motor (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, 08 al
+        10-12-2026). Esta función llegó a tener 9.327 renglones. Sus reglas se mudaron tal
+        cual, sin cambiar una, a una función por etapa, y aquí queda solo el orden:
 
-        # ── Etapa 3 (Fase 2 de la auditoría, 08-12-2026): los días hábiles, la
-        # extemporaneidad y lo que el hospital acepta en el texto. Movida tal cual a
-        # `_contar_los_dias`, sin cambiar una regla ni el orden.
-        _etapa3 = self._contar_los_dias(data, texto_base, valor_raw)
-        msg_tiempo = _etapa3.msg_tiempo
-        color_tiempo = _etapa3.color_tiempo
-        dias = _etapa3.dias
-        _dias_para_la_ia = _etapa3.dias_para_la_ia
-        _ext_texto_det = _etapa3.ext_texto_det
-        _sin_extemporaneidad = _etapa3.sin_extemporaneidad
-        _acept_ips_det = _etapa3.acept_ips_det
+        - `_leer_la_entrada` (etapa 1): la entrada, el texto de la glosa y la fecha del
+          servicio.
+        - `_preparar_tarifa_y_fechas` (etapa 2): la tarifa del contrato, la base SOAT, las
+          fechas y las páginas radicadas.
+        - `_la_entidad_y_los_codigos` (etapa 4): la entidad, los ejemplos, los códigos, los
+          subconceptos y el valor de la glosa.
+        - `_contar_los_dias` (etapa 3): los días hábiles, la extemporaneidad y lo que el
+          hospital acepta en el texto.
+        - `_lo_que_se_sabe_de_la_glosa` (etapa 13): el tipo, la etapa procesal, los soportes,
+          la urgencia, la tarifa, la entidad y el contrato.
+        - `_elegir_el_camino` (etapa 9): texto fijo, plantilla o IA, y lo que cada camino
+          necesita.
+        - `_escribir_el_escrito` (etapa 10): el escrito por el camino elegido. El de la IA es
+          `_el_camino_de_la_ia` (etapa 8).
+        - `_despues_de_escribir` (etapa 11): el puntaje, la auditoría previa, los varios
+          códigos y los documentos recibidos.
+        - `_la_revision_de_las_citas` (etapa 7): la revisión de las citas y sus redes.
+        - `_la_confianza_y_el_piloto` (etapa 12): la confianza, el piloto automático y el
+          aviso de la entidad.
+        - `_las_redes_del_final` (etapa 6): las redes sobre el escrito ya escrito.
+        - `_armar_el_resultado` (etapa 5): lo que bloquea, los avisos, el resultado, la
+          memoria y el registro de uso.
 
-        # ── Etapa 13 (Fase 2 de la auditoría): movida tal cual a `_lo_que_se_sabe_de_la_glosa`. Lo que algún
-        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
-        _etapa13 = self._lo_que_se_sabe_de_la_glosa(
-            data,
-            _fecha_servicio=_fecha_servicio,
-            _sin_extemporaneidad=_sin_extemporaneidad,
-            contexto_pdf=contexto_pdf,
-            contratos_db=contratos_db,
-            dias=dias,
-            prefijo=prefijo,
-            texto_base=texto_base,
+        Lo que se va sabiendo vive en `sabido`, un dict con el nombre que cada cosa tenía
+        aquí adentro (etapa 14). Cada etapa toma de ahí lo que declara en su
+        `_ENTRADAS_DE_LA_ETAPA_N` y deja ahí lo que crea. Lo que un camino no crea no entra
+        en `sabido`, igual que antes esa variable no existía: si una etapa lo pide «si
+        existe» le llega None, y si lo pide como «centinela» le llega `_NO_EXISTE` y lo
+        borra antes de empezar.
+        """
+        sabido: dict = {
+            "data": data,
+            "contexto_pdf": contexto_pdf,
+            "contratos_db": contratos_db,
+            "few_shots": few_shots,
+            "info_tarifa": info_tarifa,
+            "hint_gestor": hint_gestor,
+            "pdfs_raw_para_multimodal": pdfs_raw_para_multimodal,
+        }
+        _guardar_campos(
+            sabido,
+            await self._leer_la_entrada(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_1)),
+            _CAMPOS_DE_LA_ETAPA_1,
         )
-        _etapa_procesal = _etapa13["_etapa_procesal"]
-        _sin_soporte_alguno = _etapa13["_sin_soporte_alguno"]
-        eps_key = _etapa13["eps_key"]
-        es_extemporanea = _etapa13["es_extemporanea"]
-        es_ratificacion = _etapa13["es_ratificacion"]
-        es_tarifa = _etapa13["es_tarifa"]
-        es_urgencia = _etapa13["es_urgencia"]
-        tiene_contrato = _etapa13["tiene_contrato"]
-        tiene_pdf = _etapa13["tiene_pdf"]
-        tipo_glosa = _etapa13["tipo_glosa"]
-
-        # ── Etapa 9 (Fase 2 de la auditoría): movida tal cual a `_elegir_el_camino`. Lo que algún
-        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
-        _etapa9 = self._elegir_el_camino(
-            data,
-            _anio_del_plan=_anio_del_plan,
-            _aviso_fila_apartada=_aviso_fila_apartada,
-            _fecha_del_anexo=_fecha_del_anexo,
-            _fecha_limite=_fecha_limite,
-            _fecha_servicio=_fecha_servicio,
-            _fecha_servicio_cierta=_fecha_servicio_cierta,
-            _soat_de_la_entidad=_soat_de_la_entidad,
-            _texto_del_cups=_texto_del_cups,
-            codigo_det=codigo_det,
-            codigos_detectados=codigos_detectados,
-            contexto_pdf=contexto_pdf,
-            dias=dias,
-            eps_key=eps_key,
-            es_extemporanea=es_extemporanea,
-            es_ratificacion=es_ratificacion,
-            es_tarifa=es_tarifa,
-            info_tarifa=info_tarifa,
-            prefijo=prefijo,
-            texto_base=texto_base,
-            tiene_contrato=tiene_contrato,
-            tiene_pdf=tiene_pdf,
-            tramo_del_principal=tramo_del_principal,
-            valor_raw=valor_raw,
+        _guardar_campos(
+            sabido,
+            await self._preparar_tarifa_y_fechas(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_2)),
+            _CAMPOS_DE_LA_ETAPA_2,
         )
-        _abstenerse = _etapa9["_abstenerse"]
-        _aviso_del_forzado = _etapa9["_aviso_del_forzado"]
-        _aviso_expediente_vacio = _etapa9["_aviso_expediente_vacio"]
-        _citas_puestas = _etapa9["_citas_puestas"]
-        _correcciones_previas = _etapa9["_correcciones_previas"]
-        _fijo_cobertura = _etapa9["_fijo_cobertura"]
-        _fijo_compra = _etapa9["_fijo_compra"]
-        _fomag_fijo = _etapa9["_fomag_fijo"]
-        _parcial = _etapa9["_parcial"]
-        _parrafo_de_citas = _etapa9["_parrafo_de_citas"]
-        _quemados_fijo = _etapa9["_quemados_fijo"]
-        _ubicacion = _etapa9["_ubicacion"]
-        _ubicaciones_de_la_ia = _etapa9["_ubicaciones_de_la_ia"]
-        accion_ia = _etapa9["accion_ia"]
-        arg_limpio = _etapa9["arg_limpio"]
-        argumento_fijo = _etapa9["argumento_fijo"]
-        cups_verificado = _etapa9["cups_verificado"]
-        modelo_usado = _etapa9["modelo_usado"]
-        modo_resp = _etapa9["modo_resp"]
-        normas_clave = _etapa9["normas_clave"]
-        plantilla = _etapa9["plantilla"]
-        usa_plantilla = _etapa9["usa_plantilla"]
-        valor_aceptar_ia = _etapa9["valor_aceptar_ia"]
-        valor_defender_ia = _etapa9["valor_defender_ia"]
-        if _etapa9["_aviso_pide_menos"] is not _NO_EXISTE:
-            _aviso_pide_menos = _etapa9["_aviso_pide_menos"]
-        if _etapa9["c"] is not _NO_EXISTE:
-            c = _etapa9["c"]
-        if _etapa9["cada_codigo_con_su_seccion"] is not _NO_EXISTE:
-            cada_codigo_con_su_seccion = _etapa9["cada_codigo_con_su_seccion"]
-        if _etapa9["cod_res"] is not _NO_EXISTE:
-            cod_res = _etapa9["cod_res"]
-        if _etapa9["desc_res"] is not _NO_EXISTE:
-            desc_res = _etapa9["desc_res"]
-        if _etapa9["rec"] is not _NO_EXISTE:
-            rec = _etapa9["rec"]
-        if _etapa9["tipo_glosa"] is not _NO_EXISTE:
-            tipo_glosa = _etapa9["tipo_glosa"]
-
-        # ── Etapa 10 (Fase 2 de la auditoría): movida tal cual a `_escribir_el_escrito`. Lo que algún
-        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
-        _etapa10 = await self._escribir_el_escrito(
-            data,
-            _abstenerse=_abstenerse,
-            _anio_del_plan=_anio_del_plan,
-            _aviso_expediente_vacio=_aviso_expediente_vacio,
-            _citas_puestas=_citas_puestas,
-            _correcciones_previas=_correcciones_previas,
-            _dias_para_la_ia=_dias_para_la_ia,
-            _etapa_procesal=_etapa_procesal,
-            _evidencia_leida=_evidencia_leida,
-            _fecha_servicio=_fecha_servicio,
-            _fecha_servicio_cierta=_fecha_servicio_cierta,
-            _fijo_cobertura=_fijo_cobertura,
-            _fijo_compra=_fijo_compra,
-            _flag_campos=_flag_campos,
-            _fomag_fijo=_fomag_fijo,
-            _parcial=_parcial,
-            _parrafo_de_citas=_parrafo_de_citas,
-            _pidio_la_cifra=_pidio_la_cifra,
-            _primera_del_rips=_primera_del_rips,
-            _quemados_fijo=_quemados_fijo,
-            _radicados=_radicados,
-            _sin_soporte_alguno=_sin_soporte_alguno,
-            _soat_de_la_entidad=_soat_de_la_entidad,
-            _texto_del_cups=_texto_del_cups,
-            _ubicacion=_ubicacion,
-            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
-            accion_ia=accion_ia,
-            arg_limpio=arg_limpio,
-            argumento_fijo=argumento_fijo,
-            codigo_det=codigo_det,
-            codigos_detectados=codigos_detectados,
-            contexto_pdf=contexto_pdf,
-            contratos_db=contratos_db,
-            cups_verificado=cups_verificado,
-            eps_key=eps_key,
-            es_extemporanea=es_extemporanea,
-            es_ratificacion=es_ratificacion,
-            es_tarifa=es_tarifa,
-            few_shots=few_shots,
-            hint_gestor=hint_gestor,
-            info_tarifa=info_tarifa,
-            modelo_usado=modelo_usado,
-            modo_resp=modo_resp,
-            normas_clave=normas_clave,
-            pdfs_raw_para_multimodal=pdfs_raw_para_multimodal,
-            plantilla=plantilla,
-            prefijo=prefijo,
-            texto_base=texto_base,
-            tiene_contrato=tiene_contrato,
-            tiene_pdf=tiene_pdf,
-            tipo_glosa=tipo_glosa,
-            tramo_del_principal=tramo_del_principal,
-            usa_plantilla=usa_plantilla,
-            valor_aceptar_ia=valor_aceptar_ia,
-            valor_defender_ia=valor_defender_ia,
-            valor_raw=valor_raw,
-            cada_codigo_con_su_seccion=locals().get("cada_codigo_con_su_seccion", _NO_EXISTE),
-            cod_res=locals().get("cod_res", _NO_EXISTE),
-            desc_res=locals().get("desc_res", _NO_EXISTE),
-            rec=locals().get("rec", _NO_EXISTE),
+        _guardar_campos(
+            sabido,
+            self._la_entidad_y_los_codigos(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_4)),
+            _CAMPOS_DE_LA_ETAPA_4,
         )
-        _aviso_expediente_vacio = _etapa10["_aviso_expediente_vacio"]
-        _citas_puestas = _etapa10["_citas_puestas"]
-        _correcciones_previas = _etapa10["_correcciones_previas"]
-        _evidencia_leida = _etapa10["_evidencia_leida"]
-        _parrafo_de_citas = _etapa10["_parrafo_de_citas"]
-        _pidio_la_cifra = _etapa10["_pidio_la_cifra"]
-        _ubicacion = _etapa10["_ubicacion"]
-        _ubicaciones_de_la_ia = _etapa10["_ubicaciones_de_la_ia"]
-        accion_ia = _etapa10["accion_ia"]
-        arg_limpio = _etapa10["arg_limpio"]
-        cups_verificado = _etapa10["cups_verificado"]
-        modelo_usado = _etapa10["modelo_usado"]
-        normas_clave = _etapa10["normas_clave"]
-        prefijo = _etapa10["prefijo"]
-        valor_aceptar_ia = _etapa10["valor_aceptar_ia"]
-        valor_defender_ia = _etapa10["valor_defender_ia"]
-        if _etapa10["_campos_finales"] is not _NO_EXISTE:
-            _campos_finales = _etapa10["_campos_finales"]
-        if _etapa10["_clausulas_contrato"] is not _NO_EXISTE:
-            _clausulas_contrato = _etapa10["_clausulas_contrato"]
-        if _etapa10["_cuenta_tarifa"] is not _NO_EXISTE:
-            _cuenta_tarifa = _etapa10["_cuenta_tarifa"]
-        if _etapa10["_dato_del_plan"] is not _NO_EXISTE:
-            _dato_del_plan = _etapa10["_dato_del_plan"]
-        if _etapa10["_dictamen_via_qg"] is not _NO_EXISTE:
-            _dictamen_via_qg = _etapa10["_dictamen_via_qg"]
-        if _etapa10["_documento_precisado"] is not _NO_EXISTE:
-            _documento_precisado = _etapa10["_documento_precisado"]
-        if _etapa10["_dosis_en_duda_de_lectura"] is not _NO_EXISTE:
-            _dosis_en_duda_de_lectura = _etapa10["_dosis_en_duda_de_lectura"]
-        if _etapa10["_dosis_por_verificar"] is not _NO_EXISTE:
-            _dosis_por_verificar = _etapa10["_dosis_por_verificar"]
-        if _etapa10["_ejemplos_gold"] is not _NO_EXISTE:
-            _ejemplos_gold = _etapa10["_ejemplos_gold"]
-        if _etapa10["_ficha_vig"] is not _NO_EXISTE:
-            _ficha_vig = _etapa10["_ficha_vig"]
-        if _etapa10["_parr_dosis"] is not _NO_EXISTE:
-            _parr_dosis = _etapa10["_parr_dosis"]
-        if _etapa10["_parr_maos"] is not _NO_EXISTE:
-            _parr_maos = _etapa10["_parr_maos"]
-        if _etapa10["_parr_tar"] is not _NO_EXISTE:
-            _parr_tar = _etapa10["_parr_tar"]
-        if _etapa10["_qg_resultado"] is not _NO_EXISTE:
-            _qg_resultado = _etapa10["_qg_resultado"]
-        if _etapa10["_quito_la_causal_del_servicio"] is not _NO_EXISTE:
-            _quito_la_causal_del_servicio = _etapa10["_quito_la_causal_del_servicio"]
-        if _etapa10["_ubic_sin_buscar"] is not _NO_EXISTE:
-            _ubic_sin_buscar = _etapa10["_ubic_sin_buscar"]
-        if _etapa10["_usa_quemados"] is not _NO_EXISTE:
-            _usa_quemados = _etapa10["_usa_quemados"]
-        if _etapa10["_val_fact_str"] is not _NO_EXISTE:
-            _val_fact_str = _etapa10["_val_fact_str"]
-        if _etapa10["_val_pact_str"] is not _NO_EXISTE:
-            _val_pact_str = _etapa10["_val_pact_str"]
-        if _etapa10["_vf"] is not _NO_EXISTE:
-            _vf = _etapa10["_vf"]
-        if _etapa10["_vp"] is not _NO_EXISTE:
-            _vp = _etapa10["_vp"]
-        if _etapa10["arg_ia"] is not _NO_EXISTE:
-            arg_ia = _etapa10["arg_ia"]
-        if _etapa10["cod_res"] is not _NO_EXISTE:
-            cod_res = _etapa10["cod_res"]
-        if _etapa10["contrato_ia"] is not _NO_EXISTE:
-            contrato_ia = _etapa10["contrato_ia"]
-        if _etapa10["ctx_oficial"] is not _NO_EXISTE:
-            ctx_oficial = _etapa10["ctx_oficial"]
-        if _etapa10["desc_res"] is not _NO_EXISTE:
-            desc_res = _etapa10["desc_res"]
-        if _etapa10["documentos_a_la_vista"] is not _NO_EXISTE:
-            documentos_a_la_vista = _etapa10["documentos_a_la_vista"]
-        if _etapa10["pac_ia"] is not _NO_EXISTE:
-            pac_ia = _etapa10["pac_ia"]
-        if _etapa10["servicio_ia"] is not _NO_EXISTE:
-            servicio_ia = _etapa10["servicio_ia"]
-        if _etapa10["tarifa_ia"] is not _NO_EXISTE:
-            tarifa_ia = _etapa10["tarifa_ia"]
-        if _etapa10["texto_ia"] is not _NO_EXISTE:
-            texto_ia = _etapa10["texto_ia"]
-        if _etapa10["user_prompt"] is not _NO_EXISTE:
-            user_prompt = _etapa10["user_prompt"]
-
-        # ── Etapa 11 (Fase 2 de la auditoría): movida tal cual a `_despues_de_escribir`. Lo que algún
-        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
-        _etapa11 = await self._despues_de_escribir(
-            data,
-            _correcciones_previas=_correcciones_previas,
-            _dias_para_la_ia=_dias_para_la_ia,
-            _evidencia_leida=_evidencia_leida,
-            _fecha_del_anexo=_fecha_del_anexo,
-            _fecha_limite=_fecha_limite,
-            _fecha_servicio=_fecha_servicio,
-            _parcial=_parcial,
-            _primera_del_rips=_primera_del_rips,
-            _radicados=_radicados,
-            _ubicacion=_ubicacion,
-            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
-            arg_limpio=arg_limpio,
-            codigo_det=codigo_det,
-            codigos_detectados=codigos_detectados,
-            contexto_pdf=contexto_pdf,
-            cups_verificado=cups_verificado,
-            es_extemporanea=es_extemporanea,
-            es_ratificacion=es_ratificacion,
-            es_tarifa=es_tarifa,
-            es_urgencia=es_urgencia,
-            modelo_usado=modelo_usado,
-            modo_resp=modo_resp,
-            normas_clave=normas_clave,
-            texto_base=texto_base,
-            tiene_contrato=tiene_contrato,
-            tiene_pdf=tiene_pdf,
-            tipo_glosa=tipo_glosa,
-            valor_de_la_glosa=valor_de_la_glosa,
-            valor_raw=valor_raw,
-            _parr_tar=locals().get("_parr_tar", _NO_EXISTE),
-            _usa_quemados=locals().get("_usa_quemados", _NO_EXISTE),
-            arg_ia=locals().get("arg_ia", _NO_EXISTE),
-            cod_res=locals().get("cod_res", _NO_EXISTE),
-            contrato_ia=locals().get("contrato_ia", _NO_EXISTE),
-            desc_res=locals().get("desc_res", _NO_EXISTE),
-            documentos_a_la_vista=locals().get("documentos_a_la_vista", _NO_EXISTE),
-            servicio_ia=locals().get("servicio_ia", _NO_EXISTE),
-            tarifa_ia=locals().get("tarifa_ia", _NO_EXISTE),
-            user_prompt=locals().get("user_prompt", _NO_EXISTE),
+        _guardar_campos(
+            sabido,
+            self._contar_los_dias(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_3)),
+            _CAMPOS_DE_LA_ETAPA_3,
         )
-        _correcciones_previas = _etapa11["_correcciones_previas"]
-        _recibidos = _etapa11["_recibidos"]
-        _texto_revisado = _etapa11["_texto_revisado"]
-        _ubicaciones_de_la_ia = _etapa11["_ubicaciones_de_la_ia"]
-        score = _etapa11["score"]
-        verif_citas = _etapa11["verif_citas"]
-        if _etapa11["_e"] is not _NO_EXISTE:
-            _e = _etapa11["_e"]
-        if _etapa11["arg_ia"] is not _NO_EXISTE:
-            arg_ia = _etapa11["arg_ia"]
-        if _etapa11["dictamen"] is not _NO_EXISTE:
-            dictamen = _etapa11["dictamen"]
-        if _etapa11["riesgo"] is not _NO_EXISTE:
-            riesgo = _etapa11["riesgo"]
-        # ── Etapa 7 (Fase 2 de la auditoría, 10-12-2026): la revisión de las citas y sus
-        # redes, movidas tal cual a `_la_revision_de_las_citas`. Lo que algún camino no crea
-        # llega con `locals().get`; las cláusulas y lo facturado y lo pactado, como no existían.
-        _etapa7 = await self._la_revision_de_las_citas(
-            data,
-            _aviso_expediente_vacio=_aviso_expediente_vacio,
-            _correcciones_previas=_correcciones_previas,
-            _evidencia_leida=_evidencia_leida,
-            _fecha_servicio=_fecha_servicio,
-            _fecha_servicio_cierta=_fecha_servicio_cierta,
-            _fijo_compra=_fijo_compra,
-            _parcial=_parcial,
-            _parrafo_de_citas=_parrafo_de_citas,
-            _primera_del_rips=_primera_del_rips,
-            _primera_soat=_primera_soat,
-            _recibidos=_recibidos,
-            _revisiones_fallidas=_revisiones_fallidas,
-            _rips_servicio=_rips_servicio,
-            _sin_soporte_alguno=_sin_soporte_alguno,
-            _texto_revisado=_texto_revisado,
-            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
-            argumento_fijo=argumento_fijo,
-            codigo_det=codigo_det,
-            codigos_detectados=codigos_detectados,
-            contexto_pdf=contexto_pdf,
-            cups_verificado=cups_verificado,
-            dictamen=dictamen,
-            es_extemporanea=es_extemporanea,
-            es_ratificacion=es_ratificacion,
-            info_tarifa=info_tarifa,
-            modelo_usado=modelo_usado,
-            modo_resp=modo_resp,
-            texto_base=texto_base,
-            tipo_glosa=tipo_glosa,
-            valor_de_la_glosa=valor_de_la_glosa,
-            valor_raw=valor_raw,
-            verif_citas=verif_citas,
-            _cuenta_tarifa=locals().get("_cuenta_tarifa"),
-            _dato_del_plan=locals().get("_dato_del_plan"),
-            _dictamen_via_qg=locals().get("_dictamen_via_qg"),
-            _ejemplos_gold=locals().get("_ejemplos_gold"),
-            _ficha_vig=locals().get("_ficha_vig"),
-            _parr_dosis=locals().get("_parr_dosis"),
-            _parr_maos=locals().get("_parr_maos"),
-            _parr_tar=locals().get("_parr_tar"),
-            _qg_resultado=locals().get("_qg_resultado"),
-            _quito_la_causal_del_servicio=locals().get("_quito_la_causal_del_servicio"),
-            _ubic_sin_buscar=locals().get("_ubic_sin_buscar"),
-            arg_ia=locals().get("arg_ia"),
-            ctx_oficial=locals().get("ctx_oficial"),
-            texto_ia=locals().get("texto_ia"),
-            user_prompt=locals().get("user_prompt"),
-            _clausulas_contrato=locals().get("_clausulas_contrato", _NO_EXISTE),
-            _val_fact_str=locals().get("_val_fact_str", _NO_EXISTE),
-            _val_pact_str=locals().get("_val_pact_str", _NO_EXISTE),
+        _guardar(
+            sabido,
+            self._lo_que_se_sabe_de_la_glosa(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_13)),
         )
-        dictamen = _etapa7.dictamen
-        verif_citas = _etapa7.verif_citas
-        _texto_revisado = _etapa7.texto_revisado
-        _correcciones = _etapa7.correcciones
-        _primer_dia = _etapa7.primer_dia
-        _vc = _etapa7.vc
-        _cifras_soat_cambiadas = _etapa7.cifras_soat_cambiadas
-        _cifras_soat_sin_fuente = _etapa7.cifras_soat_sin_fuente
-        _cuenta_soat_del_contrato = _etapa7.cuenta_soat_del_contrato
-        # ── Etapa 12 (Fase 2 de la auditoría): movida tal cual a `_la_confianza_y_el_piloto`. Lo que algún
-        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
-        _etapa12 = self._la_confianza_y_el_piloto(
-            data,
-            codigo_det=codigo_det,
-            contexto_pdf=contexto_pdf,
-            dictamen=dictamen,
-            es_extemporanea=es_extemporanea,
-            es_ratificacion=es_ratificacion,
-            modo_resp=modo_resp,
-            score=score,
-            texto_base=texto_base,
-            tiene_contrato=tiene_contrato,
-            valor_raw=valor_raw,
-            verif_citas=verif_citas,
-            _e=locals().get("_e", _NO_EXISTE),
-            _val_fact_str=locals().get("_val_fact_str", _NO_EXISTE),
-            _val_pact_str=locals().get("_val_pact_str", _NO_EXISTE),
-            _vf=locals().get("_vf", _NO_EXISTE),
-            _vp=locals().get("_vp", _NO_EXISTE),
-            c=locals().get("c", _NO_EXISTE),
+        _guardar(sabido, self._elegir_el_camino(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_9)))
+        _guardar(
+            sabido,
+            await self._escribir_el_escrito(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_10)),
         )
-        auto_pilot = _etapa12["auto_pilot"]
-        confianza = _etapa12["confianza"]
-        dictamen = _etapa12["dictamen"]
-        score = _etapa12["score"]
-
-        # ── Etapa 6 (Fase 2 de la auditoría, 10-12-2026): las redes del final, sobre el
-        # escrito ya escrito, movidas tal cual a `_las_redes_del_final`. Lo que el tramo leía
-        # con `locals().get` llega igual: hay caminos que no lo crean.
-        _etapa6 = await self._las_redes_del_final(
-            data,
-            texto_base=texto_base,
-            contexto_pdf=contexto_pdf,
-            info_tarifa=info_tarifa,
-            pdfs_raw_para_multimodal=pdfs_raw_para_multimodal,
-            dictamen=dictamen,
-            score=score,
-            verif_citas=verif_citas,
-            accion_ia=accion_ia,
-            valor_aceptar_ia=valor_aceptar_ia,
-            valor_defender_ia=valor_defender_ia,
-            modo_resp=modo_resp,
-            modelo_usado=modelo_usado,
-            argumento_fijo=argumento_fijo,
-            tipo_glosa=tipo_glosa,
-            prefijo=prefijo,
-            codigo_det=codigo_det,
-            codigos_detectados=codigos_detectados,
-            valor_raw=valor_raw,
-            tiene_pdf=tiene_pdf,
-            tiene_contrato=tiene_contrato,
-            es_tarifa=es_tarifa,
-            _parcial=_parcial,
-            _acept_ips_det=_acept_ips_det,
-            _ext_texto_det=_ext_texto_det,
-            _aviso_del_forzado=_aviso_del_forzado,
-            _evidencia_leida=_evidencia_leida,
-            _fecha_servicio=_fecha_servicio,
-            _rips_servicio=_rips_servicio,
-            _revisiones_fallidas=_revisiones_fallidas,
-            _texto_revisado=_texto_revisado,
-            _recibidos=_recibidos,
-            _anio_del_plan=_anio_del_plan,
-            _rips_del_plan_leido=_rips_del_plan_leido,
-            _aviso_expediente_vacio=_aviso_expediente_vacio,
-            _correcciones=locals().get("_correcciones"),
-            _vc=locals().get("_vc"),
-            _primer_dia=locals().get("_primer_dia"),
-            _aviso_pide_menos=locals().get("_aviso_pide_menos"),
-            _cifras_soat_cambiadas=locals().get("_cifras_soat_cambiadas"),
-            _cifras_soat_sin_fuente=locals().get("_cifras_soat_sin_fuente"),
-            _cuenta_soat_del_contrato=locals().get("_cuenta_soat_del_contrato"),
-            _cuenta_tarifa=locals().get("_cuenta_tarifa"),
-            _documento_precisado=locals().get("_documento_precisado", _NO_EXISTE),
-            _dosis_en_duda_de_lectura=locals().get("_dosis_en_duda_de_lectura"),
-            _dosis_por_verificar=locals().get("_dosis_por_verificar"),
-            texto_ia=locals().get("texto_ia"),
+        _guardar(
+            sabido,
+            await self._despues_de_escribir(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_11)),
         )
-        dictamen = _etapa6.dictamen
-        verif_citas = _etapa6.verif_citas
-        _correcciones = _etapa6.correcciones
-        _dosis_duda = _etapa6.dosis_duda
-        accion_ia = _etapa6.accion_ia
-        valor_aceptar_ia = _etapa6.valor_aceptar_ia
-        valor_defender_ia = _etapa6.valor_defender_ia
-        score = _etapa6.score
-        # Fase 2 de la auditoría, etapa 5 (10-12-2026): lo que bloquea, los avisos del
-        # final, el resultado, la memoria y el registro de uso, en `_armar_el_resultado`.
-        # Los tres de `locals().get` van igual: hay caminos que no los crean.
-        return self._armar_el_resultado(
-            data,
-            hint_gestor,
-            dictamen=dictamen,
-            verif_citas=verif_citas,
-            _dosis_duda=_dosis_duda,
-            _revisiones_fallidas=_revisiones_fallidas,
-            riesgo=riesgo,
-            confianza=confianza,
-            auto_pilot=auto_pilot,
-            score=score,
-            valor_raw=valor_raw,
-            _pidio_la_cifra=_pidio_la_cifra,
-            _soat_de_la_entidad=_soat_de_la_entidad,
-            _nota_fecha_rips=_nota_fecha_rips,
-            cod_res=cod_res,
-            pac_ia=pac_ia,
-            codigo_det=codigo_det,
-            valor_de_la_glosa=valor_de_la_glosa,
-            msg_tiempo=msg_tiempo,
-            color_tiempo=color_tiempo,
-            dias=dias,
-            modelo_usado=modelo_usado,
-            accion_ia=accion_ia,
-            valor_aceptar_ia=valor_aceptar_ia,
-            valor_defender_ia=valor_defender_ia,
-            _fecha_servicio=_fecha_servicio,
-            _rips_servicio=_rips_servicio,
-            tipo_glosa=tipo_glosa,
-            _fijo_compra=_fijo_compra,
-            _citas_puestas=_citas_puestas,
-            _ubicacion=_ubicacion,
-            es_extemporanea=es_extemporanea,
-            es_ratificacion=es_ratificacion,
-            tiene_pdf=tiene_pdf,
-            modo_resp=modo_resp,
-            _correcciones=locals().get("_correcciones"),
-            _etapa_procesal=locals().get("_etapa_procesal"),
-            _campos_finales=locals().get("_campos_finales"),
+        _guardar_campos(
+            sabido,
+            await self._la_revision_de_las_citas(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_7)),
+            _CAMPOS_DE_LA_ETAPA_7,
         )
+        _guardar(
+            sabido, self._la_confianza_y_el_piloto(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_12))
+        )
+        _guardar_campos(
+            sabido,
+            await self._las_redes_del_final(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_6)),
+            _CAMPOS_DE_LA_ETAPA_6,
+        )
+        return self._armar_el_resultado(data, **_tomar(sabido, _ENTRADAS_DE_LA_ETAPA_5))
 
     def _calcular_score(
         self,
