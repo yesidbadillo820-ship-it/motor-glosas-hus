@@ -38,7 +38,8 @@ Que hace, factura por factura
    sean de esa factura (Yesid, 10-12-2026: "colocaron un hus56454.xml pero
    dentro de ese viene es la hus54541").
 4. La carga en "Cargar paquete", comprueba que el portal la vea completa
-   (facturas completas = 1, pendientes = 0, archivos sin asociar = 0) y
+   (facturas para enviar = 1, pendientes = 0, archivos sin asociar = 0; hasta el
+   10-12-2026 el portal decia "Facturas completas") y
    oprime "Enviar paquete". Si el portal muestra "Avisos de soportes" y pide
    confirmar, NO la manda asi: queda en REVISAR con los avisos (Yesid,
    10-12-2026: "revisar los avisos y corregirlos").
@@ -2368,7 +2369,10 @@ class Portal:
             return int(m.group(1)) if m else None
 
         return {
-            "completas": num(r"Facturas completas"),
+            # El 11-12-2026 el portal cambio "Facturas completas" por "Facturas para enviar"
+            # (pantallazo de Yesid, HUS591699). Con el letrero viejo el robot no veia el
+            # numero y dejaba todas en REVISAR ("el portal dice None..."). Se leen los dos.
+            "completas": num(r"Facturas\s+(?:completas|para\s+enviar)"),
             "pendientes": num(r"Facturas pendientes"),
             "sin_asociar": num(r"Archivos sin asociar"),
         }
@@ -2495,9 +2499,14 @@ class Portal:
             ], []
         c = self._contadores(t)
         problemas = []
-        if c["completas"] != len(facturas):
+        if c["completas"] is None:
             problemas.append(
-                f"el portal dice {c['completas']} factura(s) completa(s) y deberian ser {len(facturas)}"
+                'no veo en Cargar paquete el numero de "Facturas para enviar": el portal pudo'
+                " cambiar otra vez ese letrero. Mande la foto a Claude"
+            )
+        elif c["completas"] != len(facturas):
+            problemas.append(
+                f"el portal dice {c['completas']} factura(s) para enviar y deberian ser {len(facturas)}"
             )
         if c["pendientes"]:
             problemas.append(f"facturas pendientes: {c['pendientes']}")
