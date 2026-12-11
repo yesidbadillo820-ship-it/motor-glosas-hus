@@ -17256,6 +17256,21 @@ _SALIDAS_DE_LA_ETAPA_12 = (
 )
 
 
+#: Lo que la etapa 13 (`GlosaService._lo_que_se_sabe_de_la_glosa`) le devuelve a `analizar`.
+_SALIDAS_DE_LA_ETAPA_13 = (
+    "_etapa_procesal",
+    "_sin_soporte_alguno",
+    "eps_key",
+    "es_extemporanea",
+    "es_ratificacion",
+    "es_tarifa",
+    "es_urgencia",
+    "tiene_contrato",
+    "tiene_pdf",
+    "tipo_glosa",
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -18848,6 +18863,97 @@ class GlosaService:
                 documentos_a_la_vista = _etapa8["documentos_a_la_vista"]
         _lo_que_queda = locals()
         return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_10}
+
+    def _lo_que_se_sabe_de_la_glosa(
+        self,
+        data: GlosaInput,
+        *,
+        _fecha_servicio,
+        _sin_extemporaneidad,
+        contexto_pdf,
+        contratos_db,
+        dias,
+        prefijo,
+        texto_base,
+    ) -> dict:
+        """Etapa 13 de `analizar`: lo que se sabe de la glosa antes de elegir el camino.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones entre la etapa 3 (`_contar_los_dias`) y la etapa 9
+        (`_elegir_el_camino`), movidos tal cual, con sus comentarios y en el mismo orden: el
+        tipo de glosa, si es extemporánea, la etapa procesal y si es una ratificación, si
+        hay soportes (y el aviso cuando no hay ninguno), si es una urgencia, si es de
+        tarifa, la entidad y si hay contrato.
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después.
+        """
+        # CORRECCIÓN: inicializar tipo_glosa antes de usarlo para evitar UnboundLocalError
+        tipo_glosa = self._determinar_tipo_glosa(prefijo, texto_base)
+
+        es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA and not _sin_extemporaneidad
+        # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
+        # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
+        # para avisar al gestor con un badge y ajustar la defensa procesal.
+        _etapa_procesal, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
+        tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
+        # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
+        # Ni un soporte leído ni ninguno conocido en el servidor de radicación
+        # para esta factura. El freno del final (decisión de Yesid del 09-10), el
+        # segundo intento, el prompt y los ejemplos usan esta misma prueba. Con el
+        # archivo en el servidor y el texto sin leer (cargue masivo, respuesta
+        # automática) el motor sí sabe que está, y le pide a la IA nombrarlo.
+        _sin_soporte_alguno = not tiene_pdf
+        if _sin_soporte_alguno:
+            try:
+                from app.services.anexos_soportes import el_servidor_tiene_soportes
+
+                _sin_soporte_alguno = not el_servidor_tiene_soportes(
+                    getattr(data, "numero_factura", "")
+                )
+            except Exception as _e_ss:
+                logger.debug(f"[SIN-SOPORTES] servidor no consultado: {_e_ss}")
+        es_urgencia = "URGENCIA" in texto_base or "URGENTE" in texto_base
+        # Es tarifa SOLO si el prefijo del código es TA. FA=facturación,
+        # SO=soportes, AU=autorización, CO=cobertura, etc. NO inferir
+        # "tarifa" del texto libre porque genera falsos positivos (ej.
+        # FA0801 cuyo motivo menciona "valores pactados" pero NO es TA).
+        es_tarifa = prefijo == "TA"
+
+        eps_key = str(data.eps).upper().replace(" / SIN DEFINIR", "").strip()
+        # 16-09-2026 — EL DEFECTO MÁS CARO DEL CARGUE DEL 16-09.
+        #
+        # Esta línea leía SOLO `contratos_db`. Si la tabla de contratos del PC
+        # no tiene cargado al pagador, `tiene_contrato` sale en False y la glosa
+        # de tarifa se contesta con el texto de «SIN CONTRATO», que afirma:
+        #
+        #   «NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES … POR LO QUE LA
+        #    FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA»
+        #
+        # Salió 2.785 veces a COOSALUD en el cargue del 16-09. Y la malla
+        # contractual del propio proyecto tiene DOS contratos de COOSALUD
+        # vigentes —68001S00060339-24 y 68001C00060340-24—, los dos a
+        # **SOAT −15%**. O sea que el escrito le estaba diciendo a COOSALUD, por
+        # escrito, que facturó a SOAT pleno cuando lo pactado era SOAT −15%:
+        # eso no es una defensa, es la confesión de la glosa que le pusieron
+        # («mayor valor cobrado»). La entidad sólo tiene que leerlo y ratificar.
+        #
+        # La malla es fuente de verdad del proyecto igual que la tabla, y no
+        # depende de que alguien haya cargado un Excel en ese PC. Basta con que
+        # UNA de las dos conozca el contrato para no negarlo.
+        #
+        # La fecha del servicio se calculó al empezar el análisis
+        # (`_fecha_servicio`, 25-09-2026).
+        tiene_contrato = (
+            eps_key in (contratos_db or {})
+            or _la_malla_conoce_contrato(eps_key, _fecha_servicio)
+            # MG-13 pieza 3a (26-10-2026, decisión de Yesid): con el contrato que
+            # confirmó coordinación, una glosa de tarifa sale «como EPS con
+            # contrato», sin el texto fijo de «sin contrato» ni el RE9602.
+            or _hay_contrato_confirmado(eps_key)
+        )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_13}
 
     def _elegir_el_camino(
         self,
@@ -27695,70 +27801,28 @@ class GlosaService:
         _sin_extemporaneidad = _etapa3.sin_extemporaneidad
         _acept_ips_det = _etapa3.acept_ips_det
 
-        # CORRECCIÓN: inicializar tipo_glosa antes de usarlo para evitar UnboundLocalError
-        tipo_glosa = self._determinar_tipo_glosa(prefijo, texto_base)
-
-        es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA and not _sin_extemporaneidad
-        # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
-        # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
-        # para avisar al gestor con un badge y ajustar la defensa procesal.
-        _etapa_procesal, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
-        tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
-        # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
-        # Ni un soporte leído ni ninguno conocido en el servidor de radicación
-        # para esta factura. El freno del final (decisión de Yesid del 09-10), el
-        # segundo intento, el prompt y los ejemplos usan esta misma prueba. Con el
-        # archivo en el servidor y el texto sin leer (cargue masivo, respuesta
-        # automática) el motor sí sabe que está, y le pide a la IA nombrarlo.
-        _sin_soporte_alguno = not tiene_pdf
-        if _sin_soporte_alguno:
-            try:
-                from app.services.anexos_soportes import el_servidor_tiene_soportes
-
-                _sin_soporte_alguno = not el_servidor_tiene_soportes(
-                    getattr(data, "numero_factura", "")
-                )
-            except Exception as _e_ss:
-                logger.debug(f"[SIN-SOPORTES] servidor no consultado: {_e_ss}")
-        es_urgencia = "URGENCIA" in texto_base or "URGENTE" in texto_base
-        # Es tarifa SOLO si el prefijo del código es TA. FA=facturación,
-        # SO=soportes, AU=autorización, CO=cobertura, etc. NO inferir
-        # "tarifa" del texto libre porque genera falsos positivos (ej.
-        # FA0801 cuyo motivo menciona "valores pactados" pero NO es TA).
-        es_tarifa = prefijo == "TA"
-
-        eps_key = str(data.eps).upper().replace(" / SIN DEFINIR", "").strip()
-        # 16-09-2026 — EL DEFECTO MÁS CARO DEL CARGUE DEL 16-09.
-        #
-        # Esta línea leía SOLO `contratos_db`. Si la tabla de contratos del PC
-        # no tiene cargado al pagador, `tiene_contrato` sale en False y la glosa
-        # de tarifa se contesta con el texto de «SIN CONTRATO», que afirma:
-        #
-        #   «NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES … POR LO QUE LA
-        #    FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA»
-        #
-        # Salió 2.785 veces a COOSALUD en el cargue del 16-09. Y la malla
-        # contractual del propio proyecto tiene DOS contratos de COOSALUD
-        # vigentes —68001S00060339-24 y 68001C00060340-24—, los dos a
-        # **SOAT −15%**. O sea que el escrito le estaba diciendo a COOSALUD, por
-        # escrito, que facturó a SOAT pleno cuando lo pactado era SOAT −15%:
-        # eso no es una defensa, es la confesión de la glosa que le pusieron
-        # («mayor valor cobrado»). La entidad sólo tiene que leerlo y ratificar.
-        #
-        # La malla es fuente de verdad del proyecto igual que la tabla, y no
-        # depende de que alguien haya cargado un Excel en ese PC. Basta con que
-        # UNA de las dos conozca el contrato para no negarlo.
-        #
-        # La fecha del servicio se calculó al empezar el análisis
-        # (`_fecha_servicio`, 25-09-2026).
-        tiene_contrato = (
-            eps_key in (contratos_db or {})
-            or _la_malla_conoce_contrato(eps_key, _fecha_servicio)
-            # MG-13 pieza 3a (26-10-2026, decisión de Yesid): con el contrato que
-            # confirmó coordinación, una glosa de tarifa sale «como EPS con
-            # contrato», sin el texto fijo de «sin contrato» ni el RE9602.
-            or _hay_contrato_confirmado(eps_key)
+        # ── Etapa 13 (Fase 2 de la auditoría): movida tal cual a `_lo_que_se_sabe_de_la_glosa`. Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _etapa13 = self._lo_que_se_sabe_de_la_glosa(
+            data,
+            _fecha_servicio=_fecha_servicio,
+            _sin_extemporaneidad=_sin_extemporaneidad,
+            contexto_pdf=contexto_pdf,
+            contratos_db=contratos_db,
+            dias=dias,
+            prefijo=prefijo,
+            texto_base=texto_base,
         )
+        _etapa_procesal = _etapa13["_etapa_procesal"]
+        _sin_soporte_alguno = _etapa13["_sin_soporte_alguno"]
+        eps_key = _etapa13["eps_key"]
+        es_extemporanea = _etapa13["es_extemporanea"]
+        es_ratificacion = _etapa13["es_ratificacion"]
+        es_tarifa = _etapa13["es_tarifa"]
+        es_urgencia = _etapa13["es_urgencia"]
+        tiene_contrato = _etapa13["tiene_contrato"]
+        tiene_pdf = _etapa13["tiene_pdf"]
+        tipo_glosa = _etapa13["tipo_glosa"]
 
         # ── Etapa 9 (Fase 2 de la auditoría): movida tal cual a `_elegir_el_camino`. Lo que algún
         # camino no crea va y vuelve como no existía (`_NO_EXISTE`).

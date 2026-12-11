@@ -275,9 +275,11 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     después de escribir (328 renglones) mudado tal cual a `_despues_de_escribir`.
   - 10-12: **etapa 12 hecha**, en la rama `opencode/auditoria-fase-2-etapa-12`: la
     confianza y el piloto (128 renglones) mudados tal cual a `_la_confianza_y_el_piloto`.
-    - Siguen: las etapas 13 a 14, ya mudadas en ramas locales, una por PR.
+  - 10-12: **etapa 13 hecha**, en la rama `opencode/auditoria-fase-2-etapa-13`: lo que se
+    sabe de la glosa (64 renglones) mudado tal cual a `_lo_que_se_sabe_de_la_glosa`.
+    - Siguen: las etapas 14 a 14, ya mudadas en ramas locales, una por PR.
     - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3r).
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3s).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).
