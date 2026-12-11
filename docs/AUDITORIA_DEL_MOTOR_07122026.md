@@ -33,6 +33,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-6`: sección 3l.
 - La Fase 2, su séptima etapa, el 10-12, en la rama
   `opencode/auditoria-fase-2-etapa-7`: sección 3m.
+- La Fase 2, su octava etapa, el 10-12, en la rama
+  `opencode/auditoria-fase-2-etapa-8`: sección 3n.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -762,6 +764,54 @@ corrigió el motor, el primer día, el revisor de citas y las tres cuentas de la
 
 **Lo que sigue de la Fase 2:** la etapa 8, el camino de la IA (sección 3n).
 
+## 3n. La Fase 2, octava etapa (10-12-2026, rama `opencode/auditoria-fase-2-etapa-8`)
+
+Sale de la rama de la etapa 7 (#1505). El camino de la IA, la rama `else` del
+`if argumento_fijo:` (4.076 renglones), se mudó tal cual a `GlosaService._el_camino_de_la_ia`,
+con sus comentarios y en el mismo orden. Solo se le quitó un nivel de sangría, porque deja de
+estar dentro del `else`. Es todo lo que pasa cuando el escrito lo escribe la IA: arma lo que
+se le manda (la ficha del contrato, las cláusulas, los ejemplos, el plan de beneficios, la
+dosis, la tarifa…), la llama, revisa lo que devuelve y lo corrige.
+
+**Las trampas, revisadas antes de mudar.**
+
+- **Entran 64 valores.** 48 existen siempre al llegar ahí y van por su nombre. 16 los crea
+  algún camino y otro no, y van como `_NO_EXISTE` cuando no existen; la etapa los borra
+  antes de empezar, como en la etapa 7.
+- **Salen 47.** 33 existen siempre al terminar, y 14 solo en algunos caminos: vuelven como
+  `_NO_EXISTE` cuando no existen, y `analizar` solo guarda los que existen. Lo que no se
+  creó sigue sin existir, igual que antes. La lista está en `_SALIDAS_DE_LA_IA`.
+- **Lo que leen de afuera sus 12 funciones internas y sus comprensiones (35 en total)** es
+  lo mismo que antes, comparado uno por uno.
+- **Ningún `return` de `analizar` adentro:** los 11 que hay son de esas funciones internas.
+- **Las pruebas que leen el texto de `analizar`:** ninguna se tocó; la etapa se agregó a
+  `ETAPAS_DE_ANALIZAR`, y las 47 que leen el texto del motor pasan (1.937 pruebas).
+
+**Un arreglo de la etapa 6, que viaja en esta (11-12-2026).** Al partir las etapas por
+dentro (Fase 2b, sección 3u) se vio un cambio que la etapa 6 metió sin querer. La red del
+soporte que el anexo sí exige pregunta `"_documento_precisado" in locals()` para saber si
+escribió la IA. Desde la etapa 6, ese nombre le llegaba como None cuando no existía, y
+entonces la pregunta daba siempre que sí. Con una glosa SO, en defensa, y el escrito de la
+plantilla o de la abstención, la red corría, y antes no. En el PC no cambió ningún
+resultado, y se comprobó con el motor completo: la plantilla no corre (`PLANTILLAS_CODIGO`
+está vacío), y con la abstención el escrito sale igual con y sin el arreglo, porque su texto
+fijo no trae las frases que busca esa red. La etapa 6 ya se fusionó (#1503), así que el
+arreglo viaja aquí. Ahora le llega como `_NO_EXISTE` y la etapa lo borra al empezar, como
+las demás entradas que algún camino no crea: la pregunta vuelve a dar lo de antes. Una
+prueba nueva, `tests/test_services/test_lo_que_se_pregunta_si_existe.py`, mira todo el motor
+y no deja que vuelva a pasar. Falla con el código de la etapa 6 y pasa con este.
+
+**Comprobado.**
+
+- Las 178 sentencias y los 1.197 comentarios se compararon con el original, uno por uno:
+  idénticos.
+- Se dañó a propósito, uno por uno, una muestra de 8 de los 64 valores que recibe la etapa: los que algún camino no crea y algunos de los que van por su nombre (cambiados por lo que llegaría si se perdieran en el camino). La red notó 4 de 8. No notó `_ficha_vig`, `_parr_tar`, `ctx_oficial`, `documentos_a_la_vista`: ninguna prueba recorre un camino donde ese valor cambie el escrito. La mudanza lo pasa igual (comprobado con el árbol de Python), pero queda dicho que ninguna prueba lo cuida.
+- La batería completa, VERDE: 39.497 pruebas pasan y 112 se saltan, en 26 min 4 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,32 %, y el piso de la Fase 1.3 subió de 87,80 % a 88,00 %.
+
+`analizar` queda en 1.750 renglones (5.695 después de la etapa 7).
+
+**Lo que sigue de la Fase 2:** la etapa 9, elegir el camino (sección 3o).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -782,7 +832,7 @@ corrigió el motor, el primer día, el revisor de citas y las tres cuentas de la
    otra (sección 3e).
 7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i), y Yesid
    las fusionó el 09-12 (#1449, #1450 y #1452). El 10-12 escribió «sigue y no te detengas,
-   completa todo el plan», y se hicieron las etapas 4 a 7 (secciones 3j a 3m). *Lo entendió
+   completa todo el plan», y se hicieron las etapas 4 a 8 (secciones 3j a 3n). *Lo entendió
    Claude:* las fusiones y esa orden dicen que la Fase 2 sigue. Si prefiere que espere, los
    PR de las etapas se quedan en borrador y no se sigue con la siguiente.
 
