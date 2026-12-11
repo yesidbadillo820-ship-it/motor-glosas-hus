@@ -570,8 +570,22 @@ Lo que cuesta volver a probar una que sigue mal se midió en los 4 registros del
 - una con un archivo malo por dentro tarda 1 segundo, porque se ve antes de subir nada.
 
 En la corrida del 10 y 11-12, 235 de las 339 que tuvieron aviso se probaron más de una
-vez, siempre con el mismo aviso. Si se vuelve a correr con las 337 sin arreglar, son unos
-87 minutos de ventana, o unos 22 con 4 ventanas.
+vez, siempre con el mismo aviso. Si se vuelve a correr con las 337 sin arreglar, con el
+promedio (21 s) son unas 2 horas de ventana, o unos 30 minutos con 4 ventanas. Primero se
+le dijo a Yesid 22 minutos, con la mediana, y se corrigió al pasarle los comandos.
+
+**Los comandos para volver a cargarlas.** Yesid: «pasame los comandos para corrr
+nuevamente el bot para que radique lo que ya estan corrigiendo». Se le pasaron, desde
+`C:\motor-glosas\repo` y en sesión normal:
+- comprobar que el robot pese 183.905 bytes, o correr el autodespliegue con `YA`;
+- cerrar las ventanas del robot que sigan abiertas, también las de la copia vieja de D:;
+- abrir la ventana 1 con la opción 3, que hace el piloto, y las ventanas 2, 3 y 4 después
+  de que la 1 diga «PILOTO BIEN»;
+- al terminar, correr la opción 6 y `lista_revisar_coosalud.py`, que da la lista de lo que
+  falta.
+
+Si todas están arregladas, son unos 40 minutos con 4 ventanas: una radicada tarda 22 s en
+promedio. A eso se suma el arranque.
 
 #### PENDIENTE
 - **Yesid:**
@@ -633,7 +647,7 @@ vez, siempre con el mismo aviso. Si se vuelve a correr con las 337 sin arreglar,
   el equipo ya las corrigió: 16 segundos cada una, medido el 11-12. Se podrían saltar sin
   ir al portal las que siguen sin el soporte que pidió el aviso y con los mismos archivos.
   Lo propone Claude, y solo se hace si Yesid dice que sí, por dos razones:
-  - hoy el costo es chico: unos 22 minutos con 4 ventanas si ninguna está arreglada;
+  - hoy el costo es chico: unos 30 minutos con 4 ventanas si ninguna está arreglada;
   - el riesgo es saltarse una que el equipo arregló de otra forma, por ejemplo cambiando
     el RIPS y no agregando el soporte. Esa se quedaría sin radicar y se podría vencer.
 
