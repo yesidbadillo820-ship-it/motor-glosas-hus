@@ -4061,13 +4061,21 @@ def correr(args) -> int:
                             "  Esa ya estaba radicada (no se envio nada): el piloto sigue con la siguiente."
                         )
                         continue
-                    if r == R_REVISAR and sin_mandar < 5:
+                    if r == R_REVISAR:
                         # v5: no se mando (avisos, un archivo de otra factura...): nada que
                         # comprobar todavia. Si no, una factura con avisos paraba toda la noche.
+                        # 11-12-2026: sin tope. Con tope de 5, el piloto de Yesid paro en la
+                        # sexta (5 con avisos de soportes y 1 con el PDE de otra factura).
+                        # Nada de eso se manda: sigue hasta la primera que el portal reciba.
                         sin_mandar += 1
                         log(
                             "  Esa no se mando y quedo en REVISAR: el piloto sigue con la siguiente."
                         )
+                        if sin_mandar % 10 == 0:
+                            log(
+                                f"  (van {sin_mandar} sin mandar en el piloto: sigo buscando la"
+                                " primera que el portal reciba)"
+                            )
                         continue
                     if r != R_RADICADA:
                         log(

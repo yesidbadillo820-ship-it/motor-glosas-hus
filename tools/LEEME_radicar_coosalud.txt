@@ -75,7 +75,9 @@ v5 (10-12-2026, noche): para dejarlo solo toda la noche sin que se quede pegado.
   lee. Al terminar hace una RONDA FINAL: baja los acuses que quedaron
   validando y repite una vez lo que falló (antes lo busca en el portal).
 - El piloto ya no para si la primera factura queda en REVISAR sin mandarse
-  (por ejemplo, por avisos): sigue con la siguiente, hasta 5.
+  (por ejemplo, por avisos): sigue con la siguiente. Desde el 11-12-2026 no
+  tiene tope (antes paraba en la sexta): busca la primera que el portal
+  reciba, y cada 10 sin mandar lo dice en pantalla.
 - Espera 30 segundos la validación de cada envío (120 en la opción 4); lo que
   no alcanzó a validar baja su acuse en la ronda final.
 - La opción 4 manda hasta 10 facturas por envío (antes 30). Si un paquete

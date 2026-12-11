@@ -1660,6 +1660,45 @@ class TestV5ContraLaReplica:
         assert sorted(enviados) == sorted(set(enviados))  # ninguna dos veces
 
 
+CON_AVISOS = [f"HUS70003{i}" for i in range(6)]
+
+
+@pytest.fixture
+def replica_muchos_avisos():
+    from .replica_portal_coosalud import ESTADO, arrancar
+
+    srv, url = arrancar(avisos=CON_AVISOS, validacion_s=0.3)
+    yield url, ESTADO
+    srv.shutdown()
+    srv.server_close()
+
+
+class TestElPilotoNoParaPorLasQueNoSeMandan:
+    """11-12-2026, 08:48: el piloto de Yesid paró en la sexta factura sin mandar nada
+    (5 con «Avisos de soportes» y 1 con el PDE de otra factura). Tenía tope de 5, y
+    ninguna de esas se manda: el piloto sigue hasta la primera que el portal reciba."""
+
+    def test_seis_con_avisos_y_la_septima_se_radica(self, tmp_path, replica_muchos_avisos):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_muchos_avisos
+        env = _coosalud(tmp_path) / "KARIN" / "ENV-713-"
+        for fac in [*CON_AVISOS, "HUS700039"]:  # en ese orden las toma el robot
+            _factura(env, fac)
+        salida = tmp_path / "salida"
+        base = ["--carpeta", str(_coosalud(tmp_path)), "--salida", str(salida)]
+        assert (
+            rc.main(["--modo", "piloto", "--si", *base, "--portal", url, "--sin-cabeza", *chromium])
+            == 0
+        )
+        ultimos = rc.leer_registros(salida)
+        for fac in CON_AVISOS:
+            assert ultimos[fac]["Resultado"] == rc.R_REVISAR, (fac, ultimos[fac])
+            assert "Avisos de soportes" in ultimos[fac]["Detalle"], fac
+        assert ultimos["HUS700039"]["Resultado"] == rc.R_RADICADA
+        # Ninguna con avisos llegó a mandarse.
+        assert [x["numero"] for x in estado["intentos"] if x["envio"]] == ["HUS700039"]
+
+
 # ---------------------------------------------------------------------------
 # v6: lo que el robot arregla solo (Yesid, 11-12-2026: «me las renombre me las deje
 # listas para enviar»). Los nombres son los de la corrida real de esa mañana.

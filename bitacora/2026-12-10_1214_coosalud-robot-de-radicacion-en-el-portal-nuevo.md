@@ -354,7 +354,7 @@ en cada factura. No se mandó nada mal: las que quedaron en REVISAR por esto est
 por fuera, y el robot las vuelve a mandar en la corrida siguiente.
 - El arreglo: el robot lee los dos letreros. Si el portal lo cambia otra vez, ya no dice
   «None»: dice que no ve el número de «Facturas para enviar» y que manden la foto.
-- Se le pasó primero ese arreglo solo (commit 99cd6cb5), con el piloto en una ventana
+- Se le pasó primero ese arreglo solo (en su propio commit), con el piloto en una ventana
   antes de abrir las otras 3: si cambió algo más en el resumen del envío, se ve en el
   piloto.
 
@@ -392,6 +392,27 @@ cómo sale el texto de una factura real del HUS. Si el número sale partido o el
 no sale, la v6 no la tipifica y la deja en REVISAR, como antes: el error posible es no
 arreglarla, nunca tipificar mal.
 
+**El piloto que paró en la sexta (08:48).** Yesid: «se quedo y no envio mas». El robot no
+estaba pegado. El piloto dejaba pasar hasta 5 facturas que no se mandaban, y paraba en la
+sexta. Esa mañana, en la ventana 1:
+- 5 de las 6 primeras traían «Avisos de soportes». Al darle «Enviar paquete», el portal
+  decía que faltaba el DQX (descripción quirúrgica) en HUS589652 y HUS590762, el PDX
+  (resultado de apoyo diagnóstico) en HUS595546 y HUS590776, y el HAU (hoja de urgencias)
+  en HUS600017.
+- La otra, HUS590747, tiene un PDE que habla de la HUS590774.
+
+Por la regla de Yesid del 10-12 (CO-38), ninguna de esas se manda, así que no había nada
+que cuidar con el tope. Ahora el piloto sigue hasta la primera que el portal reciba, y
+cada 10 sin mandar avisa que sigue buscando. Lo propuso Claude, como arreglo del robot:
+no cambia ninguna regla de Yesid. Queda por ver si el portal empezó a exigir esos
+soportes en más facturas que el 10-12. Eso lo dirá el `INCONSISTENCIAS` o el registro de
+la primera corrida completa.
+
+El PR de la rama (v1 a v5) se fusionó a las 08:20, antes de que subiera el arreglo del
+letrero. El letrero, la v6 y el piloto van en un PR nuevo, desde la misma rama rehecha
+sobre `motor-glosas`. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no
+lee el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
+
 #### PENDIENTE
 - **Yesid:**
   - correr la v6: una ventana con la opción 3 hasta «PILOTO BIEN» y después las otras 3.
@@ -417,9 +438,10 @@ arreglarla, nunca tipificar mal.
   - del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
     10:26): el PASO 2 completo y la LISTA.
 - **Claude:**
-  - la batería VERDE de la v6, y el PR en borrador de la rama
-    `claude/radicar-coosalud-17969231359215`. Hasta que se fusione, el robot y el
-    informe se corren desde la carpeta de D:, con `.\`;
+  - la batería VERDE del letrero, la v6 y el piloto sin tope, y el PR nuevo en borrador
+    de la rama `claude/radicar-coosalud-17969231359215` (el #1506 ya se fusionó con v1
+    a v5). Hasta que se fusione el nuevo, el robot y el informe se corren desde la
+    carpeta de D:, con `.\`;
   - la tarjeta del robot en la página Robots del motor (CO-32).
 - **Sin probar todavía:**
   - la v6 contra las carpetas reales. Falta ver la factura en PDF de verdad (el CUFE, el
@@ -443,6 +465,10 @@ arreglarla, nunca tipificar mal.
   robot no las ve, y nadie se entera.
 - Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
   puede corregir solo, se agrega.
+- Cada vez que el robot vuelve a correr, intenta otra vez las que tuvieron avisos (unos
+  35 segundos cada una), por si el equipo ya las corrigió. Si son muchas, dejarlas al
+  final de la fila, y saltarlas si su carpeta no cambió desde el aviso. Lo propone
+  Claude; está pendiente.
 
 #### CHANGELOG
 **Primera versión (mañana del 10-12):**
@@ -571,7 +597,8 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
 - **`tools/radicar_coosalud_portal.py`:**
   - `Portal._contadores()` lee «Facturas completas» o «Facturas para enviar». Sin
     ninguno, `_esperar_lectura()` lo dice claro, en vez de «None factura(s)».
-  - Commit aparte, 99cd6cb5, para dárselo primero a Yesid.
+  - Va en su propio commit («el robot lee el letrero nuevo»), para dárselo primero a
+    Yesid.
   - v6: `prefijo_volteado()` y su uso en `corregir_nombre()`, que ya no confunde el
     prefijo corregido con «prefijo en mayuscula».
   - v6: `parece_factura_por_nombre()`, `factura_por_dentro()` (con `RE_ES_FACTURA` y
@@ -581,6 +608,11 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
     XML, el RIPS y el CUV por dentro; el CUV en PDF; y el porqué en cada REVISAR.
   - `XML_JSON_MAX` (50 MB): no se lee un XML o un JSON más grande.
   - La cabecera dice lo de la v6.
+  - El piloto ya no tiene tope de 5 para las que quedan en REVISAR sin mandarse; cada 10
+    lo dice en pantalla.
+- **`tests/test_tools/test_radicar_coosalud_portal.py`, el piloto:**
+  `TestElPilotoNoParaPorLasQueNoSeMandan`, contra la réplica: 6 con avisos y la séptima
+  se radica. Con el tope de antes falla, porque la HUS700039 no se manda.
 - **`tests/test_tools/replica_portal_coosalud.py`:** el recuadro «Envío» con el letrero y
   la ayuda nuevos.
 - **`tests/test_tools/test_radicar_coosalud_portal.py`:**
