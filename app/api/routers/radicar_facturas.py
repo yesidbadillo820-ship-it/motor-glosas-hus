@@ -30,6 +30,7 @@ from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.services import armar_paquete, radicar_marcas
 from app.services import radicar_facturas as svc
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/radicar-facturas", tags=["radicar-facturas"])
 
@@ -168,7 +169,11 @@ def revisar(
     return _revisado(db, entidad, mes, ver, buscar, svc.TOPE_FILAS)
 
 
-@router.get("/revisar/excel", summary="Paso 1: lo que está a la vista, en Excel y sin tope")
+@router.get(
+    "/revisar/excel",
+    summary="Paso 1: lo que está a la vista, en Excel y sin tope",
+    dependencies=[Depends(tope_por_minuto("10/minute"))],
+)
 def revisar_excel(
     entidad: str = Query("", max_length=200),
     mes: str = Query("", pattern=_MES),

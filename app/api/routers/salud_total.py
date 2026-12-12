@@ -36,6 +36,7 @@ from app.services.salud_total_service import (
     generar_txt_respuesta,
     procesar_glosas_salud_total,
 )
+from app.core.rate_limit import tope_por_minuto
 
 logger = logging.getLogger("motor_glosas")
 
@@ -241,7 +242,7 @@ async def analizar_con_ia(
     }
 
 
-@router.post("/procesar")
+@router.post("/procesar", dependencies=[Depends(tope_por_minuto("30/minute"))])
 async def procesar_glosas(
     file: UploadFile = File(None),
     tipo_respuesta: str = Form("extemporanea"),

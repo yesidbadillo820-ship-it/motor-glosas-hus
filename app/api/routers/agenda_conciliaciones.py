@@ -26,6 +26,7 @@ from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
 from app.services import agenda_conciliaciones as svc
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/agenda-conciliaciones", tags=["agenda-conciliaciones"])
 
@@ -287,7 +288,7 @@ async def importar_confirmar(
     return resultado
 
 
-@router.get("/exportar.xlsx")
+@router.get("/exportar.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar(
     anio: Optional[int] = None,
     db: Session = Depends(get_db),

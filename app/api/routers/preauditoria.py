@@ -53,6 +53,7 @@ from app.services import preauditoria_atencion_service as atencion_svc
 from app.services import preauditoria_service as svc
 from app.services.codigo_auditor import codigo_de_usuario, codigo_desde_nombre
 from app.services.oficio_devolucion_pdf import generar_pdf_oficio_devolucion
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/preauditoria", tags=["preauditoria"])
 
@@ -657,7 +658,9 @@ def eliminar_oficios_masivo(
     return {"eliminados": eliminados, "rechazados": rechazados}
 
 
-@router.get("/oficios/{oficio_id}/export-adres.xlsx")
+@router.get(
+    "/oficios/{oficio_id}/export-adres.xlsx", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
 def exportar_oficio_adres(
     oficio_id: int,
     db: Session = Depends(get_db),
@@ -1209,7 +1212,7 @@ def historial_factura(
     }
 
 
-@router.get("/consolidado/export.xlsx")
+@router.get("/consolidado/export.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_consolidado(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
@@ -1415,7 +1418,9 @@ def eliminar_oficio_devolucion(
     return res
 
 
-@router.get("/oficios-devolucion/{dev_id}/pdf")
+@router.get(
+    "/oficios-devolucion/{dev_id}/pdf", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
 def descargar_pdf_oficio_devolucion(
     dev_id: int,
     db: Session = Depends(get_db),
@@ -1506,7 +1511,7 @@ def descargar_pdf_oficio_devolucion(
 # ------------------------------------------------------------------
 
 
-@router.get("/estadisticas/informe.xlsx")
+@router.get("/estadisticas/informe.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def informe_gestion(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),

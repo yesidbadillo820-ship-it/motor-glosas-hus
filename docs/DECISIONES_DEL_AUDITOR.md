@@ -15442,6 +15442,24 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   → *Resuelta el 09-12-2026 (G-73). Yesid: «(3) deje 480; (2) y (5) confirmadas; (4) con
   los números del PC.»*
 
+- **P-323 · Los topes de las descargas (Fase 3.4 de la auditoría, lo que faltó).** El plan
+  de la auditoría pedía «límites por costo en rutas de IA y exportación», y la señal de la
+  sección 7, «todas las de IA y exportación»; el 07-12 solo se pusieron los de las 13 rutas
+  de IA. Con la orden «sigue y no te detengas, completa todo el plan» *(11-12-2026 ·
+  Yesid)*, Claude les puso tope por minuto, por persona, a las 61 rutas que arman un Excel,
+  un PDF, un ZIP o un CSV (rama `opencode/auditoria-fase-3-4-exportaciones`, sección 3c de
+  la guía). *Lo propuso Claude* (los números y qué ruta va en cuál):
+  - 10 por minuto para el motor entero o un informe de muchas entidades (22 rutas);
+  - 30 para un paquete de muchos documentos o una acción que lo arma (15);
+  - 60 para un documento, como «Analizar» (24);
+  - sin tope, cada una con su razón, las 28 que entregan algo ya guardado, los avisos en
+    vivo y los archivos fijos de la página.
+
+  *Decide Yesid:* si esos números le sirven. Si una persona o un robot se topa con «Se
+  pidió este archivo muchas veces seguidas», se sube el de esa ruta.
+  *(11-12-2026 · chat de la Fase 2 ·
+  `bitacora/2026-12-11_1607_auditoria-fase-3-4-el-tope-de-las-exportaciones.md`)*
+
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**

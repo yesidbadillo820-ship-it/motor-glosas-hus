@@ -201,6 +201,35 @@ manejadores de `index.html` a archivos (o darles nonce): es trabajo de semanas, 
 pantalla, y los avisos de una sesión de prueba dicen por dónde empezar. Y la renovación
 silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minutos.
 
+**3.4, lo que faltó: las exportaciones (11-12-2026, rama
+`opencode/auditoria-fase-3-4-exportaciones`).** El plan pedía «límites por costo en rutas de
+IA y exportación», y la señal de la sección 7, «todas las de IA y exportación». El 07-12 solo
+se pusieron las 13 de IA. Lo vio Claude el 11-12, al repasar la sección 7 con la orden de
+Yesid «sigue y no te detengas, completa todo el plan». De las 90 rutas que entregan un
+archivo, en 27 archivos, solo una tenía tope, y era de IA.
+
+| Qué arma la ruta | Tope por minuto, por persona | Rutas |
+|---|---|---|
+| El motor entero, o un informe de muchas entidades | 10 | 22 |
+| Un paquete de muchos documentos, o una acción que lo arma | 30 | 15 |
+| Un documento: el de una glosa, un acta, un oficio | 60, como «Analizar» | 24 |
+| Un archivo ya guardado, los avisos en vivo, los archivos fijos de la página | sin tope, cada una con su razón | 28 |
+
+- **Cómo.** `tope_por_minuto` (`app/core/rate_limit.py`) va en la ruta como dependencia, no
+  como `@limiter.limit`: con las anotaciones diferidas, que usan 12 de los 21 archivos
+  tocados, el decorador no deja arrancar el motor (lo que pasó el 08-12). Cuenta en el
+  mismo almacén y con la misma llave que los topes de IA: la persona, o la dirección si no
+  hay sesión. Cada ruta lleva su propia cuenta.
+- **Los robots no lo alcanzan.** El que más baja, el PDF radicable de cada factura
+  (`tools/radicador_comun.py`), pide uno por factura, entre los pasos del portal. El ZIP de
+  lo LISTO de la página nueva va de a 50 por pedido, uno tras otro.
+- **Lo propuso Claude:** los tres topes y qué ruta va en cuál (P-323). Si Yesid quiere otros
+  números, se cambian en la ruta, y la prueba dice cuál lleva cuál.
+- **La prueba.** `tests/test_api/test_las_exportaciones_tienen_tope.py`: cada ruta con su
+  tope, una guardia que no deja entrar una ruta nueva que entregue un archivo sin tope ni
+  razón, y la undécima exportación de todas las glosas en un minuto responde 429 con «Espere
+  un minuto».
+
 ## 3d. La Fase 4.1, hecha (08-12-2026, rama `opencode/auditoria-fase-4`)
 
 Sigue la orden de Yesid del 07-12 en la noche («Sigue implementaciones hasta corregir todo
