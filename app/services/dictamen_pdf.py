@@ -35,6 +35,7 @@ from app.utils.html_a_texto import (
     extraer_tabla_cabecera,
     quitar_cuadros_de_trabajo,
 )
+from app.services.tramos import _NO_EXISTE
 
 _MESES_ES = [
     "enero",
@@ -312,6 +313,294 @@ def _con_su_cierre(
     story.append(KeepTogether(cola + list(cierre)))
 
 
+#: Lo que `_pdf_dictamen_respuesta_firma_y_pie` le devuelve a `generar_pdf_dictamen`.
+_SALIDAS_DE_PDF_DICTAMEN_2 = ()
+
+
+def _pdf_dictamen_respuesta_firma_y_pie(
+    *,
+    BG,
+    GRAY,
+    GRAY_LIGHT,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    cm,
+    colors,
+    doc,
+    linea,
+    papel,
+    st_celda_izq,
+    st_cuerpo,
+    st_lista,
+    st_pie,
+    st_seccion,
+    story,
+) -> dict:
+    """El PDF radicable de una glosa, 2 de 2: la respuesta del hospital (con sus datos, normas y
+    soportes), el espacio de firma y sello, y el pie con los correos.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `generar_pdf_dictamen`, con sus comentarios y
+    en el mismo orden. Agrega al mismo `story` de la función.
+
+    Devuelve, con los mismos nombres, lo que `generar_pdf_dictamen` lee después.
+    """
+    # ── La respuesta del hospital ───────────────────────────────────
+    story.append(Paragraph("RESPUESTA DEL HOSPITAL", st_seccion))
+    for parrafo in papel["respuesta"]:
+        story.append(Paragraph(_parrafo_multilinea(parrafo), st_cuerpo))
+
+    if papel["datos"]:
+        t_srv = Table(
+            [[k, Paragraph(_esc(v), st_celda_izq)] for k, v in papel["datos"]],
+            colWidths=[3.6 * cm, doc.width - 3.6 * cm],
+        )
+        t_srv.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
+                    ("BACKGROUND", (0, 0), (0, -1), BG),
+                    ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        story.append(Spacer(1, 4))
+        story.append(t_srv)
+
+    if papel["normas"]:
+        story.append(Paragraph("FUNDAMENTO NORMATIVO", st_seccion))
+        for i, norma in enumerate(papel["normas"], 1):
+            story.append(Paragraph(f"{i}. {_esc(norma)}", st_lista))
+
+    if papel["soportes"]:
+        story.append(Paragraph("RELACIÓN DE SOPORTES APORTADOS", st_seccion))
+        t_sop = Table(
+            [["#", "Documento"]]
+            + [
+                [str(i), Paragraph(_esc(s), st_celda_izq)]
+                for i, s in enumerate(papel["soportes"], 1)
+            ],
+            colWidths=[1.0 * cm, doc.width - 1.0 * cm],
+            repeatRows=1,
+        )
+        t_sop.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
+                    ("BACKGROUND", (0, 0), (-1, 0), BG),
+                    ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
+                    ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        story.append(t_sop)
+
+    # ── Espacio de firma y sello ────────────────────────────────────
+    t_firma = Table(
+        [
+            ["", ""],
+            ["Firma y sello — ESE HUS", "Fecha de radicación ante la entidad"],
+        ],
+        colWidths=[doc.width / 2.0] * 2,
+    )
+    t_firma.setStyle(
+        TableStyle(
+            [
+                ("LINEABOVE", (0, 1), (0, 1), 0.7, colors.black),
+                ("LINEABOVE", (1, 1), (1, 1), 0.7, colors.black),
+                ("FONTNAME", (0, 1), (-1, 1), "Helvetica"),
+                ("FONTSIZE", (0, 1), (-1, 1), 8),
+                ("TEXTCOLOR", (0, 1), (-1, 1), GRAY),
+                ("TOPPADDING", (0, 0), (-1, 0), 24),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 24),
+            ]
+        )
+    )
+    # ── Pie ─────────────────────────────────────────────────────────
+    # 24-11-2026 — sin «Generado por IA… verificar antes de radicar» ni
+    # «Glosa interna #… Documento generado el…»: son para el gestor, y el papel
+    # es de la entidad (`_contenido_del_papel`). El consecutivo va en la ficha.
+    # 21-09-2026 (Fase 1) — LOS CORREOS DONDE LA ENTIDAD CONTESTA.
+    # Único campo que el papel del navegador traía y este no. Se comparó campo
+    # por campo contra los 22 escritos reales que el motor ya había producido,
+    # y salió éste: sin los correos, la entidad no sabe a dónde responder la
+    # glosa ni a dónde mandar el soporte que falte.
+    correos = Paragraph(
+        "Cualquier información sobre esta respuesta a los correos "
+        "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+        st_pie,
+    )
+    # 28-11-2026: la firma y los correos no quedan solos en la última hoja.
+    _con_su_cierre(
+        story,
+        [Spacer(1, 34), t_firma, Spacer(1, 16), linea, Spacer(1, 5), correos],
+        doc.width,
+        doc.height,
+        titulos=(st_seccion.name,),
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PDF_DICTAMEN_2}
+
+
+#: Lo que `_pdf_dictamen_encabezado_ficha_y_detalle` le devuelve a `generar_pdf_dictamen`.
+_SALIDAS_DE_PDF_DICTAMEN_1 = ("papel",)
+
+
+def _pdf_dictamen_encabezado_ficha_y_detalle(
+    *,
+    BG,
+    GRAY,
+    GRAY_LIGHT,
+    NAVY,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    cm,
+    doc,
+    factura,
+    glosa,
+    linea,
+    paciente_visible,
+    st_celda,
+    st_celda_der,
+    st_celda_izq,
+    st_fecha,
+    st_subtitulo,
+    st_titulo,
+    story,
+) -> dict:
+    """El PDF radicable de una glosa, 1 de 2: el encabezado, la ficha de la glosa y el detalle
+    de lo objetado.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `generar_pdf_dictamen`, con sus comentarios y
+    en el mismo orden. Agrega al mismo `story` de la función.
+
+    Devuelve, con los mismos nombres, lo que `generar_pdf_dictamen` lee después.
+    """
+    # ── Encabezado institucional ────────────────────────────────────
+    story.append(Paragraph("ESE HOSPITAL UNIVERSITARIO DE SANTANDER", st_titulo))
+    story.append(Paragraph("NIT 900.006.037-4 · Bucaramanga, Santander", st_fecha))
+    story.append(Paragraph("RESPUESTA A GLOSA / OBJECIÓN", st_subtitulo))
+    story.append(Paragraph(_esc(_fecha_larga_bogota()), st_fecha))
+    story.append(Spacer(1, 8))
+    story.append(linea)
+    story.append(Spacer(1, 12))
+
+    # ── Lo que va al papel ──────────────────────────────────────────
+    # 21-09-2026 — LOS AVISOS INTERNOS NO VAN EN EL PAPEL QUE SE RADICA.
+    # El dictamen guardado trae antepuestos los recuadros de trabajo (el cruce
+    # de la tarifa, «conceptos sin responder», «cláusulas sin responder»,
+    # «defensa clínica débil», «entidad pagadora corregida»). En pantalla son
+    # justo lo que el auditor tiene que ver; impresos, le entregan al pagador
+    # nuestra deliberación interna —y, en dos de ellos, una confesión—.
+    # Se quitan ACÁ y no en el conversor: el conversor también alimenta la
+    # pantalla, donde los avisos sí deben salir.
+    # 24-11-2026 — Y EL PAPEL SALE LIMPIO, COMO EL DEL DGH (`_contenido_del_papel`).
+    filas_cabecera, papel = _contenido_del_papel(glosa.dictamen or "")
+
+    # ── La ficha ────────────────────────────────────────────────────
+    try:
+        from app.services.resolver_entidad import resolver_entidad_mostrar
+
+        entidad = resolver_entidad_mostrar(
+            eps=getattr(glosa, "eps", None),
+            tercero_nombre=getattr(glosa, "tercero_nombre", None),
+            eps_codigo=getattr(glosa, "eps_codigo", None),
+        )
+    except Exception:
+        entidad = getattr(glosa, "eps", None) or "—"
+    entidad = entidad_para_el_papel(entidad)
+
+    # 26-11-2026 (HUS0000577566): el corte a 90 caracteres dejaba «…BAJO LA MEDIDA
+    # DE TOMA DE POSESIO» en todas las hojas que recibe FAMISANAR. La celda es un
+    # Paragraph y el nombre largo baja de renglón; el tope solo frena un dato roto.
+    datos = [
+        ["Entidad", entidad[:200]],
+        ["Factura", factura],
+    ]
+    paciente = getattr(glosa, "paciente", None) if paciente_visible is None else paciente_visible
+    if paciente:
+        datos.append(["Paciente", str(paciente)[:90]])
+    numero_radicado = getattr(glosa, "numero_radicado", None)
+    if numero_radicado:
+        datos.append(["N° Radicado", str(numero_radicado)[:50]])
+    if getattr(glosa, "id", None):
+        datos.append(["Consecutivo", f"GL-{glosa.id}"])
+
+    t_datos = Table(
+        [[k, Paragraph(_esc(v), st_celda_izq)] for k, v in datos],
+        colWidths=[3.6 * cm, doc.width - 3.6 * cm],
+    )
+    t_datos.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
+                ("BACKGROUND", (0, 0), (0, -1), BG),
+                ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    story.append(t_datos)
+    story.append(Spacer(1, 12))
+
+    # ── El detalle, como el trámite de objeción del DGH ─────────────
+    detalle, total = _filas_del_detalle(filas_cabecera, glosa, papel["servicio"])
+    encab = [
+        "Concepto de la objeción",
+        "Concepto de la respuesta",
+        "Servicio",
+        "Valor objetado",
+        "Valor aceptado",
+    ]
+    filas_pdf = [[Paragraph(f"<font color='white'><b>{c}</b></font>", st_celda) for c in encab]]
+    for fila in detalle + ([total] if total else []):
+        filas_pdf.append(
+            [Paragraph(_esc(c), st_celda_izq) for c in fila[:3]]
+            + [Paragraph(_esc(c), st_celda_der) for c in fila[3:]]
+        )
+    t_det = Table(
+        filas_pdf, colWidths=[4.6 * cm, 4.2 * cm, 3.9 * cm, 2.25 * cm, 2.25 * cm], repeatRows=1
+    )
+    estilo_det = [
+        ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+    ]
+    if total:
+        estilo_det += [("BACKGROUND", (0, -1), (-1, -1), BG), ("SPAN", (0, -1), (2, -1))]
+    t_det.setStyle(TableStyle(estilo_det))
+    story.append(t_det)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PDF_DICTAMEN_1}
+
+
 def generar_pdf_dictamen(glosa, paciente_visible: Optional[str] = None) -> bytes:
     """Genera el PDF radicable de la respuesta de UNA glosa.
 
@@ -452,215 +741,54 @@ def generar_pdf_dictamen(glosa, paciente_visible: Optional[str] = None) -> bytes
 
     story: list = []
 
-    # ── Encabezado institucional ────────────────────────────────────
-    story.append(Paragraph("ESE HOSPITAL UNIVERSITARIO DE SANTANDER", st_titulo))
-    story.append(Paragraph("NIT 900.006.037-4 · Bucaramanga, Santander", st_fecha))
-    story.append(Paragraph("RESPUESTA A GLOSA / OBJECIÓN", st_subtitulo))
-    story.append(Paragraph(_esc(_fecha_larga_bogota()), st_fecha))
-    story.append(Spacer(1, 8))
-    story.append(linea)
-    story.append(Spacer(1, 12))
-
-    # ── Lo que va al papel ──────────────────────────────────────────
-    # 21-09-2026 — LOS AVISOS INTERNOS NO VAN EN EL PAPEL QUE SE RADICA.
-    # El dictamen guardado trae antepuestos los recuadros de trabajo (el cruce
-    # de la tarifa, «conceptos sin responder», «cláusulas sin responder»,
-    # «defensa clínica débil», «entidad pagadora corregida»). En pantalla son
-    # justo lo que el auditor tiene que ver; impresos, le entregan al pagador
-    # nuestra deliberación interna —y, en dos de ellos, una confesión—.
-    # Se quitan ACÁ y no en el conversor: el conversor también alimenta la
-    # pantalla, donde los avisos sí deben salir.
-    # 24-11-2026 — Y EL PAPEL SALE LIMPIO, COMO EL DEL DGH (`_contenido_del_papel`).
-    filas_cabecera, papel = _contenido_del_papel(glosa.dictamen or "")
-
-    # ── La ficha ────────────────────────────────────────────────────
-    try:
-        from app.services.resolver_entidad import resolver_entidad_mostrar
-
-        entidad = resolver_entidad_mostrar(
-            eps=getattr(glosa, "eps", None),
-            tercero_nombre=getattr(glosa, "tercero_nombre", None),
-            eps_codigo=getattr(glosa, "eps_codigo", None),
-        )
-    except Exception:
-        entidad = getattr(glosa, "eps", None) or "—"
-    entidad = entidad_para_el_papel(entidad)
-
-    # 26-11-2026 (HUS0000577566): el corte a 90 caracteres dejaba «…BAJO LA MEDIDA
-    # DE TOMA DE POSESIO» en todas las hojas que recibe FAMISANAR. La celda es un
-    # Paragraph y el nombre largo baja de renglón; el tope solo frena un dato roto.
-    datos = [
-        ["Entidad", entidad[:200]],
-        ["Factura", factura],
-    ]
-    paciente = getattr(glosa, "paciente", None) if paciente_visible is None else paciente_visible
-    if paciente:
-        datos.append(["Paciente", str(paciente)[:90]])
-    numero_radicado = getattr(glosa, "numero_radicado", None)
-    if numero_radicado:
-        datos.append(["N° Radicado", str(numero_radicado)[:50]])
-    if getattr(glosa, "id", None):
-        datos.append(["Consecutivo", f"GL-{glosa.id}"])
-
-    t_datos = Table(
-        [[k, Paragraph(_esc(v), st_celda_izq)] for k, v in datos],
-        colWidths=[3.6 * cm, doc.width - 3.6 * cm],
+    # Fase 2b: movido tal cual a `_pdf_dictamen_encabezado_ficha_y_detalle`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _pdf_dictamen_1 = _pdf_dictamen_encabezado_ficha_y_detalle(
+        BG=BG,
+        GRAY=GRAY,
+        GRAY_LIGHT=GRAY_LIGHT,
+        NAVY=NAVY,
+        Paragraph=Paragraph,
+        Spacer=Spacer,
+        Table=Table,
+        TableStyle=TableStyle,
+        cm=cm,
+        doc=doc,
+        factura=factura,
+        glosa=glosa,
+        linea=linea,
+        paciente_visible=paciente_visible,
+        st_celda=st_celda,
+        st_celda_der=st_celda_der,
+        st_celda_izq=st_celda_izq,
+        st_fecha=st_fecha,
+        st_subtitulo=st_subtitulo,
+        st_titulo=st_titulo,
+        story=story,
     )
-    t_datos.setStyle(
-        TableStyle(
-            [
-                ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
-                ("BACKGROUND", (0, 0), (0, -1), BG),
-                ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-    story.append(t_datos)
-    story.append(Spacer(1, 12))
+    papel = _pdf_dictamen_1["papel"]
 
-    # ── El detalle, como el trámite de objeción del DGH ─────────────
-    detalle, total = _filas_del_detalle(filas_cabecera, glosa, papel["servicio"])
-    encab = [
-        "Concepto de la objeción",
-        "Concepto de la respuesta",
-        "Servicio",
-        "Valor objetado",
-        "Valor aceptado",
-    ]
-    filas_pdf = [[Paragraph(f"<font color='white'><b>{c}</b></font>", st_celda) for c in encab]]
-    for fila in detalle + ([total] if total else []):
-        filas_pdf.append(
-            [Paragraph(_esc(c), st_celda_izq) for c in fila[:3]]
-            + [Paragraph(_esc(c), st_celda_der) for c in fila[3:]]
-        )
-    t_det = Table(
-        filas_pdf, colWidths=[4.6 * cm, 4.2 * cm, 3.9 * cm, 2.25 * cm, 2.25 * cm], repeatRows=1
-    )
-    estilo_det = [
-        ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-    ]
-    if total:
-        estilo_det += [("BACKGROUND", (0, -1), (-1, -1), BG), ("SPAN", (0, -1), (2, -1))]
-    t_det.setStyle(TableStyle(estilo_det))
-    story.append(t_det)
-
-    # ── La respuesta del hospital ───────────────────────────────────
-    story.append(Paragraph("RESPUESTA DEL HOSPITAL", st_seccion))
-    for parrafo in papel["respuesta"]:
-        story.append(Paragraph(_parrafo_multilinea(parrafo), st_cuerpo))
-
-    if papel["datos"]:
-        t_srv = Table(
-            [[k, Paragraph(_esc(v), st_celda_izq)] for k, v in papel["datos"]],
-            colWidths=[3.6 * cm, doc.width - 3.6 * cm],
-        )
-        t_srv.setStyle(
-            TableStyle(
-                [
-                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
-                    ("BACKGROUND", (0, 0), (0, -1), BG),
-                    ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                    ("TOPPADDING", (0, 0), (-1, -1), 3),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ]
-            )
-        )
-        story.append(Spacer(1, 4))
-        story.append(t_srv)
-
-    if papel["normas"]:
-        story.append(Paragraph("FUNDAMENTO NORMATIVO", st_seccion))
-        for i, norma in enumerate(papel["normas"], 1):
-            story.append(Paragraph(f"{i}. {_esc(norma)}", st_lista))
-
-    if papel["soportes"]:
-        story.append(Paragraph("RELACIÓN DE SOPORTES APORTADOS", st_seccion))
-        t_sop = Table(
-            [["#", "Documento"]]
-            + [
-                [str(i), Paragraph(_esc(s), st_celda_izq)]
-                for i, s in enumerate(papel["soportes"], 1)
-            ],
-            colWidths=[1.0 * cm, doc.width - 1.0 * cm],
-            repeatRows=1,
-        )
-        t_sop.setStyle(
-            TableStyle(
-                [
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
-                    ("BACKGROUND", (0, 0), (-1, 0), BG),
-                    ("GRID", (0, 0), (-1, -1), 0.4, GRAY_LIGHT),
-                    ("ALIGN", (0, 0), (0, -1), "CENTER"),
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 3),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ]
-            )
-        )
-        story.append(t_sop)
-
-    # ── Espacio de firma y sello ────────────────────────────────────
-    t_firma = Table(
-        [
-            ["", ""],
-            ["Firma y sello — ESE HUS", "Fecha de radicación ante la entidad"],
-        ],
-        colWidths=[doc.width / 2.0] * 2,
-    )
-    t_firma.setStyle(
-        TableStyle(
-            [
-                ("LINEABOVE", (0, 1), (0, 1), 0.7, colors.black),
-                ("LINEABOVE", (1, 1), (1, 1), 0.7, colors.black),
-                ("FONTNAME", (0, 1), (-1, 1), "Helvetica"),
-                ("FONTSIZE", (0, 1), (-1, 1), 8),
-                ("TEXTCOLOR", (0, 1), (-1, 1), GRAY),
-                ("TOPPADDING", (0, 0), (-1, 0), 24),
-                ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 24),
-            ]
-        )
-    )
-    # ── Pie ─────────────────────────────────────────────────────────
-    # 24-11-2026 — sin «Generado por IA… verificar antes de radicar» ni
-    # «Glosa interna #… Documento generado el…»: son para el gestor, y el papel
-    # es de la entidad (`_contenido_del_papel`). El consecutivo va en la ficha.
-    # 21-09-2026 (Fase 1) — LOS CORREOS DONDE LA ENTIDAD CONTESTA.
-    # Único campo que el papel del navegador traía y este no. Se comparó campo
-    # por campo contra los 22 escritos reales que el motor ya había producido,
-    # y salió éste: sin los correos, la entidad no sabe a dónde responder la
-    # glosa ni a dónde mandar el soporte que falte.
-    correos = Paragraph(
-        "Cualquier información sobre esta respuesta a los correos "
-        "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
-        st_pie,
-    )
-    # 28-11-2026: la firma y los correos no quedan solos en la última hoja.
-    _con_su_cierre(
-        story,
-        [Spacer(1, 34), t_firma, Spacer(1, 16), linea, Spacer(1, 5), correos],
-        doc.width,
-        doc.height,
-        titulos=(st_seccion.name,),
+    # Fase 2b: movido tal cual a `_pdf_dictamen_respuesta_firma_y_pie`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _pdf_dictamen_2 = _pdf_dictamen_respuesta_firma_y_pie(
+        BG=BG,
+        GRAY=GRAY,
+        GRAY_LIGHT=GRAY_LIGHT,
+        Paragraph=Paragraph,
+        Spacer=Spacer,
+        Table=Table,
+        TableStyle=TableStyle,
+        cm=cm,
+        colors=colors,
+        doc=doc,
+        linea=linea,
+        papel=papel,
+        st_celda_izq=st_celda_izq,
+        st_cuerpo=st_cuerpo,
+        st_lista=st_lista,
+        st_pie=st_pie,
+        st_seccion=st_seccion,
+        story=story,
     )
 
     doc.build(story)

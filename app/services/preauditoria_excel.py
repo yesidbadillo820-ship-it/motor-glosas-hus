@@ -51,6 +51,7 @@ from app.services.plazo_envio_facturacion import (
 )
 from app.services.plazo_radicacion import PLAZO_DIAS_HABILES, dictamen_plazo
 from app.services.preauditoria_service import ESTADO_EN_PALABRAS, MARCA_IMPORTACION_HISTORICA
+from app.services.tramos import _NO_EXISTE
 
 FUENTE = "Arial"
 AZUL = "1F3864"
@@ -685,509 +686,55 @@ def lo_que_no_cuadra(datos: list[dict]) -> list[str]:
 # ------------------------------------------------------------------
 # El libro
 # ------------------------------------------------------------------
-def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
-    datos = _reunir(db)
-    corto: dict[str, str] = {}
-    for d in datos:
-        if d["entidad"] not in corto:
-            corto[d["entidad"]] = nombre_corto_de_la_entidad(d["entidad"])
-        d["entidad_corta"] = corto[d["entidad"]]
-    hoy = datetime.now(TZ_BOGOTA).strftime("%d/%m/%Y %H:%M")
-    wb = Workbook()
+#: Lo que `_consolidado_las_devoluciones_por_gestor_y_entidad` le devuelve a `construir_consolidado_excel`.
+_SALIDAS_DE_CONSOLIDADO_4 = ()
 
-    # ── FACTURAS: la hoja base, de la que salen todas las fórmulas ──
-    fa = wb.active
-    fa.title = "FACTURAS"
-    ncols = len(COLUMNAS_FACTURAS)
-    _titulo(
-        fa,
-        "PRE-AUDITORÍA SINAC — UNA FILA POR FACTURA",
-        "Todo lo que se sabe de cada factura, en seis bloques de colores: la hoja CÓMO LEER "
-        "dice qué trae cada uno. La factura, la entidad y el valor quedan fijos a la "
-        "izquierda. Use los filtros del encabezado para buscar por entidad, gestor, causa, "
-        "resultado o plazo.",
-        ncols,
-        sub_desde=4,
-    )
-    ult = 4 + len(datos)
-    fin = max(ult, 5)
-    # Lo que se ve con el filtro puesto: SUBTOTAL no cuenta las filas ocultas.
-    c = fa.cell(2, 1, "Con el filtro puesto se ven")
-    c.font = Font(name=FUENTE, size=9.5, bold=True, color=AZUL)
-    c.alignment = Alignment(vertical="center", wrap_text=True)
-    c = fa.cell(2, 2, f"=SUBTOTAL(103,{_letra('Factura')}5:{_letra('Factura')}{fin})")
-    c.number_format = '#,##0" facturas"'
-    c.font = Font(name=FUENTE, size=11, bold=True, color=AZUL)
-    c.alignment = Alignment(horizontal="center", vertical="center")
-    c = fa.cell(2, 3, f"=SUBTOTAL(109,{_letra('Valor')}5:{_letra('Valor')}{fin})")
-    c.number_format = '"$"#,##0'
-    c.font = Font(name=FUENTE, size=11, bold=True, color=AZUL)
-    c.alignment = Alignment(horizontal="right", vertical="center")
-    # Fila 3: el nombre de cada bloque, con su color. Fila 4: los títulos.
-    for b, (nombre, fuerte, _, _) in enumerate(BLOQUES_FACTURAS):
-        suyas = [i for i, (_, _, bb) in enumerate(COLUMNAS_FACTURAS, 1) if bb == b]
-        if len(suyas) > 1:
-            fa.merge_cells(start_row=3, start_column=suyas[0], end_row=3, end_column=suyas[-1])
-        c = fa.cell(3, suyas[0], nombre)
-        c.font = Font(name=FUENTE, size=10, bold=True, color="FFFFFF")
-        c.fill = PatternFill("solid", fgColor=fuerte)
-        c.alignment = Alignment(horizontal="center", vertical="center")
-    fa.row_dimensions[3].height = 20
-    for i, (titulo, ancho, b) in enumerate(COLUMNAS_FACTURAS, 1):
-        _, fuerte, claro, _ = BLOQUES_FACTURAS[b]
-        c = fa.cell(4, i, titulo)
-        c.font = Font(name=FUENTE, size=10, bold=True, color=fuerte)
-        c.fill = PatternFill("solid", fgColor=claro)
-        c.border = Border(bottom=Side(style="medium", color=fuerte))
-        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        fa.column_dimensions[get_column_letter(i)].width = ancho
-    fa.row_dimensions[4].height = 44
-    color = {"DEVUELTA": ROJO, "RADICAR": VERDE, "PENDIENTE": AMBAR}
-    moldes: dict = {}
-    for n, d in enumerate(datos):
-        f = 5 + n
-        fila = {
-            "Factura": d["factura"],
-            "Entidad": d["entidad_corta"],
-            "Valor": d["valor"],
-            "Razón social": d["entidad"],
-            "NIT": d["nit"],
-            "Fecha factura": d["f_factura"],
-            "Correo F.E.": d["correo_fe"],
-            "Resultado": d["resultado"],
-            "Estado": d["estado"],
-            "Por qué se devolvió (causa)": d["causa"],
-            "Ronda": d["ronda"],
-            "Subsanaciones": d["subsanaciones"],
-            "Devoluciones": d["devoluciones"],
-            "Envío": d["envio"],
-            "Oficio": d["oficio"],
-            "Recibido": d["f_recibido"],
-            "El envío ya venía en otro oficio": d["envio_en_otros_oficios"],
-            "Escribió el envío": d["escribio"],
-            "Fecha en que se escribió": d["f_escribio"],
-            "Auditó": d["audito"],
-            "Oficio de devolución": d["oficio_devolucion"],
-            PLAZO_RAD: estado_del_plazo(d["plazo_texto"]),
-            "Días hábiles desde la factura": "" if d["plazo_dias"] is None else d["plazo_dias"],
-            PLAZO_FAC: estado_del_plazo(d["envio_fact_texto"]),
-            "Días hábiles que tardó Facturación en enviarla": (
-                "" if d["envio_fact_dias"] is None else d["envio_fact_dias"]
-            ),
-            "Meses desde el egreso (RIPS)": (
-                d["meses_egreso"] if d["meses_egreso"] is not None else d["meses_egreso_nota"]
-            ),
-            OBSERVACION: una_sola_observacion(d["observado"], d["observaciones"]),
-            "Motivos de las devoluciones que tuvo": devoluciones_en_texto(d["historial_dev"]),
-            "Concepto (causa) de esas devoluciones": conceptos_en_texto(d["historial_dev"]),
-        }
-        for j, (titulo, _, _) in enumerate(COLUMNAS_FACTURAS, 1):
-            v = fila[titulo]
-            c = fa.cell(f, j, v)
-            en_rojo = v in _PLAZO_EN_ROJO.get(titulo, ())
 
-            def como(c, titulo=titulo, v=v, en_rojo=en_rojo):
-                c.font = Font(name=FUENTE, size=9, bold=(titulo == "Resultado" or en_rojo))
-                c.alignment = Alignment(
-                    vertical="top",
-                    wrap_text=titulo in _AJUSTE,
-                    horizontal="center" if titulo in _CENTRO else None,
-                )
-                if titulo in _MONEDA:
-                    c.number_format = '"$"#,##0'
-                if titulo in _FECHAS:
-                    c.number_format = "DD/MM/YYYY"
-                if titulo == "Resultado":
-                    c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
-                if en_rojo:
-                    c.fill = PatternFill("solid", fgColor=ROJO)
-                if titulo == "El envío ya venía en otro oficio" and v:
-                    c.fill = PatternFill("solid", fgColor=AMBAR)
+def _consolidado_las_devoluciones_por_gestor_y_entidad(
+    *,
+    AUD,
+    CAU,
+    ENT,
+    RES,
+    VAL,
+    c,
+    causas,
+    color,
+    datos,
+    devueltas,
+    entidades,
+    f,
+    gestores,
+    wb,
+    causa=_NO_EXISTE,
+    d=_NO_EXISTE,
+    j=_NO_EXISTE,
+    n=_NO_EXISTE,
+    v=_NO_EXISTE,
+    variante=_NO_EXISTE,
+) -> dict:
+    """El consolidado de la pre-auditoría, 4 de 4: las devoluciones, por gestor y por entidad.
 
-            # De qué depende el formato además de la columna: el color del
-            # resultado, si el plazo va en rojo, si la celda trae algo. Y si el
-            # valor es una fecha, porque a esas la librería les pone su formato
-            # al escribirlas.
-            if titulo == "Resultado":
-                variante = color.get(v, GRIS)
-            elif titulo in _PLAZO_EN_ROJO:
-                variante = en_rojo
-            elif titulo == "El envío ya venía en otro oficio":
-                variante = bool(v)
-            else:
-                variante = None
-            _vestir(c, moldes, (titulo, variante, isinstance(v, (datetime, date))), como)
-        fa.row_dimensions[f].height = 28
-    fa.freeze_panes = "D5"
-    if datos:
-        fa.auto_filter.ref = f"A4:{get_column_letter(ncols)}{ult}"
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `construir_consolidado_excel`, con sus
+    comentarios y en el mismo orden: las hojas «POR QUÉ SE DEVUELVEN», «DEVUELTAS AL DETALLE»,
+    «POR GESTOR», «POR ENTIDAD» y el «HISTORIAL DE DEVOLUCIONES».
 
-    def rango(titulo: str) -> str:
-        letra = _letra(titulo)
-        return f"FACTURAS!${letra}$5:${letra}${fin}"
-
-    RES = rango("Resultado")
-    CAU = rango("Por qué se devolvió (causa)")
-    VAL = rango("Valor")
-    ENT = rango("Entidad")
-    AUD = rango("Auditó")
-    DEV = rango("Devoluciones")
-    PLR = rango(PLAZO_RAD)
-    PLF = rango(PLAZO_FAC)
-    REC = rango("Recibido")
-
-    devueltas = [d for d in datos if d["resultado"] == "DEVUELTA"]
-    causas = [c for c, _ in Counter(d["causa"] for d in devueltas).most_common()]
-    gestores = sorted({d["audito"] for d in datos if d["audito"]})
-    entidades = [
-        e for e, _ in Counter(d["entidad_corta"] for d in datos if d["entidad"]).most_common()
-    ]
-
-    # ── CÓMO LEER ──
-    cl = wb.create_sheet("CÓMO LEER", 0)
-    _titulo(cl, "CÓMO LEER ESTE INFORME", "Cada hoja responde una pregunta.", 4)
-    cl.column_dimensions["A"].width = 3
-    cl.column_dimensions["B"].width = 33
-    cl.column_dimensions["C"].width = 90
-    _a_lo_ancho(cl)
-
-    def seccion(fila: int, texto: str, color_letra: str = AZUL) -> None:
-        _celda(cl, fila, 2, texto, negrita=True).font = Font(
-            name=FUENTE, size=12, bold=True, color=color_letra
-        )
-
-    def renglon(fila: int, rotulo: str, texto: str, relleno: str = AZUL_CLARO, letra: str = AZUL):
-        c = _celda(cl, fila, 2, rotulo, negrita=True, relleno=relleno, ajuste=True)
-        c.font = Font(name=FUENTE, size=10.5, bold=True, color=letra)
-        _celda(cl, fila, 3, texto, ajuste=True)
-        cl.row_dimensions[fila].height = _alto_para(texto, 90, minimo=30)
-
-    guia = [
-        (
-            "RESUMEN",
-            "Los números gruesos: cuántas facturas, cuántas se radicaron, cuántas se "
-            "devolvieron, los plazos y las que se devolvieron al menos una vez. La primera "
-            "página para presentar.",
-        ),
-        (
-            "POR QUÉ SE DEVUELVEN",
-            "Las devoluciones agrupadas por causa, con cuántas facturas, cuánta "
-            "plata y qué hacer en cada una.",
-        ),
-        (
-            "DEVUELTAS AL DETALLE",
-            "Solo las devueltas, con el texto completo de lo observado. Es la "
-            "hoja que se le pasa a Facturación.",
-        ),
-        (
-            "HISTORIAL DE DEVOLUCIONES",
-            "Todas las devoluciones que ha tenido cada factura, aunque hoy ya esté radicada: "
-            "una fila por devolución, con cuándo, quién la devolvió, el motivo y su concepto.",
-        ),
-        (
-            "POR GESTOR",
-            "Cuántas auditó cada gestor, cuántas radicó, cuántas devolvió, cuántas siguen "
-            "pendientes y su tasa. El total cuadra con el RESUMEN.",
-        ),
-        (
-            "POR ENTIDAD",
-            "Lo mismo por aseguradora: quién nos frena más facturas y por cuánto. El total "
-            "cuadra con el RESUMEN.",
-        ),
-        (
-            "FACTURAS",
-            "Una fila por factura con TODO, en los seis bloques de abajo. Arriba dice cuántas "
-            "facturas y cuánta plata se ven con el filtro puesto.",
-        ),
-    ]
-    seccion(4, "LAS HOJAS")
-    fila = 4
-    for hoja, desc in guia:
-        fila += 1
-        renglon(fila, hoja, desc)
-    fila += 2
-    seccion(fila, "LOS BLOQUES DE LA HOJA FACTURAS")
-    for nombre, fuerte, _, desc in BLOQUES_FACTURAS:
-        fila += 1
-        renglon(fila, nombre, desc, relleno=fuerte, letra="FFFFFF")
-    fila += 2
-    seccion(fila, "LOS COLORES")
-    for rotulo, relleno, desc in (
-        ("RADICAR", VERDE, "En «Resultado»: pasó la revisión y sigue su camino."),
-        ("DEVUELTA", ROJO, "En «Resultado»: se frenó y volvió a Facturación."),
-        ("PENDIENTE", AMBAR, "En «Resultado»: todavía no tiene respuesta."),
-        (
-            "VENCIDA / TARDÍA",
-            ROJO,
-            "En los plazos: pasó el plazo para radicar, o Facturación la envió tarde.",
-        ),
-        (
-            "Envío en otro oficio",
-            AMBAR,
-            "El número del envío ya venía en otro oficio: hay que mirar si es el mismo.",
-        ),
-        (
-            "Otros motivos / Sin motivo",
-            AMBAR,
-            "En POR QUÉ SE DEVUELVEN: lo que no se pudo clasificar, y lo que se devolvió sin "
-            "escribir el motivo.",
-        ),
-    ):
-        fila += 1
-        renglon(fila, rotulo, desc, relleno=relleno, letra="000000")
-    fila += 2
-    seccion(fila, "LOS ESTADOS DEL SISTEMA")
-    for estado, palabras in ESTADO_EN_PALABRAS.items():
-        fila += 1
-        renglon(fila, estado, f"Quiere decir: {palabras}.")
-    fila += 2
-    seccion(fila, "LOS PLAZOS")
-    for rotulo, desc in (
-        (
-            "VENCIDA (radicación)",
-            f"Pasaron más de {PLAZO_DIAS_HABILES} días hábiles desde la factura y sigue sin "
-            "radicar.",
-        ),
-        ("VIGENTE", "Todavía alcanza. Los días que lleva van en la columna de al lado."),
-        ("YA RADICADA", "El plazo dejó de correr: la factura ya se radicó."),
-        ("SIN FECHA DE FACTURA", "La fuente no trajo la fecha: no hay desde cuándo contar."),
-        (
-            "A TIEMPO / TARDÍA",
-            "Si Facturación la envió dentro de sus "
-            f"{PLAZO_DIAS_HABILES_FACTURACION} días hábiles o después. Si todavía no llega, "
-            "dice VIGENTE o VENCIDA. El plazo se acordó con Facturación el "
-            f"{ACUERDO_CON_FACTURACION:%d-%m-%Y}.",
-        ),
-    ):
-        fila += 1
-        renglon(fila, rotulo, desc)
-    fila += 2
-    seccion(fila, "EL NOMBRE DE LA ENTIDAD")
-    fila += 1
-    renglon(
-        fila,
-        "Entidad",
-        "Es la razón social sin la forma legal (S.A., S.A.S., LTDA). El motor no adivina "
-        "nombres cortos: la razón social completa y el NIT van al lado, en el mismo bloque.",
-    )
-    fila += 2
-    seccion(fila, "LO QUE NO CUADRA EN LOS DATOS", "9C0006")
-    avisos = lo_que_no_cuadra(datos) or [
-        "Nada de lo que el motor revisa: todas tienen gestor y entidad, y ningún NIT aparece "
-        "con dos nombres."
-    ]
-    for aviso in avisos:
-        fila += 1
-        renglon(fila, "Se avisa, no se corrige", aviso, relleno=AMBAR, letra="9C0006")
-    fila += 2
-    seccion(fila, "QUÉ CAMBIÓ EL 09-12-2026")
-    for rotulo, desc in (
-        (
-            "FACTURAS",
-            "Las columnas van en seis bloques. «Lo que escribió el gestor» y «Observaciones» "
-            "son una sola columna (si dicen cosas distintas, van las dos). Los plazos traen el "
-            "estado y los días en columnas aparte. Se agregó el nombre corto de la entidad.",
-        ),
-        (
-            "RESUMEN",
-            "Trae los plazos y las devueltas al menos una vez. La tasa de devolución cuenta "
-            "solo las revisadas: antes contaba también las pendientes. El gráfico es de "
-            "barras.",
-        ),
-        (
-            "POR GESTOR y POR ENTIDAD",
-            "Traen las pendientes y la fila de total. POR ENTIDAD trae todas las entidades: "
-            "antes decía «las 25 con más facturas» aunque fueran menos.",
-        ),
-        ("DEVUELTAS AL DETALLE", "Cada fila tiene el alto de su texto."),
-    ):
-        fila += 1
-        renglon(fila, rotulo, desc)
-    fila += 2
-    _celda(cl, fila, 2, "OJO", negrita=True).font = Font(
-        name=FUENTE, size=10, bold=True, color="9C0006"
-    )
-    _celda(
-        cl,
-        fila,
-        3,
-        "La causa de devolución se deduce del texto que escribió el gestor. Lo que no se puede "
-        "clasificar queda como «Otros motivos», y lo que se devolvió sin escribir nada, como «Sin "
-        "motivo escrito»: esas dos filas son en sí mismas un hallazgo.",
-        ajuste=True,
-    )
-    cl.row_dimensions[fila].height = 46
-    fila += 2
-    _celda(cl, fila, 2, "Generado", negrita=True)
-    _celda(cl, fila, 3, f"{hoy}" + (f" · por {generado_por}" if generado_por else ""))
-
-    # ── RESUMEN ──
-    rs = wb.create_sheet("RESUMEN", 1)
-    _titulo(
-        rs,
-        "PRE-AUDITORÍA SINAC — RESUMEN",
-        f"{len(datos)} factura(s) en el consolidado · generado el {hoy}"
-        " · todos los números son fórmulas sobre la hoja FACTURAS",
-        5,
-    )
-    rs.column_dimensions["A"].width = 3
-    _a_lo_ancho(rs)
-    _encabezado(rs, 4, ["", "Indicador", "Facturas", "Valor", "Qué significa"], [3, 48, 16, 18, 60])
-    desde = (
-        f"DATE({ACUERDO_CON_FACTURACION.year},{ACUERDO_CON_FACTURACION.month},"
-        f"{ACUERDO_CON_FACTURACION.day})"
-    )
-    # (indicador, facturas, valor, qué significa, ¿es un porcentaje?, ¿va con sangría?)
-    kpis = [
-        (
-            "Facturas en el consolidado",
-            f"=COUNTA({RES})",
-            f"=SUM({VAL})",
-            "Todo lo que ha pasado por pre-auditoría.",
-        ),
-        (
-            "Listas para radicar",
-            f'=COUNTIF({RES},"RADICAR")',
-            f'=SUMIF({RES},"RADICAR",{VAL})',
-            "Pasaron la revisión y siguen su camino.",
-        ),
-        (
-            "Devueltas a facturación",
-            f'=COUNTIF({RES},"DEVUELTA")',
-            f'=SUMIF({RES},"DEVUELTA",{VAL})',
-            "Se frenaron por un soporte incompleto o un dato que no cuadra.",
-        ),
-        (
-            "Pendientes de auditar",
-            f'=COUNTIF({RES},"PENDIENTE")',
-            f'=SUMIF({RES},"PENDIENTE",{VAL})',
-            "Todavía no tienen respuesta.",
-        ),
-        (
-            "Tasa de devolución",
-            "=IFERROR(C7/(C6+C7),0)",
-            "",
-            "De cada 100 facturas revisadas (listas para radicar o devueltas), cuántas se "
-            "devolvieron. Las pendientes no cuentan: todavía no tienen respuesta.",
-        ),
-        (
-            "Devueltas sin motivo escrito",
-            f'=COUNTIF({CAU},"{SIN_TEXTO}")',
-            f'=SUMIF({CAU},"{SIN_TEXTO}",{VAL})',
-            "Si este número sube, son devoluciones que no se pueden sustentar ante la entidad.",
-        ),
-    ]
-    for n, (et, c2, c3, nota) in enumerate(kpis):
-        f = 5 + n
-        _fila_del_resumen(rs, f, et, c2, c3, nota, porcentaje="Tasa" in et)
-    f = 12
-    _celda(rs, f, 2, "LOS PLAZOS Y LAS DEVOLUCIONES", negrita=True).font = Font(
-        name=FUENTE, size=12, bold=True, color=AZUL
-    )
-    plazos = [
-        (
-            f"Vencidas para radicar (más de {PLAZO_DIAS_HABILES} días hábiles)",
-            f'=COUNTIF({PLR},"VENCIDA")',
-            f'=SUMIF({PLR},"VENCIDA",{VAL})',
-            f"Siguen sin radicar y ya pasaron {PLAZO_DIAS_HABILES} días hábiles desde la fecha "
-            "de la factura.",
-            False,
-        ),
-        (
-            "   de ellas, devueltas",
-            f'=COUNTIFS({PLR},"VENCIDA",{RES},"DEVUELTA")',
-            f'=SUMIFS({VAL},{PLR},"VENCIDA",{RES},"DEVUELTA")',
-            "Están en Facturación y el plazo ya se cumplió.",
-            False,
-        ),
-        (
-            "   de ellas, pendientes de auditar",
-            f'=COUNTIFS({PLR},"VENCIDA",{RES},"PENDIENTE")',
-            f'=SUMIFS({VAL},{PLR},"VENCIDA",{RES},"PENDIENTE")',
-            "Todavía no tienen respuesta de pre-auditoría.",
-            False,
-        ),
-        (
-            f"Llegaron tarde de Facturación (más de {PLAZO_DIAS_HABILES_FACTURACION} días hábiles)",
-            f'=COUNTIF({PLF},"TARDÍA")',
-            f'=SUMIF({PLF},"TARDÍA",{VAL})',
-            f"Facturación tiene {PLAZO_DIAS_HABILES_FACTURACION} días hábiles desde la factura "
-            "para enviarla a Pre-auditoría.",
-            False,
-        ),
-        (
-            f"Recibidas desde el {ACUERDO_CON_FACTURACION:%d-%m-%Y}",
-            f'=COUNTIFS({REC},">="&{desde})',
-            f'=SUMIFS({VAL},{REC},">="&{desde})',
-            "Ese día se acordó con Facturación el plazo: lo de antes no lo tenía.",
-            False,
-        ),
-        (
-            "   de ellas, llegaron tarde",
-            f'=COUNTIFS({PLF},"TARDÍA",{REC},">="&{desde})',
-            f'=SUMIFS({VAL},{PLF},"TARDÍA",{REC},">="&{desde})',
-            "Las tardías, contadas solo desde que rige el plazo.",
-            False,
-        ),
-        (
-            "   % que llegó tarde desde ese día",
-            "=IFERROR(C18/C17,0)",
-            "",
-            "De cada 100 recibidas desde el acuerdo, cuántas llegaron tarde.",
-            True,
-        ),
-        (
-            "Devueltas al menos una vez",
-            f'=COUNTIF({DEV},">0")',
-            f'=SUMIF({DEV},">0",{VAL})',
-            "Cuentan también las que hoy ya están radicadas: sale de la columna Devoluciones.",
-            False,
-        ),
-        (
-            "   % del consolidado",
-            "=IFERROR(C20/C5,0)",
-            "",
-            "De cada 100 facturas del consolidado, cuántas se devolvieron alguna vez.",
-            True,
-        ),
-    ]
-    for n, (et, c2, c3, nota, porcentaje) in enumerate(plazos):
-        _fila_del_resumen(rs, 13 + n, et, c2, c3, nota, porcentaje=porcentaje)
-    f = 13 + len(plazos) + 1
-    _celda(rs, f, 2, "LAS TRES CAUSAS QUE MÁS DEVUELVEN", negrita=True).font = Font(
-        name=FUENTE, size=12, bold=True, color=AZUL
-    )
-    for n, causa in enumerate(causas[:3]):
-        f += 1
-        _celda(rs, f, 2, causa, negrita=True)
-        _celda(rs, f, 3, f"='POR QUÉ SE DEVUELVEN'!B{5 + n}", fmt="#,##0", centro=True)
-        _celda(rs, f, 4, f"='POR QUÉ SE DEVUELVEN'!D{5 + n}", fmt='"$"#,##0')
-        _celda(rs, f, 5, ACCIONES.get(causa, ""), ajuste=True)
-        rs.row_dimensions[f].height = 30
-    base = f + 3
-    for n, (etiqueta, formula) in enumerate(
-        (
-            ("Listas para radicar", f'=COUNTIF({RES},"RADICAR")'),
-            ("Devueltas", f'=COUNTIF({RES},"DEVUELTA")'),
-            ("Pendientes", f'=COUNTIF({RES},"PENDIENTE")'),
-        )
-    ):
-        _celda(rs, base + n, 2, etiqueta)
-        _celda(rs, base + n, 3, formula, fmt="#,##0")
-    barras = BarChart()
-    barras.type = "col"
-    barras.title = "Resultado de las facturas"
-    barras.legend = None
-    # El eje arranca en 0: si arranca en otro número, las diferencias se ven más
-    # grandes de lo que son.
-    barras.y_axis.scaling.min = 0
-    barras.height, barras.width = 9, 15
-    barras.add_data(
-        Reference(rs, min_col=3, min_row=base, max_row=base + 2), titles_from_data=False
-    )
-    barras.set_categories(Reference(rs, min_col=2, min_row=base, max_row=base + 2))
-    rs.add_chart(barras, f"B{base + 4}")
-
+    Devuelve, con los mismos nombres, lo que `construir_consolidado_excel` lee después.
+    """
+    # Lo que no existía en `construir_consolidado_excel` tampoco existe aquí.
+    if causa is _NO_EXISTE:
+        del causa
+    if d is _NO_EXISTE:
+        del d
+    if j is _NO_EXISTE:
+        del j
+    if n is _NO_EXISTE:
+        del n
+    if v is _NO_EXISTE:
+        del v
+    if variante is _NO_EXISTE:
+        del variante
     # ── POR QUÉ SE DEVUELVEN ──
     pq = wb.create_sheet("POR QUÉ SE DEVUELVEN", 2)
     _titulo(
@@ -1420,6 +967,718 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
     hd.freeze_panes = "B5"
     if n_hd:
         hd.auto_filter.ref = f"A4:M{4 + n_hd}"
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CONSOLIDADO_4}
+
+
+#: Lo que `_consolidado_el_resumen` le devuelve a `construir_consolidado_excel`.
+_SALIDAS_DE_CONSOLIDADO_3 = (
+    "f",
+    "causa",
+    "n",
+)
+
+
+def _consolidado_el_resumen(
+    *,
+    CAU,
+    DEV,
+    PLF,
+    PLR,
+    REC,
+    RES,
+    VAL,
+    causas,
+    datos,
+    hoy,
+    wb,
+    f=_NO_EXISTE,
+    n=_NO_EXISTE,
+) -> dict:
+    """El consolidado de la pre-auditoría, 3 de 4: la hoja «RESUMEN».
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `construir_consolidado_excel`, con sus
+    comentarios y en el mismo orden: los indicadores, los plazos y las devoluciones, las tres
+    causas que más devuelven y la gráfica del resultado de las facturas.
+
+    Devuelve, con los mismos nombres, lo que `construir_consolidado_excel` lee después.
+    """
+    # Lo que no existía en `construir_consolidado_excel` tampoco existe aquí.
+    if f is _NO_EXISTE:
+        del f
+    if n is _NO_EXISTE:
+        del n
+    # ── RESUMEN ──
+    rs = wb.create_sheet("RESUMEN", 1)
+    _titulo(
+        rs,
+        "PRE-AUDITORÍA SINAC — RESUMEN",
+        f"{len(datos)} factura(s) en el consolidado · generado el {hoy}"
+        " · todos los números son fórmulas sobre la hoja FACTURAS",
+        5,
+    )
+    rs.column_dimensions["A"].width = 3
+    _a_lo_ancho(rs)
+    _encabezado(rs, 4, ["", "Indicador", "Facturas", "Valor", "Qué significa"], [3, 48, 16, 18, 60])
+    desde = (
+        f"DATE({ACUERDO_CON_FACTURACION.year},{ACUERDO_CON_FACTURACION.month},"
+        f"{ACUERDO_CON_FACTURACION.day})"
+    )
+    # (indicador, facturas, valor, qué significa, ¿es un porcentaje?, ¿va con sangría?)
+    kpis = [
+        (
+            "Facturas en el consolidado",
+            f"=COUNTA({RES})",
+            f"=SUM({VAL})",
+            "Todo lo que ha pasado por pre-auditoría.",
+        ),
+        (
+            "Listas para radicar",
+            f'=COUNTIF({RES},"RADICAR")',
+            f'=SUMIF({RES},"RADICAR",{VAL})',
+            "Pasaron la revisión y siguen su camino.",
+        ),
+        (
+            "Devueltas a facturación",
+            f'=COUNTIF({RES},"DEVUELTA")',
+            f'=SUMIF({RES},"DEVUELTA",{VAL})',
+            "Se frenaron por un soporte incompleto o un dato que no cuadra.",
+        ),
+        (
+            "Pendientes de auditar",
+            f'=COUNTIF({RES},"PENDIENTE")',
+            f'=SUMIF({RES},"PENDIENTE",{VAL})',
+            "Todavía no tienen respuesta.",
+        ),
+        (
+            "Tasa de devolución",
+            "=IFERROR(C7/(C6+C7),0)",
+            "",
+            "De cada 100 facturas revisadas (listas para radicar o devueltas), cuántas se "
+            "devolvieron. Las pendientes no cuentan: todavía no tienen respuesta.",
+        ),
+        (
+            "Devueltas sin motivo escrito",
+            f'=COUNTIF({CAU},"{SIN_TEXTO}")',
+            f'=SUMIF({CAU},"{SIN_TEXTO}",{VAL})',
+            "Si este número sube, son devoluciones que no se pueden sustentar ante la entidad.",
+        ),
+    ]
+    for n, (et, c2, c3, nota) in enumerate(kpis):
+        f = 5 + n
+        _fila_del_resumen(rs, f, et, c2, c3, nota, porcentaje="Tasa" in et)
+    f = 12
+    _celda(rs, f, 2, "LOS PLAZOS Y LAS DEVOLUCIONES", negrita=True).font = Font(
+        name=FUENTE, size=12, bold=True, color=AZUL
+    )
+    plazos = [
+        (
+            f"Vencidas para radicar (más de {PLAZO_DIAS_HABILES} días hábiles)",
+            f'=COUNTIF({PLR},"VENCIDA")',
+            f'=SUMIF({PLR},"VENCIDA",{VAL})',
+            f"Siguen sin radicar y ya pasaron {PLAZO_DIAS_HABILES} días hábiles desde la fecha "
+            "de la factura.",
+            False,
+        ),
+        (
+            "   de ellas, devueltas",
+            f'=COUNTIFS({PLR},"VENCIDA",{RES},"DEVUELTA")',
+            f'=SUMIFS({VAL},{PLR},"VENCIDA",{RES},"DEVUELTA")',
+            "Están en Facturación y el plazo ya se cumplió.",
+            False,
+        ),
+        (
+            "   de ellas, pendientes de auditar",
+            f'=COUNTIFS({PLR},"VENCIDA",{RES},"PENDIENTE")',
+            f'=SUMIFS({VAL},{PLR},"VENCIDA",{RES},"PENDIENTE")',
+            "Todavía no tienen respuesta de pre-auditoría.",
+            False,
+        ),
+        (
+            f"Llegaron tarde de Facturación (más de {PLAZO_DIAS_HABILES_FACTURACION} días hábiles)",
+            f'=COUNTIF({PLF},"TARDÍA")',
+            f'=SUMIF({PLF},"TARDÍA",{VAL})',
+            f"Facturación tiene {PLAZO_DIAS_HABILES_FACTURACION} días hábiles desde la factura "
+            "para enviarla a Pre-auditoría.",
+            False,
+        ),
+        (
+            f"Recibidas desde el {ACUERDO_CON_FACTURACION:%d-%m-%Y}",
+            f'=COUNTIFS({REC},">="&{desde})',
+            f'=SUMIFS({VAL},{REC},">="&{desde})',
+            "Ese día se acordó con Facturación el plazo: lo de antes no lo tenía.",
+            False,
+        ),
+        (
+            "   de ellas, llegaron tarde",
+            f'=COUNTIFS({PLF},"TARDÍA",{REC},">="&{desde})',
+            f'=SUMIFS({VAL},{PLF},"TARDÍA",{REC},">="&{desde})',
+            "Las tardías, contadas solo desde que rige el plazo.",
+            False,
+        ),
+        (
+            "   % que llegó tarde desde ese día",
+            "=IFERROR(C18/C17,0)",
+            "",
+            "De cada 100 recibidas desde el acuerdo, cuántas llegaron tarde.",
+            True,
+        ),
+        (
+            "Devueltas al menos una vez",
+            f'=COUNTIF({DEV},">0")',
+            f'=SUMIF({DEV},">0",{VAL})',
+            "Cuentan también las que hoy ya están radicadas: sale de la columna Devoluciones.",
+            False,
+        ),
+        (
+            "   % del consolidado",
+            "=IFERROR(C20/C5,0)",
+            "",
+            "De cada 100 facturas del consolidado, cuántas se devolvieron alguna vez.",
+            True,
+        ),
+    ]
+    for n, (et, c2, c3, nota, porcentaje) in enumerate(plazos):
+        _fila_del_resumen(rs, 13 + n, et, c2, c3, nota, porcentaje=porcentaje)
+    f = 13 + len(plazos) + 1
+    _celda(rs, f, 2, "LAS TRES CAUSAS QUE MÁS DEVUELVEN", negrita=True).font = Font(
+        name=FUENTE, size=12, bold=True, color=AZUL
+    )
+    for n, causa in enumerate(causas[:3]):
+        f += 1
+        _celda(rs, f, 2, causa, negrita=True)
+        _celda(rs, f, 3, f"='POR QUÉ SE DEVUELVEN'!B{5 + n}", fmt="#,##0", centro=True)
+        _celda(rs, f, 4, f"='POR QUÉ SE DEVUELVEN'!D{5 + n}", fmt='"$"#,##0')
+        _celda(rs, f, 5, ACCIONES.get(causa, ""), ajuste=True)
+        rs.row_dimensions[f].height = 30
+    base = f + 3
+    for n, (etiqueta, formula) in enumerate(
+        (
+            ("Listas para radicar", f'=COUNTIF({RES},"RADICAR")'),
+            ("Devueltas", f'=COUNTIF({RES},"DEVUELTA")'),
+            ("Pendientes", f'=COUNTIF({RES},"PENDIENTE")'),
+        )
+    ):
+        _celda(rs, base + n, 2, etiqueta)
+        _celda(rs, base + n, 3, formula, fmt="#,##0")
+    barras = BarChart()
+    barras.type = "col"
+    barras.title = "Resultado de las facturas"
+    barras.legend = None
+    # El eje arranca en 0: si arranca en otro número, las diferencias se ven más
+    # grandes de lo que son.
+    barras.y_axis.scaling.min = 0
+    barras.height, barras.width = 9, 15
+    barras.add_data(
+        Reference(rs, min_col=3, min_row=base, max_row=base + 2), titles_from_data=False
+    )
+    barras.set_categories(Reference(rs, min_col=2, min_row=base, max_row=base + 2))
+    rs.add_chart(barras, f"B{base + 4}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CONSOLIDADO_3}
+
+
+#: Lo que `_consolidado_como_leer` le devuelve a `construir_consolidado_excel`.
+_SALIDAS_DE_CONSOLIDADO_2 = ("c",)
+
+
+def _consolidado_como_leer(
+    *,
+    datos,
+    generado_por,
+    hoy,
+    wb,
+    fila=_NO_EXISTE,
+    fuerte=_NO_EXISTE,
+    nombre=_NO_EXISTE,
+) -> dict:
+    """El consolidado de la pre-auditoría, 2 de 4: la hoja «CÓMO LEER».
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `construir_consolidado_excel`, con sus
+    comentarios y en el mismo orden: las hojas, los bloques, los colores, los estados, los
+    plazos, el nombre de la entidad, lo que no cuadra en los datos y lo que cambió el 09-12.
+
+    Devuelve, con los mismos nombres, lo que `construir_consolidado_excel` lee después.
+    """
+    # Lo que no existía en `construir_consolidado_excel` tampoco existe aquí.
+    if fila is _NO_EXISTE:
+        del fila
+    if fuerte is _NO_EXISTE:
+        del fuerte
+    if nombre is _NO_EXISTE:
+        del nombre
+    # ── CÓMO LEER ──
+    cl = wb.create_sheet("CÓMO LEER", 0)
+    _titulo(cl, "CÓMO LEER ESTE INFORME", "Cada hoja responde una pregunta.", 4)
+    cl.column_dimensions["A"].width = 3
+    cl.column_dimensions["B"].width = 33
+    cl.column_dimensions["C"].width = 90
+    _a_lo_ancho(cl)
+
+    def seccion(fila: int, texto: str, color_letra: str = AZUL) -> None:
+        _celda(cl, fila, 2, texto, negrita=True).font = Font(
+            name=FUENTE, size=12, bold=True, color=color_letra
+        )
+
+    def renglon(fila: int, rotulo: str, texto: str, relleno: str = AZUL_CLARO, letra: str = AZUL):
+        c = _celda(cl, fila, 2, rotulo, negrita=True, relleno=relleno, ajuste=True)
+        c.font = Font(name=FUENTE, size=10.5, bold=True, color=letra)
+        _celda(cl, fila, 3, texto, ajuste=True)
+        cl.row_dimensions[fila].height = _alto_para(texto, 90, minimo=30)
+
+    guia = [
+        (
+            "RESUMEN",
+            "Los números gruesos: cuántas facturas, cuántas se radicaron, cuántas se "
+            "devolvieron, los plazos y las que se devolvieron al menos una vez. La primera "
+            "página para presentar.",
+        ),
+        (
+            "POR QUÉ SE DEVUELVEN",
+            "Las devoluciones agrupadas por causa, con cuántas facturas, cuánta "
+            "plata y qué hacer en cada una.",
+        ),
+        (
+            "DEVUELTAS AL DETALLE",
+            "Solo las devueltas, con el texto completo de lo observado. Es la "
+            "hoja que se le pasa a Facturación.",
+        ),
+        (
+            "HISTORIAL DE DEVOLUCIONES",
+            "Todas las devoluciones que ha tenido cada factura, aunque hoy ya esté radicada: "
+            "una fila por devolución, con cuándo, quién la devolvió, el motivo y su concepto.",
+        ),
+        (
+            "POR GESTOR",
+            "Cuántas auditó cada gestor, cuántas radicó, cuántas devolvió, cuántas siguen "
+            "pendientes y su tasa. El total cuadra con el RESUMEN.",
+        ),
+        (
+            "POR ENTIDAD",
+            "Lo mismo por aseguradora: quién nos frena más facturas y por cuánto. El total "
+            "cuadra con el RESUMEN.",
+        ),
+        (
+            "FACTURAS",
+            "Una fila por factura con TODO, en los seis bloques de abajo. Arriba dice cuántas "
+            "facturas y cuánta plata se ven con el filtro puesto.",
+        ),
+    ]
+    seccion(4, "LAS HOJAS")
+    fila = 4
+    for hoja, desc in guia:
+        fila += 1
+        renglon(fila, hoja, desc)
+    fila += 2
+    seccion(fila, "LOS BLOQUES DE LA HOJA FACTURAS")
+    for nombre, fuerte, _, desc in BLOQUES_FACTURAS:
+        fila += 1
+        renglon(fila, nombre, desc, relleno=fuerte, letra="FFFFFF")
+    fila += 2
+    seccion(fila, "LOS COLORES")
+    for rotulo, relleno, desc in (
+        ("RADICAR", VERDE, "En «Resultado»: pasó la revisión y sigue su camino."),
+        ("DEVUELTA", ROJO, "En «Resultado»: se frenó y volvió a Facturación."),
+        ("PENDIENTE", AMBAR, "En «Resultado»: todavía no tiene respuesta."),
+        (
+            "VENCIDA / TARDÍA",
+            ROJO,
+            "En los plazos: pasó el plazo para radicar, o Facturación la envió tarde.",
+        ),
+        (
+            "Envío en otro oficio",
+            AMBAR,
+            "El número del envío ya venía en otro oficio: hay que mirar si es el mismo.",
+        ),
+        (
+            "Otros motivos / Sin motivo",
+            AMBAR,
+            "En POR QUÉ SE DEVUELVEN: lo que no se pudo clasificar, y lo que se devolvió sin "
+            "escribir el motivo.",
+        ),
+    ):
+        fila += 1
+        renglon(fila, rotulo, desc, relleno=relleno, letra="000000")
+    fila += 2
+    seccion(fila, "LOS ESTADOS DEL SISTEMA")
+    for estado, palabras in ESTADO_EN_PALABRAS.items():
+        fila += 1
+        renglon(fila, estado, f"Quiere decir: {palabras}.")
+    fila += 2
+    seccion(fila, "LOS PLAZOS")
+    for rotulo, desc in (
+        (
+            "VENCIDA (radicación)",
+            f"Pasaron más de {PLAZO_DIAS_HABILES} días hábiles desde la factura y sigue sin "
+            "radicar.",
+        ),
+        ("VIGENTE", "Todavía alcanza. Los días que lleva van en la columna de al lado."),
+        ("YA RADICADA", "El plazo dejó de correr: la factura ya se radicó."),
+        ("SIN FECHA DE FACTURA", "La fuente no trajo la fecha: no hay desde cuándo contar."),
+        (
+            "A TIEMPO / TARDÍA",
+            "Si Facturación la envió dentro de sus "
+            f"{PLAZO_DIAS_HABILES_FACTURACION} días hábiles o después. Si todavía no llega, "
+            "dice VIGENTE o VENCIDA. El plazo se acordó con Facturación el "
+            f"{ACUERDO_CON_FACTURACION:%d-%m-%Y}.",
+        ),
+    ):
+        fila += 1
+        renglon(fila, rotulo, desc)
+    fila += 2
+    seccion(fila, "EL NOMBRE DE LA ENTIDAD")
+    fila += 1
+    renglon(
+        fila,
+        "Entidad",
+        "Es la razón social sin la forma legal (S.A., S.A.S., LTDA). El motor no adivina "
+        "nombres cortos: la razón social completa y el NIT van al lado, en el mismo bloque.",
+    )
+    fila += 2
+    seccion(fila, "LO QUE NO CUADRA EN LOS DATOS", "9C0006")
+    avisos = lo_que_no_cuadra(datos) or [
+        "Nada de lo que el motor revisa: todas tienen gestor y entidad, y ningún NIT aparece "
+        "con dos nombres."
+    ]
+    for aviso in avisos:
+        fila += 1
+        renglon(fila, "Se avisa, no se corrige", aviso, relleno=AMBAR, letra="9C0006")
+    fila += 2
+    seccion(fila, "QUÉ CAMBIÓ EL 09-12-2026")
+    for rotulo, desc in (
+        (
+            "FACTURAS",
+            "Las columnas van en seis bloques. «Lo que escribió el gestor» y «Observaciones» "
+            "son una sola columna (si dicen cosas distintas, van las dos). Los plazos traen el "
+            "estado y los días en columnas aparte. Se agregó el nombre corto de la entidad.",
+        ),
+        (
+            "RESUMEN",
+            "Trae los plazos y las devueltas al menos una vez. La tasa de devolución cuenta "
+            "solo las revisadas: antes contaba también las pendientes. El gráfico es de "
+            "barras.",
+        ),
+        (
+            "POR GESTOR y POR ENTIDAD",
+            "Traen las pendientes y la fila de total. POR ENTIDAD trae todas las entidades: "
+            "antes decía «las 25 con más facturas» aunque fueran menos.",
+        ),
+        ("DEVUELTAS AL DETALLE", "Cada fila tiene el alto de su texto."),
+    ):
+        fila += 1
+        renglon(fila, rotulo, desc)
+    fila += 2
+    _celda(cl, fila, 2, "OJO", negrita=True).font = Font(
+        name=FUENTE, size=10, bold=True, color="9C0006"
+    )
+    _celda(
+        cl,
+        fila,
+        3,
+        "La causa de devolución se deduce del texto que escribió el gestor. Lo que no se puede "
+        "clasificar queda como «Otros motivos», y lo que se devolvió sin escribir nada, como «Sin "
+        "motivo escrito»: esas dos filas son en sí mismas un hallazgo.",
+        ajuste=True,
+    )
+    cl.row_dimensions[fila].height = 46
+    fila += 2
+    _celda(cl, fila, 2, "Generado", negrita=True)
+    _celda(cl, fila, 3, f"{hoy}" + (f" · por {generado_por}" if generado_por else ""))
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CONSOLIDADO_2}
+
+
+#: Lo que `_consolidado_la_hoja_facturas` le devuelve a `construir_consolidado_excel`.
+_SALIDAS_DE_CONSOLIDADO_1 = (
+    "c",
+    "color",
+    "fin",
+    "d",
+    "f",
+    "fila",
+    "fuerte",
+    "j",
+    "n",
+    "nombre",
+    "titulo",
+    "v",
+    "variante",
+)
+
+
+def _consolidado_la_hoja_facturas(
+    *,
+    datos,
+    wb,
+    d=_NO_EXISTE,
+) -> dict:
+    """El consolidado de la pre-auditoría, 1 de 4: la hoja FACTURAS, de la que salen las fórmulas.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `construir_consolidado_excel`, con sus
+    comentarios y en el mismo orden: el título, lo que se ve con el filtro puesto, los bloques
+    con su color, los encabezados y un renglón por factura.
+
+    Devuelve, con los mismos nombres, lo que `construir_consolidado_excel` lee después.
+    """
+    # Lo que no existía en `construir_consolidado_excel` tampoco existe aquí.
+    if d is _NO_EXISTE:
+        del d
+    # ── FACTURAS: la hoja base, de la que salen todas las fórmulas ──
+    fa = wb.active
+    fa.title = "FACTURAS"
+    ncols = len(COLUMNAS_FACTURAS)
+    _titulo(
+        fa,
+        "PRE-AUDITORÍA SINAC — UNA FILA POR FACTURA",
+        "Todo lo que se sabe de cada factura, en seis bloques de colores: la hoja CÓMO LEER "
+        "dice qué trae cada uno. La factura, la entidad y el valor quedan fijos a la "
+        "izquierda. Use los filtros del encabezado para buscar por entidad, gestor, causa, "
+        "resultado o plazo.",
+        ncols,
+        sub_desde=4,
+    )
+    ult = 4 + len(datos)
+    fin = max(ult, 5)
+    # Lo que se ve con el filtro puesto: SUBTOTAL no cuenta las filas ocultas.
+    c = fa.cell(2, 1, "Con el filtro puesto se ven")
+    c.font = Font(name=FUENTE, size=9.5, bold=True, color=AZUL)
+    c.alignment = Alignment(vertical="center", wrap_text=True)
+    c = fa.cell(2, 2, f"=SUBTOTAL(103,{_letra('Factura')}5:{_letra('Factura')}{fin})")
+    c.number_format = '#,##0" facturas"'
+    c.font = Font(name=FUENTE, size=11, bold=True, color=AZUL)
+    c.alignment = Alignment(horizontal="center", vertical="center")
+    c = fa.cell(2, 3, f"=SUBTOTAL(109,{_letra('Valor')}5:{_letra('Valor')}{fin})")
+    c.number_format = '"$"#,##0'
+    c.font = Font(name=FUENTE, size=11, bold=True, color=AZUL)
+    c.alignment = Alignment(horizontal="right", vertical="center")
+    # Fila 3: el nombre de cada bloque, con su color. Fila 4: los títulos.
+    for b, (nombre, fuerte, _, _) in enumerate(BLOQUES_FACTURAS):
+        suyas = [i for i, (_, _, bb) in enumerate(COLUMNAS_FACTURAS, 1) if bb == b]
+        if len(suyas) > 1:
+            fa.merge_cells(start_row=3, start_column=suyas[0], end_row=3, end_column=suyas[-1])
+        c = fa.cell(3, suyas[0], nombre)
+        c.font = Font(name=FUENTE, size=10, bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor=fuerte)
+        c.alignment = Alignment(horizontal="center", vertical="center")
+    fa.row_dimensions[3].height = 20
+    for i, (titulo, ancho, b) in enumerate(COLUMNAS_FACTURAS, 1):
+        _, fuerte, claro, _ = BLOQUES_FACTURAS[b]
+        c = fa.cell(4, i, titulo)
+        c.font = Font(name=FUENTE, size=10, bold=True, color=fuerte)
+        c.fill = PatternFill("solid", fgColor=claro)
+        c.border = Border(bottom=Side(style="medium", color=fuerte))
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        fa.column_dimensions[get_column_letter(i)].width = ancho
+    fa.row_dimensions[4].height = 44
+    color = {"DEVUELTA": ROJO, "RADICAR": VERDE, "PENDIENTE": AMBAR}
+    moldes: dict = {}
+    for n, d in enumerate(datos):
+        f = 5 + n
+        fila = {
+            "Factura": d["factura"],
+            "Entidad": d["entidad_corta"],
+            "Valor": d["valor"],
+            "Razón social": d["entidad"],
+            "NIT": d["nit"],
+            "Fecha factura": d["f_factura"],
+            "Correo F.E.": d["correo_fe"],
+            "Resultado": d["resultado"],
+            "Estado": d["estado"],
+            "Por qué se devolvió (causa)": d["causa"],
+            "Ronda": d["ronda"],
+            "Subsanaciones": d["subsanaciones"],
+            "Devoluciones": d["devoluciones"],
+            "Envío": d["envio"],
+            "Oficio": d["oficio"],
+            "Recibido": d["f_recibido"],
+            "El envío ya venía en otro oficio": d["envio_en_otros_oficios"],
+            "Escribió el envío": d["escribio"],
+            "Fecha en que se escribió": d["f_escribio"],
+            "Auditó": d["audito"],
+            "Oficio de devolución": d["oficio_devolucion"],
+            PLAZO_RAD: estado_del_plazo(d["plazo_texto"]),
+            "Días hábiles desde la factura": "" if d["plazo_dias"] is None else d["plazo_dias"],
+            PLAZO_FAC: estado_del_plazo(d["envio_fact_texto"]),
+            "Días hábiles que tardó Facturación en enviarla": (
+                "" if d["envio_fact_dias"] is None else d["envio_fact_dias"]
+            ),
+            "Meses desde el egreso (RIPS)": (
+                d["meses_egreso"] if d["meses_egreso"] is not None else d["meses_egreso_nota"]
+            ),
+            OBSERVACION: una_sola_observacion(d["observado"], d["observaciones"]),
+            "Motivos de las devoluciones que tuvo": devoluciones_en_texto(d["historial_dev"]),
+            "Concepto (causa) de esas devoluciones": conceptos_en_texto(d["historial_dev"]),
+        }
+        for j, (titulo, _, _) in enumerate(COLUMNAS_FACTURAS, 1):
+            v = fila[titulo]
+            c = fa.cell(f, j, v)
+            en_rojo = v in _PLAZO_EN_ROJO.get(titulo, ())
+
+            def como(c, titulo=titulo, v=v, en_rojo=en_rojo):
+                c.font = Font(name=FUENTE, size=9, bold=(titulo == "Resultado" or en_rojo))
+                c.alignment = Alignment(
+                    vertical="top",
+                    wrap_text=titulo in _AJUSTE,
+                    horizontal="center" if titulo in _CENTRO else None,
+                )
+                if titulo in _MONEDA:
+                    c.number_format = '"$"#,##0'
+                if titulo in _FECHAS:
+                    c.number_format = "DD/MM/YYYY"
+                if titulo == "Resultado":
+                    c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
+                if en_rojo:
+                    c.fill = PatternFill("solid", fgColor=ROJO)
+                if titulo == "El envío ya venía en otro oficio" and v:
+                    c.fill = PatternFill("solid", fgColor=AMBAR)
+
+            # De qué depende el formato además de la columna: el color del
+            # resultado, si el plazo va en rojo, si la celda trae algo. Y si el
+            # valor es una fecha, porque a esas la librería les pone su formato
+            # al escribirlas.
+            if titulo == "Resultado":
+                variante = color.get(v, GRIS)
+            elif titulo in _PLAZO_EN_ROJO:
+                variante = en_rojo
+            elif titulo == "El envío ya venía en otro oficio":
+                variante = bool(v)
+            else:
+                variante = None
+            _vestir(c, moldes, (titulo, variante, isinstance(v, (datetime, date))), como)
+        fa.row_dimensions[f].height = 28
+    fa.freeze_panes = "D5"
+    if datos:
+        fa.auto_filter.ref = f"A4:{get_column_letter(ncols)}{ult}"
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CONSOLIDADO_1}
+
+
+def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
+    datos = _reunir(db)
+    corto: dict[str, str] = {}
+    for d in datos:
+        if d["entidad"] not in corto:
+            corto[d["entidad"]] = nombre_corto_de_la_entidad(d["entidad"])
+        d["entidad_corta"] = corto[d["entidad"]]
+    hoy = datetime.now(TZ_BOGOTA).strftime("%d/%m/%Y %H:%M")
+    wb = Workbook()
+
+    # Fase 2b: movido tal cual a `_consolidado_la_hoja_facturas`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _consolidado_1 = _consolidado_la_hoja_facturas(
+        datos=datos,
+        wb=wb,
+        d=locals().get("d", _NO_EXISTE),
+    )
+    c = _consolidado_1["c"]
+    color = _consolidado_1["color"]
+    fin = _consolidado_1["fin"]
+    if _consolidado_1["d"] is not _NO_EXISTE:
+        d = _consolidado_1["d"]
+    if _consolidado_1["f"] is not _NO_EXISTE:
+        f = _consolidado_1["f"]
+    if _consolidado_1["fila"] is not _NO_EXISTE:
+        fila = _consolidado_1["fila"]
+    if _consolidado_1["fuerte"] is not _NO_EXISTE:
+        fuerte = _consolidado_1["fuerte"]
+    if _consolidado_1["j"] is not _NO_EXISTE:
+        j = _consolidado_1["j"]
+    if _consolidado_1["n"] is not _NO_EXISTE:
+        n = _consolidado_1["n"]
+    if _consolidado_1["nombre"] is not _NO_EXISTE:
+        nombre = _consolidado_1["nombre"]
+    if _consolidado_1["titulo"] is not _NO_EXISTE:
+        titulo = _consolidado_1["titulo"]
+    if _consolidado_1["v"] is not _NO_EXISTE:
+        v = _consolidado_1["v"]
+    if _consolidado_1["variante"] is not _NO_EXISTE:
+        variante = _consolidado_1["variante"]
+
+    def rango(titulo: str) -> str:
+        letra = _letra(titulo)
+        return f"FACTURAS!${letra}$5:${letra}${fin}"
+
+    RES = rango("Resultado")
+    CAU = rango("Por qué se devolvió (causa)")
+    VAL = rango("Valor")
+    ENT = rango("Entidad")
+    AUD = rango("Auditó")
+    DEV = rango("Devoluciones")
+    PLR = rango(PLAZO_RAD)
+    PLF = rango(PLAZO_FAC)
+    REC = rango("Recibido")
+
+    devueltas = [d for d in datos if d["resultado"] == "DEVUELTA"]
+    causas = [c for c, _ in Counter(d["causa"] for d in devueltas).most_common()]
+    gestores = sorted({d["audito"] for d in datos if d["audito"]})
+    entidades = [
+        e for e, _ in Counter(d["entidad_corta"] for d in datos if d["entidad"]).most_common()
+    ]
+
+    # Fase 2b: movido tal cual a `_consolidado_como_leer`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _consolidado_2 = _consolidado_como_leer(
+        datos=datos,
+        generado_por=generado_por,
+        hoy=hoy,
+        wb=wb,
+        fila=locals().get("fila", _NO_EXISTE),
+        fuerte=locals().get("fuerte", _NO_EXISTE),
+        nombre=locals().get("nombre", _NO_EXISTE),
+    )
+    if _consolidado_2["c"] is not _NO_EXISTE:
+        c = _consolidado_2["c"]
+
+    # Fase 2b: movido tal cual a `_consolidado_el_resumen`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _consolidado_3 = _consolidado_el_resumen(
+        CAU=CAU,
+        DEV=DEV,
+        PLF=PLF,
+        PLR=PLR,
+        REC=REC,
+        RES=RES,
+        VAL=VAL,
+        causas=causas,
+        datos=datos,
+        hoy=hoy,
+        wb=wb,
+        f=locals().get("f", _NO_EXISTE),
+        n=locals().get("n", _NO_EXISTE),
+    )
+    f = _consolidado_3["f"]
+    if _consolidado_3["causa"] is not _NO_EXISTE:
+        causa = _consolidado_3["causa"]
+    if _consolidado_3["n"] is not _NO_EXISTE:
+        n = _consolidado_3["n"]
+
+    # Fase 2b: movido tal cual a `_consolidado_las_devoluciones_por_gestor_y_entidad`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _consolidado_4 = _consolidado_las_devoluciones_por_gestor_y_entidad(
+        AUD=AUD,
+        CAU=CAU,
+        ENT=ENT,
+        RES=RES,
+        VAL=VAL,
+        c=c,
+        causas=causas,
+        color=color,
+        datos=datos,
+        devueltas=devueltas,
+        entidades=entidades,
+        f=f,
+        gestores=gestores,
+        wb=wb,
+        causa=locals().get("causa", _NO_EXISTE),
+        d=locals().get("d", _NO_EXISTE),
+        j=locals().get("j", _NO_EXISTE),
+        n=locals().get("n", _NO_EXISTE),
+        v=locals().get("v", _NO_EXISTE),
+        variante=locals().get("variante", _NO_EXISTE),
+    )
 
     buf = BytesIO()
     wb.save(buf)

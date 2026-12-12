@@ -51,6 +51,8 @@ está al final (sección 5), para que no se pierda con el chat.
   el 10 y el 11-12, en la rama `opencode/auditoria-fase-2b-1`: sección 3u.
 - La Fase 2b (ninguna función del motor de más de 300 renglones), su segunda parte, el
   11-12, en la rama `opencode/auditoria-fase-2b-2`: sección 3v.
+- La Fase 2b (ninguna función del motor de más de 300 renglones), su tercera parte, el
+  11-12, en la rama `opencode/auditoria-fase-2b-3`: sección 3w.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -1277,6 +1279,122 @@ motor. Esa función tiene un `yield` entre el arranque y el apagado, un `global`
 anidadas que se usan a lo largo del arranque y los `ALTER` congelados de la Fase 4.1, así que
 pide su propio análisis antes de tocarla.
 
+## 3w. La Fase 2b, tercera parte: las funciones grandes del resto de `app/` (11-12-2026, rama `opencode/auditoria-fase-2b-3`)
+
+Después de la segunda parte, `glosa_service.py` y el pedido a la IA ya no tenían funciones de
+más de 300 renglones, salvo la revisión del escrito de la IA. En el resto de `app/` quedaban 27.
+Esta parte parte 22 de ellas con el mismo método: tramos con nombre, movidos tal
+cual, con sus comentarios y en el mismo orden. Siguen las órdenes de Yesid que cita la sección
+3u. Sale de la rama de la segunda parte.
+
+| Archivo | Función | Antes | Ahora | Tramos (renglones) |
+|---|---|---|---|---|
+| `app/services/glosas_adres_excel.py` | `construir_informe_paquete` | 669 | 153 | `_informe_paquete_la_hoja_de_datos` (130); `_informe_paquete_como_leer_y_el_resumen` (273); `_informe_paquete_causales_areas_y_centros` (150); `_informe_paquete_gestores_y_facturas` (213) |
+| `app/services/preauditoria_excel.py` | `construir_consolidado_excel` | 739 | 127 | `_consolidado_la_hoja_facturas` (146); `_consolidado_como_leer` (205); `_consolidado_el_resumen` (198); `_consolidado_las_devoluciones_por_gestor_y_entidad` (279) |
+| `app/services/informe_radicacion_y.py` | `escribir_excel` | 953 | 227 | `_excel_de_lo_radicado_el_resumen` (213); `_excel_de_lo_radicado_el_resumen_por_entidad` (174); `_excel_de_lo_radicado_radicadas_y_glosadas` (223); `_excel_de_lo_radicado_grupos_soportes_y_envios` (165); `_excel_de_lo_radicado_para_revisar_y_la_norma` (204) |
+| `app/api/routers/diagnostico.py` | `diagnostico_completo` | 628 | 60 | `_diagnostico_el_servidor_la_base_y_los_soportes` (219); `_diagnostico_las_claves_de_la_ia` (241); `_diagnostico_errores_lotes_y_volumen` (181) |
+| `app/api/routers/analizar.py` | `_persistir_y_responder` | 512 | 140 | `_persistir_la_entidad_el_estado_y_la_plata` (118); `_persistir_la_fila_de_la_glosa` (254); `_persistir_el_veredicto_y_el_expediente` (167) |
+| `app/services/acta_conciliacion_pdf.py` | `pdf_acta` | 393 | 177 | `_pdf_acta_el_encabezado_y_la_tabla` (230); `_pdf_acta_observaciones_y_firmas` (109) |
+| `app/services/dictamen_pdf.py` | `generar_pdf_dictamen` | 353 | 192 | `_pdf_dictamen_encabezado_ficha_y_detalle` (139); `_pdf_dictamen_respuesta_firma_y_pie` (137) |
+| `app/services/oficio_devolucion_pdf.py` | `generar_pdf_oficio_devolucion` | 348 | 147 | `_pdf_oficio_encabezado_y_facturas` (216); `_pdf_oficio_firmas_y_pie` (100) |
+| `app/api/routers/glosas.py` | `_reanalizar_impl` | 375 | 201 | `_reanalizar_el_texto_el_modo_y_la_plata` (131); `_reanalizar_guardar_el_escrito` (120) |
+| `app/api/routers/glosas.py` | `mis_asignaciones` | 308 | 217 | `_mis_asignaciones_la_urgencia_y_la_vista` (135) |
+| `app/services/asistente_radicacion.py` | `detalle` | 414 | 195 | `_detalle_los_documentos_uno_por_uno` (180); `_detalle_lo_obligatorio_y_lo_pendiente` (131) |
+| `app/services/informe_radicacion_y.py` | `armar_informe` | 451 | 261 | `_informe_de_lo_radicado_factura_por_factura` (266) |
+| `app/services/envio_de_la_respuesta.py` | `_enviar` | 308 | 232 | `_enviar_el_correo_y_su_constancia` (139) |
+| `app/services/paquete_radicacion.py` | `preparar_factura` | 317 | 220 | `_preparar_factura_el_paquete_y_su_indice` (179) |
+| `app/services/validador_dictamen.py` | `detectar_defectos_criticos` | 628 | 116 | `_defectos_el_inicio_el_correo_y_las_frases` (198); `_defectos_la_fuga_las_citas_y_la_plata` (228); `_defectos_la_longitud_y_lo_que_no_esta` (188) |
+| `app/services/multi_codigo.py` | `_generar_seccion_codigo` | 549 | 184 | `_seccion_el_pedido_a_la_ia` (228); `_seccion_sin_soporte_y_los_hechos` (114); `_seccion_la_regla_y_el_cierre` (243) |
+| `app/api/routers/tarifa_liquidador.py` | `buscar_codigo` | 464 | 176 | `_buscar_codigo_soat_y_propia` (124); `_buscar_codigo_el_puente_cups_soat` (220); `_buscar_codigo_lo_pactado_y_el_orden` (111) |
+| `app/services/mallas_conciliacion_entidad.py` | `aplicar_a_mesa` | 343 | 188 | `_aplicar_a_mesa_renglon_por_renglon` (235) |
+| `app/api/routers/analizar.py` | `_extraer_soportes_del_servidor` | 315 | 160 | `_soportes_del_servidor_uno_por_uno` (220) |
+| `app/services/few_shot_gold.py` | `obtener_ejemplos_gold` | 390 | 225 | `_ejemplos_gold_los_filtros` (124); `_ejemplos_gold_lo_levantado_y_lo_parecido` (119) |
+| `app/services/citation_verifier.py` | `verificar_citas` | 870 | 214 | `_citas_las_normas_y_las_sentencias` (218); `_citas_los_articulos` (222); `_citas_las_vacias_y_lo_leido` (108); `_citas_literales_lo_que_se_busca` (86); `_citas_las_literales_una_por_una` (234) |
+| `app/services/few_shot_gold.py` | `bloque_few_shot_para_prompt` | 322 | 85 | `_few_shot_el_bloque_del_banco_hus` (270) |
+
+Entre todas pasan de 10.649 a 3.897 renglones; los 52 tramos miden de 86 a
+279.
+
+**Cómo quedan.** Casi todas son informes (los Excel y los PDF), rutas de la página (el
+diagnóstico, guardar y responder, re-analizar, mis asignaciones) y revisiones del escrito (las
+citas, los defectos críticos, la sección de cada código adicional). Cada una llama a sus tramos
+de forma escrita, uno por uno:
+
+- lo que el tramo necesita le llega con su mismo nombre (`x=x`), o como «no existía»
+  (`x=locals().get("x", _NO_EXISTE)`) cuando algún camino no lo crea, y el tramo lo borra al
+  empezar;
+- lo que el tramo crea y se lee después vuelve en un dict, y la función lo toma con los mismos
+  nombres;
+- un `return` de la mitad (el que corta cuando falta un dato) nunca va dentro de un tramo: se
+  queda en la función.
+
+En dos funciones el corte va dentro de un `if`: en `verificar_citas`, dentro de
+`if citas_literales:` (la preparación y el ciclo de las citas literales); en
+`bloque_few_shot_para_prompt`, dentro de `if solo_hus:` (todo menos su `return`).
+
+**Cómo se comprobó, función por función y sin llamar a la IA:**
+
+1. **Las funciones internas que cruzan tramos.** Una función interna lee lo de afuera cuando se
+   la llama, no cuando se la define. Si queda en un lado y otro lado reasigna después algo que
+   ella lee, antes veía el valor nuevo y después no. Una revisión nueva lo mira con la tabla de
+   símbolos de Python antes de partir. Encontró un caso de verdad: en `_generar_seccion_codigo`,
+   `_niega` lee `donde_niega_el_hecho`, que se reasigna más abajo. El corte se hizo de modo que
+   las dos queden en el mismo tramo. La revisión se probó con un caso armado a propósito (lo
+   marca) y con su arreglo (no lo marca).
+2. **El rearmado:** con cada tramo puesto donde se lo llama, la función queda idéntica a la de
+   antes, árbol contra árbol, y el resto del archivo también.
+3. **El alcance exacto:** todo nombre que un tramo busca afuera existe en el módulo o es de
+   Python. Si fuera una variable de la función que no le llega, fallaría al correr. También se
+   probó con un caso armado (lo marca).
+4. **Ruff** encontró un defecto de la herramienta, no del motor: no contaba `total_citas += 1`
+   como lectura, y el tramo no habría recibido `total_citas`. Se corrigió antes de entregar, y
+   la herramienta ahora calcula lo que lee cada tramo con los ámbitos exactos de Python. Con
+   eso dejó de pasarles a los tramos variables que solo viven dentro de una comprensión.
+5. **Un import que se usa en otro tramo.** Cuando un tramo importa algo que se usa después, o la
+   función se lo pasa a un tramo como «no existía», el `import` lleva
+   `# noqa: F401 (sale del tramo por …)` o `(pasa a un tramo con locals().get)`. Ruff no ve ese
+   uso. El guion que lo pone solo lo pone si el nombre de verdad sale o pasa: un import sin uso
+   seguiría saliendo como error.
+6. **Las pruebas de cada módulo**, corridas después de cada corte. Tres leían una función como
+   texto y ahora la leen con sus tramos en su sitio (`fuente_con_sus_tramos`):
+   `test_si_falta_el_env_se_avisa.py` (el diagnóstico), `test_medir_tiempos_de_analizar.py`
+   (guardar y responder) y `test_se_puede_saber_que_version_esta_corriendo.py`. Esta última
+   la destapó la primera batería, que salió ROJO: buscaba en el texto del archivo en qué orden
+   salen las secciones del diagnóstico, y los tramos quedan escritos más arriba. El orden del
+   código que corre no cambió.
+7. **Dos pruebas nuevas y una que se amplía:**
+   - `test_las_funciones_partidas_con_llamadas_escritas.py`. Mira, de las 22, que
+     cada tramo se llame una vez y en orden, que reciba exactamente lo que pide y de la forma en
+     que lo pide, que borre lo que no existía y que la función tome justo lo que el tramo
+     devuelve. Se probó dañando una llamada a propósito: la marca;
+   - la del tope de 300 mide ahora todas las funciones de `app/`, no solo las del motor de
+     glosas;
+   - `tests/el_analisis.py` tiene las 22 en `TRAMOS_DE_LAS_FUNCIONES`, y la prueba de
+     las coordinadoras solo mira las coordinadoras.
+8. **La batería completa:** VERDE: 39.810 pruebas pasan y 112 se saltan, en 24 min 24 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,60 % (el piso de la Fase 1.3 sigue en 88,30 %).
+
+**Lo que se vio de paso, y se arregló.**
+`tests/test_api/test_la_clave_inicial_no_sirve_para_todo.py` fallaba si corría sola o de primera
+en su proceso: 1 falla y 10 errores, «no such table: usuarios». Su fixture leía los usuarios sin
+que nadie hubiera arrancado el motor, que es el que crea las tablas y los usuarios de la base de
+prueba. En la batería pasaba porque otra prueba lo arrancaba antes; con otro orden habría
+tumbado una batería sin que nada estuviera mal. Se comprobó en el árbol de la etapa 8, sin nada
+de esta parte. Ahora la fixture arranca el motor antes de leer: sola pasa 14 de 14, y después de
+la prueba de Alembic, 34 de 34.
+
+**Lo que queda.** Siete funciones siguen pasando de 300 renglones. Están en `TODAVIA_PASAN`, no
+pueden crecer, y cada una pide algo que el método de los tramos todavía no hace:
+
+- `lifespan` (`app/arranque/ciclo.py`, 1.869): el arranque del motor, con un `yield` entre el
+  arranque y el apagado, un `global` y los `ALTER` congelados de la Fase 4.1;
+- la revisión del escrito de la IA (1.006) y su `_defectos_que_bloquean` (524): sus funciones
+  internas leen variables de afuera que pueden no existir;
+- `_procesar_filas_hoja` (497): el grueso está dentro de un ciclo de 447 renglones que sigue de
+  largo con `continue`;
+- `_analizar_impl` (461) y `armar` de COOSALUD (376 en motor-glosas): el grueso está dentro de
+  un `try` cuyo `except` mira lo que alcanzó a pasar;
+- `_procesar_filas_conceptos` (322): es un método, y los tramos de esta parte son funciones del
+  módulo.
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,

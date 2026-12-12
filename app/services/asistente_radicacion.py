@@ -53,6 +53,7 @@ from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
 from app.services import informe_radicacion_y as inf
 from app.services import radicar_facturas as rf
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger("motor_glosas.asistente_radicacion")
 
@@ -1486,90 +1487,187 @@ def _en_net22(guardada: Optional[dict]) -> Optional[dict]:
     }
 
 
-def detalle(
-    numero: str,
-    indexer=None,
-    origen: Optional[Path] = None,
-    mirar_pdf: bool = False,
-    nombres_validos: Optional[dict[str, str]] = None,
-    es_una_copia: bool = False,
+#: Lo que `_detalle_lo_obligatorio_y_lo_pendiente` le devuelve a `detalle`.
+_SALIDAS_DE_DETALLE_2 = (
+    "aviso_sin_mirar",
+    "cuenta",
+    "faltantes",
+    "notas",
+    "obligatorios",
+    "pendiente",
+    "estado_paquete",
+)
+
+
+def _detalle_lo_obligatorio_y_lo_pendiente(
+    *,
+    carpetas,
+    documentos,
+    en_zip,
+    es_una_copia,
+    guardada,
+    nombres,
+    raiz,
+    revisiones,
+    sin_mirar,
+    zip_sin_abrir,
 ) -> dict:
-    """Una factura, documento por documento, leída AHORA de sus carpetas de Y:
-    (no del informe guardado: puede que ya la hayan corregido).
+    """El detalle de una factura, 2 de 2: lo que la norma exige siempre (XML, RIPS y CUV),
+    lo que falta, lo de otra factura y lo que queda pendiente.
 
-    `indexer`: el índice de soportes del motor, que dice en qué carpetas hay
-    archivos con el número de la factura. `mirar_pdf`: abrir además los PDF que
-    el nombre no deja reconocer, para ver qué título trae su primera página
-    (tarda más: cada PDF viaja por la red). `nombres_validos`: la factura en
-    PDF de un paquete ya organizado, con el porqué de que su nombre se dé por
-    bueno (lo pide el instructivo de la entidad, o salió del ZIP de la
-    factura). `es_una_copia`: lo que se revisa es el paquete ya organizado y
-    no las carpetas de Y:; entonces solo cuenta lo que está en él (un RIPS en
-    TXT que esté en la carpeta del envío no está en el paquete) y no se mira
-    la evidencia del envío ni net22. Los dos los usa `paquete_radicacion`."""
-    clave = inf.clave_factura(numero)
-    if not clave:
-        raise ValueError(f"«{numero}» no es un número de factura.")
-    if indexer is None:
-        from app.services.soportes_autodiscovery_service import get_indexer
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `detalle`, con sus comentarios y en el
+    mismo orden.
 
-        indexer = get_indexer()
-    avisos: list[str] = []
-    entradas = indexer.lookup(clave, auto_rebuild=False)
-    if getattr(indexer, "_construyendo", False):
-        avisos.append(
-            "El motor está recorriendo Y: en este momento: puede que todavía no estén todos "
-            "los archivos de esta factura."
-        )
-    carpetas = sorted({os.path.dirname(e["ruta"]) for e in entradas})
-    # Las que el SISTEMA no dejó mirar (el servidor no contesta, o sin permiso),
-    # con lo que contestó. De ellas se muestra lo que tenía el índice, sin abrir
-    # nada y sin concluir que algo falta: «no se pudo mirar» no es «no hay».
-    sin_mirar: dict[str, str] = {}
-    listados, ilegibles = (
-        inf.listar_carpetas(carpetas, hilos=4, sin_mirar=sin_mirar) if carpetas else ({}, {})
+    Devuelve, con los mismos nombres, lo que `detalle` lee después.
+    """
+    # Lo que la norma exige siempre: el XML, el RIPS y el CUV (`_obligatorios`).
+    txt_envio = ""
+    if guardada and not es_una_copia:
+        m = re.search(r"RIPS en TXT del envío \(formato viejo\): ([^;]+)", guardada["notas"] or "")
+        txt_envio = m.group(1).strip() if m else ""
+    faltan, notas = inf._obligatorios(revisiones, nombres, set(en_zip), zip_sin_abrir, txt_envio)
+    donde_se_busco = (
+        "En " + "; ".join(_relativa(c, raiz) for c in carpetas)
+        if carpetas
+        else "El índice de soportes no tiene ningún archivo con el número de esta factura"
     )
-    del_indice = [
-        inf.Archivo(e["ruta"], e["nombre_archivo"], int(e.get("tamano_kb") or 0) * 1024)
-        for e in entradas
-    ]
-
-    def listado_de(carpeta: str) -> list:
-        # Una carpeta que no se pudo leer: lo que el índice tenía de ella.
-        if carpeta in listados:
-            return listados[carpeta]
-        return [a for a in del_indice if os.path.dirname(a.ruta) == carpeta]
-
-    def facturas_en(carpeta: str) -> int:
-        numeros = {clave}
-        for a in listado_de(carpeta):
-            numeros |= _numeros_en(a.nombre)
-        return len(numeros)
-
-    # Lo que está en la carpeta propia de la factura (…\HUS576677) es de ella
-    # aunque el nombre traiga otro número: así se ve el archivo mal numerado.
-    ajenos: dict[str, str] = {}
-    for carpeta in carpetas:
-        if inf._factura_de_carpeta(carpeta) == clave:
-            for a in listado_de(carpeta):
-                for n in _numeros_en(a.nombre) - {clave}:
-                    ajenos[n] = clave
-    guardada, meta, suyos, conocidas = _lo_guardado(clave, ajenos, origen)
-    raiz = str(getattr(indexer, "raiz", "") or meta.get("raiz") or "")
-    for carpeta, motivo in sorted(ilegibles.items()):
-        avisos.append(f"No se pudo leer la carpeta {_relativa(carpeta, raiz)}: {motivo}")
-    if not carpetas and raiz:
-        # Sin carpetas que listar no se nota que el servidor no contesta: se
-        # pregunta por la de soportes, para que «no hay archivos» no se lea
-        # como algo visto hoy.
-        dicho = carpetas_del_servidor.mirar(raiz).motivo
-        if dicho:
-            avisos.append(
-                f"El motor no alcanza el servidor de soportes en este momento. {dicho} Lo que "
-                "se dice aquí es lo que sabía de su último recorrido."
+    if en_zip:
+        donde_se_busco += ", y dentro de " + ", ".join(sorted(set(en_zip.values())))
+    donde_se_busco += "."
+    obligatorios = []
+    for que, codigo in (("XML de la factura", "XML"), ("RIPS", "RIPS"), ("CUV", "CUV")):
+        sueltos = [d for d in documentos if d["tipo"] == codigo]
+        en_txt = [d for d in documentos if d["tipo"] == "RIPS TXT"] if codigo == "RIPS" else []
+        if que in faltan and sin_mirar:
+            estado_o, archivo_o = SIN_MIRAR, ""
+            texto = "No se sabe si está: el motor no pudo abrir la carpeta de la factura." + (
+                f" Puede estar dentro de {', '.join(sorted(zip_sin_abrir))}, que no se abrió."
+                if zip_sin_abrir
+                else ""
             )
-    mios, _sin_numero = inf.archivos_de_la_factura(clave, carpetas, listado_de, facturas_en, ajenos)
+        elif que in faltan:
+            estado_o, archivo_o = FALTA, ""
+            texto = "No está en las carpetas de la factura." + (
+                f" Puede estar dentro de {', '.join(sorted(zip_sin_abrir))}, que no se pudo abrir."
+                if zip_sin_abrir
+                else ""
+            )
+        elif sueltos:
+            estado_o, archivo_o, texto = ENCONTRADO, sueltos[0]["nombre"], ""
+            if all(d["contenido_de_esta_factura"] == "NO" for d in sueltos):
+                # Hay un archivo, pero no es el de esta factura: no cuenta.
+                estado_o = ES_DE_OTRA_FACTURA
+                texto = "Hay un archivo, pero adentro dice que es de otra factura."
+        elif codigo in en_zip:
+            estado_o, archivo_o, texto = DENTRO_DEL_ZIP, en_zip[codigo], "Dentro del comprimido."
+        elif en_txt:
+            estado_o, archivo_o = ENCONTRADO, en_txt[0]["nombre"]
+            texto = "Está en TXT, el formato viejo: hoy el RIPS va en JSON con su CUV."
+        else:
+            estado_o, archivo_o = VER_LA_NOTA, ""
+            texto = next((n for n in notas if re.search(rf"\b{codigo}\b", n)), "")
+        obligatorios.append(
+            {"que": que, "estado": estado_o, "archivo": archivo_o, "detalle": texto}
+        )
+    faltantes = [
+        {
+            "que": o["que"],
+            "por_que": "La norma lo exige siempre: la factura en XML, el RIPS y el CUV.",
+            "detalle": o["detalle"],
+            "donde_se_busco": donde_se_busco,
+        }
+        for o in obligatorios
+        if o["estado"] == FALTA
+    ]
+    de_otra_factura = [o["que"] for o in obligatorios if o["estado"] == ES_DE_OTRA_FACTURA]
+    if not documentos:
+        # Sin ningún archivo en Y: no hay qué revisar: se dice eso, y no «falta
+        # el XML, el RIPS y el CUV» de una factura que todavía no ha llegado.
+        obligatorios, faltantes = [], []
 
+    cuenta = {e: sum(1 for d in documentos if d["estado"] == e) for e in ESTADOS_DE_DOCUMENTO}
+    aviso_sin_mirar = _aviso_sin_mirar(sin_mirar, carpetas)
+    pendiente = []
+    if aviso_sin_mirar:
+        pendiente.append(
+            f"{aviso_sin_mirar} Lo que se ve aquí sale de lo que el motor ya conocía: no se "
+            "abrieron los archivos y no se puede decir qué falta. Vuelva a leerla cuando el "
+            "servidor conteste."
+        )
+    if not documentos:
+        pendiente.append("En Y: no hay ningún archivo con el número de esta factura.")
+    if faltantes:
+        pendiente.append("Le falta: " + ", ".join(x["que"] for x in faltantes) + ".")
+    if de_otra_factura:
+        pendiente.append(
+            "El archivo de " + ", ".join(de_otra_factura) + " dice adentro que es de otra factura."
+        )
+    # Lo que no falta pero tampoco está como hoy se exige (el RIPS en TXT, del
+    # formato viejo, y por eso sin CUV): no es «completo», lo decide una persona.
+    por_la_nota = [o for o in obligatorios if o["estado"] == VER_LA_NOTA and o["detalle"]]
+    pendiente += [f"{o['que']}: {o['detalle']}." for o in por_la_nota]
+    for estado_d, uno, varios in (
+        (MAL_NOMBRADO, "1 soporte mal nombrado.", "{n} soportes mal nombrados."),
+        (
+            REVISION_HUMANA,
+            "1 documento que alguien tiene que mirar.",
+            "{n} documentos que alguien tiene que mirar.",
+        ),
+        (DUPLICADO, "1 documento repetido.", "{n} documentos repetidos."),
+    ):
+        if cuenta[estado_d]:
+            pendiente.append(uno if cuenta[estado_d] == 1 else varios.format(n=cuenta[estado_d]))
+    if not documentos:
+        estado_paquete = PAQUETE_SIN_ARCHIVOS
+    elif sin_mirar:
+        estado_paquete = PAQUETE_SIN_MIRAR
+    elif faltantes or de_otra_factura:
+        estado_paquete = PAQUETE_INCOMPLETO
+    elif cuenta[MAL_NOMBRADO] or cuenta[REVISION_HUMANA] or cuenta[DUPLICADO] or por_la_nota:
+        estado_paquete = PAQUETE_PARA_REVISAR
+    else:
+        estado_paquete = PAQUETE_COMPLETO
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DETALLE_2}
+
+
+#: Lo que `_detalle_los_documentos_uno_por_uno` le devuelve a `detalle`.
+_SALIDAS_DE_DETALLE_1 = (
+    "documentos",
+    "en_zip",
+    "nombres",
+    "revisiones",
+    "zip_sin_abrir",
+)
+
+
+def _detalle_los_documentos_uno_por_uno(
+    *,
+    clave,
+    conocidas,
+    mios,
+    mirar_pdf,
+    nombres_validos,
+    raiz,
+    sin_mirar,
+    a=_NO_EXISTE,
+    carpeta=_NO_EXISTE,
+) -> dict:
+    """El detalle de una factura, 1 de 2: cada documento de sus carpetas, uno por uno (lo que
+    es, si se lee, si está en un zip) y los repetidos.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `detalle`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `detalle` lee después.
+    """
+    # Lo que no existía en `detalle` tampoco existe aquí.
+    if a is _NO_EXISTE:
+        del a
+    if carpeta is _NO_EXISTE:
+        del carpeta
     documentos: list[dict] = []
     revisiones: list = []
     nombres: list[str] = []
@@ -1722,114 +1820,135 @@ def detalle(
             }
         )
     _marcar_duplicados([d for d in documentos if os.path.dirname(d["ruta"]) not in sin_mirar])
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DETALLE_1}
 
-    # Lo que la norma exige siempre: el XML, el RIPS y el CUV (`_obligatorios`).
-    txt_envio = ""
-    if guardada and not es_una_copia:
-        m = re.search(r"RIPS en TXT del envío \(formato viejo\): ([^;]+)", guardada["notas"] or "")
-        txt_envio = m.group(1).strip() if m else ""
-    faltan, notas = inf._obligatorios(revisiones, nombres, set(en_zip), zip_sin_abrir, txt_envio)
-    donde_se_busco = (
-        "En " + "; ".join(_relativa(c, raiz) for c in carpetas)
-        if carpetas
-        else "El índice de soportes no tiene ningún archivo con el número de esta factura"
+
+def detalle(
+    numero: str,
+    indexer=None,
+    origen: Optional[Path] = None,
+    mirar_pdf: bool = False,
+    nombres_validos: Optional[dict[str, str]] = None,
+    es_una_copia: bool = False,
+) -> dict:
+    """Una factura, documento por documento, leída AHORA de sus carpetas de Y:
+    (no del informe guardado: puede que ya la hayan corregido).
+
+    `indexer`: el índice de soportes del motor, que dice en qué carpetas hay
+    archivos con el número de la factura. `mirar_pdf`: abrir además los PDF que
+    el nombre no deja reconocer, para ver qué título trae su primera página
+    (tarda más: cada PDF viaja por la red). `nombres_validos`: la factura en
+    PDF de un paquete ya organizado, con el porqué de que su nombre se dé por
+    bueno (lo pide el instructivo de la entidad, o salió del ZIP de la
+    factura). `es_una_copia`: lo que se revisa es el paquete ya organizado y
+    no las carpetas de Y:; entonces solo cuenta lo que está en él (un RIPS en
+    TXT que esté en la carpeta del envío no está en el paquete) y no se mira
+    la evidencia del envío ni net22. Los dos los usa `paquete_radicacion`."""
+    clave = inf.clave_factura(numero)
+    if not clave:
+        raise ValueError(f"«{numero}» no es un número de factura.")
+    if indexer is None:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        indexer = get_indexer()
+    avisos: list[str] = []
+    entradas = indexer.lookup(clave, auto_rebuild=False)
+    if getattr(indexer, "_construyendo", False):
+        avisos.append(
+            "El motor está recorriendo Y: en este momento: puede que todavía no estén todos "
+            "los archivos de esta factura."
+        )
+    carpetas = sorted({os.path.dirname(e["ruta"]) for e in entradas})
+    # Las que el SISTEMA no dejó mirar (el servidor no contesta, o sin permiso),
+    # con lo que contestó. De ellas se muestra lo que tenía el índice, sin abrir
+    # nada y sin concluir que algo falta: «no se pudo mirar» no es «no hay».
+    sin_mirar: dict[str, str] = {}
+    listados, ilegibles = (
+        inf.listar_carpetas(carpetas, hilos=4, sin_mirar=sin_mirar) if carpetas else ({}, {})
     )
-    if en_zip:
-        donde_se_busco += ", y dentro de " + ", ".join(sorted(set(en_zip.values())))
-    donde_se_busco += "."
-    obligatorios = []
-    for que, codigo in (("XML de la factura", "XML"), ("RIPS", "RIPS"), ("CUV", "CUV")):
-        sueltos = [d for d in documentos if d["tipo"] == codigo]
-        en_txt = [d for d in documentos if d["tipo"] == "RIPS TXT"] if codigo == "RIPS" else []
-        if que in faltan and sin_mirar:
-            estado_o, archivo_o = SIN_MIRAR, ""
-            texto = "No se sabe si está: el motor no pudo abrir la carpeta de la factura." + (
-                f" Puede estar dentro de {', '.join(sorted(zip_sin_abrir))}, que no se abrió."
-                if zip_sin_abrir
-                else ""
-            )
-        elif que in faltan:
-            estado_o, archivo_o = FALTA, ""
-            texto = "No está en las carpetas de la factura." + (
-                f" Puede estar dentro de {', '.join(sorted(zip_sin_abrir))}, que no se pudo abrir."
-                if zip_sin_abrir
-                else ""
-            )
-        elif sueltos:
-            estado_o, archivo_o, texto = ENCONTRADO, sueltos[0]["nombre"], ""
-            if all(d["contenido_de_esta_factura"] == "NO" for d in sueltos):
-                # Hay un archivo, pero no es el de esta factura: no cuenta.
-                estado_o = ES_DE_OTRA_FACTURA
-                texto = "Hay un archivo, pero adentro dice que es de otra factura."
-        elif codigo in en_zip:
-            estado_o, archivo_o, texto = DENTRO_DEL_ZIP, en_zip[codigo], "Dentro del comprimido."
-        elif en_txt:
-            estado_o, archivo_o = ENCONTRADO, en_txt[0]["nombre"]
-            texto = "Está en TXT, el formato viejo: hoy el RIPS va en JSON con su CUV."
-        else:
-            estado_o, archivo_o = VER_LA_NOTA, ""
-            texto = next((n for n in notas if re.search(rf"\b{codigo}\b", n)), "")
-        obligatorios.append(
-            {"que": que, "estado": estado_o, "archivo": archivo_o, "detalle": texto}
-        )
-    faltantes = [
-        {
-            "que": o["que"],
-            "por_que": "La norma lo exige siempre: la factura en XML, el RIPS y el CUV.",
-            "detalle": o["detalle"],
-            "donde_se_busco": donde_se_busco,
-        }
-        for o in obligatorios
-        if o["estado"] == FALTA
+    del_indice = [
+        inf.Archivo(e["ruta"], e["nombre_archivo"], int(e.get("tamano_kb") or 0) * 1024)
+        for e in entradas
     ]
-    de_otra_factura = [o["que"] for o in obligatorios if o["estado"] == ES_DE_OTRA_FACTURA]
-    if not documentos:
-        # Sin ningún archivo en Y: no hay qué revisar: se dice eso, y no «falta
-        # el XML, el RIPS y el CUV» de una factura que todavía no ha llegado.
-        obligatorios, faltantes = [], []
 
-    cuenta = {e: sum(1 for d in documentos if d["estado"] == e) for e in ESTADOS_DE_DOCUMENTO}
-    aviso_sin_mirar = _aviso_sin_mirar(sin_mirar, carpetas)
-    pendiente = []
-    if aviso_sin_mirar:
-        pendiente.append(
-            f"{aviso_sin_mirar} Lo que se ve aquí sale de lo que el motor ya conocía: no se "
-            "abrieron los archivos y no se puede decir qué falta. Vuelva a leerla cuando el "
-            "servidor conteste."
-        )
-    if not documentos:
-        pendiente.append("En Y: no hay ningún archivo con el número de esta factura.")
-    if faltantes:
-        pendiente.append("Le falta: " + ", ".join(x["que"] for x in faltantes) + ".")
-    if de_otra_factura:
-        pendiente.append(
-            "El archivo de " + ", ".join(de_otra_factura) + " dice adentro que es de otra factura."
-        )
-    # Lo que no falta pero tampoco está como hoy se exige (el RIPS en TXT, del
-    # formato viejo, y por eso sin CUV): no es «completo», lo decide una persona.
-    por_la_nota = [o for o in obligatorios if o["estado"] == VER_LA_NOTA and o["detalle"]]
-    pendiente += [f"{o['que']}: {o['detalle']}." for o in por_la_nota]
-    for estado_d, uno, varios in (
-        (MAL_NOMBRADO, "1 soporte mal nombrado.", "{n} soportes mal nombrados."),
-        (
-            REVISION_HUMANA,
-            "1 documento que alguien tiene que mirar.",
-            "{n} documentos que alguien tiene que mirar.",
-        ),
-        (DUPLICADO, "1 documento repetido.", "{n} documentos repetidos."),
-    ):
-        if cuenta[estado_d]:
-            pendiente.append(uno if cuenta[estado_d] == 1 else varios.format(n=cuenta[estado_d]))
-    if not documentos:
-        estado_paquete = PAQUETE_SIN_ARCHIVOS
-    elif sin_mirar:
-        estado_paquete = PAQUETE_SIN_MIRAR
-    elif faltantes or de_otra_factura:
-        estado_paquete = PAQUETE_INCOMPLETO
-    elif cuenta[MAL_NOMBRADO] or cuenta[REVISION_HUMANA] or cuenta[DUPLICADO] or por_la_nota:
-        estado_paquete = PAQUETE_PARA_REVISAR
-    else:
-        estado_paquete = PAQUETE_COMPLETO
+    def listado_de(carpeta: str) -> list:
+        # Una carpeta que no se pudo leer: lo que el índice tenía de ella.
+        if carpeta in listados:
+            return listados[carpeta]
+        return [a for a in del_indice if os.path.dirname(a.ruta) == carpeta]
+
+    def facturas_en(carpeta: str) -> int:
+        numeros = {clave}
+        for a in listado_de(carpeta):
+            numeros |= _numeros_en(a.nombre)
+        return len(numeros)
+
+    # Lo que está en la carpeta propia de la factura (…\HUS576677) es de ella
+    # aunque el nombre traiga otro número: así se ve el archivo mal numerado.
+    ajenos: dict[str, str] = {}
+    for carpeta in carpetas:
+        if inf._factura_de_carpeta(carpeta) == clave:
+            for a in listado_de(carpeta):
+                for n in _numeros_en(a.nombre) - {clave}:
+                    ajenos[n] = clave
+    guardada, meta, suyos, conocidas = _lo_guardado(clave, ajenos, origen)
+    raiz = str(getattr(indexer, "raiz", "") or meta.get("raiz") or "")
+    for carpeta, motivo in sorted(ilegibles.items()):
+        avisos.append(f"No se pudo leer la carpeta {_relativa(carpeta, raiz)}: {motivo}")
+    if not carpetas and raiz:
+        # Sin carpetas que listar no se nota que el servidor no contesta: se
+        # pregunta por la de soportes, para que «no hay archivos» no se lea
+        # como algo visto hoy.
+        dicho = carpetas_del_servidor.mirar(raiz).motivo
+        if dicho:
+            avisos.append(
+                f"El motor no alcanza el servidor de soportes en este momento. {dicho} Lo que "
+                "se dice aquí es lo que sabía de su último recorrido."
+            )
+    mios, _sin_numero = inf.archivos_de_la_factura(clave, carpetas, listado_de, facturas_en, ajenos)
+
+    # Fase 2b: movido tal cual a `_detalle_los_documentos_uno_por_uno`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _detalle_1 = _detalle_los_documentos_uno_por_uno(
+        clave=clave,
+        conocidas=conocidas,
+        mios=mios,
+        mirar_pdf=mirar_pdf,
+        nombres_validos=nombres_validos,
+        raiz=raiz,
+        sin_mirar=sin_mirar,
+        a=locals().get("a", _NO_EXISTE),
+        carpeta=locals().get("carpeta", _NO_EXISTE),
+    )
+    documentos = _detalle_1["documentos"]
+    en_zip = _detalle_1["en_zip"]
+    nombres = _detalle_1["nombres"]
+    revisiones = _detalle_1["revisiones"]
+    zip_sin_abrir = _detalle_1["zip_sin_abrir"]
+
+    # Fase 2b: movido tal cual a `_detalle_lo_obligatorio_y_lo_pendiente`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _detalle_2 = _detalle_lo_obligatorio_y_lo_pendiente(
+        carpetas=carpetas,
+        documentos=documentos,
+        en_zip=en_zip,
+        es_una_copia=es_una_copia,
+        guardada=guardada,
+        nombres=nombres,
+        raiz=raiz,
+        revisiones=revisiones,
+        sin_mirar=sin_mirar,
+        zip_sin_abrir=zip_sin_abrir,
+    )
+    aviso_sin_mirar = _detalle_2["aviso_sin_mirar"]
+    cuenta = _detalle_2["cuenta"]
+    faltantes = _detalle_2["faltantes"]
+    notas = _detalle_2["notas"]
+    obligatorios = _detalle_2["obligatorios"]
+    pendiente = _detalle_2["pendiente"]
+    if _detalle_2["estado_paquete"] is not _NO_EXISTE:
+        estado_paquete = _detalle_2["estado_paquete"]
 
     del_informe = None
     if guardada:

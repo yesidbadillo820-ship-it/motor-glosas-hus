@@ -93,6 +93,7 @@ from app.services.uvb import (
     valor_smdlv_vigente,
     valor_uvb_vigente,
 )
+from app.services.tramos import _NO_EXISTE
 
 router = APIRouter(prefix="/tarifa-liquidador", tags=["Tarifa Liquidador"])
 
@@ -561,176 +562,168 @@ def _cirugia_por_anio(grupo: str, pct: float, anio: int) -> list[dict]:
 # ─── Endpoints ──────────────────────────────────────────────────────────
 
 
-@router.get("/buscar")
-def buscar_codigo(
-    q: str = Query(..., min_length=1, description="Código o descripción"),
-    modalidad: str = Query("SOAT", description="SOAT | PROPIA"),
-    pct: float = Query(0.0, ge=-100, le=200, description="% contractual"),
-    anio: int = Query(2026, ge=2020, le=2030),
-    limite: int = Query(20, ge=1, le=100),
-    eps: Optional[str] = Query(None, description="Filtrar el pactado por EPS"),
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
-):
-    """Busca códigos en SOAT 2026 + Propias HUS y devuelve el cálculo.
+#: Lo que `_buscar_codigo_lo_pactado_y_el_orden` le devuelve a `buscar_codigo`.
+_SALIDAS_DE_BUSCAR_CODIGO_3 = (
+    "fallback_cups",
+    "pactadas",
+    "vencidas",
+)
 
-    Ejemplos:
-      • /tarifa-liquidador/buscar?q=ecocardiograma&modalidad=PROPIA
-      • /tarifa-liquidador/buscar?q=890402&modalidad=SOAT&pct=-5
+
+def _buscar_codigo_lo_pactado_y_el_orden(
+    *,
+    anio,
+    anios_comparados,
+    circular,
+    db,
+    eps,
+    limite,
+    matches,
+    pct,
+    q,
+    sin_base_soat,
+    cod=_NO_EXISTE,
+    desc=_NO_EXISTE,
+    fila=_NO_EXISTE,
+    m=_NO_EXISTE,
+) -> dict:
+    """Buscar un código en el liquidador, 3 de 3: la tarifa pactada de verdad, los contratos
+    vencidos, el orden y lo que se ofrece si no hay nada.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `buscar_codigo`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `buscar_codigo` lee después.
     """
-    mod = (modalidad or "").upper()
-    matches = []
+    # Lo que no existía en `buscar_codigo` tampoco existe aquí.
+    if cod is _NO_EXISTE:
+        del cod
+    if desc is _NO_EXISTE:
+        del desc
+    if fila is _NO_EXISTE:
+        del fila
+    if m is _NO_EXISTE:
+        del m
+    # ── La tarifa REALMENTE pactada (base de datos) ──────────────────────
+    # 18-08-2026. Los catálogos de arriba (SOAT, Propias, homologación) dan lo
+    # que el Manual dice que vale un código. Pero lo que el hospital cobra es
+    # lo que quedó PACTADO en el contrato, y eso vive en la BD (las 6.655
+    # tarifas de FAMISANAR, etc.). El liquidador nunca la miraba. Sin esto, la
+    # colecistectomía salía a su valor SOAT por grupo y no a los $6.296.900
+    # que de verdad se pactaron por TARIFA PROPIA.
+    codigos_para_pactado = {q.strip().upper()}
+    for m in matches + sin_base_soat:
+        cc = str(m.get("codigo_cups") or "").strip().upper()
+        if cc:
+            codigos_para_pactado.add(cc)
+    codigos_para_pactado.discard("")
 
-    # 27-10-2026: los años que se ponen lado a lado (primero el pedido), y la
-    # tabla del año de prestación: 2025 con la Circular 025 de 2024, nunca con
-    # la de 2026.
-    anios_comparados = [anio] + [a for a in ANIOS_FICHA if a != anio]
-    # 27-10-2026, revisión en contra: el mismo control de la ficha
-    # (`tabla_cargada`). Sin la tabla del año cargada y comprobada, lo SOAT de ese
-    # año no se liquida: se busca el código en la tabla de 2026 solo para decir
-    # que existe, y la cifra va vacía, «no verificado». Antes la 39145 salía «Sin
-    # resultados» y la cirugía en $0.
-    anio_sin_tabla = anio in ANIOS_FICHA and not tabla_cargada(anio)
-    catalogo_del_anio = tarifas_soat_por_anio(anio)
-    catalogo_para_buscar = tarifas_soat_2026_completas() if anio_sin_tabla else catalogo_del_anio
-    circular = circular_soat_del_anio(anio)
-    etiqueta_soat = circular["catalogo"]
+    pactadas: list[dict] = []
+    # Los contratos que no cubren el año del servicio (vencidos o que aún no regían).
+    vencidas: list[dict] = []
+    if codigos_para_pactado:
+        consulta = db.query(TarifaContratadaRecord).filter(
+            TarifaContratadaRecord.activa == 1,
+            or_(
+                TarifaContratadaRecord.codigo_cups.in_(codigos_para_pactado),
+                TarifaContratadaRecord.codigo_ips.in_(codigos_para_pactado),
+            ),
+        )
+        if eps:
+            consulta = consulta.filter(TarifaContratadaRecord.eps.ilike(f"%{eps.strip()}%"))
+        for fila in consulta.limit(limite).all():
+            tarifa = _tarifa_pactada(fila, anio, pct, anios_comparados)
+            (pactadas if tarifa["catalogo"] == "PACTADO" else vencidas).append(tarifa)
 
-    def _por_anio(codigo_soat: str) -> list[dict]:
-        return [valor_soat_por_anio(codigo_soat, a, pct) for a in anios_comparados]
+    # Orden: matches por código exacto primero, luego por descripción
+    q_up = q.upper().strip()
+    matches.sort(
+        key=lambda x: (
+            0
+            if x["codigo"].upper() == q_up or str(x.get("codigo_cups", "")).upper() == q_up
+            else 1
+            if q_up in x["codigo"].upper() or q_up in str(x.get("codigo_cups", "")).upper()
+            else 2,
+            x["descripcion"],
+        )
+    )
 
-    def _liquidacion_del_anio(factor_uvb: float | None, por_anio: list[dict]) -> dict:
-        if anio_sin_tabla:
-            return {
-                "modalidad": "SOAT_NO_VERIFICADO",
-                "factor_uvb": None,
-                "uvb_vigente": valor_uvb_vigente(anio) if anio_con_uvb_propia(anio) else None,
-                "porcentaje_aplicado": float(pct),
-                "valor_pesos": None,
-                "estado": "no_verificado",
-                "formula": (
-                    f"{nota_sin_tabla_soat(anio)} No se liquida {anio} con la tabla de 2026: "
-                    "el valor de 2026 va en su columna."
-                ),
-            }
-        if anio == 2025:
-            # 27-10-2026: el valor impreso por la Circular 025 (decisión de Yesid), con
-            # la cuenta al lado; lo mismo que la columna de 2025 (`valor_soat_por_anio`).
-            v = por_anio[0]
-            return {
-                "modalidad": "SOAT_PCT" if pct != 0 else "SOAT_PLENO",
-                "factor_uvb": v["uvb"],
-                "uvb_vigente": valor_uvb_vigente(anio),
-                "porcentaje_aplicado": float(pct),
-                "valor_pesos": v["valor_pesos"],
-                "valor_formula": v["valor_formula"],
-                "estado": v["estado"],
-                "formula": v["formula"],
-            }
-        liq = _liquidar_soat(factor_uvb, pct, anio)
-        return {**liq, "valor_formula": liq["valor_pesos"], "estado": por_anio[0]["estado"]}
-
-    if mod in ("SOAT", "SOAT_PLENO", "SOAT_PCT", "AMBOS", ""):
-        for cod, (factor_uvb, valor_pesos, desc, norma) in catalogo_para_buscar.items():
+    # Fallback informativo: si no hay tarifa local pero el código existe
+    # en el catálogo CUPS curado, devolverlo como "sin tarifa local". El
+    # gestor al menos confirma que el código existe y la descripción.
+    fallback_cups = []
+    if not matches and not pactadas and not vencidas and not sin_base_soat and q:
+        for cod, desc in DESCRIPCIONES_CUPS_2025.items():
             if _matchea(q, cod, desc):
-                por_anio = _por_anio(cod)
-                # Los códigos de "atención integral" (paquete todo-incluido) se
-                # marcan aparte: no son lo mismo que un examen suelto, y para
-                # una cirugía compiten con el pago por grupo. Distinguirlos
-                # evita que el auditor sume dos veces o elija la modalidad que
-                # el contrato no pactó.
-                integral = es_atencion_integral(cod)
-                matches.append(
+                fallback_cups.append(
                     {
                         "codigo": cod,
                         "descripcion": desc,
-                        # 27-10-2026: el nombre de la circular, no «CIRCULAR_025_2024».
-                        "norma": circular["norma"],
-                        "catalogo": "SOAT_INTEGRAL" if integral else etiqueta_soat,
-                        "atencion_integral": integral,
-                        "seccion": seccion_soat_2026(cod) or None,
-                        "por_anio": por_anio,
-                        **_liquidacion_del_anio(factor_uvb, por_anio),
-                    }
-                )
-
-    if mod in ("PROPIA", "PROPIA_HUS", "AMBOS", ""):
-        for cod, (factor_smdlv, valor_pesos, desc, norma) in TARIFAS_PROPIAS_HUS.items():
-            if _matchea(q, cod, desc):
-                resolucion = nombre_de_la_resolucion(norma)
-                liquidacion = _liquidar_propia(factor_smdlv, anio, valor_pesos, resolucion)
-                matches.append(
-                    {
-                        "codigo": cod,
-                        "descripcion": desc,
-                        "norma": resolucion,
-                        "catalogo": "PROPIA_HUS",
-                        **liquidacion,
-                    }
-                )
-        # ── Catálogo institucional completo del HUS (TARIFAS_HUS.xlsx) ────────
-        # 18-08-2026. Antes solo se conocían 84 tarifas propias. Estas ~1.900
-        # NO son de FAMISANAR: son del HUS, y las usan todos los contratos que
-        # pactan "tarifas propias/institucionales" (COOSALUD, COMPENSAR, SALUD
-        # MÍA, AURORA, PPL, FAMISANAR). Son valor FIJO en pesos: NO se les
-        # aplica el porcentaje SOAT del contrato.
-        ya_propia = {m["codigo"].upper() for m in matches if m.get("catalogo") == "PROPIA_HUS"}
-        agregadas = 0
-        for cups_p, fila_p in tarifas_propias_hus_completas().items():
-            if agregadas >= 60:
-                break
-            # La misma fila de la tabla escrita a mano (996101 = 996101H): una vez.
-            if (
-                cups_p.upper() in ya_propia
-                or str(fila_p.get("codigo_ips") or "").upper() in ya_propia
-            ):
-                continue
-            if _matchea(q, cups_p, fila_p.get("descripcion", "")):
-                tipo_p = fila_p.get("tipo", "PROPIA")
-                formula_p = (
-                    f"Tarifa institucional propia del HUS ({tipo_p}). Es un valor "
-                    "fijo en pesos: no se le aplica el porcentaje SOAT del contrato."
-                )
-                if anio != 2026:
-                    # 27-10-2026: es la de 2026; el motor no tiene la de otro año.
-                    formula_p = (
-                        f"Es la tarifa de 2026, como referencia: el motor no tiene la "
-                        f"resolución de tarifas del HUS de {anio}. " + formula_p
-                    )
-                matches.append(
-                    {
-                        "codigo": cups_p,
-                        # El mismo catálogo y los mismos arreglos que el dictamen.
-                        "descripcion": descripcion_del_catalogo_propio(cups_p, fila_p),
-                        "norma": (
-                            f"Tarifa propia HUS 2026 ({tipo_p}) · "
-                            f"{resolucion_del_catalogo_propio(fila_p)}"
-                        ),
-                        "catalogo": "PROPIA_HUS",
-                        "modalidad": "PROPIA_HUS_FIJA",
-                        "codigo_cups": cups_p,
-                        "codigo_ips": fila_p.get("codigo_ips"),
+                        "modalidad": "SIN_TARIFA_LOCAL",
                         "factor_uvb": None,
                         "factor_smdlv": None,
-                        "valor_pesos": int(fila_p["valor"]),
-                        "anio_del_valor": 2026,
+                        "valor_pesos": None,
                         "uvb_vigente": valor_uvb_vigente(anio),
-                        "porcentaje_aplicado": 0,
-                        "formula": formula_p,
+                        "smdlv_vigente": valor_smdlv_vigente(anio),
+                        "smdlv_propio": anio_con_smdlv_propio(anio),
+                        "porcentaje_aplicado": pct,
+                        "catalogo": "CUPS_2025_DESCRIPTIVO",
+                        "norma": "Catálogo CUPS curado (sin factor tarifario local)",
+                        "formula": (
+                            "Sin factor en los catálogos del motor. Consulte el "
+                            f"{circular['norma']} o el contrato vigente para obtener el "
+                            "factor UVB o SMDLV de este código."
+                        ),
                     }
                 )
-                agregadas += 1
+        # Limitar fallback a 30 para no saturar
+        fallback_cups = fallback_cups[:30]
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_BUSCAR_CODIGO_3}
 
-    # ── El puente CUPS → SOAT ───────────────────────────────────────────
-    # 18-08-2026. Hasta hoy esta pantalla solo entendía el código SOAT
-    # (21102, 19001…). El auditor no tiene ese código: tiene el CUPS que
-    # sale en la factura (873420) o el nombre del procedimiento
-    # («radiografía de rodilla»). Escribiendo cualquiera de los dos, la
-    # pantalla devolvía CERO — y es justo lo que uno escribe cuando la EPS
-    # objeta la tarifa. La tabla de homologación (10.024 CUPS) ya estaba
-    # cargada; solo faltaba que la búsqueda la usara.
-    # Los CUPS sin tarifa SOAT de base por decisión del auditor (no son resultados).
-    sin_base_soat: list[dict] = []
+
+#: Lo que `_buscar_codigo_el_puente_cups_soat` le devuelve a `buscar_codigo`.
+_SALIDAS_DE_BUSCAR_CODIGO_2 = (
+    "fila",
+    "m",
+)
+
+
+def _buscar_codigo_el_puente_cups_soat(
+    *,
+    _liquidacion_del_anio,
+    _por_anio,
+    anio,
+    anio_sin_tabla,
+    anios_comparados,
+    catalogo_para_buscar,
+    circular,
+    limite,
+    matches,
+    mod,
+    pct,
+    q,
+    sin_base_soat,
+    factor_uvb=_NO_EXISTE,
+    liquidacion=_NO_EXISTE,
+    por_anio=_NO_EXISTE,
+) -> dict:
+    """Buscar un código en el liquidador, 2 de 3: el puente CUPS a SOAT.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `buscar_codigo`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `buscar_codigo` lee después.
+    """
+    # Lo que no existía en `buscar_codigo` tampoco existe aquí.
+    if factor_uvb is _NO_EXISTE:
+        del factor_uvb
+    if liquidacion is _NO_EXISTE:
+        del liquidacion
+    if por_anio is _NO_EXISTE:
+        del por_anio
     if mod in ("SOAT", "SOAT_PLENO", "SOAT_PCT", "AMBOS", ""):
         ya_listados = {m["codigo"] for m in matches}
         catalogo_soat = catalogo_para_buscar
@@ -915,81 +908,289 @@ def buscar_codigo(
                         ),
                     }
                 )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_BUSCAR_CODIGO_2}
 
-    # ── La tarifa REALMENTE pactada (base de datos) ──────────────────────
-    # 18-08-2026. Los catálogos de arriba (SOAT, Propias, homologación) dan lo
-    # que el Manual dice que vale un código. Pero lo que el hospital cobra es
-    # lo que quedó PACTADO en el contrato, y eso vive en la BD (las 6.655
-    # tarifas de FAMISANAR, etc.). El liquidador nunca la miraba. Sin esto, la
-    # colecistectomía salía a su valor SOAT por grupo y no a los $6.296.900
-    # que de verdad se pactaron por TARIFA PROPIA.
-    codigos_para_pactado = {q.strip().upper()}
-    for m in matches + sin_base_soat:
-        cc = str(m.get("codigo_cups") or "").strip().upper()
-        if cc:
-            codigos_para_pactado.add(cc)
-    codigos_para_pactado.discard("")
 
-    pactadas: list[dict] = []
-    # Los contratos que no cubren el año del servicio (vencidos o que aún no regían).
-    vencidas: list[dict] = []
-    if codigos_para_pactado:
-        consulta = db.query(TarifaContratadaRecord).filter(
-            TarifaContratadaRecord.activa == 1,
-            or_(
-                TarifaContratadaRecord.codigo_cups.in_(codigos_para_pactado),
-                TarifaContratadaRecord.codigo_ips.in_(codigos_para_pactado),
-            ),
-        )
-        if eps:
-            consulta = consulta.filter(TarifaContratadaRecord.eps.ilike(f"%{eps.strip()}%"))
-        for fila in consulta.limit(limite).all():
-            tarifa = _tarifa_pactada(fila, anio, pct, anios_comparados)
-            (pactadas if tarifa["catalogo"] == "PACTADO" else vencidas).append(tarifa)
+#: Lo que `_buscar_codigo_soat_y_propia` le devuelve a `buscar_codigo`.
+_SALIDAS_DE_BUSCAR_CODIGO_1 = (
+    "sin_base_soat",
+    "cod",
+    "desc",
+    "factor_uvb",
+    "liquidacion",
+    "m",
+    "por_anio",
+)
 
-    # Orden: matches por código exacto primero, luego por descripción
-    q_up = q.upper().strip()
-    matches.sort(
-        key=lambda x: (
-            0
-            if x["codigo"].upper() == q_up or str(x.get("codigo_cups", "")).upper() == q_up
-            else 1
-            if q_up in x["codigo"].upper() or q_up in str(x.get("codigo_cups", "")).upper()
-            else 2,
-            x["descripcion"],
-        )
-    )
 
-    # Fallback informativo: si no hay tarifa local pero el código existe
-    # en el catálogo CUPS curado, devolverlo como "sin tarifa local". El
-    # gestor al menos confirma que el código existe y la descripción.
-    fallback_cups = []
-    if not matches and not pactadas and not vencidas and not sin_base_soat and q:
-        for cod, desc in DESCRIPCIONES_CUPS_2025.items():
+def _buscar_codigo_soat_y_propia(
+    *,
+    _liquidacion_del_anio,
+    _por_anio,
+    anio,
+    catalogo_para_buscar,
+    circular,
+    etiqueta_soat,
+    matches,
+    mod,
+    q,
+) -> dict:
+    """Buscar un código en el liquidador, 1 de 3: las tarifas SOAT y las propias del
+    hospital.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `buscar_codigo`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `buscar_codigo` lee después.
+    """
+    if mod in ("SOAT", "SOAT_PLENO", "SOAT_PCT", "AMBOS", ""):
+        for cod, (factor_uvb, valor_pesos, desc, norma) in catalogo_para_buscar.items():
             if _matchea(q, cod, desc):
-                fallback_cups.append(
+                por_anio = _por_anio(cod)
+                # Los códigos de "atención integral" (paquete todo-incluido) se
+                # marcan aparte: no son lo mismo que un examen suelto, y para
+                # una cirugía compiten con el pago por grupo. Distinguirlos
+                # evita que el auditor sume dos veces o elija la modalidad que
+                # el contrato no pactó.
+                integral = es_atencion_integral(cod)
+                matches.append(
                     {
                         "codigo": cod,
                         "descripcion": desc,
-                        "modalidad": "SIN_TARIFA_LOCAL",
-                        "factor_uvb": None,
-                        "factor_smdlv": None,
-                        "valor_pesos": None,
-                        "uvb_vigente": valor_uvb_vigente(anio),
-                        "smdlv_vigente": valor_smdlv_vigente(anio),
-                        "smdlv_propio": anio_con_smdlv_propio(anio),
-                        "porcentaje_aplicado": pct,
-                        "catalogo": "CUPS_2025_DESCRIPTIVO",
-                        "norma": "Catálogo CUPS curado (sin factor tarifario local)",
-                        "formula": (
-                            "Sin factor en los catálogos del motor. Consulte el "
-                            f"{circular['norma']} o el contrato vigente para obtener el "
-                            "factor UVB o SMDLV de este código."
-                        ),
+                        # 27-10-2026: el nombre de la circular, no «CIRCULAR_025_2024».
+                        "norma": circular["norma"],
+                        "catalogo": "SOAT_INTEGRAL" if integral else etiqueta_soat,
+                        "atencion_integral": integral,
+                        "seccion": seccion_soat_2026(cod) or None,
+                        "por_anio": por_anio,
+                        **_liquidacion_del_anio(factor_uvb, por_anio),
                     }
                 )
-        # Limitar fallback a 30 para no saturar
-        fallback_cups = fallback_cups[:30]
+
+    if mod in ("PROPIA", "PROPIA_HUS", "AMBOS", ""):
+        for cod, (factor_smdlv, valor_pesos, desc, norma) in TARIFAS_PROPIAS_HUS.items():
+            if _matchea(q, cod, desc):
+                resolucion = nombre_de_la_resolucion(norma)
+                liquidacion = _liquidar_propia(factor_smdlv, anio, valor_pesos, resolucion)
+                matches.append(
+                    {
+                        "codigo": cod,
+                        "descripcion": desc,
+                        "norma": resolucion,
+                        "catalogo": "PROPIA_HUS",
+                        **liquidacion,
+                    }
+                )
+        # ── Catálogo institucional completo del HUS (TARIFAS_HUS.xlsx) ────────
+        # 18-08-2026. Antes solo se conocían 84 tarifas propias. Estas ~1.900
+        # NO son de FAMISANAR: son del HUS, y las usan todos los contratos que
+        # pactan "tarifas propias/institucionales" (COOSALUD, COMPENSAR, SALUD
+        # MÍA, AURORA, PPL, FAMISANAR). Son valor FIJO en pesos: NO se les
+        # aplica el porcentaje SOAT del contrato.
+        ya_propia = {m["codigo"].upper() for m in matches if m.get("catalogo") == "PROPIA_HUS"}
+        agregadas = 0
+        for cups_p, fila_p in tarifas_propias_hus_completas().items():
+            if agregadas >= 60:
+                break
+            # La misma fila de la tabla escrita a mano (996101 = 996101H): una vez.
+            if (
+                cups_p.upper() in ya_propia
+                or str(fila_p.get("codigo_ips") or "").upper() in ya_propia
+            ):
+                continue
+            if _matchea(q, cups_p, fila_p.get("descripcion", "")):
+                tipo_p = fila_p.get("tipo", "PROPIA")
+                formula_p = (
+                    f"Tarifa institucional propia del HUS ({tipo_p}). Es un valor "
+                    "fijo en pesos: no se le aplica el porcentaje SOAT del contrato."
+                )
+                if anio != 2026:
+                    # 27-10-2026: es la de 2026; el motor no tiene la de otro año.
+                    formula_p = (
+                        f"Es la tarifa de 2026, como referencia: el motor no tiene la "
+                        f"resolución de tarifas del HUS de {anio}. " + formula_p
+                    )
+                matches.append(
+                    {
+                        "codigo": cups_p,
+                        # El mismo catálogo y los mismos arreglos que el dictamen.
+                        "descripcion": descripcion_del_catalogo_propio(cups_p, fila_p),
+                        "norma": (
+                            f"Tarifa propia HUS 2026 ({tipo_p}) · "
+                            f"{resolucion_del_catalogo_propio(fila_p)}"
+                        ),
+                        "catalogo": "PROPIA_HUS",
+                        "modalidad": "PROPIA_HUS_FIJA",
+                        "codigo_cups": cups_p,
+                        "codigo_ips": fila_p.get("codigo_ips"),
+                        "factor_uvb": None,
+                        "factor_smdlv": None,
+                        "valor_pesos": int(fila_p["valor"]),
+                        "anio_del_valor": 2026,
+                        "uvb_vigente": valor_uvb_vigente(anio),
+                        "porcentaje_aplicado": 0,
+                        "formula": formula_p,
+                    }
+                )
+                agregadas += 1
+
+    # ── El puente CUPS → SOAT ───────────────────────────────────────────
+    # 18-08-2026. Hasta hoy esta pantalla solo entendía el código SOAT
+    # (21102, 19001…). El auditor no tiene ese código: tiene el CUPS que
+    # sale en la factura (873420) o el nombre del procedimiento
+    # («radiografía de rodilla»). Escribiendo cualquiera de los dos, la
+    # pantalla devolvía CERO — y es justo lo que uno escribe cuando la EPS
+    # objeta la tarifa. La tabla de homologación (10.024 CUPS) ya estaba
+    # cargada; solo faltaba que la búsqueda la usara.
+    # Los CUPS sin tarifa SOAT de base por decisión del auditor (no son resultados).
+    sin_base_soat: list[dict] = []
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_BUSCAR_CODIGO_1}
+
+
+@router.get("/buscar")
+def buscar_codigo(
+    q: str = Query(..., min_length=1, description="Código o descripción"),
+    modalidad: str = Query("SOAT", description="SOAT | PROPIA"),
+    pct: float = Query(0.0, ge=-100, le=200, description="% contractual"),
+    anio: int = Query(2026, ge=2020, le=2030),
+    limite: int = Query(20, ge=1, le=100),
+    eps: Optional[str] = Query(None, description="Filtrar el pactado por EPS"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Busca códigos en SOAT 2026 + Propias HUS y devuelve el cálculo.
+
+    Ejemplos:
+      • /tarifa-liquidador/buscar?q=ecocardiograma&modalidad=PROPIA
+      • /tarifa-liquidador/buscar?q=890402&modalidad=SOAT&pct=-5
+    """
+    mod = (modalidad or "").upper()
+    matches = []
+
+    # 27-10-2026: los años que se ponen lado a lado (primero el pedido), y la
+    # tabla del año de prestación: 2025 con la Circular 025 de 2024, nunca con
+    # la de 2026.
+    anios_comparados = [anio] + [a for a in ANIOS_FICHA if a != anio]
+    # 27-10-2026, revisión en contra: el mismo control de la ficha
+    # (`tabla_cargada`). Sin la tabla del año cargada y comprobada, lo SOAT de ese
+    # año no se liquida: se busca el código en la tabla de 2026 solo para decir
+    # que existe, y la cifra va vacía, «no verificado». Antes la 39145 salía «Sin
+    # resultados» y la cirugía en $0.
+    anio_sin_tabla = anio in ANIOS_FICHA and not tabla_cargada(anio)
+    catalogo_del_anio = tarifas_soat_por_anio(anio)
+    catalogo_para_buscar = tarifas_soat_2026_completas() if anio_sin_tabla else catalogo_del_anio
+    circular = circular_soat_del_anio(anio)
+    etiqueta_soat = circular["catalogo"]
+
+    def _por_anio(codigo_soat: str) -> list[dict]:
+        return [valor_soat_por_anio(codigo_soat, a, pct) for a in anios_comparados]
+
+    def _liquidacion_del_anio(factor_uvb: float | None, por_anio: list[dict]) -> dict:
+        if anio_sin_tabla:
+            return {
+                "modalidad": "SOAT_NO_VERIFICADO",
+                "factor_uvb": None,
+                "uvb_vigente": valor_uvb_vigente(anio) if anio_con_uvb_propia(anio) else None,
+                "porcentaje_aplicado": float(pct),
+                "valor_pesos": None,
+                "estado": "no_verificado",
+                "formula": (
+                    f"{nota_sin_tabla_soat(anio)} No se liquida {anio} con la tabla de 2026: "
+                    "el valor de 2026 va en su columna."
+                ),
+            }
+        if anio == 2025:
+            # 27-10-2026: el valor impreso por la Circular 025 (decisión de Yesid), con
+            # la cuenta al lado; lo mismo que la columna de 2025 (`valor_soat_por_anio`).
+            v = por_anio[0]
+            return {
+                "modalidad": "SOAT_PCT" if pct != 0 else "SOAT_PLENO",
+                "factor_uvb": v["uvb"],
+                "uvb_vigente": valor_uvb_vigente(anio),
+                "porcentaje_aplicado": float(pct),
+                "valor_pesos": v["valor_pesos"],
+                "valor_formula": v["valor_formula"],
+                "estado": v["estado"],
+                "formula": v["formula"],
+            }
+        liq = _liquidar_soat(factor_uvb, pct, anio)
+        return {**liq, "valor_formula": liq["valor_pesos"], "estado": por_anio[0]["estado"]}
+
+    # Fase 2b: movido tal cual a `_buscar_codigo_soat_y_propia`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _buscar_codigo_1 = _buscar_codigo_soat_y_propia(
+        _liquidacion_del_anio=_liquidacion_del_anio,
+        _por_anio=_por_anio,
+        anio=anio,
+        catalogo_para_buscar=catalogo_para_buscar,
+        circular=circular,
+        etiqueta_soat=etiqueta_soat,
+        matches=matches,
+        mod=mod,
+        q=q,
+    )
+    sin_base_soat = _buscar_codigo_1["sin_base_soat"]
+    if _buscar_codigo_1["cod"] is not _NO_EXISTE:
+        cod = _buscar_codigo_1["cod"]
+    if _buscar_codigo_1["desc"] is not _NO_EXISTE:
+        desc = _buscar_codigo_1["desc"]
+    if _buscar_codigo_1["factor_uvb"] is not _NO_EXISTE:
+        factor_uvb = _buscar_codigo_1["factor_uvb"]
+    if _buscar_codigo_1["liquidacion"] is not _NO_EXISTE:
+        liquidacion = _buscar_codigo_1["liquidacion"]
+    if _buscar_codigo_1["m"] is not _NO_EXISTE:
+        m = _buscar_codigo_1["m"]
+    if _buscar_codigo_1["por_anio"] is not _NO_EXISTE:
+        por_anio = _buscar_codigo_1["por_anio"]
+    # Fase 2b: movido tal cual a `_buscar_codigo_el_puente_cups_soat`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _buscar_codigo_2 = _buscar_codigo_el_puente_cups_soat(
+        _liquidacion_del_anio=_liquidacion_del_anio,
+        _por_anio=_por_anio,
+        anio=anio,
+        anio_sin_tabla=anio_sin_tabla,
+        anios_comparados=anios_comparados,
+        catalogo_para_buscar=catalogo_para_buscar,
+        circular=circular,
+        limite=limite,
+        matches=matches,
+        mod=mod,
+        pct=pct,
+        q=q,
+        sin_base_soat=sin_base_soat,
+        factor_uvb=locals().get("factor_uvb", _NO_EXISTE),
+        liquidacion=locals().get("liquidacion", _NO_EXISTE),
+        por_anio=locals().get("por_anio", _NO_EXISTE),
+    )
+    if _buscar_codigo_2["fila"] is not _NO_EXISTE:
+        fila = _buscar_codigo_2["fila"]
+    if _buscar_codigo_2["m"] is not _NO_EXISTE:
+        m = _buscar_codigo_2["m"]
+
+    # Fase 2b: movido tal cual a `_buscar_codigo_lo_pactado_y_el_orden`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _buscar_codigo_3 = _buscar_codigo_lo_pactado_y_el_orden(
+        anio=anio,
+        anios_comparados=anios_comparados,
+        circular=circular,
+        db=db,
+        eps=eps,
+        limite=limite,
+        matches=matches,
+        pct=pct,
+        q=q,
+        sin_base_soat=sin_base_soat,
+        cod=locals().get("cod", _NO_EXISTE),
+        desc=locals().get("desc", _NO_EXISTE),
+        fila=locals().get("fila", _NO_EXISTE),
+        m=locals().get("m", _NO_EXISTE),
+    )
+    fallback_cups = _buscar_codigo_3["fallback_cups"]
+    pactadas = _buscar_codigo_3["pactadas"]
+    vencidas = _buscar_codigo_3["vencidas"]
 
     todos = pactadas + matches[:limite] + sin_base_soat + vencidas + fallback_cups
     # Si piden un año del que no se conoce la UVB, se calcula con la del

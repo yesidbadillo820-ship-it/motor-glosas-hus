@@ -55,6 +55,7 @@ from app.services import armar_paquete as ap
 from app.services import asistente_radicacion as asi
 from app.services import informe_radicacion_y as inf
 from app.services import radicar_facturas as rf
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger("motor_glosas.paquete_radicacion")
 
@@ -628,6 +629,191 @@ def _frase(texto: str) -> str:
     return texto if texto[-1:] in ".:;?!" else texto + "."
 
 
+#: Lo que `_preparar_factura_el_paquete_y_su_indice` le devuelve a `preparar_factura`.
+_SALIDAS_DE_PREPARAR_FACTURA_1 = ("resultado",)
+
+
+def _preparar_factura_el_paquete_y_su_indice(
+    *,
+    anotados,
+    anterior,
+    avisos,
+    base,
+    carpeta,
+    carpeta_zip,
+    clave,
+    de_esta_vez,
+    estado,
+    final,
+    m,
+    nombre_zip,
+    pedido_por,
+    pendiente,
+    propios,
+    regla,
+    regla_zip,
+    a=_NO_EXISTE,
+    como=_NO_EXISTE,
+    como_texto=_NO_EXISTE,
+    d=_NO_EXISTE,
+    destino_dia=_NO_EXISTE,
+    e=_NO_EXISTE,
+    nombre=_NO_EXISTE,
+) -> dict:
+    """Preparar una factura para radicar, 1 de 1: el zip del paquete, el índice de cada
+    archivo con su original, la validación y lo anotado del paquete.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `preparar_factura`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `preparar_factura` lee después.
+    """
+    # Lo que no existía en `preparar_factura` tampoco existe aquí.
+    if a is _NO_EXISTE:
+        del a
+    if como is _NO_EXISTE:
+        del como
+    if como_texto is _NO_EXISTE:
+        del como_texto
+    if d is _NO_EXISTE:
+        del d
+    if destino_dia is _NO_EXISTE:
+        del destino_dia
+    if e is _NO_EXISTE:
+        del e
+    if nombre is _NO_EXISTE:
+        del nombre
+    if anterior and anterior != nombre_zip:
+        _quitar(carpeta_zip / Path(anterior).name)
+    zip_info, sin_zip, adentro = None, "", []
+    if estado in (asi.PAQUETE_COMPLETO, asi.PAQUETE_PARA_REVISAR):
+        if regla_zip:
+            nota = f"Con el nombre y el contenido que pide {regla['entidad']} en su instructivo."
+        elif regla:
+            nota = (
+                "Es para bajar el paquete: esta entidad no pide un comprimido por factura. Mire "
+                "«Se hace a mano»."
+            )
+        else:
+            nota = "Es para bajar el paquete: " + SIN_REGLA[:1].lower() + SIN_REGLA[1:]
+        if estado == asi.PAQUETE_PARA_REVISAR:
+            nota += " Antes de subirlo, mire lo pendiente."
+        lleva = (regla_zip or {}).get("lleva") or "todo"
+        try:
+            adentro = hacer_zip(
+                carpeta, carpeta_zip / nombre_zip, lo_que_lleva(final["documentos"], lleva)
+            )
+        except OSError as e:
+            # Lo más común: alguien tiene abierto el comprimido de la vez pasada.
+            logger.warning("[PAQUETE] no se pudo escribir %s: %s", nombre_zip, e)
+            sin_zip = (
+                f"No se pudo guardar el comprimido {nombre_zip} ({e.strerror or e}). Si lo "
+                "tiene abierto, ciérrelo y vuelva a preparar el paquete."
+            )
+        else:
+            zip_info = {
+                "nombre": nombre_zip,
+                "archivos": adentro,
+                "como_lo_pide_la_entidad": bool(regla_zip),
+                "nota": nota,
+            }
+    else:
+        sin_zip = (
+            "No se armó el comprimido: al paquete le falta algo obligatorio. Cuando lo tenga, "
+            "vuelva a prepararlo."
+        )
+        if not _quitar(carpeta_zip / nombre_zip):
+            sin_zip += (
+                f" El comprimido de la vez pasada ({nombre_zip}) no se pudo quitar: si lo tiene "
+                "abierto, ciérrelo. Ya no vale."
+            )
+    # 6. El índice: cada archivo del paquete, con su original.
+    documentos = []
+    for d in final["documentos"]:
+        a = anotados.get(d["nombre"])
+        cambio = de_esta_vez.get(d["nombre"])
+        documentos.append(
+            {
+                "nombre": d["nombre"],
+                "tipo": d["tipo"],
+                "que_es": d["que_es"],
+                "estado": d["estado"],
+                "por_que": d["por_que"],
+                "nombre_esperado": d["nombre_esperado"],
+                "como_se_propone": d["como_se_propone"],
+                "original": (
+                    (a.get("antes") or a["nombre"]) if a else (cambio["antes"] if cambio else "")
+                ),
+                "origen": a.get("origen", "") if a else A_MANO,
+                "ruta_original": a.get("de", "") if a else "",
+                "en_el_zip": d["nombre"] in adentro,
+                "tamano": d["tamano"],
+            }
+        )
+    cambios = [
+        {"antes": a["antes"], "despues": a["nombre"], "por_que": a.get("cambio", "")}
+        for a in anotados.values()
+        if a.get("antes") and a["antes"] != a["nombre"]
+    ] + [c for c in de_esta_vez.values() if c["despues"] not in anotados]
+    validacion = f"{PREFIJO_VALIDACION}{nombre}.xlsx"
+    resultado = base | {
+        "estado": estado,
+        "pendiente": pendiente,
+        "avisos": avisos,
+        "como": como,
+        "como_texto": como_texto,
+        "carpeta": str(carpeta),
+        "dia": destino_dia.name,
+        "zip": zip_info,
+        "sin_zip": sin_zip,
+        "validacion": validacion,
+        "instructivo": _regla_para_mostrar(regla, clave),
+        "cambios": sorted(cambios, key=lambda c: c["despues"].upper()),
+        "documentos": documentos,
+        "no_copiados": [
+            {
+                "nombre": str(o.get("nombre") or ""),
+                "origen": str(o.get("de") or o.get("origen") or ""),
+                "motivo": str(o.get("motivo") or ""),
+            }
+            for o in m.get("omitidos") or []
+        ],
+        "obligatorios": final["obligatorios"],
+    }
+    try:
+        _escribir_validacion(destino_dia / ap.CARPETA_DEL_MOTOR / validacion, resultado)
+    except OSError as e:
+        # Lo más común: alguien la tiene abierta en Excel. El paquete quedó
+        # armado; lo que no quedó es su validación en un archivo.
+        logger.warning("[PAQUETE] no se pudo escribir %s: %s", validacion, e)
+        resultado["avisos"] = avisos + [
+            f"No se pudo guardar la validación {validacion} ({e.strerror or e}). Si la tiene "
+            "abierta en Excel, ciérrela y vuelva a preparar el paquete."
+        ]
+        resultado["validacion"] = validacion = ""
+    # Lo anotado del paquete dice cómo quedó: así el paso 3 de «Radicar facturas
+    # nuevas» no lo muestra como listo si no lo está.
+    ap.anotar(
+        destino_dia,
+        nombre,
+        validacion={
+            "estado": estado,
+            "pendiente": pendiente,
+            "avisos": resultado["avisos"],
+            "en": base["preparado_en"],
+            "por": pedido_por,
+            "como": como,
+            "archivo": validacion,
+            "zip": nombre_zip if zip_info else "",
+            "instructivo": (regla or {}).get("id", ""),
+        },
+        pendiente_de_la_validacion=propios,
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PREPARAR_FACTURA_1}
+
+
 def preparar_factura(
     numero: str,
     de_nuevo: bool = False,
@@ -818,132 +1004,35 @@ def preparar_factura(
     nombre_zip = _con_numero(regla_zip["nombre"], clave) if regla_zip else f"PAQUETE_HUS{clave}.zip"
     carpeta_zip = destino_dia / CARPETA_ZIP
     anterior = str(((anotado or {}).get("validacion") or {}).get("zip") or "")
-    if anterior and anterior != nombre_zip:
-        _quitar(carpeta_zip / Path(anterior).name)
-    zip_info, sin_zip, adentro = None, "", []
-    if estado in (asi.PAQUETE_COMPLETO, asi.PAQUETE_PARA_REVISAR):
-        if regla_zip:
-            nota = f"Con el nombre y el contenido que pide {regla['entidad']} en su instructivo."
-        elif regla:
-            nota = (
-                "Es para bajar el paquete: esta entidad no pide un comprimido por factura. Mire "
-                "«Se hace a mano»."
-            )
-        else:
-            nota = "Es para bajar el paquete: " + SIN_REGLA[:1].lower() + SIN_REGLA[1:]
-        if estado == asi.PAQUETE_PARA_REVISAR:
-            nota += " Antes de subirlo, mire lo pendiente."
-        lleva = (regla_zip or {}).get("lleva") or "todo"
-        try:
-            adentro = hacer_zip(
-                carpeta, carpeta_zip / nombre_zip, lo_que_lleva(final["documentos"], lleva)
-            )
-        except OSError as e:
-            # Lo más común: alguien tiene abierto el comprimido de la vez pasada.
-            logger.warning("[PAQUETE] no se pudo escribir %s: %s", nombre_zip, e)
-            sin_zip = (
-                f"No se pudo guardar el comprimido {nombre_zip} ({e.strerror or e}). Si lo "
-                "tiene abierto, ciérrelo y vuelva a preparar el paquete."
-            )
-        else:
-            zip_info = {
-                "nombre": nombre_zip,
-                "archivos": adentro,
-                "como_lo_pide_la_entidad": bool(regla_zip),
-                "nota": nota,
-            }
-    else:
-        sin_zip = (
-            "No se armó el comprimido: al paquete le falta algo obligatorio. Cuando lo tenga, "
-            "vuelva a prepararlo."
-        )
-        if not _quitar(carpeta_zip / nombre_zip):
-            sin_zip += (
-                f" El comprimido de la vez pasada ({nombre_zip}) no se pudo quitar: si lo tiene "
-                "abierto, ciérrelo. Ya no vale."
-            )
-    # 6. El índice: cada archivo del paquete, con su original.
-    documentos = []
-    for d in final["documentos"]:
-        a = anotados.get(d["nombre"])
-        cambio = de_esta_vez.get(d["nombre"])
-        documentos.append(
-            {
-                "nombre": d["nombre"],
-                "tipo": d["tipo"],
-                "que_es": d["que_es"],
-                "estado": d["estado"],
-                "por_que": d["por_que"],
-                "nombre_esperado": d["nombre_esperado"],
-                "como_se_propone": d["como_se_propone"],
-                "original": (
-                    (a.get("antes") or a["nombre"]) if a else (cambio["antes"] if cambio else "")
-                ),
-                "origen": a.get("origen", "") if a else A_MANO,
-                "ruta_original": a.get("de", "") if a else "",
-                "en_el_zip": d["nombre"] in adentro,
-                "tamano": d["tamano"],
-            }
-        )
-    cambios = [
-        {"antes": a["antes"], "despues": a["nombre"], "por_que": a.get("cambio", "")}
-        for a in anotados.values()
-        if a.get("antes") and a["antes"] != a["nombre"]
-    ] + [c for c in de_esta_vez.values() if c["despues"] not in anotados]
-    validacion = f"{PREFIJO_VALIDACION}{nombre}.xlsx"
-    resultado = base | {
-        "estado": estado,
-        "pendiente": pendiente,
-        "avisos": avisos,
-        "como": como,
-        "como_texto": como_texto,
-        "carpeta": str(carpeta),
-        "dia": destino_dia.name,
-        "zip": zip_info,
-        "sin_zip": sin_zip,
-        "validacion": validacion,
-        "instructivo": _regla_para_mostrar(regla, clave),
-        "cambios": sorted(cambios, key=lambda c: c["despues"].upper()),
-        "documentos": documentos,
-        "no_copiados": [
-            {
-                "nombre": str(o.get("nombre") or ""),
-                "origen": str(o.get("de") or o.get("origen") or ""),
-                "motivo": str(o.get("motivo") or ""),
-            }
-            for o in m.get("omitidos") or []
-        ],
-        "obligatorios": final["obligatorios"],
-    }
-    try:
-        _escribir_validacion(destino_dia / ap.CARPETA_DEL_MOTOR / validacion, resultado)
-    except OSError as e:
-        # Lo más común: alguien la tiene abierta en Excel. El paquete quedó
-        # armado; lo que no quedó es su validación en un archivo.
-        logger.warning("[PAQUETE] no se pudo escribir %s: %s", validacion, e)
-        resultado["avisos"] = avisos + [
-            f"No se pudo guardar la validación {validacion} ({e.strerror or e}). Si la tiene "
-            "abierta en Excel, ciérrela y vuelva a preparar el paquete."
-        ]
-        resultado["validacion"] = validacion = ""
-    # Lo anotado del paquete dice cómo quedó: así el paso 3 de «Radicar facturas
-    # nuevas» no lo muestra como listo si no lo está.
-    ap.anotar(
-        destino_dia,
-        nombre,
-        validacion={
-            "estado": estado,
-            "pendiente": pendiente,
-            "avisos": resultado["avisos"],
-            "en": base["preparado_en"],
-            "por": pedido_por,
-            "como": como,
-            "archivo": validacion,
-            "zip": nombre_zip if zip_info else "",
-            "instructivo": (regla or {}).get("id", ""),
-        },
-        pendiente_de_la_validacion=propios,
+    # Fase 2b: movido tal cual a `_preparar_factura_el_paquete_y_su_indice`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _preparar_factura_1 = _preparar_factura_el_paquete_y_su_indice(
+        anotados=anotados,
+        anterior=anterior,
+        avisos=avisos,
+        base=base,
+        carpeta=carpeta,
+        carpeta_zip=carpeta_zip,
+        clave=clave,
+        de_esta_vez=de_esta_vez,
+        estado=estado,
+        final=final,
+        m=m,
+        nombre_zip=nombre_zip,
+        pedido_por=pedido_por,
+        pendiente=pendiente,
+        propios=propios,
+        regla=regla,
+        regla_zip=regla_zip,
+        a=locals().get("a", _NO_EXISTE),
+        como=locals().get("como", _NO_EXISTE),
+        como_texto=locals().get("como_texto", _NO_EXISTE),
+        d=locals().get("d", _NO_EXISTE),
+        destino_dia=locals().get("destino_dia", _NO_EXISTE),
+        e=locals().get("e", _NO_EXISTE),
+        nombre=locals().get("nombre", _NO_EXISTE),
     )
+    resultado = _preparar_factura_1["resultado"]
     return resultado
 
 

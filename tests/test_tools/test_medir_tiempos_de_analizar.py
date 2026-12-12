@@ -2604,7 +2604,12 @@ class TestPorDondeLlego:
 
         from app.api.routers import analizar
 
-        assert "concepto_que_nombra_el_texto" in inspect.getsource(analizar._persistir_y_responder)
+        from tests.el_analisis import fuente_con_sus_tramos
+
+        # Desde la Fase 2b (11-12-2026) `_persistir_y_responder` está partida en tramos.
+        assert "concepto_que_nombra_el_texto" in fuente_con_sus_tramos(
+            "app.api.routers.analizar._persistir_y_responder"
+        )
         assert "concepto_que_nombra_el_texto" in inspect.getsource(
             analizar._factura_del_concepto_del_libro
         )

@@ -172,6 +172,98 @@ TRAMOS_DE_LAS_FUNCIONES: dict[str, tuple[str, ...]] = {
         "_el_pedido_el_contrato_y_las_cifras",
         "_el_pedido_armado",
     ),
+    "app.services.glosas_adres_excel.construir_informe_paquete": (
+        "_informe_paquete_la_hoja_de_datos",
+        "_informe_paquete_como_leer_y_el_resumen",
+        "_informe_paquete_causales_areas_y_centros",
+        "_informe_paquete_gestores_y_facturas",
+    ),
+    "app.services.preauditoria_excel.construir_consolidado_excel": (
+        "_consolidado_la_hoja_facturas",
+        "_consolidado_como_leer",
+        "_consolidado_el_resumen",
+        "_consolidado_las_devoluciones_por_gestor_y_entidad",
+    ),
+    "app.services.informe_radicacion_y.escribir_excel": (
+        "_excel_de_lo_radicado_el_resumen",
+        "_excel_de_lo_radicado_el_resumen_por_entidad",
+        "_excel_de_lo_radicado_radicadas_y_glosadas",
+        "_excel_de_lo_radicado_grupos_soportes_y_envios",
+        "_excel_de_lo_radicado_para_revisar_y_la_norma",
+    ),
+    "app.api.routers.diagnostico.diagnostico_completo": (
+        "_diagnostico_el_servidor_la_base_y_los_soportes",
+        "_diagnostico_las_claves_de_la_ia",
+        "_diagnostico_errores_lotes_y_volumen",
+    ),
+    "app.api.routers.analizar._persistir_y_responder": (
+        "_persistir_la_entidad_el_estado_y_la_plata",
+        "_persistir_la_fila_de_la_glosa",
+        "_persistir_el_veredicto_y_el_expediente",
+    ),
+    "app.services.acta_conciliacion_pdf.pdf_acta": (
+        "_pdf_acta_el_encabezado_y_la_tabla",
+        "_pdf_acta_observaciones_y_firmas",
+    ),
+    "app.services.dictamen_pdf.generar_pdf_dictamen": (
+        "_pdf_dictamen_encabezado_ficha_y_detalle",
+        "_pdf_dictamen_respuesta_firma_y_pie",
+    ),
+    "app.services.oficio_devolucion_pdf.generar_pdf_oficio_devolucion": (
+        "_pdf_oficio_encabezado_y_facturas",
+        "_pdf_oficio_firmas_y_pie",
+    ),
+    "app.api.routers.glosas._reanalizar_impl": (
+        "_reanalizar_el_texto_el_modo_y_la_plata",
+        "_reanalizar_guardar_el_escrito",
+    ),
+    "app.api.routers.glosas.mis_asignaciones": ("_mis_asignaciones_la_urgencia_y_la_vista",),
+    "app.services.asistente_radicacion.detalle": (
+        "_detalle_los_documentos_uno_por_uno",
+        "_detalle_lo_obligatorio_y_lo_pendiente",
+    ),
+    "app.services.informe_radicacion_y.armar_informe": (
+        "_informe_de_lo_radicado_factura_por_factura",
+    ),
+    "app.services.envio_de_la_respuesta._enviar": ("_enviar_el_correo_y_su_constancia",),
+    "app.services.paquete_radicacion.preparar_factura": (
+        "_preparar_factura_el_paquete_y_su_indice",
+    ),
+    "app.services.validador_dictamen.detectar_defectos_criticos": (
+        "_defectos_el_inicio_el_correo_y_las_frases",
+        "_defectos_la_fuga_las_citas_y_la_plata",
+        "_defectos_la_longitud_y_lo_que_no_esta",
+    ),
+    "app.services.multi_codigo._generar_seccion_codigo": (
+        "_seccion_el_pedido_a_la_ia",
+        "_seccion_sin_soporte_y_los_hechos",
+        "_seccion_la_regla_y_el_cierre",
+    ),
+    "app.api.routers.tarifa_liquidador.buscar_codigo": (
+        "_buscar_codigo_soat_y_propia",
+        "_buscar_codigo_el_puente_cups_soat",
+        "_buscar_codigo_lo_pactado_y_el_orden",
+    ),
+    "app.services.mallas_conciliacion_entidad.aplicar_a_mesa": (
+        "_aplicar_a_mesa_renglon_por_renglon",
+    ),
+    "app.api.routers.analizar._extraer_soportes_del_servidor": (
+        "_soportes_del_servidor_uno_por_uno",
+    ),
+    "app.services.few_shot_gold.obtener_ejemplos_gold": (
+        "_ejemplos_gold_los_filtros",
+        "_ejemplos_gold_lo_levantado_y_lo_parecido",
+    ),
+    "app.services.citation_verifier.verificar_citas": (
+        "_citas_las_normas_y_las_sentencias",
+        "_citas_los_articulos",
+        "_citas_las_vacias_y_lo_leido",
+        "_citas_literales_lo_que_se_busca",
+        "_citas_las_literales_una_por_una",
+    ),
+    "app.services.few_shot_gold.bloque_few_shot_para_prompt": (
+        "_few_shot_el_bloque_del_banco_hus",
+    ),
 }
 
 
