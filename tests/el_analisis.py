@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import re
 import textwrap
 
 from app.services.glosa_service import GlosaService
@@ -92,8 +93,23 @@ ETAPAS_DE_ANALIZAR: tuple[str, ...] = (
 )
 
 
+def _tramos_del_motor() -> tuple[str, ...]:
+    """Los tramos que son funciones del módulo `glosa_service` (no métodos), de cualquier función
+    de `glosa_service` partida en tramos (Fase 2b, parte 5)."""
+    return tuple(
+        t
+        for ruta, tramos in TRAMOS_DE_LAS_FUNCIONES.items()
+        if ruta.startswith("app.services.glosa_service.")
+        for t in tramos
+    )
+
+
 def _fuente(nombre: str) -> str:
-    return inspect.getsource(getattr(GlosaService, nombre))
+    """El código de una etapa (método de `GlosaService`) o de un tramo del módulo."""
+    import app.services.glosa_service as _modulo
+
+    funcion = getattr(GlosaService, nombre, None) or getattr(_modulo, nombre)
+    return inspect.getsource(funcion)
 
 
 def _con_sus_etapas(nombre: str) -> str:
@@ -104,6 +120,12 @@ def _con_sus_etapas(nombre: str) -> str:
             # (`_con_lo_que_alcance(sabido, self._tramo, …)`, los tramos de un `try`).
             if f"self.{etapa}(" in renglon or f"self.{etapa}," in renglon:
                 renglones.append(_con_sus_etapas(etapa))
+        # Un tramo del módulo (`_tramo(…)`), también puesto donde se lo llama; el renglón de su
+        # `def` lleva el nombre y no es una llamada.
+        if not renglon.lstrip().startswith(("def ", "async def ")):
+            for tramo in _tramos_del_motor():
+                if re.search(rf"(?<![\w.]){tramo}\(", renglon):
+                    renglones.append(_con_sus_etapas(tramo))
         renglones.append(renglon)
     return "\n".join(renglones)
 
@@ -127,6 +149,13 @@ def _llamadas_a_etapas(arbol: ast.AST) -> list[tuple[str, bool]]:
                 for sub in hijo.handlers + hijo.orelse + hijo.finalbody:
                     _recorrer(sub, dentro_de_try)
                 continue
+            # Un tramo del módulo que se llama por su nombre (`_tramo(…)`).
+            if (
+                isinstance(hijo, ast.Call)
+                and isinstance(hijo.func, ast.Name)
+                and hijo.func.id in _tramos_del_motor()
+            ):
+                llamadas.append((hijo.func.id, dentro_de_try))
             # `self._etapa`: la que se llama y la que se pasa para que otro la corra.
             if (
                 isinstance(hijo, ast.Attribute)
@@ -264,28 +293,126 @@ TRAMOS_DE_LAS_FUNCIONES: dict[str, tuple[str, ...]] = {
     "app.services.few_shot_gold.bloque_few_shot_para_prompt": (
         "_few_shot_el_bloque_del_banco_hus",
     ),
+    "app.services.recepcion_service.RecepcionService._procesar_filas_conceptos": (
+        "_conceptos_la_cache_y_lo_tomado",
+        "_conceptos_el_texto_de_cada_glosa_y_guardar",
+    ),
+    "app.services.recepcion_service.RecepcionService._procesar_filas_hoja": (
+        "_hoja_los_datos_de_la_fila",
+        "_hoja_plazos_estado_y_campos",
+        "_hoja_actualizar_la_que_ya_estaba",
+        "_hoja_contar_la_fila",
+    ),
+    "app.api.routers.analizar._analizar_impl": (
+        "_analizar_impl_la_entrada",
+        "_analizar_impl_el_texto_y_la_plata",
+        "_analizar_impl_los_soportes_subidos",
+        "_analizar_impl_la_fecha_y_la_tarifa",
+        "_analizar_impl_la_ia_y_guardar",
+    ),
+    "app.arranque.ciclo.lifespan": (
+        "_arranque_la_base_y_los_primeros_campos",
+        "_arranque_el_historial_y_adres",
+        "_arranque_buzon_bitacora_y_plata",
+        "_arranque_indices_y_preauditoria",
+        "_arranque_textos_usuarios_y_contratos",
+        "_arranque_mesa_alembic_y_sesion_nueva",
+        "_arranque_contratos_y_usuarios",
+        "_arranque_plantillas_y_banco_hus",
+        "_arranque_clausulas_y_cierre_de_semillas",
+        "_arranque_programadores_y_vigias",
+    ),
+    "app.services.paquete_coosalud.armar": (
+        "_armar_organizar_y_consolidar",
+        "_armar_radicacion_y_planilla",
+        "_armar_lo_de_cada_factura",
+        "_armar_verificar_y_las_listas",
+        "_armar_guardar_plazos_y_calidad",
+        "_armar_el_resumen_y_el_zip",
+    ),
+    "app.services.glosa_service._revision_lo_que_bloquea_y_el_banco._defectos_que_bloquean": (
+        "_bloquean_tarifa_clinica_y_regimen",
+        "_bloquean_soportes_valor_y_plazos",
+        "_bloquean_lo_ultimo_y_la_lista",
+    ),
+    "app.services.glosa_service.GlosaService._la_revision_del_escrito_de_la_ia": (
+        "_revision_citas_tarifa_y_contrato",
+        "_revision_lo_que_bloquea_y_el_banco",
+        "_revision_lo_que_pide_el_reintento",
+    ),
+    "app.services.dictamen_pdf._portada_del_consolidado": ("_portada_lo_que_no_trae",),
 }
 
 
-def fuente_con_sus_tramos(ruta: str) -> str:
-    """El código de una función del módulo partida en tramos (`"paquete.modulo.funcion"`), con
-    el de cada tramo justo antes del renglón que lo llama, como si siguiera siendo una sola."""
+def _el_modulo_y_lo_demas(ruta: str):
+    """El módulo de `ruta` y lo que sigue después de él (la función, o la clase y el método)."""
     import importlib
+
+    partes = ruta.split(".")
+    for k in range(len(partes) - 1, 0, -1):
+        try:
+            return importlib.import_module(".".join(partes[:k])), partes[k:]
+        except ModuleNotFoundError:
+            continue
+    raise ModuleNotFoundError(ruta)
+
+
+def fuente_con_sus_tramos(ruta: str) -> str:
+    """El código de una función partida en tramos, con el de cada tramo justo antes del renglón
+    que lo llama, como si siguiera siendo una sola. Vale para una función del módulo
+    (`"paquete.modulo.funcion"`) y para un método (`"paquete.modulo.Clase.metodo"`, desde la
+    parte 4 de la Fase 2b); los tramos son siempre funciones del módulo."""
     import re
 
-    modulo, _, nombre = ruta.rpartition(".")
-    mod = importlib.import_module(modulo)
+    mod, resto = _el_modulo_y_lo_demas(ruta)
+    objeto = mod
+    for p in resto:
+        objeto = getattr(objeto, p)
     tramos = TRAMOS_DE_LAS_FUNCIONES.get(ruta, ())
 
-    def _con_los_suyos(n: str) -> str:
+    def _con_los_suyos(funcion) -> str:
         renglones: list[str] = []
-        for renglon in inspect.getsource(getattr(mod, n)).splitlines():
+        for renglon in inspect.getsource(funcion).splitlines():
             # El renglón del `def` también lleva el nombre: ese no es una llamada.
             if not renglon.lstrip().startswith(("def ", "async def ")):
                 for t in tramos:
                     if re.search(rf"(?<![\w.]){t}\(", renglon):
-                        renglones.append(_con_los_suyos(t))
+                        renglones.append(_con_los_suyos(getattr(mod, t)))
             renglones.append(renglon)
         return "\n".join(renglones)
 
-    return _con_los_suyos(nombre)
+    return _con_los_suyos(objeto)
+
+
+def _hijo_con_nombre(nodo: ast.AST, nombre: str) -> ast.AST:
+    """La función o clase `nombre` que cuelga de `nodo`: en un módulo o una clase, de su cuerpo;
+    en una función, también de adentro de sus `if`, `try`, ciclos y `with` (una función interna)."""
+    pila = list(getattr(nodo, "body", []))
+    while pila:
+        st = pila.pop(0)
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if st.name == nombre:
+                return st
+            continue
+        if isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for campo in ("body", "orelse", "finalbody"):
+                pila.extend(x for x in getattr(st, campo, []) or [] if isinstance(x, ast.stmt))
+            for h in getattr(st, "handlers", []) or []:
+                pila.extend(h.body)
+    raise LookupError(nombre)
+
+
+def donde_esta(ruta: str) -> tuple[ast.Module, ast.AST, dict[str, ast.AST]]:
+    """Para las pruebas de los tramos: el árbol del módulo de `ruta`, la función (del módulo o
+    método) y las funciones del primer nivel del módulo, que es donde viven los tramos."""
+    from pathlib import Path
+
+    mod, resto = _el_modulo_y_lo_demas(ruta)
+    arbol = ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))
+    nodo = arbol
+    for p in resto:
+        nodo = _hijo_con_nombre(nodo, p)
+    funciones = {
+        n.name: n for n in arbol.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    return arbol, nodo, funciones

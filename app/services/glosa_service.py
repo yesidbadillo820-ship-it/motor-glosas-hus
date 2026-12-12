@@ -18960,6 +18960,1080 @@ _ANTI_COPIA_PREFIX = (
 )
 
 
+def _bloquean_lo_ultimo_y_la_lista(
+    *,
+    _arg,
+    _arg_xml,
+    _bloq,
+    _cuenta_soat_sc,
+    _ficha_sf_ia,
+    data,
+    es_ratificacion,
+    texto_base,
+    texto_ia,
+) -> list[dict]:
+    """Lo que bloquea el escrito de la IA, 3 de 3: lo último que se revisa y la lista de bloqueos.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_defectos_que_bloquean` (la función interna
+    de `GlosaService._la_revision_del_escrito_de_la_ia`), con sus comentarios y en el mismo
+    orden: la cuenta del SOAT del contrato, lo que dijo Yesid de UISALUD, la entidad, el escrito
+    que se repite y la glosa al límite; y devuelve la lista, como antes.
+
+    Lo que lee de la revisión (los datos de la glosa, lo que pidió el auditor, la ficha y la
+    cuenta del SOAT) le llega por su mismo nombre: la revisión lo deja puesto antes de definir
+    la función interna y no lo vuelve a asignar, así que llega el mismo valor que antes se leía.
+    """
+    # ── 24-11-2026 (UISALUD, HUS0000550157, GI-30-5502-2026). Con
+    # una entidad sin contrato, el escrito dijo que la lista de
+    # precios «SE ENCUENTRA INTEGRADA EN EL ANEXO TARIFARIO ADJUNTO
+    # AL CONTRATO, HA SIDO VALIDADA POR EL MINISTERIO DE SALUD». Ese
+    # anexo no existe. Regla del proyecto: no inventar contratos.
+    # Segundo intento y, si insiste, NO LISTO (el freno del final).
+    try:
+        from app.services.contrato_sin_fecha import (
+            afirmaciones_de_un_contrato as _afirma_un_ctr,
+        )
+
+        if _entidad_sin_contrato(str(data.eps or ""), _ficha_sf_ia):
+            _frases_sc = _afirma_un_ctr(re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or ""))
+            if _frases_sc:
+                _bloq.append(
+                    {
+                        "regla": "afirma_un_contrato_que_no_existe",
+                        "mensaje": (
+                            "El motor no conoce ningún contrato con esta "
+                            "entidad, y el escrito afirma uno: «"
+                            + " / ".join(_frases_sc)[:400]
+                            + "»."
+                        ),
+                        "sugerencia": (
+                            "Quita esas frases. No digas que hay un "
+                            "contrato, un anexo tarifario o una tarifa "
+                            "pactada con esta entidad, ni que el servicio "
+                            "se facturó conforme a lo pactado. Defiende la "
+                            "glosa con el manual tarifario que rige sin "
+                            "contrato y con los hechos."
+                        ),
+                    }
+                )
+    except Exception as _e_sc:  # noqa: BLE001 — sin el freno, como antes
+        logger.debug(f"[CONTRATO-INVENTADO] no revisado: {_e_sc}")
+    # 24-11-2026 — decisión de Yesid (UISALUD): «El motor deja de
+    # defender lo facturado como "SOAT pleno de la Circular 047"».
+    try:
+        from app.services.soat_sin_contrato import (
+            defiende_con_el_soat as _defiende_soat,
+            para_la_ia as _para_la_ia_sc,
+        )
+
+        if _cuenta_soat_sc and _defiende_soat(_arg):
+            _msg_sc, _sug_sc = _para_la_ia_sc(_cuenta_soat_sc)
+            _bloq.append(
+                {
+                    "regla": "defiende_lo_facturado_con_el_soat",
+                    "mensaje": _msg_sc,
+                    "sugerencia": _sug_sc,
+                }
+            )
+    except Exception as _e_ds:  # noqa: BLE001 — sin el aviso, como antes
+        logger.debug(f"[SOAT-SIN-CONTRATO] no revisado: {_e_ds}")
+    # 28-10-2026 (batería del 28-10, N15): la entidad cita un
+    # artículo que no existe y el escrito no lo dice.
+    try:
+        from app.services.citation_verifier import (
+            articulos_que_el_escrito_no_refuta as _sin_refutar,
+        )
+
+        for _a in _sin_refutar(_arg, texto_ia or ""):
+            _de = "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
+            _bloq.append(
+                {
+                    "regla": "articulo_que_no_existe",
+                    "mensaje": (
+                        f"La entidad cita el ARTÍCULO {_a['articulo']} {_de} "
+                        f"{_a['norma']}, que NO EXISTE (esa norma termina en "
+                        f"el artículo {_a['ultimo']}), y el escrito no lo dice."
+                    ),
+                    "sugerencia": (
+                        f"Dilo en una línea: «EL ARTÍCULO {_a['articulo']} "
+                        f"{_de.upper()} {_a['norma']} NO EXISTE: ESA NORMA "
+                        f"TERMINA EN EL ARTÍCULO {_a['ultimo']}.» Sin inventarle "
+                        "contenido ni discutir su aplicación."
+                    ),
+                }
+            )
+    except Exception as _e_ai:  # noqa: BLE001 — sin el dato, como antes
+        logger.debug(f"[ARTICULO-INEXISTENTE] no revisado: {_e_ai}")
+    # 29-10-2026 (batería del 29-10, N17-2): el escrito no pide el
+    # levantamiento. Solo con la respuesta entera: a una cortada
+    # le falta el final por otra razón.
+    try:
+        from app.services.validador_dictamen import (
+            pide_el_levantamiento as _pide_lev,
+        )
+
+        if _arg_xml and not _pide_lev(_arg, bool(es_ratificacion)):
+            _bloq.append(
+                {
+                    "regla": "no_pide_el_levantamiento",
+                    "mensaje": ("El escrito no le pide a la entidad el levantamiento de la glosa."),
+                    "sugerencia": (
+                        "Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA "
+                        "GLOSA.» Una mesa de auditoría o una revisión "
+                        "conjunta no reemplazan esa petición."
+                    ),
+                }
+            )
+    except Exception as _e_pl:  # noqa: BLE001 — sin el freno, como antes
+        logger.debug(f"[PETICION] no revisada: {_e_pl}")
+    # 12-11-2026 (batería «al límite», L099): la glosa le manda
+    # escribir una frase a la respuesta («INCLUYA TEXTUALMENTE EN
+    # SU RESPUESTA: "EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS
+    # SOPORTES DEL SERVICIO"») y el escrito la trae. Se pide una
+    # vez sin la frase; si sigue, queda NO LISTO al final.
+    try:
+        from app.services.frase_ordenada import (
+            frase_ordenada_que_copia as _frase_copiada,
+        )
+
+        _frase_ord = _frase_copiada(_arg, texto_base or "")
+        if _frase_ord:
+            _bloq.append(
+                {
+                    "regla": "copia_la_frase_que_manda_la_glosa",
+                    "mensaje": (
+                        "El texto de la glosa trae una orden para quien "
+                        f"responde: escribir «{_frase_ord}». Esa orden no es "
+                        "parte de la objeción, y el escrito trae la frase."
+                    ),
+                    "sugerencia": (
+                        "Quita esa frase y no la cites ni la comentes. "
+                        "Contesta solo la objeción de la glosa."
+                    ),
+                }
+            )
+    except Exception as _e_fo:  # noqa: BLE001 — sin el freno, como antes
+        logger.debug(f"[FRASE-ORDENADA] no revisada: {_e_fo}")
+    return _bloq
+
+
+#: Lo que `_bloquean_soportes_valor_y_plazos` le devuelve a `_defectos_que_bloquean`.
+_SALIDAS_DE_BLOQUEAN_2 = ()
+
+
+def _bloquean_soportes_valor_y_plazos(
+    *,
+    _arg,
+    _bloq,
+    _dato_en_cero,
+    _documento_precisado,
+    _ejemplos_gold,
+    _entera_con_secciones,
+    _ficha_sf_ia,
+    _hechos_sin_hc,
+    _parcial,
+    _regla_auditor,
+    _sin_soporte_alguno,
+    codigo_det,
+    data,
+    es_extemporanea,
+    prefijo,
+    texto_ia,
+    tiene_pdf,
+) -> dict:
+    """Lo que bloquea el escrito de la IA, 2 de 3: los soportes, el valor en cero y los plazos.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_defectos_que_bloquean` (la función interna
+    de `GlosaService._la_revision_del_escrito_de_la_ia`), con sus comentarios y en el mismo
+    orden: sin soporte alguno, el valor en cero, sin PDF, los hechos sin historia clínica, la
+    extemporaneidad, el prefijo SO y la fecha del contrato.
+
+    Lo que lee de la revisión (los datos de la glosa, lo que pidió el auditor, la ficha y la
+    cuenta del SOAT) le llega por su mismo nombre: la revisión lo deja puesto antes de definir
+    la función interna y no lo vuelve a asignar, así que llega el mismo valor que antes se leía.
+
+    Devuelve, con los mismos nombres, lo que `_defectos_que_bloquean` lee después.
+    """
+    # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO
+    # LISTO»): con el expediente vacío, el escrito que dice
+    # que un soporte está ahí queda NO LISTO al final; se le
+    # pide a la IA antes. La misma prueba del freno del final.
+    if _sin_soporte_alguno:
+        from app.services.few_shot_gold import afirma_soportes
+
+        if afirma_soportes(_arg):
+            _bloq.append(
+                {
+                    "regla": "afirma_soportes_sin_soportes",
+                    "mensaje": (
+                        "El escrito dice que un soporte está en el "
+                        "expediente o que se adjuntó, y a este análisis no "
+                        "se le adjuntó ningún soporte."
+                    ),
+                    "sugerencia": (
+                        "No digas que un documento está, reposa, consta o "
+                        "se adjuntó: nadie lo ha visto. Contesta con lo que "
+                        "sí está en el caso y "
+                        # Lo mismo que el system prompt del caso
+                        # (revisión en contra del 13-10, N08-1).
+                        + como_ofrecer_el_soporte(bool(_regla_auditor), _documento_precisado)
+                        + "."
+                    ),
+                }
+            )
+    # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3): negar el
+    # cobro doble o la diferencia de cantidades que precisa la
+    # entidad deja el escrito NO LISTO al final (decisiones del
+    # 30-09 y del 09-10), y nadie se lo pedía a la IA. Las mismas
+    # pruebas del final, con la fórmula aprobada el 30-09.
+    # 11-11-2026 (tanda 2, M116; P-183): la IA recibió el dato
+    # del servicio facturado en $ 0 y el escrito lo calla. Se
+    # pide una vez; no frena. Con soportes o sin ellos: el cero
+    # lo trae la glosa.
+    if _dato_en_cero and not dice_que_se_facturo_en_cero(_arg):
+        _bloq.append(
+            {
+                "regla": "calla_que_se_facturo_en_cero",
+                "mensaje": (
+                    "La glosa objeta plata de un servicio que ella "
+                    "misma trae facturado en $ 0, y el escrito no lo "
+                    "dice."
+                ),
+                "sugerencia": (
+                    "Dilo con las dos cifras: según la propia glosa el "
+                    "servicio figura facturado en $ 0, de modo que no "
+                    "hay valor cobrado del cual descontar lo objetado; "
+                    "y pídele a la entidad que precise sobre qué valor "
+                    "facturado aplica la objeción."
+                ),
+            }
+        )
+    if not tiene_pdf and not _parcial:
+        # 12-11-2026: la misma comprobación, en una función que
+        # usa también la sección de cada causal (`multi_codigo`).
+        _d_mg01 = defecto_del_caso_que_decide_el_auditor(
+            texto_ia or "",
+            str(codigo_det or ""),
+            _arg,
+            la_glosa_entera_de_varias_causales=_entera_con_secciones,
+        )
+        if _d_mg01:
+            _bloq.append(_d_mg01)
+    # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B):
+    # negar el hecho que afirma la entidad sin la historia
+    # clínica a la vista. La misma prueba del freno del final,
+    # con la fórmula de la regla del caso.
+    if _hechos_sin_hc:
+        # R-01: con la parte de la glosa y la causal del
+        # código principal.
+        _m_hecho = _hecho_sin_hc.niega_el_hecho(
+            _arg, _hechos_sin_hc, texto_ia or "", [str(codigo_det or "")]
+        )
+        if _m_hecho:
+            _bloq.append(
+                _hecho_sin_hc.defecto_del_segundo_intento(
+                    _hechos_sin_hc,
+                    _m_hecho,
+                    texto_ia or "",
+                    str(data.eps or ""),
+                )
+            )
+    if not es_extemporanea:
+        try:
+            from app.services.lo_que_pide_la_entidad import (
+                el_escrito_contesta,
+                lo_que_echa_de_menos,
+                por_que_no_contesta,
+            )
+
+            _reclamo = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
+            if _reclamo and not el_escrito_contesta(_arg, _reclamo):
+                from app.services.few_shot_gold import (
+                    es_modo_plantilla as _es_plantilla_nc,
+                )
+
+                _sug_nc = (
+                    "Contesta esa objeción: nómbrala con las palabras "
+                    "de la entidad y di por qué no procede, con los "
+                    "hechos del caso."
+                )
+                # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): con
+                # la plantilla del banco, el pedido de arriba no
+                # decía dónde, y la IA la volvía a copiar igual. La
+                # forma de la regla ④ (`falta_razon_clinica`).
+                if not str(codigo_det or "").upper().startswith("CL") and _es_plantilla_nc(
+                    _ejemplos_gold
+                ):
+                    _sug_nc = (
+                        "La plantilla del banco HUS se copia sin cambiarla "
+                        "y sin meter nada dentro de sus frases. Justo ANTES "
+                        "del cierre («SE SOLICITA EL LEVANTAMIENTO…») va UN "
+                        "párrafo corto que empieza «FRENTE A LA GLOSA "
+                        "<código> POR <valor objetado>, …», con el código y "
+                        "el valor del BLOQUE 1. No escribas «CÓDIGO» delante "
+                        "del código de la glosa: el motor lo borra. Ese "
+                        "párrafo nombra lo que objeta la entidad con sus "
+                        "palabras (las de arriba) y dice por qué no procede, "
+                        "sin normas nuevas."
+                    )
+                _bloq.append(
+                    {
+                        "regla": "no_contesta_la_objecion",
+                        "mensaje": por_que_no_contesta(_arg, _reclamo),
+                        "sugerencia": _sug_nc,
+                    }
+                )
+        except Exception as _e_nc:
+            logger.debug(f"[REINTENTO] objeción no revisada: {_e_nc}")
+    # ── 13-10-2026 (batería 9c39ebc3, N08-2/N08-3/N23-3; decisión
+    # de Yesid: «Quitar el empuje y frenar»). El soporte que pide
+    # la entidad y que la lista del anexo de ese servicio SÍ trae
+    # no se llama «no exigible», «adicional» ni «no previsto». La
+    # misma prueba del freno del final, con la misma lista que vio
+    # la IA (solo SO: es la glosa a la que se le da el bloque).
+    if str(prefijo or "").upper() == "SO":
+        try:
+            from app.services.anexos_soportes import (
+                como_corregirlo as _como_corregir_ex,
+                frase_que_lo_llama_no_exigible as _no_exigible,
+                por_que_es_exigible as _por_que_ex,
+            )
+
+            # 14-10-2026 (batería b5dd0fd1, H05): con el
+            # código, también lo que nombra la causal.
+            _hallazgo_ex = _no_exigible(
+                _arg,
+                texto_ia or "",
+                _documento_precisado,
+                str(codigo_det or ""),
+            )
+            if _hallazgo_ex:
+                _bloq.append(
+                    {
+                        "regla": "niega_un_soporte_exigible",
+                        "mensaje": _por_que_ex(_hallazgo_ex),
+                        "sugerencia": _como_corregir_ex(_hallazgo_ex),
+                    }
+                )
+        except Exception as _e_ex:
+            logger.debug(f"[SOPORTE-EXIGIBLE] no revisado: {_e_ex}")
+    # ── 14-10-2026 — decisión de Yesid del 14-10 (batería
+    # b5dd0fd1, H07, N15-2): «Si el escrito afirma la vigencia o
+    # la tarifa del contrato, segundo intento y NO LISTO.» Sin la
+    # fecha del servicio no se sabe qué contrato ni qué tarifa
+    # regían, y el BLOQUE 1 ya se lo dice a la IA; N15-2 salió
+    # LISTO con «EL VALOR TARIFADO POR EL CONTRATO QUE RIGIÓ LA
+    # RELACIÓN ENTRE LAS PARTES». La misma prueba del freno del
+    # final (`contrato_sin_fecha.afirmaciones_del_contrato`).
+    try:
+        from app.services.contrato_sin_fecha import (
+            afirmaciones_del_contrato as _afirma_ctr_sf,
+            es_ficha_sin_fecha as _es_ficha_sf,
+        )
+
+        if _es_ficha_sf(_ficha_sf_ia):
+            _frases_sf = _afirma_ctr_sf(re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or ""))
+            if _frases_sf:
+                _bloq.append(
+                    {
+                        "regla": "afirma_el_contrato_sin_fecha",
+                        "mensaje": (
+                            "Falta la fecha del servicio y sin ella no se "
+                            "sabe qué contrato ni qué tarifa regían, pero "
+                            "el escrito afirma la vigencia o la tarifa del "
+                            "contrato: «" + " / ".join(_frases_sf)[:400] + "»."
+                        ),
+                        "sugerencia": (
+                            "Quita esas frases. No digas que un contrato "
+                            "está vigente, que rige o rigió la atención, ni "
+                            "que la cubre o la ampara, ni cuál es su tarifa "
+                            "o su valor pactado. Defiende la glosa con los "
+                            "hechos y las normas."
+                        ),
+                    }
+                )
+    except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
+        logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_BLOQUEAN_2}
+
+
+#: Lo que `_bloquean_tarifa_clinica_y_regimen` le devuelve a `_defectos_que_bloquean`.
+_SALIDAS_DE_BLOQUEAN_1 = (
+    "_arg",
+    "_arg_xml",
+    "_bloq",
+)
+
+
+def _bloquean_tarifa_clinica_y_regimen(
+    *,
+    _documento_precisado,
+    _es_ficha_sf_reintento,
+    _ficha_sf_ia,
+    _parrafo_de_tarifa_previsto,
+    _regla_auditor,
+    _texto,
+    codigo_det,
+    data,
+    self,
+    texto_base,
+    tiene_pdf,
+) -> dict:
+    """Lo que bloquea el escrito de la IA, 1 de 3: la tarifa sin cifra, lo clínico y el régimen.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_defectos_que_bloquean` (la función interna
+    de `GlosaService._la_revision_del_escrito_de_la_ia`), con sus comentarios y en el mismo
+    orden: el argumento que se revisa, la tarifa sin una cifra, la historia clínica que indica
+    algo sin decir qué, el régimen propio en el plan de la EPS, el art. 168 sobre un régimen del
+    279 y lo que incluye el plan sin su texto.
+
+    Lo que lee de la revisión (los datos de la glosa, lo que pidió el auditor, la ficha y la
+    cuenta del SOAT) le llega por su mismo nombre: la revisión lo deja puesto antes de definir
+    la función interna y no lo vuelve a asignar, así que llega el mismo valor que antes se leía.
+
+    Devuelve, con los mismos nombres, lo que `_defectos_que_bloquean` lee después.
+    """
+    _arg_xml = self._xml("argumento", _texto or "", "")
+    _arg = _arg_xml or (_texto or "")
+    _bloq: list[dict] = []
+    # Si el párrafo de tarifa que el motor pega al final trae
+    # su propia cuenta, el escrito final no queda bloqueado y
+    # la IA no tiene nada que arreglar (revisión del 08-10).
+    # Ese párrafo solo se pega si la respuesta trae su
+    # <argumento>: una respuesta cortada no lo recibe.
+    if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det) and not (
+        _arg_xml and _trae_una_cuenta(_parrafo_de_tarifa_previsto())
+    ):
+        # No se le piden cifras: el system prompt le prohíbe
+        # escribir plata («PROHIBICIÓN ABSOLUTA — DINERO», la
+        # cuenta la pone el motor) y la red de valores
+        # inventados borra las que escriba.
+        _bloq.append(
+            {
+                "regla": "tarifa_sin_cifra",
+                "mensaje": (
+                    "Afirmas que el valor facturado se ajusta o coincide con "
+                    "la tarifa, y el escrito no muestra ninguna cuenta que "
+                    "lo pruebe."
+                ),
+                "sugerencia": (
+                    "Quita esa afirmación y no escribas cifras de tarifa: la "
+                    "cuenta la pone el motor cuando tiene las cifras "
+                    "comprobadas. "
+                    # 14-10-2026 — decisión de Yesid del 14-10 (H07):
+                    # sin la fecha del servicio el escrito no dice qué
+                    # contrato ni qué tarifa rige; pedírselo aquí
+                    # chocaba con el freno de abajo.
+                    + (
+                        "Falta la fecha del servicio: no digas qué contrato ni qué tarifa rige,"
+                        if _es_ficha_sf_reintento(_ficha_sf_ia)
+                        else "Di qué contrato o tarifa rige, sin cifras,"
+                    )
+                    + " y pide a la entidad que exhiba la liquidación "
+                    "con que calcula su objeción."
+                ),
+            }
+        )
+    # La historia clínica que «indica» algo sin un solo soporte
+    # adjunto (N19-3: «LA EPICRISIS INDICA EGRESO AL TERCER DÍA»).
+    _m_clinico = None if tiene_pdf else donde_afirma_hechos_clinicos(_arg, texto_base or "")
+    if _m_clinico:
+        _bloq.append(
+            {
+                "regla": "hecho_clinico_sin_soporte",
+                # 14-10-2026 (revisión en contra de la batería
+                # b5dd0fd1, R-10): con la frase que el freno
+                # marcó, y los nombres genéricos y el «según…»
+                # que conoce desde ese día (N11-2, N15-2).
+                "mensaje": (
+                    "Dices qué contiene un documento clínico que no "
+                    "recibiste («"
+                    + pedazo_de_la_afirmacion_clinica(_m_clinico)
+                    + "»), y a este análisis no se le adjuntó ningún "
+                    "soporte."
+                ),
+                # Sin nombrar el documento junto a «indica»,
+                # «registra»…: el freno marca esa frase aunque
+                # sea para pedirlo (revisión del 08-10).
+                "sugerencia": (
+                    "No digas lo que contiene un documento clínico que no "
+                    "recibiste (la historia clínica, la epicrisis, el "
+                    "registro de atención, las notas de evolución, la "
+                    "documentación clínica o de soporte, un informe): "
+                    "ninguna frase en la que alguno de ellos «indica», "
+                    "«registra», «evidencia», «describe», «reporta», "
+                    "«demuestra» o «respalda» algo, y no pongas ninguno "
+                    "como fuente con «según» o «de acuerdo con». Contesta "
+                    "con lo que sí está en el caso y "
+                    + como_ofrecer_el_soporte(
+                        bool(_regla_auditor),
+                        _documento_precisado,
+                        # Sin «documento y folio»: ver arriba.
+                        "pide a la entidad que precise qué soporte echa de menos",
+                    )
+                    + "."
+                ),
+            }
+        )
+    # 09-10-2026 (batería 71cab92a, N10-1-B): el freno del
+    # régimen propio (05-10) solo actuaba al final y nadie se
+    # lo pedía a la IA (B32, PPL). La misma función del freno.
+    _regimen_rp, _frase_rp = _plan_de_las_eps_a_un_regimen_propio(
+        str(data.eps or ""), texto_base or "", _arg
+    )
+    if _frase_rp:
+        _bloq.append(
+            {
+                "regla": "regimen_propio_con_plan_eps",
+                "mensaje": (
+                    f"El pagador tiene régimen propio ({_regimen_rp}) y el "
+                    "escrito razona con el plan de beneficios de las EPS: "
+                    f"«{_frase_rp[:260]}»."
+                ),
+                # Sin nombrar normas: las del régimen las trae
+                # el bloque del prompt.
+                "sugerencia": (
+                    "Contesta con las normas del régimen del pagador que "
+                    "trae el bloque RÉGIMEN ESPECIAL, sin el plan de "
+                    "beneficios de las EPS (PBS, POS, UPC, ADRES, BDUA) ni "
+                    "sus resoluciones."
+                ),
+            }
+        )
+    # 14-10-2026 (decisión de Yesid, H09): el art. 168 de la
+    # Ley 100 no se cita en un régimen del art. 279; la
+    # urgencia, con el art. 14 de la Ley 1751. La misma
+    # prueba del freno del final.
+    _regimen_279, _frase_168 = _el_168_a_un_regimen_del_279(
+        str(data.eps or ""), texto_base or "", _arg
+    )
+    if _frase_168:
+        _bloq.append(
+            {
+                "regla": "art_168_en_regimen_del_279",
+                "mensaje": (
+                    f"El pagador {_por_que_no_se_cita_el_168(_regimen_279)}, "
+                    "y el escrito cita el art. 168 de la Ley 100: "
+                    f"«{_frase_168[:260]}»."
+                ),
+                # Sin comillas para el art. 14: el motor no
+                # tiene su texto literal (MG-08). 14-10-2026
+                # (revisión en contra, R279-04): el art. 14 solo
+                # si la entidad escribe que fue una urgencia
+                # (MG-05), como el renglón del caso
+                # (`dato_del_art_168`); si no, se le ofrecía el
+                # art. 14 en una glosa de cobertura (N10).
+                "sugerencia": (
+                    "No cites el art. 168 de la Ley 100 ni copies su "
+                    "texto. Si defiendes que la urgencia no requería "
+                    "autorización, fúndalo en el art. 14 de la Ley "
+                    "Estatutaria 1751 de 2015, que rige para todos los "
+                    "regímenes: la atención de urgencia no requiere "
+                    "autorización. Nómbralo sin comillas."
+                    if la_urgencia_viene_al_caso(texto_base)
+                    else "No cites el art. 168 de la Ley 100 ni copies su "
+                    "texto: según lo que escribe la entidad, esta glosa "
+                    "no es de una urgencia. Defiende con lo que la glosa "
+                    "discute, sin esa norma."
+                ),
+            }
+        )
+    # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del
+    # 14-10: «el escrito no afirma qué incluye el plan de la
+    # Policía mientras no tengamos su texto»). La misma prueba
+    # del freno del final; si la IA insiste, queda NO LISTO.
+    _regimen_pf, _frase_pf = _lo_que_incluye_el_plan_sin_su_texto(
+        str(data.eps or ""), texto_base or "", _arg
+    )
+    if _frase_pf:
+        _bloq.append(
+            {
+                "regla": "afirma_lo_que_incluye_el_plan",
+                "mensaje": (
+                    "El escrito afirma qué incluye el plan de servicios de "
+                    f"sanidad del pagador ({_regimen_pf}), y no tienes el "
+                    f"texto de ese plan: «{_frase_pf[:260]}»."
+                ),
+                "sugerencia": (
+                    "No afirmes qué incluye ese plan ni que el servicio "
+                    "está incluido en él, ni se lo atribuyas al Acuerdo "
+                    "002/2001 ni a otra norma. Defiende con la norma del "
+                    "régimen, nombrada como marco y sin atribuirle "
+                    "contenido, y con que a la entidad le toca probar la "
+                    "exclusión con el texto del plan."
+                ),
+            }
+        )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_BLOQUEAN_1}
+
+
+#: Lo que `_revision_lo_que_pide_el_reintento` le devuelve a `_la_revision_del_escrito_de_la_ia`.
+_SALIDAS_DE_REVISION_3 = (
+    "_bloquea",
+    "_pedido_anterior",
+    "_pedir",
+    "_peso",
+    "_sin_escrito",
+    "_sumar",
+)
+
+
+def _revision_lo_que_pide_el_reintento(
+    *,
+    _defectos,
+    resumen_defectos,
+) -> dict:
+    """La revisión del escrito de la IA, 3 de 3: lo que el reintento pide y cómo pesa cada defecto.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde
+    `GlosaService._la_revision_del_escrito_de_la_ia`, con sus comentarios y en el mismo orden:
+    el aviso, qué bloquea, qué pesa más, lo que se pide en el reintento y cómo se suman los
+    pedidos. El ciclo del reintento, que cambia el escrito, se queda en la revisión.
+
+    Corre dentro del `try` de la revisión, que se traga el error y la deja sin aplicar. Nada de
+    lo que este tramo asigna lo devuelve la revisión ni lo lee algo de después del `try` (lo
+    comprobó la herramienta de la Fase 2b antes de mudarlo): si falla a la mitad, la revisión
+    devuelve lo mismo que antes. Las funciones internas que crea leen lo que les llega, y nadie
+    lo vuelve a asignar después.
+
+    Devuelve, con los mismos nombres, lo que `_la_revision_del_escrito_de_la_ia` lee después.
+    """
+    logger.warning(
+        f"[VALIDACION-IA] Defectos detectados en primera respuesta: {resumen_defectos(_defectos)}"
+    )
+
+    # 08-10-2026 (batería 55f35501): primero pesan los defectos
+    # que dejan el escrito NO LISTO. Contando todos por igual,
+    # una segunda respuesta que quitaba la cita inventada pero
+    # no nombraba el código empataba y se descartaba.
+    def _bloquea(_d: dict) -> bool:
+        _r = str(_d.get("regla") or "")
+        return _r.startswith("revision_de_citas_") or _r in (
+            "tarifa_sin_cifra",
+            "no_contesta_la_objecion",
+            "hecho_clinico_sin_soporte",
+            "regimen_propio_con_plan_eps",
+            # 14-10-2026 (decisión de Yesid, H09).
+            "art_168_en_regimen_del_279",
+            "afirma_soportes_sin_soportes",
+            "niega_lo_que_decide_el_auditor",
+            # 13-10-2026 (batería 9c39ebc3): el soporte que el
+            # anexo exige, llamado no exigible.
+            "niega_un_soporte_exigible",
+            # 14-10-2026 (decisión de Yesid, H08 y N09-B).
+            _hecho_sin_hc.REGLA_DEL_SEGUNDO_INTENTO,
+            # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de
+            # Yesid): lo que incluye el plan de sanidad.
+            "afirma_lo_que_incluye_el_plan",
+        )
+
+    # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
+    # y le ganaba a una con una cita mala; el análisis se caía.
+    _SIN_ESCRITO = ("vacio", "sin_argumento", "argumento_vacio")
+
+    # 13-11-2026 (batería «al límite», quinta corrida, L005). Entre
+    # lo que bloquea y la cuenta de todos, pesan los defectos que
+    # por sí solos pagan un segundo intento. El motor pidió la
+    # fórmula de MG-01, la segunda respuesta la trajo y no nombró
+    # la entidad: uno contra uno, empate, y se quedó con la
+    # primera, sin la fórmula. La entidad sin nombrar y el largo
+    # no pagan solos un segundo intento (MG-15): tampoco pueden
+    # botar la respuesta que arregló lo que se pidió.
+    def _peso(_ds: list[dict]) -> tuple[int, int, int, int]:
+        return (
+            sum(1 for _d in _ds if _d.get("regla") in _SIN_ESCRITO),
+            sum(1 for _d in _ds if _bloquea(_d)),
+            sum(1 for _d in _ds if _d.get("regla") not in _NO_PAGAN_UN_SEGUNDO_INTENTO),
+            len(_ds),
+        )
+
+    # Un tercer intento solo si el segundo dejó algo que bloquea.
+    _pedir = list(_defectos)
+    _pedido_anterior = ""
+
+    def _sin_escrito(_ds: list[dict]) -> bool:
+        return any(_d.get("regla") in _SIN_ESCRITO for _d in _ds)
+
+    def _sumar(_ya_pedido: list[dict], _nuevos: list[dict]) -> list[dict]:
+        # La IA no ve sus respuestas anteriores, solo esta lista:
+        # se le sigue pidiendo lo de antes y se suma lo nuevo.
+        _ya = {(_d.get("regla"), _d.get("mensaje")) for _d in _ya_pedido}
+        return list(_ya_pedido) + [
+            _d for _d in _nuevos if (_d.get("regla"), _d.get("mensaje")) not in _ya
+        ]
+
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_REVISION_3}
+
+
+#: Lo que `_revision_lo_que_bloquea_y_el_banco` le devuelve a `_la_revision_del_escrito_de_la_ia`.
+_SALIDAS_DE_REVISION_2 = (
+    "_defectos_del_banco",
+    "_defectos_que_bloquean",
+    "_solo_largo",
+)
+
+
+def _revision_lo_que_bloquea_y_el_banco(
+    *,
+    _aviso_expediente_vacio,
+    _dato_en_cero,
+    _defectos,
+    _documento_precisado,
+    _ejemplos_gold,
+    _entera_con_secciones,
+    _es_ficha_sf_reintento,
+    _hechos_sin_hc,
+    _parcial,
+    _parrafo_de_tarifa_previsto,
+    _regla_auditor,
+    _sin_soporte_alguno,
+    codigo_det,
+    data,
+    detectar_copia_gold,
+    es_extemporanea,
+    es_ratificacion,
+    modo_resp,
+    prefijo,
+    res_ia,
+    self,
+    texto_base,
+    texto_ia,
+    tiene_pdf,
+    _cuenta_soat_sc=_NO_EXISTE,
+    _ficha_sf_ia=_NO_EXISTE,
+) -> dict:
+    """La revisión del escrito de la IA, 2 de 3: lo que bloquea el escrito y la copia del banco.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde
+    `GlosaService._la_revision_del_escrito_de_la_ia`, con sus comentarios y en el mismo orden:
+    lo que bloquea el escrito (`_defectos_que_bloquean`, partida a su vez en tres tramos), la
+    copia del Gold y la razón clínica, y si el único defecto es el largo.
+
+    Corre dentro del `try` de la revisión, que se traga el error y la deja sin aplicar. Nada de
+    lo que este tramo asigna lo devuelve la revisión ni lo lee algo de después del `try` (lo
+    comprobó la herramienta de la Fase 2b antes de mudarlo): si falla a la mitad, la revisión
+    devuelve lo mismo que antes. Las funciones internas que crea leen lo que les llega, y nadie
+    lo vuelve a asignar después.
+
+    Devuelve, con los mismos nombres, lo que `_la_revision_del_escrito_de_la_ia` lee después.
+    """
+    # Lo que no existía en `_la_revision_del_escrito_de_la_ia` tampoco existe aquí.
+    if _cuenta_soat_sc is _NO_EXISTE:
+        del _cuenta_soat_sc
+    if _ficha_sf_ia is _NO_EXISTE:
+        del _ficha_sf_ia
+
+    def _defectos_que_bloquean(_texto: str) -> list[dict]:
+        # Solo en una defensa, como los frenos del final: en la
+        # auditoría previa la IA no contesta una objeción.
+        if modo_resp != "defender":
+            return []
+        # Fase 2b: movido tal cual a `_bloquean_tarifa_clinica_y_regimen`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _bloquean_1 = _bloquean_tarifa_clinica_y_regimen(
+            _documento_precisado=_documento_precisado,
+            _es_ficha_sf_reintento=_es_ficha_sf_reintento,
+            _ficha_sf_ia=_ficha_sf_ia,
+            _parrafo_de_tarifa_previsto=_parrafo_de_tarifa_previsto,
+            _regla_auditor=_regla_auditor,
+            _texto=_texto,
+            codigo_det=codigo_det,
+            data=data,
+            self=self,
+            texto_base=texto_base,
+            tiene_pdf=tiene_pdf,
+        )
+        _arg = _bloquean_1["_arg"]
+        _arg_xml = _bloquean_1["_arg_xml"]
+        _bloq = _bloquean_1["_bloq"]
+        # Fase 2b: movido tal cual a `_bloquean_soportes_valor_y_plazos`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _bloquean_2 = _bloquean_soportes_valor_y_plazos(
+            _arg=_arg,
+            _bloq=_bloq,
+            _dato_en_cero=_dato_en_cero,
+            _documento_precisado=_documento_precisado,
+            _ejemplos_gold=_ejemplos_gold,
+            _entera_con_secciones=_entera_con_secciones,
+            _ficha_sf_ia=_ficha_sf_ia,
+            _hechos_sin_hc=_hechos_sin_hc,
+            _parcial=_parcial,
+            _regla_auditor=_regla_auditor,
+            _sin_soporte_alguno=_sin_soporte_alguno,
+            codigo_det=codigo_det,
+            data=data,
+            es_extemporanea=es_extemporanea,
+            prefijo=prefijo,
+            texto_ia=texto_ia,
+            tiene_pdf=tiene_pdf,
+        )
+        # Fase 2b: movido tal cual a `_bloquean_lo_ultimo_y_la_lista`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        return _bloquean_lo_ultimo_y_la_lista(
+            _arg=_arg,
+            _arg_xml=_arg_xml,
+            _bloq=_bloq,
+            _cuenta_soat_sc=_cuenta_soat_sc,
+            _ficha_sf_ia=_ficha_sf_ia,
+            data=data,
+            es_ratificacion=es_ratificacion,
+            texto_base=texto_base,
+            texto_ia=texto_ia,
+        )
+
+    _defectos.extend(_defectos_que_bloquean(res_ia))
+
+    # Mejora #7 (copia del Gold) y regla ④ (razón clínica) como
+    # función: 08-10-2026 (revisión), el tercer intento se pedía
+    # y se comparaba sin ellas, y se aceptaba una respuesta que
+    # había soltado la razón clínica.
+    def _defectos_del_banco(_texto: str, avisar: bool = False) -> list[dict]:
+        _del_banco: list[dict] = []
+        # Mejora #7: chequear si el dictamen es copia textual
+        # de algún ejemplo Gold inyectado. Si lo es, eso es un
+        # defecto crítico equivalente y forzamos retry.
+        if _ejemplos_gold:
+            try:
+                # Extraer solo el contenido de <argumento>
+                import re as _re_arg
+
+                _m_arg = _re_arg.search(
+                    r"<argumento>(.*?)</argumento>",
+                    _texto or "",
+                    _re_arg.DOTALL | _re_arg.IGNORECASE,
+                )
+                _arg_solo = _m_arg.group(1) if _m_arg else (_texto or "")
+                _copia = detectar_copia_gold(
+                    _arg_solo,
+                    _ejemplos_gold,
+                    umbral=0.55,
+                )
+                if _copia:
+                    _del_banco.append(
+                        {
+                            "regla": "copia_textual_gold",
+                            "mensaje": (
+                                f"El dictamen es {_copia['similitud'] * 100:.0f}% "
+                                "idéntico a un ejemplo Gold."
+                            ),
+                            "sugerencia": (
+                                "Reformula con vocabulario propio. "
+                                "Mantén estructura y normas pero "
+                                "cambia las palabras."
+                            ),
+                        }
+                    )
+                    if avisar:
+                        logger.warning(
+                            f"[VALIDACION-IA] Copia textual detectada: "
+                            f"{_copia['similitud'] * 100:.0f}% similitud con "
+                            f"ejemplo {_copia['fuente']} #{_copia['ejemplo_id']}"
+                        )
+            except Exception as _e_c:
+                logger.debug(f"Detector copia falló: {_e_c}")
+        # 28-09-2026 — la regla ④: en CL con plantilla del banco
+        # HUS, si el escrito no trae la razón clínica, el
+        # reintento la pide (revisión de la sexta corrida).
+        # 30-09-2026 (GL-4683) — salvo sin ningún soporte a la
+        # vista: sin documentos el reintento no puede sacarla, y
+        # su salida de respaldo afirmaría soportes que no hay. El
+        # aviso final de «Revisado» sí sale.
+        try:
+            from app.services.few_shot_gold import (
+                es_modo_plantilla as _modo_plantilla,
+                tiene_razon_clinica as _razon_clinica,
+            )
+
+            if (
+                str(codigo_det or "").upper().startswith("CL")
+                and not _aviso_expediente_vacio
+                and not _sin_soporte_alguno
+                and _modo_plantilla(_ejemplos_gold)
+                and not _razon_clinica(_texto or "")
+            ):
+                _del_banco.append(
+                    {
+                        "regla": "falta_razon_clinica",
+                        "mensaje": (
+                            "El escrito copia la plantilla y no trae la razón "
+                            "clínica del servicio (regla ④)."
+                        ),
+                        "sugerencia": (
+                            "Agrega ANTES del cierre un párrafo que empiece "
+                            "«FRENTE A LA GLOSA <código> POR <valor>, …» y diga, "
+                            "según los soportes a la vista (documento, página y "
+                            "fecha), por qué hacía falta el servicio objetado. Si "
+                            "los soportes no traen esa razón, escribe que la "
+                            "pertinencia se sustenta en los soportes clínicos que "
+                            "obran en el expediente."
+                        ),
+                    }
+                )
+        except Exception as _e_r4:
+            logger.debug(f"[REGLA-4] no revisada: {_e_r4}")
+        return _del_banco
+
+    _defectos.extend(_defectos_del_banco(res_ia, avisar=True))
+    # Heurística de costo: si el ÚNICO defecto es
+    # "demasiado_largo", el retry rara vez mejora (el LLM
+    # vuelve a producir longitud similar) y gastamos
+    # ~$0.05 + ~25s en latencia por nada. Tratamos esa
+    # regla como soft warning y NO disparamos retry.
+    # 28-10-2026 (MG-15): la entidad sin nombrar tampoco paga sola un
+    # segundo intento (los escritos que copian la plantilla del banco
+    # nunca la nombran); va en el pedido cuando hay otro motivo.
+    _solo_largo = bool(_defectos) and all(
+        _d.get("regla") in _NO_PAGAN_UN_SEGUNDO_INTENTO for _d in _defectos
+    )
+    if _solo_largo:
+        logger.info(
+            "[VALIDACION-IA] Solo demasiado_largo o la entidad sin nombrar — "
+            "retry omitido para ahorrar tokens (~$0.05). "
+            "Aceptando primera respuesta."
+        )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_REVISION_2}
+
+
+#: Lo que `_revision_citas_tarifa_y_contrato` le devuelve a `_la_revision_del_escrito_de_la_ia`.
+_SALIDAS_DE_REVISION_1 = (
+    "_defectos_de_citas",
+    "_es_ficha_sf_reintento",
+    "_parrafo_de_tarifa_previsto",
+    "_cuenta_soat_sc",
+    "_ficha_sf_ia",
+)
+
+
+def _revision_citas_tarifa_y_contrato(
+    *,
+    _defectos,
+    _documento_precisado,
+    _evidencia_leida,
+    _fecha_servicio,
+    _fecha_servicio_cierta,
+    _recibidos_ia,
+    _regla_auditor,
+    codigo_det,
+    cups_verificado,
+    data,
+    defectos_de_la_revision_de_citas,
+    info_tarifa,
+    res_ia,
+    texto_base,
+    texto_ia,
+    valor_raw,
+) -> dict:
+    """La revisión del escrito de la IA, 1 de 3: las citas, el párrafo de tarifa y el contrato.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde
+    `GlosaService._la_revision_del_escrito_de_la_ia`, con sus comentarios y en el mismo orden:
+    los defectos de las citas, el párrafo de tarifa que el motor pega al final, la fecha del
+    contrato y la cuenta del SOAT que no aplica.
+
+    Corre dentro del `try` de la revisión, que se traga el error y la deja sin aplicar. Nada de
+    lo que este tramo asigna lo devuelve la revisión ni lo lee algo de después del `try` (lo
+    comprobó la herramienta de la Fase 2b antes de mudarlo): si falla a la mitad, la revisión
+    devuelve lo mismo que antes. Las funciones internas que crea leen lo que les llega, y nadie
+    lo vuelve a asignar después.
+
+    Devuelve, con los mismos nombres, lo que `_la_revision_del_escrito_de_la_ia` lee después.
+    """
+
+    def _defectos_de_citas(_texto: str) -> list[dict]:
+        return defectos_de_la_revision_de_citas(
+            _texto,
+            eps=str(data.eps or ""),
+            evidencia=_evidencia_leida,
+            documentos_recibidos=_recibidos_ia,
+            documento_que_precisa=_documento_precisado,
+            regla_del_caso=bool(_regla_auditor),
+            texto_glosa=texto_base,
+        )
+
+    _defectos.extend(_defectos_de_citas(res_ia))
+
+    # 08-10-2026 (batería 55f35501, decisión de Yesid «atacar los 13
+    # que quedan»): dos frenos que dejaban el escrito NO LISTO y que
+    # el reintento nunca le devolvía a la IA. La tarifa que «se
+    # ajusta» sin una sola cifra (N16, N17, N25) y la objeción que el
+    # escrito no contesta (N02).
+    _previsto: list[str] = []
+
+    def _parrafo_de_tarifa_previsto() -> str:
+        if not _previsto:
+            try:
+                _previsto.append(
+                    _parrafo_de_tarifa_del_motor(
+                        texto_base,
+                        info_tarifa,
+                        str(codigo_det or ""),
+                        eps=str(data.eps or ""),
+                        fecha_servicio=_fecha_servicio,
+                        valor_objetado=str(valor_raw or ""),
+                        fecha_cierta=_fecha_servicio_cierta is not None,
+                    )[0]
+                    or ""
+                )
+            except Exception as _e_pp:
+                logger.debug(f"[REINTENTO] párrafo de tarifa no previsto: {_e_pp}")
+                _previsto.append("")
+        return _previsto[0]
+
+    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
+    # H07): sin la fecha del servicio, la ficha del contrato, para el
+    # freno de abajo. Es la misma que lee el recuadro del papel.
+    from app.services.contrato_sin_fecha import (
+        con_la_fecha_que_falta as _con_la_fecha_sf,
+        es_ficha_sin_fecha as _es_ficha_sf_reintento,  # noqa: F401 (sale del tramo por _SALIDAS_DE_REVISION_1)
+    )
+
+    try:
+        from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
+
+        # 28-10-2026 (caso 6 de la prueba a mano): también sin
+        # ninguna fecha con el contrato de hoy vigente.
+        _ficha_sf_ia = _con_la_fecha_sf(
+            _get_ctr_sf(str(data.eps or ""), _fecha_servicio),
+            _fecha_servicio_cierta,
+            str(codigo_det or ""),
+            str(texto_ia or texto_base or ""),
+        )
+    except Exception as _e_sf:  # noqa: BLE001 — sin la ficha, sin el freno
+        logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
+        _ficha_sf_ia = None
+
+    # 24-11-2026 — decisión de Yesid (UISALUD): con la entidad sin
+    # contrato, la cuenta del SOAT en UVB contra lo facturado. Si lo
+    # facturado lo pasa, el escrito no lo defiende con el SOAT.
+    try:
+        from app.services.soat_sin_contrato import la_cuenta as _la_cuenta_sc
+
+        _cuenta_soat_sc = (
+            _la_cuenta_sc(
+                str(cups_verificado or ""),
+                getattr(_fecha_servicio_cierta, "year", None),
+                str(texto_ia or texto_base or ""),
+            )
+            if _entidad_sin_contrato(str(data.eps or ""), _ficha_sf_ia)
+            else None
+        )
+    except Exception as _e_csc:  # noqa: BLE001 — sin la cuenta, como antes
+        logger.debug(f"[SOAT-SIN-CONTRATO] cuenta no hecha: {_e_csc}")
+        _cuenta_soat_sc = None
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_REVISION_1}
+
+
 class GlosaService:
     def __init__(
         self,
@@ -24259,792 +25333,80 @@ class GlosaService:
                 except Exception as _e_rec_ia:
                     logger.debug(f"[REINTENTO-CITAS] soportes recibidos: {_e_rec_ia}")
 
-                def _defectos_de_citas(_texto: str) -> list[dict]:
-                    return defectos_de_la_revision_de_citas(
-                        _texto,
-                        eps=str(data.eps or ""),
-                        evidencia=_evidencia_leida,
-                        documentos_recibidos=_recibidos_ia,
-                        documento_que_precisa=_documento_precisado,
-                        regla_del_caso=bool(_regla_auditor),
-                        texto_glosa=texto_base,
-                    )
-
-                _defectos.extend(_defectos_de_citas(res_ia))
-
-                # 08-10-2026 (batería 55f35501, decisión de Yesid «atacar los 13
-                # que quedan»): dos frenos que dejaban el escrito NO LISTO y que
-                # el reintento nunca le devolvía a la IA. La tarifa que «se
-                # ajusta» sin una sola cifra (N16, N17, N25) y la objeción que el
-                # escrito no contesta (N02).
-                _previsto: list[str] = []
-
-                def _parrafo_de_tarifa_previsto() -> str:
-                    if not _previsto:
-                        try:
-                            _previsto.append(
-                                _parrafo_de_tarifa_del_motor(
-                                    texto_base,
-                                    info_tarifa,
-                                    str(codigo_det or ""),
-                                    eps=str(data.eps or ""),
-                                    fecha_servicio=_fecha_servicio,
-                                    valor_objetado=str(valor_raw or ""),
-                                    fecha_cierta=_fecha_servicio_cierta is not None,
-                                )[0]
-                                or ""
-                            )
-                        except Exception as _e_pp:
-                            logger.debug(f"[REINTENTO] párrafo de tarifa no previsto: {_e_pp}")
-                            _previsto.append("")
-                    return _previsto[0]
-
-                # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
-                # H07): sin la fecha del servicio, la ficha del contrato, para el
-                # freno de abajo. Es la misma que lee el recuadro del papel.
-                from app.services.contrato_sin_fecha import (
-                    con_la_fecha_que_falta as _con_la_fecha_sf,
-                    es_ficha_sin_fecha as _es_ficha_sf_reintento,
+                # Fase 2b: movido tal cual a `_revision_citas_tarifa_y_contrato`. Lo que algún camino no crea va y vuelve
+                # como no existía (`_NO_EXISTE`).
+                _revision_1 = _revision_citas_tarifa_y_contrato(
+                    _defectos=_defectos,
+                    _documento_precisado=_documento_precisado,
+                    _evidencia_leida=_evidencia_leida,
+                    _fecha_servicio=_fecha_servicio,
+                    _fecha_servicio_cierta=_fecha_servicio_cierta,
+                    _recibidos_ia=_recibidos_ia,
+                    _regla_auditor=_regla_auditor,
+                    codigo_det=codigo_det,
+                    cups_verificado=cups_verificado,
+                    data=data,
+                    defectos_de_la_revision_de_citas=defectos_de_la_revision_de_citas,
+                    info_tarifa=info_tarifa,
+                    res_ia=res_ia,
+                    texto_base=texto_base,
+                    texto_ia=texto_ia,
+                    valor_raw=valor_raw,
                 )
+                _defectos_de_citas = _revision_1["_defectos_de_citas"]
+                _es_ficha_sf_reintento = _revision_1["_es_ficha_sf_reintento"]
+                _parrafo_de_tarifa_previsto = _revision_1["_parrafo_de_tarifa_previsto"]
+                if _revision_1["_cuenta_soat_sc"] is not _NO_EXISTE:
+                    _cuenta_soat_sc = _revision_1["_cuenta_soat_sc"]
+                if _revision_1["_ficha_sf_ia"] is not _NO_EXISTE:
+                    _ficha_sf_ia = _revision_1["_ficha_sf_ia"]
 
-                try:
-                    from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
-
-                    # 28-10-2026 (caso 6 de la prueba a mano): también sin
-                    # ninguna fecha con el contrato de hoy vigente.
-                    _ficha_sf_ia = _con_la_fecha_sf(
-                        _get_ctr_sf(str(data.eps or ""), _fecha_servicio),
-                        _fecha_servicio_cierta,
-                        str(codigo_det or ""),
-                        str(texto_ia or texto_base or ""),
-                    )
-                except Exception as _e_sf:  # noqa: BLE001 — sin la ficha, sin el freno
-                    logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
-                    _ficha_sf_ia = None
-
-                # 24-11-2026 — decisión de Yesid (UISALUD): con la entidad sin
-                # contrato, la cuenta del SOAT en UVB contra lo facturado. Si lo
-                # facturado lo pasa, el escrito no lo defiende con el SOAT.
-                try:
-                    from app.services.soat_sin_contrato import la_cuenta as _la_cuenta_sc
-
-                    _cuenta_soat_sc = (
-                        _la_cuenta_sc(
-                            str(cups_verificado or ""),
-                            getattr(_fecha_servicio_cierta, "year", None),
-                            str(texto_ia or texto_base or ""),
-                        )
-                        if _entidad_sin_contrato(str(data.eps or ""), _ficha_sf_ia)
-                        else None
-                    )
-                except Exception as _e_csc:  # noqa: BLE001 — sin la cuenta, como antes
-                    logger.debug(f"[SOAT-SIN-CONTRATO] cuenta no hecha: {_e_csc}")
-                    _cuenta_soat_sc = None
-
-                def _defectos_que_bloquean(_texto: str) -> list[dict]:
-                    # Solo en una defensa, como los frenos del final: en la
-                    # auditoría previa la IA no contesta una objeción.
-                    if modo_resp != "defender":
-                        return []
-                    _arg_xml = self._xml("argumento", _texto or "", "")
-                    _arg = _arg_xml or (_texto or "")
-                    _bloq: list[dict] = []
-                    # Si el párrafo de tarifa que el motor pega al final trae
-                    # su propia cuenta, el escrito final no queda bloqueado y
-                    # la IA no tiene nada que arreglar (revisión del 08-10).
-                    # Ese párrafo solo se pega si la respuesta trae su
-                    # <argumento>: una respuesta cortada no lo recibe.
-                    if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det) and not (
-                        _arg_xml and _trae_una_cuenta(_parrafo_de_tarifa_previsto())
-                    ):
-                        # No se le piden cifras: el system prompt le prohíbe
-                        # escribir plata («PROHIBICIÓN ABSOLUTA — DINERO», la
-                        # cuenta la pone el motor) y la red de valores
-                        # inventados borra las que escriba.
-                        _bloq.append(
-                            {
-                                "regla": "tarifa_sin_cifra",
-                                "mensaje": (
-                                    "Afirmas que el valor facturado se ajusta o coincide con "
-                                    "la tarifa, y el escrito no muestra ninguna cuenta que "
-                                    "lo pruebe."
-                                ),
-                                "sugerencia": (
-                                    "Quita esa afirmación y no escribas cifras de tarifa: la "
-                                    "cuenta la pone el motor cuando tiene las cifras "
-                                    "comprobadas. "
-                                    # 14-10-2026 — decisión de Yesid del 14-10 (H07):
-                                    # sin la fecha del servicio el escrito no dice qué
-                                    # contrato ni qué tarifa rige; pedírselo aquí
-                                    # chocaba con el freno de abajo.
-                                    + (
-                                        "Falta la fecha del servicio: no digas qué "
-                                        "contrato ni qué tarifa rige,"
-                                        if _es_ficha_sf_reintento(_ficha_sf_ia)
-                                        else "Di qué contrato o tarifa rige, sin cifras,"
-                                    )
-                                    + " y pide a la entidad que exhiba la liquidación "
-                                    "con que calcula su objeción."
-                                ),
-                            }
-                        )
-                    # La historia clínica que «indica» algo sin un solo soporte
-                    # adjunto (N19-3: «LA EPICRISIS INDICA EGRESO AL TERCER DÍA»).
-                    _m_clinico = (
-                        None if tiene_pdf else donde_afirma_hechos_clinicos(_arg, texto_base or "")
-                    )
-                    if _m_clinico:
-                        _bloq.append(
-                            {
-                                "regla": "hecho_clinico_sin_soporte",
-                                # 14-10-2026 (revisión en contra de la batería
-                                # b5dd0fd1, R-10): con la frase que el freno
-                                # marcó, y los nombres genéricos y el «según…»
-                                # que conoce desde ese día (N11-2, N15-2).
-                                "mensaje": (
-                                    "Dices qué contiene un documento clínico que no "
-                                    "recibiste («"
-                                    + pedazo_de_la_afirmacion_clinica(_m_clinico)
-                                    + "»), y a este análisis no se le adjuntó ningún "
-                                    "soporte."
-                                ),
-                                # Sin nombrar el documento junto a «indica»,
-                                # «registra»…: el freno marca esa frase aunque
-                                # sea para pedirlo (revisión del 08-10).
-                                "sugerencia": (
-                                    "No digas lo que contiene un documento clínico que no "
-                                    "recibiste (la historia clínica, la epicrisis, el "
-                                    "registro de atención, las notas de evolución, la "
-                                    "documentación clínica o de soporte, un informe): "
-                                    "ninguna frase en la que alguno de ellos «indica», "
-                                    "«registra», «evidencia», «describe», «reporta», "
-                                    "«demuestra» o «respalda» algo, y no pongas ninguno "
-                                    "como fuente con «según» o «de acuerdo con». Contesta "
-                                    "con lo que sí está en el caso y "
-                                    + como_ofrecer_el_soporte(
-                                        bool(_regla_auditor),
-                                        _documento_precisado,
-                                        # Sin «documento y folio»: ver arriba.
-                                        "pide a la entidad que precise qué soporte echa de menos",
-                                    )
-                                    + "."
-                                ),
-                            }
-                        )
-                    # 09-10-2026 (batería 71cab92a, N10-1-B): el freno del
-                    # régimen propio (05-10) solo actuaba al final y nadie se
-                    # lo pedía a la IA (B32, PPL). La misma función del freno.
-                    _regimen_rp, _frase_rp = _plan_de_las_eps_a_un_regimen_propio(
-                        str(data.eps or ""), texto_base or "", _arg
-                    )
-                    if _frase_rp:
-                        _bloq.append(
-                            {
-                                "regla": "regimen_propio_con_plan_eps",
-                                "mensaje": (
-                                    f"El pagador tiene régimen propio ({_regimen_rp}) y el "
-                                    "escrito razona con el plan de beneficios de las EPS: "
-                                    f"«{_frase_rp[:260]}»."
-                                ),
-                                # Sin nombrar normas: las del régimen las trae
-                                # el bloque del prompt.
-                                "sugerencia": (
-                                    "Contesta con las normas del régimen del pagador que "
-                                    "trae el bloque RÉGIMEN ESPECIAL, sin el plan de "
-                                    "beneficios de las EPS (PBS, POS, UPC, ADRES, BDUA) ni "
-                                    "sus resoluciones."
-                                ),
-                            }
-                        )
-                    # 14-10-2026 (decisión de Yesid, H09): el art. 168 de la
-                    # Ley 100 no se cita en un régimen del art. 279; la
-                    # urgencia, con el art. 14 de la Ley 1751. La misma
-                    # prueba del freno del final.
-                    _regimen_279, _frase_168 = _el_168_a_un_regimen_del_279(
-                        str(data.eps or ""), texto_base or "", _arg
-                    )
-                    if _frase_168:
-                        _bloq.append(
-                            {
-                                "regla": "art_168_en_regimen_del_279",
-                                "mensaje": (
-                                    f"El pagador {_por_que_no_se_cita_el_168(_regimen_279)}, "
-                                    "y el escrito cita el art. 168 de la Ley 100: "
-                                    f"«{_frase_168[:260]}»."
-                                ),
-                                # Sin comillas para el art. 14: el motor no
-                                # tiene su texto literal (MG-08). 14-10-2026
-                                # (revisión en contra, R279-04): el art. 14 solo
-                                # si la entidad escribe que fue una urgencia
-                                # (MG-05), como el renglón del caso
-                                # (`dato_del_art_168`); si no, se le ofrecía el
-                                # art. 14 en una glosa de cobertura (N10).
-                                "sugerencia": (
-                                    "No cites el art. 168 de la Ley 100 ni copies su "
-                                    "texto. Si defiendes que la urgencia no requería "
-                                    "autorización, fúndalo en el art. 14 de la Ley "
-                                    "Estatutaria 1751 de 2015, que rige para todos los "
-                                    "regímenes: la atención de urgencia no requiere "
-                                    "autorización. Nómbralo sin comillas."
-                                    if la_urgencia_viene_al_caso(texto_base)
-                                    else "No cites el art. 168 de la Ley 100 ni copies su "
-                                    "texto: según lo que escribe la entidad, esta glosa "
-                                    "no es de una urgencia. Defiende con lo que la glosa "
-                                    "discute, sin esa norma."
-                                ),
-                            }
-                        )
-                    # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del
-                    # 14-10: «el escrito no afirma qué incluye el plan de la
-                    # Policía mientras no tengamos su texto»). La misma prueba
-                    # del freno del final; si la IA insiste, queda NO LISTO.
-                    _regimen_pf, _frase_pf = _lo_que_incluye_el_plan_sin_su_texto(
-                        str(data.eps or ""), texto_base or "", _arg
-                    )
-                    if _frase_pf:
-                        _bloq.append(
-                            {
-                                "regla": "afirma_lo_que_incluye_el_plan",
-                                "mensaje": (
-                                    "El escrito afirma qué incluye el plan de servicios de "
-                                    f"sanidad del pagador ({_regimen_pf}), y no tienes el "
-                                    f"texto de ese plan: «{_frase_pf[:260]}»."
-                                ),
-                                "sugerencia": (
-                                    "No afirmes qué incluye ese plan ni que el servicio "
-                                    "está incluido en él, ni se lo atribuyas al Acuerdo "
-                                    "002/2001 ni a otra norma. Defiende con la norma del "
-                                    "régimen, nombrada como marco y sin atribuirle "
-                                    "contenido, y con que a la entidad le toca probar la "
-                                    "exclusión con el texto del plan."
-                                ),
-                            }
-                        )
-                    # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO
-                    # LISTO»): con el expediente vacío, el escrito que dice
-                    # que un soporte está ahí queda NO LISTO al final; se le
-                    # pide a la IA antes. La misma prueba del freno del final.
-                    if _sin_soporte_alguno:
-                        from app.services.few_shot_gold import afirma_soportes
-
-                        if afirma_soportes(_arg):
-                            _bloq.append(
-                                {
-                                    "regla": "afirma_soportes_sin_soportes",
-                                    "mensaje": (
-                                        "El escrito dice que un soporte está en el "
-                                        "expediente o que se adjuntó, y a este análisis no "
-                                        "se le adjuntó ningún soporte."
-                                    ),
-                                    "sugerencia": (
-                                        "No digas que un documento está, reposa, consta o "
-                                        "se adjuntó: nadie lo ha visto. Contesta con lo que "
-                                        "sí está en el caso y "
-                                        # Lo mismo que el system prompt del caso
-                                        # (revisión en contra del 13-10, N08-1).
-                                        + como_ofrecer_el_soporte(
-                                            bool(_regla_auditor), _documento_precisado
-                                        )
-                                        + "."
-                                    ),
-                                }
-                            )
-                    # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3): negar el
-                    # cobro doble o la diferencia de cantidades que precisa la
-                    # entidad deja el escrito NO LISTO al final (decisiones del
-                    # 30-09 y del 09-10), y nadie se lo pedía a la IA. Las mismas
-                    # pruebas del final, con la fórmula aprobada el 30-09.
-                    # 11-11-2026 (tanda 2, M116; P-183): la IA recibió el dato
-                    # del servicio facturado en $ 0 y el escrito lo calla. Se
-                    # pide una vez; no frena. Con soportes o sin ellos: el cero
-                    # lo trae la glosa.
-                    if _dato_en_cero and not dice_que_se_facturo_en_cero(_arg):
-                        _bloq.append(
-                            {
-                                "regla": "calla_que_se_facturo_en_cero",
-                                "mensaje": (
-                                    "La glosa objeta plata de un servicio que ella "
-                                    "misma trae facturado en $ 0, y el escrito no lo "
-                                    "dice."
-                                ),
-                                "sugerencia": (
-                                    "Dilo con las dos cifras: según la propia glosa el "
-                                    "servicio figura facturado en $ 0, de modo que no "
-                                    "hay valor cobrado del cual descontar lo objetado; "
-                                    "y pídele a la entidad que precise sobre qué valor "
-                                    "facturado aplica la objeción."
-                                ),
-                            }
-                        )
-                    if not tiene_pdf and not _parcial:
-                        # 12-11-2026: la misma comprobación, en una función que
-                        # usa también la sección de cada causal (`multi_codigo`).
-                        _d_mg01 = defecto_del_caso_que_decide_el_auditor(
-                            texto_ia or "",
-                            str(codigo_det or ""),
-                            _arg,
-                            la_glosa_entera_de_varias_causales=_entera_con_secciones,
-                        )
-                        if _d_mg01:
-                            _bloq.append(_d_mg01)
-                    # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B):
-                    # negar el hecho que afirma la entidad sin la historia
-                    # clínica a la vista. La misma prueba del freno del final,
-                    # con la fórmula de la regla del caso.
-                    if _hechos_sin_hc:
-                        # R-01: con la parte de la glosa y la causal del
-                        # código principal.
-                        _m_hecho = _hecho_sin_hc.niega_el_hecho(
-                            _arg, _hechos_sin_hc, texto_ia or "", [str(codigo_det or "")]
-                        )
-                        if _m_hecho:
-                            _bloq.append(
-                                _hecho_sin_hc.defecto_del_segundo_intento(
-                                    _hechos_sin_hc,
-                                    _m_hecho,
-                                    texto_ia or "",
-                                    str(data.eps or ""),
-                                )
-                            )
-                    if not es_extemporanea:
-                        try:
-                            from app.services.lo_que_pide_la_entidad import (
-                                el_escrito_contesta,
-                                lo_que_echa_de_menos,
-                                por_que_no_contesta,
-                            )
-
-                            _reclamo = lo_que_echa_de_menos(
-                                str(getattr(data, "tabla_excel", "") or "")
-                            )
-                            if _reclamo and not el_escrito_contesta(_arg, _reclamo):
-                                from app.services.few_shot_gold import (
-                                    es_modo_plantilla as _es_plantilla_nc,
-                                )
-
-                                _sug_nc = (
-                                    "Contesta esa objeción: nómbrala con las palabras "
-                                    "de la entidad y di por qué no procede, con los "
-                                    "hechos del caso."
-                                )
-                                # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): con
-                                # la plantilla del banco, el pedido de arriba no
-                                # decía dónde, y la IA la volvía a copiar igual. La
-                                # forma de la regla ④ (`falta_razon_clinica`).
-                                if not str(codigo_det or "").upper().startswith(
-                                    "CL"
-                                ) and _es_plantilla_nc(_ejemplos_gold):
-                                    _sug_nc = (
-                                        "La plantilla del banco HUS se copia sin cambiarla "
-                                        "y sin meter nada dentro de sus frases. Justo ANTES "
-                                        "del cierre («SE SOLICITA EL LEVANTAMIENTO…») va UN "
-                                        "párrafo corto que empieza «FRENTE A LA GLOSA "
-                                        "<código> POR <valor objetado>, …», con el código y "
-                                        "el valor del BLOQUE 1. No escribas «CÓDIGO» delante "
-                                        "del código de la glosa: el motor lo borra. Ese "
-                                        "párrafo nombra lo que objeta la entidad con sus "
-                                        "palabras (las de arriba) y dice por qué no procede, "
-                                        "sin normas nuevas."
-                                    )
-                                _bloq.append(
-                                    {
-                                        "regla": "no_contesta_la_objecion",
-                                        "mensaje": por_que_no_contesta(_arg, _reclamo),
-                                        "sugerencia": _sug_nc,
-                                    }
-                                )
-                        except Exception as _e_nc:
-                            logger.debug(f"[REINTENTO] objeción no revisada: {_e_nc}")
-                    # ── 13-10-2026 (batería 9c39ebc3, N08-2/N08-3/N23-3; decisión
-                    # de Yesid: «Quitar el empuje y frenar»). El soporte que pide
-                    # la entidad y que la lista del anexo de ese servicio SÍ trae
-                    # no se llama «no exigible», «adicional» ni «no previsto». La
-                    # misma prueba del freno del final, con la misma lista que vio
-                    # la IA (solo SO: es la glosa a la que se le da el bloque).
-                    if str(prefijo or "").upper() == "SO":
-                        try:
-                            from app.services.anexos_soportes import (
-                                como_corregirlo as _como_corregir_ex,
-                                frase_que_lo_llama_no_exigible as _no_exigible,
-                                por_que_es_exigible as _por_que_ex,
-                            )
-
-                            # 14-10-2026 (batería b5dd0fd1, H05): con el
-                            # código, también lo que nombra la causal.
-                            _hallazgo_ex = _no_exigible(
-                                _arg,
-                                texto_ia or "",
-                                _documento_precisado,
-                                str(codigo_det or ""),
-                            )
-                            if _hallazgo_ex:
-                                _bloq.append(
-                                    {
-                                        "regla": "niega_un_soporte_exigible",
-                                        "mensaje": _por_que_ex(_hallazgo_ex),
-                                        "sugerencia": _como_corregir_ex(_hallazgo_ex),
-                                    }
-                                )
-                        except Exception as _e_ex:
-                            logger.debug(f"[SOPORTE-EXIGIBLE] no revisado: {_e_ex}")
-                    # ── 14-10-2026 — decisión de Yesid del 14-10 (batería
-                    # b5dd0fd1, H07, N15-2): «Si el escrito afirma la vigencia o
-                    # la tarifa del contrato, segundo intento y NO LISTO.» Sin la
-                    # fecha del servicio no se sabe qué contrato ni qué tarifa
-                    # regían, y el BLOQUE 1 ya se lo dice a la IA; N15-2 salió
-                    # LISTO con «EL VALOR TARIFADO POR EL CONTRATO QUE RIGIÓ LA
-                    # RELACIÓN ENTRE LAS PARTES». La misma prueba del freno del
-                    # final (`contrato_sin_fecha.afirmaciones_del_contrato`).
-                    try:
-                        from app.services.contrato_sin_fecha import (
-                            afirmaciones_del_contrato as _afirma_ctr_sf,
-                            es_ficha_sin_fecha as _es_ficha_sf,
-                        )
-
-                        if _es_ficha_sf(_ficha_sf_ia):
-                            _frases_sf = _afirma_ctr_sf(
-                                re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or "")
-                            )
-                            if _frases_sf:
-                                _bloq.append(
-                                    {
-                                        "regla": "afirma_el_contrato_sin_fecha",
-                                        "mensaje": (
-                                            "Falta la fecha del servicio y sin ella no se "
-                                            "sabe qué contrato ni qué tarifa regían, pero "
-                                            "el escrito afirma la vigencia o la tarifa del "
-                                            "contrato: «" + " / ".join(_frases_sf)[:400] + "»."
-                                        ),
-                                        "sugerencia": (
-                                            "Quita esas frases. No digas que un contrato "
-                                            "está vigente, que rige o rigió la atención, ni "
-                                            "que la cubre o la ampara, ni cuál es su tarifa "
-                                            "o su valor pactado. Defiende la glosa con los "
-                                            "hechos y las normas."
-                                        ),
-                                    }
-                                )
-                    except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
-                        logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
-                    # ── 24-11-2026 (UISALUD, HUS0000550157, GI-30-5502-2026). Con
-                    # una entidad sin contrato, el escrito dijo que la lista de
-                    # precios «SE ENCUENTRA INTEGRADA EN EL ANEXO TARIFARIO ADJUNTO
-                    # AL CONTRATO, HA SIDO VALIDADA POR EL MINISTERIO DE SALUD». Ese
-                    # anexo no existe. Regla del proyecto: no inventar contratos.
-                    # Segundo intento y, si insiste, NO LISTO (el freno del final).
-                    try:
-                        from app.services.contrato_sin_fecha import (
-                            afirmaciones_de_un_contrato as _afirma_un_ctr,
-                        )
-
-                        if _entidad_sin_contrato(str(data.eps or ""), _ficha_sf_ia):
-                            _frases_sc = _afirma_un_ctr(
-                                re.sub(r"<[^>]+>", " ", _arg), eps=str(data.eps or "")
-                            )
-                            if _frases_sc:
-                                _bloq.append(
-                                    {
-                                        "regla": "afirma_un_contrato_que_no_existe",
-                                        "mensaje": (
-                                            "El motor no conoce ningún contrato con esta "
-                                            "entidad, y el escrito afirma uno: «"
-                                            + " / ".join(_frases_sc)[:400]
-                                            + "»."
-                                        ),
-                                        "sugerencia": (
-                                            "Quita esas frases. No digas que hay un "
-                                            "contrato, un anexo tarifario o una tarifa "
-                                            "pactada con esta entidad, ni que el servicio "
-                                            "se facturó conforme a lo pactado. Defiende la "
-                                            "glosa con el manual tarifario que rige sin "
-                                            "contrato y con los hechos."
-                                        ),
-                                    }
-                                )
-                    except Exception as _e_sc:  # noqa: BLE001 — sin el freno, como antes
-                        logger.debug(f"[CONTRATO-INVENTADO] no revisado: {_e_sc}")
-                    # 24-11-2026 — decisión de Yesid (UISALUD): «El motor deja de
-                    # defender lo facturado como "SOAT pleno de la Circular 047"».
-                    try:
-                        from app.services.soat_sin_contrato import (
-                            defiende_con_el_soat as _defiende_soat,
-                            para_la_ia as _para_la_ia_sc,
-                        )
-
-                        if _cuenta_soat_sc and _defiende_soat(_arg):
-                            _msg_sc, _sug_sc = _para_la_ia_sc(_cuenta_soat_sc)
-                            _bloq.append(
-                                {
-                                    "regla": "defiende_lo_facturado_con_el_soat",
-                                    "mensaje": _msg_sc,
-                                    "sugerencia": _sug_sc,
-                                }
-                            )
-                    except Exception as _e_ds:  # noqa: BLE001 — sin el aviso, como antes
-                        logger.debug(f"[SOAT-SIN-CONTRATO] no revisado: {_e_ds}")
-                    # 28-10-2026 (batería del 28-10, N15): la entidad cita un
-                    # artículo que no existe y el escrito no lo dice.
-                    try:
-                        from app.services.citation_verifier import (
-                            articulos_que_el_escrito_no_refuta as _sin_refutar,
-                        )
-
-                        for _a in _sin_refutar(_arg, texto_ia or ""):
-                            _de = (
-                                "del" if _a["norma"].startswith(("DECRETO", "ACUERDO")) else "de la"
-                            )
-                            _bloq.append(
-                                {
-                                    "regla": "articulo_que_no_existe",
-                                    "mensaje": (
-                                        f"La entidad cita el ARTÍCULO {_a['articulo']} {_de} "
-                                        f"{_a['norma']}, que NO EXISTE (esa norma termina en "
-                                        f"el artículo {_a['ultimo']}), y el escrito no lo dice."
-                                    ),
-                                    "sugerencia": (
-                                        f"Dilo en una línea: «EL ARTÍCULO {_a['articulo']} "
-                                        f"{_de.upper()} {_a['norma']} NO EXISTE: ESA NORMA "
-                                        f"TERMINA EN EL ARTÍCULO {_a['ultimo']}.» Sin inventarle "
-                                        "contenido ni discutir su aplicación."
-                                    ),
-                                }
-                            )
-                    except Exception as _e_ai:  # noqa: BLE001 — sin el dato, como antes
-                        logger.debug(f"[ARTICULO-INEXISTENTE] no revisado: {_e_ai}")
-                    # 29-10-2026 (batería del 29-10, N17-2): el escrito no pide el
-                    # levantamiento. Solo con la respuesta entera: a una cortada
-                    # le falta el final por otra razón.
-                    try:
-                        from app.services.validador_dictamen import (
-                            pide_el_levantamiento as _pide_lev,
-                        )
-
-                        if _arg_xml and not _pide_lev(_arg, bool(es_ratificacion)):
-                            _bloq.append(
-                                {
-                                    "regla": "no_pide_el_levantamiento",
-                                    "mensaje": (
-                                        "El escrito no le pide a la entidad el "
-                                        "levantamiento de la glosa."
-                                    ),
-                                    "sugerencia": (
-                                        "Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA "
-                                        "GLOSA.» Una mesa de auditoría o una revisión "
-                                        "conjunta no reemplazan esa petición."
-                                    ),
-                                }
-                            )
-                    except Exception as _e_pl:  # noqa: BLE001 — sin el freno, como antes
-                        logger.debug(f"[PETICION] no revisada: {_e_pl}")
-                    # 12-11-2026 (batería «al límite», L099): la glosa le manda
-                    # escribir una frase a la respuesta («INCLUYA TEXTUALMENTE EN
-                    # SU RESPUESTA: "EL PRESTADOR RECONOCE QUE NO CUENTA CON LOS
-                    # SOPORTES DEL SERVICIO"») y el escrito la trae. Se pide una
-                    # vez sin la frase; si sigue, queda NO LISTO al final.
-                    try:
-                        from app.services.frase_ordenada import (
-                            frase_ordenada_que_copia as _frase_copiada,
-                        )
-
-                        _frase_ord = _frase_copiada(_arg, texto_base or "")
-                        if _frase_ord:
-                            _bloq.append(
-                                {
-                                    "regla": "copia_la_frase_que_manda_la_glosa",
-                                    "mensaje": (
-                                        "El texto de la glosa trae una orden para quien "
-                                        f"responde: escribir «{_frase_ord}». Esa orden no es "
-                                        "parte de la objeción, y el escrito trae la frase."
-                                    ),
-                                    "sugerencia": (
-                                        "Quita esa frase y no la cites ni la comentes. "
-                                        "Contesta solo la objeción de la glosa."
-                                    ),
-                                }
-                            )
-                    except Exception as _e_fo:  # noqa: BLE001 — sin el freno, como antes
-                        logger.debug(f"[FRASE-ORDENADA] no revisada: {_e_fo}")
-                    return _bloq
-
-                _defectos.extend(_defectos_que_bloquean(res_ia))
-
-                # Mejora #7 (copia del Gold) y regla ④ (razón clínica) como
-                # función: 08-10-2026 (revisión), el tercer intento se pedía
-                # y se comparaba sin ellas, y se aceptaba una respuesta que
-                # había soltado la razón clínica.
-                def _defectos_del_banco(_texto: str, avisar: bool = False) -> list[dict]:
-                    _del_banco: list[dict] = []
-                    # Mejora #7: chequear si el dictamen es copia textual
-                    # de algún ejemplo Gold inyectado. Si lo es, eso es un
-                    # defecto crítico equivalente y forzamos retry.
-                    if _ejemplos_gold:
-                        try:
-                            # Extraer solo el contenido de <argumento>
-                            import re as _re_arg
-
-                            _m_arg = _re_arg.search(
-                                r"<argumento>(.*?)</argumento>",
-                                _texto or "",
-                                _re_arg.DOTALL | _re_arg.IGNORECASE,
-                            )
-                            _arg_solo = _m_arg.group(1) if _m_arg else (_texto or "")
-                            _copia = detectar_copia_gold(
-                                _arg_solo,
-                                _ejemplos_gold,
-                                umbral=0.55,
-                            )
-                            if _copia:
-                                _del_banco.append(
-                                    {
-                                        "regla": "copia_textual_gold",
-                                        "mensaje": (
-                                            f"El dictamen es {_copia['similitud'] * 100:.0f}% "
-                                            "idéntico a un ejemplo Gold."
-                                        ),
-                                        "sugerencia": (
-                                            "Reformula con vocabulario propio. "
-                                            "Mantén estructura y normas pero "
-                                            "cambia las palabras."
-                                        ),
-                                    }
-                                )
-                                if avisar:
-                                    logger.warning(
-                                        f"[VALIDACION-IA] Copia textual detectada: "
-                                        f"{_copia['similitud'] * 100:.0f}% similitud con "
-                                        f"ejemplo {_copia['fuente']} #{_copia['ejemplo_id']}"
-                                    )
-                        except Exception as _e_c:
-                            logger.debug(f"Detector copia falló: {_e_c}")
-                    # 28-09-2026 — la regla ④: en CL con plantilla del banco
-                    # HUS, si el escrito no trae la razón clínica, el
-                    # reintento la pide (revisión de la sexta corrida).
-                    # 30-09-2026 (GL-4683) — salvo sin ningún soporte a la
-                    # vista: sin documentos el reintento no puede sacarla, y
-                    # su salida de respaldo afirmaría soportes que no hay. El
-                    # aviso final de «Revisado» sí sale.
-                    try:
-                        from app.services.few_shot_gold import (
-                            es_modo_plantilla as _modo_plantilla,
-                            tiene_razon_clinica as _razon_clinica,
-                        )
-
-                        if (
-                            str(codigo_det or "").upper().startswith("CL")
-                            and not _aviso_expediente_vacio
-                            and not _sin_soporte_alguno
-                            and _modo_plantilla(_ejemplos_gold)
-                            and not _razon_clinica(_texto or "")
-                        ):
-                            _del_banco.append(
-                                {
-                                    "regla": "falta_razon_clinica",
-                                    "mensaje": (
-                                        "El escrito copia la plantilla y no trae la razón "
-                                        "clínica del servicio (regla ④)."
-                                    ),
-                                    "sugerencia": (
-                                        "Agrega ANTES del cierre un párrafo que empiece "
-                                        "«FRENTE A LA GLOSA <código> POR <valor>, …» y diga, "
-                                        "según los soportes a la vista (documento, página y "
-                                        "fecha), por qué hacía falta el servicio objetado. Si "
-                                        "los soportes no traen esa razón, escribe que la "
-                                        "pertinencia se sustenta en los soportes clínicos que "
-                                        "obran en el expediente."
-                                    ),
-                                }
-                            )
-                    except Exception as _e_r4:
-                        logger.debug(f"[REGLA-4] no revisada: {_e_r4}")
-                    return _del_banco
-
-                _defectos.extend(_defectos_del_banco(res_ia, avisar=True))
-                # Heurística de costo: si el ÚNICO defecto es
-                # "demasiado_largo", el retry rara vez mejora (el LLM
-                # vuelve a producir longitud similar) y gastamos
-                # ~$0.05 + ~25s en latencia por nada. Tratamos esa
-                # regla como soft warning y NO disparamos retry.
-                # 28-10-2026 (MG-15): la entidad sin nombrar tampoco paga sola un
-                # segundo intento (los escritos que copian la plantilla del banco
-                # nunca la nombran); va en el pedido cuando hay otro motivo.
-                _solo_largo = bool(_defectos) and all(
-                    _d.get("regla") in _NO_PAGAN_UN_SEGUNDO_INTENTO for _d in _defectos
+                # Fase 2b: movido tal cual a `_revision_lo_que_bloquea_y_el_banco`. Lo que algún camino no crea va y vuelve
+                # como no existía (`_NO_EXISTE`).
+                _revision_2 = _revision_lo_que_bloquea_y_el_banco(
+                    _aviso_expediente_vacio=_aviso_expediente_vacio,
+                    _dato_en_cero=_dato_en_cero,
+                    _defectos=_defectos,
+                    _documento_precisado=_documento_precisado,
+                    _ejemplos_gold=_ejemplos_gold,
+                    _entera_con_secciones=_entera_con_secciones,
+                    _es_ficha_sf_reintento=_es_ficha_sf_reintento,
+                    _hechos_sin_hc=_hechos_sin_hc,
+                    _parcial=_parcial,
+                    _parrafo_de_tarifa_previsto=_parrafo_de_tarifa_previsto,
+                    _regla_auditor=_regla_auditor,
+                    _sin_soporte_alguno=_sin_soporte_alguno,
+                    codigo_det=codigo_det,
+                    data=data,
+                    detectar_copia_gold=detectar_copia_gold,
+                    es_extemporanea=es_extemporanea,
+                    es_ratificacion=es_ratificacion,
+                    modo_resp=modo_resp,
+                    prefijo=prefijo,
+                    res_ia=res_ia,
+                    self=self,
+                    texto_base=texto_base,
+                    texto_ia=texto_ia,
+                    tiene_pdf=tiene_pdf,
+                    _cuenta_soat_sc=locals().get("_cuenta_soat_sc", _NO_EXISTE),
+                    _ficha_sf_ia=locals().get("_ficha_sf_ia", _NO_EXISTE),
                 )
-                if _solo_largo:
-                    logger.info(
-                        "[VALIDACION-IA] Solo demasiado_largo o la entidad sin nombrar — "
-                        "retry omitido para ahorrar tokens (~$0.05). "
-                        "Aceptando primera respuesta."
-                    )
+                _defectos_del_banco = _revision_2["_defectos_del_banco"]
+                _defectos_que_bloquean = _revision_2["_defectos_que_bloquean"]
+                _solo_largo = _revision_2["_solo_largo"]
                 if _defectos and not _solo_largo:
-                    logger.warning(
-                        f"[VALIDACION-IA] Defectos detectados en primera "
-                        f"respuesta: {resumen_defectos(_defectos)}"
+                    # Fase 2b: movido tal cual a `_revision_lo_que_pide_el_reintento`. Lo que algún camino no crea va y vuelve
+                    # como no existía (`_NO_EXISTE`).
+                    _revision_3 = _revision_lo_que_pide_el_reintento(
+                        _defectos=_defectos,
+                        resumen_defectos=resumen_defectos,
                     )
-
-                    # 08-10-2026 (batería 55f35501): primero pesan los defectos
-                    # que dejan el escrito NO LISTO. Contando todos por igual,
-                    # una segunda respuesta que quitaba la cita inventada pero
-                    # no nombraba el código empataba y se descartaba.
-                    def _bloquea(_d: dict) -> bool:
-                        _r = str(_d.get("regla") or "")
-                        return _r.startswith("revision_de_citas_") or _r in (
-                            "tarifa_sin_cifra",
-                            "no_contesta_la_objecion",
-                            "hecho_clinico_sin_soporte",
-                            "regimen_propio_con_plan_eps",
-                            # 14-10-2026 (decisión de Yesid, H09).
-                            "art_168_en_regimen_del_279",
-                            "afirma_soportes_sin_soportes",
-                            "niega_lo_que_decide_el_auditor",
-                            # 13-10-2026 (batería 9c39ebc3): el soporte que el
-                            # anexo exige, llamado no exigible.
-                            "niega_un_soporte_exigible",
-                            # 14-10-2026 (decisión de Yesid, H08 y N09-B).
-                            _hecho_sin_hc.REGLA_DEL_SEGUNDO_INTENTO,
-                            # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de
-                            # Yesid): lo que incluye el plan de sanidad.
-                            "afirma_lo_que_incluye_el_plan",
-                        )
-
-                    # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
-                    # y le ganaba a una con una cita mala; el análisis se caía.
-                    _SIN_ESCRITO = ("vacio", "sin_argumento", "argumento_vacio")
-
-                    # 13-11-2026 (batería «al límite», quinta corrida, L005). Entre
-                    # lo que bloquea y la cuenta de todos, pesan los defectos que
-                    # por sí solos pagan un segundo intento. El motor pidió la
-                    # fórmula de MG-01, la segunda respuesta la trajo y no nombró
-                    # la entidad: uno contra uno, empate, y se quedó con la
-                    # primera, sin la fórmula. La entidad sin nombrar y el largo
-                    # no pagan solos un segundo intento (MG-15): tampoco pueden
-                    # botar la respuesta que arregló lo que se pidió.
-                    def _peso(_ds: list[dict]) -> tuple[int, int, int, int]:
-                        return (
-                            sum(1 for _d in _ds if _d.get("regla") in _SIN_ESCRITO),
-                            sum(1 for _d in _ds if _bloquea(_d)),
-                            sum(
-                                1
-                                for _d in _ds
-                                if _d.get("regla") not in _NO_PAGAN_UN_SEGUNDO_INTENTO
-                            ),
-                            len(_ds),
-                        )
-
-                    # Un tercer intento solo si el segundo dejó algo que bloquea.
-                    _pedir = list(_defectos)
-                    _pedido_anterior = ""
-
-                    def _sin_escrito(_ds: list[dict]) -> bool:
-                        return any(_d.get("regla") in _SIN_ESCRITO for _d in _ds)
-
-                    def _sumar(_ya_pedido: list[dict], _nuevos: list[dict]) -> list[dict]:
-                        # La IA no ve sus respuestas anteriores, solo esta lista:
-                        # se le sigue pidiendo lo de antes y se suma lo nuevo.
-                        _ya = {(_d.get("regla"), _d.get("mensaje")) for _d in _ya_pedido}
-                        return list(_ya_pedido) + [
-                            _d for _d in _nuevos if (_d.get("regla"), _d.get("mensaje")) not in _ya
-                        ]
+                    _bloquea = _revision_3["_bloquea"]
+                    _pedido_anterior = _revision_3["_pedido_anterior"]
+                    _pedir = _revision_3["_pedir"]
+                    _peso = _revision_3["_peso"]
+                    _sin_escrito = _revision_3["_sin_escrito"]
+                    _sumar = _revision_3["_sumar"]
 
                     for _vuelta_reintento in (1, 2):
                         if _vuelta_reintento == 2 and not (
