@@ -52,6 +52,7 @@ from __future__ import annotations
 import importlib
 import sys
 import tempfile
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from collections.abc import Sequence
 from datetime import date, datetime
@@ -568,14 +569,24 @@ def _uno(rutas: list[Path]) -> Path:
     return rutas[0]
 
 
+# Lo que el bot leyó como objeción en el archivo de la entidad, antes de juntar
+# dobles glosas o poner topes: con eso se compara el total del archivo (P-04).
+_LO_QUE_TRAE_LA_ENTIDAD: ContextVar[int | None] = ContextVar("lo_que_trae_la_entidad", default=None)
+
+
 def _avisar_omitidos(bot, omitidos: list[dict], valores, avisos: list[str]) -> None:
     """Lo que el archivo de la entidad trae y no es objeción se dice en pantalla.
 
     El renglón TOTAL del pie no entra (entraba como objeción, con «TOTAL» por
     factura, y el total salía más del doble) y se compara con la suma; una fila
     con valor pero sin factura ya no se pierde en silencio (06-10-2026).
+
+    09-12-2026 (P-04): la suma queda guardada para compararla con el total del
+    archivo terminado.
     """
-    avisos.extend(bot.avisos_de_omitidos(omitidos, sum(int(v or 0) for v in valores)))
+    suma = sum(int(v or 0) for v in valores)
+    _LO_QUE_TRAE_LA_ENTIDAD.set(suma)
+    avisos.extend(bot.avisos_de_omitidos(omitidos, suma))
 
 
 def _filas_famisanar(
@@ -731,6 +742,25 @@ def _filas_vco(
     return registros
 
 
+def _aviso_emssanar_no_cuadra(factura: str, res: dict) -> str:
+    """Los renglones del PDF de EMSSANAR no suman lo que dice su encabezado (P-04).
+
+    El bot lo dice en la consola desde siempre («NO CUADRA»); la pantalla no lo
+    mostraba (lo vieron los revisores el 06-10-2026). Solo avisa: los renglones
+    entran como vienen (regla 5).
+    """
+    dinero = _cargar("_dinero")
+    suma = int(res.get("suma") or 0)
+    esperado = int((res.get("encabezado") or {}).get("valor_objetado") or 0)
+    diferencia = esperado - suma
+    return (
+        f"{factura}: los renglones del PDF de EMSSANAR suman {dinero.a_texto(suma)} y el "
+        f"encabezado dice {dinero.a_texto(esperado)}: NO CUADRA por "
+        f"{dinero.a_texto(abs(diferencia))} "
+        f"({'faltan' if diferencia > 0 else 'sobran'} en el archivo). Revise el PDF."
+    )
+
+
 def _filas_emssanar(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
@@ -749,8 +779,16 @@ def _filas_emssanar(
             ruta.stem.split("_")[-1]
         )
         if factura in vistas:  # el mismo PDF subido dos veces
+            # P-19 (G-73): ya no se descarta callado (06-10-2026).
+            avisos.append(
+                f"El PDF número {consec} es otra vez la factura {factura}: no se tomó dos "
+                "veces. Si es otra objeción de la misma factura, revísela a mano."
+            )
             continue
         vistas.add(factura)
+        # P-04 (G-73): la consola decía «NO CUADRA» y la pantalla no.
+        if not res.get("cuadra", True):
+            avisos.append(_aviso_emssanar_no_cuadra(factura, res))
         for renglon in res["renglones"]:
             filas.append(
                 bot.renglon_a_fila(
@@ -1120,7 +1158,13 @@ def procesar(
 
     # Todo pasa dentro de una carpeta temporal que se borra sola: los archivos
     # del auditor no quedan tirados en el servidor.
-    with tempfile.TemporaryDirectory(prefix="objeciones-") as carpeta:
+    # 10-12-2026: si Windows no deja borrar un archivo porque quedó abierto, ese
+    # error no puede tapar el de verdad. Ese día tapó el aviso de DGH-13 («no
+    # trae la columna del código») y la pantalla dijo «error inesperado». Con
+    # ignore_cleanup_errors se borra lo que se deja y el aviso llega al auditor.
+    # El archivo que quedó abierto ese día ya se cierra
+    # (`_cruce_dgh.leer_servicios_dgh`).
+    with tempfile.TemporaryDirectory(prefix="objeciones-", ignore_cleanup_errors=True) as carpeta:
         base = Path(carpeta)
         ruta_dgh = base / "servicios_dgh.xlsx"
         salida_obj = base / "objeciones.xlsx"
@@ -1156,10 +1200,18 @@ def procesar(
             extra["errores"] = rutas_errores
         if entidad.id in CON_FUERA:
             extra["fuera"] = fuera
+        # P-19 (G-73): las otras hojas con datos y las celdas combinadas del Excel de
+        # la entidad se avisan; no cambia lo que entra. Del ADRES, solo su Excel de
+        # glosas (el segundo archivo es el homologador).
+        for ruta in rutas_entidad[:1] if entidad.id == "adres" else rutas_entidad:
+            if ruta.suffix.lower() == ".xlsx":
+                avisos.extend(cruce.avisos_del_libro(ruta))
+        lectura = _LO_QUE_TRAE_LA_ENTIDAD.set(None)
         try:
             filas = _ARMADORES[entidad.id](
                 bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos, **extra
             )
+            lo_de_la_entidad = _LO_QUE_TRAE_LA_ENTIDAD.get()
         except ValueError as exc:
             # El aviso nombra el archivo de errores por lo que es, no por el
             # nombre que lleva en la carpeta temporal.
@@ -1188,8 +1240,22 @@ def procesar(
                     ),
                 )
             ) from exc
+        finally:
+            _LO_QUE_TRAE_LA_ENTIDAD.reset(lectura)
         if not filas:
             raise ErrorObjeciones("El archivo de la entidad no trae ninguna objeción.")
+        # P-04 (Yesid, 09-12-2026, G-73): si el archivo no suma lo que trae la entidad,
+        # se dice. Las que no pasan por esa lectura (EMSSANAR, MUNDIAL, POSITIVA, el PDF
+        # de AXA y el ADRES) no tienen esta cuenta; EMSSANAR y el PDF de AXA comparan
+        # con el total de su propio documento.
+        if lo_de_la_entidad is not None:
+            avisos.extend(
+                cruce.aviso_del_total(
+                    lo_de_la_entidad,
+                    sum(int(f["CROVALOBJ"] or 0) for f in filas),
+                    sum(int(t.get("valor") or 0) for t in fuera),
+                )
+            )
 
         # Las reglas fijas se comprueban sobre lo que se va a entregar.
         revision = [

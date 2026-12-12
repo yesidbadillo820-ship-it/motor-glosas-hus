@@ -117,12 +117,38 @@ else {
 # seguridad, que es la que levanta el motor cuando no vuelve solo, no se
 # entero de que el portal estaba caido. Por eso aca se mira tambien COMO
 # corre, no solo si esta.
+#
+# COMO SE ARREGLA CADA TAREA (10-12-2026). Hasta ese dia este tablero decia
+# "Doble clic en tools\ARRANQUE_AUTOMATICO_MOTOR.cmd" para las tres tareas,
+# y eso estaba mal dos veces:
+#  - ese bot EXIGE "Ejecutar como administrador": sin eso, schtasks contesta
+#    "Acceso denegado". Y en la ventana elevada la cuenta que se escribe es
+#    la del motor, no la del administrador;
+#  - ese bot crea MotorGlosas_Arranque y MotorGlosas_Autodeploy, pero NO toca
+#    MotorGlosas_Backup. Esa la crea MONTAR_SERVIDOR_MOTOR_GLOSAS.cmd sin
+#    cuenta, y por eso queda "solo con sesion".
+# Al backup se le pone la cuenta del motor con schtasks. La cuenta se toma
+# de la tarea del autodespliegue, que la tiene puesta.
+# OJO: sin sesion iniciada Windows no ve las letras de red (Y:, Z:) ni la de
+# Google Drive. Si la copia va a una de esas, el bot del backup no encuentra
+# el destino y termina "bien" sin copiar nada (solo lo anota en
+# autodeploy.log). Por eso el aviso dice a donde va la copia.
+$porArranque = "Clic derecho en tools\ARRANQUE_AUTOMATICO_MOTOR.cmd > Ejecutar como administrador. La cuenta que pide es la del motor, NO la del administrador."
+$cuentaMotor = (Get-ScheduledTask -TaskName "MotorGlosas_Autodeploy").Principal.UserId
+if (-not $cuentaMotor) { $cuentaMotor = "[cuenta del motor]" }
+$destinoBackup = Get-Content -LiteralPath (Join-Path $Repo "data\destino_backup.txt") -TotalCount 1
+if (-not $destinoBackup) { $destinoBackup = "[falta data\destino_backup.txt]" }
+$porBackup = "La copia va a: " + $destinoBackup + ". Sin sesion iniciada Windows no ve las letras de red (Y:, Z:) ni la de Google Drive: si es una de esas, primero cambie la carpeta en data\destino_backup.txt por una ruta \\servidor\carpeta o por una de D:. Luego, en PowerShell abierto como administrador: schtasks /Change /TN MotorGlosas_Backup /RU `"" + $cuentaMotor + "`" /RP *   (pide la clave de esa cuenta: la del motor, NO la del administrador)."
+
 foreach ($t in @("MotorGlosas_Arranque", "MotorGlosas_Autodeploy", "MotorGlosas_Backup")) {
     $tarea = Get-ScheduledTask -TaskName $t
     if (-not $tarea) {
         Write-Host ("   [FALTA] tarea " + $t)
         if ($t -eq "MotorGlosas_Arranque") {
-            $avisos += "El motor NO arranca solo al prender el PC. Doble clic en tools\ARRANQUE_AUTOMATICO_MOTOR.cmd"
+            $avisos += ("El motor NO arranca solo al prender el PC. " + $porArranque)
+        }
+        elseif ($t -eq "MotorGlosas_Autodeploy") {
+            $avisos += ("Falta la tarea programada " + $t + ". " + $porArranque)
         }
         else {
             $avisos += ("Falta la tarea programada " + $t)
@@ -137,7 +163,9 @@ foreach ($t in @("MotorGlosas_Arranque", "MotorGlosas_Autodeploy", "MotorGlosas_
     }
     else {
         Write-Host ("   [OJO] tarea " + $t + ": " + $tarea.State + " - SOLO con sesion iniciada")
-        $avisos += ("La tarea " + $t + " solo corre si alguien inicio sesion: si el PC se reinicia de noche, no trabaja. Doble clic en tools\ARRANQUE_AUTOMATICO_MOTOR.cmd")
+        $comoSeArregla = $porArranque
+        if ($t -eq "MotorGlosas_Backup") { $comoSeArregla = $porBackup }
+        $avisos += ("La tarea " + $t + " solo corre si alguien inicio sesion: si el PC se reinicia de noche, no trabaja. " + $comoSeArregla)
     }
 
     # Como le fue la ultima vez. 0 = bien; 267009 = corriendo ahora mismo.
@@ -168,8 +196,14 @@ foreach ($t in @("MotorGlosas_Arranque", "MotorGlosas_Autodeploy", "MotorGlosas_
             $avisos += ("La tarea " + $t + " existe pero nunca ha corrido.")
         }
         else {
-            Write-Host ("        ultima vez: " + $info.LastRunTime + " - TERMINO CON ERROR (codigo " + $r + ")")
-            $avisos += ("La tarea " + $t + " fallo la ultima vez (codigo " + $r + ").")
+            # 3221225786 = 0xC000013A: Windows cerro el programa porque se
+            # cerro su ventana, se oprimio Ctrl+C o se cerro la sesion. Paso
+            # con el backup de las 9:00 a. m. del 10-12-2026, y el numero
+            # solo no le dice nada a nadie.
+            $porQue = ""
+            if ($r -eq 3221225786) { $porQue = ": se cerro su ventana, se oprimio Ctrl+C o se cerro la sesion antes de que terminara" }
+            Write-Host ("        ultima vez: " + $info.LastRunTime + " - TERMINO CON ERROR (codigo " + $r + $porQue + ")")
+            $avisos += ("La tarea " + $t + " fallo la ultima vez (codigo " + $r + $porQue + ").")
         }
     }
 }
