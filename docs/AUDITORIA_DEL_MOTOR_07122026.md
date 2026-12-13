@@ -223,8 +223,9 @@ archivo, en 27 archivos, solo una tenía tope, y era de IA.
 - **Los robots no lo alcanzan.** El que más baja, el PDF radicable de cada factura
   (`tools/radicador_comun.py`), pide uno por factura, entre los pasos del portal. El ZIP de
   lo LISTO de la página nueva va de a 50 por pedido, uno tras otro.
-- **Lo propuso Claude:** los tres topes y qué ruta va en cuál (P-323). Si Yesid quiere otros
-  números, se cambian en la ruta, y la prueba dice cuál lleva cuál.
+- **Lo propuso Claude, y Yesid lo aprobó el 13-12-2026** («Si me sirve los topes, agregalos»): los tres topes y qué
+  ruta va en cuál (P-323). Si alguna vez hacen falta otros números, se cambian en la ruta, y
+  la prueba dice cuál lleva cuál.
 - **La prueba.** `tests/test_api/test_las_exportaciones_tienen_tope.py`: cada ruta con su
   tope, una guardia que no deja entrar una ruta nueva que entregue un archivo sin tope ni
   razón, y la undécima exportación de todas las glosas en un minuto responde 429 con «Espere

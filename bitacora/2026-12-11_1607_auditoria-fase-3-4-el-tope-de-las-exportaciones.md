@@ -12,7 +12,7 @@ Lo que se hizo:
   en 27 archivos. Solo una tenía tope, y era de IA. Se miró cada una: cuáles arman el
   archivo en el momento (las caras) y cuáles entregan uno ya guardado.
 - **El tope, por persona y por minuto, en las 61 que arman el archivo** (lo propuso
-  Claude, P-323):
+  Claude, P-323; Yesid lo aprobó el 13-12-2026):
   - 10 para el motor entero o un informe de muchas entidades (22 rutas: el respaldo, todas
     las glosas a Excel, el formato DGH, el informe de gestión…);
   - 30 para un paquete de muchos documentos o una acción que lo arma (15: el ZIP de los PDF
@@ -37,11 +37,11 @@ Lo que se hizo:
   en las dos.
 - **Las pruebas que ya usaban esas rutas** (102 archivos, sin los del navegador): 2.430
   pruebas, todas pasan. Ninguna pide un archivo más veces de las que deja su tope.
+- **Yesid aprobó los topes** el 13-12-2026: «Si me sirve los topes, agregalos» (P-323). Si alguien se topa con
+  el aviso haciendo su trabajo normal, se sube el de esa ruta.
 
 #### PENDIENTE
 
-- Que Yesid diga si los tres números le sirven (P-323). Si alguien se topa con el aviso
-  haciendo su trabajo normal, se sube el de esa ruta.
 - Verlo en el PC después de fusionar: bajar un Excel, un PDF y un ZIP como siempre. Es la
   prueba con datos reales.
 - Fusionarla de último, después de la cadena de la Fase 2 y la 2b: la rama sale de la parte 4,
@@ -61,4 +61,4 @@ Lo que se hizo:
   las dos.
 - `tests/test_api/test_las_exportaciones_tienen_tope.py`: nueva.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md` (sección 3c), `PROYECTO.md` (Fase 3) y
-  `docs/DECISIONES_DEL_AUDITOR.md` (P-323).
+  `docs/DECISIONES_DEL_AUDITOR.md` (P-323, resuelta el 13-12-2026).

@@ -322,7 +322,7 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - Fusionada el 09-12 (#1446).
     - 11-12: **3.4 completa**, en la rama `opencode/auditoria-fase-3-4-exportaciones`
       (sección 3c): las 61 rutas que arman un Excel, un PDF, un ZIP o un CSV tienen tope por
-      minuto, por persona (10, 30 o 60 según lo que arman; lo propuso Claude, P-323). El
+      minuto, por persona (10, 30 o 60 según lo que arman; P-323, aprobado por Yesid el 13-12). El
       08-12 solo se habían puesto las de IA, y el plan pedía «IA y exportación».
     - Falta encender la CSP de verdad (mover los manejadores de `index.html`, semanas). La
       renovación del token no hace falta: los 480 minutos se quedan.

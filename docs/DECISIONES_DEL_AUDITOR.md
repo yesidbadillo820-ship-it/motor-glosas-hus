@@ -15459,6 +15459,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   pidió este archivo muchas veces seguidas», se sube el de esa ruta.
   *(11-12-2026 · chat de la Fase 2 ·
   `bitacora/2026-12-11_1607_auditoria-fase-3-4-el-tope-de-las-exportaciones.md`)*
+  → *Resuelta el 13-12-2026. Yesid: «Si me sirve los topes, agregalos».* Los tres números quedan como están.
 
 ### Consulta Normativa y Liquidador de tarifas
 
