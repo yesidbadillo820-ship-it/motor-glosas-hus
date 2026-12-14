@@ -62,6 +62,7 @@ if errorlevel 1 echo [!] No se pudo bajar el navegador del robot: se usara Micro
 echo [OK] Listo.
 
 :correr
+if /i "%~1"=="TODO" goto todo
 %PYEXE% "%ROBOT%"
 set "RC=%ERRORLEVEL%"
 if "%RC%"=="10" goto fin
@@ -75,6 +76,21 @@ if "%RC%"=="0" (
 echo.
 pause
 goto correr
+
+:todo
+REM v7 (11-12-2026): RADICAR_COOSALUD_TODO.cmd llega aqui. Una sola corrida, sin menu.
+%PYEXE% "%ROBOT%" --modo todo
+set "RC=%ERRORLEVEL%"
+echo.
+if "%RC%"=="0" (
+  echo [OK] Termino. La lista REVISAR, el registro y el ZIP estan en la carpeta "Salida" que dice arriba.
+) else (
+  echo [!] El robot termino con un aviso o un error. Lea lo de arriba: ahi
+  echo     dice que paso y que hacer. Lo ya hecho quedo anotado.
+)
+echo.
+pause
+exit /b %RC%
 
 :sinrobot
 echo [ERROR] No encuentro radicar_coosalud_portal.py al lado de este archivo.

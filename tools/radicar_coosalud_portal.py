@@ -6,6 +6,14 @@ RADICAR COOSALUD - robot de radicacion en el portal nuevo de COOSALUD
 
 Portal: https://ctamedicas.coosalud.com (radicacion de facturas electronicas
 de venta en salud). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v7 (11-12-2026): todo en un solo comando (opcion 0, o RADICAR_COOSALUD_TODO.cmd).
+Yesid: "que hago todos esos paso en un solo comando" y "que no se detenga [...]
+apenas termina vuelva otra vez a leer todo hasta que ya todo salga okay". Corrige,
+hace el piloto (G-31), abre las otras ventanas de a una, y vuelve a leer todo
+hasta que no queda nada. Lo que no se mando por un problema de su carpeta
+(avisos, archivos de otra factura) no se repite mientras la carpeta siga igual
+(HUELLAS_DE_REVISAR.csv; --reintentar-revisar para intentarlas igual).
 Lo pidio Yesid el 10-12-2026: "un script que me ayude a radicar unos soportes
 factura por factura y me saque el pdf de que si se envio". Los acuses se bajan
 todos a COOSALUD\DESCARGAS DE ACUSE ("Y LUEGO LAS ORGANIZAMOS", 10-12-2026), y
@@ -280,6 +288,25 @@ TOPE_PAQUETE = 10  # facturas por envio en la opcion 4
 # paran el robot; espera y sigue, y solo para si siguen despues de casi una hora.
 PAUSAS_ERRORES_S = (300, 900, 1800)
 ESPERA_SESION_MIN = 14 * 60  # si el portal cierra la sesion de noche, espera a que usted entre
+# v7 (11-12-2026): todo en un solo comando, y vueltas hasta que no quede nada. Yesid: "que
+# hago todos esos paso en un solo comando" y "que no se detenga ... si salen errores pues
+# sigue a la otra pero apenas termina vuelva otra vez a leer todo hasta que ya todo salga
+# okay". Lo propuso Claude: una ventana por cada 30 facturas (hasta 4), y entre vueltas 2
+# minutos si se mando algo o 5 si no (lo que espera al equipo).
+FACTURAS_POR_VENTANA = 30
+VUELTA_CON_CAMBIOS_S = 120
+VUELTA_SIN_CAMBIOS_S = 300
+ESPERA_VENTANA_S = 25 * 60  # si una ventana no entra al portal en 25 min, se abre la siguiente
+SESION_VIVA_S = 240  # mientras espera, vuelve al tablero cada 4 minutos
+TOPE_VUELTAS_CAIDAS = 3  # vueltas seguidas que se caen antes de parar
+NOMBRE_HUELLAS = "HUELLAS_DE_REVISAR"
+NOMBRE_ZIP = "CORRIDA_COOSALUD.zip"
+CAMPOS_HUELLAS = ["Fecha_hora", "Ventana", "Factura", "Huella", "Archivos"]
+# Si cambia lo que el robot revisa por dentro, se sube este numero: asi las facturas que no
+# se mandaron se vuelven a revisar una vez, aunque su carpeta siga igual.
+VERSION_HUELLA = 1
+ESTADOS_FINALES = ("TERMINO", "SE DETUVO", "CERRADA", "NO SE ABRIO")
+ESTADOS_ADENTRO = ("ADENTRO", "TRABAJANDO") + ESTADOS_FINALES
 PDF_MAX_REVISAR = (
     8 * 1024 * 1024
 )  # los PDF mas grandes (historias escaneadas) no se leen por dentro
@@ -1342,8 +1369,7 @@ def olvidar_carpeta(carpeta: Path) -> None:
 
 
 def ruta_correcciones(salida: Path, ventana: str) -> Path:
-    sufijo = f"_ventana{ventana.replace('/', 'de')}" if ventana != "1/1" else ""
-    return salida / f"CORRECCIONES_EN_PRIME{sufijo}.csv"
+    return salida / f"CORRECCIONES_EN_PRIME{sufijo_ventana(ventana)}.csv"
 
 
 def anotar_correccion(ruta: Path, fila: dict) -> None:
@@ -1794,15 +1820,53 @@ def paquetes(
 # ---------------------------------------------------------------------------
 
 
+def sufijo_ventana(ventana: str) -> str:
+    """'_ventana2de4' para la ventana 2 de 4; nada para la ventana unica (1/1)."""
+    return f"_ventana{ventana.replace('/', 'de')}" if ventana != "1/1" else ""
+
+
 class Registro:
     def __init__(self, salida: Path, ventana: str, modo: str):
-        sufijo = f"_ventana{ventana.replace('/', 'de')}" if ventana != "1/1" else ""
-        self.ruta = salida / f"REGISTRO_RADICACION{sufijo}.csv"
-        self.ventana = ventana
+        self.salida = salida
+        self.cambiar_ventana(ventana)
         self.modo = modo
         self.ultimos = leer_registros(salida)
         self.enviadas = leer_enviadas(salida)
+        self.huellas = leer_huellas(salida)
         self._vistos: dict[Path, tuple[int, int]] = {}
+
+    def cambiar_ventana(self, ventana: str) -> None:
+        """v7: el modo TODO pasa la ventana 1 de "1/1" a "1/N" cuando abre las demas."""
+        sufijo = sufijo_ventana(ventana)
+        self.ventana = ventana
+        self.ruta = self.salida / f"REGISTRO_RADICACION{sufijo}.csv"
+        self.ruta_huellas = self.salida / f"{NOMBRE_HUELLAS}{sufijo}.csv"
+
+    def anotar_huella(self, f: Factura, huella: str) -> None:
+        """v7: como estaba la carpeta cuando no se mando (ver sin_cambios)."""
+        if not huella:
+            return
+        fila = {
+            "Fecha_hora": ahora(),
+            "Ventana": self.ventana,
+            "Factura": f.numero,
+            "Huella": huella,
+            "Archivos": " | ".join(f.nombre_de(p) for p in f.subir),
+        }
+        self.huellas[f.numero] = (fila["Fecha_hora"], huella)
+        try:
+            nuevo = not self.ruta_huellas.exists()
+            with open(self.ruta_huellas, "a", encoding="utf-8-sig", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=CAMPOS_HUELLAS, delimiter=";")
+                if nuevo:
+                    w.writeheader()
+                w.writerow(fila)
+        except OSError as e:
+            avisar_una_vez(
+                f"huellas {self.ruta_huellas}",
+                f"  [!] No pude anotar en {self.ruta_huellas.name} ({e}): al volver a correr el"
+                " robot, las facturas que no se mandaron se intentan otra vez.",
+            )
 
     def refrescar(self) -> int:
         """Vuelve a leer los registros que cambiaron (los de las otras ventanas y el propio).
@@ -1914,6 +1978,108 @@ def leer_registros(salida: Path) -> dict[str, dict]:
             )
             continue
     return ultimos
+
+
+def leer_huellas(salida: Path) -> dict[str, tuple[str, str]]:
+    """v7: la ultima huella de cada factura que no se mando, de todas las ventanas."""
+    huellas: dict[str, tuple[str, str]] = {}
+    for ruta in sorted(salida.glob(f"{NOMBRE_HUELLAS}*.csv")):
+        try:
+            with open(ruta, encoding="utf-8-sig", newline="") as fh:
+                for fila in csv.DictReader(fh, delimiter=";"):
+                    fac = (fila.get("Factura") or "").strip().upper()
+                    huella = (fila.get("Huella") or "").strip()
+                    if not fac or not huella:
+                        continue
+                    previo = huellas.get(fac)
+                    if previo is None or _fecha(fila) >= _fecha({"Fecha_hora": previo[0]}):
+                        huellas[fac] = (fila.get("Fecha_hora", ""), huella)
+        except OSError as e:
+            avisar_una_vez(
+                f"huellas {ruta}",
+                f"  [!] No pude leer {ruta.name} ({e}): esas facturas se intentan otra vez.",
+            )
+    return huellas
+
+
+def _archivos_de(f: Factura) -> list[Path] | None:
+    """Lo que se sube y todo lo que hay en la carpeta de la factura (None si no se pudo mirar)."""
+    archivos = [Path(p) for p in f.subir]
+    try:
+        with os.scandir(f.carpeta) as it:
+            archivos += [Path(e.path) for e in it if e.is_file()]
+    except OSError:
+        return None
+    return archivos
+
+
+def huella_paquete(f: Factura) -> str:
+    """v7: la huella de la carpeta: el nombre, el tamano y la fecha de cada archivo.
+
+    Cambia si alguien pone, quita, renombra o reemplaza un archivo de la carpeta de la
+    factura, o uno de los que se suben (el XML, el RIPS y el CUV pueden estar en la carpeta
+    RIPS del ENV). "" si no se pudo mirar un archivo: esa factura se vuelve a intentar."""
+    archivos = _archivos_de(f)
+    if not archivos:
+        return ""
+    renglones = []
+    for p in archivos:
+        try:
+            st = p.stat()
+        except OSError:
+            return ""
+        nombre = f.nombre_de(p) if str(p) in {str(x) for x in f.subir} else p.name
+        renglones.append(f"{nombre.lower()}|{st.st_size}|{st.st_mtime_ns}")
+    texto = f"v{VERSION_HUELLA}\n" + "\n".join(sorted(set(renglones)))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+def _nombres_anotados(fila: dict) -> list[str] | None:
+    """Los nombres de la columna Archivos_subidos ("3: A.pdf | B.xml | C.json")."""
+    m = re.match(r"\s*(\d+):\s*(.*)$", fila.get("Archivos_subidos") or "", re.S)
+    if not m:
+        return None
+    nombres = [x.strip().lower() for x in m.group(2).split(" | ") if x.strip()]
+    return sorted(nombres) if len(nombres) == int(m.group(1)) else None
+
+
+def sin_cambios(f: Factura, reg: Registro) -> bool:
+    """v7: la factura no se mando por un problema y su carpeta sigue igual que ese dia.
+
+    Mandarla otra vez daria lo mismo: los avisos del portal gastan unos 20 segundos por
+    intento (574 intentos el 11-12-2026), y la revision por dentro lee cada PDF. Se vuelve
+    a mandar en cuanto cambie algo de su carpeta, o con --reintentar-revisar."""
+    fila = reg.ultimos.get(f.numero, {})
+    detalle = fila.get("Detalle") or ""
+    if fila.get("Resultado") != R_REVISAR or not detalle.startswith("NO se envio"):
+        return False
+    cuando = _fecha(fila)
+    if cuando == dt.datetime.min:
+        return False
+    anotada = reg.huellas.get(f.numero)
+    if anotada is not None and _fecha({"Fecha_hora": anotada[0]}) >= cuando - dt.timedelta(
+        minutes=5
+    ):
+        actual = huella_paquete(f)
+        return bool(actual) and actual == anotada[1]
+    if "Avisos de soportes" not in detalle:
+        return False  # de antes de la v7, sin huella: se intenta una vez y queda la huella
+    # Avisos de antes de la v7: los mismos nombres, y ningun archivo puesto o cambiado despues
+    # (la fecha de creacion cuenta: Windows deja la fecha vieja al copiar un archivo).
+    if _nombres_anotados(fila) != sorted(f.nombre_de(p).lower() for p in f.subir):
+        return False
+    archivos = _archivos_de(f)
+    if not archivos:
+        return False
+    limite = (cuando - dt.timedelta(seconds=60)).timestamp()
+    for p in archivos:
+        try:
+            st = p.stat()
+        except OSError:
+            return False
+        if max(st.st_mtime, st.st_ctime) >= limite:
+            return False
+    return True
 
 
 def leer_enviadas(salida: Path) -> set[str]:
@@ -3215,6 +3381,7 @@ def procesar_paquete(
             reg.anotar(
                 f, R_REVISAR, detalle="NO se envio: " + "; ".join(problemas), subidos=f.subir
             )
+            reg.anotar_huella(f, huella_paquete(f))  # v7: no se repite mientras siga igual
             log(f"      [!] {f.numero}: {compacto('; '.join(problemas), 220)}")
             salida[f.numero] = R_REVISAR
             continue
@@ -3222,6 +3389,7 @@ def procesar_paquete(
     if not a_enviar:
         return salida
 
+    huellas = {f.numero: huella_paquete(f) for f in a_enviar}  # v7: lo que vio el portal
     problemas, avisos = portal.cargar(a_enviar)
     if portal.en_envio():
         # Alguien oprimio Enviar paquete en la ventana del robot mientras el portal leia.
@@ -3293,6 +3461,7 @@ def procesar_paquete(
             return salida
         for f in a_enviar:
             reg.anotar(f, R_REVISAR, detalle=f"NO se envio: {e}", subidos=f.subir)
+            reg.anotar_huella(f, huellas.get(f.numero, ""))
             salida[f.numero] = R_REVISAR
         log(f"      [!] {compacto(str(e), 260)}")
         return salida
@@ -3472,8 +3641,10 @@ def resumen_local(facturas: list[Factura], reg: Registro, args) -> dict[str, lis
         "revisar": [],
         "buscar_acuse": [],
         "rechazadas": [],
+        "sin_cambio": [],
         "enviar": [],
     }
+    reintentar = getattr(args, "reintentar_revisar", False)
     for f in facturas:
         previo = reg.ultimos.get(f.numero, {}).get("Resultado", "")
         if f.tiene_acuse():
@@ -3484,13 +3655,35 @@ def resumen_local(facturas: list[Factura], reg: Registro, args) -> dict[str, lis
             grupos["rechazadas"].append(f)
         elif not f.lista:
             grupos["revisar"].append(f)
+        elif not reintentar and sin_cambios(f, reg):
+            grupos["sin_cambio"].append(f)  # v7: no se mando y su carpeta sigue igual
         else:
             grupos["enviar"].append(f)
     return grupos
 
 
-def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -> int:
-    """Copia cada acuse de DESCARGAS DE ACUSE a la carpeta de su ENV. No borra ni pisa nada."""
+def retenida_por_nota(f: Factura) -> bool:
+    """La carpeta tiene una nota que dice que no va, o que usted no autorizo."""
+    return bool(f.nota) and retencion(f.nota) in f.revisar
+
+
+def lo_que_falta(grupos: dict[str, list[Factura]]) -> dict[str, int]:
+    """v7: lo que todavia tiene que pasar para que todo quede listo."""
+    return {
+        "enviar": len(grupos["enviar"]),
+        "acuse": len(grupos["buscar_acuse"]),
+        "equipo": sum(1 for f in grupos["revisar"] if not retenida_por_nota(f)),
+        "sin_cambio": len(grupos["sin_cambio"]),
+    }
+
+
+def organizar_acuses(
+    raiz: Path, descargas: Path, salida: Path, reg: Registro, solo_nuevos: bool = False
+) -> int:
+    """Copia cada acuse de DESCARGAS DE ACUSE a la carpeta de su ENV. No borra ni pisa nada.
+
+    Con solo_nuevos (v7, al final de cada vuelta del modo TODO) no vuelve a comparar las
+    huellas de los acuses que ya estaban en su ENV: con miles de acuses eso tarda mucho."""
     if not descargas.is_dir():
         log(f"[ERROR] No existe la carpeta de los acuses: {descargas}")
         log("        Todavia no se ha bajado ningun acuse.")
@@ -3544,7 +3737,7 @@ def organizar_acuses(raiz: Path, descargas: Path, salida: Path, reg: Registro) -
                     res, det = "NO SE PUDO COPIAR", str(e)
         ver, det_h = "", ""
         carpeta = de_la_factura.get((fac, str(destinos[0]))) if len(destinos) == 1 else None
-        if carpeta is not None:
+        if carpeta is not None and not (solo_nuevos and res == "YA ESTABA EN EL ENV"):
             f = armar_factura(carpeta)
             ver, det_h = comparar_huellas(
                 leer_acuse(origen), f.subir, otros_de_la_carpeta(f), f.nombres
@@ -3752,34 +3945,428 @@ def ronda_final(portal, reg: Registro, args, mis, vistas: list[Factura], cuenta:
         log(f"      -> {r}")
 
 
-def correr(args) -> int:
-    olvidar_listados()  # cada corrida mira las carpetas como estan ahora
-    raiz = Path(args.carpeta.strip().strip('"'))
-    salida = Path(args.salida)
-    salida.mkdir(parents=True, exist_ok=True)
-    ventana = f"{args.parte}/{args.partes}"
-    reg = Registro(salida, ventana, args.modo)
-    descargas = Path(args.acuses.strip().strip('"')) if args.acuses else carpeta_descargas(raiz)
-    log("=" * 72)
-    log(f"  RADICACION COOSALUD - modo {args.modo.upper()} - ventana {ventana} - {ahora()}")
-    log(f"  Carpeta: {raiz}")
-    log(f"  Acuses:  {descargas}")
-    log(f"  Salida:  {salida}")
-    log("=" * 72)
-    if args.modo == "deshacer":
-        por_que = tomar_ventana(salida, 1, 1)
-        if por_que:
-            log(f"[ERROR] No deshago nada mientras corre el robot: {por_que}.")
-            return 1
-        return deshacer_correcciones(salida)
-    if not raiz.exists():
-        log(f"[ERROR] No encuentro la carpeta: {raiz}")
-        return 1
-    if args.modo == "organizar":
-        return organizar_acuses(raiz, descargas, salida, reg)
+# ---------------------------------------------------------------------------
+# 6. v7: todo en un solo comando, con vueltas hasta que no quede nada (11-12-2026)
+# ---------------------------------------------------------------------------
 
+AVANCE = CON_ACUSE | {R_PENDIENTE, R_RADICADA_SIN_ACUSE}  # la factura ya llego al portal
+
+
+@dataclass
+class Vuelta:
+    """Lo que se leyo de las carpetas al empezar una vuelta."""
+
+    todas: list
+    facturas: list
+    grupos: dict
+    trabajo_acuse: list
+    pendientes: list
+
+
+def ventanas_para(facturas: int) -> int:
+    """Cuantas ventanas abre el modo TODO: una por cada 30 facturas, de 1 a 4.
+
+    Lo propuso Claude el 11-12-2026: cada ventana pide entrar al portal con el codigo del
+    correo, y con pocas facturas no vale la pena."""
+    return max(1, min(4, -(-facturas // FACTURAS_POR_VENTANA)))
+
+
+def ruta_estado(salida: Path, parte: int, partes: int) -> Path:
+    return salida / "VENTANAS" / f"estado_ventana_{parte}de{partes}.txt"
+
+
+def escribir_estado(
+    salida: Path, parte: int, partes: int, estado: str, hechas: int = 0, total: int = 0
+) -> None:
+    """Como va una ventana del modo TODO, para la ventana 1: ESTADO;hechas;total;hora;pid."""
+    ruta = ruta_estado(salida, parte, partes)
+    texto = f"{estado};{hechas};{total};{ahora()};{os.getpid()}"
+    for intento in range(3):
+        try:
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            tmp = ruta.with_name(ruta.name + ".parcial")
+            tmp.write_text(texto, encoding="utf-8")
+            os.replace(tmp, ruta)
+            return
+        except OSError as e:
+            if intento == 2:
+                avisar_una_vez(
+                    f"estado {ruta}",
+                    f"  [!] No pude anotar como va esta ventana en {ruta} ({e}).",
+                )
+            else:
+                time.sleep(0.3)
+
+
+def leer_estado(salida: Path, parte: int, partes: int) -> list[str]:
+    try:
+        return ruta_estado(salida, parte, partes).read_text(encoding="utf-8").strip().split(";")
+    except OSError:
+        return [""]
+
+
+def estado_hija(args, estado: str, hechas: int = 0, total: int = 0) -> None:
+    """Las ventanas que abre el modo TODO le cuentan a la ventana 1 como van."""
+    if getattr(args, "hija", False):
+        escribir_estado(Path(args.salida), args.parte, args.partes, estado, hechas, total)
+
+
+def titulo_de_ventana(texto: str) -> None:
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.kernel32.SetConsoleTitleW(texto)
+    except Exception:  # adorno: el titulo solo sirve para ubicar la ventana en la barra
+        pass
+
+
+def esperar_para_cerrar(bien: bool) -> None:
+    """Una ventana que abrio el modo TODO: si todo salio bien se cierra sola en un minuto;
+    si no, espera Enter, para que se pueda leer lo que paso."""
+    if os.name != "nt":
+        return
+    try:
+        if not bien:
+            input("  Lea lo de arriba y oprima Enter para cerrar esta ventana: ")
+            return
+        import msvcrt
+
+        log("  Esta ventana se cierra sola en 1 minuto (o ya mismo, con cualquier tecla).")
+        fin = time.time() + 60
+        while time.time() < fin and not msvcrt.kbhit():
+            time.sleep(0.5)
+    except (EOFError, OSError, KeyboardInterrupt):  # adorno: sin teclado, se cierra y ya
+        pass
+
+
+def comando_hija(args, parte: int, partes: int) -> list[str]:
+    """El robot de la ventana `parte`: masivo y solo con sus carpetas ENV.
+
+    No hace otro piloto: la ventana 1 ya lo hizo y usted dijo S."""
+    cmd = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--modo",
+        "masivo",
+        "--hija",
+        "--parte",
+        str(parte),
+        "--partes",
+        str(partes),
+        "--carpeta",
+        str(args.carpeta),
+        "--salida",
+        str(args.salida),
+        "--portal",
+        args.portal,
+        "--factura-prueba",
+        args.factura_prueba,
+    ]
+    if args.acuses:
+        cmd += ["--acuses", args.acuses]
+    if args.espera is not None:
+        cmd += ["--espera", str(args.espera)]
+    if args.navegador:
+        cmd += ["--navegador", args.navegador]
+    if args.chromium_ruta:
+        cmd += ["--chromium-ruta", args.chromium_ruta]
+    for bandera in (
+        "por_env",
+        "sin_corregir",
+        "sin_revisar_portal",
+        "enviar_sin_tipificar",
+        "reintentar_rechazadas",
+        "reintentar_revisar",
+        "sin_cabeza",
+        "si",
+    ):
+        if getattr(args, bandera, False):
+            cmd.append("--" + bandera.replace("_", "-"))
+    return cmd
+
+
+def abrir_ventana(cmd: list[str], parte: int):
+    """Abre la ventana `parte` del robot: en Windows, una ventana de consola nueva.
+
+    Fuera de Windows (las pruebas) lo que escribe queda en VENTANAS\\ventana_<k>.txt."""
+    import subprocess
+
+    carpeta = Path(__file__).resolve().parent
+    if os.name == "nt":
+        return subprocess.Popen(cmd, cwd=str(carpeta), creationflags=subprocess.CREATE_NEW_CONSOLE)
+    destino = Path(cmd[cmd.index("--salida") + 1]) / "VENTANAS"
+    destino.mkdir(parents=True, exist_ok=True)
+    with open(destino / f"ventana_{parte}.txt", "ab") as fh:
+        return subprocess.Popen(
+            cmd, cwd=str(carpeta), stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL
+        )
+
+
+def sesion_viva(portal) -> None:
+    """Mientras espera, vuelve al tablero: asi el portal no cierra la sesion."""
+    if portal.cerrado():
+        return
+    try:
+        portal.ir("/tablero")
+    except Exception as e:  # noqa: BLE001 - la vuelta siguiente lo intenta otra vez
+        log(f"      (no pude volver al tablero: {compacto(str(e), 120)})")
+
+
+class Orquestador:
+    """v7: abre las ventanas 2 a N del modo TODO, de a una, y espera a que terminen.
+
+    Abre la siguiente cuando la anterior ya entro al portal (o a los 25 minutos), para que
+    no lleguen al correo varios codigos de 6 numeros a la vez."""
+
+    def __init__(self, args, salida: Path):
+        self.args = args
+        self.salida = salida
+        self.partes = 1
+        self.siguiente = 2
+        self.hijas: dict[int, object] = {}
+        self.abierta: dict[int, float] = {}
+
+    def arrancar(self, partes: int) -> None:
+        self.partes = partes
+        self.siguiente = 2
+        for k in range(2, partes + 1):
+            try:
+                ruta_estado(self.salida, k, partes).unlink(missing_ok=True)
+            except OSError as e:
+                log(f"  [!] No pude borrar como iba la ventana {k} la vez pasada ({e}).")
+        log("")
+        log(f"  Abro las otras {partes - 1} ventana(s), de a una. En cada una entre al portal")
+        log("  (correo, clave y el codigo del correo); cuando una entra, abro la siguiente.")
+        self.revisar()
+
+    def estado(self, k: int) -> list[str]:
+        est = leer_estado(self.salida, k, self.partes)
+        proc = self.hijas.get(k)
+        if est[0] not in ESTADOS_FINALES and proc is not None and proc.poll() is not None:
+            return ["CERRADA"]
+        return est
+
+    def revisar(self) -> None:
+        """Abre la ventana siguiente si la anterior ya entro al portal. No se queda esperando."""
+        while self.siguiente <= self.partes:
+            previa = self.siguiente - 1
+            if previa in self.abierta:
+                entro = self.estado(previa)[0] in ESTADOS_ADENTRO
+                if not entro and time.time() - self.abierta[previa] < ESPERA_VENTANA_S:
+                    return
+            k = self.siguiente
+            self.siguiente += 1
+            escribir_estado(self.salida, k, self.partes, "ABRIENDO")
+            try:
+                self.hijas[k] = abrir_ventana(comando_hija(self.args, k, self.partes), k)
+            except OSError as e:
+                escribir_estado(self.salida, k, self.partes, "NO SE ABRIO")
+                log(
+                    f"  [!] No pude abrir la ventana {k} de {self.partes} ({e}). Sus facturas"
+                    " las hace esta ventana en la vuelta siguiente."
+                )
+                continue
+            self.abierta[k] = time.time()
+            log("")
+            log(f"  >>> {ahora()} - ABRI LA VENTANA {k} DE {self.partes}. Entre al portal en el")
+            log("      navegador de esa ventana: correo, clave y el codigo del correo.")
+            return
+
+    def faltan(self) -> list[int]:
+        return [
+            k
+            for k in range(2, self.partes + 1)
+            if k >= self.siguiente or self.estado(k)[0] not in ESTADOS_FINALES
+        ]
+
+    def como_van(self) -> str:
+        textos = []
+        for k in range(2, self.partes + 1):
+            if k >= self.siguiente:
+                textos.append(f"ventana {k}: sin abrir")
+                continue
+            est = self.estado(k)
+            texto = est[0] or "ARRANCANDO"
+            if est[0] == "TRABAJANDO" and len(est) >= 3:
+                texto += f" {est[1]} de {est[2]}"
+            textos.append(f"ventana {k}: {texto}")
+        return "; ".join(textos)
+
+    def esperar(self, portal) -> None:
+        """Espera a que terminen las otras ventanas, sin dejar que el portal cierre la sesion."""
+        if self.partes <= 1:
+            return
+        log("")
+        log(f"  Esta ventana termino lo suyo ({ahora()}). Espero a las otras:")
+        aviso = 0.0
+        sesion = time.time()
+        while True:
+            self.revisar()
+            if not self.faltan():
+                break
+            if time.time() - aviso >= 60:
+                log(f"      {ahora()}  {self.como_van()}")
+                aviso = time.time()
+            if time.time() - sesion >= SESION_VIVA_S:
+                sesion_viva(portal)
+                sesion = time.time()
+            portal._pausa(5)
+        log(f"  Las otras ventanas terminaron: {self.como_van()}")
+
+
+def esperar_vuelta(portal, segundos: float) -> None:
+    """La pausa entre vueltas, con la sesion del portal viva."""
+    if segundos <= 0:
+        return
+    hora = (dt.datetime.now() + dt.timedelta(seconds=segundos)).strftime("%H:%M")
+    log("")
+    log(f"  Vuelvo a leer todas las carpetas a las {hora}. Para pararlo: Ctrl+C.")
+    fin = time.time() + segundos
+    sesion = time.time()
+    while time.time() < fin:
+        portal._pausa(min(5.0, max(0.1, fin - time.time())))
+        if time.time() - sesion >= SESION_VIVA_S:
+            sesion_viva(portal)
+            sesion = time.time()
+
+
+def contar_lo_que_falta(vuelta: int, falta: dict[str, int]) -> None:
+    log("")
+    log("=" * 72)
+    log(f"  FIN DE LA VUELTA {vuelta} ({ahora()}). Lo que queda:")
+    log(f"    - para enviar, o repetir por un error:          {falta['enviar']}")
+    log(f"    - enviadas, falta bajar el acuse:               {falta['acuse']}")
+    log(f"    - para que el equipo corrija (lista REVISAR):   {falta['equipo']}")
+    log(f"    - no se mandaron y su carpeta sigue igual:      {falta['sin_cambio']}")
+    log("=" * 72)
+
+
+def _cuando(p: Path) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def armar_zip(salida: Path, revisar: Path | None) -> Path | None:
+    """v7: un solo ZIP con lo que Claude necesita para revisar la corrida (se sube al chat)."""
+    import zipfile
+
+    archivos: list[Path] = []
+    for patron in (
+        "REGISTRO_RADICACION*.csv",
+        "CORRECCIONES_EN_PRIME*.csv",
+        f"{NOMBRE_HUELLAS}*.csv",
+    ):
+        archivos += sorted(salida.glob(patron))
+    for patron in ("MIS_FACTURAS_*.xlsx", "ORGANIZAR_ACUSES_*.csv", "INCONSISTENCIAS_*.csv"):
+        ultimo = max(salida.glob(patron), key=_cuando, default=None)
+        if ultimo is not None:
+            archivos.append(ultimo)
+    if (salida / ARCHIVO_NOTAS).exists():
+        archivos.append(salida / ARCHIVO_NOTAS)
+    if revisar is not None and Path(revisar).exists():
+        archivos.append(Path(revisar))
+    destino = salida / NOMBRE_ZIP
+    tmp = destino.with_name(destino.name + ".parcial")
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            for a in archivos:
+                try:
+                    z.write(a, a.name)
+                except OSError as e:
+                    log(f"     (no pude meter {a.name} en el ZIP: {e})")
+        os.replace(tmp, destino)
+    except OSError as e:
+        log(f"  [!] No pude armar el ZIP {destino} ({e}).")
+        return None
+    return destino
+
+
+def fase_final(
+    raiz: Path,
+    descargas: Path,
+    salida: Path,
+    reg: Registro,
+    facturas: list[Factura],
+    vuelta: int,
+    hubo_cambios: bool,
+    memoria: dict,
+) -> None:
+    """v7: al terminar cada vuelta: los acuses a su ENV, la lista REVISAR y el ZIP."""
+    log("")
+    log(f"  CIERRE DE LA VUELTA {vuelta} ({ahora()})")
+    if hubo_cambios and descargas.is_dir():
+        log("  1) Copio los acuses nuevos a la carpeta de su ENV (opcion 6)...")
+        try:
+            organizar_acuses(raiz, descargas, salida, reg, solo_nuevos=True)
+        except Exception as e:  # noqa: BLE001 - quedan en DESCARGAS: se copian en otra vuelta
+            log(
+                f"  [!] No pude organizar los acuses ({type(e).__name__}: {compacto(str(e), 200)})."
+            )
+    log("  2) La lista REVISAR para el equipo...")
+    sys.modules.setdefault("radicar_coosalud_portal", sys.modules[__name__])
+    try:
+        import lista_revisar_coosalud as lr
+
+        filas = lr.filas_revisar(raiz, salida, facturas=facturas, reg=reg)
+        firma = sorted((x["Factura"], x["Estado"], x["Problema"]) for x in filas)
+        if firma == memoria.get("firma"):
+            log(f"     Igual que en la vuelta anterior: {memoria.get('revisar')}")
+        else:
+            ruta = salida / f"REVISAR_COOSALUD_{dt.datetime.now():%d%m%Y_%H%M}.xlsx"
+            lr.escribir_excel(filas, ruta, raiz)
+            memoria["firma"], memoria["revisar"] = firma, ruta
+            log(f"     {len(filas)} factura(s) para corregir: {ruta}")
+            if vuelta == 1 and hasattr(os, "startfile"):
+                try:
+                    os.startfile(str(ruta))  # noqa: S606 - abre el Excel en el PC del auditor
+                except OSError as e:
+                    log(f"     (el Excel no se abrio solo: {e}; abralo desde esa ruta)")
+    except Exception as e:  # noqa: BLE001 - sin la lista, el robot sigue
+        log(f"  [!] No pude armar la lista REVISAR ({type(e).__name__}: {compacto(str(e), 200)}).")
+    zip_ = armar_zip(salida, memoria.get("revisar"))
+    if zip_ is not None:
+        log(f"  3) Lo de esta corrida, en un ZIP para mandarle a Claude: {zip_}")
+
+
+def resumen_del_dia(reg: Registro) -> dict[str, int]:
+    """Lo que quedo de cada factura que se movio hoy (de todas las ventanas)."""
+    cuenta: dict[str, int] = {}
+    for fila in reg.ultimos.values():
+        if (fila.get("Fecha_hora") or "").startswith(hoy()):
+            r = fila.get("Resultado") or "?"
+            cuenta[r] = cuenta.get(r, 0) + 1
+    return cuenta
+
+
+def preparar(
+    args,
+    raiz: Path,
+    salida: Path,
+    reg: Registro,
+    descargas: Path,
+    vuelta: int = 1,
+    terminadas: set[str] | None = None,
+    candado: bool = True,
+):
+    """Lee las carpetas, corrige en el servidor y aparta lo que hay que hacer.
+
+    Devuelve una Vuelta, o el codigo de salida cuando no hay que seguir."""
+    ventana = f"{args.parte}/{args.partes}"
+    reg.huellas = leer_huellas(salida)  # tambien las de las otras ventanas
     log("  Buscando las carpetas de factura (HUSnnn)...")
     carpetas = buscar_facturas(raiz)
+    if args.partes > 1 and args.parte > 1:
+        # v7: las ventanas 2 a 4 solo leen sus carpetas ENV; la 1 ya pregunto las notas.
+        carpetas = [c for c in carpetas if ventana_de(carpeta_env(c), args.partes) == args.parte]
+    if terminadas:
+        antes = len(carpetas)
+        carpetas = [c for c in carpetas if str(c) not in terminadas]
+        if antes > len(carpetas):
+            log(f"    (no vuelvo a mirar {antes - len(carpetas)} que ya quedaron con su acuse)")
     facturas = []
     aviso = time.time()
     for i, c in enumerate(carpetas, 1):
@@ -3793,14 +4380,15 @@ def correr(args) -> int:
     # Las carpetas con una nota en el nombre: solo van las notas que usted autorizo.
     decididas = leer_notas(salida)
     soltar_notas(todas, decididas)
-    if args.modo in ("piloto", "masivo"):
-        decididas = preguntar_notas(todas, decididas, reg, salida, args)
-        soltar_notas(todas, decididas)
-    else:
-        mostrar_notas(todas, decididas, reg)
+    if vuelta == 1:  # en las vueltas siguientes no se pregunta: puede no haber nadie
+        if args.modo in ("piloto", "masivo"):
+            decididas = preguntar_notas(todas, decididas, reg, salida, args)
+            soltar_notas(todas, decididas)
+        else:
+            mostrar_notas(todas, decididas, reg)
     facturas = repartir(facturas, args.parte, args.partes)
 
-    if args.modo != "revisar":
+    if args.modo != "revisar" and candado:
         por_que = tomar_ventana(salida, args.parte, args.partes)
         if por_que:
             log("")
@@ -3831,7 +4419,7 @@ def correr(args) -> int:
         log("  Los PDF se miran por dentro al mandar cada factura (opcion 3 o 4).")
         return 0
     grupos = resumen_local(facturas, reg, args)
-    con_nota = sum(1 for f in grupos["revisar"] if f.nota and retencion(f.nota) in f.revisar)
+    con_nota = sum(1 for f in grupos["revisar"] if retenida_por_nota(f))
     log("")
     log(
         f"  Facturas en la carpeta{' (de esta ventana)' if args.partes > 1 else ''}: {len(facturas)}"
@@ -3842,6 +4430,9 @@ def correr(args) -> int:
     log(f"    - para REVISAR (no se envian):                   {len(grupos['revisar'])}")
     if con_nota:
         log(f"        de esas, por la nota de su carpeta:          {con_nota}")
+    if grupos["sin_cambio"]:
+        log(f"    - no se mandaron y su carpeta sigue igual:       {len(grupos['sin_cambio'])}")
+        log("        (avisos del portal o archivos de otra factura: se mandan cuando cambien)")
     log(f"    - listas para enviar:                            {len(grupos['enviar'])}")
 
     for f in grupos["revisar"]:
@@ -3851,7 +4442,7 @@ def correr(args) -> int:
             previo.get("Resultado") == R_REVISAR and previo.get("Detalle") == compacto(detalle, 900)
         ):
             reg.anotar(f, R_REVISAR, detalle=detalle)
-    if grupos["revisar"]:
+    if grupos["revisar"] and vuelta == 1:
         log("")
         log("  Para REVISAR (renombre o complete y vuelva a correr el robot):")
         for f in grupos["revisar"][:25]:
@@ -3868,15 +4459,85 @@ def correr(args) -> int:
 
     trabajo_acuse = list(grupos["buscar_acuse"])
     if args.modo == "acuses":
-        trabajo_acuse += grupos["enviar"] + grupos["revisar"]
+        trabajo_acuse += grupos["enviar"] + grupos["revisar"] + grupos["sin_cambio"]
     pendientes = [] if args.modo == "acuses" else list(grupos["enviar"])
     if args.max:
         pendientes = pendientes[: args.max]
-    if args.modo != "simulacro" and not trabajo_acuse and not pendientes:
+    return Vuelta(todas, facturas, grupos, trabajo_acuse, pendientes)
+
+
+def correr(args) -> int:
+    olvidar_listados()  # cada corrida mira las carpetas como estan ahora
+    todo = args.modo == "todo" or getattr(args, "todo", False)
+    if args.modo == "todo":
+        # v7: esta ventana lee todo, corrige todo y hace el piloto; despues abre las demas.
+        args.todo, args.modo, args.parte, args.partes = True, "piloto", 1, 1
+    raiz = Path(args.carpeta.strip().strip('"'))
+    salida = Path(args.salida)
+    salida.mkdir(parents=True, exist_ok=True)
+    ventana = f"{args.parte}/{args.partes}"
+    reg = Registro(salida, ventana, "todo" if todo else args.modo)
+    descargas = Path(args.acuses.strip().strip('"')) if args.acuses else carpeta_descargas(raiz)
+    nombre_modo = "TODO EN UNO" if todo else args.modo.upper()
+    log("=" * 72)
+    log(f"  RADICACION COOSALUD - modo {nombre_modo} - ventana {ventana} - {ahora()}")
+    log(f"  Carpeta: {raiz}")
+    log(f"  Acuses:  {descargas}")
+    log(f"  Salida:  {salida}")
+    log("=" * 72)
+    if args.modo == "deshacer":
+        por_que = tomar_ventana(salida, 1, 1)
+        if por_que:
+            log(f"[ERROR] No deshago nada mientras corre el robot: {por_que}.")
+            return 1
+        return deshacer_correcciones(salida)
+    if not raiz.exists():
+        log(f"[ERROR] No encuentro la carpeta: {raiz}")
+        return 1
+    if args.modo == "organizar":
+        return organizar_acuses(raiz, descargas, salida, reg)
+
+    v = preparar(args, raiz, salida, reg, descargas)
+    if isinstance(v, int):
+        return v
+    memoria: dict = {"mis": None}
+    if args.modo != "simulacro" and not v.trabajo_acuse and not v.pendientes:
+        falta = lo_que_falta(v.grupos)
+        if not (todo and (falta["equipo"] or falta["sin_cambio"])):
+            log("")
+            log("  No hay facturas para enviar ni acuses por bajar: no abro el portal.")
+            if todo:
+                fase_final(raiz, descargas, salida, reg, v.facturas, 1, True, memoria)
+            log(f"  Registro: {reg.ruta}")
+            return 0
         log("")
-        log("  No hay facturas para enviar ni acuses por bajar: no abro el portal.")
-        log(f"  Registro: {reg.ruta}")
-        return 0
+        log("  No hay nada para enviar ahora, pero hay facturas esperando que el equipo las")
+        log("  corrija: abro el portal y vuelvo a leer las carpetas cada 5 minutos.")
+    orq = Orquestador(args, salida) if todo else None
+    if todo:
+        n = args.ventanas or ventanas_para(len(v.pendientes))
+        if n > 1:
+            soltar_ventanas()
+            por_que = tomar_ventana(salida, 1, n)
+            if por_que:
+                log(f"  [!] No puedo repartir en {n} ventanas ({por_que}): sigo solo con esta.")
+                n = 1
+                por_que = tomar_ventana(salida, 1, 1)
+                if por_que:
+                    log(f"[ERROR] No arranco: {por_que}.")
+                    return 1
+            else:
+                args.partes = n
+                reg.cambiar_ventana(f"1/{n}")
+                v.trabajo_acuse = repartir(v.trabajo_acuse, 1, n)
+        log("")
+        if n > 1:
+            log(f"  MODO TODO: lo reparto en {n} ventanas. Esta (la 1) hace el piloto de 1")
+            log("  factura. Si sale bien y usted dice S, abro las otras y cada una sigue con")
+            log("  sus carpetas ENV. Al terminar, vuelvo a leer todo hasta que no quede nada.")
+        else:
+            log("  MODO TODO: lo hago todo en esta ventana, empezando por el piloto de 1")
+            log("  factura. Al terminar, vuelvo a leer todo hasta que no quede nada.")
     if args.modo != "simulacro":
         try:
             descargas.mkdir(parents=True, exist_ok=True)
@@ -3890,11 +4551,6 @@ def correr(args) -> int:
 
     perfil = salida / f"perfil_navegador_v{args.parte}"
     cuenta: dict[str, int] = {}
-    errores_seguidos = 0
-    pausas_hechas = 0
-    sin_mandar = 0  # en el piloto: las que quedaron en REVISAR sin mandarse
-    t_trabajo = 0.0  # solo lo que tardan los envios: sin la entrada al portal ni el piloto
-    hechas = 0
     with sync_playwright() as p:
         nav: dict = {"ctx": None, "veces": 0}
 
@@ -3914,6 +4570,12 @@ def correr(args) -> int:
 
         portal = Portal(abrir_pagina(), args.portal, salida, f"ventana_{args.parte}de{args.partes}")
 
+        def entrar() -> None:
+            estado_hija(args, "ENTRANDO")
+            portal.ir("/tablero")
+            portal.esperar_login()
+            estado_hija(args, "ADENTRO")
+
         def revivir() -> bool:
             """Si el navegador se cerro (se cayo o lo cerraron), lo abre otra vez (hasta 3 veces)."""
             if not portal.cerrado() or nav["veces"] >= 3:
@@ -3928,19 +4590,30 @@ def correr(args) -> int:
             portal.esperar_login()
             return True
 
-        try:
-            portal.ir("/tablero")
-            portal.esperar_login()
+        def pasada(v: Vuelta) -> str:
+            """Una vuelta: los acuses que faltan, el piloto y las demas facturas.
 
+            Dice como termino: "ok", "piloto" (el piloto no salio bien o usted dijo N),
+            "cerrado" (el navegador no se pudo abrir otra vez), "errores" o "simulacro"."""
+            trabajo_acuse = list(v.trabajo_acuse)
+            pendientes = list(v.pendientes)
+            errores_seguidos = 0
+            pausas_hechas = 0
+            sin_mandar = 0  # en el piloto: las que quedaron en REVISAR sin mandarse
+            t_trabajo = 0.0  # solo lo que tardan los envios: sin la entrada al portal ni el piloto
+            hechas = 0
+            fin = "ok"
             if args.modo == "simulacro":
                 prueba = args.factura_prueba.upper()
-                local = next((f for f in todas if f.numero == prueba), None)
+                local = next((f for f in v.todas if f.numero == prueba), None)
                 autoprueba(portal, args.factura_prueba, local)
 
             # 0) El Excel de Mis facturas: lo que no esta en el portal no se busca una por una.
-            log("  Bajo el Excel de Mis facturas para la revision previa...")
-            mis = actualizar_mis_facturas(portal, reg, args, salida)
-            contar_excel(mis)
+            mis = memoria["mis"]
+            if mis is None or time.time() - mis.cuando > REFRESCAR_EXCEL_MIN * 60:
+                log("  Bajo el Excel de Mis facturas para la revision previa...")
+                mis = memoria["mis"] = actualizar_mis_facturas(portal, reg, args, salida)
+                contar_excel(mis)
 
             # 1) Lo enviado antes sin acuse: se busca en el portal, no se reenvia.
             if args.modo == "simulacro":
@@ -4000,9 +4673,9 @@ def correr(args) -> int:
 
             # 2) Las nuevas: piloto de 1 y luego el resto.
             if (
-                args.modo in ("piloto", "masivo")
+                args.modo == "masivo"
                 and not hubo_piloto_hoy(reg)
-                and args.modo == "masivo"
+                and not getattr(args, "piloto_ok", False)
             ):
                 log(
                     "  Hoy no hay un piloto bien en el registro: arranco con un piloto de 1 factura (G-31)."
@@ -4014,7 +4687,10 @@ def correr(args) -> int:
             total = sum(len(x) for x in lotes)
             if lotes:
                 log("")
-                log(f"  A enviar en esta corrida: {total} factura(s) en {len(lotes)} envio(s).")
+                log(
+                    f"  A enviar en esta {'vuelta' if todo else 'corrida'}: {total} factura(s)"
+                    f" en {len(lotes)} envio(s)."
+                )
             k = 0
             while k < len(lotes):
                 lote = lotes[k]
@@ -4026,7 +4702,7 @@ def correr(args) -> int:
                 try:
                     if time.time() - mis.cuando > REFRESCAR_EXCEL_MIN * 60:
                         log("  Vuelvo a bajar el Excel de Mis facturas (cada 20 minutos)...")
-                        mis = actualizar_mis_facturas(portal, reg, args, salida)
+                        mis = memoria["mis"] = actualizar_mis_facturas(portal, reg, args, salida)
                         contar_excel(mis)
                     res = procesar_paquete(portal, reg, lote, args, mis)
                     # Un error, o el portal que no ve lista ninguna: si se repite, algo anda mal.
@@ -4070,11 +4746,15 @@ def correr(args) -> int:
                 log(
                     f"      ({seg:.0f} s; promedio {prom:.0f} s por factura; faltan {faltan}, unos {faltan * prom / 60:.0f} min)"
                 )
+                estado_hija(args, "TRABAJANDO", hechas, total)
+                if orq is not None:
+                    orq.revisar()  # v7: abre la ventana siguiente si la anterior ya entro
                 if portal.cerrado():
                     log("")
                     log(
                         "  [!] El navegador sigue cerrado: paro. Vuelva a correr el robot y sigue donde quedo."
                     )
+                    fin = "cerrado"
                     break
                 if errores_seguidos >= 3:
                     log("")
@@ -4099,8 +4779,12 @@ def correr(args) -> int:
                         errores_seguidos = 0
                         continue
                     log("  [!] Siguen los errores despues de esperar casi una hora: paro para no")
-                    log("      enredar nada. Al volver a correrlo sigue donde quedo.")
+                    if todo:
+                        log("      enredar nada. En la vuelta siguiente lo intento otra vez.")
+                    else:
+                        log("      enredar nada. Al volver a correrlo sigue donde quedo.")
                     log(f"      Mandele a Claude las fotos de {portal.capturas} y el registro.")
+                    fin = "errores"
                     break
                 if args.modo == "piloto":
                     r = res.get(lote[0].numero, "")
@@ -4130,23 +4814,119 @@ def correr(args) -> int:
                         log(
                             f"  PILOTO: la factura quedo en '{r}'. Paro aqui: revise el registro y las fotos."
                         )
+                        fin = "piloto"
                         break
                     log(f"  PILOTO BIEN: {lote[0].numero} radicada y su acuse en {lote[0].acuse}")
                     log("  Abra ese PDF y revise que este bien.")
-                    if not preguntar(
-                        "  Sigo con las demas facturas? Escriba S y Enter (N para terminar):", args
-                    ):
+                    otras = args.partes - 1 if orq is not None else 0
+                    pregunta = (
+                        f"  Sigo con las demas facturas y abro las otras {otras} ventana(s)?"
+                        if otras
+                        else "  Sigo con las demas facturas?"
+                    )
+                    if not preguntar(pregunta + " Escriba S y Enter (N para terminar):", args):
+                        fin = "piloto"
                         break
                     args.modo = "masivo"
+                    args.piloto_ok = True  # v7: en las vueltas siguientes no se pregunta otra vez
                     restantes = [f for lote2 in lotes[k:] for f in lote2]
+                    if otras:
+                        restantes = repartir(restantes, args.parte, args.partes)
+                        log(
+                            f"  Esta ventana sigue con sus carpetas ENV: {len(restantes)} factura(s)."
+                        )
+                        orq.arrancar(args.partes)
                     lotes = lotes[:k] + paquetes(restantes, args.por_env)
+                    total = sum(len(x) for x in lotes)
                 if args.modo == "simulacro":
+                    fin = "simulacro"
                     break
             if args.modo == "masivo" and k >= len(lotes) and not portal.cerrado():
                 ronda_final(portal, reg, args, mis, [f for x in lotes for f in x], cuenta)
+            return fin
+
+        try:
+            entrar()
+            vuelta = 1
+            caidas = 0
+            terminadas: set[str] = set()
+            while True:
+                nav["veces"] = 0
+                antes = sum(cuenta.get(r, 0) for r in AVANCE)
+                try:
+                    fin = pasada(v)
+                    caidas = 0
+                except Exception as e:  # noqa: BLE001 - en el modo TODO la vuelta se repite
+                    if not todo:
+                        raise
+                    caidas += 1
+                    log(traceback.format_exc(limit=3))
+                    log(
+                        f"  [!] La vuelta {vuelta} se cayo: {type(e).__name__}: {compacto(str(e), 200)}"
+                    )
+                    if caidas >= TOPE_VUELTAS_CAIDAS:
+                        log(
+                            f"  [!] Se cayo {caidas} veces seguidas: paro. Mandele a Claude este texto."
+                        )
+                        break
+                    fin = "caida"
+                if not todo or fin in ("piloto", "simulacro"):
+                    break
+                if vuelta == 1 and orq is not None:
+                    orq.esperar(portal)
+                # v7: lo que quedo, con lo que anotaron todas las ventanas.
+                olvidar_listados()
+                reg.refrescar()
+                reg.huellas = leer_huellas(salida)
+                grupos = resumen_local(v.facturas, reg, args)
+                falta = lo_que_falta(grupos)
+                # Las que ya tienen su acuse no se vuelven a leer. Las rechazadas si: salen en
+                # la lista REVISAR de cada vuelta.
+                terminadas |= {str(f.carpeta) for f in grupos["con_acuse"]}
+                avanzo = sum(cuenta.get(r, 0) for r in AVANCE) > antes
+                contar_lo_que_falta(vuelta, falta)
+                fase_final(
+                    raiz, descargas, salida, reg, v.facturas, vuelta, avanzo or vuelta == 1, memoria
+                )
+                if not any(falta.values()):
+                    log("")
+                    log("  TODO LISTO: no queda nada por enviar, ni acuses por bajar, ni carpetas")
+                    log("  por corregir. El robot termino.")
+                    break
+                if args.vueltas and vuelta >= args.vueltas:
+                    log(f"  Ya hice las {args.vueltas} vuelta(s) que se pidieron: paro.")
+                    break
+                esperar_vuelta(portal, VUELTA_CON_CAMBIOS_S if avanzo else VUELTA_SIN_CAMBIOS_S)
+                vuelta += 1
+                if args.partes > 1:  # de la vuelta 2 en adelante trabaja solo esta ventana
+                    soltar_ventanas()
+                    por_que = tomar_ventana(salida, 1, 1)
+                    if por_que:
+                        log(f"  [!] No sigo con otra vuelta: {por_que}.")
+                        break
+                    args.parte, args.partes = 1, 1
+                    reg.cambiar_ventana("1/1")
+                log("")
+                log("=" * 72)
+                log(f"  VUELTA {vuelta} - {ahora()}: vuelvo a leer todas las carpetas")
+                log("=" * 72)
+                olvidar_listados()
+                reg.refrescar()
+                nueva = preparar(
+                    args, raiz, salida, reg, descargas, vuelta, terminadas, candado=False
+                )
+                if isinstance(nueva, int):
+                    break
+                v = nueva
+                if portal.cerrado():
+                    log("  El navegador estaba cerrado: lo vuelvo a abrir.")
+                    portal.page = abrir_pagina()
+                    entrar()
         except KeyboardInterrupt:
             log("")
             log("  [!] Lo paro usted (Ctrl+C). Lo hecho quedo anotado; al volver a correr sigue.")
+            if orq is not None and orq.hijas:
+                log("      Las otras ventanas siguen solas: cierrelas si quiere parar todo.")
         finally:
             try:
                 nav["ctx"].close()
@@ -4157,9 +4937,15 @@ def correr(args) -> int:
 
     log("")
     log("=" * 72)
-    log(f"  RESUMEN - {ahora()}")
-    for k2, v in sorted(cuenta.items()):
-        log(f"    {k2}: {v}")
+    if todo:
+        reg.refrescar()
+        log(f"  RESUMEN DEL DIA - {ahora()} (como quedo cada factura que se movio hoy)")
+        for k2, n2 in sorted(resumen_del_dia(reg).items()):
+            log(f"    {k2}: {n2}")
+    else:
+        log(f"  RESUMEN - {ahora()}")
+        for k2, n2 in sorted(cuenta.items()):
+            log(f"    {k2}: {n2}")
     log(f"  Registro: {reg.ruta}")
     log("=" * 72)
     return 0
@@ -4169,6 +4955,12 @@ MENU = """
 ========================================================================
   ROBOT DE RADICACION COOSALUD - portal nuevo ctamedicas.coosalud.com
 ========================================================================
+  [0] TODO EN UNO - SI ENVIA. Hace solo los pasos 7, 3 y 6: corrige las
+      carpetas, hace el piloto de 1 factura (le pregunta si sigue), abre
+      las otras ventanas (usted entra al portal en cada una), copia los
+      acuses a su ENV y deja la lista REVISAR en Excel y un ZIP. Al
+      terminar vuelve a leer todo cada 2 a 5 minutos, hasta que no quede
+      nada por enviar ni por corregir. Se para con Ctrl+C.
   [1] REVISAR CARPETAS - NO abre el portal. Cuenta las facturas y dice
       cuales estan listas y cuales hay que revisar. Es rapido.
   [2] SIMULACRO - NO envia nada. Entra al portal, prueba la busqueda y el
@@ -4200,6 +4992,7 @@ MENU = """
 def menu(args) -> bool:
     print(MENU)
     modos = {
+        "0": "todo",
         "1": "revisar",
         "2": "simulacro",
         "3": "piloto",
@@ -4218,7 +5011,7 @@ def menu(args) -> bool:
             break
         if op == "9":
             return False
-        print("  Escriba un numero del 1 al 9 y Enter.")
+        print("  Escriba un numero del 0 al 9 y Enter.")
     args.modo = modos[op]
     args.por_env = op == "4"
     if args.modo == "deshacer":
@@ -4254,6 +5047,7 @@ def main(argv=None) -> int:
             "organizar",
             "corregir",
             "deshacer",
+            "todo",
         ],
     )
     ap.add_argument("--carpeta", default=CARPETA_DEF, help="ENV, gestor o COOSALUD completo")
@@ -4295,6 +5089,24 @@ def main(argv=None) -> int:
         "--enviar-sin-tipificar", action="store_true", help="subir tambien los PDF sin tipificar"
     )
     ap.add_argument("--reintentar-rechazadas", action="store_true")
+    ap.add_argument(
+        "--reintentar-revisar",
+        action="store_true",
+        help="volver a intentar las que no se mandaron por un problema, aunque su carpeta siga igual",
+    )
+    ap.add_argument(
+        "--ventanas",
+        type=int,
+        default=0,
+        help="modo todo: en cuantas ventanas (sin esto: una por cada 30 facturas, de 1 a 4)",
+    )
+    ap.add_argument(
+        "--vueltas",
+        type=int,
+        default=0,
+        help="modo todo: cuantas vueltas como maximo (sin esto: hasta que no quede nada)",
+    )
+    ap.add_argument("--hija", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--factura-prueba", default=FACTURA_PRUEBA)
     ap.add_argument("--portal", default=PORTAL)
     ap.add_argument("--navegador", choices=["msedge", "chrome"], default=None)
@@ -4313,8 +5125,17 @@ def main(argv=None) -> int:
     if not (1 <= args.parte <= args.partes <= 4):
         log("[ERROR] --parte y --partes: de 1 a 4.")
         return 1
+    if not 0 <= args.ventanas <= 4:
+        log("[ERROR] --ventanas: de 1 a 4 (o 0, para que el robot decida).")
+        return 1
+    if args.hija:  # v7: una ventana que abrio el modo TODO
+        titulo_de_ventana(f"ROBOT COOSALUD - ventana {args.parte} de {args.partes}")
+        estado_hija(args, "ARRANCANDO")
+    bien = False
     try:
-        return correr(args)
+        codigo = correr(args)
+        bien = codigo == 0
+        return codigo
     except SystemExit as e:
         log(f"[ERROR] {e}")
         return 1
@@ -4326,6 +5147,9 @@ def main(argv=None) -> int:
         return 1
     finally:
         soltar_ventanas()
+        if args.hija:  # primero suelta el candado: asi la ventana 1 puede seguir sola
+            estado_hija(args, "TERMINO" if bien else "SE DETUVO")
+            esperar_para_cerrar(bien)
 
 
 if __name__ == "__main__":

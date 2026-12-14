@@ -167,3 +167,26 @@ def test_que_hacer_no_repite_la_misma_accion():
     )
     assert texto.count("Renombrar como") == 1
     assert "Revisar: algo nuevo" in texto
+
+
+def test_la_que_no_se_mando_y_sigue_igual_dice_que_va_sola_al_corregirla(arbol):
+    """v7 (11-12-2026): el robot no repite la factura con avisos mientras su carpeta siga
+    igual. En la lista sale con el problema y con que se manda sola al corregirla."""
+    raiz, salida = arbol
+    reg = rc.Registro(salida, "1/1", "todo")
+    f1 = rc.armar_factura(raiz / "KARIN" / "ENV-1" / "IMG" / "HUS1", False)
+    reg.anotar(
+        f1,
+        rc.R_REVISAR,
+        detalle="NO se envio: el portal mostro Avisos de soportes. Avisos: falta el soporte exigido EPI",
+        subidos=f1.subir,
+    )
+    reg.anotar_huella(f1, rc.huella_paquete(f1))
+    rc.olvidar_listados()
+
+    filas = {x["Factura"]: x for x in lr.filas_revisar(raiz, salida)}
+
+    assert filas["HUS1"]["Estado"] == "REVISAR (AL MANDAR)"
+    assert filas["HUS1"]["Problema"].startswith("el portal mostro Avisos de soportes")
+    assert "aviso del portal" in filas["HUS1"]["Qué hacer"]
+    assert "La carpeta sigue igual que el " in filas["HUS1"]["Qué hacer"]
