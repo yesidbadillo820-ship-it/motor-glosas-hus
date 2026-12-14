@@ -14,10 +14,14 @@ hace el piloto (G-31), abre las otras ventanas de a una, y vuelve a leer todo
 hasta que no queda nada. Lo que no se mando por un problema de su carpeta
 (avisos, archivos de otra factura) no se repite mientras la carpeta siga igual
 (HUELLAS_DE_REVISAR.csv; --reintentar-revisar para intentarlas igual).
+v8 (14-12-2026): ORGANIZAR ACUSES (opcion 6, y al final de cada vuelta del
+modo TODO) ya no copia el acuse a su ENV: lo pasa, y en DESCARGAS DE ACUSE solo
+quedan los que hay que revisar. Yesid: "organizar los [...] DESCARGAS DE ACUSE en
+sus respectivas carpetas como se habia acordado, dejandolos solo asi".
 Lo pidio Yesid el 10-12-2026: "un script que me ayude a radicar unos soportes
 factura por factura y me saque el pdf de que si se envio". Los acuses se bajan
 todos a COOSALUD\DESCARGAS DE ACUSE ("Y LUEGO LAS ORGANIZAMOS", 10-12-2026), y
-la opcion ORGANIZAR ACUSES los copia a la carpeta de cada ENV, "ASI COMO EN EL
+la opcion ORGANIZAR ACUSES los pasa a la carpeta de cada ENV, "ASI COMO EN EL
 PANTALLAZASO".
 
 Que hace, factura por factura
@@ -62,8 +66,12 @@ Que hace, factura por factura
 5. Espera el resultado y baja el acuse (Acuse_HUSnnn.pdf) a
    COOSALUD\DESCARGAS DE ACUSE.
 6. Anota todo en REGISTRO_RADICACION*.csv, en la carpeta de salida.
-7. Despues, ORGANIZAR ACUSES copia cada acuse a la carpeta de su ENV, al lado
-   de IMG y RIPS (no borra ni pisa nada; deja la lista en ORGANIZAR_ACUSES_*.csv).
+7. Despues, ORGANIZAR ACUSES pasa cada acuse a la carpeta de su ENV, al lado
+   de IMG y RIPS, y sale de DESCARGAS DE ACUSE (v8). No pisa nada: si en el ENV
+   ya hay otro distinto, o la factura esta en dos ENV, el acuse se queda en
+   DESCARGAS. Si ya estaba igual en el ENV (la copia de antes de la v8), el de
+   DESCARGAS se guarda en la carpeta de salida, ACUSES_QUITADOS_DE_DESCARGAS.
+   Deja la lista en ORGANIZAR_ACUSES_*.csv.
 
 Cuando NO envia una factura (queda en el registro como REVISAR)
 ---------------------------------------------------------------
@@ -2163,6 +2171,76 @@ def copiar_entero(origen: Path, destino: Path) -> None:
         raise
 
 
+def mover_sin_pisar(origen: Path, destino: Path) -> None:
+    """v8: pasa el archivo a destino sin pisar nada (FileExistsError si ya hay uno).
+
+    En la misma carpeta compartida es un cambio de nombre: no se copia ni se borra nada.
+    Si eso no se puede (otro disco, o el servidor no deja), se copia entero, se compara
+    la huella SHA-256 y solo entonces se quita el de origen."""
+    if destino.exists():
+        raise FileExistsError(str(destino))
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            os.rename(origen, destino)  # en Windows no pisa: falla si el destino ya existe
+            return
+        os.link(origen, destino)  # tampoco pisa; el de origen se quita abajo
+    except FileExistsError:
+        raise
+    except OSError:
+        copiar_entero(origen, destino)  # otro disco, o el servidor no deja: se copia entero
+        if huella(origen) != huella(destino):
+            destino.unlink()
+            raise OSError("la copia no quedo igual; no se quito nada") from None
+    os.unlink(origen)
+
+
+def guardado_de_descargas(respaldo: Path, nombre: str) -> Path:
+    """v8: donde se guarda el acuse que sale de DESCARGAS porque ya estaba igual en su ENV."""
+    destino = respaldo / nombre
+    n = 2
+    while destino.exists():
+        destino = respaldo / f"{Path(nombre).stem}_{n}{Path(nombre).suffix}"
+        n += 1
+    return destino
+
+
+def pasar_acuse(origen: Path, destino: Path, respaldo: Path) -> tuple[str, str, bool]:
+    """v8: el acuse de DESCARGAS DE ACUSE a la carpeta de su ENV, sin pisar nada.
+
+    Devuelve (resultado, detalle, ya_estaba_igual_en_el_env)."""
+    if destino.exists():
+        try:
+            igual = huella(origen) == huella(destino)
+        except OSError as e:
+            return "NO SE PUDO MOVER", f"no pude leer los dos acuses para compararlos ({e})", False
+        if not igual:
+            return (
+                "REVISAR - EN EL ENV HAY OTRO DISTINTO",
+                "el del ENV es otro (otra huella SHA-256): no se piso, y este se queda",
+                False,
+            )
+        guardado = guardado_de_descargas(respaldo, origen.name)
+        try:
+            mover_sin_pisar(origen, guardado)
+        except OSError as e:
+            return "YA ESTABA IGUAL EN EL ENV, PERO NO SE PUDO QUITAR DE DESCARGAS", str(e), True
+        return "QUITADO DE DESCARGAS - YA ESTABA IGUAL EN EL ENV", f"guardado en {guardado}", True
+    try:
+        mover_sin_pisar(origen, destino)
+    except FileExistsError:
+        return (
+            "REVISAR - EN EL ENV HAY OTRO DISTINTO",
+            "aparecio otro acuse en el ENV mientras se pasaba: no se piso",
+            False,
+        )
+    except OSError as e:
+        if destino.exists() and origen.exists():
+            return "COPIADO AL ENV, PERO NO SE PUDO QUITAR DE DESCARGAS", str(e), False
+        return "NO SE PUDO MOVER", str(e), False
+    return "MOVIDO AL ENV", "", False
+
+
 def guardar_sin_pisar(origen: Path, destino: Path, respaldo: Path) -> tuple[str, str]:
     """Guarda el acuse bajado; nunca pisa uno que ya este."""
     if destino.exists():
@@ -3680,7 +3758,13 @@ def lo_que_falta(grupos: dict[str, list[Factura]]) -> dict[str, int]:
 def organizar_acuses(
     raiz: Path, descargas: Path, salida: Path, reg: Registro, solo_nuevos: bool = False
 ) -> int:
-    """Copia cada acuse de DESCARGAS DE ACUSE a la carpeta de su ENV. No borra ni pisa nada.
+    """Pasa cada acuse de DESCARGAS DE ACUSE a la carpeta de su ENV. Nunca pisa nada.
+
+    v8 (Yesid, 14-12-2026: "en sus respectivas carpetas como se habia acordado, dejandolos
+    solo asi"): el acuse se mueve, no se copia, y en DESCARGAS DE ACUSE solo quedan los que
+    hay que revisar: en el ENV hay otro distinto, la factura esta en varios ENV o no se
+    encontro su carpeta. Si en el ENV ya estaba igual (la copia de antes de la v8), el de
+    DESCARGAS se guarda en la carpeta de salida, ACUSES_QUITADOS_DE_DESCARGAS.
 
     Con solo_nuevos (v7, al final de cada vuelta del modo TODO) no vuelve a comparar las
     huellas de los acuses que ya estaban en su ENV: con miles de acuses eso tarda mucho."""
@@ -3703,7 +3787,9 @@ def organizar_acuses(
         if es and nom.lower().startswith("acuse_") and nom.lower().endswith(".pdf")
     ]
     log(f"  Acuses en {descargas.name}: {len(acuses)}")
-    log("  De cada uno se comparan las huellas SHA-256 con los archivos de su carpeta.")
+    log("  Cada uno pasa a la carpeta de su ENV, y se comparan sus huellas SHA-256")
+    log("  con los archivos de su carpeta.")
+    respaldo = salida / "ACUSES_QUITADOS_DE_DESCARGAS"
     cuenta: dict[str, int] = {}
     cuenta_huellas: dict[str, int] = {}
     filas: list[dict] = []
@@ -3715,6 +3801,7 @@ def organizar_acuses(
         if len(destinos) > 1 and anotado:
             destinos = [d for d in destinos if str(d) == anotado] or destinos
         hacia = ""
+        ya_estaba = False
         if not destinos:
             res, det = (
                 "SIN CARPETA DE FACTURA",
@@ -3725,22 +3812,14 @@ def organizar_acuses(
         else:
             destino = destinos[0] / nom
             hacia = str(destino)
-            if destino.exists():
-                igual = destino.stat().st_size == origen.stat().st_size
-                res = "YA ESTABA EN EL ENV" if igual else "REVISAR - EN EL ENV HAY OTRO DISTINTO"
-                det = "" if igual else "el del ENV es de otro tamano; no se piso"
-            else:
-                try:
-                    copiar_entero(origen, destino)
-                    res, det = "COPIADO AL ENV", ""
-                except OSError as e:
-                    res, det = "NO SE PUDO COPIAR", str(e)
+            res, det, ya_estaba = pasar_acuse(origen, destino, respaldo)
         ver, det_h = "", ""
         carpeta = de_la_factura.get((fac, str(destinos[0]))) if len(destinos) == 1 else None
-        if carpeta is not None and not (solo_nuevos and res == "YA ESTABA EN EL ENV"):
+        if carpeta is not None and not (solo_nuevos and ya_estaba):
             f = armar_factura(carpeta)
+            donde = origen if origen.exists() else Path(hacia)  # el acuse, donde haya quedado
             ver, det_h = comparar_huellas(
-                leer_acuse(origen), f.subir, otros_de_la_carpeta(f), f.nombres
+                leer_acuse(donde), f.subir, otros_de_la_carpeta(f), f.nombres
             )
             cuenta_huellas[ver] = cuenta_huellas.get(ver, 0) + 1
         cuenta[res] = cuenta.get(res, 0) + 1
@@ -3772,11 +3851,16 @@ def organizar_acuses(
         )
         w.writeheader()
         w.writerows(filas)
+    quedan = sum(1 for _, origen in acuses if origen.exists())
+    olvidar_listados()  # lo que sigue en esta vuelta ve las carpetas como quedaron
     log("")
     log("=" * 72)
-    log(f"  ORGANIZAR ACUSES - {ahora()}  (se copian; los de {descargas.name} se quedan)")
+    log(f"  ORGANIZAR ACUSES - {ahora()}  (cada acuse pasa a su ENV; v8)")
     for k, v in sorted(cuenta.items()):
         log(f"    {k}: {v}")
+    log(f"  Quedan en {descargas.name} (para revisar): {quedan}")
+    if any(k.startswith("QUITADO DE DESCARGAS") for k in cuenta):
+        log(f"  Los que ya estaban iguales en su ENV quedaron guardados en {respaldo}")
     log("  Huellas SHA-256 del acuse contra la carpeta de la factura:")
     for k, v in sorted(cuenta_huellas.items()):
         log(f"    {k}: {v}")
@@ -4299,10 +4383,10 @@ def fase_final(
     log("")
     log(f"  CIERRE DE LA VUELTA {vuelta} ({ahora()})")
     if hubo_cambios and descargas.is_dir():
-        log("  1) Copio los acuses nuevos a la carpeta de su ENV (opcion 6)...")
+        log("  1) Paso los acuses nuevos a la carpeta de su ENV (opcion 6)...")
         try:
             organizar_acuses(raiz, descargas, salida, reg, solo_nuevos=True)
-        except Exception as e:  # noqa: BLE001 - quedan en DESCARGAS: se copian en otra vuelta
+        except Exception as e:  # noqa: BLE001 - quedan en DESCARGAS: se pasan en otra vuelta
             log(
                 f"  [!] No pude organizar los acuses ({type(e).__name__}: {compacto(str(e), 200)})."
             )
@@ -4957,7 +5041,7 @@ MENU = """
 ========================================================================
   [0] TODO EN UNO - SI ENVIA. Hace solo los pasos 7, 3 y 6: corrige las
       carpetas, hace el piloto de 1 factura (le pregunta si sigue), abre
-      las otras ventanas (usted entra al portal en cada una), copia los
+      las otras ventanas (usted entra al portal en cada una), pasa los
       acuses a su ENV y deja la lista REVISAR en Excel y un ZIP. Al
       terminar vuelve a leer todo cada 2 a 5 minutos, hasta que no quede
       nada por enviar ni por corregir. Se para con Ctrl+C.
@@ -4974,9 +5058,9 @@ MENU = """
       despues del piloto manda juntas hasta 10 facturas de cada ENV.
   [5] SOLO BAJAR ACUSES - NO envia nada. Baja el acuse de las que ya estan
       radicadas en el portal y todavia no lo tienen.
-  [6] ORGANIZAR ACUSES - NO abre el portal. Copia cada acuse de
+  [6] ORGANIZAR ACUSES - NO abre el portal. Pasa cada acuse de
       COOSALUD\\DESCARGAS DE ACUSE a la carpeta de su ENV (al lado de IMG y
-      RIPS). No borra ni pisa nada.
+      RIPS). No pisa nada: en DESCARGAS solo quedan los que hay que revisar.
   [7] CORREGIR LAS CARPETAS - NO abre el portal. Corrige los nombres en el
       servidor, quita las copias HUSnnn.pdf (quedan guardadas en
       QUITADOS_DE_PRIME) y hace la lista INCONSISTENCIAS de lo que hay que

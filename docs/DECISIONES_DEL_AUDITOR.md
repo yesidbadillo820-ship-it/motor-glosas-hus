@@ -2046,6 +2046,8 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
   - *Lo propuso Claude:* ORGANIZAR copia y no mueve (el acuse de DESCARGAS se queda), y
     nunca pisa el acuse que ya esté en el ENV. Si la factura está en dos ENV, usa el que
     dice el registro; si el registro no lo dice, no adivina y la deja en REVISAR.
+    *Lo de copiar cambió el 14-12-2026: ahora el acuse pasa a su ENV y sale de
+    DESCARGAS (CO-43).*
 
   *(10-12-2026 · chat)*
 - **CO-36 · Las mejoras del robot, y varias ventanas a la vez.** Yesid, 10-12-2026, sobre
@@ -2166,8 +2168,21 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
       qué hacer y lleva el enlace a la carpeta del ENV;
     - que valga para cualquier informe de errores de un robot, y no solo para el de
       COOSALUD: falta que Yesid lo confirme.
+  - El 14-12-2026 pidió el de todos los errores desde el principio: «sacame el informe de
+    todos los errores que se tuvieron desde un inicio todo esos errores de tipificacion,
+    todo desde que empezamos con eso». Salió en Excel, sin preguntar.
+    - *Lo propuso Claude:*
+      - lo arma `tools/informe_errores_coosalud.py` con lo que deja el robot en la carpeta
+        de salida (los registros, las correcciones en `\\prime`, la organización de los
+        acuses y el último Excel de «Mis facturas»). Solo lee: no toca `\\prime` ni el
+        portal;
+      - las hojas: RESUMEN, ERRORES (cada error con su grupo, cuántas veces salió, quién lo
+        corrigió y qué hacer), TIPIFICACIÓN (cada nombre que el robot arregló), DEVUELTAS
+        y SIN RADICAR AL CORTE;
+      - un error cuenta como resuelto si lo arregló el robot, o si la factura se radicó
+        después. Las devueltas siguen pendientes hasta que se le responda a COOSALUD.
 
-  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+  *(11-12-2026 y 14-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 - **CO-41 · Lo que está mal por dentro lo pide y lo arregla el equipo, y después se
   vuelve a cargar.** Yesid, 11-12-2026, con el Excel de las 428 en REVISAR (CO-40) y las
   preguntas P-320 y P-321: «todos los errores que ya sean cosas internas elequipo las pide
@@ -2208,7 +2223,32 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
+- **CO-43 · Cada acuse queda solo en la carpeta de su ENV, al lado de IMG y RIPS, y sale de
+  `DESCARGAS DE ACUSE`.** Yesid, 14-12-2026: «necesito organizar los
+  "`\\Prime\radicacion_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE ACUSE`"
+  en sus respectivas carpetas como se habia acordado, dejandolos solo asi». De ejemplo
+  mandó la carpeta `COOSALUD\KARIN\ENV-239688-`: `Acuse_HUS587764.pdf`,
+  `Acuse_HUS588535.pdf`, `IMG` y `RIPS`.
+  → *Sin preguntar:*
+  - el acuse pasa a la carpeta de su ENV; no se copia. Lo hace la v8 del robot: la opción
+    6 y, en el modo TODO, el final de cada vuelta;
+  - el 14-12 se hizo con los 4.199 acuses que había en DESCARGAS. Todos estaban ya iguales
+    en su ENV. En DESCARGAS quedó solo `Thumbs.db`, que es de Windows y no es un acuse.
+  - *Lo propuso Claude:*
+    - nunca se pisa un acuse que ya esté en el ENV. Si allá hay uno igual, el de DESCARGAS
+      no se borra: va a `ACUSES_QUITADOS_DE_DESCARGAS`, en la carpeta de salida de D:.
+      Iguales quiere decir con la misma huella SHA-256; el mismo tamaño no basta;
+    - el acuse se queda en DESCARGAS, para revisar, si en el ENV hay uno distinto, si la
+      factura no tiene carpeta, o si está en dos ENV y el registro no dice cuál;
+    - cada paso queda anotado: el robot lo anota en `ORGANIZAR_ACUSES_*.csv`. Lo del 14-12
+      quedó en `MOVER_ACUSES_14122026_084422.csv`, y con `--deshacer` se devuelve.
+
+  *(14-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+
 ### Ya no se hace (cambiado después)
+
+- Copiar el acuse a su ENV y dejar el de `DESCARGAS DE ACUSE` (lo propuso Claude en CO-35,
+  10-12-2026; la v7 lo hacía en el modo TODO, CO-42): desde el 14-12-2026 vale CO-43.
 
 - Contar la extemporaneidad con la radicación del portal VCO hasta la fecha de
   cada glosa (CO-04 del 09-10-2026). Esa regla la escribió Claude, no el

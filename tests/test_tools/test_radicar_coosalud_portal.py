@@ -6,8 +6,9 @@
   XML, JSON de RIPS, CUV y los PDF tipificados. La copia con solo el número
   no se sube si la factura tiene FEV_, y lo que no sigue la norma de nombres
   deja la factura en REVISAR;
-- que el acuse se baje a COOSALUD\\DESCARGAS DE ACUSE, y que ORGANIZAR lo copie
-  a la carpeta de su ENV sin pisar ni borrar nada;
+- que el acuse se baje a COOSALUD\\DESCARGAS DE ACUSE, y que ORGANIZAR lo pase
+  a la carpeta de su ENV sin pisar nada (v8, 14-12-2026: en DESCARGAS solo
+  quedan los que hay que revisar);
 - que lo que el robot ya mandó una vez se busque en el portal antes de volver
   a mandarlo;
 - y, con un navegador de verdad contra la réplica del portal, que el simulacro
@@ -960,6 +961,9 @@ class TestGuardarSinPisar:
 
 
 class TestOrganizarAcuses:
+    """v8 (Yesid, 14-12-2026: «en sus respectivas carpetas como se habia acordado,
+    dejandolos solo asi»): el acuse pasa a su ENV y sale de DESCARGAS DE ACUSE."""
+
     def _armar(self, tmp_path):
         coo = _coosalud(tmp_path)
         env1 = coo / "KARIN" / "ENV-1-"
@@ -982,29 +986,107 @@ class TestOrganizarAcuses:
         with open(ruta, encoding="utf-8-sig", newline="") as fh:
             return {f["Factura"]: f for f in csv.DictReader(fh, delimiter=";")}
 
-    def test_copia_al_env_sin_pisar_ni_borrar(self, tmp_path):
+    def test_pasa_al_env_sin_pisar_y_deja_solo_lo_de_revisar(self, tmp_path):
         coo, bajados, salida, (env1, env2, env3) = self._armar(tmp_path)
         assert (
             rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar")) == 0
         )
         assert (env1 / "Acuse_HUS1.pdf").read_bytes() == b"%PDF acuse HUS1"
-        assert (bajados / "Acuse_HUS1.pdf").exists()  # se copia: el de DESCARGAS se queda
+        assert not (bajados / "Acuse_HUS1.pdf").exists()  # se paso: ya no esta en DESCARGAS
+        # El que ya estaba igual en el ENV sale de DESCARGAS y queda guardado en la salida.
+        assert (env2 / "Acuse_HUS2.pdf").read_bytes() == b"%PDF acuse HUS2"
+        guardado = salida / "ACUSES_QUITADOS_DE_DESCARGAS" / "Acuse_HUS2.pdf"
+        assert guardado.read_bytes() == b"%PDF acuse HUS2"
+        # El distinto no se pisa, y en DESCARGAS solo queda lo que hay que revisar.
         assert (env3 / "Acuse_HUS3.pdf").read_bytes() == b"%PDF otro acuse distinto"
+        assert sorted(p.name for p in bajados.iterdir()) == ["Acuse_HUS3.pdf", "Acuse_HUS9.pdf"]
         lista = self._lista(salida)
-        assert lista["HUS1"]["Resultado"] == "COPIADO AL ENV"
-        assert lista["HUS2"]["Resultado"] == "YA ESTABA EN EL ENV"
+        assert lista["HUS1"]["Resultado"] == "MOVIDO AL ENV"
+        assert lista["HUS1"]["Hacia"] == str(env1 / "Acuse_HUS1.pdf")
+        assert lista["HUS2"]["Resultado"] == "QUITADO DE DESCARGAS - YA ESTABA IGUAL EN EL ENV"
+        assert str(guardado) in lista["HUS2"]["Detalle"]
         assert lista["HUS3"]["Resultado"] == "REVISAR - EN EL ENV HAY OTRO DISTINTO"
         assert lista["HUS9"]["Resultado"] == "SIN CARPETA DE FACTURA"
 
+    def test_el_mismo_tamano_no_basta_para_quitarlo(self, tmp_path):
+        """Hasta la v7 se comparaba el tamano. Ahora que el de DESCARGAS sale, se compara la
+        huella SHA-256: un acuse distinto del mismo tamano no se quita."""
+        coo, bajados, salida, (_, env2, _) = self._armar(tmp_path)
+        (env2 / "Acuse_HUS2.pdf").write_bytes(b"%PDF acuse HUSX")  # mismo tamano, otro acuse
+        rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar"))
+        assert self._lista(salida)["HUS2"]["Resultado"] == "REVISAR - EN EL ENV HAY OTRO DISTINTO"
+        assert (bajados / "Acuse_HUS2.pdf").read_bytes() == b"%PDF acuse HUS2"
+        assert (env2 / "Acuse_HUS2.pdf").read_bytes() == b"%PDF acuse HUSX"
+
     def test_correrlo_dos_veces_no_cambia_nada(self, tmp_path):
-        coo, bajados, salida, (env1, _, _) = self._armar(tmp_path)
+        coo, bajados, salida, _ = self._armar(tmp_path)
         reg = rc.Registro(salida, "1/1", "organizar")
         rc.organizar_acuses(coo, bajados, salida, reg)
+
+        def foto() -> dict[str, bytes]:
+            carpetas = (coo, salida / "ACUSES_QUITADOS_DE_DESCARGAS")
+            return {str(p): p.read_bytes() for c in carpetas for p in c.rglob("*") if p.is_file()}
+
+        antes = foto()
         for viejo in salida.glob("ORGANIZAR_ACUSES_*.csv"):
             viejo.unlink()
         rc.olvidar_listados()
         rc.organizar_acuses(coo, bajados, salida, reg)
-        assert self._lista(salida)["HUS1"]["Resultado"] == "YA ESTABA EN EL ENV"
+        assert foto() == antes
+        assert sorted(self._lista(salida)) == ["HUS3", "HUS9"]  # solo lo que sigue para revisar
+
+    def test_el_guardado_tampoco_se_pisa(self, tmp_path):
+        coo, bajados, salida, _ = self._armar(tmp_path)
+        respaldo = salida / "ACUSES_QUITADOS_DE_DESCARGAS"
+        respaldo.mkdir()
+        (respaldo / "Acuse_HUS2.pdf").write_bytes(b"%PDF guardado otro dia")
+        rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar"))
+        assert (respaldo / "Acuse_HUS2.pdf").read_bytes() == b"%PDF guardado otro dia"
+        assert (respaldo / "Acuse_HUS2_2.pdf").read_bytes() == b"%PDF acuse HUS2"
+        assert not (bajados / "Acuse_HUS2.pdf").exists()
+
+    def test_si_el_servidor_no_deja_renombrar_copia_compara_y_quita(self, tmp_path, monkeypatch):
+        """Otro disco, o el servidor no deja: se copia entero, se compara la huella y solo
+        entonces sale de DESCARGAS."""
+        coo, bajados, salida, (env1, _, _) = self._armar(tmp_path)
+
+        def no_deja(*_a, **_k):
+            raise OSError("el servidor no deja")
+
+        monkeypatch.setattr(rc.os, "link", no_deja)
+        monkeypatch.setattr(rc.os, "rename", no_deja)
+        rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar"))
+        assert (env1 / "Acuse_HUS1.pdf").read_bytes() == b"%PDF acuse HUS1"
+        assert not (bajados / "Acuse_HUS1.pdf").exists()
+        assert not list(env1.glob("*.parcial"))
+        assert self._lista(salida)["HUS1"]["Resultado"] == "MOVIDO AL ENV"
+
+    def test_si_no_se_puede_quitar_de_descargas_lo_dice(self, tmp_path, monkeypatch):
+        coo, bajados, salida, (env1, _, _) = self._armar(tmp_path)
+        real = os.unlink
+
+        def unlink(ruta, *a, **k):
+            if Path(ruta).parent == bajados:
+                raise PermissionError("el PDF esta abierto en otro programa")
+            return real(ruta, *a, **k)
+
+        monkeypatch.setattr(rc.os, "unlink", unlink)
+        rc.organizar_acuses(coo, bajados, salida, rc.Registro(salida, "1/1", "organizar"))
+        lista = self._lista(salida)
+        assert lista["HUS1"]["Resultado"] == "COPIADO AL ENV, PERO NO SE PUDO QUITAR DE DESCARGAS"
+        assert lista["HUS2"]["Resultado"] == (
+            "YA ESTABA IGUAL EN EL ENV, PERO NO SE PUDO QUITAR DE DESCARGAS"
+        )
+        assert (env1 / "Acuse_HUS1.pdf").read_bytes() == b"%PDF acuse HUS1"
+        assert (bajados / "Acuse_HUS1.pdf").exists() and (bajados / "Acuse_HUS2.pdf").exists()
+
+    def test_mover_sin_pisar_nunca_pisa(self, tmp_path):
+        a, b = tmp_path / "a.pdf", tmp_path / "b.pdf"
+        a.write_bytes(b"%PDF A")
+        b.write_bytes(b"%PDF B")
+        with pytest.raises(FileExistsError):
+            rc.mover_sin_pisar(a, b)
+        assert (a.read_bytes(), b.read_bytes()) == (b"%PDF A", b"%PDF B")
 
     def test_la_factura_en_dos_env_va_al_que_dice_el_registro(self, tmp_path):
         coo = _coosalud(tmp_path)
@@ -1212,14 +1294,14 @@ class TestContraLaReplicaDelPortal:
         assert "no abro el portal" in capsys.readouterr().out
         assert sorted(x["numero"] for x in estado["intentos"] if x["envio"]) == enviados
 
-        # 4) Organizar: cada acuse a la carpeta de su ENV, y el de DESCARGAS se queda.
+        # 4) Organizar: cada acuse pasa a la carpeta de su ENV y sale de DESCARGAS (v8).
         #    Antes, alguien cambia la FEV de HUS700004: las huellas lo deben decir.
         (env2 / "IMG" / "HUS700004" / f"FEV_{NIT}_HUS700004.pdf").write_bytes(b"%PDF-1.4 otra")
         assert rc.main(["--modo", "organizar", *base]) == 0
         assert (env1 / "Acuse_HUS700001.pdf").exists()
         assert (env1 / "Acuse_HUS700003.pdf").exists()
         assert (env2 / "Acuse_HUS700004.pdf").exists()
-        assert (bajados / "Acuse_HUS700001.pdf").exists()
+        assert not list(bajados.glob("Acuse_*.pdf"))
         with open(next(salida.glob("ORGANIZAR_ACUSES_*.csv")), encoding="utf-8-sig") as fh:
             lista = {x["Factura"]: x for x in csv.DictReader(fh, delimiter=";")}
         assert lista["HUS700001"]["Huellas"] == rc.HUELLAS_IGUALES
