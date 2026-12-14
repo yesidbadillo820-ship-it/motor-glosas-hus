@@ -84,16 +84,42 @@ Probado contra páginas simuladas:
 
 La de 500 no se volvió a correr después del arreglo. **Falta el NAS real.**
 
+**14-12, en la tarde: lo que funcionó con el NAS de verdad.** En ese PC no se pueden recibir
+archivos, así que todo se escribió a mano en la consola. Con una foto del ícono por dentro
+(«Inspeccionar») se vio cómo está hecha la página del NAS:
+- la lista es una tabla de ExtJS 3 (`x-grid3-row`);
+- en la columna «Acción», cada renglón trae su propio enlace de descarga,
+  `<a href="/share.cgi?ssid=…&openfolder=forcedownload&…&fid=…">`, con un `div.actDownload-cls`
+  adentro;
+- el clic a mano sí bajó el archivo a `E:\NAS_COMPARTA\ENLACE_01`.
+
+Ya no hizo falta dar clics. Bastó un script de 11 renglones, que se escribe a mano y solo
+lleva comillas dobles:
+- toma todos los `a[href*=forcedownload][href*=fid]` y los baja uno por uno, cada 1,5 s, por
+  un marco escondido;
+- pregunta desde cuál empezar, por si se corta;
+- deja por fuera el botón «Descargar todo», que no trae `fid`.
+
+Lo que pasó al correrlo:
+- Probado antes contra una página simulada: 500 de 500, y desde el 451 bajó solo los últimos 50.
+- En el NAS real arrancó bien: «1 de 478, 2 de 478…».
+- El NAS dice «Total: 500». Los 22 que faltan son renglones sin enlace de descarga (quizá
+  carpetas); falta verlos.
+- Las versiones 2 y 3 (clic por posición) quedan de respaldo: la 2 editada a mano marcaba
+  «pedido» sin bajar nada.
+
 #### PENDIENTE
 - **Yesid:**
-  - correr la versión 3 (F5 en la pestaña del NAS para parar la 2) y contestar la
-    pregunta del primer archivo; si sale el DIAGNÓSTICO, mandar la foto;
+  - al terminar, contar que lleguen los 478 a la carpeta y listar los 22 renglones sin
+    enlace, para bajarlos a mano o ver si son carpetas;
   - confirmar si son los mismos archivos de las descargas del 18-11.
 - **Lo propuso Claude, decide Yesid:** si el script se va a volver a usar, guardarlo en
   `tools/auditoria_documental/` con su prueba contra las páginas de práctica. Hoy solo
   existe en el chat del 11-12.
 
 #### LO QUE SIGUE
+- **Lo propuso Claude:** pasar la guía en Word al método de los enlaces, que es más corto
+  y no depende de dónde queda el ícono.
 - Con lo que salga del piloto, ajustar el script si el NAS real se porta distinto de las
   páginas de prueba. Por ejemplo, si la lista está en un marco aparte (la guía ya dice qué
   hacer) o si el ícono es otro.
