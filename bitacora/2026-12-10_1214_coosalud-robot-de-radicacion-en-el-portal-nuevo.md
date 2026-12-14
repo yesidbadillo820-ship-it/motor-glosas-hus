@@ -783,6 +783,13 @@ verificación completa, la de cualquier chat o la de OpenCode, sale en ROJO hast
 fusione el arreglo. Se arregló la prueba, no la papelera: para la papelera, «hoy» queda
 fijo en el día siguiente al borrado, y la prueba comprueba lo mismo de antes.
 
+En la segunda corrida, ya con ese arreglo, falló otra prueba que tampoco era de este
+cambio: una del robot de Mutual Ser, que en la primera corrida había pasado. Sola pasó 8
+de 8 veces, y con la máquina cargada también 8 de 8: falla de vez en cuando, sin que
+cambie el código. No se tocó ese robot, que trabaja en el portal real, ni se apagó la
+prueba. A Yesid se le dejó la tarea aparte «Arreglar la prueba inestable del robot de
+Mutual Ser», con la evidencia. La tercera corrida salió en VERDE.
+
 #### PENDIENTE
 - **Yesid:**
   - correr `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal, y
@@ -800,8 +807,9 @@ fijo en el día siguiente al borrado, y la prueba comprueba lo mismo de antes.
     opción 3, sobre COOSALUD o sobre la carpeta de la gestora;
   - decidir la respuesta a COOSALUD de las 23 devueltas (hoja DEVUELTAS): 22 por no
     afiliado (DE1601) y 1 por fuera del plazo (DE5601), cada una con su plazo;
-  - fusionar el PR de la v8 cuando la verificación salga en VERDE, sin robot corriendo. De
-    ahí en adelante, el robot pasa los acuses a su ENV en vez de copiarlos;
+  - fusionar el PR #1523 de la v8, que tiene la verificación en VERDE desde el 14-12. Se
+    fusiona sin ninguna ventana del robot corriendo. De ahí en adelante, el robot pasa los
+    acuses a su ENV en vez de copiarlos;
   - decir cuándo se puede borrar el respaldo
     `ACUSES_QUITADOS_DE_DESCARGAS_14122026_084422` de D: (4.199 copias, iguales a las que
     están en cada ENV). Mientras exista, el bloque 3 puede deshacer;
@@ -824,7 +832,11 @@ fijo en el día siguiente al borrado, y la prueba comprueba lo mismo de antes.
   - del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
     10:26): el PASO 2 completo y la LISTA.
 - **Claude:**
-  - la tarjeta del robot en la página Robots del motor (CO-32).
+  - la tarjeta del robot en la página Robots del motor (CO-32);
+  - encontrar por qué la prueba del robot de Mutual Ser
+    (`test_si_el_portal_no_confirma_el_envio_no_se_da_por_enviada`) falla de vez en cuando
+    en la verificación completa, y arreglarlo sin saltar la prueba. Quedó como tarea
+    sugerida el 14-12.
 - **Sin probar todavía:**
   - la revisión de la v6 (la del PR #1508) contra las carpetas reales: hasta el ZIP del
     11-12, corría el primer v6. El primer v6 ya tipificó por dentro dos facturas reales, y una se
@@ -1145,3 +1157,12 @@ por Yesid el 14-12 a las 08:10):**
 - **`tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`:** esa prueba fija
   `papelera.ahora_utc` en 2026-11-13 12:00 UTC con `monkeypatch`. Las 60 pruebas del
   archivo pasan. No se tocó `app/`.
+- **Verificación sobre d05b24ea, segunda corrida:** ROJO. Pasaron 40.455 y falló 1:
+  `tests/test_tools/test_responder_glosas_mutual_ser.py::test_si_el_portal_no_confirma_el_envio_no_se_da_por_enviada`.
+  Dijo «no pude seleccionar el código 'RE9901' de la respuesta inicial (no apareció la
+  opción)», en `_seleccionar_codigo()` después de `_elegir_por_boton()`. Sobre 69282cef
+  había pasado. Corrida sola pasó 8 de 8, y con 6 procesos ocupando los 4 núcleos, 8 de
+  8. Quedó como tarea sugerida aparte, sin tocar el robot ni saltar la prueba.
+- **Verificación sobre d05b24ea, tercera corrida:** VERDE. Pasaron 40.456 y se saltaron
+  99, en 24 min 42 s. El formato, los errores y el juego dorado (347) salieron bien. La
+  cobertura de `glosa_service.py` quedó en 88,58 % (el piso es 88,30 %).
