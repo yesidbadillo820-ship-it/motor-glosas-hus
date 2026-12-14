@@ -382,11 +382,12 @@ class TestRestaurarAvisaSiYaHayOtra:
 
 class TestLaLista:
     def test_trae_por_que_cuando_y_quien(self, db_session, cliente, monkeypatch):
-        # 14-12-2026: la papelera solo lista lo borrado en los últimos 30 días, y
-        # esta prueba lo borra con fecha fija (12-11-2026). Desde el 12-12 la
-        # lista salía vacía. El reloj de la papelera queda fijo, ocho días después.
+        # La lista trae solo lo de los últimos 30 días, contados desde hoy. Con la
+        # fecha fija de abajo, esta prueba empezó a fallar sola el 12-12-2026 a las
+        # 18:05 (hora UTC), 30 días después, sin que nadie tocara la papelera. Por eso
+        # «hoy», para la papelera, es el día siguiente al borrado.
         monkeypatch.setattr(
-            papelera, "ahora_utc", lambda: datetime(2026, 11, 20, 15, 0, tzinfo=timezone.utc)
+            papelera, "ahora_utc", lambda: datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
         )
         db_session.add(
             UsuarioRecord(
@@ -400,12 +401,17 @@ class TestLaLista:
         g = _glosa(db_session, estado="RESPONDIDA")
         cliente.delete(f"/glosas/{g.id}", params={"motivo": "duplicada en el Excel"})
         reg = db_session.query(GlosaEliminadaRecord).one()
-        reg.eliminado_en = datetime(2026, 11, 12, 18, 5, 9, tzinfo=timezone.utc)
+        # Ayer a las 6:05:09 p. m. en UTC, que en Bogotá es la 1:05:09 p. m. del mismo día.
+        # Decía el 12-11-2026, fijo, y la prueba se cayó sola el 12-12-2026: la lista solo
+        # muestra lo borrado en los últimos 30 días (`DIAS_PARA_RESTAURAR`).
+        ayer = datetime.now(timezone.utc) - timedelta(days=1)
+        borrada = ayer.replace(hour=18, minute=5, second=9, microsecond=0)
+        reg.eliminado_en = borrada
         db_session.commit()
         (fila,) = cliente.get("/papelera/").json()
         assert fila["motivo"] == "duplicada en el Excel"
-        assert fila["cuando"] == "12/11/2026 13:05:09"  # hora de Bogotá
-        assert fila["eliminado_en"].startswith("2026-11-12T18:05:09")
+        assert fila["cuando"] == f"{borrada:%d/%m/%Y} 13:05:09"  # hora de Bogotá
+        assert fila["eliminado_en"].startswith(f"{borrada:%Y-%m-%d}T18:05:09")
         assert fila["eliminado_por"] == "coordinacion@ejemplo.test"
         assert fila["eliminado_por_nombre"] == "Coordinación Ficticia"
         assert fila["estado"] == "RESPONDIDA"

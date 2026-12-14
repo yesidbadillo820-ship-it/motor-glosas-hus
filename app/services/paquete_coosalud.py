@@ -75,6 +75,7 @@ from app.core.logging_utils import logger
 from app.core.tz import ahora_bogota, ahora_utc
 from app.services import envios_factura
 from app.services.perfiles_lote import _importar
+from app.services.tramos import _NO_EXISTE
 
 #: Lo que dice `ProcesoEntradaRecord.tipo_archivo` de un paquete.
 TIPO = "PAQUETE_COOSALUD"
@@ -335,6 +336,588 @@ def _lotes_del_zip(
     return salida
 
 
+#: Lo que `_armar_el_resumen_y_el_zip` le devuelve a `armar`.
+_SALIDAS_DE_ARMAR_COOSALUD_6 = ("resumen",)
+
+
+def _armar_el_resumen_y_el_zip(
+    *,
+    archivos,
+    avisar,
+    avisos_robot,
+    calidad,
+    codigo,
+    con_soporte,
+    control,
+    coo,
+    etiqueta_fecha,
+    f_rta,
+    facturas,
+    fecha_cargue,
+    grupos,
+    hoy,
+    info,
+    listas_out,
+    origen,
+    piloto,
+    planilla,
+    por_lote,
+    por_tipo,
+    res_rta,
+    salida,
+    sin_rad,
+    valor_total,
+    verificacion,
+) -> dict:
+    """El paquete de COOSALUD, 6 de 6: el resumen, el LÉAME y el zip de la entrega.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar`, con sus comentarios y en el mismo
+    orden: el resumen (lo que guarda la pantalla), la recepción del paquete, las fechas
+    ilegibles, el LÉAME al principio de la lista de archivos y el zip.
+
+    Corre dentro del `try` de `armar`, que no tiene `except`: si algo falla, el error sigue su
+    camino y el `finally` solo quita los avisos del robot y borra la carpeta de trabajo, que no
+    se asignan aquí (lo comprobó la herramienta de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `armar` lee después.
+    """
+    # 7. El resumen.
+    n_glosas = len(f_rta)
+    resumen = {
+        "tipo": TIPO,
+        "fecha_cargue": fecha_cargue.isoformat(),
+        "hoy": hoy.isoformat(),
+        "facturas": len(facturas),
+        "glosas": n_glosas,
+        "valor_glosado": valor_total,
+        "lotes": por_lote,
+        "por_tipo": [
+            {"tipo": t, "glosas": int(v["glosas"]), "valor": round(v["valor"], 2)}
+            for t, v in sorted(por_tipo.items(), key=lambda kv: -kv[1]["glosas"])
+        ],
+        "respuestas": {
+            "RE9502": sum(x["re9502"] for x in info.values()),
+            "RE9901": sum(x["re9901"] for x in info.values()),
+            "calidad_medicas": sum(x["calidad_medicas"] for x in info.values()),
+            "sin_radicacion_glosas": sum(info[f]["glosas"] for f in sin_rad),
+            "sin_texto": sum(x["sin_respuesta"] for x in info.values()),
+            "facturas_extemporaneas": sum(
+                1 for x in info.values() if x["re9502"] and not x["re9901"]
+            ),
+        },
+        "radicacion": {
+            "fuentes": [
+                {"etiqueta": e, "facturas": n} for e, n in Counter(origen.values()).most_common()
+            ],
+            "con": len(control),
+            "sin": len(sin_rad),
+            "sin_lista": sin_rad[:60],
+            "planilla": planilla is not None,
+        },
+        "verificacion": verificacion,
+        "plazos": [
+            {
+                "grupo": nombre,
+                "facturas": len(facts),
+                "valor": round(sum(info[f]["valor"] for f in facts), 2),
+                "glosas": sum(info[f]["glosas"] for f in facts),
+            }
+            for nombre, facts in grupos
+        ],
+        "listas": listas_out,
+        "piloto": {"factura": piloto, "glosas": info[piloto]["glosas"]} if piloto else None,
+        "soportes": len(con_soporte),
+        "calidad": (
+            {k: v for k, v in calidad.items() if k != "ruta"}
+            if calidad
+            else {"glosas": 0, "facturas": 0}
+        ),
+        "avisos": avisos_robot.textos[:30],
+        "resumen": {
+            "facturas": len(facturas),
+            "glosas_en_la_lista": n_glosas,
+            "valor_en_la_lista": valor_total,
+            "entidades": 1,
+            "hallazgos": len(sin_rad),
+        },
+    }
+    rec_paquete = res_rta.get("recepcion_paquete")
+    resumen["radicacion"]["recepcion_paquete"] = rec_paquete.isoformat() if rec_paquete else None
+    resumen["radicacion"]["hasta_el_paquete"] = len(res_rta.get("facturas_hasta_el_paquete") or [])
+    for linea in coo.lineas_de_la_recepcion_del_paquete(
+        res_rta, "súbala con el ZIP en la hoja de radicación de Cartera de este paquete"
+    ):
+        resumen["avisos"].insert(0, linea)
+    if res_rta.get("fecha_glosa_ilegible"):
+        resumen["avisos"].insert(
+            0,
+            f"{len(res_rta['fecha_glosa_ilegible'])} glosa(s) con la fecha_glosa vacía o "
+            "ilegible: se contestaron de fondo (RE9901), sin afirmar extemporaneidad.",
+        )
+    leeme = _escribir_leeme(salida, codigo, etiqueta_fecha, resumen, archivos)
+    archivos.insert(
+        0,
+        {
+            "nombre": leeme.name,
+            "ruta": leeme.name,
+            "bytes": leeme.stat().st_size,
+            "que_es": "Qué es cada archivo, las cifras y cómo se comprobó.",
+        },
+    )
+    resumen["archivos"] = archivos
+    avisar("Empacando la entrega…")
+    resumen["zip"] = _empacar(salida, codigo, etiqueta_fecha)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_COOSALUD_6}
+
+
+#: Lo que `_armar_guardar_plazos_y_calidad` le devuelve a `armar`.
+_SALIDAS_DE_ARMAR_COOSALUD_5 = ("calidad",)
+
+
+def _armar_guardar_plazos_y_calidad(
+    *,
+    anotar,
+    coo,
+    etiqueta_fecha,
+    f_rta,
+    facturas,
+    grupos,
+    h_rta,
+    info,
+    listas,
+    origen,
+    planilla,
+    pos,
+    salida,
+    sin_rad,
+    sin_rad_set,
+    ultima_glosa,
+) -> dict:
+    """El paquete de COOSALUD, 5 de 6: guardar lo de cada factura, los plazos y la calidad.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar`, con sus comentarios y en el mismo
+    orden: lo de cada factura en la base (con eso sale la radicación después), el archivo de los
+    plazos, el de la calidad, la planilla y los consolidados en la lista de archivos.
+
+    Corre dentro del `try` de `armar`, que no tiene `except`: si algo falla, el error sigue su
+    camino y el `finally` solo quita los avisos del robot y borra la carpeta de trabajo, que no
+    se asignan aquí (lo comprobó la herramienta de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `armar` lee después.
+    """
+    # Lo de cada factura queda guardado: con eso sale el Excel del GI (CO-31), con lo
+    # mismo que fue a VCO.
+    lista_de = {f: numero for numero, _nombre, facts in listas for f in facts}
+    _guardar_facturas(
+        salida.parent / ARCHIVO_FACTURAS,
+        {
+            f: {
+                "valor": round(info[f]["valor"], 2),
+                "glosas": info[f]["glosas"],
+                "ultima_glosa": ultima_glosa[f].isoformat()
+                if ultima_glosa.get(f) and ultima_glosa[f] != date.min
+                else None,
+                "codigo": " Y ".join(
+                    c
+                    for c, n in (
+                        (coo.COD_RTA_EXTEMPORANEA, info[f]["re9502"]),
+                        (coo.COD_RTA_NORMAL, info[f]["re9901"]),
+                    )
+                    if n
+                ),
+                "lista": lista_de.get(f),
+                "sin_radicacion": f in sin_rad_set,
+            }
+            for f in facturas
+        },
+    )
+    plazos = _escribir_plazos(salida, etiqueta_fecha, facturas, info, grupos, sin_rad, origen)
+    anotar(plazos, "Los plazos de cada factura (CO-03) y de dónde salió su radicación.")
+    calidad = _escribir_calidad(salida, etiqueta_fecha, h_rta, f_rta, pos, sin_rad_set, coo)
+    if calidad:
+        anotar(
+            calidad["ruta"],
+            "Las glosas de CALIDAD a tiempo, para las médicas (CO-09). El médico lo "
+            "asigna el área.",
+        )
+    if planilla:
+        anotar(
+            planilla,
+            "La planilla de VCO (hoja BASE), con todos los lotes juntos (CO-06). La que "
+            "lee el robot de VCO.",
+        )
+    for consolidado in sorted((salida / "CONSOLIDADOS").rglob("*.xlsx")):
+        anotar(consolidado, "Consolidado del portal VCO, por lote de 300 (CO-01).")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_COOSALUD_5}
+
+
+#: Lo que `_armar_verificar_y_las_listas` le devuelve a `armar`.
+_SALIDAS_DE_ARMAR_COOSALUD_4 = (
+    "con_soporte",
+    "grupos",
+    "listas",
+    "listas_out",
+    "piloto",
+    "verificacion",
+)
+
+
+def _armar_verificar_y_las_listas(
+    *,
+    anotar,
+    avisar,
+    coo,
+    f_rta,
+    facturas,
+    hoy,
+    info,
+    planilla,
+    pos,
+    robot,
+    salida,
+    sin_rad,
+    sin_rad_set,
+    trabajo,
+) -> dict:
+    """El paquete de COOSALUD, 4 de 6: la verificación (CO-06), los plazos, las listas y el piloto.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar`, con sus comentarios y en el mismo
+    orden: la planilla verificada glosa por glosa contra los archivos, los grupos de plazo, las
+    listas de VCO, la factura piloto, los soportes, las que no tienen radicación y la lista de
+    facturas para la base del DGH.
+
+    Corre dentro del `try` de `armar`, que no tiene `except`: si algo falla, el error sigue su
+    camino y el `finally` solo quita los avisos del robot y borra la carpeta de trabajo, que no
+    se asignan aquí (lo comprobó la herramienta de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `armar` lee después.
+    """
+    # 5. La verificación (CO-06): glosa por glosa contra el portal, y con el
+    # lector del robot de VCO.
+    avisar("Verificando la planilla glosa por glosa contra los archivos del portal…")
+    verificacion = _verificar(
+        trabajo / NOMBRE_CARGUE, f_rta, pos, planilla, robot, coo, sin_rad_set
+    )
+
+    # 6. Plazos, listas, piloto, soportes y calidad.
+    con_rad = [f for f in facturas if f not in sin_rad_set]
+    grupos = _grupos_de_plazo({f: info[f]["vence"] for f in con_rad}, hoy)
+    listas = _listas(grupos)
+    carpeta_listas = salida / "LISTAS VCO"
+    carpeta_listas.mkdir()
+    listas_out = []
+    for numero, nombre, facts in listas:
+        ruta = carpeta_listas / f"LISTA {numero} - {nombre} ({len(facts)}).txt"
+        # Las listas van con el número corto (CO-10): el robot de VCO lo pide así.
+        ruta.write_text(_texto_lista(facts), encoding="utf-8")
+        anotar(ruta, f"Facturas para la ventana {numero} del robot de VCO: {nombre}.")
+        listas_out.append(
+            {"numero": numero, "nombre": nombre, "facturas": len(facts), "archivo": ruta.name}
+        )
+    candidatas = [
+        f
+        for f in con_rad
+        if info[f]["calidad"] == 0
+        and info[f]["soportes"] == 0
+        and info[f]["sin_respuesta"] == 0
+        and info[f]["glosas"] > 0
+    ]
+    piloto = min(candidatas, key=lambda f: (info[f]["glosas"], f)) if candidatas else None
+    if piloto:
+        ruta = carpeta_listas / "PILOTO.txt"
+        ruta.write_text(_texto_lista([piloto]), encoding="utf-8")
+        anotar(ruta, "La factura del piloto (CO-10): pequeña, sin calidad ni soportes.")
+    con_soporte = [f for f in con_rad if info[f]["soportes"]]
+    if con_soporte:
+        ruta = carpeta_listas / f"SOPORTES ({len(con_soporte)}).txt"
+        ruta.write_text(_texto_lista(con_soporte), encoding="utf-8")
+        anotar(
+            ruta,
+            "Las facturas con glosas de SOPORTES a tiempo: el robot adjunta su PDF (CO-11).",
+        )
+    if sin_rad:
+        ruta = salida / f"FALTA LA RADICACION ({len(sin_rad)}).txt"
+        ruta.write_text(_texto_lista(sin_rad), encoding="utf-8")
+        anotar(
+            ruta,
+            "Facturas que no están en ningún libro de Cartera del motor: van sin "
+            "respuesta en la planilla hasta tener su radicación (CO-04).",
+        )
+    ruta = salida / f"FACTURAS_{len(facturas)}_PARA_BASE_DGH.txt"
+    ruta.write_text(_texto_lista(coo.factura_dgh(f) for f in facturas), encoding="utf-8")
+    anotar(
+        ruta,
+        "Las facturas del paquete con el número largo: con ellas el robot del PC busca la "
+        "base de DGH («Buscar la base en el PC», filtrar_base_dgh.py --buscar).",
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_COOSALUD_4}
+
+
+#: Lo que `_armar_lo_de_cada_factura` le devuelve a `armar`.
+_SALIDAS_DE_ARMAR_COOSALUD_3 = (
+    "info",
+    "por_tipo",
+    "valor_total",
+)
+
+
+def _armar_lo_de_cada_factura(
+    *,
+    coo,
+    f_det,
+    f_rta,
+    facturas,
+    h_det,
+    p_fact,
+    pos,
+    sin_rad_set,
+) -> dict:
+    """El paquete de COOSALUD, 3 de 6: lo que hay en cada factura.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar`, con sus comentarios y en el mismo
+    orden: las glosas, el valor, los tipos, los soportes y el plazo de cada factura, y el valor
+    glosado que suma su detalle.
+
+    Corre dentro del `try` de `armar`, que no tiene `except`: si algo falla, el error sigue su
+    camino y el `finally` solo quita los avisos del robot y borra la carpeta de trabajo, que no
+    se asignan aquí (lo comprobó la herramienta de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `armar` lee después.
+    """
+    # 4. Lo que hay en cada factura.
+    tipo_de = pos.get("tipo_glosa")
+    info: dict[str, dict[str, Any]] = {
+        f: {
+            "glosas": 0,
+            "valor": 0.0,
+            "vence": None,
+            "calidad": 0,
+            "calidad_medicas": 0,
+            "soportes": 0,
+            "re9502": 0,
+            "re9901": 0,
+            "sin_respuesta": 0,
+        }
+        for f in facturas
+    }
+    por_tipo: dict[str, dict[str, float]] = defaultdict(lambda: {"glosas": 0, "valor": 0.0})
+    for fila in f_rta:
+        f = coo.norm_factura(fila[p_fact])
+        x = info[f]
+        x["glosas"] += 1
+        valor = _numero(fila[pos["valor_total_glosa"]]) if "valor_total_glosa" in pos else 0.0
+        tipo = str(fila[tipo_de] or "").strip().upper() if tipo_de is not None else ""
+        por_tipo[tipo or "SIN TIPO"]["glosas"] += 1
+        por_tipo[tipo or "SIN TIPO"]["valor"] += valor
+        vence = _a_date(fila[pos[COL_VENCE]])
+        if vence and (x["vence"] is None or vence < x["vence"]):
+            x["vence"] = vence
+        cod = str(fila[pos[COL_COD]] or "").strip()
+        if tipo == "CALIDAD":
+            x["calidad"] += 1
+            if not cod and f not in sin_rad_set:
+                x["calidad_medicas"] += 1
+        if cod == coo.COD_RTA_EXTEMPORANEA:
+            x["re9502"] += 1
+        elif cod == coo.COD_RTA_NORMAL:
+            x["re9901"] += 1
+            if tipo == "SOPORTES":
+                x["soportes"] += 1
+        elif f not in sin_rad_set and tipo != "CALIDAD":
+            x["sin_respuesta"] += 1
+    # El valor glosado de cada factura: el que suma su DETALLE de VCO, servicio
+    # por servicio. Sumar glosa por glosa cuenta dos veces el servicio que
+    # tiene dos glosas (09-11-2026: $3.035 millones en vez de $2.839).
+    mapa_det = {coo.norm_header(h): i for i, h in enumerate(h_det)}
+    i_det_f = mapa_det.get(coo.norm_header("numero_factura"))
+    i_det_v = mapa_det.get(coo.norm_header("valor_glosado"))
+    if i_det_f is not None and i_det_v is not None:
+        for fila in f_det:
+            f = coo.norm_factura(fila[i_det_f])
+            if f in info:
+                info[f]["valor"] += _numero(fila[i_det_v])
+    valor_total = round(sum(x["valor"] for x in info.values()), 2)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_COOSALUD_3}
+
+
+#: Lo que `_armar_radicacion_y_planilla` le devuelve a `armar`.
+_SALIDAS_DE_ARMAR_COOSALUD_2 = (
+    "archivos",
+    "control",
+    "etiqueta_fecha",
+    "f_rta",
+    "h_rta",
+    "origen",
+    "p_fact",
+    "pos",
+    "res_rta",
+    "sin_rad",
+    "sin_rad_set",
+)
+
+
+def _armar_radicacion_y_planilla(
+    *,
+    avisar,
+    coo,
+    f_fac,
+    f_glo,
+    facturas,
+    fecha_cargue,
+    fuentes,
+    h_fac,
+    h_glo,
+    salida,
+    ultima_glosa,
+) -> dict:
+    """El paquete de COOSALUD, 2 de 6: la radicación del hospital (CO-04) y la planilla de VCO.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar`, con sus comentarios y en el mismo
+    orden: la radicación de cada factura en los libros de Cartera, la planilla de respuestas,
+    las que van sin la radicación de Cartera y la lista de archivos del paquete.
+
+    Corre dentro del `try` de `armar`, que no tiene `except`: si algo falla, el error sigue su
+    camino y el `finally` solo quita los avisos del robot y borra la carpeta de trabajo, que no
+    se asignan aquí (lo comprobó la herramienta de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `armar` lee después.
+    """
+    # 3. La radicación del hospital (CO-04) y la planilla única (CO-06).
+    avisar("Buscando la radicación de cada factura en los libros de Cartera…")
+    recepciones: dict[str, object] = {}
+    control, origen = radicacion(
+        fuentes, {f: (d or date.min) for f, d in ultima_glosa.items()}, recepciones
+    )
+    _guardar_control(salida.parent / ARCHIVO_RADICACION, control)
+    sin_rad = [f for f in facturas if f not in control]
+    avisar("Armando la planilla de VCO…")
+    # P-172: las que no tienen los días de Cartera (la hoja de la BD) se cuentan hasta
+    # la recepción del paquete, la que traen los libros para las demás facturas.
+    h_rta, f_rta, res_rta = coo.generar_respuestas_glosas(
+        h_glo,
+        f_glo,
+        h_fac,
+        f_fac,
+        datetime.combine(fecha_cargue, datetime.min.time()),
+        control,
+        recepciones=recepciones,
+    )
+    # Las que no tienen radicación de Cartera van sin respuesta (abajo): no cuentan
+    # entre las que se contaron hasta el paquete.
+    for clave in ("facturas_hasta_el_paquete", "facturas_sin_la_cuenta_de_cartera"):
+        res_rta[clave] = [f for f in res_rta.get(clave) or [] if f in control]
+    pos = {h: i for i, h in enumerate(h_rta)}
+    p_fact = pos["numero_factura"]
+    sin_rad_set = set(sin_rad)
+    for fila in f_rta:
+        # CO-04: nunca con la radicación de VCO. Va sin respuesta y se nombra.
+        if coo.norm_factura(fila[p_fact]) in sin_rad_set:
+            fila[pos[COL_RAD]] = None
+            fila[pos[COL_DIA]] = None
+            fila[pos[COL_EXT]] = FALTA_RADICACION
+            fila[pos[COL_COD_DESC]] = ""
+            fila[pos[COL_COD]] = ""
+            fila[pos[COL_OBS]] = ""
+    etiqueta_fecha = fecha_cargue.strftime("%d-%m-%Y")
+    archivos: list[dict[str, Any]] = []
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_COOSALUD_2}
+
+
+#: Lo que `_armar_organizar_y_consolidar` le devuelve a `armar`.
+_SALIDAS_DE_ARMAR_COOSALUD_1 = (
+    "f_det",
+    "f_fac",
+    "f_glo",
+    "facturas",
+    "h_det",
+    "h_fac",
+    "h_glo",
+    "por_lote",
+    "ultima_glosa",
+)
+
+
+def _armar_organizar_y_consolidar(
+    *,
+    avisar,
+    contenido,
+    coo,
+    cuenta,
+    org,
+    salida,
+    trabajo,
+) -> dict:
+    """El paquete de COOSALUD, 1 de 6: organizar el zip y consolidar por lote (CO-01, pasos 1 y 2).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar`, con sus comentarios y en el mismo
+    orden: la carpeta de salida, el zip en la carpeta de trabajo, los consolidados de cada lote,
+    unidos, y la última fecha de glosa de cada factura.
+
+    Corre dentro del `try` de `armar`, que no tiene `except`: si algo falla, el error sigue su
+    camino y el `finally` solo quita los avisos del robot y borra la carpeta de trabajo, que no
+    se asignan aquí (lo comprobó la herramienta de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `armar` lee después.
+    """
+    if salida.exists():
+        shutil.rmtree(salida)
+    salida.mkdir(parents=True)
+
+    # 1. Organizar (CO-01 paso 1), con el organizador de siempre.
+    avisar(
+        f"Organizando el ZIP: {cuenta.get('FACTURAS', 0)} cabeceras, "
+        f"{cuenta.get('GLOSAS', 0)} archivos de glosas…"
+    )
+    zip_path = trabajo / "paquete.zip"
+    zip_path.write_bytes(contenido)
+
+    # 2. Consolidar por lote (los consolidados de siempre) y juntar todo.
+    partes_glosas, partes_fact, partes_det = [], [], []
+    por_lote: list[dict[str, Any]] = []
+    for nombre, d in _lotes_del_zip(coo, org, zip_path, trabajo, avisar):
+        destino = salida / "CONSOLIDADOS" / nombre if nombre else salida / "CONSOLIDADOS"
+        destino.mkdir(parents=True, exist_ok=True)
+        coo.escribir_consolidados(destino, f" {nombre}" if nombre else "", d)
+        partes_glosas.append((d["h_glosas"], d["f_glosas"]))
+        partes_fact.append((d["h_fact"], d["f_fact"]))
+        partes_det.append((d["h_det"], d["f_det"]))
+        por_lote.append(
+            {
+                "nombre": nombre or "UNICO",
+                "facturas": len({coo.norm_factura(s["factura"]) for s in d["glosados"]}),
+                "glosas": len(d["f_glosas"]),
+            }
+        )
+    h_glo, f_glo = _unir(partes_glosas)
+    h_fac, f_fac = _unir(partes_fact)
+    h_det, f_det = _unir(partes_det)
+    mapa = {coo.norm_header(h): i for i, h in enumerate(h_glo)}
+    i_fact = mapa[coo.norm_header("numero_factura")]
+    i_fecha = mapa.get(coo.norm_header("fecha_glosa"))
+
+    ultima_glosa: dict[str, date] = {}
+    for fila in f_glo:
+        f = coo.norm_factura(fila[i_fact])
+        fg = coo.a_fecha(fila[i_fecha]) if i_fecha is not None else None
+        ultima_glosa.setdefault(f, fg or date.min)
+        if fg and fg > ultima_glosa[f]:
+            ultima_glosa[f] = fg
+    facturas = sorted(ultima_glosa, key=lambda x: (coo._num_factura(x) or 0, x))
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_COOSALUD_1}
+
+
 def armar(
     contenido: bytes,
     *,
@@ -360,89 +943,53 @@ def armar(
         r.addHandler(avisos_robot)
     trabajo = Path(tempfile.mkdtemp(prefix="paquete_coosalud_"))
     try:
-        if salida.exists():
-            shutil.rmtree(salida)
-        salida.mkdir(parents=True)
-
-        # 1. Organizar (CO-01 paso 1), con el organizador de siempre.
-        avisar(
-            f"Organizando el ZIP: {cuenta.get('FACTURAS', 0)} cabeceras, "
-            f"{cuenta.get('GLOSAS', 0)} archivos de glosas…"
+        # Fase 2b: movido tal cual a `_armar_organizar_y_consolidar`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _armar_coosalud_1 = _armar_organizar_y_consolidar(
+            avisar=avisar,
+            contenido=contenido,
+            coo=coo,
+            cuenta=cuenta,
+            org=org,
+            salida=salida,
+            trabajo=trabajo,
         )
-        zip_path = trabajo / "paquete.zip"
-        zip_path.write_bytes(contenido)
+        f_det = _armar_coosalud_1["f_det"]
+        f_fac = _armar_coosalud_1["f_fac"]
+        f_glo = _armar_coosalud_1["f_glo"]
+        facturas = _armar_coosalud_1["facturas"]
+        h_det = _armar_coosalud_1["h_det"]
+        h_fac = _armar_coosalud_1["h_fac"]
+        h_glo = _armar_coosalud_1["h_glo"]
+        por_lote = _armar_coosalud_1["por_lote"]
+        ultima_glosa = _armar_coosalud_1["ultima_glosa"]
 
-        # 2. Consolidar por lote (los consolidados de siempre) y juntar todo.
-        partes_glosas, partes_fact, partes_det = [], [], []
-        por_lote: list[dict[str, Any]] = []
-        for nombre, d in _lotes_del_zip(coo, org, zip_path, trabajo, avisar):
-            destino = salida / "CONSOLIDADOS" / nombre if nombre else salida / "CONSOLIDADOS"
-            destino.mkdir(parents=True, exist_ok=True)
-            coo.escribir_consolidados(destino, f" {nombre}" if nombre else "", d)
-            partes_glosas.append((d["h_glosas"], d["f_glosas"]))
-            partes_fact.append((d["h_fact"], d["f_fact"]))
-            partes_det.append((d["h_det"], d["f_det"]))
-            por_lote.append(
-                {
-                    "nombre": nombre or "UNICO",
-                    "facturas": len({coo.norm_factura(s["factura"]) for s in d["glosados"]}),
-                    "glosas": len(d["f_glosas"]),
-                }
-            )
-        h_glo, f_glo = _unir(partes_glosas)
-        h_fac, f_fac = _unir(partes_fact)
-        h_det, f_det = _unir(partes_det)
-        mapa = {coo.norm_header(h): i for i, h in enumerate(h_glo)}
-        i_fact = mapa[coo.norm_header("numero_factura")]
-        i_fecha = mapa.get(coo.norm_header("fecha_glosa"))
-
-        ultima_glosa: dict[str, date] = {}
-        for fila in f_glo:
-            f = coo.norm_factura(fila[i_fact])
-            fg = coo.a_fecha(fila[i_fecha]) if i_fecha is not None else None
-            ultima_glosa.setdefault(f, fg or date.min)
-            if fg and fg > ultima_glosa[f]:
-                ultima_glosa[f] = fg
-        facturas = sorted(ultima_glosa, key=lambda x: (coo._num_factura(x) or 0, x))
-
-        # 3. La radicación del hospital (CO-04) y la planilla única (CO-06).
-        avisar("Buscando la radicación de cada factura en los libros de Cartera…")
-        recepciones: dict[str, object] = {}
-        control, origen = radicacion(
-            fuentes, {f: (d or date.min) for f, d in ultima_glosa.items()}, recepciones
+        # Fase 2b: movido tal cual a `_armar_radicacion_y_planilla`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _armar_coosalud_2 = _armar_radicacion_y_planilla(
+            avisar=avisar,
+            coo=coo,
+            f_fac=f_fac,
+            f_glo=f_glo,
+            facturas=facturas,
+            fecha_cargue=fecha_cargue,
+            fuentes=fuentes,
+            h_fac=h_fac,
+            h_glo=h_glo,
+            salida=salida,
+            ultima_glosa=ultima_glosa,
         )
-        _guardar_control(salida.parent / ARCHIVO_RADICACION, control)
-        sin_rad = [f for f in facturas if f not in control]
-        avisar("Armando la planilla de VCO…")
-        # P-172: las que no tienen los días de Cartera (la hoja de la BD) se cuentan hasta
-        # la recepción del paquete, la que traen los libros para las demás facturas.
-        h_rta, f_rta, res_rta = coo.generar_respuestas_glosas(
-            h_glo,
-            f_glo,
-            h_fac,
-            f_fac,
-            datetime.combine(fecha_cargue, datetime.min.time()),
-            control,
-            recepciones=recepciones,
-        )
-        # Las que no tienen radicación de Cartera van sin respuesta (abajo): no cuentan
-        # entre las que se contaron hasta el paquete.
-        for clave in ("facturas_hasta_el_paquete", "facturas_sin_la_cuenta_de_cartera"):
-            res_rta[clave] = [f for f in res_rta.get(clave) or [] if f in control]
-        pos = {h: i for i, h in enumerate(h_rta)}
-        p_fact = pos["numero_factura"]
-        sin_rad_set = set(sin_rad)
-        for fila in f_rta:
-            # CO-04: nunca con la radicación de VCO. Va sin respuesta y se nombra.
-            if coo.norm_factura(fila[p_fact]) in sin_rad_set:
-                fila[pos[COL_RAD]] = None
-                fila[pos[COL_DIA]] = None
-                fila[pos[COL_EXT]] = FALTA_RADICACION
-                fila[pos[COL_COD_DESC]] = ""
-                fila[pos[COL_COD]] = ""
-                fila[pos[COL_OBS]] = ""
-        etiqueta_fecha = fecha_cargue.strftime("%d-%m-%Y")
-        archivos: list[dict[str, Any]] = []
+        archivos = _armar_coosalud_2["archivos"]
+        control = _armar_coosalud_2["control"]
+        etiqueta_fecha = _armar_coosalud_2["etiqueta_fecha"]
+        f_rta = _armar_coosalud_2["f_rta"]
+        h_rta = _armar_coosalud_2["h_rta"]
+        origen = _armar_coosalud_2["origen"]
+        p_fact = _armar_coosalud_2["p_fact"]
+        pos = _armar_coosalud_2["pos"]
+        res_rta = _armar_coosalud_2["res_rta"]
+        sin_rad = _armar_coosalud_2["sin_rad"]
+        sin_rad_set = _armar_coosalud_2["sin_rad_set"]
 
         def anotar(ruta: Path, que_es: str) -> None:
             archivos.append(
@@ -459,253 +1006,99 @@ def armar(
             planilla = salida / f"RESPUESTAS GLOSAS COOSALUD {etiqueta_fecha}.xlsx"
             coo.escribir_respuestas(planilla, h_rta, f_rta)
 
-        # 4. Lo que hay en cada factura.
-        tipo_de = pos.get("tipo_glosa")
-        info: dict[str, dict[str, Any]] = {
-            f: {
-                "glosas": 0,
-                "valor": 0.0,
-                "vence": None,
-                "calidad": 0,
-                "calidad_medicas": 0,
-                "soportes": 0,
-                "re9502": 0,
-                "re9901": 0,
-                "sin_respuesta": 0,
-            }
-            for f in facturas
-        }
-        por_tipo: dict[str, dict[str, float]] = defaultdict(lambda: {"glosas": 0, "valor": 0.0})
-        for fila in f_rta:
-            f = coo.norm_factura(fila[p_fact])
-            x = info[f]
-            x["glosas"] += 1
-            valor = _numero(fila[pos["valor_total_glosa"]]) if "valor_total_glosa" in pos else 0.0
-            tipo = str(fila[tipo_de] or "").strip().upper() if tipo_de is not None else ""
-            por_tipo[tipo or "SIN TIPO"]["glosas"] += 1
-            por_tipo[tipo or "SIN TIPO"]["valor"] += valor
-            vence = _a_date(fila[pos[COL_VENCE]])
-            if vence and (x["vence"] is None or vence < x["vence"]):
-                x["vence"] = vence
-            cod = str(fila[pos[COL_COD]] or "").strip()
-            if tipo == "CALIDAD":
-                x["calidad"] += 1
-                if not cod and f not in sin_rad_set:
-                    x["calidad_medicas"] += 1
-            if cod == coo.COD_RTA_EXTEMPORANEA:
-                x["re9502"] += 1
-            elif cod == coo.COD_RTA_NORMAL:
-                x["re9901"] += 1
-                if tipo == "SOPORTES":
-                    x["soportes"] += 1
-            elif f not in sin_rad_set and tipo != "CALIDAD":
-                x["sin_respuesta"] += 1
-        # El valor glosado de cada factura: el que suma su DETALLE de VCO, servicio
-        # por servicio. Sumar glosa por glosa cuenta dos veces el servicio que
-        # tiene dos glosas (09-11-2026: $3.035 millones en vez de $2.839).
-        mapa_det = {coo.norm_header(h): i for i, h in enumerate(h_det)}
-        i_det_f = mapa_det.get(coo.norm_header("numero_factura"))
-        i_det_v = mapa_det.get(coo.norm_header("valor_glosado"))
-        if i_det_f is not None and i_det_v is not None:
-            for fila in f_det:
-                f = coo.norm_factura(fila[i_det_f])
-                if f in info:
-                    info[f]["valor"] += _numero(fila[i_det_v])
-        valor_total = round(sum(x["valor"] for x in info.values()), 2)
+        # Fase 2b: movido tal cual a `_armar_lo_de_cada_factura`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _armar_coosalud_3 = _armar_lo_de_cada_factura(
+            coo=coo,
+            f_det=f_det,
+            f_rta=f_rta,
+            facturas=facturas,
+            h_det=h_det,
+            p_fact=p_fact,
+            pos=pos,
+            sin_rad_set=sin_rad_set,
+        )
+        info = _armar_coosalud_3["info"]
+        por_tipo = _armar_coosalud_3["por_tipo"]
+        valor_total = _armar_coosalud_3["valor_total"]
 
-        # 5. La verificación (CO-06): glosa por glosa contra el portal, y con el
-        # lector del robot de VCO.
-        avisar("Verificando la planilla glosa por glosa contra los archivos del portal…")
-        verificacion = _verificar(
-            trabajo / NOMBRE_CARGUE, f_rta, pos, planilla, robot, coo, sin_rad_set
+        # Fase 2b: movido tal cual a `_armar_verificar_y_las_listas`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _armar_coosalud_4 = _armar_verificar_y_las_listas(
+            anotar=anotar,
+            avisar=avisar,
+            coo=coo,
+            f_rta=f_rta,
+            facturas=facturas,
+            hoy=hoy,
+            info=info,
+            planilla=planilla,
+            pos=pos,
+            robot=robot,
+            salida=salida,
+            sin_rad=sin_rad,
+            sin_rad_set=sin_rad_set,
+            trabajo=trabajo,
         )
+        con_soporte = _armar_coosalud_4["con_soporte"]
+        grupos = _armar_coosalud_4["grupos"]
+        listas = _armar_coosalud_4["listas"]
+        listas_out = _armar_coosalud_4["listas_out"]
+        piloto = _armar_coosalud_4["piloto"]
+        verificacion = _armar_coosalud_4["verificacion"]
+        # Fase 2b: movido tal cual a `_armar_guardar_plazos_y_calidad`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _armar_coosalud_5 = _armar_guardar_plazos_y_calidad(
+            anotar=anotar,
+            coo=coo,
+            etiqueta_fecha=etiqueta_fecha,
+            f_rta=f_rta,
+            facturas=facturas,
+            grupos=grupos,
+            h_rta=h_rta,
+            info=info,
+            listas=listas,
+            origen=origen,
+            planilla=planilla,
+            pos=pos,
+            salida=salida,
+            sin_rad=sin_rad,
+            sin_rad_set=sin_rad_set,
+            ultima_glosa=ultima_glosa,
+        )
+        calidad = _armar_coosalud_5["calidad"]
 
-        # 6. Plazos, listas, piloto, soportes y calidad.
-        con_rad = [f for f in facturas if f not in sin_rad_set]
-        grupos = _grupos_de_plazo({f: info[f]["vence"] for f in con_rad}, hoy)
-        listas = _listas(grupos)
-        carpeta_listas = salida / "LISTAS VCO"
-        carpeta_listas.mkdir()
-        listas_out = []
-        for numero, nombre, facts in listas:
-            ruta = carpeta_listas / f"LISTA {numero} - {nombre} ({len(facts)}).txt"
-            # Las listas van con el número corto (CO-10): el robot de VCO lo pide así.
-            ruta.write_text(_texto_lista(facts), encoding="utf-8")
-            anotar(ruta, f"Facturas para la ventana {numero} del robot de VCO: {nombre}.")
-            listas_out.append(
-                {"numero": numero, "nombre": nombre, "facturas": len(facts), "archivo": ruta.name}
-            )
-        candidatas = [
-            f
-            for f in con_rad
-            if info[f]["calidad"] == 0
-            and info[f]["soportes"] == 0
-            and info[f]["sin_respuesta"] == 0
-            and info[f]["glosas"] > 0
-        ]
-        piloto = min(candidatas, key=lambda f: (info[f]["glosas"], f)) if candidatas else None
-        if piloto:
-            ruta = carpeta_listas / "PILOTO.txt"
-            ruta.write_text(_texto_lista([piloto]), encoding="utf-8")
-            anotar(ruta, "La factura del piloto (CO-10): pequeña, sin calidad ni soportes.")
-        con_soporte = [f for f in con_rad if info[f]["soportes"]]
-        if con_soporte:
-            ruta = carpeta_listas / f"SOPORTES ({len(con_soporte)}).txt"
-            ruta.write_text(_texto_lista(con_soporte), encoding="utf-8")
-            anotar(
-                ruta,
-                "Las facturas con glosas de SOPORTES a tiempo: el robot adjunta su PDF (CO-11).",
-            )
-        if sin_rad:
-            ruta = salida / f"FALTA LA RADICACION ({len(sin_rad)}).txt"
-            ruta.write_text(_texto_lista(sin_rad), encoding="utf-8")
-            anotar(
-                ruta,
-                "Facturas que no están en ningún libro de Cartera del motor: van sin "
-                "respuesta en la planilla hasta tener su radicación (CO-04).",
-            )
-        ruta = salida / f"FACTURAS_{len(facturas)}_PARA_BASE_DGH.txt"
-        ruta.write_text(_texto_lista(coo.factura_dgh(f) for f in facturas), encoding="utf-8")
-        anotar(
-            ruta,
-            "Las facturas del paquete con el número largo: con ellas el robot del PC busca la "
-            "base de DGH («Buscar la base en el PC», filtrar_base_dgh.py --buscar).",
+        # Fase 2b: movido tal cual a `_armar_el_resumen_y_el_zip`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _armar_coosalud_6 = _armar_el_resumen_y_el_zip(
+            archivos=archivos,
+            avisar=avisar,
+            avisos_robot=avisos_robot,
+            calidad=calidad,
+            codigo=codigo,
+            con_soporte=con_soporte,
+            control=control,
+            coo=coo,
+            etiqueta_fecha=etiqueta_fecha,
+            f_rta=f_rta,
+            facturas=facturas,
+            fecha_cargue=fecha_cargue,
+            grupos=grupos,
+            hoy=hoy,
+            info=info,
+            listas_out=listas_out,
+            origen=origen,
+            piloto=piloto,
+            planilla=planilla,
+            por_lote=por_lote,
+            por_tipo=por_tipo,
+            res_rta=res_rta,
+            salida=salida,
+            sin_rad=sin_rad,
+            valor_total=valor_total,
+            verificacion=verificacion,
         )
-        # Lo de cada factura queda guardado: con eso sale el Excel del GI (CO-31), con lo
-        # mismo que fue a VCO.
-        lista_de = {f: numero for numero, _nombre, facts in listas for f in facts}
-        _guardar_facturas(
-            salida.parent / ARCHIVO_FACTURAS,
-            {
-                f: {
-                    "valor": round(info[f]["valor"], 2),
-                    "glosas": info[f]["glosas"],
-                    "ultima_glosa": ultima_glosa[f].isoformat()
-                    if ultima_glosa.get(f) and ultima_glosa[f] != date.min
-                    else None,
-                    "codigo": " Y ".join(
-                        c
-                        for c, n in (
-                            (coo.COD_RTA_EXTEMPORANEA, info[f]["re9502"]),
-                            (coo.COD_RTA_NORMAL, info[f]["re9901"]),
-                        )
-                        if n
-                    ),
-                    "lista": lista_de.get(f),
-                    "sin_radicacion": f in sin_rad_set,
-                }
-                for f in facturas
-            },
-        )
-        plazos = _escribir_plazos(salida, etiqueta_fecha, facturas, info, grupos, sin_rad, origen)
-        anotar(plazos, "Los plazos de cada factura (CO-03) y de dónde salió su radicación.")
-        calidad = _escribir_calidad(salida, etiqueta_fecha, h_rta, f_rta, pos, sin_rad_set, coo)
-        if calidad:
-            anotar(
-                calidad["ruta"],
-                "Las glosas de CALIDAD a tiempo, para las médicas (CO-09). El médico lo "
-                "asigna el área.",
-            )
-        if planilla:
-            anotar(
-                planilla,
-                "La planilla de VCO (hoja BASE), con todos los lotes juntos (CO-06). La que "
-                "lee el robot de VCO.",
-            )
-        for consolidado in sorted((salida / "CONSOLIDADOS").rglob("*.xlsx")):
-            anotar(consolidado, "Consolidado del portal VCO, por lote de 300 (CO-01).")
-
-        # 7. El resumen.
-        n_glosas = len(f_rta)
-        resumen = {
-            "tipo": TIPO,
-            "fecha_cargue": fecha_cargue.isoformat(),
-            "hoy": hoy.isoformat(),
-            "facturas": len(facturas),
-            "glosas": n_glosas,
-            "valor_glosado": valor_total,
-            "lotes": por_lote,
-            "por_tipo": [
-                {"tipo": t, "glosas": int(v["glosas"]), "valor": round(v["valor"], 2)}
-                for t, v in sorted(por_tipo.items(), key=lambda kv: -kv[1]["glosas"])
-            ],
-            "respuestas": {
-                "RE9502": sum(x["re9502"] for x in info.values()),
-                "RE9901": sum(x["re9901"] for x in info.values()),
-                "calidad_medicas": sum(x["calidad_medicas"] for x in info.values()),
-                "sin_radicacion_glosas": sum(info[f]["glosas"] for f in sin_rad),
-                "sin_texto": sum(x["sin_respuesta"] for x in info.values()),
-                "facturas_extemporaneas": sum(
-                    1 for x in info.values() if x["re9502"] and not x["re9901"]
-                ),
-            },
-            "radicacion": {
-                "fuentes": [
-                    {"etiqueta": e, "facturas": n}
-                    for e, n in Counter(origen.values()).most_common()
-                ],
-                "con": len(control),
-                "sin": len(sin_rad),
-                "sin_lista": sin_rad[:60],
-                "planilla": planilla is not None,
-            },
-            "verificacion": verificacion,
-            "plazos": [
-                {
-                    "grupo": nombre,
-                    "facturas": len(facts),
-                    "valor": round(sum(info[f]["valor"] for f in facts), 2),
-                    "glosas": sum(info[f]["glosas"] for f in facts),
-                }
-                for nombre, facts in grupos
-            ],
-            "listas": listas_out,
-            "piloto": {"factura": piloto, "glosas": info[piloto]["glosas"]} if piloto else None,
-            "soportes": len(con_soporte),
-            "calidad": (
-                {k: v for k, v in calidad.items() if k != "ruta"}
-                if calidad
-                else {"glosas": 0, "facturas": 0}
-            ),
-            "avisos": avisos_robot.textos[:30],
-            "resumen": {
-                "facturas": len(facturas),
-                "glosas_en_la_lista": n_glosas,
-                "valor_en_la_lista": valor_total,
-                "entidades": 1,
-                "hallazgos": len(sin_rad),
-            },
-        }
-        rec_paquete = res_rta.get("recepcion_paquete")
-        resumen["radicacion"]["recepcion_paquete"] = (
-            rec_paquete.isoformat() if rec_paquete else None
-        )
-        resumen["radicacion"]["hasta_el_paquete"] = len(
-            res_rta.get("facturas_hasta_el_paquete") or []
-        )
-        for linea in coo.lineas_de_la_recepcion_del_paquete(
-            res_rta, "súbala con el ZIP en la hoja de radicación de Cartera de este paquete"
-        ):
-            resumen["avisos"].insert(0, linea)
-        if res_rta.get("fecha_glosa_ilegible"):
-            resumen["avisos"].insert(
-                0,
-                f"{len(res_rta['fecha_glosa_ilegible'])} glosa(s) con la fecha_glosa vacía o "
-                "ilegible: se contestaron de fondo (RE9901), sin afirmar extemporaneidad.",
-            )
-        leeme = _escribir_leeme(salida, codigo, etiqueta_fecha, resumen, archivos)
-        archivos.insert(
-            0,
-            {
-                "nombre": leeme.name,
-                "ruta": leeme.name,
-                "bytes": leeme.stat().st_size,
-                "que_es": "Qué es cada archivo, las cifras y cómo se comprobó.",
-            },
-        )
-        resumen["archivos"] = archivos
-        avisar("Empacando la entrega…")
-        resumen["zip"] = _empacar(salida, codigo, etiqueta_fecha)
+        resumen = _armar_coosalud_6["resumen"]
         return resumen
     finally:
         for r in registros:

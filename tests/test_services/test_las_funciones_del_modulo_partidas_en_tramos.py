@@ -13,21 +13,17 @@ pasa revienta solo el día en que ese camino corre. Aquí se mira el código.
 from __future__ import annotations
 
 import ast
-import importlib
 import re
-from pathlib import Path
 
 import pytest
 
-from tests.el_analisis import TRAMOS_DE_LAS_FUNCIONES
+from tests.el_analisis import TRAMOS_DE_LAS_FUNCIONES, donde_esta
 
 
 def _es_coordinadora(ruta: str) -> bool:
     """La que guarda lo sabido en un dict (`_guardar(sabido, {…})`). Las de llamadas escritas
     (Fase 2b, parte 3) las mira `test_las_funciones_partidas_con_llamadas_escritas.py`."""
-    modulo, _, nombre = ruta.rpartition(".")
-    arbol = ast.parse(Path(importlib.import_module(modulo).__file__).read_text(encoding="utf-8"))
-    funcion = next(n for n in arbol.body if getattr(n, "name", None) == nombre)
+    _, funcion, _ = donde_esta(ruta)
     return any(
         isinstance(s, ast.Expr)
         and isinstance(s.value, ast.Call)
@@ -40,14 +36,11 @@ def _es_coordinadora(ruta: str) -> bool:
 CASOS = [(r, t) for r, t in TRAMOS_DE_LAS_FUNCIONES.items() if _es_coordinadora(r)]
 
 
-def _arbol(ruta: str) -> tuple[ast.Module, dict[str, ast.FunctionDef]]:
-    modulo, _, _ = ruta.rpartition(".")
-    archivo = Path(importlib.import_module(modulo).__file__)
-    arbol = ast.parse(archivo.read_text(encoding="utf-8"))
-    funciones = {
-        n.name: n for n in arbol.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    return arbol, funciones
+def _arbol(ruta: str) -> tuple[ast.Module, dict[str, ast.AST]]:
+    """El árbol del módulo y sus funciones del primer nivel, más la función partida con su propio
+    nombre, aunque sea un método (desde la parte 4 de la Fase 2b)."""
+    arbol, funcion, funciones = donde_esta(ruta)
+    return arbol, {**funciones, ruta.rpartition(".")[2]: funcion}
 
 
 def _llamadas(funcion: ast.AST, tramos: tuple[str, ...]) -> list[tuple[ast.stmt, ast.Call]]:

@@ -79,11 +79,10 @@ class TestUnoLaNormaDerogadaYaNoVaDePrimera:
     def test_las_plantillas_ya_sembradas_se_corrigen_solas(self):
         """El seed del banco solo CREA lo que falta; sin esto, la base del
         hospital se quedaría con el texto viejo para siempre."""
-        import inspect
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        from app import main
-
-        src = inspect.getsource(main.lifespan)
+        # Desde la Fase 2b (parte 4, 11-12-2026) el arranque está partido en tramos.
+        src = fuente_con_sus_tramos("app.arranque.ciclo.lifespan")
         assert "_MARCAS_NORMA_VIGENTE" in src
         assert "hus_actualizadas" in src
 

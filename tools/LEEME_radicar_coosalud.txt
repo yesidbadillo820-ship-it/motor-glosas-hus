@@ -1,5 +1,18 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 11-12-2026 (v7). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 14-12-2026 (v8). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v8 (14-12-2026): CADA ACUSE QUEDA SOLO EN LA CARPETA DE SU ENV.
+Yesid, 14-12-2026: «organizar los [...] DESCARGAS DE ACUSE en sus respectivas
+carpetas como se habia acordado, dejandolos solo asi», con el ejemplo
+KARIN\ENV-239688-\Acuse_HUS587764.pdf, al lado de IMG y RIPS.
+- La opción 6 (ORGANIZAR ACUSES), y el modo TODO al final de cada vuelta, ya no
+  copian el acuse: lo pasan a su ENV, y sale de DESCARGAS DE ACUSE.
+- No pisa nada. Se quedan en DESCARGAS, para revisar, los acuses de una
+  factura que tiene en su ENV otro acuse distinto, que está en dos ENV (si el
+  registro no dice cuál) o cuya carpeta no se encontró.
+- Si en el ENV ya estaba el mismo acuse (las copias de antes de la v8), el de
+  DESCARGAS se guarda en la carpeta Salida, ACUSES_QUITADOS_DE_DESCARGAS.
+- Todo queda en la lista ORGANIZAR_ACUSES_*.csv (columnas Desde y Hacia).
 
 v7 (11-12-2026): TODO EN UN SOLO COMANDO, y no para hasta que no quede nada.
 Yesid, 11-12-2026: «que hago todos esos paso en un solo comando» y «que no se
@@ -13,7 +26,7 @@ salga okay».
      4), de a una: abre la siguiente cuando usted ya entró al portal en la
      anterior (correo, clave y el código de 6 números). Cada una trabaja sus
      carpetas ENV y se cierra sola al terminar.
-  4. Si una factura falla, sigue con la otra. Al final de cada vuelta copia los
+  4. Si una factura falla, sigue con la otra. Al final de cada vuelta pasa los
      acuses a su ENV (opción 6), deja la lista REVISAR en Excel para el equipo y
      un ZIP (CORRIDA_COOSALUD.zip, en la carpeta Salida) para mandarle a Claude.
   5. Vuelve a leer todas las carpetas a los 2 minutos (5 si no avanzó nada) y
@@ -193,8 +206,9 @@ QUÉ HACE, FACTURA POR FACTURA
    llegó y cuál no está en la carpeta.
 5. Anota todo en REGISTRO_RADICACION.csv (se abre con Excel): número de
    radicación (RAD-...), estado, motivo del rechazo y los archivos subidos.
-6. La opción 6 (ORGANIZAR ACUSES) copia cada acuse a la carpeta de su ENV, al
-   lado de IMG y RIPS. Copia: no borra ni pisa nada.
+6. La opción 6 (ORGANIZAR ACUSES) pasa cada acuse a la carpeta de su ENV, al
+   lado de IMG y RIPS (v8). No pisa nada: en DESCARGAS DE ACUSE solo quedan los
+   que hay que revisar.
 
 =====================================================================
 LO QUE NO ENVÍA (queda en el registro como REVISAR)
@@ -286,7 +300,10 @@ facturas ya mandadas: tarda mucho, son miles.
 =====================================================================
 DÓNDE QUEDA CADA COSA
 =====================================================================
-- Acuses: COOSALUD\DESCARGAS DE ACUSE (y, con la opción 6, en cada ENV).
+- Acuses: en la carpeta de su ENV, al lado de IMG y RIPS. Se bajan a
+  COOSALUD\DESCARGAS DE ACUSE y la opción 6 los pasa a su ENV; en DESCARGAS
+  solo quedan los que hay que revisar. Los que ya estaban iguales en su ENV:
+  ACUSES_QUITADOS_DE_DESCARGAS, en la carpeta de salida.
 - Registro, fotos, la lista de ORGANIZAR y el Excel de Mis facturas que bajó
   el robot (MIS_FACTURAS_ddmmaaaa_hhmmss.xlsx):
   D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026

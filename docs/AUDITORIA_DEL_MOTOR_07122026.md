@@ -53,6 +53,8 @@ está al final (sección 5), para que no se pierda con el chat.
   11-12, en la rama `opencode/auditoria-fase-2b-2`: sección 3v.
 - La Fase 2b (ninguna función del motor de más de 300 renglones), su tercera parte, el
   11-12, en la rama `opencode/auditoria-fase-2b-3`: sección 3w.
+- La Fase 2b (ninguna función del motor de más de 300 renglones), su cuarta parte, el
+  11-12, en la rama `opencode/auditoria-fase-2b-4`: sección 3x.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -198,6 +200,36 @@ de la Fase 1, para que las dos no choquen en los documentos.
 manejadores de `index.html` a archivos (o darles nonce): es trabajo de semanas, pantalla por
 pantalla, y los avisos de una sesión de prueba dicen por dónde empezar. Y la renovación
 silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minutos.
+
+**3.4, lo que faltó: las exportaciones (11-12-2026, rama
+`opencode/auditoria-fase-3-4-exportaciones`).** El plan pedía «límites por costo en rutas de
+IA y exportación», y la señal de la sección 7, «todas las de IA y exportación». El 07-12 solo
+se pusieron las 13 de IA. Lo vio Claude el 11-12, al repasar la sección 7 con la orden de
+Yesid «sigue y no te detengas, completa todo el plan». De las 90 rutas que entregan un
+archivo, en 27 archivos, solo una tenía tope, y era de IA.
+
+| Qué arma la ruta | Tope por minuto, por persona | Rutas |
+|---|---|---|
+| El motor entero, o un informe de muchas entidades | 10 | 22 |
+| Un paquete de muchos documentos, o una acción que lo arma | 30 | 15 |
+| Un documento: el de una glosa, un acta, un oficio | 60, como «Analizar» | 24 |
+| Un archivo ya guardado, los avisos en vivo, los archivos fijos de la página | sin tope, cada una con su razón | 28 |
+
+- **Cómo.** `tope_por_minuto` (`app/core/rate_limit.py`) va en la ruta como dependencia, no
+  como `@limiter.limit`: con las anotaciones diferidas, que usan 12 de los 21 archivos
+  tocados, el decorador no deja arrancar el motor (lo que pasó el 08-12). Cuenta en el
+  mismo almacén y con la misma llave que los topes de IA: la persona, o la dirección si no
+  hay sesión. Cada ruta lleva su propia cuenta.
+- **Los robots no lo alcanzan.** El que más baja, el PDF radicable de cada factura
+  (`tools/radicador_comun.py`), pide uno por factura, entre los pasos del portal. El ZIP de
+  lo LISTO de la página nueva va de a 50 por pedido, uno tras otro.
+- **Lo propuso Claude, y Yesid lo aprobó el 13-12-2026** («Si me sirve los topes, agregalos»): los tres topes y qué
+  ruta va en cuál (P-323). Si alguna vez hacen falta otros números, se cambian en la ruta, y
+  la prueba dice cuál lleva cuál.
+- **La prueba.** `tests/test_api/test_las_exportaciones_tienen_tope.py`: cada ruta con su
+  tope, una guardia que no deja entrar una ruta nueva que entregue un archivo sin tope ni
+  razón, y la undécima exportación de todas las glosas en un minuto responde 429 con «Espere
+  un minuto».
 
 ## 3d. La Fase 4.1, hecha (08-12-2026, rama `opencode/auditoria-fase-4`)
 
@@ -1395,6 +1427,137 @@ pueden crecer, y cada una pide algo que el método de los tramos todavía no hac
   un `try` cuyo `except` mira lo que alcanzó a pasar;
 - `_procesar_filas_conceptos` (322): es un método, y los tramos de esta parte son funciones del
   módulo.
+## 3x. La Fase 2b, cuarta parte: las funciones grandes que pedían algo más (11-12-2026, rama `opencode/auditoria-fase-2b-4`)
+
+Después de la tercera parte quedaban siete funciones de más de 300 renglones, y cada una pedía
+algo que el método de los tramos todavía no hacía (sección 3w). Esta parte le enseña eso a la
+herramienta y parte las siete, más una octava que tenía exactamente 300 renglones
+(`_portada_del_consolidado`, la portada del PDF consolidado): la auditoría pide menos de 300.
+Son 8 en total, con el mismo método: tramos con nombre, movidos tal cual, con sus
+comentarios y en el mismo orden. Siguen las órdenes de Yesid que cita la sección 3u.
+
+Sale de la rama de la tercera parte, con `motor-glosas` traída antes con un merge normal (sin
+forzar nada). Así `armar` de COOSALUD se parte en la versión del #1506, la que ya está
+fusionada, y el PR no choca con ella.
+
+`motor-glosas` se trajo hasta el #1512, sin el #1514 (COOSALUD v7). Con el #1514 la batería
+sale en ROJO por una prueba que no es de esta parte: su `.cmd` nuevo se cierra sin pausa, y eso
+lo arregla el #1516. Esta parte no toca ninguno de los 9 archivos del #1514, así que se
+fusionan sin chocar.
+
+El 14-12, cuando Yesid ya había fusionado hasta el #1520, GitHub marcó choques en este PR y en
+el de la 3.4 sin que hubiera un solo renglón en conflicto: la rama y `motor-glosas` tenían dos
+bases de fusión distintas. Se trajo `motor-glosas` otra vez, ya con el #1514 y el #1516, con un
+merge normal.
+
+| Archivo | Función | Antes | Ahora | Tramos (renglones) |
+|---|---|---|---|---|
+| `app/services/recepcion_service.py` | `RecepcionService._procesar_filas_conceptos` | 322 | 262 | `_conceptos_la_cache_y_lo_tomado` (67); `_conceptos_el_texto_de_cada_glosa_y_guardar` (48) |
+| `app/services/recepcion_service.py` | `RecepcionService._procesar_filas_hoja` | 497 | 282 | `_hoja_los_datos_de_la_fila` (63); `_hoja_plazos_estado_y_campos` (187); `_hoja_actualizar_la_que_ya_estaba` (139); `_hoja_contar_la_fila` (87) |
+| `app/api/routers/analizar.py` | `_analizar_impl` | 461 | 231 | `_analizar_impl_la_entrada` (87); `_analizar_impl_el_texto_y_la_plata` (86); `_analizar_impl_los_soportes_subidos` (95); `_analizar_impl_la_fecha_y_la_tarifa` (109); `_analizar_impl_la_ia_y_guardar` (132) |
+| `app/arranque/ciclo.py` | `lifespan` | 1.869 | 185 | `_arranque_la_base_y_los_primeros_campos` (231); `_arranque_el_historial_y_adres` (174); `_arranque_buzon_bitacora_y_plata` (200); `_arranque_indices_y_preauditoria` (247); `_arranque_textos_usuarios_y_contratos` (240); `_arranque_mesa_alembic_y_sesion_nueva` (149); `_arranque_contratos_y_usuarios` (219); `_arranque_plantillas_y_banco_hus` (244); `_arranque_clausulas_y_cierre_de_semillas` (146); `_arranque_programadores_y_vigias` (103) |
+| `app/services/paquete_coosalud.py` | `armar` | 376 | 186 | `_armar_organizar_y_consolidar` (69); `_armar_radicacion_y_planilla` (67); `_armar_lo_de_cada_factura` (79); `_armar_verificar_y_las_listas` (91); `_armar_guardar_plazos_y_calidad` (77); `_armar_el_resumen_y_el_zip` (130) |
+| `app/services/glosa_service.py` | `_revision_lo_que_bloquea_y_el_banco._defectos_que_bloquean` | 524 | 57 | `_bloquean_tarifa_clinica_y_regimen` (202); `_bloquean_soportes_valor_y_plazos` (236); `_bloquean_lo_ultimo_y_la_lista` (156) |
+| `app/services/glosa_service.py` | `GlosaService._la_revision_del_escrito_de_la_ia` | 1.006 | 294 | `_revision_citas_tarifa_y_contrato` (119); `_revision_lo_que_bloquea_y_el_banco` (221); `_revision_lo_que_pide_el_reintento` (87) |
+| `app/services/dictamen_pdf.py` | `_portada_del_consolidado` | 300 | 277 | `_portada_lo_que_no_trae` (69) |
+
+Entre todas pasan de 5.355 a 1.774 renglones; los 34 tramos miden de 48 a
+247.
+
+**Lo que la herramienta hace ahora** (`partir2.py`, en el borrador de la sesión; las partes 1 a 3
+siguen con la de antes):
+
+- **Métodos.** El tramo va al módulo, antes de la clase, y recibe `self` como cualquier otra
+  variable. No se mueve nada que use `super()` sin argumentos, `__class__` ni un nombre con `__`
+  (Python los cambia dentro de la clase).
+- **Funciones internas.** Una función definida dentro de otra (`_defectos_que_bloquean`, dentro
+  de la revisión del escrito de la IA) también se parte. Lo que lee de la función de afuera se
+  le pasa al tramo por su nombre, y solo si se puede demostrar que siempre existe cuando se la
+  llama: la función de afuera lo asigna seguro antes de definirla (también en sus `except`) y
+  nunca lo borra. Si no, la herramienta se niega. Un caso armado mostró por qué: si el tramo lo
+  recibiera como «no existía», la función interna dejaría de nombrarlo, Python ya no se lo
+  guardaría y llegaría siempre como «no existía».
+- **Dentro de un `try`.** Si algo falla a la mitad del tramo, lo que el tramo alcanzó a asignar se
+  pierde, porque vivía en el tramo. Por eso la herramienta exige que nada de lo que corre después
+  del error lo lea: ni el `except`, ni el `finally`, ni —si el `except` se traga el error— lo que
+  sigue después del `try`, salvo que lo vuelva a asignar antes de leerlo. Lo que sigue se recorre
+  en el orden en que de verdad corre, subiendo por los bloques que lo contienen.
+- **Dentro de un ciclo.** Lo que viene de la vuelta anterior entra como entra lo de antes, y lo
+  que la vuelta siguiente lee sale como sale lo de después. Con un `try` que se traga el error y
+  sigue con la fila siguiente (la recepción del DGH), la vuelta siguiente tampoco puede leer lo
+  que el tramo dejó a medias.
+- **`global`, `async` y los `except X as e`.** Lo que la función declara `global` no se asigna en
+  un tramo; un tramo con `await` es `async` y se llama con `await`; y la `e` de un
+  `except X as e` de adentro del tramo no sale de él (Python la borra al salir del `except`),
+  salvo que algo de después la lea sin volver a ligarla: en ese caso la herramienta se niega.
+
+Por esa regla del error a la mitad, en la recepción de la hoja del DGH los dos contadores que
+pasan de una fila a otra (`en_cero` y `conservaron`) se quedan en el método. En `_analizar_impl`
+se quedan afuera las dos sentencias que rescatan el número de la factura, porque el `except` del
+OCR lo lee. En el arranque, el `global` del motor ya revisado, el `yield` y el apagado se quedan
+en `lifespan`. En la revisión del escrito de la IA se quedan las tres sentencias que asignan lo
+que la revisión devuelve (la lista de defectos, los documentos a la vista y el ciclo del
+reintento), porque su `try` se traga el error y devuelve lo que alcanzó a quedar.
+
+**Cómo se comprobó, función por función y sin llamar a la IA:**
+
+1. **Casos armados a propósito.** Trece casos pequeños: en siete la herramienta debe partir, y
+   la función da lo mismo antes y después, también cuando falla a la mitad. En los otros seis
+   debe negarse: un contador dentro del `try` de un ciclo, un `except` que lee lo del tramo, lo
+   que se lee después de un `try` que se traga el error, un `global` asignado, una `e` que se
+   lee después y una función interna que lee de afuera algo que puede no existir. Y al revés:
+   obligada a partir donde se niega, el resultado cambia (el contador da 2 en vez de 3; el texto
+   da «nada» en vez de «x»). Eso muestra que la negativa tiene razón.
+2. **Las funciones internas que cruzan tramos:** ninguna, con la revisión de la tabla de
+   símbolos de Python, ahora para tramos en cualquier bloque.
+3. **El rearmado:** con cada tramo puesto donde se lo llama, la función queda idéntica a la de
+   antes, árbol contra árbol, y el resto del archivo también. Hay una sola salvedad: los docstrings
+   de las funciones internas se comparan sin su sangría (`inspect.cleandoc`), porque el formateador
+   los vuelve a sangrar al cambiar de nivel. Cualquier otro texto se compara tal cual.
+4. **El alcance exacto:** todo nombre que un tramo busca afuera existe en el módulo o es de
+   Python (0 errores en las 8).
+5. **Las pruebas de cada módulo**, después de cada corte: la recepción, el paquete de COOSALUD
+   (en `motor-glosas`), el arranque (también la de los `ALTER` congelados y la que corre el
+   arranque de verdad) y `_analizar_impl`.
+6. **Las pruebas que leen el código como texto** lo leen ahora con sus tramos: cuatro de
+   `_analizar_impl` y cuatro del arranque (la del vigía del bucle salió en la primera
+   batería: leía el arranque desde «async def lifespan» hacia abajo, y el encendido del vigía
+   quedó en un tramo). `fuente_con_sus_tramos` sirve también para métodos, y
+   las dos pruebas de la estructura de los tramos encuentran un método o una función interna con
+   `donde_esta`. El texto del análisis (`fuente_del_analisis`, que leen 48 pruebas) incluye ahora
+   también los tramos del módulo de `glosa_service`, puestos donde se los llama: si no, una prueba
+   de «esto ya no está» pasaría sola.
+7. **La prueba del tope de 300:** `TODAVIA_PASAN` queda con ninguna: ninguna función de `app/` pasa de 300 renglones. Y pide ahora lo que pide la
+   auditoría, «menos de 300»: una función de exactamente 300 también falla (así apareció la
+   portada del PDF consolidado).
+8. **La batería completa:** VERDE: 40.407 pruebas pasan y 110 se saltan, en 27 min 4 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,63 % (el piso de la Fase 1.3 sigue en 88,30 %).
+   La primera corrida (11-12, de 21:05 a 21:33 en Bogotá) salió en ROJO: 19 de 40.287. Una
+   era de aquí, la del vigía (punto 6). Las otras 18 venían de `motor-glosas`: 17 pruebas del
+   robot de COOSALUD y de su informe necesitan `pypdf`, que no está en `requirements-dev.txt` y
+   faltaba en este equipo (se instaló, como la instala `RADICAR_COOSALUD.cmd` en el PC), y la
+   del `.cmd` sin pausa del #1514.
+   La batería final de esta parte y la 3.4 juntas (14-12, ya con el #1514 y el #1516) salió en
+   ROJO por una sola prueba, que no es de esta parte: la de la lista de la Papelera
+   (`test_trae_por_que_cuando_y_quien`) tenía escrita la fecha del 12-11-2026, y la lista solo
+   muestra lo borrado en los últimos 30 días. Desde el 12-12 a la 1:05 p. m. de Bogotá fallaba
+   en todas las ramas, también en `motor-glosas`. Ahora usa la fecha de ayer, a la misma hora.
+
+**Lo que se vio de paso, y se arregló (en la herramienta, no en el motor).**
+
+- Al correr un tramo hacia la izquierda también se corrían los renglones de adentro de un texto
+  de varios renglones, y ese texto cambiaba. El rearmado lo encontró en un docstring. Ahora esos
+  renglones quedan tal cual.
+- Para saber qué corre después de un `try`, la herramienta revisaba todas las sentencias de
+  abajo, una por una y fuera de su sitio. Eso podía dar avisos falsos y también tapar uno: la
+  primera vez, el arranque pasó la revisión por un golpe de suerte de ese mismo defecto. Ahora lo
+  que sigue se recorre en el orden en que de verdad corre, y el arranque pasa por la razón
+  correcta.
+- El formateador juntó en un solo texto las dos partes de un mensaje del registro que se movió
+  («Defectos detectados en primera respuesta»). El árbol es idéntico y el mensaje que sale es el
+  mismo, pero una prueba buscaba el texto partido en dos; ahora mira el árbol.
+
+**Lo que queda.** Nada: ninguna función de `app/` pasa de 300 renglones. La señal de la sección
+7 de la auditoría («función más grande: menos de 300») se cumple.
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,

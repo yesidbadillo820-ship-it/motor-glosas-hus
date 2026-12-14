@@ -1,4 +1,4 @@
-"""Ninguna función del motor pasa de 300 renglones, y las que todavía pasan no crecen.
+"""Ninguna función del motor llega a 300 renglones, y las que todavía llegan no crecen.
 
 Auditoría del motor (`docs/AUDITORIA_DEL_MOTOR_07122026.md`), sección 7, «Cómo sabremos que
 mejoró»: la función más grande, que era `analizar` con 9.327 renglones, debe quedar en menos
@@ -11,6 +11,9 @@ también las anidadas y los métodos:
 - ninguna pasa de 300 renglones, salvo las de `TODAVIA_PASAN`;
 - esas no pueden crecer: su número es el tamaño que tenían al anotarlas;
 - y la que baja de 300 sale de la lista, para que la lista diga siempre la verdad.
+
+Desde la parte 4 (11-12-2026) falla también una de exactamente 300: la auditoría pide «menos
+de 300».
 
 Si una de la lista de verdad tiene que crecer, se sube su número aquí, en el mismo cambio y
 con la razón en el mensaje. Es la misma idea de la regla de las redes de `CLAUDE.md` (no se
@@ -31,19 +34,8 @@ APP = Path(__file__).resolve().parents[2] / "app"
 #: Las que todavía pasan de 300, con su tamaño al anotarlas. Ninguna puede crecer. Cada una
 #: pide algo que el método de los tramos todavía no hace (sección 3w de la guía):
 TODAVIA_PASAN: dict[str, int] = {
-    # Un `yield` entre el arranque y el apagado, un `global` y los ALTER congelados.
-    "app.arranque.ciclo.lifespan": 1869,
-    # Sus funciones internas leen variables de afuera que pueden no existir.
-    "app.services.glosa_service.GlosaService._la_revision_del_escrito_de_la_ia": 1006,
-    "app.services.glosa_service.GlosaService._la_revision_del_escrito_de_la_ia._defectos_que_bloquean": 524,
-    # El grueso está dentro de un ciclo (447 renglones) que sigue de largo con `continue`.
-    "app.services.recepcion_service.RecepcionService._procesar_filas_hoja": 497,
-    # El grueso está dentro de un `try` cuyo `except` mira lo que alcanzó a pasar.
-    "app.api.routers.analizar._analizar_impl": 461,
-    # Ídem. Tenía 350 en la base de la Fase 2b; el #1506 (11-12) la dejó en 376.
-    "app.services.paquete_coosalud.armar": 376,
-    # Es un método: los tramos de la parte 3 son funciones del módulo.
-    "app.services.recepcion_service.RecepcionService._procesar_filas_conceptos": 322,
+    # Vacía desde la parte 4 de la Fase 2b (11-12-2026): ninguna función de `app/` llega
+    # a 300 renglones.
 }
 
 
@@ -78,11 +70,11 @@ def test_mide_todo_el_motor():
 
 def test_ninguna_otra_funcion_pasa_de_300():
     grandes = {
-        nombre: n for nombre, n in _tamanos().items() if n > TOPE and nombre not in TODAVIA_PASAN
+        nombre: n for nombre, n in _tamanos().items() if n >= TOPE and nombre not in TODAVIA_PASAN
     }
     assert not grandes, (
-        f"Estas funciones pasan de {TOPE} renglones: {grandes}. La auditoría pide que ninguna "
-        "pase (sección 7). Pártala en tramos con nombre, movidos tal cual, como las de la "
+        f"Estas funciones tienen {TOPE} renglones o más: {grandes}. La auditoría pide menos "
+        f"de {TOPE} (sección 7). Pártala en tramos con nombre, movidos tal cual, como las de la "
         "Fase 2b."
     )
 
@@ -103,10 +95,10 @@ def test_las_que_todavia_pasan_no_crecen():
 def test_la_lista_dice_la_verdad():
     tamanos = _tamanos()
     sobran = {
-        nombre: tamanos.get(nombre) for nombre in TODAVIA_PASAN if tamanos.get(nombre, 0) <= TOPE
+        nombre: tamanos.get(nombre) for nombre in TODAVIA_PASAN if tamanos.get(nombre, 0) < TOPE
     }
     assert not sobran, (
-        f"Ya no pasan de {TOPE} (o ya no existen): {sobran}. Quítelas de `TODAVIA_PASAN`."
+        f"Ya tienen menos de {TOPE} (o ya no existen): {sobran}. Quítelas de `TODAVIA_PASAN`."
     )
 
 

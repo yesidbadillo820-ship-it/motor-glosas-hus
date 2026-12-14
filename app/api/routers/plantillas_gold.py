@@ -21,6 +21,7 @@ from app.database import get_db
 from app.models.db import GlosaRecord, PlantillaGoldRecord, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
 from app.utils.html_a_texto import quitar_cuadros_de_trabajo
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/plantillas-gold", tags=["plantillas-gold"])
 
@@ -461,7 +462,7 @@ def marcar_usos(db: Session, plantilla_ids: list[int]):
     db.commit()
 
 
-@router.get("/export.json")
+@router.get("/export.json", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_plantillas_gold(
     solo_activas: bool = True,
     db: Session = Depends(get_db),

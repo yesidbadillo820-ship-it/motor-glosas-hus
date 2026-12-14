@@ -12,6 +12,7 @@ from app.repositories.conciliacion_repository import ConciliacionRepository
 from app.repositories.audit_repository import AuditRepository
 from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin, get_usuario_actual
 from app.services.errores_de_archivo import mensaje_al_leer_excel
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/conciliaciones", tags=["conciliacion"])
 
@@ -326,7 +327,7 @@ def cerrar_acta(
     return {"message": "Acta firmada", "conciliacion": _serializar(c)}
 
 
-@router.get("/acta-desacuerdo/{glosa_id}/pdf")
+@router.get("/acta-desacuerdo/{glosa_id}/pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def pdf_acta_desacuerdo(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -1794,8 +1795,12 @@ _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 RUTA_MODELO_ACTA = "plantillas/ACTA_SINAC_2026.xlsx"
 
 
-@router.get("/mesa/{mesa_id}/acta.xlsx")
-@router.get("/mesa/{mesa_id}/acta.xlsm", include_in_schema=False)
+@router.get("/mesa/{mesa_id}/acta.xlsx", dependencies=[Depends(tope_por_minuto("60/minute"))])
+@router.get(
+    "/mesa/{mesa_id}/acta.xlsm",
+    include_in_schema=False,
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 def mesa_descargar(
     mesa_id: int,
     db: Session = Depends(get_db),
@@ -1828,7 +1833,7 @@ def mesa_descargar(
 _PDF = "application/pdf"
 
 
-@router.get("/mesa/{mesa_id}/acta.pdf")
+@router.get("/mesa/{mesa_id}/acta.pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def mesa_descargar_pdf(
     mesa_id: int,
     db: Session = Depends(get_db),
@@ -1860,8 +1865,14 @@ def mesa_descargar_pdf(
     )
 
 
-@router.get("/mesa/{mesa_id}/acta-optimizada.xlsx")
-@router.get("/mesa/{mesa_id}/acta-optimizada.xlsm", include_in_schema=False)
+@router.get(
+    "/mesa/{mesa_id}/acta-optimizada.xlsx", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
+@router.get(
+    "/mesa/{mesa_id}/acta-optimizada.xlsm",
+    include_in_schema=False,
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 def mesa_descargar_optimizada(
     mesa_id: int,
     db: Session = Depends(get_db),
@@ -1908,7 +1919,7 @@ def mesa_descargar_optimizada(
     )
 
 
-@router.post("/acta-excel/armar")
+@router.post("/acta-excel/armar", dependencies=[Depends(tope_por_minuto("60/minute"))])
 async def acta_excel_armar(
     facturas: Optional[UploadFile] = File(
         default=None, description="La hoja de trabajo, un acta empezada o la lista de facturas"
@@ -2060,7 +2071,7 @@ async def acta_excel_revisar(
     }
 
 
-@router.post("/acta-excel/optimizar")
+@router.post("/acta-excel/optimizar", dependencies=[Depends(tope_por_minuto("60/minute"))])
 async def acta_excel_optimizar(
     archivo: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -2135,7 +2146,7 @@ async def acta_excel_optimizar(
     )
 
 
-@router.post("/acta-excel/pdf")
+@router.post("/acta-excel/pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 async def acta_excel_pdf(
     archivo: UploadFile = File(...),
     db: Session = Depends(get_db),

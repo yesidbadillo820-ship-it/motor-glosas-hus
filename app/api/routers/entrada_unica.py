@@ -92,6 +92,7 @@ from app.services import (
     procesos_entrada,
 )
 from app.services.entrada_unica import TIPO_LIBRO_CARTERA
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/entrada-unica", tags=["entrada-unica"])
 
@@ -717,7 +718,7 @@ def anotar_decision(
     return procesos_entrada.detalle(db, p)
 
 
-@router.get("/procesos/{proceso_id}/reporte")
+@router.get("/procesos/{proceso_id}/reporte", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def bajar_reporte(
     proceso_id: int,
     db: Session = Depends(get_db),
@@ -757,7 +758,7 @@ def como_va_cada_entidad(
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-@router.get("/control-de-envios.xlsx")
+@router.get("/control-de-envios.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def bajar_control_de_envios(
     desde: Optional[date] = None,
     hasta: Optional[date] = None,
@@ -1112,7 +1113,9 @@ def excel_del_gi_para_el_robot(
     )
 
 
-@router.get("/agente/procesos/{proceso_id}/al-pc")
+@router.get(
+    "/agente/procesos/{proceso_id}/al-pc", dependencies=[Depends(tope_por_minuto("30/minute"))]
+)
 def paquete_para_el_pc(
     proceso_id: int,
     db: Session = Depends(get_db),

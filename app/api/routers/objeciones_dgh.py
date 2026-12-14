@@ -41,6 +41,7 @@ from app.api.deps import get_auditor_o_superior
 from app.core.logging_utils import logger
 from app.models.db import UsuarioRecord
 from app.services import objeciones_dgh_service as svc
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/objeciones-dgh", tags=["Objeciones DGH"])
 
@@ -236,7 +237,7 @@ def descargar_cruce(
     return _descarga(r.cruce_xlsx, r.nombre_cruce, XLSX)
 
 
-@router.get("/{identificador}/paquete.zip")
+@router.get("/{identificador}/paquete.zip", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_paquete(
     identificador: str, current_user: UsuarioRecord = Depends(get_auditor_o_superior)
 ):

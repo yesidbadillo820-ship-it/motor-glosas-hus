@@ -15,6 +15,9 @@ pasa revienta solo el día en que ese camino corre. Aquí se mira el código:
 - borra al empezar lo que llegó como «no existía»;
 - la función toma justo lo que el tramo devuelve, ni más ni menos.
 
+Desde la parte 4 (11-12-2026) también hay métodos partidos (`Clase.metodo`): sus tramos son
+funciones del módulo, como los demás.
+
 Las coordinadoras (lo sabido en un dict, como `build_user_prompt`) las mira
 `test_las_funciones_del_modulo_partidas_en_tramos.py`.
 """
@@ -22,23 +25,18 @@ Las coordinadoras (lo sabido en un dict, como `build_user_prompt`) las mira
 from __future__ import annotations
 
 import ast
-import importlib
 import re
-from pathlib import Path
 
 import pytest
 
-from tests.el_analisis import TRAMOS_DE_LAS_FUNCIONES
+from tests.el_analisis import TRAMOS_DE_LAS_FUNCIONES, donde_esta
 
 
 def _arbol(ruta: str) -> tuple[ast.Module, dict[str, ast.AST]]:
-    modulo = ruta.rpartition(".")[0]
-    archivo = Path(importlib.import_module(modulo).__file__)
-    arbol = ast.parse(archivo.read_text(encoding="utf-8"))
-    funciones = {
-        n.name: n for n in arbol.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    return arbol, funciones
+    """El árbol del módulo y sus funciones del primer nivel, más la función partida con su propio
+    nombre, aunque sea un método (desde la parte 4 de la Fase 2b)."""
+    arbol, funcion, funciones = donde_esta(ruta)
+    return arbol, {**funciones, ruta.rpartition(".")[2]: funcion}
 
 
 def _es_coordinadora(funcion: ast.AST) -> bool:

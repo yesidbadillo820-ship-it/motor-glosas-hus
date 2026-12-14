@@ -71,20 +71,28 @@ def _codigo(objeto) -> str:
     )
 
 
+def _codigo_del_arranque() -> str:
+    """El `lifespan` con sus tramos, SIN sus comentarios (como `_codigo`). Desde la Fase 2b
+    (parte 4, 11-12-2026) el arranque está partido en tramos: se lee con ellos."""
+    from tests.el_analisis import fuente_con_sus_tramos
+
+    return "\n".join(
+        ln
+        for ln in fuente_con_sus_tramos("app.arranque.ciclo.lifespan").splitlines()
+        if not ln.lstrip().startswith("#")
+    )
+
+
 class TestElArranqueNoSeAhoga:
     def test_ya_no_usa_un_sleep_bloqueante(self):
-        from app import main
-
-        fuente = _codigo(main.lifespan)
+        fuente = _codigo_del_arranque()
         assert "_time.sleep(" not in fuente, (
             "El lifespan es async: un sleep normal se queda el hilo entero y "
             "el servidor no contesta ni el /health mientras espera."
         )
 
     def test_espera_cediendo_el_turno(self):
-        from app import main
-
-        assert "await _asyncio.sleep(espera)" in _codigo(main.lifespan)
+        assert "await _asyncio.sleep(espera)" in _codigo_del_arranque()
 
 
 class TestElHealthDiceLaVerdad:
