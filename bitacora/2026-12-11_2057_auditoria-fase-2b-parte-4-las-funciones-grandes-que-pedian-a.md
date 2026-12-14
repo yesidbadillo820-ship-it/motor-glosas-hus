@@ -4,7 +4,8 @@ Sigue las órdenes de Yesid del 10-12 («sigue y no te detengas, completa todo e
 «completame todo a mas tarde el sabado a las 6: pm»). Sale de la rama de la parte 3, con
 `motor-glosas` traída antes (merge normal, sin forzar nada). Se trajo hasta el #1512, sin el
 #1514 (COOSALUD v7), que deja la batería en ROJO por una prueba ajena a esta parte (la arregla
-el #1516).
+el #1516). El 14-12, con lo fusionado hasta el #1520, GitHub marcó choques sin renglones en
+conflicto (dos bases de fusión), y se trajo `motor-glosas` otra vez, ya con el #1514 y el #1516.
 
 Lo que se hizo:
 
@@ -35,6 +36,10 @@ Lo que se hizo:
   aquí (la del vigía del bucle, que leía el arranque desde «async def lifespan» hacia abajo) y
   las otras 18 venían de `motor-glosas`: 17 del robot de COOSALUD y de su informe necesitan
   `pypdf`, que faltaba en este equipo, y la del `.cmd` sin pausa del #1514.
+- **La batería final de esta parte y la 3.4 juntas (14-12) salió en ROJO por una prueba ajena:**
+  la de la lista de la Papelera tenía escrita la fecha del 12-11-2026, y la lista solo muestra
+  lo borrado en los últimos 30 días. Desde el 12-12 a la 1:05 p. m. fallaba en todas las ramas,
+  también en `motor-glosas`. Ahora usa la fecha de ayer, a la misma hora.
 
 #### PENDIENTE
 
@@ -66,5 +71,7 @@ Lo que se hizo:
   `glosa_service`.
 - `tests/test_tools/test_medir_tiempos_de_analizar.py`: el mensaje de la validación se mira en el
   árbol.
+- `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`: la prueba de la lista
+  (`test_trae_por_que_cuando_y_quien`) borra «ayer a las 18:05:09 UTC», no el 12-11-2026 fijo.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md`: la sección 3x.
 - `PROYECTO.md`: la Fase 2b.
