@@ -25,6 +25,8 @@ Lee lo mismo que la consulta y con la misma sesión, de una sola vez. Solo consu
 - Probado contra un SIA simulado: 237 de 237, con una página que falla y se reintenta.
 - No se ha corrido contra el SIA real.
 
+- **Después pidió «dame los comandos que siempre me da»:** se le dieron otra vez los del bot del estado (AD-20): `ABRIR_CHROME_ADRES.cmd`, piloto de 2 páginas y la corrida entera, con salida en `D:\USUARIO CARTERA\Documents\ESTADO_RECLAMACIONES_ADRES`, y el plan B con `Set-Clipboard`. **Lo vio Claude en la página del 14-12:** la consulta ya no muestra la tabla sola; hay que oprimir «Buscar» (con fechas o sin ellas) antes de correr el bot.
+
 #### PENDIENTE
 - Yesid: correrlo en el SIA y decir si el total del CSV cuadra con el que dice el SIA.
 
