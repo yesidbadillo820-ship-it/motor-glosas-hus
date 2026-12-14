@@ -401,17 +401,16 @@ class TestLaLista:
         g = _glosa(db_session, estado="RESPONDIDA")
         cliente.delete(f"/glosas/{g.id}", params={"motivo": "duplicada en el Excel"})
         reg = db_session.query(GlosaEliminadaRecord).one()
-        # Ayer a las 6:05:09 p. m. en UTC, que en Bogotá es la 1:05:09 p. m. del mismo día.
-        # Decía el 12-11-2026, fijo, y la prueba se cayó sola el 12-12-2026: la lista solo
-        # muestra lo borrado en los últimos 30 días (`DIAS_PARA_RESTAURAR`).
-        ayer = datetime.now(timezone.utc) - timedelta(days=1)
-        borrada = ayer.replace(hour=18, minute=5, second=9, microsecond=0)
-        reg.eliminado_en = borrada
+        # 14-12-2026: este arreglo y el del #1523 se juntaron al fusionar (el «hoy» fijo de
+        # arriba y un borrado «ayer» de verdad, que para ese «hoy» quedaba en el futuro).
+        # Se deja uno solo, el del #1523: el borrado fijo y el «hoy» del día siguiente.
+        reg.eliminado_en = datetime(2026, 11, 12, 18, 5, 9, tzinfo=timezone.utc)
         db_session.commit()
         (fila,) = cliente.get("/papelera/").json()
         assert fila["motivo"] == "duplicada en el Excel"
-        assert fila["cuando"] == f"{borrada:%d/%m/%Y} 13:05:09"  # hora de Bogotá
-        assert fila["eliminado_en"].startswith(f"{borrada:%Y-%m-%d}T18:05:09")
+        assert fila["cuando"] == "12/11/2026 13:05:09"  # hora de Bogotá
+        assert fila["eliminado_en"].startswith("2026-11-12T18:05:09")
+        assert fila["dias_restantes_restaurar"] == 30, "borrada ayer, para la papelera"
         assert fila["eliminado_por"] == "coordinacion@ejemplo.test"
         assert fila["eliminado_por_nombre"] == "Coordinación Ficticia"
         assert fila["estado"] == "RESPONDIDA"

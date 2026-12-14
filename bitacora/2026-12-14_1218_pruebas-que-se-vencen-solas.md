@@ -14,8 +14,14 @@ Lo que se hizo:
   solo en el contenedor de Claude, y no va al repositorio. Una prueba que pasa hoy y falla
   con el reloj adelantado depende de la fecha. El rango incluye el cambio de año.
 - **Salieron 3 casos de verdad:**
-  1. **La Papelera.** La prueba borra «ayer a las 6:05:09 p. m. (UTC)», no el 12-11-2026.
-     Sigue comprobando lo mismo, la hora de Bogotá (1:05:09 p. m. del mismo día).
+  1. **La Papelera.** La prueba borraba «ayer a las 6:05:09 p. m. (UTC)», no el 12-11-2026.
+     El #1523 (chat de COOSALUD) la había arreglado ese mismo día de otra forma: fijó el
+     «hoy» de la papelera en el 13-11-2026. Yesid fusionó el #1523 antes que este PR, y los
+     dos arreglos quedaron juntos: el reloj en noviembre y el borrado «ayer», que para ese
+     reloj quedaba en el futuro. La prueba pasaba, pero ya no comprobaba lo que decía. A
+     las 5:40 p. m. se dejó uno solo, el del #1523, en la rama
+     `opencode/papelera-una-sola-forma`. Además, la prueba ahora mira los días que le quedan
+     a la glosa para restaurarse (30): si los dos relojes se vuelven a separar, falla.
   2. **La página pública «Glosas a tiempo».** La prueba del simulador de plazos medía la
      alerta con el 4-12-2026 fijo. Desde el 26-12-2026 la página iba a decir «Ese plazo ya
      pasó», y la prueba se iba a caer sola. Ahora la alerta se mide con la fecha de hoy
@@ -69,8 +75,10 @@ Lo que se hizo:
 
 #### CHANGELOG
 
-- `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`: la prueba de la lista borra
-  «ayer», no el 12-11-2026.
+- `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`: la prueba de la lista borraba
+  «ayer». Con el #1523 se juntaron los dos arreglos, y el 14-12 se dejó solo el del #1523,
+  más la comprobación de los días que quedan para restaurar
+  (`opencode/papelera-una-sola-forma`).
 - `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: la alerta del simulador se mide
   con hoy y con 2020 (prueba nueva `test_la_alerta_se_mide_contra_el_dia_de_hoy`).
 - `app/services/soat_pleno_reconocido.py`: `anio_para_la_vista_previa` (y `_hoy`).
