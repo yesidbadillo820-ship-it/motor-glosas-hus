@@ -675,11 +675,10 @@ lista del CHANGELOG).
 
 #### PENDIENTE
 - **Yesid:**
-  - correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` y
-    `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal. La v7 ya
-    está fusionada (PR #1514, 17:11);
-  - fusionar el PR #1516, el arreglo del lanzador TODO (su verificación salió VERDE),
-    sin ninguna ventana del robot corriendo;
+  - correr `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal, y
+    mandar a Claude el `CORRIDA_COOSALUD.zip` que deja en la carpeta de salida. La v7
+    (PR #1514, 11-12 a las 17:11) y el arreglo del lanzador (PR #1516, 14-12 a las 08:10)
+    ya están fusionados, y el autodespliegue los aplica solo;
   - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
     con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
     carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
@@ -956,7 +955,8 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
   `RADICAR_COOSALUD_TODO.cmd` no decía «pause». Tardó 22 min 15 s. La cobertura de
   `glosa_service.py` quedó en 88,42 % (el piso es 88,10 %).
 
-**Arreglo del lanzador TODO (11-12, después de la fusión del #1514):**
+**Arreglo del lanzador TODO (11-12, después de la fusión del #1514; PR #1516, fusionado
+por Yesid el 14-12 a las 08:10):**
 - **`tools/RADICAR_COOSALUD_TODO.cmd`** (CRLF, solo ASCII): si no encuentra
   `RADICAR_COOSALUD.cmd` junto a él, lo dice y espera (`pause`). Si lo encuentra, lo llama
   con `TODO` como antes y devuelve su código de salida.
