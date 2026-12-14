@@ -49,6 +49,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-14`: sección 3t.
 - La Fase 2b (ninguna función del motor de más de 300 renglones), su primera parte, entre
   el 10 y el 11-12, en la rama `opencode/auditoria-fase-2b-1`: sección 3u.
+- La Fase 2b (ninguna función del motor de más de 300 renglones), su segunda parte, el
+  11-12, en la rama `opencode/auditoria-fase-2b-2`: sección 3v.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -1208,6 +1210,72 @@ se ahorró cerca de una hora de procesador.
 renglones, un `if` con un `try`) y su función anidada `_defectos_que_bloquean` (524).
 
 En el resto de `app/` hay otras 28 funciones de más de 300 renglones.
+
+## 3v. La Fase 2b, segunda parte: el pedido a la IA, partido por dentro (11-12-2026, rama `opencode/auditoria-fase-2b-2`)
+
+Después de la primera parte, la función más grande de `app/` era `build_user_prompt`
+(`app/services/glosa_ia_prompts.py`, 1.999 renglones). Arma el pedido que recibe la IA para
+cada glosa: la entidad, los conceptos, los datos del caso, la norma, las cláusulas, lo
+clínico, la complejidad, el tono, las cifras y el pedido final. Siguen las órdenes de Yesid que
+cita la sección 3u. Sale de la rama de la primera parte.
+
+**Lo común de los tramos, en su propio módulo.** `_NO_EXISTE`, `_Entradas`, `_tomar`,
+`_guardar`, `_guardar_campos` y `_con_lo_que_alcance` vivían en `glosa_service.py`. El pedido no
+los podía importar de ahí, porque `glosa_service.py` ya importa el pedido y quedaría un círculo.
+Pasaron, tal cual, a `app/services/tramos.py`, y `glosa_service.py` los importa con los mismos
+nombres. Así es un solo `_NO_EXISTE` para todos, y no hay que copiar nada. Un programa comprobó
+dos cosas: que las seis definiciones son las mismas, árbol contra árbol, y que el resto de
+`glosa_service.py` quedó igual. El único cambio aparte es el import de `NamedTuple`, que solo
+usaba `_Entradas`.
+
+**El pedido, en diez tramos.** `build_user_prompt` quedó como coordinador, igual que `analizar`:
+lo sabido en un dict y cada tramo con su tabla (`_ENTRADAS_DE_EL_PEDIDO_1` a `_10`). Los tramos,
+en el orden en que corren:
+
+| # | Tramo | Renglones |
+|---|---|---|
+| 1 | la entidad y los conceptos | 237 |
+| 2 | las objeciones y los vicios | 263 |
+| 3 | los datos del caso | 210 |
+| 4 | la norma y la causal | 253 |
+| 5 | las cláusulas | 248 |
+| 6 | lo clínico y la cuenta | 235 |
+| 7 | la complejidad y el expediente | 220 |
+| 8 | la longitud, el tono y el excedente | 204 |
+| 9 | el contrato y las cifras | 252 |
+| 10 | el pedido armado (el `return`) | 135 |
+
+`build_user_prompt` pasa de 1.999 a 133 renglones.
+
+**Cómo se comprobó, sin llamar a la IA:**
+
+1. **Rearmándola.** Con el cuerpo de cada tramo puesto donde se lo llama, la función quedó
+   idéntica a la de antes, árbol contra árbol, en sus 152 sentencias. Las versiones para
+   funciones del módulo de las mismas revisiones de la primera parte también pasaron: ningún
+   tramo lee algo de la función que no le llegue, y el resto del archivo quedó igual.
+2. **El coordinador, contra las llamadas escritas:** los mismos diez tramos, en el mismo orden;
+   cada tabla igual a lo que se pasaba nombre por nombre; lo sabido al empezar son los 26
+   parámetros; nadie pide por su nombre algo que todavía puede no existir.
+3. **Las pruebas que tocan el pedido:** 147 archivos, que pasan. Una tuvo que cambiar:
+   `test_lo_que_mostro_la_bateria_b5dd_contrato_revision.py` leía `build_user_prompt` como texto
+   y busca un renglón que ahora vive en el primer tramo. Ahora lo lee entera, con cada tramo en
+   su sitio: `fuente_con_sus_tramos`, nueva en `tests/el_analisis.py`, hace para las funciones
+   del módulo lo mismo que `fuente_del_analisis` hace para `analizar`.
+4. **Una prueba nueva**, `tests/test_services/test_las_funciones_del_modulo_partidas_en_tramos.py`:
+   - la función llama sus tramos en orden, y el último devuelve;
+   - lo sabido empieza con todo lo que recibe;
+   - cada tramo recibe lo que pide y borra lo que no existía;
+   - nadie pide por su nombre lo que todavía no existe.
+5. **El tope de 300** (`test_las_funciones_del_motor_no_pasan_de_300.py`) mide ahora también
+   `glosa_ia_prompts.py`.
+6. **La batería completa:** VERDE: 39.720 pruebas pasan y 112 se saltan, en 22 min 39 s; el juego dorado, 347 de 347. La cobertura de `glosa_service.py` quedó en 88,60 % (el piso de la Fase 1.3 sigue en 88,30 %).
+
+**Lo que queda.** En `glosa_service.py`, la revisión del escrito de la IA (1.006 renglones) y
+su función anidada (524): ver la sección 3u. En el resto de `app/` siguen 27 funciones de más de
+300 renglones. La más grande es `lifespan` (`app/arranque/ciclo.py`, 1.869), el arranque del
+motor. Esa función tiene un `yield` entre el arranque y el apagado, un `global`, funciones
+anidadas que se usan a lo largo del arranque y los `ALTER` congelados de la Fase 4.1, así que
+pide su propio análisis antes de tocarla.
 
 ## 4. Lo que decide Yesid (P-311)
 

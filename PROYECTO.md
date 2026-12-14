@@ -293,8 +293,13 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     camino de la IA (de 4.152 a 267 renglones) y la revisión de las citas (de 1.984 a 181)
     quedan como coordinador; y la llamada a Groq y la del art. 168 bajan de 300 con tres
     textos fijos al módulo (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3u).
+  - 11-12: **parte 2 hecha**, en la rama `opencode/auditoria-fase-2b-2`: el pedido a la IA
+    (`build_user_prompt`, 1.999 renglones) queda como coordinador de diez tramos, en 133;
+    lo común de los tramos pasa a `app/services/tramos.py`
+    (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3v).
     - Siguen: `_la_revision_del_escrito_de_la_ia` (1.006 renglones) con su
-      `_defectos_que_bloquean` (524); y 28 funciones más en el resto de `app/`.
+      `_defectos_que_bloquean` (524); y 27 funciones más en el resto de `app/`, la más
+      grande `lifespan` (1.869).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).

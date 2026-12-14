@@ -12,7 +12,7 @@ from datetime import datetime
 
 from app.services import reglas_casos_fno as _rcf
 from app.services import ubicacion_soportes as _ubic
-from typing import NamedTuple, Optional
+from typing import Optional
 
 import httpx
 from cachetools import TTLCache
@@ -33,6 +33,14 @@ from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_fo
 from app.utils.parsers_glosa import cobrado_y_pactado_de_la_glosa as _cobrado_y_pactado
 from app.utils.parsers_glosa import sin_lo_cobrado_ni_lo_pactado as _sin_lo_cobrado_ni_lo_pactado
 from app.utils.tabla_pegada import filas_de_la_tabla_pegada
+from app.services.tramos import (  # noqa: F401 — lo usan también las pruebas
+    _NO_EXISTE,
+    _con_lo_que_alcance,
+    _Entradas,
+    _guardar,
+    _guardar_campos,
+    _tomar,
+)
 
 
 class IANoDisponibleError(RuntimeError):
@@ -17072,11 +17080,6 @@ class _LasRedesDelFinal:
     score: object
 
 
-#: Lo que `analizar` le pasa a una etapa cuando esa variable no existe en ese camino. La
-#: etapa la borra antes de empezar, y leerla falla igual que antes (etapa 7).
-_NO_EXISTE = object()
-
-
 @dataclass(frozen=True)
 class _LaRevisionDeLasCitas:
     """Lo que sale de la etapa 7 de `GlosaService.analizar` (`_la_revision_de_las_citas`):
@@ -17273,51 +17276,6 @@ _SALIDAS_DE_LA_ETAPA_13 = (
     "tiene_pdf",
     "tipo_glosa",
 )
-
-
-class _Entradas(NamedTuple):
-    """Lo que una etapa de `GlosaService.analizar` toma de lo sabido (etapa 14 de la Fase 2).
-
-    `nombre`: lo que siempre existe cuando la etapa corre; si faltara, revienta igual que
-    antes reventaba leer una variable que no existía. `si_existe`: llega None cuando ese
-    camino no lo creó (antes, `locals().get(n)`). `centinela`: llega `_NO_EXISTE` cuando ese
-    camino no lo creó, y la etapa lo borra antes de empezar (antes, `locals().get(n,
-    _NO_EXISTE)`).
-    """
-
-    nombre: tuple = ()
-    si_existe: tuple = ()
-    centinela: tuple = ()
-
-
-def _tomar(sabido: dict, entradas: _Entradas) -> dict:
-    """Los argumentos de una etapa, sacados de lo sabido según su `_Entradas`."""
-    argumentos = {}
-    for n in entradas.nombre:
-        if n not in sabido:
-            # El mismo error que daba `analizar` al leer una variable que ese camino no creó.
-            raise UnboundLocalError(
-                f"cannot access local variable '{n}' where it is not associated with a value"
-            )
-        argumentos[n] = sabido[n]
-    for n in entradas.si_existe:
-        argumentos[n] = sabido.get(n)
-    for n in entradas.centinela:
-        argumentos[n] = sabido.get(n, _NO_EXISTE)
-    return argumentos
-
-
-def _guardar(sabido: dict, salida: dict) -> None:
-    """Deja en lo sabido lo que una etapa devolvió en un dict. Lo que vuelve como
-    `_NO_EXISTE` no se guarda: ese camino no lo creó, y lo que ya se sabía queda igual."""
-    sabido.update({n: v for n, v in salida.items() if v is not _NO_EXISTE})
-
-
-def _guardar_campos(sabido: dict, resultado: object, campos: tuple) -> None:
-    """Deja en lo sabido los campos de una etapa que devuelve un dataclass (etapas 1, 2, 3,
-    4, 6 y 7), con el nombre que cada uno tenía dentro de `analizar`."""
-    for campo, nombre in campos:
-        sabido[nombre] = getattr(resultado, campo)
 
 
 #: Lo que la etapa 1 (`GlosaService._leer_la_entrada`) toma de lo sabido.
@@ -18590,22 +18548,6 @@ _ENTRADAS_DE_LA_IA_21 = _Entradas(
         "texto_base",
     )
 )
-
-
-async def _con_lo_que_alcance(sabido: dict, tramo, data, entradas: _Entradas) -> None:
-    """Corre un tramo de los que viven dentro de un `try` de su etapa (Fase 2b).
-
-    Lo que el tramo alcanzó a crear se guarda en lo sabido aunque el tramo falle a la mitad,
-    igual que cuando sus renglones estaban dentro del `try`: el manejador y lo que sigue ven
-    lo mismo que antes. Después, el error sigue su camino.
-    """
-    parcial: dict = {}
-    try:
-        hecho = tramo(data, parcial, **_tomar(sabido, entradas))
-        if asyncio.iscoroutine(hecho):
-            await hecho
-    finally:
-        _guardar(sabido, parcial)
 
 
 #: Lo que `GlosaService._la_revision_los_contratos_y_los_cups` le devuelve a `_la_revision_de_las_citas`.
