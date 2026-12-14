@@ -21,7 +21,9 @@ Lo que se hizo:
      reloj quedaba en el futuro. La prueba pasaba, pero ya no comprobaba lo que decía. A
      las 5:40 p. m. se dejó uno solo, el del #1523, en la rama
      `opencode/papelera-una-sola-forma`. Además, la prueba ahora mira los días que le quedan
-     a la glosa para restaurarse (30): si los dos relojes se vuelven a separar, falla.
+     a la glosa para restaurarse (30): si los dos relojes se vuelven a separar, falla. La
+     batería completa de esa rama, con lo fusionado hasta el #1525, salió VERDE: 40.541
+     pruebas pasan y 110 se saltan, en 24 min 35 s. La cobertura quedó en 88,62 %.
   2. **La página pública «Glosas a tiempo».** La prueba del simulador de plazos medía la
      alerta con el 4-12-2026 fijo. Desde el 26-12-2026 la página iba a decir «Ese plazo ya
      pasó», y la prueba se iba a caer sola. Ahora la alerta se mide con la fecha de hoy
