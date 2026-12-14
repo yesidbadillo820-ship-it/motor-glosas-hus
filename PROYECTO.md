@@ -240,7 +240,7 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
       lo decide Yesid (P-311).
   - Fusionada el 09-12 (#1445) (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
-- [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+- [x] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
   - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
     fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
   - 08-12: **etapa 2 hecha**, en la rama `opencode/auditoria-fase-2-etapa-2`: la tarifa,
@@ -277,9 +277,14 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     confianza y el piloto (128 renglones) mudados tal cual a `_la_confianza_y_el_piloto`.
   - 10-12: **etapa 13 hecha**, en la rama `opencode/auditoria-fase-2-etapa-13`: lo que se
     sabe de la glosa (64 renglones) mudado tal cual a `_lo_que_se_sabe_de_la_glosa`.
-    - Siguen: las etapas 14 a 14, ya mudadas en ramas locales, una por PR.
-    - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3s).
+  - 10-12: **etapa 14 hecha**, en la rama `opencode/auditoria-fase-2-etapa-14`: `analizar`
+    queda como coordinador de 102 renglones: lo sabido en un dict y cada etapa con su tabla
+    de entradas.
+    - Hecha y probada: `analizar` es un coordinador de menos de 300 renglones, la meta de
+      la sección 5 de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f,
+      3g, 3i y de la 3j a la 3t).
+    - Queda, de la sección 7 de la auditoría, «función más grande: menos de 300»: hoy es
+      `_el_camino_de_la_ia`, con 4.152 renglones.
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).
