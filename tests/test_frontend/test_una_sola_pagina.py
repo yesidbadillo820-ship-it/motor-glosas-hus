@@ -37,6 +37,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from test_la_pagina_se_recarga_sola import _guion_en_el_navegador, motor_de_prueba  # noqa: F401
+from una_vez_por_corrida import una_vez_por_corrida
 
 RAIZ = Path(__file__).resolve().parents[2]
 STATIC = RAIZ / "static"
@@ -789,6 +790,7 @@ const salida = { errores: [] };
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def en_el_navegador(motor_de_prueba):  # noqa: F811
     return _guion_en_el_navegador(motor_de_prueba, _GUION, "una_sola_pagina.js")
 

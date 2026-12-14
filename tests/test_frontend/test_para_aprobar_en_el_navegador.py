@@ -24,6 +24,7 @@ import pytest
 
 from test_la_bandeja_recuerda_donde_estaba import arrancar_el_motor_de_la_bandeja
 from test_la_pagina_se_recarga_sola import _guion_en_el_navegador
+from una_vez_por_corrida import una_vez_por_corrida
 
 RAIZ = Path(__file__).resolve().parents[2]
 BANDEJA = (RAIZ / "static" / "v2" / "v2-bandeja.js").read_text(encoding="utf-8")
@@ -203,6 +204,7 @@ let nav;
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def salida(motor_con_borradores):
     datos = _guion_en_el_navegador(motor_con_borradores, _GUION, "bandeja_para_aprobar.js")
     assert not datos.get("fallo"), datos.get("fallo")

@@ -41,6 +41,8 @@ from pathlib import Path
 
 import pytest
 
+from una_vez_por_corrida import una_vez_por_corrida
+
 RAIZ = Path(__file__).resolve().parents[2]
 STATIC = RAIZ / "static"
 JS = STATIC / "version-nueva.js"
@@ -1210,6 +1212,7 @@ def _guion_en_el_navegador(motor: dict, texto: str, nombre: str, *extra: str) ->
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def en_el_navegador(motor_de_prueba):
     fotos = os.environ.get("FOTOS_RECARGA", "")
     return _guion_en_el_navegador(motor_de_prueba, _NAVEGADOR, "recarga.js", fotos)
@@ -1634,6 +1637,7 @@ ESC.dictamen_escritorio = (nav) => ESC.dictamen_en_pantalla(nav, 1366, 768, INAC
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def trabajo_en_el_navegador(motor_de_prueba):
     carpeta = motor_de_prueba["carpeta"]
     fotos = os.environ.get("FOTOS_RECARGA", "")
