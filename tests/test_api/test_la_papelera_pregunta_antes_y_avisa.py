@@ -381,7 +381,14 @@ class TestRestaurarAvisaSiYaHayOtra:
 
 
 class TestLaLista:
-    def test_trae_por_que_cuando_y_quien(self, db_session, cliente):
+    def test_trae_por_que_cuando_y_quien(self, db_session, cliente, monkeypatch):
+        # La lista trae solo lo de los últimos 30 días, contados desde hoy. Con la
+        # fecha fija de abajo, esta prueba empezó a fallar sola el 12-12-2026 a las
+        # 18:05 (hora UTC), 30 días después, sin que nadie tocara la papelera. Por eso
+        # «hoy», para la papelera, es el día siguiente al borrado.
+        monkeypatch.setattr(
+            papelera, "ahora_utc", lambda: datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
+        )
         db_session.add(
             UsuarioRecord(
                 email="Coordinacion@ejemplo.test",
