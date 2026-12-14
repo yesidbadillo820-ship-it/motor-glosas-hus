@@ -5416,10 +5416,14 @@ async def preview_glosa(
     # aplicada: SOAT PLENO» y el escrito, la tarifa institucional de la Unidad de
     # Quemados (Acuerdo 03 de 2018). Si el escrito de quemados se arma con este texto,
     # el recuadro dice lo mismo, sin cifras: aquí todavía no se sabe el año del servicio.
+    # El año con que se mira lo da `anio_para_la_vista_previa` (14-12-2026): con el de
+    # hoy, en enero, antes de cargar el salario mínimo del año nuevo, el recuadro volvía
+    # a decir «SOAT PLENO».
     if contrato_info and "SIN CONTRATO" in str(contrato_info.get("numero") or "").upper():
         try:
             from app.services.soat_pleno_reconocido import (
                 TARIFA_DE_QUEMADOS_EN_LA_PANTALLA,
+                anio_para_la_vista_previa,
                 escrito_de_quemados,
             )
 
@@ -5428,7 +5432,7 @@ async def preview_glosa(
                 codigo=str(codigo or ""),
                 entidad=str(eps_detectada or eps_form or "LA ENTIDAD"),
                 valor_objetado=str(valores.get("objetado") or ""),
-                anio=date.today().year,
+                anio=anio_para_la_vista_previa(),
             ):
                 contrato_info["tarifa"] = TARIFA_DE_QUEMADOS_EN_LA_PANTALLA
         except Exception as e:  # noqa: BLE001 — el recuadro queda como estaba

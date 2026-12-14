@@ -1445,6 +1445,11 @@ sale en ROJO por una prueba que no es de esta parte: su `.cmd` nuevo se cierra s
 lo arregla el #1516. Esta parte no toca ninguno de los 9 archivos del #1514, así que se
 fusionan sin chocar.
 
+El 14-12, cuando Yesid ya había fusionado hasta el #1520, GitHub marcó choques en este PR y en
+el de la 3.4 sin que hubiera un solo renglón en conflicto: la rama y `motor-glosas` tenían dos
+bases de fusión distintas. Se trajo `motor-glosas` otra vez, ya con el #1514 y el #1516, con un
+merge normal.
+
 | Archivo | Función | Antes | Ahora | Tramos (renglones) |
 |---|---|---|---|---|
 | `app/services/recepcion_service.py` | `RecepcionService._procesar_filas_conceptos` | 322 | 262 | `_conceptos_la_cache_y_lo_tomado` (67); `_conceptos_el_texto_de_cada_glosa_y_guardar` (48) |
@@ -1531,6 +1536,11 @@ reintento), porque su `try` se traga el error y devuelve lo que alcanzó a queda
    robot de COOSALUD y de su informe necesitan `pypdf`, que no está en `requirements-dev.txt` y
    faltaba en este equipo (se instaló, como la instala `RADICAR_COOSALUD.cmd` en el PC), y la
    del `.cmd` sin pausa del #1514.
+   La batería final de esta parte y la 3.4 juntas (14-12, ya con el #1514 y el #1516) salió en
+   ROJO por una sola prueba, que no es de esta parte: la de la lista de la Papelera
+   (`test_trae_por_que_cuando_y_quien`) tenía escrita la fecha del 12-11-2026, y la lista solo
+   muestra lo borrado en los últimos 30 días. Desde el 12-12 a la 1:05 p. m. de Bogotá fallaba
+   en todas las ramas, también en `motor-glosas`. Ahora usa la fecha de ayer, a la misma hora.
 
 **Lo que se vio de paso, y se arregló (en la herramienta, no en el motor).**
 
