@@ -104,6 +104,8 @@ tools\autodeploy_motor_local.cmd YA
     con un vínculo roto y la arma de punta a punta.
   - corridas juntas con `-n 4`, las del bot y todas las del servicio de la
     pantalla: 116 pasaron.
+- Verificador completo (`bash scripts/verificar.sh`), con todo lo de esta
+  sesión: **VERDE**, 40.333 pruebas pasaron y 259 se saltaron, en 18 min 45 s.
 - Documentos:
   - `docs/DECISIONES_DEL_AUDITOR.md`: la Policía en DGH-16, más P-324 y P-325;
   - `docs/OBJECIONES_DGH_WEB.md`: el renglón de la Policía.
