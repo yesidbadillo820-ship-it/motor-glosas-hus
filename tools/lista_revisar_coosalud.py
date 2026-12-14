@@ -122,6 +122,10 @@ QUE_HACER: list[tuple[str, str]] = [
     ),
 ]
 RECHAZADA = "Corregir lo que dice el portal y avisar: el robot no vuelve a enviar las rechazadas."
+SIGUE_IGUAL = (
+    "La carpeta sigue igual que el {fecha}, cuando no se mandó: el robot la vuelve a mandar"
+    " sola en cuanto se corrija algo en ella."
+)
 COLUMNAS = ["Gestor", "Carpeta ENV", "Factura", "Estado", "Problema", "Qué hacer", "Carpeta"]
 ANCHOS = [14, 22, 13, 16, 70, 70, 60]
 
@@ -136,24 +140,29 @@ def que_hacer(fac: str, problemas: list[str]) -> str:
     return "\n".join(acciones)
 
 
-def filas_revisar(raiz: Path, salida: Path) -> list[dict]:
-    """Las facturas que el robot hoy dejaria en REVISAR, y las rechazadas por el portal."""
-    rc.olvidar_listados()
-    descargas = rc.carpeta_descargas(raiz)
-    rc.log("  Buscando las carpetas de factura (HUSnnn)...")
-    facturas = []
-    aviso = time.time()
-    carpetas = rc.buscar_facturas(raiz)
-    for i, c in enumerate(carpetas, 1):
-        f = rc.armar_factura(c, False)
-        f.descargas = descargas
-        facturas.append(f)
-        if time.time() - aviso > 10:
-            rc.log(f"      ... revisando archivos: {i} de {len(carpetas)} facturas")
-            aviso = time.time()
-    # Las notas que Yesid ya autorizo (NOTAS_AUTORIZADAS.txt del robot) no se listan.
-    rc.soltar_notas(facturas, rc.leer_notas(salida))
-    reg = rc.Registro(salida, "1/1", "revisar")  # solo lee los registros: no escribe nada
+def filas_revisar(raiz: Path, salida: Path, facturas=None, reg=None) -> list[dict]:
+    """Las facturas que el robot hoy dejaria en REVISAR, y las rechazadas por el portal.
+
+    El modo TODO del robot (v7) le pasa las facturas que ya leyo y su registro, para no
+    volver a leer las carpetas."""
+    if facturas is None:
+        rc.olvidar_listados()
+        descargas = rc.carpeta_descargas(raiz)
+        rc.log("  Buscando las carpetas de factura (HUSnnn)...")
+        facturas = []
+        aviso = time.time()
+        carpetas = rc.buscar_facturas(raiz)
+        for i, c in enumerate(carpetas, 1):
+            f = rc.armar_factura(c, False)
+            f.descargas = descargas
+            facturas.append(f)
+            if time.time() - aviso > 10:
+                rc.log(f"      ... revisando archivos: {i} de {len(carpetas)} facturas")
+                aviso = time.time()
+        # Las notas que Yesid ya autorizo (NOTAS_AUTORIZADAS.txt del robot) no se listan.
+        rc.soltar_notas(facturas, rc.leer_notas(salida))
+    if reg is None:
+        reg = rc.Registro(salida, "1/1", "revisar")  # solo lee los registros: no escribe nada
     grupos = rc.resumen_local(facturas, reg, argparse.Namespace(reintentar_rechazadas=False))
     filas = []
     for f in grupos["revisar"]:
@@ -161,6 +170,16 @@ def filas_revisar(raiz: Path, salida: Path) -> list[dict]:
     for f in grupos["rechazadas"]:
         motivo = reg.ultimos.get(f.numero, {}).get("Detalle", "") or "sin motivo en el registro"
         filas.append(_fila(f, "RECHAZADA POR EL PORTAL", [motivo], RECHAZADA))
+    # v7: las que no se mandaron por un problema y su carpeta sigue igual desde ese dia.
+    for f in grupos.get("sin_cambio", []):
+        previo = reg.ultimos.get(f.numero, {})
+        problemas = [previo.get("Detalle", "")[len("NO se envio") :].lstrip(": ")]
+        hacer = (
+            que_hacer(f.numero, problemas)
+            + "\n"
+            + SIGUE_IGUAL.format(fecha=previo.get("Fecha_hora", ""))
+        )
+        filas.append(_fila(f, "REVISAR (AL MANDAR)", problemas, hacer))
     # v5: las que parecen listas pero el robot no las mandaria por lo que traen por dentro.
     for f in grupos["enviar"]:
         problemas, _ = rc.revisar_contenido(f, pdfs=False)

@@ -1,5 +1,35 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 11-12-2026 (v6). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 11-12-2026 (v7). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v7 (11-12-2026): TODO EN UN SOLO COMANDO, y no para hasta que no quede nada.
+Yesid, 11-12-2026: «que hago todos esos paso en un solo comando» y «que no se
+detenga [...] apenas termina vuelva otra vez a leer todo hasta que ya todo
+salga okay».
+- Doble clic en RADICAR_COOSALUD_TODO.cmd (sesión normal, NO como
+  administrador), o la opción [0] del menú. Hace solo, en este orden:
+  1. Corrige las carpetas en el servidor (lo de la opción 7).
+  2. Hace el piloto de 1 factura y le pregunta: S para seguir (G-31).
+  3. Si son más de 30 facturas, abre las otras ventanas (una por cada 30, hasta
+     4), de a una: abre la siguiente cuando usted ya entró al portal en la
+     anterior (correo, clave y el código de 6 números). Cada una trabaja sus
+     carpetas ENV y se cierra sola al terminar.
+  4. Si una factura falla, sigue con la otra. Al final de cada vuelta copia los
+     acuses a su ENV (opción 6), deja la lista REVISAR en Excel para el equipo y
+     un ZIP (CORRIDA_COOSALUD.zip, en la carpeta Salida) para mandarle a Claude.
+  5. Vuelve a leer todas las carpetas a los 2 minutos (5 si no avanzó nada) y
+     manda lo que el equipo ya corrigió y repite lo que falló. Para solo cuando
+     no queda nada por enviar, ni acuses por bajar, ni carpetas por corregir
+     (dice «TODO LISTO»). Se para antes con Ctrl+C; lo hecho queda anotado.
+- LO QUE NO SE MANDÓ NO SE REPITE MIENTRAS SU CARPETA SIGA IGUAL: la factura
+  con «Avisos de soportes» o con un archivo de otra factura queda con la huella
+  de su carpeta (HUELLAS_DE_REVISAR.csv). Mandarla otra vez daría lo mismo y
+  cada intento gasta unos 20 segundos (hubo 574 intentos el 11-12-2026). En
+  cuanto el equipo pone, quita, cambia o renombra un archivo de esa carpeta, se
+  manda sola. Para intentarlas igual: --reintentar-revisar.
+- En la lista REVISAR salen con «La carpeta sigue igual que el …».
+- Lo propuso Claude y Yesid lo aprobó el 11-12-2026 («si me sirve asi»): una
+  ventana por cada 30 facturas, las esperas de 2 y 5 minutos, y el ZIP en la
+  carpeta Salida.
 
 v6 (11-12-2026): arregla solo lo que antes dejaba en REVISAR por el nombre.
 Yesid, 11-12-2026: «me las renombre me las deje listas para enviar».
@@ -195,6 +225,9 @@ CÓMO SE CORRE (sesión normal, NO como administrador)
 =====================================================================
 Doble clic en RADICAR_COOSALUD.cmd. La primera vez instala lo que falte
 (Playwright, pypdf y openpyxl, unos 45 MB).
+  [0] TODO EN UNO: SÍ ENVÍA. Es lo mismo que RADICAR_COOSALUD_TODO.cmd (ver
+      v7 arriba): corrige, piloto, las demás ventanas y vueltas hasta que no
+      quede nada.
   [1] REVISAR CARPETAS: no abre el portal. Cuenta las facturas y dice cuáles
       hay que revisar. Es rápido.
   [2] SIMULACRO: no envía nada. Se abre el navegador; usted entra con su
