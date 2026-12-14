@@ -23,6 +23,7 @@ from app.models.db import (
     UsuarioRecord,
 )
 from app.core.rate_limit import limiter
+from app.core.rate_limit import tope_por_minuto
 
 logger = logging.getLogger("motor_glosas")
 
@@ -214,7 +215,7 @@ def eps_seleccionables(
     return _unir(en_historial, preferidas=con_contrato)
 
 
-@router.get("/exportar.csv")
+@router.get("/exportar.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_contratos_csv(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),

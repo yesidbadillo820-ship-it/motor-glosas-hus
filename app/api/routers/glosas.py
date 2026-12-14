@@ -70,6 +70,7 @@ from app.utils.html_a_texto import (
     quitar_cuadros_de_trabajo,
 )
 from app.services.tramos import _NO_EXISTE
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/glosas", tags=["glosas"])
 
@@ -556,7 +557,7 @@ def historial_paginado(
     }
 
 
-@router.get("/exportar-json")
+@router.get("/exportar-json", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_json(
     eps: Optional[str] = None,
     estado: Optional[str] = None,
@@ -628,7 +629,7 @@ def exportar_json(
     )
 
 
-@router.get("/exportar-xlsx")
+@router.get("/exportar-xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_xlsx(
     eps: Optional[str] = None,
     estado: Optional[str] = None,
@@ -3250,7 +3251,7 @@ def actualizar_estado(
     return {"message": "Estado actualizado", "glosa": glosa}
 
 
-@router.get("/exportar-resumen-eps.csv")
+@router.get("/exportar-resumen-eps.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_resumen_eps_csv(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
@@ -3354,7 +3355,7 @@ def exportar_resumen_eps_csv(
     )
 
 
-@router.get("/exportar-paquete-multi.zip")
+@router.get("/exportar-paquete-multi.zip", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def exportar_paquete_multi_zip(
     ids: str = Query(..., description="IDs CSV, ej '1,2,3'"),
     db: Session = Depends(get_db),
@@ -3448,7 +3449,7 @@ def exportar_paquete_multi_zip(
 TOPE_DEL_CONSOLIDADO = 1500
 
 
-@router.get("/lote/consolidado.pdf")
+@router.get("/lote/consolidado.pdf", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def descargar_consolidado_de_la_factura(
     ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 1.500)"),
     db: Session = Depends(get_db),
@@ -3549,7 +3550,7 @@ def io_consolidado(datos: bytes):
     yield datos
 
 
-@router.get("/lote/pdf-zip")
+@router.get("/lote/pdf-zip", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def exportar_pdfs_radicables_zip(
     ids: str = Query(..., description="IDs CSV, ej '1,2,3' (máx 50)"),
     db: Session = Depends(get_db),
@@ -4522,7 +4523,7 @@ def marcar_radicada(
     }
 
 
-@router.post("/{glosa_id}/carpeta-gi")
+@router.post("/{glosa_id}/carpeta-gi", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def carpeta_del_gi(
     glosa_id: int,
     consecutivo: str = Form(...),
@@ -4783,7 +4784,11 @@ def como_va_el_robot(
 _PESO_MAXIMO_DE_LA_NOTIFICACION = 20 * 1024 * 1024
 
 
-@router.post("/{glosa_id}/salud-total/archivo", response_model=ArchivoDeSaludTotalOut)
+@router.post(
+    "/{glosa_id}/salud-total/archivo",
+    response_model=ArchivoDeSaludTotalOut,
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 async def archivo_de_salud_total(
     glosa_id: int,
     notificacion: UploadFile = File(...),
@@ -4886,7 +4891,11 @@ async def subir_a_salud_total(
     return r.para_la_ventana()
 
 
-@router.post("/{glosa_id}/sanitas/excel", response_model=ExcelDeSanitasOut)
+@router.post(
+    "/{glosa_id}/sanitas/excel",
+    response_model=ExcelDeSanitasOut,
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 async def excel_de_sanitas(
     glosa_id: int,
     excel: UploadFile = File(...),
@@ -5437,7 +5446,7 @@ def bulk_auto_asignar(current_user: UsuarioRecord = Depends(get_coordinador_o_ad
     raise HTTPException(status_code=409, detail=MENSAJE_AUTO_BALANCEAR_APAGADO)
 
 
-@router.post("/bulk/exportar-csv")
+@router.post("/bulk/exportar-csv", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def bulk_exportar_csv(
     data: BulkIdsInput,
     db: Session = Depends(get_db),
@@ -6356,7 +6365,9 @@ def cancelar_lote(
     return {"ok": True, "lote_id": lote_id, "estado": "CANCELADO"}
 
 
-@router.get("/importar-masiva/lote/{lote_id}/exportar")
+@router.get(
+    "/importar-masiva/lote/{lote_id}/exportar", dependencies=[Depends(tope_por_minuto("30/minute"))]
+)
 def exportar_lote_csv(
     lote_id: int,
     db: Session = Depends(get_db),
@@ -6431,7 +6442,7 @@ def exportar_lote_csv(
     )
 
 
-@router.get("/importar-masiva/plantilla.csv")
+@router.get("/importar-masiva/plantilla.csv", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_plantilla_masiva():
     """IM F2: descarga plantilla CSV con headers correctos y 3 filas
     ejemplo. El usuario abre con Excel, llena las filas, exporta como
@@ -7195,7 +7206,10 @@ def estado_importacion_recepcion(
     }
 
 
-@router.get("/importar-recepcion/{rec_id}/excel-respuesta")
+@router.get(
+    "/importar-recepcion/{rec_id}/excel-respuesta",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
+)
 def descargar_excel_respuesta_recepcion(
     rec_id: int,
     db: Session = Depends(get_db),
@@ -7257,7 +7271,10 @@ def descargar_excel_respuesta_recepcion(
     )
 
 
-@router.get("/importar-recepcion/{rec_id}/excel-radicable")
+@router.get(
+    "/importar-recepcion/{rec_id}/excel-radicable",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
+)
 def descargar_excel_radicable_recepcion(
     rec_id: int,
     db: Session = Depends(get_db),
@@ -8512,7 +8529,9 @@ def clonar_glosa(
     }
 
 
-@router.get("/{glosa_id}/paquete-evidencia.json")
+@router.get(
+    "/{glosa_id}/paquete-evidencia.json", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
 def descargar_paquete_evidencia(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -8693,7 +8712,7 @@ def obtener_firma_dictamen(
     }
 
 
-@router.get("/{glosa_id}/dictamen.txt")
+@router.get("/{glosa_id}/dictamen.txt", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_dictamen_txt(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -8764,7 +8783,7 @@ def descargar_dictamen_txt(
     )
 
 
-@router.get("/{glosa_id}/dictamen.pdf")
+@router.get("/{glosa_id}/dictamen.pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_dictamen_pdf_radicable(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -8975,7 +8994,7 @@ def stats_por_eps(
     }
 
 
-@router.get("/{glosa_id}/dictamen.md")
+@router.get("/{glosa_id}/dictamen.md", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_dictamen_markdown(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -10957,7 +10976,7 @@ def recomendaciones_glosa(
     }
 
 
-@router.get("/{glosa_id}/resumen-pdf")
+@router.get("/{glosa_id}/resumen-pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def resumen_pdf_glosa(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -11081,7 +11100,9 @@ def resumen_pdf_glosa(
     )
 
 
-@router.get("/{glosa_id}/exportar-evidencia.zip")
+@router.get(
+    "/{glosa_id}/exportar-evidencia.zip", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
 def exportar_evidencia_zip(
     glosa_id: int,
     db: Session = Depends(get_db),

@@ -47,6 +47,7 @@ from app.services.evidencia_adres_pdf import (
     nombre_archivo_zip,
 )
 from app.services.glosas_adres_excel import construir_informe_paquete, nombre_informe
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/glosas-adres", tags=["Glosas ADRES"])
 
@@ -261,7 +262,7 @@ def paquetes(
     ]
 
 
-@router.get("/informe.xlsx")
+@router.get("/informe.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def informe_xlsx(
     paquete_id: int | None = Query(None, description="Por defecto, el último paquete cargado"),
     db: Session = Depends(get_db),
@@ -410,7 +411,7 @@ def estado_factura(
         raise HTTPException(400, str(e)) from e
 
 
-@router.get("/factura/{numero}/evidencia.pdf")
+@router.get("/factura/{numero}/evidencia.pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def evidencia_pdf(
     numero: str,
     paquete_id: int | None = None,
@@ -441,7 +442,9 @@ def evidencia_pdf(
     )
 
 
-@router.get("/paquete/{paquete_id}/evidencias.zip")
+@router.get(
+    "/paquete/{paquete_id}/evidencias.zip", dependencies=[Depends(tope_por_minuto("30/minute"))]
+)
 def evidencias_zip(
     paquete_id: int,
     estado: str | None = Query(None, description="PENDIENTE | EN PROCESO | CERRADA"),
