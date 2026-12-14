@@ -773,6 +773,16 @@ orden. En el PC, cuando se fusione, en sesión normal y sin administrador:
 `INFORME_ERRORES_COOSALUD_<ddmmaaaa>.xlsx` en
 `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026`.
 
+**La verificación salió en ROJO por una prueba de la papelera, que no era de este
+cambio.** Fue la prueba que comprueba que la lista de la papelera trae el motivo, la hora
+de Bogotá y quién borró. Ponía como fecha de borrado el 12-11-2026, fija, y la papelera
+muestra solo lo de los últimos 30 días, contados desde hoy. El 12-12-2026 a las 18:05
+(hora UTC) la fecha quedó por fuera y la prueba empezó a fallar sola, con cualquier
+cambio. También falla en la rama principal sin este cambio. Desde ese momento, cualquier
+verificación completa, la de cualquier chat o la de OpenCode, sale en ROJO hasta que se
+fusione el arreglo. Se arregló la prueba, no la papelera: para la papelera, «hoy» queda
+fijo en el día siguiente al borrado, y la prueba comprueba lo mismo de antes.
+
 #### PENDIENTE
 - **Yesid:**
   - correr `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal, y
@@ -1125,3 +1135,13 @@ por Yesid el 14-12 a las 08:10):**
   los pendientes de auditoría.
 - **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-43, la nota en CO-35 y lo del 14-12 al final de
   CO-40. En «Ya no se hace» quedó «copiar el acuse y dejar el de DESCARGAS».
+- **Verificación** (`bash scripts/verificar.sh` sobre 69282cef): ROJO. Pasaron 40.455, se
+  saltaron 99 y falló 1, en 23 minutos:
+  `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py::TestLaLista::test_trae_por_que_cuando_y_quien`.
+  `servicio.listar()` filtra `eliminado_en >= ahora_utc() - 30 días`, y la prueba fijaba
+  `eliminado_en` en 2026-11-12 18:05:09 UTC. Falla igual sobre `origin/motor-glosas`
+  (2c68579f). La cobertura de `glosa_service.py` quedó en 88,58 % (el piso es 88,30 %).
+  Formato, errores y el juego dorado (347) salieron bien.
+- **`tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`:** esa prueba fija
+  `papelera.ahora_utc` en 2026-11-13 12:00 UTC con `monkeypatch`. Las 60 pruebas del
+  archivo pasan. No se tocó `app/`.
