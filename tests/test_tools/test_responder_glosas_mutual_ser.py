@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import openpyxl
@@ -892,6 +893,51 @@ def test_si_la_lista_queda_en_otro_codigo_no_envia(pagina, tmp_path):
             pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
         )
     assert pagina.evaluate("window.__enviado") is None
+
+
+class _RelojConPausa:
+    """El reloj del robot (time.time) con un adelanto: así se prueba en un instante que
+    el PC se quedó quieto unos segundos. Lo demás del módulo time sigue igual."""
+
+    def __init__(self) -> None:
+        self.adelanto = 0.0
+
+    def __getattr__(self, nombre: str):
+        return getattr(time, nombre)
+
+    def time(self) -> float:
+        return time.time() + self.adelanto
+
+
+def test_una_pausa_del_pc_no_le_hace_soltar_el_codigo(pagina, tmp_path, monkeypatch, caplog):
+    """14-12-2026: la prueba de arriba que no confirma el envío falló una vez en la
+    verificación completa (4 tandas de pruebas a la vez), con «no pude seleccionar el
+    código 'RE9901'», y sola pasaba siempre. El robot se daba 6 s contados con el reloj
+    para que saliera la opción. Si el PC se quedaba quieto en ese rato, los segundos se
+    iban sin que el robot mirara: abría la lista ya tarde, se le acababa el plazo con la
+    opción a la vista, pulsaba Escape y la lista volvía a ser botón. Aquí el PC se queda
+    quieto 7 s entre el clic en el botón y la primera mirada."""
+    pdf = tmp_path / "HUS0000555612.pdf"
+    pdf.write_bytes(b"%PDF-1.4 tramite de objecion de prueba")
+    etapa = bot.etapa_de_la_pantalla(pagina, timeout=5000)
+    bot.responder_items(pagina, etapa, 0, "", TEXTOS, tmp_path / "evidencias", soporte=pdf)
+    reloj = _RelojConPausa()
+    monkeypatch.setattr(bot, "time", reloj)
+    mirar = bot._opcion_del_codigo
+
+    def mirar_tras_una_pausa(page, rx):
+        if not reloj.adelanto:
+            reloj.adelanto = 7.0  # la primera mirada llega 7 s después del clic
+        return mirar(page, rx)
+
+    monkeypatch.setattr(bot, "_opcion_del_codigo", mirar_tras_una_pausa)
+    with caplog.at_level("INFO", logger="responder_mutualser"):
+        bot.finalizar_factura(
+            pagina, "HUS0000555612", tmp_path / "evidencias", codigo="RE9901", etapa=etapa
+        )
+    assert reloj.adelanto == 7.0  # la pausa sí ocurrió
+    assert "Código de respuesta elegido con el botón: RE9901" in caplog.text
+    assert json.loads(pagina.evaluate("window.__enviado"))["codigo"] == "RE9901"
 
 
 # ── 06-11-2026, corrida en consola de las HUS572027, 572544 y 572525: el robot se
