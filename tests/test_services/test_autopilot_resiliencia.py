@@ -17,7 +17,6 @@ Condición del auditor para encender AUTO_PILOT_ENABLED:
 from __future__ import annotations
 
 import asyncio
-import inspect
 from types import SimpleNamespace
 
 import httpx
@@ -274,9 +273,10 @@ class TestEscudo3_Cortacircuito:
             asyncio.run(_extraer_pdfs([_Archivo()], "req-test"))
 
     def test_analizar_impl_detiene_la_glosa_ante_error_ocr(self):
-        from app.api.routers import analizar as mod
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        fuente = inspect.getsource(mod._analizar_impl)
+        # Desde la Fase 2b (parte 4, 11-12-2026) `_analizar_impl` está partida en tramos.
+        fuente = fuente_con_sus_tramos("app.api.routers.analizar._analizar_impl")
         assert "except ErrorOCR" in fuente
         assert "_marcar_glosa_error_ocr" in fuente
 

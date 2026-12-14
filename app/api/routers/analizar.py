@@ -4462,29 +4462,503 @@ async def _sumar_los_soportes_del_servidor(
     return contexto_pdf, archivos_procesados, _avisos_forense
 
 
-async def _analizar_impl(
-    *,
-    eps: str,
-    etapa: str,
-    fecha_radicacion: Optional[str],
-    fecha_recepcion: Optional[str],
-    valor_aceptado: str,
-    tabla_excel: str,
-    numero_factura: Optional[str],
-    numero_radicado: Optional[str],
-    tono: Optional[str],
-    modo_respuesta: Optional[str],
-    valor_aceptado_parcial: Optional[float],
-    usar_pdf_nativo_soportes: Optional[bool],
-    trace_id: Optional[str],
-    archivos: Optional[list[UploadFile]],
-    db: Session,
-    service: GlosaService,
-    current_user: UsuarioRecord,
-    concepto_id: Optional[str] = None,
-):
-    from app.services.progreso_analisis import publicar as _publicar_progreso
+#: Lo que `_analizar_impl_la_ia_y_guardar` le devuelve a `_analizar_impl`.
+_SALIDAS_DE_ANALIZAR_IMPL_5 = ("respuesta",)
 
+
+async def _analizar_impl_la_ia_y_guardar(
+    *,
+    _avisos_forense,
+    _cronometro,
+    _fecha_del_libro,
+    _publicar_progreso,
+    _puesta,
+    _sin_fecha_porque,
+    _subidos_que_no_se_leyeron,
+    _tid,
+    concepto_id,
+    contexto_pdf,
+    contratos,
+    current_user,
+    db,
+    eps,
+    etapa,
+    few_shots,
+    info_tarifa_pre,
+    numero_factura,
+    numero_radicado,
+    pdfs_raw,
+    plantillas_gold,
+    req_id,
+    service,
+    tabla_excel,
+    valor_aceptado,
+    data=_NO_EXISTE,
+) -> dict:
+    """«Analizar glosa», 5 de 5: la IA, los avisos, la evidencia de la tarifa y guardar.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_analizar_impl`, con sus comentarios y en
+    el mismo orden: el análisis, los avisos de lo forense y de lo subido que no se leyó, la
+    evidencia de la tarifa para la pantalla, la factura que se guarda, guardar y responder, el
+    aviso de la fecha y el renglón de los tiempos.
+
+    Corre dentro del `try` de `_analizar_impl`, como el tramo 3, con la misma comprobación.
+
+    Devuelve, con los mismos nombres, lo que `_analizar_impl` lee después.
+    """
+    # Lo que no existía en `_analizar_impl` tampoco existe aquí.
+    if data is _NO_EXISTE:
+        del data
+    resultado = await service.analizar(
+        data,
+        contexto_pdf,
+        contratos,
+        few_shots=few_shots,
+        info_tarifa=info_tarifa_pre,
+        pdfs_raw_para_multimodal=pdfs_raw,
+    )
+    tiempos_del_analisis.tramo("ia")
+    if _avisos_forense:
+        resultado.correcciones = _avisos_forense + list(resultado.correcciones or [])
+    if _subidos_que_no_se_leyeron:
+        resultado.correcciones = [
+            aviso_de_lo_subido_que_no_se_leyo(n, m) for n, m in _subidos_que_no_se_leyeron
+        ] + list(resultado.correcciones or [])
+    # La evidencia de la tarifa, como dato para la pantalla. Va aquí y no
+    # dentro del dictamen: el escrito que se radica no lleva cuadros de
+    # trabajo interno, y la pantalla necesita el dato para pintar la tabla.
+    try:
+        resultado.evidencia_tarifa = _evidencia_de_la_tarifa(info_tarifa_pre)
+    except Exception as _e_ev:
+        logger.debug(f"[{req_id}] evidencia de tarifa no armada: {_e_ev}")
+    try:
+        resultado.evidencia_soportes = _evidencia_de_los_soportes(
+            service,
+            numero_factura,
+            resultado.codigo_glosa or "",
+            contexto_pdf,
+            no_exigibles=resultado.no_exigibles_contestados,
+        )
+    except Exception as _e_es:
+        logger.debug(f"[{req_id}] evidencia de soportes no armada: {_e_es}")
+    _publicar_progreso(
+        _tid,
+        "ia_completada",
+        {
+            "modelo": resultado.modelo_ia,
+            "score": resultado.score,
+            "dictamen_chars": len(resultado.dictamen or ""),
+        },
+    )
+    if plantillas_gold:
+        from app.api.routers.plantillas_gold import marcar_usos
+
+        marcar_usos(db, [p.id for p in plantillas_gold])
+    logger.info(
+        f"[{req_id}] Análisis completado | modelo={resultado.modelo_ia} "
+        f"| few_shots={len(few_shots)} | tarifa_match={bool(info_tarifa_pre and info_tarifa_pre.get('encontrada'))}"
+    )
+
+    # La factura rotulada que se sacó del texto deja el escrito NO LISTO
+    # hasta que el auditor la escriba en el campo: no se guarda en la fila.
+    # Guardada, re-analizar y reabrir la glosa la tomaban como confirmada
+    # y el aviso se perdía (cuarta revisión en contra, 20-10).
+    _factura_que_se_guarda = "" if getattr(data, "factura_por_confirmar", False) else numero_factura
+    respuesta = await _persistir_y_responder(
+        db,
+        resultado,
+        eps,
+        etapa,
+        valor_aceptado,
+        tabla_excel,
+        contexto_pdf,
+        _factura_que_se_guarda,
+        numero_radicado,
+        data,
+        current_user,
+        req_id,
+        concepto_id=concepto_id,
+        fecha_del_libro=_puesta,
+    )
+    avisar_de_la_fecha(
+        db,
+        respuesta,
+        _fecha_del_libro,
+        _sin_fecha_porque,
+        current_user.email or "",
+        puesta=bool(_puesta and _puesta.get("puesta")),
+    )
+    _publicar_progreso(
+        _tid,
+        "finalizado",
+        {"ok": True, "glosa_id": getattr(respuesta, "id", None)},
+    )
+    tiempos_del_analisis.tramo("guardar")
+    logger.info(f"[{req_id}] {_cronometro.renglon()}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ANALIZAR_IMPL_5}
+
+
+#: Lo que `_analizar_impl_la_fecha_y_la_tarifa` le devuelve a `_analizar_impl`.
+_SALIDAS_DE_ANALIZAR_IMPL_4 = (
+    "_avisos_forense",
+    "_fecha_del_libro",
+    "_puesta",
+    "_sin_fecha_porque",
+    "contexto_pdf",
+    "contratos",
+    "few_shots",
+    "info_tarifa_pre",
+    "plantillas_gold",
+)
+
+
+async def _analizar_impl_la_fecha_y_la_tarifa(
+    *,
+    _huellas_de_lo_subido,
+    _modo_pedido,
+    _publicar_progreso,
+    _tid,
+    archivos_procesados,
+    concepto_id,
+    contexto_pdf,
+    db,
+    eps,
+    etapa,
+    numero_factura,
+    pdfs_raw,
+    req_id,
+    tabla_excel,
+    valor_aceptado,
+    data=_NO_EXISTE,
+) -> dict:
+    """«Analizar glosa», 4 de 5: la fecha del libro, los soportes del servidor y la tarifa.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_analizar_impl`, con sus comentarios y en
+    el mismo orden: la fecha de recepción del libro, la nota crédito o el veredicto de la fila
+    que se reutiliza, los soportes del servidor, los contratos, la entidad de la glosa, los
+    ejemplos y la tarifa antes de la IA.
+
+    Corre dentro del `try` de `_analizar_impl`, como el tramo 3, con la misma comprobación.
+
+    Devuelve, con los mismos nombres, lo que `_analizar_impl` lee después.
+    """
+    # Lo que no existía en `_analizar_impl` tampoco existe aquí.
+    if data is _NO_EXISTE:
+        del data
+    # PN-60: sin fecha de recepción, la del libro, antes de armar el escrito.
+    # Aquí, y no antes: la factura ya es la del campo o la que se rescató de
+    # la fila (campo vacío y campo lleno tienen que dar lo mismo).
+    _fecha_del_libro, _sin_fecha_porque = buscar_la_fecha_en_el_libro(db, data, tabla_excel)
+    # El guardado dice si de verdad la puso (una fila que ya tenía la suya no).
+    _puesta = {"puesta": False} if _fecha_del_libro is not None else None
+    if _fecha_del_libro is not None:
+        data.fecha_recepcion = date.fromisoformat(_fecha_del_libro.fecha)
+        logger.info(
+            f"[{req_id}] [FECHA-LIBRO] fecha de recepción {_fecha_del_libro.fecha} "
+            f"tomada del libro (GL-{_fecha_del_libro.de_la_glosa})"
+        )
+
+    # La nota crédito o el veredicto de la fila que se va a reutilizar,
+    # apenas se sabe la factura: antes del OCR de los soportes, del auditor
+    # forense y de la IA (tercera revisión del 19-10). Solo si la fila no
+    # se adivina; la comprobación definitiva sigue en `_persistir_y_responder`.
+    try:
+        _freno_de_la_fila_antes_de_la_ia(
+            db,
+            numero_factura=numero_factura,
+            etapa=etapa,
+            tabla_excel=tabla_excel,
+            modo=_modo_pedido,
+            valor_aceptado=valor_aceptado,
+            parcial=data.valor_aceptado_parcial,
+            concepto_id=concepto_id,
+        )
+    except HTTPException as e:
+        logger.warning(
+            f"[{req_id}] [ANTI-DUP] {e.detail} — no se leen soportes ni se llama a la IA"
+        )
+        _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
+        raise
+
+    # Los soportes del servidor: el texto, el inventario y el mapa de folios
+    # (`_sumar_los_soportes_del_servidor`; también lo usa «Re-analizar»).
+    tiempos_del_analisis.tramo("indice")
+    contexto_pdf, archivos_procesados, _avisos_forense = await _sumar_los_soportes_del_servidor(
+        numero_factura=numero_factura,
+        tabla_excel=tabla_excel,
+        contexto_pdf=contexto_pdf,
+        archivos_procesados=archivos_procesados,
+        pdfs_raw=pdfs_raw,
+        huellas_de_lo_subido=_huellas_de_lo_subido,
+        req_id=req_id,
+        trace_id=_tid,
+    )
+
+    contrato_repo = ContratoRepository(db)
+    contratos = contrato_repo.como_dict()
+
+    # 06-10-2026 (GL-4965) — los ejemplos y la tarifa se buscan con la
+    # entidad que va a usar el escrito, no con la del desplegable.
+    from app.services.tarifa_lookup_service import la_entidad_de_la_glosa
+
+    eps_del_caso = la_entidad_de_la_glosa(eps, tabla_excel)
+    few_shots, plantillas_gold, cod_pref = _obtener_few_shots(db, eps_del_caso, tabla_excel)
+
+    info_tarifa_pre = _pre_lookup_tarifa(
+        db, cod_pref, eps_del_caso, tabla_excel, contexto_pdf, req_id
+    )
+    _publicar_progreso(
+        _tid,
+        "tarifa_lookup",
+        {
+            "encontrada": bool(info_tarifa_pre and info_tarifa_pre.get("encontrada")),
+            "few_shots": len(few_shots),
+        },
+    )
+
+    _publicar_progreso(_tid, "ia_iniciada", {"proveedor": cfg.primary_ai})
+    tiempos_del_analisis.tramo("tarifa")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ANALIZAR_IMPL_4}
+
+
+#: Lo que `_analizar_impl_los_soportes_subidos` le devuelve a `_analizar_impl`.
+_SALIDAS_DE_ANALIZAR_IMPL_3 = (
+    "_factura_del_concepto",
+    "_huellas_de_lo_subido",
+    "_subidos_que_no_se_leyeron",
+    "archivos_procesados",
+    "contexto_pdf",
+    "pdfs_raw",
+)
+
+
+async def _analizar_impl_los_soportes_subidos(
+    *,
+    _publicar_progreso,
+    _tid,
+    archivos,
+    concepto_id,
+    db,
+    numero_factura,
+    req_id,
+    tabla_excel,
+    usar_pdf_nativo_soportes,
+) -> dict:
+    """«Analizar glosa», 3 de 5: los PDF que subió el gestor y el índice de soportes.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_analizar_impl`, con sus comentarios y en
+    el mismo orden: si se guardan los bytes de los PDF, la huella de cada uno, lo subido que no
+    se pudo leer, la lectura de lo subido y el índice de soportes caliente antes de buscar.
+
+    Corre dentro del `try` de `_analizar_impl`: si algo falla, el `except` avisa y relanza el
+    error. Ninguno de esos `except` lee lo que este tramo asigna (lo comprobó la herramienta de
+    la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `_analizar_impl` lee después.
+    """
+    # Fase 2 Soportes (jul-2026): capturar los bytes raw cuando el
+    # checkbox está ON o cuando el AUTO-multimodal probablemente dispare
+    # (caso que ya escala a Claude por complejidad). Se predice con el
+    # mismo detector determinista del router de modelo — así el capture
+    # se alinea con el uso y NO se retienen hasta 150MB por request (10
+    # PDFs × 15MB) en la VM de 1GB para casos simples que jamás usarán
+    # multimodal (fix del review adversarial, jul-2026).
+    _mm_auto_env = os.getenv("GLOSA_MULTIMODAL_AUTO", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+    )
+    _capturar_raw = bool(usar_pdf_nativo_soportes)
+    if not _capturar_raw and _mm_auto_env and archivos:
+        _capturar_raw = _se_ve_dificil(tabla_excel or "", num_pdfs=len(archivos))
+    # La huella de los bytes de cada PDF subido: el mismo archivo en el
+    # servidor no se vuelve a pagar por OCR (tercera revisión, MP-04).
+    _huellas_de_lo_subido: dict[str, str] = {}
+    # 12-11-2026 (prueba y error de «Analizar glosa», punto 8): un Word con
+    # nombre de PDF, un PDF vacío, el que pasa de 15 MB y el número 11 se
+    # ignoraban sin decir nada. Ahora salen en «Revisado», con el motivo.
+    _subidos_que_no_se_leyeron: list[tuple[str, str]] = []
+    tiempos_del_analisis.tramo("revisar")
+    contexto_pdf, archivos_procesados, pdfs_raw = await _extraer_pdfs(
+        archivos,
+        req_id,
+        capturar_raw=_capturar_raw,
+        huellas=_huellas_de_lo_subido,
+        no_leidos=_subidos_que_no_se_leyeron,
+    )
+    tiempos_del_analisis.tramo("subidos")
+    _publicar_progreso(
+        _tid,
+        "pdfs_extraidos",
+        {"n_archivos": archivos_procesados, "n_caracteres": len(contexto_pdf or "")},
+    )
+
+    # 14-10-2026 — el índice de soportes, caliente ANTES de preguntarle: si
+    # estaba frío, la primera pregunta de abajo lo reconstruía en el único
+    # hilo del motor y la página se caía (ver
+    # `soportes_autodiscovery_service.indice_caliente_sin_congelar`). Solo
+    # si de verdad se le va a preguntar: hay factura, o un número que el
+    # rescate de abajo va a buscar.
+    # Revisión del 14-10: esa espera puede durar minutos y la pantalla se
+    # quedaba en «Leí N soporte(s)…» sin decir nada más (y el canal de pasos
+    # en vivo se cierra solo tras 60 s mudo). Ahora se narra mientras dura.
+    # Con la misma regla del rescate (p75, 20-10): un CUPS o una cifra del
+    # texto ya no hacen esperar el índice.
+    # 07-12-2026: la factura del concepto del libro (la fila del DGH pegada o el
+    # concepto escogido en la lista) se averigua aquí, para que el índice también
+    # esté caliente cuando sea ella la que se va a buscar. Se usa más abajo, solo
+    # si el texto de la glosa no da otra.
+    _factura_del_concepto = (
+        ""
+        if (numero_factura or "").strip()
+        else _factura_del_concepto_del_libro(db, concepto_id, str(tabla_excel or ""), req_id)
+    )
+    if (
+        (numero_factura or "").strip()
+        or _facturas_candidatas(str(tabla_excel or ""))[0]
+        or _factura_del_concepto
+    ):
+        from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
+
+        def _narrar_la_espera_del_indice(segundos: int) -> None:
+            _publicar_progreso(_tid, "indice_soportes", {"segundos": segundos})
+
+        await indice_caliente_sin_congelar(al_esperar=_narrar_la_espera_del_indice)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ANALIZAR_IMPL_3}
+
+
+#: Lo que `_analizar_impl_el_texto_y_la_plata` le devuelve a `_analizar_impl`.
+_SALIDAS_DE_ANALIZAR_IMPL_2 = (
+    "_modo_pedido",
+    "data",
+)
+
+
+def _analizar_impl_el_texto_y_la_plata(
+    *,
+    _publicar_progreso,
+    _tid,
+    eps,
+    etapa,
+    fecha_radicacion,
+    fecha_recepcion,
+    modo_respuesta,
+    numero_factura,
+    numero_radicado,
+    req_id,
+    tabla_excel,
+    tono,
+    usar_pdf_nativo_soportes,
+    valor_aceptado,
+    valor_aceptado_parcial,
+) -> dict:
+    """«Analizar glosa», 2 de 5: el valor aceptado, el texto de la glosa y la plata sin la IA.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_analizar_impl`, con sus comentarios y en
+    el mismo orden: el valor aceptado que se entiende (y lo que no se entiende, que no se
+    adivina), la revisión del texto de la glosa antes de pagar una llamada y la plata que se
+    sabe sin la IA.
+
+    Devuelve, con los mismos nombres, lo que `_analizar_impl` lee después.
+    """
+    try:
+        data = GlosaInput(
+            eps=eps,
+            etapa=etapa,
+            fecha_radicacion=fecha_radicacion,
+            fecha_recepcion=fecha_recepcion,
+            valor_aceptado=valor_aceptado,
+            tabla_excel=tabla_excel,
+            numero_factura=numero_factura,
+            numero_radicado=numero_radicado,
+            tono=tono,
+            modo_respuesta=modo_respuesta or "defender",
+            valor_aceptado_parcial=valor_aceptado_parcial or 0.0,
+            usar_pdf_nativo_soportes=bool(usar_pdf_nativo_soportes),
+        )
+    except Exception as e:
+        logger.error(f"[{req_id}] Validación fallida: {e}")
+        raise HTTPException(status_code=422, detail=_mensaje_de_validacion(e))
+
+    # Lo que escribió el gestor y no se entiende no se adivina: se le dice.
+    _no_se_entiende = valor_aceptado_que_no_se_entiende(
+        valor_aceptado
+    ) or fecha_que_esta_en_el_futuro(data.fecha_radicacion, data.fecha_recepcion)
+    if _no_se_entiende:
+        _publicar_progreso(_tid, "error", {"detalle": _no_se_entiende})
+        raise HTTPException(status_code=422, detail=_no_se_entiende)
+
+    # Pre-validación INCONDICIONAL del texto de glosa (corre aunque
+    # QUALITY_GATE_ENABLED esté OFF). Bloquea entradas basura tipo "Se glosa
+    # por falta de cobertura" antes de gastar un call de IA y antes de
+    # generar dictamen sobre nada. Esto es el "guardarrail mínimo" — el
+    # Quality Gate completo (post-validador, regeneración, etc.) sigue
+    # gateado por el feature flag, pero esta verificación de input no.
+    from app.services.quality_gate.pre_validator import check_texto_glosa
+
+    _chk_texto = check_texto_glosa(tabla_excel)
+    if not _chk_texto.ok:
+        logger.warning(
+            f"[{req_id}] Pre-validación bloqueada: {_chk_texto.razon}. No se gasta call de IA."
+        )
+        _msg = _chk_texto.razon or "Texto de glosa insuficiente"
+        if _chk_texto.sugerencia:
+            _msg = f"{_msg}.\n\nSugerencia: {_chk_texto.sugerencia}"
+        raise HTTPException(status_code=400, detail=_msg)
+
+    # La plata que se sabe sin la IA (MP-08): se niega antes de leer soportes y
+    # de pagar una sola llamada.
+    _modo_pedido = str(data.modo_respuesta or "").lower()
+    try:
+        _frenar_la_plata_antes_de_la_ia(
+            _modo_pedido, valor_aceptado, data.valor_aceptado_parcial, tabla_excel
+        )
+    except HTTPException as e:
+        logger.warning(f"[{req_id}] [PLATA] {e.detail} — no se llama a la IA")
+        _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
+        raise
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ANALIZAR_IMPL_2}
+
+
+#: Lo que `_analizar_impl_la_entrada` le devuelve a `_analizar_impl`.
+_SALIDAS_DE_ANALIZAR_IMPL_1 = (
+    "_cronometro",
+    "_tid",
+    "numero_factura",
+    "req_id",
+)
+
+
+def _analizar_impl_la_entrada(
+    *,
+    _publicar_progreso,
+    current_user,
+    eps,
+    etapa,
+    modo_respuesta,
+    numero_factura,
+    tabla_excel,
+    tono,
+    trace_id,
+) -> dict:
+    """«Analizar glosa», 1 de 5: lo que se revisa al entrar, antes de leer nada.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_analizar_impl`, con sus comentarios y en
+    el mismo orden: el aviso de progreso, el cronómetro, la factura sin un solo número, el
+    número de la petición, el usuario para el registro y que el selector y el texto hablen de la
+    misma EPS.
+
+    Devuelve, con los mismos nombres, lo que `_analizar_impl` lee después.
+    """
     _tid = (trace_id or "").strip()
     _publicar_progreso(_tid, "inicio", {"eps": eps, "etapa": etapa, "tono": tono})
     # 03-12-2026: cuánto tarda cada parte, en un renglón del registro al terminar
@@ -4548,133 +5022,94 @@ async def _analizar_impl(
         )
         _publicar_progreso(_tid, "error", {"detalle": "EPS del selector no coincide"})
         raise HTTPException(status_code=400, detail=mensaje_de_choque(eps, _eps_texto))
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ANALIZAR_IMPL_1}
+
+
+async def _analizar_impl(
+    *,
+    eps: str,
+    etapa: str,
+    fecha_radicacion: Optional[str],
+    fecha_recepcion: Optional[str],
+    valor_aceptado: str,
+    tabla_excel: str,
+    numero_factura: Optional[str],
+    numero_radicado: Optional[str],
+    tono: Optional[str],
+    modo_respuesta: Optional[str],
+    valor_aceptado_parcial: Optional[float],
+    usar_pdf_nativo_soportes: Optional[bool],
+    trace_id: Optional[str],
+    archivos: Optional[list[UploadFile]],
+    db: Session,
+    service: GlosaService,
+    current_user: UsuarioRecord,
+    concepto_id: Optional[str] = None,
+):
+    from app.services.progreso_analisis import publicar as _publicar_progreso
+
+    # Fase 2b: movido tal cual a `_analizar_impl_la_entrada`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _analizar_impl_1 = _analizar_impl_la_entrada(
+        _publicar_progreso=_publicar_progreso,
+        current_user=current_user,
+        eps=eps,
+        etapa=etapa,
+        modo_respuesta=modo_respuesta,
+        numero_factura=numero_factura,
+        tabla_excel=tabla_excel,
+        tono=tono,
+        trace_id=trace_id,
+    )
+    _cronometro = _analizar_impl_1["_cronometro"]
+    _tid = _analizar_impl_1["_tid"]
+    numero_factura = _analizar_impl_1["numero_factura"]
+    req_id = _analizar_impl_1["req_id"]
+
+    # Fase 2b: movido tal cual a `_analizar_impl_el_texto_y_la_plata`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _analizar_impl_2 = _analizar_impl_el_texto_y_la_plata(
+        _publicar_progreso=_publicar_progreso,
+        _tid=_tid,
+        eps=eps,
+        etapa=etapa,
+        fecha_radicacion=fecha_radicacion,
+        fecha_recepcion=fecha_recepcion,
+        modo_respuesta=modo_respuesta,
+        numero_factura=numero_factura,
+        numero_radicado=numero_radicado,
+        req_id=req_id,
+        tabla_excel=tabla_excel,
+        tono=tono,
+        usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
+        valor_aceptado=valor_aceptado,
+        valor_aceptado_parcial=valor_aceptado_parcial,
+    )
+    _modo_pedido = _analizar_impl_2["_modo_pedido"]
+    if _analizar_impl_2["data"] is not _NO_EXISTE:
+        data = _analizar_impl_2["data"]
 
     try:
-        data = GlosaInput(
-            eps=eps,
-            etapa=etapa,
-            fecha_radicacion=fecha_radicacion,
-            fecha_recepcion=fecha_recepcion,
-            valor_aceptado=valor_aceptado,
-            tabla_excel=tabla_excel,
+        # Fase 2b: movido tal cual a `_analizar_impl_los_soportes_subidos`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _analizar_impl_3 = await _analizar_impl_los_soportes_subidos(
+            _publicar_progreso=_publicar_progreso,
+            _tid=_tid,
+            archivos=archivos,
+            concepto_id=concepto_id,
+            db=db,
             numero_factura=numero_factura,
-            numero_radicado=numero_radicado,
-            tono=tono,
-            modo_respuesta=modo_respuesta or "defender",
-            valor_aceptado_parcial=valor_aceptado_parcial or 0.0,
-            usar_pdf_nativo_soportes=bool(usar_pdf_nativo_soportes),
+            req_id=req_id,
+            tabla_excel=tabla_excel,
+            usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
         )
-    except Exception as e:
-        logger.error(f"[{req_id}] Validación fallida: {e}")
-        raise HTTPException(status_code=422, detail=_mensaje_de_validacion(e))
-
-    # Lo que escribió el gestor y no se entiende no se adivina: se le dice.
-    _no_se_entiende = valor_aceptado_que_no_se_entiende(
-        valor_aceptado
-    ) or fecha_que_esta_en_el_futuro(data.fecha_radicacion, data.fecha_recepcion)
-    if _no_se_entiende:
-        _publicar_progreso(_tid, "error", {"detalle": _no_se_entiende})
-        raise HTTPException(status_code=422, detail=_no_se_entiende)
-
-    # Pre-validación INCONDICIONAL del texto de glosa (corre aunque
-    # QUALITY_GATE_ENABLED esté OFF). Bloquea entradas basura tipo "Se glosa
-    # por falta de cobertura" antes de gastar un call de IA y antes de
-    # generar dictamen sobre nada. Esto es el "guardarrail mínimo" — el
-    # Quality Gate completo (post-validador, regeneración, etc.) sigue
-    # gateado por el feature flag, pero esta verificación de input no.
-    from app.services.quality_gate.pre_validator import check_texto_glosa
-
-    _chk_texto = check_texto_glosa(tabla_excel)
-    if not _chk_texto.ok:
-        logger.warning(
-            f"[{req_id}] Pre-validación bloqueada: {_chk_texto.razon}. No se gasta call de IA."
-        )
-        _msg = _chk_texto.razon or "Texto de glosa insuficiente"
-        if _chk_texto.sugerencia:
-            _msg = f"{_msg}.\n\nSugerencia: {_chk_texto.sugerencia}"
-        raise HTTPException(status_code=400, detail=_msg)
-
-    # La plata que se sabe sin la IA (MP-08): se niega antes de leer soportes y
-    # de pagar una sola llamada.
-    _modo_pedido = str(data.modo_respuesta or "").lower()
-    try:
-        _frenar_la_plata_antes_de_la_ia(
-            _modo_pedido, valor_aceptado, data.valor_aceptado_parcial, tabla_excel
-        )
-    except HTTPException as e:
-        logger.warning(f"[{req_id}] [PLATA] {e.detail} — no se llama a la IA")
-        _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
-        raise
-
-    try:
-        # Fase 2 Soportes (jul-2026): capturar los bytes raw cuando el
-        # checkbox está ON o cuando el AUTO-multimodal probablemente dispare
-        # (caso que ya escala a Claude por complejidad). Se predice con el
-        # mismo detector determinista del router de modelo — así el capture
-        # se alinea con el uso y NO se retienen hasta 150MB por request (10
-        # PDFs × 15MB) en la VM de 1GB para casos simples que jamás usarán
-        # multimodal (fix del review adversarial, jul-2026).
-        _mm_auto_env = os.getenv("GLOSA_MULTIMODAL_AUTO", "1").strip().lower() not in (
-            "0",
-            "false",
-            "no",
-        )
-        _capturar_raw = bool(usar_pdf_nativo_soportes)
-        if not _capturar_raw and _mm_auto_env and archivos:
-            _capturar_raw = _se_ve_dificil(tabla_excel or "", num_pdfs=len(archivos))
-        # La huella de los bytes de cada PDF subido: el mismo archivo en el
-        # servidor no se vuelve a pagar por OCR (tercera revisión, MP-04).
-        _huellas_de_lo_subido: dict[str, str] = {}
-        # 12-11-2026 (prueba y error de «Analizar glosa», punto 8): un Word con
-        # nombre de PDF, un PDF vacío, el que pasa de 15 MB y el número 11 se
-        # ignoraban sin decir nada. Ahora salen en «Revisado», con el motivo.
-        _subidos_que_no_se_leyeron: list[tuple[str, str]] = []
-        tiempos_del_analisis.tramo("revisar")
-        contexto_pdf, archivos_procesados, pdfs_raw = await _extraer_pdfs(
-            archivos,
-            req_id,
-            capturar_raw=_capturar_raw,
-            huellas=_huellas_de_lo_subido,
-            no_leidos=_subidos_que_no_se_leyeron,
-        )
-        tiempos_del_analisis.tramo("subidos")
-        _publicar_progreso(
-            _tid,
-            "pdfs_extraidos",
-            {"n_archivos": archivos_procesados, "n_caracteres": len(contexto_pdf or "")},
-        )
-
-        # 14-10-2026 — el índice de soportes, caliente ANTES de preguntarle: si
-        # estaba frío, la primera pregunta de abajo lo reconstruía en el único
-        # hilo del motor y la página se caía (ver
-        # `soportes_autodiscovery_service.indice_caliente_sin_congelar`). Solo
-        # si de verdad se le va a preguntar: hay factura, o un número que el
-        # rescate de abajo va a buscar.
-        # Revisión del 14-10: esa espera puede durar minutos y la pantalla se
-        # quedaba en «Leí N soporte(s)…» sin decir nada más (y el canal de pasos
-        # en vivo se cierra solo tras 60 s mudo). Ahora se narra mientras dura.
-        # Con la misma regla del rescate (p75, 20-10): un CUPS o una cifra del
-        # texto ya no hacen esperar el índice.
-        # 07-12-2026: la factura del concepto del libro (la fila del DGH pegada o el
-        # concepto escogido en la lista) se averigua aquí, para que el índice también
-        # esté caliente cuando sea ella la que se va a buscar. Se usa más abajo, solo
-        # si el texto de la glosa no da otra.
-        _factura_del_concepto = (
-            ""
-            if (numero_factura or "").strip()
-            else _factura_del_concepto_del_libro(db, concepto_id, str(tabla_excel or ""), req_id)
-        )
-        if (
-            (numero_factura or "").strip()
-            or _facturas_candidatas(str(tabla_excel or ""))[0]
-            or _factura_del_concepto
-        ):
-            from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
-
-            def _narrar_la_espera_del_indice(segundos: int) -> None:
-                _publicar_progreso(_tid, "indice_soportes", {"segundos": segundos})
-
-            await indice_caliente_sin_congelar(al_esperar=_narrar_la_espera_del_indice)
+        _factura_del_concepto = _analizar_impl_3["_factura_del_concepto"]
+        _huellas_de_lo_subido = _analizar_impl_3["_huellas_de_lo_subido"]
+        _subidos_que_no_se_leyeron = _analizar_impl_3["_subidos_que_no_se_leyeron"]
+        archivos_procesados = _analizar_impl_3["archivos_procesados"]
+        contexto_pdf = _analizar_impl_3["contexto_pdf"]
+        pdfs_raw = _analizar_impl_3["pdfs_raw"]
 
         # Soportes auto-detectados del servidor (\\Prime\radicacion_2026):
         # se suman a lo que subió el gestor (MP-04, 19-10); leemos del indexador
@@ -4712,167 +5147,66 @@ async def _analizar_impl(
                 update={"numero_factura": numero_factura, "factura_por_confirmar": False}
             )
 
-        # PN-60: sin fecha de recepción, la del libro, antes de armar el escrito.
-        # Aquí, y no antes: la factura ya es la del campo o la que se rescató de
-        # la fila (campo vacío y campo lleno tienen que dar lo mismo).
-        _fecha_del_libro, _sin_fecha_porque = buscar_la_fecha_en_el_libro(db, data, tabla_excel)
-        # El guardado dice si de verdad la puso (una fila que ya tenía la suya no).
-        _puesta = {"puesta": False} if _fecha_del_libro is not None else None
-        if _fecha_del_libro is not None:
-            data.fecha_recepcion = date.fromisoformat(_fecha_del_libro.fecha)
-            logger.info(
-                f"[{req_id}] [FECHA-LIBRO] fecha de recepción {_fecha_del_libro.fecha} "
-                f"tomada del libro (GL-{_fecha_del_libro.de_la_glosa})"
-            )
-
-        # La nota crédito o el veredicto de la fila que se va a reutilizar,
-        # apenas se sabe la factura: antes del OCR de los soportes, del auditor
-        # forense y de la IA (tercera revisión del 19-10). Solo si la fila no
-        # se adivina; la comprobación definitiva sigue en `_persistir_y_responder`.
-        try:
-            _freno_de_la_fila_antes_de_la_ia(
-                db,
-                numero_factura=numero_factura,
-                etapa=etapa,
-                tabla_excel=tabla_excel,
-                modo=_modo_pedido,
-                valor_aceptado=valor_aceptado,
-                parcial=data.valor_aceptado_parcial,
-                concepto_id=concepto_id,
-            )
-        except HTTPException as e:
-            logger.warning(
-                f"[{req_id}] [ANTI-DUP] {e.detail} — no se leen soportes ni se llama a la IA"
-            )
-            _publicar_progreso(_tid, "error", {"mensaje": str(e.detail)[:200]})
-            raise
-
-        # Los soportes del servidor: el texto, el inventario y el mapa de folios
-        # (`_sumar_los_soportes_del_servidor`; también lo usa «Re-analizar»).
-        tiempos_del_analisis.tramo("indice")
-        contexto_pdf, archivos_procesados, _avisos_forense = await _sumar_los_soportes_del_servidor(
-            numero_factura=numero_factura,
-            tabla_excel=tabla_excel,
-            contexto_pdf=contexto_pdf,
+        # Fase 2b: movido tal cual a `_analizar_impl_la_fecha_y_la_tarifa`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _analizar_impl_4 = await _analizar_impl_la_fecha_y_la_tarifa(
+            _huellas_de_lo_subido=_huellas_de_lo_subido,
+            _modo_pedido=_modo_pedido,
+            _publicar_progreso=_publicar_progreso,
+            _tid=_tid,
             archivos_procesados=archivos_procesados,
-            pdfs_raw=pdfs_raw,
-            huellas_de_lo_subido=_huellas_de_lo_subido,
-            req_id=req_id,
-            trace_id=_tid,
-        )
-
-        contrato_repo = ContratoRepository(db)
-        contratos = contrato_repo.como_dict()
-
-        # 06-10-2026 (GL-4965) — los ejemplos y la tarifa se buscan con la
-        # entidad que va a usar el escrito, no con la del desplegable.
-        from app.services.tarifa_lookup_service import la_entidad_de_la_glosa
-
-        eps_del_caso = la_entidad_de_la_glosa(eps, tabla_excel)
-        few_shots, plantillas_gold, cod_pref = _obtener_few_shots(db, eps_del_caso, tabla_excel)
-
-        info_tarifa_pre = _pre_lookup_tarifa(
-            db, cod_pref, eps_del_caso, tabla_excel, contexto_pdf, req_id
-        )
-        _publicar_progreso(
-            _tid,
-            "tarifa_lookup",
-            {
-                "encontrada": bool(info_tarifa_pre and info_tarifa_pre.get("encontrada")),
-                "few_shots": len(few_shots),
-            },
-        )
-
-        _publicar_progreso(_tid, "ia_iniciada", {"proveedor": cfg.primary_ai})
-        tiempos_del_analisis.tramo("tarifa")
-        resultado = await service.analizar(
-            data,
-            contexto_pdf,
-            contratos,
-            few_shots=few_shots,
-            info_tarifa=info_tarifa_pre,
-            pdfs_raw_para_multimodal=pdfs_raw,
-        )
-        tiempos_del_analisis.tramo("ia")
-        if _avisos_forense:
-            resultado.correcciones = _avisos_forense + list(resultado.correcciones or [])
-        if _subidos_que_no_se_leyeron:
-            resultado.correcciones = [
-                aviso_de_lo_subido_que_no_se_leyo(n, m) for n, m in _subidos_que_no_se_leyeron
-            ] + list(resultado.correcciones or [])
-        # La evidencia de la tarifa, como dato para la pantalla. Va aquí y no
-        # dentro del dictamen: el escrito que se radica no lleva cuadros de
-        # trabajo interno, y la pantalla necesita el dato para pintar la tabla.
-        try:
-            resultado.evidencia_tarifa = _evidencia_de_la_tarifa(info_tarifa_pre)
-        except Exception as _e_ev:
-            logger.debug(f"[{req_id}] evidencia de tarifa no armada: {_e_ev}")
-        try:
-            resultado.evidencia_soportes = _evidencia_de_los_soportes(
-                service,
-                numero_factura,
-                resultado.codigo_glosa or "",
-                contexto_pdf,
-                no_exigibles=resultado.no_exigibles_contestados,
-            )
-        except Exception as _e_es:
-            logger.debug(f"[{req_id}] evidencia de soportes no armada: {_e_es}")
-        _publicar_progreso(
-            _tid,
-            "ia_completada",
-            {
-                "modelo": resultado.modelo_ia,
-                "score": resultado.score,
-                "dictamen_chars": len(resultado.dictamen or ""),
-            },
-        )
-        if plantillas_gold:
-            from app.api.routers.plantillas_gold import marcar_usos
-
-            marcar_usos(db, [p.id for p in plantillas_gold])
-        logger.info(
-            f"[{req_id}] Análisis completado | modelo={resultado.modelo_ia} "
-            f"| few_shots={len(few_shots)} | tarifa_match={bool(info_tarifa_pre and info_tarifa_pre.get('encontrada'))}"
-        )
-
-        # La factura rotulada que se sacó del texto deja el escrito NO LISTO
-        # hasta que el auditor la escriba en el campo: no se guarda en la fila.
-        # Guardada, re-analizar y reabrir la glosa la tomaban como confirmada
-        # y el aviso se perdía (cuarta revisión en contra, 20-10).
-        _factura_que_se_guarda = (
-            "" if getattr(data, "factura_por_confirmar", False) else numero_factura
-        )
-        respuesta = await _persistir_y_responder(
-            db,
-            resultado,
-            eps,
-            etapa,
-            valor_aceptado,
-            tabla_excel,
-            contexto_pdf,
-            _factura_que_se_guarda,
-            numero_radicado,
-            data,
-            current_user,
-            req_id,
             concepto_id=concepto_id,
-            fecha_del_libro=_puesta,
+            contexto_pdf=contexto_pdf,
+            db=db,
+            eps=eps,
+            etapa=etapa,
+            numero_factura=numero_factura,
+            pdfs_raw=pdfs_raw,
+            req_id=req_id,
+            tabla_excel=tabla_excel,
+            valor_aceptado=valor_aceptado,
+            data=locals().get("data", _NO_EXISTE),
         )
-        avisar_de_la_fecha(
-            db,
-            respuesta,
-            _fecha_del_libro,
-            _sin_fecha_porque,
-            current_user.email or "",
-            puesta=bool(_puesta and _puesta.get("puesta")),
+        _avisos_forense = _analizar_impl_4["_avisos_forense"]
+        _fecha_del_libro = _analizar_impl_4["_fecha_del_libro"]
+        _puesta = _analizar_impl_4["_puesta"]
+        _sin_fecha_porque = _analizar_impl_4["_sin_fecha_porque"]
+        contexto_pdf = _analizar_impl_4["contexto_pdf"]
+        contratos = _analizar_impl_4["contratos"]
+        few_shots = _analizar_impl_4["few_shots"]
+        info_tarifa_pre = _analizar_impl_4["info_tarifa_pre"]
+        plantillas_gold = _analizar_impl_4["plantillas_gold"]
+        # Fase 2b: movido tal cual a `_analizar_impl_la_ia_y_guardar`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _analizar_impl_5 = await _analizar_impl_la_ia_y_guardar(
+            _avisos_forense=_avisos_forense,
+            _cronometro=_cronometro,
+            _fecha_del_libro=_fecha_del_libro,
+            _publicar_progreso=_publicar_progreso,
+            _puesta=_puesta,
+            _sin_fecha_porque=_sin_fecha_porque,
+            _subidos_que_no_se_leyeron=_subidos_que_no_se_leyeron,
+            _tid=_tid,
+            concepto_id=concepto_id,
+            contexto_pdf=contexto_pdf,
+            contratos=contratos,
+            current_user=current_user,
+            db=db,
+            eps=eps,
+            etapa=etapa,
+            few_shots=few_shots,
+            info_tarifa_pre=info_tarifa_pre,
+            numero_factura=numero_factura,
+            numero_radicado=numero_radicado,
+            pdfs_raw=pdfs_raw,
+            plantillas_gold=plantillas_gold,
+            req_id=req_id,
+            service=service,
+            tabla_excel=tabla_excel,
+            valor_aceptado=valor_aceptado,
+            data=locals().get("data", _NO_EXISTE),
         )
-        _publicar_progreso(
-            _tid,
-            "finalizado",
-            {"ok": True, "glosa_id": getattr(respuesta, "id", None)},
-        )
-        tiempos_del_analisis.tramo("guardar")
-        logger.info(f"[{req_id}] {_cronometro.renglon()}")
+        respuesta = _analizar_impl_5["respuesta"]
         return respuesta
     except HTTPException:
         raise

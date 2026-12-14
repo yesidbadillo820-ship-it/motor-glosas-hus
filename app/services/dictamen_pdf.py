@@ -857,6 +857,81 @@ def _por_codigo(incluidos: list) -> list[tuple[str, list]]:
     return list(grupos.items())
 
 
+#: Lo que `_portada_lo_que_no_trae` le devuelve a `_portada_del_consolidado`.
+_SALIDAS_DE_PORTADA_1 = ("filas",)
+
+
+def _portada_lo_que_no_trae(
+    *,
+    GRAY,
+    HexColor,
+    Paragraph,
+    ROJO,
+    Spacer,
+    Table,
+    TableStyle,
+    cm,
+    colors,
+    faltantes,
+    st_alerta,
+    st_h,
+    story,
+) -> dict:
+    """La portada del PDF consolidado: lo que NO trae este documento.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: la función más grande,
+    de menos de 300 renglones). `_portada_del_consolidado` tenía exactamente 300, y la auditoría
+    pide menos. Movido tal cual, con sus comentarios: el aviso y la tabla de las glosas que no
+    salen en el documento, antes del índice.
+
+    Devuelve, con los mismos nombres, lo que `_portada_del_consolidado` lee después.
+    """
+    # ── Lo que NO trae este documento. Va antes del índice, a propósito.
+    if faltantes:
+        story.append(Spacer(1, 14))
+        story.append(Paragraph("CONCEPTOS QUE ESTE DOCUMENTO NO RESPONDE", st_h))
+        story.append(
+            Paragraph(
+                "Los conceptos de abajo pertenecen a esta factura y <b>no llevan "
+                "respuesta en este documento</b>. Lo que no se contesta la entidad "
+                "lo da por aceptado. Complételos antes de radicar o radíquelos "
+                "aparte.",
+                st_alerta,
+            )
+        )
+        story.append(Spacer(1, 6))
+        filas = [["Código", "Servicio / CUPS", "Valor objetado"]]
+        for f in faltantes:
+            filas.append(
+                [
+                    _esc(f.get("codigo_glosa") or "—"),
+                    _esc((f.get("descripcion") or f.get("cups") or "—"))[:58],
+                    formatear_cop(f.get("valor_objetado") or 0),
+                ]
+            )
+        tf = Table(filas, colWidths=[2.6 * cm, 9.4 * cm, 4.0 * cm])
+        tf.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                    ("BACKGROUND", (0, 0), (-1, 0), HexColor("#fee2e2")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), ROJO),
+                    ("TEXTCOLOR", (0, 1), (-1, -1), GRAY),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#fca5a5")),
+                    ("ALIGN", (2, 1), (2, -1), "RIGHT"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(tf)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PORTADA_1}
+
+
 def _portada_del_consolidado(
     factura: str,
     entidad: str,
@@ -1001,48 +1076,25 @@ def _portada_del_consolidado(
     )
     story.append(t)
 
-    # ── Lo que NO trae este documento. Va antes del índice, a propósito.
-    if faltantes:
-        story.append(Spacer(1, 14))
-        story.append(Paragraph("CONCEPTOS QUE ESTE DOCUMENTO NO RESPONDE", st_h))
-        story.append(
-            Paragraph(
-                "Los conceptos de abajo pertenecen a esta factura y <b>no llevan "
-                "respuesta en este documento</b>. Lo que no se contesta la entidad "
-                "lo da por aceptado. Complételos antes de radicar o radíquelos "
-                "aparte.",
-                st_alerta,
-            )
-        )
-        story.append(Spacer(1, 6))
-        filas = [["Código", "Servicio / CUPS", "Valor objetado"]]
-        for f in faltantes:
-            filas.append(
-                [
-                    _esc(f.get("codigo_glosa") or "—"),
-                    _esc((f.get("descripcion") or f.get("cups") or "—"))[:58],
-                    formatear_cop(f.get("valor_objetado") or 0),
-                ]
-            )
-        tf = Table(filas, colWidths=[2.6 * cm, 9.4 * cm, 4.0 * cm])
-        tf.setStyle(
-            TableStyle(
-                [
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("BACKGROUND", (0, 0), (-1, 0), HexColor("#fee2e2")),
-                    ("TEXTCOLOR", (0, 0), (-1, 0), ROJO),
-                    ("TEXTCOLOR", (0, 1), (-1, -1), GRAY),
-                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#fca5a5")),
-                    ("ALIGN", (2, 1), (2, -1), "RIGHT"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ]
-            )
-        )
-        story.append(tf)
+    # Fase 2b: movido tal cual a `_portada_lo_que_no_trae`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _portada_1 = _portada_lo_que_no_trae(
+        GRAY=GRAY,
+        HexColor=HexColor,
+        Paragraph=Paragraph,
+        ROJO=ROJO,
+        Spacer=Spacer,
+        Table=Table,
+        TableStyle=TableStyle,
+        cm=cm,
+        colors=colors,
+        faltantes=faltantes,
+        st_alerta=st_alerta,
+        st_h=st_h,
+        story=story,
+    )
+    if _portada_1["filas"] is not _NO_EXISTE:
+        filas = _portada_1["filas"]
 
     # ── El resumen contable de lo que sí trae (MG-27). Con pocos conceptos, uno
     # por renglón; con muchos («una factura con 1000 items»), agrupado por código

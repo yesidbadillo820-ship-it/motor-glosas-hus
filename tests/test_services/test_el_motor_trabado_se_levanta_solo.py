@@ -130,10 +130,12 @@ def test_solo_cuida_al_servidor_de_verdad(monkeypatch):
 
 
 def test_el_arranque_del_motor_lo_enciende_y_el_cierre_lo_apaga():
-    from tests.codigo_del_arranque import codigo_del_arranque
+    # El `lifespan` con sus tramos en su sitio. Desde la Fase 2b, lo de antes del `yield`
+    # está repartido en funciones del mismo archivo, escritas encima de él: leído desde
+    # «async def lifespan» hacia abajo, el encendido del vigía ya no aparecía.
+    from tests.el_analisis import fuente_con_sus_tramos
 
-    texto = codigo_del_arranque()
-    cuerpo = texto[texto.index("async def lifespan") :]
+    cuerpo = fuente_con_sus_tramos("app.arranque.ciclo.lifespan")
     antes, despues = cuerpo.split("\n    yield\n", 1)
     assert "vigia_del_bucle.arrancar()" in antes
     assert "_vigia.detener()" in despues.split("APLICACIÓN CERRADA")[0]

@@ -302,10 +302,13 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     responder, la revisión de las citas, los defectos críticos…), partidas en tramos con
     nombre, movidos tal cual; la prueba del tope mide ahora todo `app/`
     (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3w).
-    - Siguen 7 funciones de más de 300 (`lifespan`, la revisión del escrito de la IA y su
-      `_defectos_que_bloquean`, `_procesar_filas_hoja`, `_analizar_impl`, `armar` de
-      COOSALUD y `_procesar_filas_conceptos`): cada una pide algo que el método todavía no
-      hace (sección 3w).
+  - 11-12: **parte 4 hecha**, en la rama `opencode/auditoria-fase-2b-4`: 8 funciones más,
+    partidas en tramos con nombre (`_procesar_filas_conceptos`, `_procesar_filas_hoja`,
+    `_analizar_impl`, `lifespan`, `armar`, `_defectos_que_bloquean`,
+    `_la_revision_del_escrito_de_la_ia`, `_portada_del_consolidado`); la herramienta parte
+    ahora métodos y dentro de un `try` o de un ciclo, y se niega si un error a la mitad del
+    tramo pudiera dejar algo distinto (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3x).
+    - Ninguna función de `app/` pasa ya de 300 renglones (sección 3x).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).
