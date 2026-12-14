@@ -35,6 +35,9 @@ Lo que se hizo:
 - **De paso, los festivos de 2027 y 2028.** Las tres listas escritas a mano coinciden día
   por día con la fórmula de `festivos_colombia`: la del motor (`glosa_service.FERIADOS_CO`),
   la del semáforo de vencimientos y la del extractor del detalle.
+- **La batería completa salió VERDE.** Pasan 40.530 pruebas y 110 se saltan, en 29 min 23 s.
+  El juego dorado pasa 347 de 347. La cobertura de `glosa_service.py` quedó en 88,63 %,
+  con el piso en 88,30 %.
 
 #### PENDIENTE
 
