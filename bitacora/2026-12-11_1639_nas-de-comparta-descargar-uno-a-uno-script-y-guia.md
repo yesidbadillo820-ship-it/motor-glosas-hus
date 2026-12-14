@@ -53,10 +53,41 @@ otra vez. Con la carpeta avisó «el NAS muestra 100 y se recorrieron 99».
 de las descargas del 18-11 (`D:\download_2026-11-18_08-34-58` y `…_08-33-05`). La regla
 dice «No dupliques los 250 GB».
 
+**14-12: la primera corrida con el NAS de verdad, y la versión 3.** Yesid la corrió en el
+otro PC (carpeta `E:\NAS_COMPARTA\ENLACE_01`; Chrome bien configurado, sin preguntar dónde
+guardar). Mandó fotos: la consola decía «SIN ÍCONO» en todos los renglones, la carpeta seguía
+vacía y el contador de PowerShell marcaba 0 archivos. El script no encontraba el ícono de
+descarga del NAS real: buscaba solo ciertas etiquetas (a, button, img, span…), y en el NAS el
+ícono debe ser otra cosa (lo más probable, un recuadro con dibujo de fondo). Además, el pie
+del NAS dice «Mostrar elemento : 51 - 550 Total: 500» en la página 2 de 10: las páginas se
+repiten, y la versión 2 habría bajado el mismo archivo en varias páginas.
+
+Se le entregó `DESCARGAR_UNO_A_UNO_NAS_v3.js`:
+- busca el ícono por su posición en pantalla, como un clic de verdad (lo que haya bajo la
+  columna «Acción» en ese renglón y tenga la manito o un dibujo);
+- si el NAS abre la descarga en ventana nueva, la baja por un marco escondido, porque Chrome
+  bloquea las ventanas que abre un script;
+- no repite un archivo que ya bajó, aunque salga en otra página;
+- con el primer archivo pregunta si llegó a la carpeta; si no llegó, o si en los 3 primeros
+  renglones no encuentra el ícono, para y muestra un DIAGNÓSTICO (sin nombres de archivos)
+  para mandarle a Claude en foto;
+- guarda su avance aparte del de la versión 2, que quedó marcado todo «sin ícono».
+
+Probado contra páginas simuladas:
+- una como la del NAS, con ícono de fondo, descarga en ventana nueva y páginas que se repiten:
+  con 500 archivos bajó los 500 sin repetir, pero no supo pasar de página. Las páginas
+  repetidas se ven iguales: se corrigió mirando también el «Mostrar elemento». Con 120
+  archivos, después del arreglo: 120 de 120, sin repetir, con corte y «Listo»;
+- la de 136 que se dibuja al bajar: 135 de 135, con corte. Avisó la carpeta;
+- la de 36 en 3 páginas: 36 de 36, con corte;
+- las dos paradas: sin ícono, y primer archivo que no llega.
+
+La de 500 no se volvió a correr después del arreglo. **Falta el NAS real.**
+
 #### PENDIENTE
 - **Yesid:**
-  - correr el piloto del paso 5 en el PC del disco E: y contar cómo le fue con el NAS
-    real (si sale un aviso o un error rojo, mandar la captura);
+  - correr la versión 3 (F5 en la pestaña del NAS para parar la 2) y contestar la
+    pregunta del primer archivo; si sale el DIAGNÓSTICO, mandar la foto;
   - confirmar si son los mismos archivos de las descargas del 18-11.
 - **Lo propuso Claude, decide Yesid:** si el script se va a volver a usar, guardarlo en
   `tools/auditoria_documental/` con su prueba contra las páginas de práctica. Hoy solo
