@@ -56,6 +56,7 @@ from typing import Callable, Iterable, Optional
 from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
 from app.services.causales_devolucion import es_causal_de_devolucion
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger("motor_glosas.informe_radicacion_y")
 
@@ -1566,84 +1567,60 @@ def _preparar_ubicaciones(facturas: dict[str, Factura]) -> dict[str, str]:
     return nombre_de
 
 
-def armar_informe(
-    db,
-    entradas: list,
-    raiz: str,
-    meta_indice: dict,
-    revisar_carpetas: bool = True,
-    avance: Callable[[str], None] = lambda _t: None,
-    hilos: int = 8,
-    carpeta_notif: Optional[str] = None,
-    hoy: Optional[date] = None,
-    raiz_net22: str = "",
-    cache_net22: Optional[Path] = None,
+#: Lo que `_informe_de_lo_radicado_factura_por_factura` le devuelve a `armar_informe`.
+_SALIDAS_DE_ARMAR_INFORME_1 = (
+    "asignados",
+    "comprimidos_mirados",
+    "conteo_codigos",
+    "conteo_estados",
+    "filas_facturas",
+    "filas_tipificacion",
+    "sin_numero",
+    "clave",
+    "d",
+    "n",
+    "x",
+)
+
+
+def _informe_de_lo_radicado_factura_por_factura(
+    *,
+    alias,
+    archivos_por_carpeta,
+    avance,
+    comprimidos_mirados,
+    dgh,
+    evidencia_por_envio,
+    facturas,
+    facturas_por_carpeta,
+    glosas,
+    hoy,
+    nombre_entidad,
+    revisar_carpetas,
+    rips_envio,
+    f=_NO_EXISTE,
+    meta_notif=_NO_EXISTE,
+    nombres=_NO_EXISTE,
+    notif=_NO_EXISTE,
 ) -> dict:
-    """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen.
+    """El informe de lo radicado en Y:, 1 de 1: factura por factura, sus soportes, su
+    tipificación y su estado, con los conteos.
 
-    `hoy` es el día contra el que se cuentan los días hábiles de lo pendiente
-    (por defecto, hoy).
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `armar_informe`, con sus comentarios y en el
+    mismo orden.
 
-    `raiz_net22` (04-11-2026, RF-01): la carpeta de facturación electrónica. Con
-    ella se leen las facturas expedidas de los meses del informe y se arma el
-    recorrido entero. Vacía, no se lee: solo la pasa `_trabajar` (la pantalla),
-    para que las pruebas nunca toquen el servidor de verdad."""
-    hoy = hoy or date.today()
-    avance(f"Agrupando {_es(len(entradas))} archivos del índice por factura…")
-    facturas = reunir_facturas(entradas, raiz)
-    avance("Leyendo la radicación del DGH…")
-    dgh, meta_dgh = leer_radicacion_dgh(db)
-    alias = juntar_numeros_mal_escritos(facturas, dgh)
-    nombre_entidad = _preparar_ubicaciones(facturas)
-
-    archivos_por_carpeta: dict[str, list[Archivo]] = {}
-    ilegibles: dict[str, str] = {}
-    if revisar_carpetas:
-        carpetas = sorted({c for f in facturas.values() for c in f.carpetas})
-        avance(f"Revisando los nombres de los soportes en {_es(len(carpetas))} carpetas…")
-        sin_mirar: dict[str, str] = {}
-        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos, sin_mirar)
-        _que_el_servidor_conteste(raiz, sin_mirar.values())
-    rips_envio = rips_txt_por_envio(raiz, avance, hilos) if revisar_carpetas else {}
-    comprimidos_mirados = 0
-
-    # 09-11-2026 (RF-13): la evidencia de que cada envío se subió a la
-    # plataforma. Yesid: «si todo tiene su soporte de que se subio a la
-    # plataforma»; la evidencia son «pantallazos, pdf y imagenes». Va suelta en
-    # la carpeta del envío (el certificado de ENV-237885-OK-C), sin el número de
-    # la factura, así que el índice no la tiene: se lista cada envío una vez.
-    envios_carpetas: dict[str, set[str]] = defaultdict(set)
-    ubicacion_del_envio: dict[str, Ubicacion] = {}
-    for f in facturas.values():
-        for x in f.ubicaciones:
-            ce = ev.carpeta_del_envio(x.carpeta)
-            if ce:
-                envios_carpetas[ce].add(f.clave)
-                ubicacion_del_envio.setdefault(ce, x)
-    evidencia_por_envio: dict[str, ev.Veredicto] = {}
-    if revisar_carpetas and envios_carpetas:
-        avance(f"Buscando la evidencia de la radicación en {_es(len(envios_carpetas))} envíos…")
-        nombres_envio, ilegibles_envio = ev.listar_envios(
-            sorted(envios_carpetas), archivos_por_carpeta, avance, hilos, es_del_sistema
-        )
-        ilegibles.update(ilegibles_envio)
-        for ce, nombres in nombres_envio.items():
-            evidencia_por_envio[ce] = ev.veredicto_del_envio(
-                nombres, ev.numero_del_envio(ce), envios_carpetas[ce]
-            )
-
-    avance("Leyendo las glosas cargadas en el motor…")
-    glosas, meta_glosas = leer_glosas(db)
-    if carpeta_notif:
-        notif, meta_notif = leer_notificaciones(carpeta_notif, avance)
-    else:
-        notif, meta_notif = {}, {"leida": False, "motivo": "No se pidió.", "carpeta": None}
-
-    # De quién es cada archivo lo dice `archivos_de_la_factura`.
-    facturas_por_carpeta: dict[str, set[str]] = defaultdict(set)
-    for f in facturas.values():
-        for c in f.carpetas:
-            facturas_por_carpeta[c].add(f.clave)
+    Devuelve, con los mismos nombres, lo que `armar_informe` lee después.
+    """
+    # Lo que no existía en `armar_informe` tampoco existe aquí.
+    if f is _NO_EXISTE:
+        del f
+    if meta_notif is _NO_EXISTE:
+        del meta_notif
+    if nombres is _NO_EXISTE:
+        del nombres
+    if notif is _NO_EXISTE:
+        del notif
     sin_numero: set[str] = set()
     asignados: set[str] = set()
     revisados: set[str] = set()
@@ -1870,6 +1847,124 @@ def armar_informe(
                 "archivos": sorted(mios) if pendiente else [],
             }
         )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ARMAR_INFORME_1}
+
+
+def armar_informe(
+    db,
+    entradas: list,
+    raiz: str,
+    meta_indice: dict,
+    revisar_carpetas: bool = True,
+    avance: Callable[[str], None] = lambda _t: None,
+    hilos: int = 8,
+    carpeta_notif: Optional[str] = None,
+    hoy: Optional[date] = None,
+    raiz_net22: str = "",
+    cache_net22: Optional[Path] = None,
+) -> dict:
+    """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen.
+
+    `hoy` es el día contra el que se cuentan los días hábiles de lo pendiente
+    (por defecto, hoy).
+
+    `raiz_net22` (04-11-2026, RF-01): la carpeta de facturación electrónica. Con
+    ella se leen las facturas expedidas de los meses del informe y se arma el
+    recorrido entero. Vacía, no se lee: solo la pasa `_trabajar` (la pantalla),
+    para que las pruebas nunca toquen el servidor de verdad."""
+    hoy = hoy or date.today()
+    avance(f"Agrupando {_es(len(entradas))} archivos del índice por factura…")
+    facturas = reunir_facturas(entradas, raiz)
+    avance("Leyendo la radicación del DGH…")
+    dgh, meta_dgh = leer_radicacion_dgh(db)
+    alias = juntar_numeros_mal_escritos(facturas, dgh)
+    nombre_entidad = _preparar_ubicaciones(facturas)
+
+    archivos_por_carpeta: dict[str, list[Archivo]] = {}
+    ilegibles: dict[str, str] = {}
+    if revisar_carpetas:
+        carpetas = sorted({c for f in facturas.values() for c in f.carpetas})
+        avance(f"Revisando los nombres de los soportes en {_es(len(carpetas))} carpetas…")
+        sin_mirar: dict[str, str] = {}
+        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos, sin_mirar)
+        _que_el_servidor_conteste(raiz, sin_mirar.values())
+    rips_envio = rips_txt_por_envio(raiz, avance, hilos) if revisar_carpetas else {}
+    comprimidos_mirados = 0
+
+    # 09-11-2026 (RF-13): la evidencia de que cada envío se subió a la
+    # plataforma. Yesid: «si todo tiene su soporte de que se subio a la
+    # plataforma»; la evidencia son «pantallazos, pdf y imagenes». Va suelta en
+    # la carpeta del envío (el certificado de ENV-237885-OK-C), sin el número de
+    # la factura, así que el índice no la tiene: se lista cada envío una vez.
+    envios_carpetas: dict[str, set[str]] = defaultdict(set)
+    ubicacion_del_envio: dict[str, Ubicacion] = {}
+    for f in facturas.values():
+        for x in f.ubicaciones:
+            ce = ev.carpeta_del_envio(x.carpeta)
+            if ce:
+                envios_carpetas[ce].add(f.clave)
+                ubicacion_del_envio.setdefault(ce, x)
+    evidencia_por_envio: dict[str, ev.Veredicto] = {}
+    if revisar_carpetas and envios_carpetas:
+        avance(f"Buscando la evidencia de la radicación en {_es(len(envios_carpetas))} envíos…")
+        nombres_envio, ilegibles_envio = ev.listar_envios(
+            sorted(envios_carpetas), archivos_por_carpeta, avance, hilos, es_del_sistema
+        )
+        ilegibles.update(ilegibles_envio)
+        for ce, nombres in nombres_envio.items():
+            evidencia_por_envio[ce] = ev.veredicto_del_envio(
+                nombres, ev.numero_del_envio(ce), envios_carpetas[ce]
+            )
+
+    avance("Leyendo las glosas cargadas en el motor…")
+    glosas, meta_glosas = leer_glosas(db)
+    if carpeta_notif:
+        notif, meta_notif = leer_notificaciones(carpeta_notif, avance)
+    else:
+        notif, meta_notif = {}, {"leida": False, "motivo": "No se pidió.", "carpeta": None}
+
+    # De quién es cada archivo lo dice `archivos_de_la_factura`.
+    facturas_por_carpeta: dict[str, set[str]] = defaultdict(set)
+    for f in facturas.values():
+        for c in f.carpetas:
+            facturas_por_carpeta[c].add(f.clave)
+    # Fase 2b: movido tal cual a `_informe_de_lo_radicado_factura_por_factura`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _armar_informe_1 = _informe_de_lo_radicado_factura_por_factura(
+        alias=alias,
+        archivos_por_carpeta=archivos_por_carpeta,
+        avance=avance,
+        comprimidos_mirados=comprimidos_mirados,
+        dgh=dgh,
+        evidencia_por_envio=evidencia_por_envio,
+        facturas=facturas,
+        facturas_por_carpeta=facturas_por_carpeta,
+        glosas=glosas,
+        hoy=hoy,
+        nombre_entidad=nombre_entidad,
+        revisar_carpetas=revisar_carpetas,
+        rips_envio=rips_envio,
+        f=locals().get("f", _NO_EXISTE),
+        meta_notif=locals().get("meta_notif", _NO_EXISTE),
+        nombres=locals().get("nombres", _NO_EXISTE),
+        notif=locals().get("notif", _NO_EXISTE),
+    )
+    asignados = _armar_informe_1["asignados"]
+    comprimidos_mirados = _armar_informe_1["comprimidos_mirados"]
+    conteo_codigos = _armar_informe_1["conteo_codigos"]
+    conteo_estados = _armar_informe_1["conteo_estados"]
+    filas_facturas = _armar_informe_1["filas_facturas"]
+    filas_tipificacion = _armar_informe_1["filas_tipificacion"]
+    sin_numero = _armar_informe_1["sin_numero"]
+    if _armar_informe_1["clave"] is not _NO_EXISTE:
+        clave = _armar_informe_1["clave"]
+    if _armar_informe_1["d"] is not _NO_EXISTE:
+        d = _armar_informe_1["d"]
+    if _armar_informe_1["n"] is not _NO_EXISTE:
+        n = _armar_informe_1["n"]
+    if _armar_informe_1["x"] is not _NO_EXISTE:
+        x = _armar_informe_1["x"]
 
     del_periodo = [x for x in filas_facturas if x["en_periodo"]]
     fuera_del_periodo = [x for x in filas_facturas if not x["en_periodo"]]
@@ -2524,428 +2619,410 @@ def _orden_mes(texto: str) -> tuple:
     return (int(a.group(1)) if a else 9999, _MESES.index(nombre) if nombre in _MESES else 99)
 
 
-def escribir_excel(datos: dict, ruta: Path) -> None:
-    from openpyxl import Workbook
-    from openpyxl.cell import WriteOnlyCell
-    from openpyxl.formatting.rule import CellIsRule, FormulaRule
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
-    from openpyxl.worksheet.hyperlink import Hyperlink
+#: Lo que `_excel_de_lo_radicado_para_revisar_y_la_norma` le devuelve a `escribir_excel`.
+_SALIDAS_DE_EXCEL_RADICADO_5 = ()
 
-    r = datos["resumen"]
-    fuente_z = bool(r["notificaciones"].get("leida"))
-    fuente_txt = (
-        "las notificaciones de Z:" if fuente_z else "lo cargado en el motor (Z: no se leyó)"
-    )
-    filas = [x | _vista(x, fuente_z) for x in datos["facturas"]]
-    fuera = [x | _vista(x, fuente_z) for x in datos.get("fuera_del_periodo", [])]
-    total = _metricas(filas)
 
-    wb = Workbook(write_only=True)
-    f_enc = Font(bold=True, color=_AZUL)
-    f_seccion = Font(bold=True, color=_AZUL)
-    f_titulo = Font(bold=True, size=12, color=_AZUL)
-    f_link = Font(color="1D4ED8", underline="single")
-    gris = Font(color=_GRIS, size=9)
-    p_enc = PatternFill("solid", fgColor=_FONDO_ENC)
-    p_sub = PatternFill("solid", fgColor=_FONDO_SUB)
-    al_enc = Alignment(wrap_text=True, vertical="center")
+def _excel_de_lo_radicado_para_revisar_y_la_norma(
+    *,
+    datos,
+    filas,
+    fuera,
+    r,
+    tabla,
+    c=_NO_EXISTE,
+    n=_NO_EXISTE,
+    x=_NO_EXISTE,
+) -> dict:
+    """El Excel del informe de lo radicado en Y:, 5 de 5: lo que hay que revisar y la norma.
 
-    def celda(ws, valor, fmt=None, font=None, fill=None, align=None, ir_a=None):
-        c = WriteOnlyCell(ws, value=valor)
-        if fmt:
-            c.number_format = fmt
-        if font:
-            c.font = font
-        if fill:
-            c.fill = fill
-        if align:
-            c.alignment = align
-        if ir_a:
-            # Vínculo a otra hoja del mismo libro: un clic y se ve «cuáles».
-            c.hyperlink = Hyperlink(ref="", location=f"'{ir_a}'!A1", display=str(valor))
-            c.font = f_link
-        return c
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `escribir_excel`, con sus comentarios y en el
+    mismo orden: las hojas PARA_REVISAR y NORMA_Y_FUENTES.
 
-    def para_imprimir(ws, titulos: Optional[str] = "1:2") -> None:
-        """Horizontal, a una página de ancho y con el título y el encabezado
-        en cada hoja impresa: así no se corta la última columna."""
-        ws.page_setup.orientation = "landscape"
-        ws.page_setup.paperSize = 1  # carta
-        ws.sheet_properties.pageSetUpPr.fitToPage = True
-        ws.page_setup.fitToWidth = 1
-        ws.page_setup.fitToHeight = 0
-        if titulos:
-            ws.print_title_rows = titulos
-
-    def tabla(nombre, titulo, columnas, renglones, ocultas_desde=None, alto_enc=32, destacar=None):
-        """Fila 1: qué es la hoja y cuánto suma, en palabras. Fila 2: el
-        encabezado, con filtro. Debajo, un renglón por caso, con bandas suaves
-        y, si se pide, las columnas de detalle plegadas (se abren con el «+»)."""
-        ws = wb.create_sheet(nombre)
-        for i, (_k, _t, ancho, _f) in enumerate(columnas, start=1):
-            ws.column_dimensions[get_column_letter(i)].width = ancho
-        if ocultas_desde is not None and ocultas_desde < len(columnas):
-            ws.column_dimensions.group(
-                get_column_letter(ocultas_desde + 1),
-                get_column_letter(len(columnas)),
-                hidden=True,
-                outline_level=1,
-            )
-        ws.freeze_panes = "B3"
-        para_imprimir(ws)
-        ws.row_dimensions[1].height = 22
-        ws.row_dimensions[2].height = alto_enc
-        ws.append([celda(ws, titulo, font=f_titulo)])
-        ws.append(
-            [celda(ws, t, font=f_enc, fill=p_enc, align=al_enc) for _k, t, _a, _f in columnas]
+    Devuelve, con los mismos nombres, lo que `escribir_excel` lee después.
+    """
+    # Lo que no existía en `escribir_excel` tampoco existe aquí.
+    if c is _NO_EXISTE:
+        del c
+    if n is _NO_EXISTE:
+        del n
+    if x is _NO_EXISTE:
+        del x
+    # ── PARA_REVISAR ───────────────────────────────────────────────────────
+    revisar_filas = []
+    for d in datos["sin_carpeta"]:
+        revisar_filas.append(
+            {
+                "que": "Radicada en el DGH en el período, sin carpeta en Y:",
+                "factura": d["factura"],
+                "entidad": d["entidad"],
+                "fecha": d["f_recibido"],
+                "valor": d["valor"],
+                "detalle": "",
+            }
         )
-        n = 0
-        for x in renglones:
-            n += 1
-            sub = x.get("_subtotal")
-            ws.append(
-                [
-                    celda(
-                        ws,
-                        x.get(k),
-                        fmt or None,
-                        Font(bold=True) if sub else None,
-                        p_sub if sub else None,
-                    )
-                    for k, _t, _a, fmt in columnas
-                ]
-            )
-        ultima = get_column_letter(len(columnas))
-        if n:
-            ws.auto_filter.ref = f"A2:{ultima}{n + 2}"
-            ws.conditional_formatting.add(
-                f"A3:{ultima}{n + 2}",
-                FormulaRule(
-                    formula=["MOD(ROW(),2)=0"], fill=PatternFill("solid", fgColor=_FONDO_BANDA)
-                ),
-            )
-            for col in destacar or []:
-                letra = get_column_letter(col)
-                ws.conditional_formatting.add(
-                    f"{letra}3:{letra}{n + 2}",
-                    CellIsRule(
-                        operator="equal", formula=['"SÍ"'], font=Font(color="B42318", bold=True)
-                    ),
-                )
-        return ws
-
-    # ── RESUMEN ────────────────────────────────────────────────────────────
-    #
-    # 08-10-2026, Yesid, con el diseño limpio en la mano: «no me dice se
-    # radicaron 10.000 facturas y de estas se glosaron 5000 que son tales y
-    # se ratifican 200 que son tales, que es lo que yo realmente necesito».
-    # Por eso el RESUMEN arranca con ese recorrido, y cada paso lleva a la
-    # hoja con la lista de cuáles son.
-    ws = wb.create_sheet("RESUMEN")
-    ws.sheet_properties.tabColor = _AZUL
-    para_imprimir(ws, None)
-    for letra, ancho in zip("ABCDEFGHI", (48, 12, 19, 12, 22, 13, 17, 11, 17)):
-        ws.column_dimensions[letra].width = ancho
-
-    def fila_r(*valores, fmts=(), font=None, fill=None):
-        ws.append(
-            [
-                celda(ws, v, fmts[i] if i < len(fmts) else None, font, fill)
-                for i, v in enumerate(valores)
-            ]
-        )
-
-    def blanco():
-        ws.append([])
-
-    desde, hasta = r["periodo"]
-    periodo = f"{desde:%d/%m/%Y} a {hasta:%d/%m/%Y}" if desde else "—"
-    fila_r(
-        "Lo radicado en el servidor de radicación (Y:)", font=Font(bold=True, size=16, color=_AZUL)
-    )
-    fila_r(
-        f"Carpetas de mes del {periodo} · glosas según {fuente_txt} · "
-        f"generado el {datetime.now():%d/%m/%Y %H:%M}",
-        font=gris,
-    )
-    blanco()
-    fila_r("LO RADICADO Y QUÉ PASÓ CON ELLO", font=f_seccion)
-    ws.append(
-        [
-            celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
-            for t in (
-                "",
-                "Facturas",
-                "Valor de esas facturas",
-                "% de las radicadas",
-                "Cuánto se glosó, ratificó o devolvió",
-                "",
-            )
-        ]
-    )
-    n_rad = total["facturas"]
-    grande = Font(bold=True, size=13)
-    for etiqueta, n, valor, cuanto, hoja in (
-        ("Radicadas", n_rad, total["valor"], None, "RADICADAS"),
-        (
-            "   de ellas, glosadas (glosa inicial)",
-            total["glosadas"],
-            total["valor_glosadas"],
-            total["glosado"],
-            "GLOSADAS",
-        ),
-        (
-            "   de ellas, ratificadas",
-            total["ratificadas"],
-            total["valor_ratificadas"],
-            total["ratificado"],
-            "RATIFICADAS",
-        ),
-        (
-            "   de ellas, devueltas",
-            total["devueltas"],
-            total["valor_devueltas"],
-            total["devuelto"],
-            "DEVUELTAS",
-        ),
-    ):
-        ws.append(
-            [
-                celda(ws, etiqueta, font=Font(bold=True)),
-                celda(ws, n, _ENTERO, grande),
-                celda(ws, valor, _PESOS),
-                celda(ws, (n / n_rad) if n_rad else None, _PCT),
-                celda(ws, cuanto, _PESOS, grande),
-                celda(ws, "Ver cuáles →", ir_a=hoja),
-            ]
-        )
-    for nota in (
-        f"Glosado: la glosa inicial notificada, antes de responder; es el "
-        f"{_pct(total['glosado'], total['valor'])} del valor radicado. "
-        "Lo ratificado y lo devuelto van aparte: no se suman al glosado.",
-        "Los meses más recientes todavía no han recibido toda su glosa: el porcentaje "
-        "de cada mes está en POR_MES.",
-    ):
-        fila_r(nota, font=gris)
-
-    # 09-11-2026 (RF-13). Yesid: «me diga si ya todo esta radicado si todo tiene
-    # su soporte de que se subio a la plataforma». Cuenta envíos, no facturas:
-    # la evidencia va una vez por envío.
-    blanco()
-    ev_r = r.get("evidencia") or {}
-    fila_r("LA EVIDENCIA DE QUE SE SUBIÓ (envíos que dicen «OK»)", font=f_seccion)
-    if not ev_r.get("revisada", True):
-        fila_r("No se revisaron las carpetas en este informe: la evidencia no se buscó.", font=gris)
-    else:
-        ws.append(
-            [
-                celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
-                for t in ("", "Envíos", "", "% de los envíos con «OK»", "", "")
-            ]
-        )
-        n_ok = ev_r.get("envios_con_ok", 0)
-        for etiqueta, n, hoja in (
-            (
-                "Con evidencia (pantallazo, certificado, acta, correo)",
-                ev_r.get("con_evidencia", 0),
-                None,
-            ),
-            ("Sin nada", ev_r.get("sin_evidencia", 0), "ENVIOS_SIN_EVIDENCIA"),
-            (
-                "Por aclarar: traen un archivo que no dice qué es",
-                ev_r.get("por_aclarar", 0),
-                "ENVIOS_SIN_EVIDENCIA",
-            ),
-            ("Solo con un pantallazo de ERROR", ev_r.get("solo_error", 0), "ENVIOS_SIN_EVIDENCIA"),
-            (
-                "Con algún pantallazo de ERROR adentro",
-                ev_r.get("con_error_adentro", 0),
-                "ENVIOS_CON_ERROR",
-            ),
-        ):
-            ws.append(
-                [
-                    celda(ws, etiqueta, font=Font(bold=True)),
-                    celda(ws, n, _ENTERO, grande),
-                    celda(ws, None),
-                    celda(ws, (n / n_ok) if n_ok else None, _PCT),
-                    celda(ws, None),
-                    celda(ws, "Ver cuáles →", ir_a=hoja) if hoja and n else celda(ws, None),
-                ]
-            )
-        fila_r(
-            "La evidencia es lo que dijo Yesid el 09-11-2026: «pantallazos, pdf y imagenes». "
-            "Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf) no es "
-            "evidencia. Lo que no dice qué es queda «por aclarar».",
-            font=gris,
-        )
-
-    blanco()
-    fila_r("OTRAS CIFRAS", font=f_seccion)
-    for etiqueta, valor, nota, hoja in (
-        (
-            "Radicadas después de 22 días hábiles",
-            total["tarde"],
-            "Res. 948/2026, art. 15 (causal DE56). Columna «¿Después de 22 días?» en RADICADAS.",
-            None,
-        ),
-        (
-            "Facturas con soportes mal nombrados",
-            total["mal_nombrados"],
-            "Res. 2284/2023, Anexo Técnico 2.",
-            "SOPORTES_MAL_NOMBRADOS",
-        ),
-    ):
-        ws.append(
-            [
-                celda(ws, etiqueta),
-                celda(ws, valor, _ENTERO, Font(bold=True)),
-                celda(ws, nota, font=gris),
-            ]
-            + (
-                [celda(ws, None), celda(ws, None), celda(ws, "Ver cuáles →", ir_a=hoja)]
-                if hoja
-                else []
-            )
-        )
-
-    def mini(titulo, grupos, col, hoja):
-        blanco()
-        ws.append(
-            [celda(ws, titulo, font=f_seccion), celda(ws, None)]
-            + [celda(ws, None)] * 6
-            + [celda(ws, "Ver todo →", ir_a=hoja)]
-        )
-        ws.append(
-            [
-                celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
-                for t in (
-                    col,
-                    "Radicadas",
-                    "Valor radicado",
-                    "Glosadas",
-                    "Valor glosado",
-                    "Ratificadas",
-                    "Valor ratificado",
-                    "Devueltas",
-                    "Valor devuelto",
-                )
-            ]
-        )
-        for nombre, m in grupos:
-            ws.append(
-                [
-                    celda(ws, nombre),
-                    celda(ws, m["facturas"], _ENTERO),
-                    celda(ws, m["valor"], _PESOS),
-                    celda(ws, m["glosadas"], _ENTERO),
-                    celda(ws, m["glosado"], _PESOS),
-                    celda(ws, m["ratificadas"], _ENTERO),
-                    celda(ws, m["ratificado"], _PESOS),
-                    celda(ws, m["devueltas"], _ENTERO),
-                    celda(ws, m["devuelto"], _PESOS),
-                ]
-            )
-
-    por_ent = defaultdict(list)
-    por_quien = defaultdict(list)
     for x in filas:
-        por_ent[x["entidad"]].append(x)
-        por_quien[x["quien"]].append(x)
-    ent_orden = sorted(
-        ((k, _metricas(v)) for k, v in por_ent.items()), key=lambda t: -t[1]["valor"]
+        if x["valor"] is None:
+            revisar_filas.append(
+                {
+                    "que": "En Y:, sin dato en el DGH",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "detalle": x["carpeta"],
+                }
+            )
+        if x["fuera_de_plazo"].startswith("REVISAR"):
+            revisar_filas.append(
+                {
+                    "que": "Fecha de factura posterior a la radicación",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "fecha": x["f_radicacion"],
+                    "valor": x["valor"],
+                    "detalle": f"Factura del {x['f_factura']:%d/%m/%Y}",
+                }
+            )
+    for n in datos.get("notif_sin_carpeta", []):
+        revisar_filas.append(
+            {
+                "que": "Notificada en Z:, sin carpeta de mes en Y:",
+                "factura": n["factura"],
+                "entidad": n["entidad"],
+                "fecha": n["fecha"],
+                "valor": (n["glosado"] or 0) + (n["ratificado"] or 0) + (n["devuelto"] or 0),
+                "detalle": n["archivos"],
+            }
+        )
+    for x in filas:
+        if x.get("glosado_mayor"):
+            revisar_filas.append(
+                {
+                    "que": "Glosado mayor que el valor de la factura",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "valor": x["glosado_v"],
+                    "detalle": f"Valor de la factura {_pesos(x['valor'])}. "
+                    f"{x.get('archivos_notif', '')}",
+                }
+            )
+        if x.get("glosa_repetida_notif"):
+            revisar_filas.append(
+                {
+                    "que": "Glosa inicial repetida en otra entrega (se contó una vez)",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "valor": x["glosado_v"],
+                    "detalle": f"No se sumó: {x['glosa_repetida_notif']}",
+                }
+            )
+        if x.get("otros_numeros"):
+            revisar_filas.append(
+                {
+                    "que": "Archivos con el número de factura mal escrito (se juntaron aquí)",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "valor": x["valor"],
+                    "detalle": f"El nombre dice {x['otros_numeros']}; la carpeta dice "
+                    f"{x['factura']}. {x['carpeta']}",
+                }
+            )
+    for x in fuera:
+        revisar_filas.append(
+            {
+                "que": "Fuera de las carpetas de mes",
+                "factura": x["factura"],
+                "entidad": x["entidad"],
+                "valor": x["valor"],
+                "detalle": x["carpeta"],
+            }
+        )
+    for c in datos["ilegibles"]:
+        revisar_filas.append(
+            {
+                "que": "Carpeta que no se pudo leer",
+                "factura": c["factura"],
+                "detalle": f"{c['motivo']} Se contó con los archivos del índice. {c['carpeta']}",
+            }
+        )
+    tabla(
+        "PARA_REVISAR",
+        "PARA REVISAR: lo que no cruza entre Y:, el DGH y Z:, un caso por fila",
+        [
+            ("que", "Qué pasa", 46, ""),
+            ("factura", "Factura", 15, ""),
+            ("entidad", "Entidad", 32, ""),
+            ("quien", "Quién radicó", 16, ""),
+            ("fecha", "Fecha", 11, _FECHA),
+            ("valor", "Valor", 15, _PESOS),
+            ("detalle", "Detalle (carpeta o archivo)", 70, ""),
+        ],
+        revisar_filas,
     )
-    mini(
-        f"POR ENTIDAD (las 10 de mayor valor de {len(ent_orden)})",
-        ent_orden[:10],
-        "Entidad",
-        "POR_ENTIDAD",
-    )
-    quien_orden = sorted(
-        ((k, _metricas(v)) for k, v in por_quien.items()), key=lambda t: -t[1]["valor"]
-    )
-    mini("POR QUIÉN RADICÓ (según la carpeta)", quien_orden, "Quién radicó", "POR_QUIEN")
 
-    blanco()
-    ws.append(
-        [celda(ws, "PARA REVISAR", font=f_seccion), celda(ws, None)]
-        + [celda(ws, None)] * 3
-        + [celda(ws, "Ver cuáles →", ir_a="PARA_REVISAR")]
-    )
-    nt = r["notificaciones"]
-    revisar = [
-        ("Radicadas en el DGH en el período, sin carpeta en Y:", r["dgh_sin_carpeta"]),
-        ("En Y:, sin dato en el DGH (sin valor)", total["sin_dgh"]),
-        ("Sin XML, RIPS o CUV guardado en Y:", total["sin_obligatorios"]),
-        (
-            "   de ellas, solo el XML (el RIPS y la validación del Ministerio sí están)",
-            r.get("solo_falta_xml", 0),
-        ),
-        ("   de ellas, con un comprimido que no se pudo abrir", r.get("zip_sin_abrir", 0)),
-        (
-            "Con el RIPS en TXT del formato viejo, en la carpeta del envío (sin CUV)",
-            r.get("rips_txt_del_envio", 0),
-        ),
-        (
-            "Con el XML, el RIPS o el CUV dentro de un .zip (no cuentan como faltantes)",
-            r.get("dentro_del_zip", 0),
-        ),
-        ("Notificadas en Z:, sin carpeta de mes en Y:", r.get("notif_sin_carpeta", 0)),
-        ("Fuera de las carpetas de mes (no se suman arriba)", r.get("fuera_del_periodo", 0)),
-        (
-            "Fecha de factura posterior a la radicación",
-            sum(1 for x in filas if x["fuera_de_plazo"].startswith("REVISAR")),
-        ),
-        ("Archivos con el número de factura mal escrito", r.get("numeros_mal_escritos", 0)),
-        ("Glosado mayor que el valor de la factura", r.get("glosado_mayor", 0)),
-        (
-            "Glosa inicial repetida en otra entrega (se contó una vez)",
-            r.get("glosas_repetidas", 0),
-        ),
-        ("Carpetas que no se pudieron leer", r["carpetas_ilegibles"]),
-    ]
-    if fuente_z:
-        revisar += [
-            (
-                "Hojas de notificación que no se pudieron leer",
-                len(nt.get("hojas_sin_encabezado", [])),
-            ),
-            ("Archivos de notificación que no se pudieron abrir", len(nt.get("ilegibles", []))),
+    # ── NORMA_Y_FUENTES ────────────────────────────────────────────────────
+    obs = r["por_estado_nombre"].get(ESTADO_OBSERVACION, 0)
+    tabla(
+        "NORMA_Y_FUENTES",
+        "NORMA Y FUENTES: cómo se nombra cada soporte (Res. 2284/2023, Anexo Técnico 2) "
+        "y cuántos archivos hay de cada uno",
+        [
+            ("codigo", "Abreviatura", 13, ""),
+            ("nombre", "Qué es / qué dice la norma", 100, ""),
+            ("archivos", "Archivos", 11, _ENTERO),
+        ],
+        [
+            {"codigo": k, "nombre": v, "archivos": r["por_codigo"].get(k, 0)}
+            for k, v in CODIGOS_ANEXO_2.items()
         ]
-    for etiqueta, n in revisar:
-        if n:
-            ws.append([celda(ws, etiqueta), celda(ws, n, _ENTERO)])
+        + [
+            {
+                "codigo": "Patrón",
+                "nombre": "ABREVIATURA_NIT_FACTURA.pdf (ejemplo de la norma: HEV_999999999_A999999999.pdf). NIT del HUS: 900006037. Soportes en PDF, máximo 1 GB. Res. 2284/2023, Anexo Técnico 2.",
+            },
+            {
+                "codigo": "Siempre",
+                "nombre": "Factura (XML de la DIAN), RIPS y CUV. Lo demás, como máximo lo del Anexo 1 (Res. 1885/2024) y según el contrato (Res. 2284, art. 3): lo decide el auditor.",
+            },
+            {
+                "codigo": "Devolución",
+                "nombre": "Solo DE16, DE44, DE50 y DE56 (Res. 2284, Anexo 3). Un soporte que falta o está mal es glosa SO, no devolución.",
+            },
+            {
+                "codigo": "Plazo",
+                "nombre": "22 días hábiles desde la expedición de la factura para radicar (Res. 948/2026, art. 15).",
+            },
+            {
+                "codigo": "Pendiente",
+                "nombre": "Hoja PENDIENTES: la factura solo está en la carpeta de Facturación («1. COMPARTIDA», antes «1. DD FACTURACION»), su envío no dice «OK» y el DGH no tiene la fecha de radicación. Es RADICADA si el DGH tiene esa fecha, si está en la carpeta de una entidad o si el envío dice «OK» («ENV-231356-OK-C-DGH»). Yesid confirmó el 04-11-2026 que «OK» en el envío quiere decir radicada (RF-07).",
+            },
+            {
+                "codigo": "Recorrido",
+                "nombre": "Hoja RECORRIDO (04-11-2026, RF-01): las facturas expedidas de net22 en los meses del informe (<AAAAMM>\\FACTURAS_SALUD\\HUS…: fv = factura, ad = documento adjunto de la DIAN, ar = respuesta de la DIAN, RIPS\\ con el JSON y ResultadosDoker = el CUV; pdf\\AAAA\\MM\\DD\\HUS… con sus ZIP). La entidad sale del XML (el NIT de quien compra) y se cruza con la ficha de entidades. Lo leído de los XML se guarda en data\\net22_facturas.json para no volver a leerlo.",
+            },
+            {
+                "codigo": "Veredicto",
+                "nombre": "Antes de radicar: «LISTA PARA RADICAR» si tiene el XML, el RIPS y el CUV, los nombres cumplen el Anexo 2 y no pasaron 22 días hábiles desde la factura. Si pasaron, la entidad la puede devolver por DE56 (Res. 2284, Anexo Técnico No. 3, hoja 20). DE16, DE44 y DE50 no se pueden ver desde las carpetas.",
+            },
+            {
+                "codigo": "Evidencia",
+                "nombre": "Hojas ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR (09-11-2026, RF-13). Yesid: la evidencia de que se subió son «pantallazos, pdf y imagenes». Se mira cada envío que dice «OK», con sus subcarpetas: CON EVIDENCIA si trae una captura o imagen, un certificado, un acta o constancia de radicación, un radicado, un reporte de cargue, un comprobante o un correo de la plataforma; SOLO ERROR si lo único es un archivo que dice «ERROR»; POR ACLARAR si trae algo que no dice qué es (un PDF con solo el número del envío, «Acta.pdf», «Direccion de Sanidad Policia Nacional.pdf»…); SIN EVIDENCIA si no trae nada de eso. Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf, FACTURA.pdf, OTROS.pdf) no es evidencia.",
+            },
+            {
+                "codigo": "Observación",
+                "nombre": f"{_es(obs)} archivos cumplen pero con la extensión .PDF en mayúscula (el ejemplo de la norma la trae en minúscula). No se listan uno por uno.",
+                "archivos": obs,
+            },
+            {
+                "codigo": "No regulado",
+                "nombre": "La factura (PDF o XML), el RIPS, el CUV, el FURIPS, los comprimidos y la nomenclatura del ADRES no llevan abreviatura del Anexo 2: no se cuentan como error.",
+                "archivos": r["por_estado_nombre"].get(ESTADO_NO_REGULADO, 0),
+            },
+        ],
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EXCEL_RADICADO_5}
 
-    blanco()
-    fila_r("DE DÓNDE SALE CADA NÚMERO", font=Font(bold=True, color=_GRIS))
-    ix, dg, gl = r["indice"], r["dgh"], r["glosas"]
-    construido = ix.get("construido_en_epoch")
-    for texto in (
-        f"Facturas, mes, entidad y quién: las carpetas de {ix.get('raiz')} (índice del motor"
-        + (
-            f", recorrido del {datetime.fromtimestamp(construido):%d/%m/%Y %H:%M})."
-            if construido
-            else ")."
-        ),
-        f"Valor y fechas: fuente DGH «Radicación de Cuentas» ({_es(dg.get('filas', 0))} facturas"
-        + (
-            f", cargada el {dg['ultima_carga']:%d/%m/%Y})."
-            if dg.get("ultima_carga")
-            else "; nunca se ha cargado)."
-        ),
+
+#: Lo que `_excel_de_lo_radicado_grupos_soportes_y_envios` le devuelve a `escribir_excel`.
+_SALIDAS_DE_EXCEL_RADICADO_4 = ("x",)
+
+
+def _excel_de_lo_radicado_grupos_soportes_y_envios(
+    *,
+    datos,
+    ent_orden,
+    filas,
+    fuera,
+    r,
+    tabla,
+    total,
+    t=_NO_EXISTE,
+    x=_NO_EXISTE,
+) -> dict:
+    """El Excel del informe de lo radicado en Y:, 4 de 5: los grupos, los soportes y los envíos.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `escribir_excel`, con sus comentarios y en el
+    mismo orden: POR_ENTIDAD, POR_QUIEN y POR_MES; los soportes mal nombrados; y los envíos sin
+    evidencia y con error.
+
+    Devuelve, con los mismos nombres, lo que `escribir_excel` lee después.
+    """
+    # Lo que no existía en `escribir_excel` tampoco existe aquí.
+    if t is _NO_EXISTE:
+        del t
+    if x is _NO_EXISTE:
+        del x
+    # ── POR_ENTIDAD, POR_QUIEN, POR_MES ────────────────────────────────────
+    COLS_M = [
+        ("facturas", "Radicadas", 10, _ENTERO),
+        ("valor", "Valor radicado", 18, _PESOS),
+        ("glosadas", "Glosadas", 10, _ENTERO),
+        ("glosado", "Valor glosado", 17, _PESOS),
+        ("pct", "% glosado del valor", 10, _PCT),
+        ("ratificadas", "Ratificadas", 10, _ENTERO),
+        ("ratificado", "Valor ratificado", 15, _PESOS),
+        ("devueltas", "Devueltas", 10, _ENTERO),
+        ("devuelto", "Valor devuelto", 16, _PESOS),
+        ("tarde", "Después de 22 días", 11, _ENTERO),
+        ("mal_nombrados", "Soportes mal nombrados", 12, _ENTERO),
+        ("sin_obligatorios", "Sin XML/RIPS/CUV", 11, _ENTERO),
+        ("sin_dgh", "Sin dato en el DGH", 11, _ENTERO),
+    ]
+    tabla(
+        "POR_ENTIDAD",
+        "POR ENTIDAD: cuántas facturas se radicaron a cada una y, de ellas, cuántas se "
+        "glosaron, se ratificaron y se devolvieron",
+        [("nombre", "Entidad", 58, "")] + COLS_M,
+        [{"nombre": "TOTAL", "_subtotal": True, **total}]
+        + [{"nombre": k, **m} for k, m in ent_orden],
+        alto_enc=44,
+    )
+
+    def agrupado(clave_1, clave_2, orden_1):
+        grupos = defaultdict(list)
+        for x in filas:
+            grupos[x[clave_1]].append(x)
+        salida = []
+        for k1 in sorted(grupos, key=orden_1(grupos)):
+            salida.append({"a": k1, "b": "(todas)", "_subtotal": True, **_metricas(grupos[k1])})
+            sub = defaultdict(list)
+            for x in grupos[k1]:
+                sub[x[clave_2]].append(x)
+            for k2, m in sorted(
+                ((k, _metricas(v)) for k, v in sub.items()), key=lambda t: -t[1]["valor"]
+            ):
+                salida.append({"a": k1, "b": k2, **m})
+        return salida
+
+    por_valor = lambda g: lambda k: -sum(x["valor"] or 0 for x in g[k])  # noqa: E731
+    tabla(
+        "POR_QUIEN",
+        "POR QUIÉN RADICÓ: el subtotal de cada persona («(todas)») y debajo sus entidades",
+        [("a", "Quién radicó (carpeta)", 30, ""), ("b", "Entidad", 56, "")] + COLS_M,
+        agrupado("quien", "entidad", por_valor),
+        alto_enc=44,
+    )
+    tabla(
+        "POR_MES",
+        "POR MES: el subtotal de cada mes de radicación («(todas)») y debajo sus entidades · "
+        "los meses recientes todavía no han recibido toda su glosa",
+        [("a", "Mes de la carpeta", 24, ""), ("b", "Entidad", 56, "")] + COLS_M,
+        agrupado("mes", "entidad", lambda g: _orden_mes),
+        alto_enc=44,
+    )
+
+    # ── SOPORTES_MAL_NOMBRADOS ─────────────────────────────────────────────
+    de_quien = {x["factura"]: x for x in filas + fuera}
+    malos = []
+    for t in datos["tipificacion"]:
+        if t["estado"] != ESTADO_NO_CUMPLE:
+            continue
+        x = de_quien.get(t["factura"], {})
+        malos.append(
+            {
+                "factura": t["factura"],
+                "entidad": x.get("entidad", ""),
+                "quien": x.get("quien", ""),
+                "mes": x.get("mes", ""),
+                "archivo": t["archivo"],
+                "motivo": _motivo_corto(t),
+                "carpeta": t["carpeta"],
+            }
+        )
+    malos.sort(key=lambda m: (m["quien"], m["entidad"], m["factura"]))
+    tabla(
+        "SOPORTES_MAL_NOMBRADOS",
+        f"SOPORTES MAL NOMBRADOS: {_es(len(malos))} archivos de "
+        f"{_es(len({m['factura'] for m in malos}))} facturas no cumplen la Res. 2284/2023, "
+        "Anexo Técnico 2 · ordenados por quién radicó",
+        [
+            ("quien", "Quién radicó", 26, ""),
+            ("entidad", "Entidad", 32, ""),
+            ("mes", "Mes", 17, ""),
+            ("factura", "Factura", 13, ""),
+            ("archivo", "Archivo", 44, ""),
+            ("motivo", "Qué tiene", 30, ""),
+            ("carpeta", "Carpeta", 70, ""),
+        ],
+        malos,
+    )
+
+    # ── ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR (09-11-2026, RF-13) ────────
+    # Un renglón por envío que dice «OK». La regla está en NORMA_Y_FUENTES y
+    # en app/services/evidencia_radicacion.py.
+    columnas_envio = [
+        ("mes", "Mes", 17, ""),
+        ("entidad", "Entidad", 34, ""),
+        ("quien", "Quién radicó", 22, ""),
+        ("envio", "Envío", 22, ""),
+        ("estado", "Cómo está", 15, ""),
+        ("archivo", "El archivo que decide", 40, ""),
+        ("dudosos", "Lo que hay por aclarar", 40, ""),
+        ("errores", "Pantallazos de ERROR", 40, ""),
+        ("facturas", "Facturas", 9, _ENTERO),
+        ("valor", "Valor (DGH)", 15, _PESOS_0),
+        ("soportes_sin_norma", "Soportes sin el nombre de la norma", 11, _ENTERO_0),
+        ("lista_facturas", "Cuáles facturas", 50, ""),
+        ("carpeta", "Carpeta", 70, ""),
+    ]
+    sin_ev = datos.get("envios_sin_evidencia", [])
+    revisada = (r.get("evidencia") or {}).get("revisada", True)
+    tabla(
+        "ENVIOS_SIN_EVIDENCIA",
         (
-            f"Glosas y devoluciones: {nt.get('archivos', 0)} Excel de notificaciones de Z: "
-            f"({_es(nt.get('renglones', 0))} documentos del DGH, cada uno una vez)."
-            if fuente_z
-            else f"Glosas y devoluciones: lo cargado en el motor ({_es(gl.get('filas', 0))} renglones). "
-            f"Z: no se leyó: {nt.get('motivo', '')}"
-        ),
-        "Quién radicó: la carpeta entre la entidad y el envío. La carpeta compartida de Facturación no dice persona.",
-        "Mes: el de la carpeta (el mes en que se radicó). Septiembre sale «(sin año)» porque su carpeta no lo trae. Lo que está fuera de las carpetas de mes no se suma.",
-    ):
-        fila_r(texto, font=gris)
+            f"ENVÍOS CON «OK» SIN EVIDENCIA CLARA: {_es(len(sin_ev))} de "
+            f"{_es((r.get('evidencia') or {}).get('envios_con_ok', 0))} · sin nada, por aclarar o "
+            "solo con un pantallazo de ERROR · la evidencia es un pantallazo, un certificado, un "
+            "acta o un correo de la plataforma"
+        )
+        if revisada
+        else "ENVÍOS SIN EVIDENCIA: no se revisaron las carpetas en este informe",
+        columnas_envio,
+        sin_ev,
+    )
+    con_err = datos.get("envios_con_error", [])
+    tabla(
+        "ENVIOS_CON_ERROR",
+        f"ENVÍOS CON «OK» Y UN PANTALLAZO DE ERROR: {_es(len(con_err))} · puede que esa carga "
+        "haya fallado aunque la carpeta diga «OK»; si también trae evidencia, se subió después "
+        "del error",
+        columnas_envio,
+        con_err,
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EXCEL_RADICADO_4}
 
+
+#: Lo que `_excel_de_lo_radicado_radicadas_y_glosadas` le devuelve a `escribir_excel`.
+_SALIDAS_DE_EXCEL_RADICADO_3 = ("x",)
+
+
+def _excel_de_lo_radicado_radicadas_y_glosadas(
+    *,
+    datos,
+    filas,
+    fuente_txt,
+    fuente_z,
+    n_rad,
+    tabla,
+    total,
+) -> dict:
+    """El Excel del informe de lo radicado en Y:, 3 de 5: lo radicado, lo pendiente y lo glosado.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `escribir_excel`, con sus comentarios y en el
+    mismo orden: las hojas RADICADAS, PENDIENTES y RECORRIDO, y las glosadas, ratificadas y
+    devueltas.
+
+    Devuelve, con los mismos nombres, lo que `escribir_excel` lee después.
+    """
     # ── RADICADAS ──────────────────────────────────────────────────────────
     visibles = [
         ("factura", "Factura", 13, ""),
@@ -3148,320 +3225,634 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         de_mayor_a_menor(devueltas, "devuelto_v"),
         destacar=[9],
     )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EXCEL_RADICADO_3}
 
-    # ── POR_ENTIDAD, POR_QUIEN, POR_MES ────────────────────────────────────
-    COLS_M = [
-        ("facturas", "Radicadas", 10, _ENTERO),
-        ("valor", "Valor radicado", 18, _PESOS),
-        ("glosadas", "Glosadas", 10, _ENTERO),
-        ("glosado", "Valor glosado", 17, _PESOS),
-        ("pct", "% glosado del valor", 10, _PCT),
-        ("ratificadas", "Ratificadas", 10, _ENTERO),
-        ("ratificado", "Valor ratificado", 15, _PESOS),
-        ("devueltas", "Devueltas", 10, _ENTERO),
-        ("devuelto", "Valor devuelto", 16, _PESOS),
-        ("tarde", "Después de 22 días", 11, _ENTERO),
-        ("mal_nombrados", "Soportes mal nombrados", 12, _ENTERO),
-        ("sin_obligatorios", "Sin XML/RIPS/CUV", 11, _ENTERO),
-        ("sin_dgh", "Sin dato en el DGH", 11, _ENTERO),
-    ]
-    tabla(
+
+#: Lo que `_excel_de_lo_radicado_el_resumen_por_entidad` le devuelve a `escribir_excel`.
+_SALIDAS_DE_EXCEL_RADICADO_2 = (
+    "ent_orden",
+    "n",
+    "t",
+    "x",
+)
+
+
+def _excel_de_lo_radicado_el_resumen_por_entidad(
+    *,
+    Font,
+    al_enc,
+    blanco,
+    celda,
+    f_enc,
+    f_seccion,
+    fila_r,
+    filas,
+    fuente_z,
+    gris,
+    p_enc,
+    r,
+    total,
+    ws,
+    etiqueta=_NO_EXISTE,
+    n=_NO_EXISTE,
+    x=_NO_EXISTE,
+) -> dict:
+    """El Excel del informe de lo radicado en Y:, 2 de 5: la hoja RESUMEN, segunda mitad.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `escribir_excel`, con sus comentarios y en el
+    mismo orden: los cuadros por entidad y por quién radicó, lo que hay que revisar de las
+    notificaciones y de dónde sale cada número.
+
+    Devuelve, con los mismos nombres, lo que `escribir_excel` lee después.
+    """
+    # Lo que no existía en `escribir_excel` tampoco existe aquí.
+    if etiqueta is _NO_EXISTE:
+        del etiqueta
+    if n is _NO_EXISTE:
+        del n
+    if x is _NO_EXISTE:
+        del x
+
+    def mini(titulo, grupos, col, hoja):
+        blanco()
+        ws.append(
+            [celda(ws, titulo, font=f_seccion), celda(ws, None)]
+            + [celda(ws, None)] * 6
+            + [celda(ws, "Ver todo →", ir_a=hoja)]
+        )
+        ws.append(
+            [
+                celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
+                for t in (
+                    col,
+                    "Radicadas",
+                    "Valor radicado",
+                    "Glosadas",
+                    "Valor glosado",
+                    "Ratificadas",
+                    "Valor ratificado",
+                    "Devueltas",
+                    "Valor devuelto",
+                )
+            ]
+        )
+        for nombre, m in grupos:
+            ws.append(
+                [
+                    celda(ws, nombre),
+                    celda(ws, m["facturas"], _ENTERO),
+                    celda(ws, m["valor"], _PESOS),
+                    celda(ws, m["glosadas"], _ENTERO),
+                    celda(ws, m["glosado"], _PESOS),
+                    celda(ws, m["ratificadas"], _ENTERO),
+                    celda(ws, m["ratificado"], _PESOS),
+                    celda(ws, m["devueltas"], _ENTERO),
+                    celda(ws, m["devuelto"], _PESOS),
+                ]
+            )
+
+    por_ent = defaultdict(list)
+    por_quien = defaultdict(list)
+    for x in filas:
+        por_ent[x["entidad"]].append(x)
+        por_quien[x["quien"]].append(x)
+    ent_orden = sorted(
+        ((k, _metricas(v)) for k, v in por_ent.items()), key=lambda t: -t[1]["valor"]
+    )
+    mini(
+        f"POR ENTIDAD (las 10 de mayor valor de {len(ent_orden)})",
+        ent_orden[:10],
+        "Entidad",
         "POR_ENTIDAD",
-        "POR ENTIDAD: cuántas facturas se radicaron a cada una y, de ellas, cuántas se "
-        "glosaron, se ratificaron y se devolvieron",
-        [("nombre", "Entidad", 58, "")] + COLS_M,
-        [{"nombre": "TOTAL", "_subtotal": True, **total}]
-        + [{"nombre": k, **m} for k, m in ent_orden],
-        alto_enc=44,
     )
-
-    def agrupado(clave_1, clave_2, orden_1):
-        grupos = defaultdict(list)
-        for x in filas:
-            grupos[x[clave_1]].append(x)
-        salida = []
-        for k1 in sorted(grupos, key=orden_1(grupos)):
-            salida.append({"a": k1, "b": "(todas)", "_subtotal": True, **_metricas(grupos[k1])})
-            sub = defaultdict(list)
-            for x in grupos[k1]:
-                sub[x[clave_2]].append(x)
-            for k2, m in sorted(
-                ((k, _metricas(v)) for k, v in sub.items()), key=lambda t: -t[1]["valor"]
-            ):
-                salida.append({"a": k1, "b": k2, **m})
-        return salida
-
-    por_valor = lambda g: lambda k: -sum(x["valor"] or 0 for x in g[k])  # noqa: E731
-    tabla(
-        "POR_QUIEN",
-        "POR QUIÉN RADICÓ: el subtotal de cada persona («(todas)») y debajo sus entidades",
-        [("a", "Quién radicó (carpeta)", 30, ""), ("b", "Entidad", 56, "")] + COLS_M,
-        agrupado("quien", "entidad", por_valor),
-        alto_enc=44,
+    quien_orden = sorted(
+        ((k, _metricas(v)) for k, v in por_quien.items()), key=lambda t: -t[1]["valor"]
     )
-    tabla(
-        "POR_MES",
-        "POR MES: el subtotal de cada mes de radicación («(todas)») y debajo sus entidades · "
-        "los meses recientes todavía no han recibido toda su glosa",
-        [("a", "Mes de la carpeta", 24, ""), ("b", "Entidad", 56, "")] + COLS_M,
-        agrupado("mes", "entidad", lambda g: _orden_mes),
-        alto_enc=44,
-    )
+    mini("POR QUIÉN RADICÓ (según la carpeta)", quien_orden, "Quién radicó", "POR_QUIEN")
 
-    # ── SOPORTES_MAL_NOMBRADOS ─────────────────────────────────────────────
-    de_quien = {x["factura"]: x for x in filas + fuera}
-    malos = []
-    for t in datos["tipificacion"]:
-        if t["estado"] != ESTADO_NO_CUMPLE:
-            continue
-        x = de_quien.get(t["factura"], {})
-        malos.append(
-            {
-                "factura": t["factura"],
-                "entidad": x.get("entidad", ""),
-                "quien": x.get("quien", ""),
-                "mes": x.get("mes", ""),
-                "archivo": t["archivo"],
-                "motivo": _motivo_corto(t),
-                "carpeta": t["carpeta"],
-            }
-        )
-    malos.sort(key=lambda m: (m["quien"], m["entidad"], m["factura"]))
-    tabla(
-        "SOPORTES_MAL_NOMBRADOS",
-        f"SOPORTES MAL NOMBRADOS: {_es(len(malos))} archivos de "
-        f"{_es(len({m['factura'] for m in malos}))} facturas no cumplen la Res. 2284/2023, "
-        "Anexo Técnico 2 · ordenados por quién radicó",
-        [
-            ("quien", "Quién radicó", 26, ""),
-            ("entidad", "Entidad", 32, ""),
-            ("mes", "Mes", 17, ""),
-            ("factura", "Factura", 13, ""),
-            ("archivo", "Archivo", 44, ""),
-            ("motivo", "Qué tiene", 30, ""),
-            ("carpeta", "Carpeta", 70, ""),
-        ],
-        malos,
+    blanco()
+    ws.append(
+        [celda(ws, "PARA REVISAR", font=f_seccion), celda(ws, None)]
+        + [celda(ws, None)] * 3
+        + [celda(ws, "Ver cuáles →", ir_a="PARA_REVISAR")]
     )
-
-    # ── ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR (09-11-2026, RF-13) ────────
-    # Un renglón por envío que dice «OK». La regla está en NORMA_Y_FUENTES y
-    # en app/services/evidencia_radicacion.py.
-    columnas_envio = [
-        ("mes", "Mes", 17, ""),
-        ("entidad", "Entidad", 34, ""),
-        ("quien", "Quién radicó", 22, ""),
-        ("envio", "Envío", 22, ""),
-        ("estado", "Cómo está", 15, ""),
-        ("archivo", "El archivo que decide", 40, ""),
-        ("dudosos", "Lo que hay por aclarar", 40, ""),
-        ("errores", "Pantallazos de ERROR", 40, ""),
-        ("facturas", "Facturas", 9, _ENTERO),
-        ("valor", "Valor (DGH)", 15, _PESOS_0),
-        ("soportes_sin_norma", "Soportes sin el nombre de la norma", 11, _ENTERO_0),
-        ("lista_facturas", "Cuáles facturas", 50, ""),
-        ("carpeta", "Carpeta", 70, ""),
-    ]
-    sin_ev = datos.get("envios_sin_evidencia", [])
-    revisada = (r.get("evidencia") or {}).get("revisada", True)
-    tabla(
-        "ENVIOS_SIN_EVIDENCIA",
+    nt = r["notificaciones"]
+    revisar = [
+        ("Radicadas en el DGH en el período, sin carpeta en Y:", r["dgh_sin_carpeta"]),
+        ("En Y:, sin dato en el DGH (sin valor)", total["sin_dgh"]),
+        ("Sin XML, RIPS o CUV guardado en Y:", total["sin_obligatorios"]),
         (
-            f"ENVÍOS CON «OK» SIN EVIDENCIA CLARA: {_es(len(sin_ev))} de "
-            f"{_es((r.get('evidencia') or {}).get('envios_con_ok', 0))} · sin nada, por aclarar o "
-            "solo con un pantallazo de ERROR · la evidencia es un pantallazo, un certificado, un "
-            "acta o un correo de la plataforma"
-        )
-        if revisada
-        else "ENVÍOS SIN EVIDENCIA: no se revisaron las carpetas en este informe",
-        columnas_envio,
-        sin_ev,
-    )
-    con_err = datos.get("envios_con_error", [])
-    tabla(
-        "ENVIOS_CON_ERROR",
-        f"ENVÍOS CON «OK» Y UN PANTALLAZO DE ERROR: {_es(len(con_err))} · puede que esa carga "
-        "haya fallado aunque la carpeta diga «OK»; si también trae evidencia, se subió después "
-        "del error",
-        columnas_envio,
-        con_err,
-    )
-
-    # ── PARA_REVISAR ───────────────────────────────────────────────────────
-    revisar_filas = []
-    for d in datos["sin_carpeta"]:
-        revisar_filas.append(
-            {
-                "que": "Radicada en el DGH en el período, sin carpeta en Y:",
-                "factura": d["factura"],
-                "entidad": d["entidad"],
-                "fecha": d["f_recibido"],
-                "valor": d["valor"],
-                "detalle": "",
-            }
-        )
-    for x in filas:
-        if x["valor"] is None:
-            revisar_filas.append(
-                {
-                    "que": "En Y:, sin dato en el DGH",
-                    "factura": x["factura"],
-                    "entidad": x["entidad"],
-                    "quien": x["quien"],
-                    "detalle": x["carpeta"],
-                }
-            )
-        if x["fuera_de_plazo"].startswith("REVISAR"):
-            revisar_filas.append(
-                {
-                    "que": "Fecha de factura posterior a la radicación",
-                    "factura": x["factura"],
-                    "entidad": x["entidad"],
-                    "quien": x["quien"],
-                    "fecha": x["f_radicacion"],
-                    "valor": x["valor"],
-                    "detalle": f"Factura del {x['f_factura']:%d/%m/%Y}",
-                }
-            )
-    for n in datos.get("notif_sin_carpeta", []):
-        revisar_filas.append(
-            {
-                "que": "Notificada en Z:, sin carpeta de mes en Y:",
-                "factura": n["factura"],
-                "entidad": n["entidad"],
-                "fecha": n["fecha"],
-                "valor": (n["glosado"] or 0) + (n["ratificado"] or 0) + (n["devuelto"] or 0),
-                "detalle": n["archivos"],
-            }
-        )
-    for x in filas:
-        if x.get("glosado_mayor"):
-            revisar_filas.append(
-                {
-                    "que": "Glosado mayor que el valor de la factura",
-                    "factura": x["factura"],
-                    "entidad": x["entidad"],
-                    "quien": x["quien"],
-                    "valor": x["glosado_v"],
-                    "detalle": f"Valor de la factura {_pesos(x['valor'])}. "
-                    f"{x.get('archivos_notif', '')}",
-                }
-            )
-        if x.get("glosa_repetida_notif"):
-            revisar_filas.append(
-                {
-                    "que": "Glosa inicial repetida en otra entrega (se contó una vez)",
-                    "factura": x["factura"],
-                    "entidad": x["entidad"],
-                    "quien": x["quien"],
-                    "valor": x["glosado_v"],
-                    "detalle": f"No se sumó: {x['glosa_repetida_notif']}",
-                }
-            )
-        if x.get("otros_numeros"):
-            revisar_filas.append(
-                {
-                    "que": "Archivos con el número de factura mal escrito (se juntaron aquí)",
-                    "factura": x["factura"],
-                    "entidad": x["entidad"],
-                    "quien": x["quien"],
-                    "valor": x["valor"],
-                    "detalle": f"El nombre dice {x['otros_numeros']}; la carpeta dice "
-                    f"{x['factura']}. {x['carpeta']}",
-                }
-            )
-    for x in fuera:
-        revisar_filas.append(
-            {
-                "que": "Fuera de las carpetas de mes",
-                "factura": x["factura"],
-                "entidad": x["entidad"],
-                "valor": x["valor"],
-                "detalle": x["carpeta"],
-            }
-        )
-    for c in datos["ilegibles"]:
-        revisar_filas.append(
-            {
-                "que": "Carpeta que no se pudo leer",
-                "factura": c["factura"],
-                "detalle": f"{c['motivo']} Se contó con los archivos del índice. {c['carpeta']}",
-            }
-        )
-    tabla(
-        "PARA_REVISAR",
-        "PARA REVISAR: lo que no cruza entre Y:, el DGH y Z:, un caso por fila",
-        [
-            ("que", "Qué pasa", 46, ""),
-            ("factura", "Factura", 15, ""),
-            ("entidad", "Entidad", 32, ""),
-            ("quien", "Quién radicó", 16, ""),
-            ("fecha", "Fecha", 11, _FECHA),
-            ("valor", "Valor", 15, _PESOS),
-            ("detalle", "Detalle (carpeta o archivo)", 70, ""),
-        ],
-        revisar_filas,
-    )
-
-    # ── NORMA_Y_FUENTES ────────────────────────────────────────────────────
-    obs = r["por_estado_nombre"].get(ESTADO_OBSERVACION, 0)
-    tabla(
-        "NORMA_Y_FUENTES",
-        "NORMA Y FUENTES: cómo se nombra cada soporte (Res. 2284/2023, Anexo Técnico 2) "
-        "y cuántos archivos hay de cada uno",
-        [
-            ("codigo", "Abreviatura", 13, ""),
-            ("nombre", "Qué es / qué dice la norma", 100, ""),
-            ("archivos", "Archivos", 11, _ENTERO),
-        ],
-        [
-            {"codigo": k, "nombre": v, "archivos": r["por_codigo"].get(k, 0)}
-            for k, v in CODIGOS_ANEXO_2.items()
+            "   de ellas, solo el XML (el RIPS y la validación del Ministerio sí están)",
+            r.get("solo_falta_xml", 0),
+        ),
+        ("   de ellas, con un comprimido que no se pudo abrir", r.get("zip_sin_abrir", 0)),
+        (
+            "Con el RIPS en TXT del formato viejo, en la carpeta del envío (sin CUV)",
+            r.get("rips_txt_del_envio", 0),
+        ),
+        (
+            "Con el XML, el RIPS o el CUV dentro de un .zip (no cuentan como faltantes)",
+            r.get("dentro_del_zip", 0),
+        ),
+        ("Notificadas en Z:, sin carpeta de mes en Y:", r.get("notif_sin_carpeta", 0)),
+        ("Fuera de las carpetas de mes (no se suman arriba)", r.get("fuera_del_periodo", 0)),
+        (
+            "Fecha de factura posterior a la radicación",
+            sum(1 for x in filas if x["fuera_de_plazo"].startswith("REVISAR")),
+        ),
+        ("Archivos con el número de factura mal escrito", r.get("numeros_mal_escritos", 0)),
+        ("Glosado mayor que el valor de la factura", r.get("glosado_mayor", 0)),
+        (
+            "Glosa inicial repetida en otra entrega (se contó una vez)",
+            r.get("glosas_repetidas", 0),
+        ),
+        ("Carpetas que no se pudieron leer", r["carpetas_ilegibles"]),
+    ]
+    if fuente_z:
+        revisar += [
+            (
+                "Hojas de notificación que no se pudieron leer",
+                len(nt.get("hojas_sin_encabezado", [])),
+            ),
+            ("Archivos de notificación que no se pudieron abrir", len(nt.get("ilegibles", []))),
         ]
-        + [
-            {
-                "codigo": "Patrón",
-                "nombre": "ABREVIATURA_NIT_FACTURA.pdf (ejemplo de la norma: HEV_999999999_A999999999.pdf). NIT del HUS: 900006037. Soportes en PDF, máximo 1 GB. Res. 2284/2023, Anexo Técnico 2.",
-            },
-            {
-                "codigo": "Siempre",
-                "nombre": "Factura (XML de la DIAN), RIPS y CUV. Lo demás, como máximo lo del Anexo 1 (Res. 1885/2024) y según el contrato (Res. 2284, art. 3): lo decide el auditor.",
-            },
-            {
-                "codigo": "Devolución",
-                "nombre": "Solo DE16, DE44, DE50 y DE56 (Res. 2284, Anexo 3). Un soporte que falta o está mal es glosa SO, no devolución.",
-            },
-            {
-                "codigo": "Plazo",
-                "nombre": "22 días hábiles desde la expedición de la factura para radicar (Res. 948/2026, art. 15).",
-            },
-            {
-                "codigo": "Pendiente",
-                "nombre": "Hoja PENDIENTES: la factura solo está en la carpeta de Facturación («1. COMPARTIDA», antes «1. DD FACTURACION»), su envío no dice «OK» y el DGH no tiene la fecha de radicación. Es RADICADA si el DGH tiene esa fecha, si está en la carpeta de una entidad o si el envío dice «OK» («ENV-231356-OK-C-DGH»). Yesid confirmó el 04-11-2026 que «OK» en el envío quiere decir radicada (RF-07).",
-            },
-            {
-                "codigo": "Recorrido",
-                "nombre": "Hoja RECORRIDO (04-11-2026, RF-01): las facturas expedidas de net22 en los meses del informe (<AAAAMM>\\FACTURAS_SALUD\\HUS…: fv = factura, ad = documento adjunto de la DIAN, ar = respuesta de la DIAN, RIPS\\ con el JSON y ResultadosDoker = el CUV; pdf\\AAAA\\MM\\DD\\HUS… con sus ZIP). La entidad sale del XML (el NIT de quien compra) y se cruza con la ficha de entidades. Lo leído de los XML se guarda en data\\net22_facturas.json para no volver a leerlo.",
-            },
-            {
-                "codigo": "Veredicto",
-                "nombre": "Antes de radicar: «LISTA PARA RADICAR» si tiene el XML, el RIPS y el CUV, los nombres cumplen el Anexo 2 y no pasaron 22 días hábiles desde la factura. Si pasaron, la entidad la puede devolver por DE56 (Res. 2284, Anexo Técnico No. 3, hoja 20). DE16, DE44 y DE50 no se pueden ver desde las carpetas.",
-            },
-            {
-                "codigo": "Evidencia",
-                "nombre": "Hojas ENVIOS_SIN_EVIDENCIA y ENVIOS_CON_ERROR (09-11-2026, RF-13). Yesid: la evidencia de que se subió son «pantallazos, pdf y imagenes». Se mira cada envío que dice «OK», con sus subcarpetas: CON EVIDENCIA si trae una captura o imagen, un certificado, un acta o constancia de radicación, un radicado, un reporte de cargue, un comprobante o un correo de la plataforma; SOLO ERROR si lo único es un archivo que dice «ERROR»; POR ACLARAR si trae algo que no dice qué es (un PDF con solo el número del envío, «Acta.pdf», «Direccion de Sanidad Policia Nacional.pdf»…); SIN EVIDENCIA si no trae nada de eso. Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf, FACTURA.pdf, OTROS.pdf) no es evidencia.",
-            },
-            {
-                "codigo": "Observación",
-                "nombre": f"{_es(obs)} archivos cumplen pero con la extensión .PDF en mayúscula (el ejemplo de la norma la trae en minúscula). No se listan uno por uno.",
-                "archivos": obs,
-            },
-            {
-                "codigo": "No regulado",
-                "nombre": "La factura (PDF o XML), el RIPS, el CUV, el FURIPS, los comprimidos y la nomenclatura del ADRES no llevan abreviatura del Anexo 2: no se cuentan como error.",
-                "archivos": r["por_estado_nombre"].get(ESTADO_NO_REGULADO, 0),
-            },
-        ],
+    for etiqueta, n in revisar:
+        if n:
+            ws.append([celda(ws, etiqueta), celda(ws, n, _ENTERO)])
+
+    blanco()
+    fila_r("DE DÓNDE SALE CADA NÚMERO", font=Font(bold=True, color=_GRIS))
+    ix, dg, gl = r["indice"], r["dgh"], r["glosas"]
+    construido = ix.get("construido_en_epoch")
+    for texto in (
+        f"Facturas, mes, entidad y quién: las carpetas de {ix.get('raiz')} (índice del motor"
+        + (
+            f", recorrido del {datetime.fromtimestamp(construido):%d/%m/%Y %H:%M})."
+            if construido
+            else ")."
+        ),
+        f"Valor y fechas: fuente DGH «Radicación de Cuentas» ({_es(dg.get('filas', 0))} facturas"
+        + (
+            f", cargada el {dg['ultima_carga']:%d/%m/%Y})."
+            if dg.get("ultima_carga")
+            else "; nunca se ha cargado)."
+        ),
+        (
+            f"Glosas y devoluciones: {nt.get('archivos', 0)} Excel de notificaciones de Z: "
+            f"({_es(nt.get('renglones', 0))} documentos del DGH, cada uno una vez)."
+            if fuente_z
+            else f"Glosas y devoluciones: lo cargado en el motor ({_es(gl.get('filas', 0))} renglones). "
+            f"Z: no se leyó: {nt.get('motivo', '')}"
+        ),
+        "Quién radicó: la carpeta entre la entidad y el envío. La carpeta compartida de Facturación no dice persona.",
+        "Mes: el de la carpeta (el mes en que se radicó). Septiembre sale «(sin año)» porque su carpeta no lo trae. Lo que está fuera de las carpetas de mes no se suma.",
+    ):
+        fila_r(texto, font=gris)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EXCEL_RADICADO_2}
+
+
+#: Lo que `_excel_de_lo_radicado_el_resumen` le devuelve a `escribir_excel`.
+_SALIDAS_DE_EXCEL_RADICADO_1 = (
+    "blanco",
+    "fila_r",
+    "n_rad",
+    "ws",
+    "etiqueta",
+    "n",
+    "t",
+)
+
+
+def _excel_de_lo_radicado_el_resumen(
+    *,
+    Font,
+    al_enc,
+    celda,
+    f_enc,
+    f_seccion,
+    fuente_txt,
+    gris,
+    p_enc,
+    para_imprimir,
+    r,
+    total,
+    wb,
+    ancho=_NO_EXISTE,
+    letra=_NO_EXISTE,
+    n=_NO_EXISTE,
+    ws=_NO_EXISTE,
+) -> dict:
+    """El Excel del informe de lo radicado en Y:, 1 de 5: la hoja RESUMEN, primera mitad.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `escribir_excel`, con sus comentarios y en el
+    mismo orden: lo radicado y qué pasó con ello, la evidencia de que se subió y las otras
+    cifras.
+
+    Devuelve, con los mismos nombres, lo que `escribir_excel` lee después.
+    """
+    # Lo que no existía en `escribir_excel` tampoco existe aquí.
+    if ancho is _NO_EXISTE:
+        del ancho
+    if letra is _NO_EXISTE:
+        del letra
+    if n is _NO_EXISTE:
+        del n
+    if ws is _NO_EXISTE:
+        del ws
+    # ── RESUMEN ────────────────────────────────────────────────────────────
+    #
+    # 08-10-2026, Yesid, con el diseño limpio en la mano: «no me dice se
+    # radicaron 10.000 facturas y de estas se glosaron 5000 que son tales y
+    # se ratifican 200 que son tales, que es lo que yo realmente necesito».
+    # Por eso el RESUMEN arranca con ese recorrido, y cada paso lleva a la
+    # hoja con la lista de cuáles son.
+    ws = wb.create_sheet("RESUMEN")
+    ws.sheet_properties.tabColor = _AZUL
+    para_imprimir(ws, None)
+    for letra, ancho in zip("ABCDEFGHI", (48, 12, 19, 12, 22, 13, 17, 11, 17)):
+        ws.column_dimensions[letra].width = ancho
+
+    def fila_r(*valores, fmts=(), font=None, fill=None):
+        ws.append(
+            [
+                celda(ws, v, fmts[i] if i < len(fmts) else None, font, fill)
+                for i, v in enumerate(valores)
+            ]
+        )
+
+    def blanco():
+        ws.append([])
+
+    desde, hasta = r["periodo"]
+    periodo = f"{desde:%d/%m/%Y} a {hasta:%d/%m/%Y}" if desde else "—"
+    fila_r(
+        "Lo radicado en el servidor de radicación (Y:)", font=Font(bold=True, size=16, color=_AZUL)
+    )
+    fila_r(
+        f"Carpetas de mes del {periodo} · glosas según {fuente_txt} · "
+        f"generado el {datetime.now():%d/%m/%Y %H:%M}",
+        font=gris,
+    )
+    blanco()
+    fila_r("LO RADICADO Y QUÉ PASÓ CON ELLO", font=f_seccion)
+    ws.append(
+        [
+            celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
+            for t in (
+                "",
+                "Facturas",
+                "Valor de esas facturas",
+                "% de las radicadas",
+                "Cuánto se glosó, ratificó o devolvió",
+                "",
+            )
+        ]
+    )
+    n_rad = total["facturas"]
+    grande = Font(bold=True, size=13)
+    for etiqueta, n, valor, cuanto, hoja in (
+        ("Radicadas", n_rad, total["valor"], None, "RADICADAS"),
+        (
+            "   de ellas, glosadas (glosa inicial)",
+            total["glosadas"],
+            total["valor_glosadas"],
+            total["glosado"],
+            "GLOSADAS",
+        ),
+        (
+            "   de ellas, ratificadas",
+            total["ratificadas"],
+            total["valor_ratificadas"],
+            total["ratificado"],
+            "RATIFICADAS",
+        ),
+        (
+            "   de ellas, devueltas",
+            total["devueltas"],
+            total["valor_devueltas"],
+            total["devuelto"],
+            "DEVUELTAS",
+        ),
+    ):
+        ws.append(
+            [
+                celda(ws, etiqueta, font=Font(bold=True)),
+                celda(ws, n, _ENTERO, grande),
+                celda(ws, valor, _PESOS),
+                celda(ws, (n / n_rad) if n_rad else None, _PCT),
+                celda(ws, cuanto, _PESOS, grande),
+                celda(ws, "Ver cuáles →", ir_a=hoja),
+            ]
+        )
+    for nota in (
+        f"Glosado: la glosa inicial notificada, antes de responder; es el "
+        f"{_pct(total['glosado'], total['valor'])} del valor radicado. "
+        "Lo ratificado y lo devuelto van aparte: no se suman al glosado.",
+        "Los meses más recientes todavía no han recibido toda su glosa: el porcentaje "
+        "de cada mes está en POR_MES.",
+    ):
+        fila_r(nota, font=gris)
+
+    # 09-11-2026 (RF-13). Yesid: «me diga si ya todo esta radicado si todo tiene
+    # su soporte de que se subio a la plataforma». Cuenta envíos, no facturas:
+    # la evidencia va una vez por envío.
+    blanco()
+    ev_r = r.get("evidencia") or {}
+    fila_r("LA EVIDENCIA DE QUE SE SUBIÓ (envíos que dicen «OK»)", font=f_seccion)
+    if not ev_r.get("revisada", True):
+        fila_r("No se revisaron las carpetas en este informe: la evidencia no se buscó.", font=gris)
+    else:
+        ws.append(
+            [
+                celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
+                for t in ("", "Envíos", "", "% de los envíos con «OK»", "", "")
+            ]
+        )
+        n_ok = ev_r.get("envios_con_ok", 0)
+        for etiqueta, n, hoja in (
+            (
+                "Con evidencia (pantallazo, certificado, acta, correo)",
+                ev_r.get("con_evidencia", 0),
+                None,
+            ),
+            ("Sin nada", ev_r.get("sin_evidencia", 0), "ENVIOS_SIN_EVIDENCIA"),
+            (
+                "Por aclarar: traen un archivo que no dice qué es",
+                ev_r.get("por_aclarar", 0),
+                "ENVIOS_SIN_EVIDENCIA",
+            ),
+            ("Solo con un pantallazo de ERROR", ev_r.get("solo_error", 0), "ENVIOS_SIN_EVIDENCIA"),
+            (
+                "Con algún pantallazo de ERROR adentro",
+                ev_r.get("con_error_adentro", 0),
+                "ENVIOS_CON_ERROR",
+            ),
+        ):
+            ws.append(
+                [
+                    celda(ws, etiqueta, font=Font(bold=True)),
+                    celda(ws, n, _ENTERO, grande),
+                    celda(ws, None),
+                    celda(ws, (n / n_ok) if n_ok else None, _PCT),
+                    celda(ws, None),
+                    celda(ws, "Ver cuáles →", ir_a=hoja) if hoja and n else celda(ws, None),
+                ]
+            )
+        fila_r(
+            "La evidencia es lo que dijo Yesid el 09-11-2026: «pantallazos, pdf y imagenes». "
+            "Un soporte de la factura con otro nombre (FURIPS.pdf, HISTORIA CLINICA.pdf) no es "
+            "evidencia. Lo que no dice qué es queda «por aclarar».",
+            font=gris,
+        )
+
+    blanco()
+    fila_r("OTRAS CIFRAS", font=f_seccion)
+    for etiqueta, valor, nota, hoja in (
+        (
+            "Radicadas después de 22 días hábiles",
+            total["tarde"],
+            "Res. 948/2026, art. 15 (causal DE56). Columna «¿Después de 22 días?» en RADICADAS.",
+            None,
+        ),
+        (
+            "Facturas con soportes mal nombrados",
+            total["mal_nombrados"],
+            "Res. 2284/2023, Anexo Técnico 2.",
+            "SOPORTES_MAL_NOMBRADOS",
+        ),
+    ):
+        ws.append(
+            [
+                celda(ws, etiqueta),
+                celda(ws, valor, _ENTERO, Font(bold=True)),
+                celda(ws, nota, font=gris),
+            ]
+            + (
+                [celda(ws, None), celda(ws, None), celda(ws, "Ver cuáles →", ir_a=hoja)]
+                if hoja
+                else []
+            )
+        )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EXCEL_RADICADO_1}
+
+
+def escribir_excel(datos: dict, ruta: Path) -> None:
+    from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.formatting.rule import CellIsRule, FormulaRule
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.hyperlink import Hyperlink
+
+    r = datos["resumen"]
+    fuente_z = bool(r["notificaciones"].get("leida"))
+    fuente_txt = (
+        "las notificaciones de Z:" if fuente_z else "lo cargado en el motor (Z: no se leyó)"
+    )
+    filas = [x | _vista(x, fuente_z) for x in datos["facturas"]]
+    fuera = [x | _vista(x, fuente_z) for x in datos.get("fuera_del_periodo", [])]
+    total = _metricas(filas)
+
+    wb = Workbook(write_only=True)
+    f_enc = Font(bold=True, color=_AZUL)
+    f_seccion = Font(bold=True, color=_AZUL)
+    f_titulo = Font(bold=True, size=12, color=_AZUL)
+    f_link = Font(color="1D4ED8", underline="single")
+    gris = Font(color=_GRIS, size=9)
+    p_enc = PatternFill("solid", fgColor=_FONDO_ENC)
+    p_sub = PatternFill("solid", fgColor=_FONDO_SUB)
+    al_enc = Alignment(wrap_text=True, vertical="center")
+
+    def celda(ws, valor, fmt=None, font=None, fill=None, align=None, ir_a=None):
+        c = WriteOnlyCell(ws, value=valor)
+        if fmt:
+            c.number_format = fmt
+        if font:
+            c.font = font
+        if fill:
+            c.fill = fill
+        if align:
+            c.alignment = align
+        if ir_a:
+            # Vínculo a otra hoja del mismo libro: un clic y se ve «cuáles».
+            c.hyperlink = Hyperlink(ref="", location=f"'{ir_a}'!A1", display=str(valor))
+            c.font = f_link
+        return c
+
+    def para_imprimir(ws, titulos: Optional[str] = "1:2") -> None:
+        """Horizontal, a una página de ancho y con el título y el encabezado
+        en cada hoja impresa: así no se corta la última columna."""
+        ws.page_setup.orientation = "landscape"
+        ws.page_setup.paperSize = 1  # carta
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        if titulos:
+            ws.print_title_rows = titulos
+
+    def tabla(nombre, titulo, columnas, renglones, ocultas_desde=None, alto_enc=32, destacar=None):
+        """Fila 1: qué es la hoja y cuánto suma, en palabras. Fila 2: el
+        encabezado, con filtro. Debajo, un renglón por caso, con bandas suaves
+        y, si se pide, las columnas de detalle plegadas (se abren con el «+»)."""
+        ws = wb.create_sheet(nombre)
+        for i, (_k, _t, ancho, _f) in enumerate(columnas, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = ancho
+        if ocultas_desde is not None and ocultas_desde < len(columnas):
+            ws.column_dimensions.group(
+                get_column_letter(ocultas_desde + 1),
+                get_column_letter(len(columnas)),
+                hidden=True,
+                outline_level=1,
+            )
+        ws.freeze_panes = "B3"
+        para_imprimir(ws)
+        ws.row_dimensions[1].height = 22
+        ws.row_dimensions[2].height = alto_enc
+        ws.append([celda(ws, titulo, font=f_titulo)])
+        ws.append(
+            [celda(ws, t, font=f_enc, fill=p_enc, align=al_enc) for _k, t, _a, _f in columnas]
+        )
+        n = 0
+        for x in renglones:
+            n += 1
+            sub = x.get("_subtotal")
+            ws.append(
+                [
+                    celda(
+                        ws,
+                        x.get(k),
+                        fmt or None,
+                        Font(bold=True) if sub else None,
+                        p_sub if sub else None,
+                    )
+                    for k, _t, _a, fmt in columnas
+                ]
+            )
+        ultima = get_column_letter(len(columnas))
+        if n:
+            ws.auto_filter.ref = f"A2:{ultima}{n + 2}"
+            ws.conditional_formatting.add(
+                f"A3:{ultima}{n + 2}",
+                FormulaRule(
+                    formula=["MOD(ROW(),2)=0"], fill=PatternFill("solid", fgColor=_FONDO_BANDA)
+                ),
+            )
+            for col in destacar or []:
+                letra = get_column_letter(col)
+                ws.conditional_formatting.add(
+                    f"{letra}3:{letra}{n + 2}",
+                    CellIsRule(
+                        operator="equal", formula=['"SÍ"'], font=Font(color="B42318", bold=True)
+                    ),
+                )
+        return ws
+
+    # Fase 2b: movido tal cual a `_excel_de_lo_radicado_el_resumen`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _excel_radicado_1 = _excel_de_lo_radicado_el_resumen(
+        Font=Font,
+        al_enc=al_enc,
+        celda=celda,
+        f_enc=f_enc,
+        f_seccion=f_seccion,
+        fuente_txt=fuente_txt,
+        gris=gris,
+        p_enc=p_enc,
+        para_imprimir=para_imprimir,
+        r=r,
+        total=total,
+        wb=wb,
+        ancho=locals().get("ancho", _NO_EXISTE),
+        letra=locals().get("letra", _NO_EXISTE),
+        n=locals().get("n", _NO_EXISTE),
+        ws=locals().get("ws", _NO_EXISTE),
+    )
+    blanco = _excel_radicado_1["blanco"]
+    fila_r = _excel_radicado_1["fila_r"]
+    n_rad = _excel_radicado_1["n_rad"]
+    ws = _excel_radicado_1["ws"]
+    if _excel_radicado_1["etiqueta"] is not _NO_EXISTE:
+        etiqueta = _excel_radicado_1["etiqueta"]
+    if _excel_radicado_1["n"] is not _NO_EXISTE:
+        n = _excel_radicado_1["n"]
+    if _excel_radicado_1["t"] is not _NO_EXISTE:
+        t = _excel_radicado_1["t"]
+
+    # Fase 2b: movido tal cual a `_excel_de_lo_radicado_el_resumen_por_entidad`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _excel_radicado_2 = _excel_de_lo_radicado_el_resumen_por_entidad(
+        Font=Font,
+        al_enc=al_enc,
+        blanco=blanco,
+        celda=celda,
+        f_enc=f_enc,
+        f_seccion=f_seccion,
+        fila_r=fila_r,
+        filas=filas,
+        fuente_z=fuente_z,
+        gris=gris,
+        p_enc=p_enc,
+        r=r,
+        total=total,
+        ws=ws,
+        etiqueta=locals().get("etiqueta", _NO_EXISTE),
+        n=locals().get("n", _NO_EXISTE),
+        x=locals().get("x", _NO_EXISTE),
+    )
+    ent_orden = _excel_radicado_2["ent_orden"]
+    if _excel_radicado_2["n"] is not _NO_EXISTE:
+        n = _excel_radicado_2["n"]
+    if _excel_radicado_2["t"] is not _NO_EXISTE:
+        t = _excel_radicado_2["t"]
+    if _excel_radicado_2["x"] is not _NO_EXISTE:
+        x = _excel_radicado_2["x"]
+
+    # Fase 2b: movido tal cual a `_excel_de_lo_radicado_radicadas_y_glosadas`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _excel_radicado_3 = _excel_de_lo_radicado_radicadas_y_glosadas(
+        datos=datos,
+        filas=filas,
+        fuente_txt=fuente_txt,
+        fuente_z=fuente_z,
+        n_rad=n_rad,
+        tabla=tabla,
+        total=total,
+    )
+    if _excel_radicado_3["x"] is not _NO_EXISTE:
+        x = _excel_radicado_3["x"]
+
+    # Fase 2b: movido tal cual a `_excel_de_lo_radicado_grupos_soportes_y_envios`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _excel_radicado_4 = _excel_de_lo_radicado_grupos_soportes_y_envios(
+        datos=datos,
+        ent_orden=ent_orden,
+        filas=filas,
+        fuera=fuera,
+        r=r,
+        tabla=tabla,
+        total=total,
+        t=locals().get("t", _NO_EXISTE),
+        x=locals().get("x", _NO_EXISTE),
+    )
+    if _excel_radicado_4["x"] is not _NO_EXISTE:
+        x = _excel_radicado_4["x"]
+
+    # Fase 2b: movido tal cual a `_excel_de_lo_radicado_para_revisar_y_la_norma`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _excel_radicado_5 = _excel_de_lo_radicado_para_revisar_y_la_norma(
+        datos=datos,
+        filas=filas,
+        fuera=fuera,
+        r=r,
+        tabla=tabla,
+        c=locals().get("c", _NO_EXISTE),
+        n=locals().get("n", _NO_EXISTE),
+        x=locals().get("x", _NO_EXISTE),
     )
 
     ruta.parent.mkdir(parents=True, exist_ok=True)

@@ -297,9 +297,15 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     (`build_user_prompt`, 1.999 renglones) queda como coordinador de diez tramos, en 133;
     lo común de los tramos pasa a `app/services/tramos.py`
     (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3v).
-    - Siguen: `_la_revision_del_escrito_de_la_ia` (1.006 renglones) con su
-      `_defectos_que_bloquean` (524); y 27 funciones más en el resto de `app/`, la más
-      grande `lifespan` (1.869).
+  - 11-12: **parte 3 hecha**, en la rama `opencode/auditoria-fase-2b-3`: las funciones
+    grandes del resto de `app/` (los informes en Excel y PDF, el diagnóstico, guardar y
+    responder, la revisión de las citas, los defectos críticos…), partidas en tramos con
+    nombre, movidos tal cual; la prueba del tope mide ahora todo `app/`
+    (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3w).
+    - Siguen 7 funciones de más de 300 (`lifespan`, la revisión del escrito de la IA y su
+      `_defectos_que_bloquean`, `_procesar_filas_hoja`, `_analizar_impl`, `armar` de
+      COOSALUD y `_procesar_filas_conceptos`): cada una pide algo que el método todavía no
+      hace (sección 3w).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).

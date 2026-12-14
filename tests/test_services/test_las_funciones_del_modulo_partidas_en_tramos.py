@@ -21,7 +21,23 @@ import pytest
 
 from tests.el_analisis import TRAMOS_DE_LAS_FUNCIONES
 
-CASOS = list(TRAMOS_DE_LAS_FUNCIONES.items())
+
+def _es_coordinadora(ruta: str) -> bool:
+    """La que guarda lo sabido en un dict (`_guardar(sabido, {…})`). Las de llamadas escritas
+    (Fase 2b, parte 3) las mira `test_las_funciones_partidas_con_llamadas_escritas.py`."""
+    modulo, _, nombre = ruta.rpartition(".")
+    arbol = ast.parse(Path(importlib.import_module(modulo).__file__).read_text(encoding="utf-8"))
+    funcion = next(n for n in arbol.body if getattr(n, "name", None) == nombre)
+    return any(
+        isinstance(s, ast.Expr)
+        and isinstance(s.value, ast.Call)
+        and getattr(s.value.func, "id", None) == "_guardar"
+        and isinstance(s.value.args[1], ast.Dict)
+        for s in funcion.body
+    )
+
+
+CASOS = [(r, t) for r, t in TRAMOS_DE_LAS_FUNCIONES.items() if _es_coordinadora(r)]
 
 
 def _arbol(ruta: str) -> tuple[ast.Module, dict[str, ast.FunctionDef]]:

@@ -64,6 +64,7 @@ from app.utils.parsers_glosa import (
     _generar_banner_tarifa_html,
     cobrado_y_pactado_de_la_glosa,
 )
+from app.services.tramos import _NO_EXISTE
 
 router = APIRouter(tags=["analizar"])
 
@@ -829,108 +830,49 @@ def _documentos_subidos(contexto: str) -> list[tuple[str, str]]:
     ]
 
 
-async def _extraer_soportes_del_servidor(
-    numero_factura: Optional[str],
-    contexto_pdf_existente: str,
-    req_id: str,
-    codigo_glosa: str = "",
-    avisos: Optional[list[str]] = None,
-    no_leidos: Optional[list[tuple[str, str]]] = None,
-    huellas_de_lo_subido: Optional[dict[str, str]] = None,
-    con_lectura_de_pago: bool = False,
-) -> str:
-    """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
-    inyecta al contexto IA.
+#: Lo que `_soportes_del_servidor_uno_por_uno` le devuelve a `_extraer_soportes_del_servidor`.
+_SALIDAS_DE_SOPORTES_SERVIDOR_1 = (
+    "contexto",
+    "leidos",
+    "motivo",
+    "nombre",
+)
 
-    `con_lectura_de_pago` (P-87, 09-12-2026): el OCR de los escaneados se paga,
-    y solo se manda a leer en el caso difícil (PN-44). En lo demás se lee el
-    texto que ya traen, y lo que no se leyó se dice a la IA y en «Revisado». Se SUMAN a lo que subió el gestor: Yesid, 19-10,
-    «P-75 - se suma» (MP-04). Antes, con más de 1.000 letras subidas, la IA
-    dejaba de leer los del servidor.
 
-    Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
+async def _soportes_del_servidor_uno_por_uno(
+    *,
+    carpetas_del_servidor,
+    con_lectura_de_pago,
+    con_texto,
+    contexto,
+    huellas_de_lo_subido,
+    huellas_subidas,
+    leidos,
+    numero_factura,
+    pdf_svc,
+    req_id,
+    resumen_de_la_factura_xml,
+    sin_leer,
+    sin_pagar,
+    sin_servidor,
+    soportes_ordenados,
+    tipos_leidos,
+    tipos_subidos,
+    ya_subidos,
+    e=_NO_EXISTE,
+) -> dict:
+    """Los soportes del servidor, 1 de 1: cada PDF, en su orden, leído, recortado y sumado
+    al contexto que recibe la IA.
 
-    Lo que ajustaron las dos revisiones en contra de MP-04 (19-10):
-    - Lo que pide la causal se lee siempre, con OCR si está escaneado, como
-      antes de MP-04. Solo no se paga ese OCR cuando lo subido con texto ya es
-      de ese mismo tipo (un «HEV_…» subido, para la historia clínica). Así lo
-      subido nunca le quita al servidor lo que ya se leía: con una orden médica
-      de una página subida, la historia escaneada que pide la causal llega.
-    - Con lo subido con texto, ese OCR tiene un tope
-      (`_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S`). Si se pasa, o si la red se corta,
-      se sigue sin ese documento y se dice: en `avisos` (para «Revisado») y en
-      el texto que recibe la IA. Sin nada subido con texto, el corte detiene la
-      glosa, como siempre (cortacircuito del 03-09).
-    - Un archivo que ya vino subido no se lee dos veces: ni con el mismo nombre
-      (sin importar mayúsculas ni la extensión del PDF) ni con el mismo texto
-      entero y otro nombre (`_huella_del_texto`). Lo que se salta por copia
-      deja su rótulo con el tipo («═══ SOPORTE AUTO (HEV): … ═══ (el mismo texto
-      de «x.pdf», que va arriba)»): así el motor sabe que la historia clínica
-      sí está, aunque se haya subido con otro nombre.
-    - Lo subido con texto cuenta como leído: con la factura subida no entra el
-      XML de respaldo (decisión de Yesid del 28-09: «solo si su PDF no se pudo
-      leer»).
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_extraer_soportes_del_servidor`, con sus comentarios y en el
+    mismo orden.
 
-    Lo que ajustó la tercera revisión en contra (19-10):
-    - El tipo de lo subido sale también de las palabras de su nombre
-      («historia clinica 538275.pdf»), no solo del prefijo del servidor
-      (`_tipo_de_lo_subido`).
-    - `huellas_de_lo_subido` (huella de los bytes → nombre, de `_extraer_pdfs`):
-      el mismo archivo subido con otro nombre no se vuelve a pagar por OCR.
-    - Lo que no se pudo leer va en `no_leidos`, para que quien llama ponga la
-      nota a la IA en el inventario (`_nota_de_lo_que_no_se_leyo`): al final
-      de lo del servidor, el recorte la quitaba primero.
-
-    Idempotente: si no hay factura o el indexador no encuentra nada,
-    devuelve string vacío sin tirar error.
+    Devuelve, con los mismos nombres, lo que `_extraer_soportes_del_servidor` lee después.
     """
-    if not numero_factura:
-        return ""
-    subidos = _documentos_subidos(contexto_pdf_existente)
-    subidos_con_texto = [
-        n for n, t in subidos if len(texto_sin_marcas_de_pagina(t)) >= UMBRAL_TEXTO_MINIMO
-    ]
-    ya_subidos = {_clave_del_nombre(n) for n, _t in subidos}
-    con_texto = {_clave_del_nombre(n): n for n in subidos_con_texto}
-    # La huella de cada uno, con su nombre: el rótulo de la copia lo nombra.
-    huellas_subidas = {h: n for n, t in subidos if (h := _huella_del_texto(t))}
-    try:
-        from app.services.soportes_autodiscovery_service import get_indexer
-
-        soportes = get_indexer().lookup(numero_factura) or []
-    except Exception as e:
-        logger.warning(f"[{req_id}] Indexador soportes no disponible: {e}")
-        return ""
-    if not soportes:
-        return ""
-
-    from app.services.auditor_forense import escoger_soportes_para_el_dictamen
-    from app.services.factura_xml import resumen_de_la_factura_xml
-
-    # Cada soporte sale con `tipo_para_la_ia` y `se_le_paga_ocr`. El OCR se
-    # cobra: solo se le pasa a lo que pide la causal y, si la causal no pide
-    # nada, a la historia clínica, como antes; el resto se lee solo si ya trae
-    # texto (revisión del 28-09).
-    soportes_ordenados = escoger_soportes_para_el_dictamen(soportes, codigo_glosa)
-
-    contexto = ""
-    leidos = 0
-    # Los tipos de lo subido con texto (por el nombre: `_tipo_de_lo_subido`).
-    # Cuentan como leídos: si el gestor subió la factura («FEV_…pdf»), el XML
-    # de respaldo no entra aunque el servidor no tenga su PDF. Y del servidor
-    # no se paga OCR de un tipo que el gestor ya subió con texto.
-    tipos_subidos = frozenset(t for n in subidos_con_texto if (t := _tipo_de_lo_subido(n)))
-    tipos_leidos: set[str] = set(tipos_subidos)
-    sin_leer: list[tuple[str, str]] = []
-    # Los escaneados que no se mandaron a leer porque se paga (P-87).
-    sin_pagar: list[str] = []
-    # Lo que no se pudo abrir porque el motor no alcanza el servidor (nombre y
-    # lo que contestó Windows). Se le dice al gestor en «Revisado» (18-11-2026).
-    sin_servidor: list[tuple[str, str]] = []
-    from app.core import carpetas_del_servidor
-    from app.services.pdf_service import PdfService
-
-    pdf_svc = PdfService()
+    # Lo que no existía en `_extraer_soportes_del_servidor` tampoco existe aquí.
+    if e is _NO_EXISTE:
+        del e
     for s in soportes_ordenados:
         if leidos >= MAX_SOPORTES_AUTO:
             break
@@ -1115,6 +1057,141 @@ async def _extraer_soportes_del_servidor(
             logger.warning(f"[{req_id}] Error procesando soporte auto {nombre}: {e}")
             if isinstance(e, OSError) and carpetas_del_servidor.motivo(e):
                 sin_servidor.append((nombre, carpetas_del_servidor.motivo(e)))
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_SOPORTES_SERVIDOR_1}
+
+
+async def _extraer_soportes_del_servidor(
+    numero_factura: Optional[str],
+    contexto_pdf_existente: str,
+    req_id: str,
+    codigo_glosa: str = "",
+    avisos: Optional[list[str]] = None,
+    no_leidos: Optional[list[tuple[str, str]]] = None,
+    huellas_de_lo_subido: Optional[dict[str, str]] = None,
+    con_lectura_de_pago: bool = False,
+) -> str:
+    """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
+    inyecta al contexto IA.
+
+    `con_lectura_de_pago` (P-87, 09-12-2026): el OCR de los escaneados se paga,
+    y solo se manda a leer en el caso difícil (PN-44). En lo demás se lee el
+    texto que ya traen, y lo que no se leyó se dice a la IA y en «Revisado». Se SUMAN a lo que subió el gestor: Yesid, 19-10,
+    «P-75 - se suma» (MP-04). Antes, con más de 1.000 letras subidas, la IA
+    dejaba de leer los del servidor.
+
+    Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
+
+    Lo que ajustaron las dos revisiones en contra de MP-04 (19-10):
+    - Lo que pide la causal se lee siempre, con OCR si está escaneado, como
+      antes de MP-04. Solo no se paga ese OCR cuando lo subido con texto ya es
+      de ese mismo tipo (un «HEV_…» subido, para la historia clínica). Así lo
+      subido nunca le quita al servidor lo que ya se leía: con una orden médica
+      de una página subida, la historia escaneada que pide la causal llega.
+    - Con lo subido con texto, ese OCR tiene un tope
+      (`_ESPERA_MAXIMA_OCR_DEL_SERVIDOR_S`). Si se pasa, o si la red se corta,
+      se sigue sin ese documento y se dice: en `avisos` (para «Revisado») y en
+      el texto que recibe la IA. Sin nada subido con texto, el corte detiene la
+      glosa, como siempre (cortacircuito del 03-09).
+    - Un archivo que ya vino subido no se lee dos veces: ni con el mismo nombre
+      (sin importar mayúsculas ni la extensión del PDF) ni con el mismo texto
+      entero y otro nombre (`_huella_del_texto`). Lo que se salta por copia
+      deja su rótulo con el tipo («═══ SOPORTE AUTO (HEV): … ═══ (el mismo texto
+      de «x.pdf», que va arriba)»): así el motor sabe que la historia clínica
+      sí está, aunque se haya subido con otro nombre.
+    - Lo subido con texto cuenta como leído: con la factura subida no entra el
+      XML de respaldo (decisión de Yesid del 28-09: «solo si su PDF no se pudo
+      leer»).
+
+    Lo que ajustó la tercera revisión en contra (19-10):
+    - El tipo de lo subido sale también de las palabras de su nombre
+      («historia clinica 538275.pdf»), no solo del prefijo del servidor
+      (`_tipo_de_lo_subido`).
+    - `huellas_de_lo_subido` (huella de los bytes → nombre, de `_extraer_pdfs`):
+      el mismo archivo subido con otro nombre no se vuelve a pagar por OCR.
+    - Lo que no se pudo leer va en `no_leidos`, para que quien llama ponga la
+      nota a la IA en el inventario (`_nota_de_lo_que_no_se_leyo`): al final
+      de lo del servidor, el recorte la quitaba primero.
+
+    Idempotente: si no hay factura o el indexador no encuentra nada,
+    devuelve string vacío sin tirar error.
+    """
+    if not numero_factura:
+        return ""
+    subidos = _documentos_subidos(contexto_pdf_existente)
+    subidos_con_texto = [
+        n for n, t in subidos if len(texto_sin_marcas_de_pagina(t)) >= UMBRAL_TEXTO_MINIMO
+    ]
+    ya_subidos = {_clave_del_nombre(n) for n, _t in subidos}
+    con_texto = {_clave_del_nombre(n): n for n in subidos_con_texto}
+    # La huella de cada uno, con su nombre: el rótulo de la copia lo nombra.
+    huellas_subidas = {h: n for n, t in subidos if (h := _huella_del_texto(t))}
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        soportes = get_indexer().lookup(numero_factura) or []
+    except Exception as e:
+        logger.warning(f"[{req_id}] Indexador soportes no disponible: {e}")
+        return ""
+    if not soportes:
+        return ""
+
+    from app.services.auditor_forense import escoger_soportes_para_el_dictamen
+    from app.services.factura_xml import resumen_de_la_factura_xml
+
+    # Cada soporte sale con `tipo_para_la_ia` y `se_le_paga_ocr`. El OCR se
+    # cobra: solo se le pasa a lo que pide la causal y, si la causal no pide
+    # nada, a la historia clínica, como antes; el resto se lee solo si ya trae
+    # texto (revisión del 28-09).
+    soportes_ordenados = escoger_soportes_para_el_dictamen(soportes, codigo_glosa)
+
+    contexto = ""
+    leidos = 0
+    # Los tipos de lo subido con texto (por el nombre: `_tipo_de_lo_subido`).
+    # Cuentan como leídos: si el gestor subió la factura («FEV_…pdf»), el XML
+    # de respaldo no entra aunque el servidor no tenga su PDF. Y del servidor
+    # no se paga OCR de un tipo que el gestor ya subió con texto.
+    tipos_subidos = frozenset(t for n in subidos_con_texto if (t := _tipo_de_lo_subido(n)))
+    tipos_leidos: set[str] = set(tipos_subidos)
+    sin_leer: list[tuple[str, str]] = []
+    # Los escaneados que no se mandaron a leer porque se paga (P-87).
+    sin_pagar: list[str] = []
+    # Lo que no se pudo abrir porque el motor no alcanza el servidor (nombre y
+    # lo que contestó Windows). Se le dice al gestor en «Revisado» (18-11-2026).
+    sin_servidor: list[tuple[str, str]] = []
+    from app.core import carpetas_del_servidor
+    from app.services.pdf_service import PdfService
+
+    pdf_svc = PdfService()
+    # Fase 2b: movido tal cual a `_soportes_del_servidor_uno_por_uno`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _soportes_servidor_1 = await _soportes_del_servidor_uno_por_uno(
+        carpetas_del_servidor=carpetas_del_servidor,
+        con_lectura_de_pago=con_lectura_de_pago,
+        con_texto=con_texto,
+        contexto=contexto,
+        huellas_de_lo_subido=huellas_de_lo_subido,
+        huellas_subidas=huellas_subidas,
+        leidos=leidos,
+        numero_factura=numero_factura,
+        pdf_svc=pdf_svc,
+        req_id=req_id,
+        resumen_de_la_factura_xml=resumen_de_la_factura_xml,
+        sin_leer=sin_leer,
+        sin_pagar=sin_pagar,
+        sin_servidor=sin_servidor,
+        soportes_ordenados=soportes_ordenados,
+        tipos_leidos=tipos_leidos,
+        tipos_subidos=tipos_subidos,
+        ya_subidos=ya_subidos,
+        e=locals().get("e", _NO_EXISTE),
+    )
+    contexto = _soportes_servidor_1["contexto"]
+    leidos = _soportes_servidor_1["leidos"]
+    if _soportes_servidor_1["motivo"] is not _NO_EXISTE:
+        motivo = _soportes_servidor_1["motivo"]
+    if _soportes_servidor_1["nombre"] is not _NO_EXISTE:
+        nombre = _soportes_servidor_1["nombre"]
 
     # Lo que no se abrió porque el motor no alcanza el servidor: un solo aviso
     # para el gestor, con cuántos fueron y lo que contestó Windows.
@@ -2221,347 +2298,41 @@ def aviso_de_choque_de_radicacion(guardada, del_formulario) -> str:
     )
 
 
-async def _persistir_y_responder(
-    db: Session,
-    resultado,
-    eps: str,
-    etapa: str,
-    valor_aceptado: str,
-    tabla_excel: str,
-    contexto_pdf: str,
-    numero_factura: Optional[str],
-    numero_radicado: Optional[str],
-    data,
+#: Lo que `_persistir_el_veredicto_y_el_expediente` le devuelve a `_persistir_y_responder`.
+_SALIDAS_DE_PERSISTIR_3 = ("_glosa_del_libro",)
+
+
+def _persistir_el_veredicto_y_el_expediente(
+    *,
+    _estado_previo,
+    _nota_credito_de,
+    _rdc,
+    _veredicto_de_la_eps,
+    concepto_del_libro,
     current_user,
-    req_id: str,
-    concepto_id: Optional[str] = None,
-    fecha_del_libro: Optional[dict] = None,
-):
-    """Cierra el flujo: aplica banner de tarifa, decide estado, construye
-    dictamen final, persiste GlosaRecord, guarda snapshot de versión.
+    data,
+    db,
+    dictamen_final,
+    eps,
+    estado,
+    glosa_repo,
+    req_id,
+    resultado,
+    ya_lo_contestaban,
+    glosa=_NO_EXISTE,
+) -> dict:
+    """Guardar y responder, 3 de 3: el LISTO / NO LISTO con la huella del escrito, lo que quedó a
+    medias, el concepto del libro y la verificación contractual en el expediente.
 
-    ``concepto_id`` nombra el renglón concreto de la factura que se está
-    respondiendo. Cuando viene, el anti-duplicado NO se aplica: quien nombra
-    un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
-    glosa ya contestada.
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_persistir_y_responder`, con sus comentarios
+    y en el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_persistir_y_responder` lee después.
     """
-    # 06-10-2026 (GL-4965) — LA ENTIDAD DEL PAPEL. Cuando el texto de la glosa
-    # nombra otra entidad que la del desplegable, el motor la corrige en
-    # `data.eps` y el escrito sale a nombre de esa. La tarifa de aquí abajo, la
-    # aceptación y el registro de la base usaban la del desplegable: el papel
-    # decía MUTUAL SER y la base guardaba DISPENSARIO MEDICO.
-    eps = str(getattr(data, "eps", "") or eps)
-    # Cinturón (incidente 04-08-2026): un texto con firma de error del
-    # proveedor de IA jamás se persiste como dictamen, venga de donde venga
-    # (caché envenenado, camino viejo, lo que sea).
-    # ── ÚLTIMA MILLA: la causal de la glosa no sale como código del servicio ──
-    # 01-09-2026, pedido del auditor tras cinco corridas: «el LLM es terco con
-    # el código; bórralo a la fuerza por backend».
-    #
-    # Ya hay dos redes que lo hacen dentro del motor —una sobre el campo
-    # <servicio> del modelo y otra sobre el cuerpo del dictamen— y ambas
-    # funcionan. Esta es la tercera y va acá a propósito: en el ÚLTIMO punto
-    # por el que pasa el texto antes de persistirse y de viajar al navegador.
-    # Así deja de depender de en qué orden corran las redes de adentro, de si
-    # mañana se agrega un camino nuevo, o de si el dictamen llega armado desde
-    # otra parte. Es idempotente: si las redes de adentro ya limpiaron, no
-    # encuentra nada que hacer.
-    try:
-        from app.services.glosa_service import _quitar_causal_propia_del_cuerpo
-
-        _cod_glosa = str(getattr(resultado, "codigo_glosa", "") or "")
-        _limpio = _quitar_causal_propia_del_cuerpo(
-            getattr(resultado, "dictamen", "") or "", _cod_glosa
-        )
-        if _limpio != (getattr(resultado, "dictamen", "") or ""):
-            resultado.dictamen = _limpio
-            logger.info(
-                f"[{req_id}] [ULTIMA-MILLA] se retiró la causal {_cod_glosa} "
-                "del dictamen: es el código de la objeción, no el del servicio"
-            )
-    except Exception as _e_um:  # una limpieza cosmética jamás tumba un dictamen
-        logger.debug(f"[ULTIMA-MILLA] no aplicada: {_e_um}")
-
-    _dictamen_txt = getattr(resultado, "dictamen", "") or ""
-    if "ARGUMENTACIÓN JURÍDICA" in _dictamen_txt:
-        _cuerpo = _dictamen_txt.split("ARGUMENTACIÓN JURÍDICA", 1)[1]
-        import re as _re
-
-        _visible = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", _cuerpo)).strip()
-        if len(_visible) < 60:
-            raise HTTPException(
-                503,
-                "El dictamen salió sin argumentación jurídica; NO se guardó. "
-                "Vuelva a intentar el análisis y, si persiste, avise a administración.",
-            )
-
-    if texto_con_error_de_proveedor(getattr(resultado, "dictamen", "") or "") or (
-        texto_con_error_de_proveedor(getattr(resultado, "resumen", "") or "")
-    ):
-        raise HTTPException(
-            503,
-            "El resultado traía un error del proveedor de IA en el cuerpo; NO se "
-            "guardó. Vuelva a intentar el análisis y, si persiste, avise a administración.",
-        )
-
-    glosa_repo = GlosaRepository(db)
-    # parse_valor_cop entiende formato colombiano ("7.700,00" → 7700.0).
-    # El patrón anterior float(re.sub(r"[^\d]","",x)) inflaba 100× los
-    # valores con decimales (auditoría jun-2026, P0 #1).
-    # La factura que digitó el auditor viaja de vuelta con el dictamen.
-    #
-    # 19-08-2026. El esquema traía `factura: Optional[str] = "N/A"` y NADIE lo
-    # llenaba nunca. En pantalla, el recuadro del Auditor Forense salía como
-    # «Auditor Forense IA · N/A» y su botón quedaba inservible: preguntaba por
-    # una factura llamada «N/A». El dato estaba ahí desde el principio — el
-    # auditor lo había escrito en el formulario.
-    if numero_factura and (not resultado.factura or resultado.factura == "N/A"):
-        resultado.factura = numero_factura
-
-    _plata = _plata_del_escrito(
-        resultado,
-        data,
-        eps=eps,
-        valor_aceptado=valor_aceptado,
-        tabla_excel=tabla_excel,
-        contexto_pdf=contexto_pdf,
-        req_id=req_id,
-        db=db,
-    )
-    val_obj = _plata["val_obj"]
-    val_obj_codigo = _plata["val_obj_codigo"]
-    val_ac = _plata["val_ac"]
-    estado = _plata["estado"]
-    cod_resp_acept = _plata["cod_resp_acept"]
-    dictamen_final = _plata["dictamen_final"]
-    tipo_final = _plata["tipo_final"]
-    cup_ext, servicio_ext = _extraer_cups_servicio(
-        tabla_excel or "", contexto_pdf, montos_excluir=[val_obj, val_obj_codigo, val_ac]
-    )
-    cod_resp_m = re.search(r"\bRE\d{4}\b", tipo_final or "")
-    cod_resp = cod_resp_m.group(0) if cod_resp_m else (cod_resp_acept or "")
-
-    # R-backend 27-abr-2026: anti-duplicación.
-    # Si ya existe una glosa para el par (factura, codigo_glosa, cups,
-    # etapa) hacemos UPDATE en vez de INSERT. Esto evita los duplicados
-    # que ocurrían cuando el frontend llamaba /analizar dos veces para
-    # la misma glosa (ej. el gestor abre una respondida y vuelve a
-    # darle Analizar). El frontend ya redirige a /reanalizar cuando
-    # sabe el ID, pero esto es la doble salvaguarda en el server.
-    existente = None
-    try:
-        # 17-09-2026 — EL ANTI-DUPLICADO SE COMÍA RENGLONES BUENOS.
-        #
-        # Factura HUS0000549506: el lote de 22 conceptos entregó 17. Los cinco
-        # que faltaron —el 3, y el 12 al 15— no fallaron: son renglones que
-        # comparten factura, código de glosa y CUPS con uno anterior. La
-        # HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
-        # servicios distintos, y el anti-duplicado las juntó en una sola fila.
-        # Comprobado corriendo la búsqueda contra una base en memoria: el
-        # concepto 12 reutiliza la fila del concepto 11 y le pisa el dictamen.
-        #
-        # El anti-duplicado existe para otra cosa: que el auditor abra una
-        # glosa ya respondida y le dé Analizar otra vez. En ese flujo la
-        # pantalla no manda concepto_id —redirige a /reanalizar—, así que
-        # nombrar un renglón y reabrir una glosa no se confunden.
-        if str(concepto_id or "").strip():
-            logger.info(
-                f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
-                f"{numero_factura}: fila propia, la que contesta ese concepto (PN-82)"
-            )
-        else:
-            # La factura que el motor sacó del texto y está por confirmar no
-            # llega en `numero_factura` (no se guarda), pero sirve para hallar
-            # la fila que ya la tiene (sexta revisión en contra, 20-10).
-            _por_confirmar = (
-                str(getattr(data, "numero_factura", "") or "").strip()
-                if getattr(data, "factura_por_confirmar", False)
-                else ""
-            )
-            existente = fila_que_se_puede_reutilizar(
-                db,
-                numero_factura,
-                resultado.codigo_glosa,
-                etapa,
-                cup_ext,
-                texto=tabla_excel,
-                factura_por_confirmar=_por_confirmar,
-            )
-    except Exception as _e_dup:
-        logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
-
-    # 23-11-2026 (PN-82) — UNA FACTURA, UNA GLOSA. Yesid, con la HUS0000574652
-    # tres veces en la bandeja: «el motor debe reconocer la factura no duplicarla
-    # y siempre dejar el concepto mas reciente». Si este análisis contesta un
-    # concepto de la glosa del libro (el que escogió en la caja de conceptos, o
-    # el renglón del DGH pegado que nombra su número), la fila es la que ya
-    # contesta ESE concepto, o la más nueva de las que lo contestaban aparte con
-    # este mismo texto. Solo si no hay ninguna, sale una nueva. Al final,
-    # `respuesta_del_concepto.entregar` deja el escrito en el concepto y oculta
-    # esta fila: la que sale en la bandeja es la del libro.
-    from app.services import respuesta_del_concepto as _rdc
-
-    concepto_del_libro = None
-    ya_lo_contestaban: list = []
-    _estado_previo: dict = {}
-    try:
-        concepto_del_libro = (
-            _rdc.concepto_de_la_glosa_del_libro(db, concepto_id)
-            if str(concepto_id or "").strip()
-            else _rdc.concepto_que_nombra_el_texto(db, tabla_excel, numero_factura)
-        )
-        if concepto_del_libro is not None:
-            ya_lo_contestaban = _rdc.las_que_ya_lo_contestaban(
-                db, concepto_del_libro, tabla_excel, etapa
-            )
-            existente = _rdc.glosa_que_lo_contesta(db, concepto_del_libro) or (
-                ya_lo_contestaban[0] if ya_lo_contestaban else None
-            )
-            if existente is not None:
-                _estado_previo = {existente.id: existente.estado or ""}
-            logger.info(
-                f"[{req_id}] [PN-82] concepto {concepto_del_libro.id} de la glosa "
-                f"GL-{concepto_del_libro.glosa_id} del libro: "
-                f"{'reescribe GL-' + str(existente.id) if existente else 'glosa nueva'}"
-                f"{', y ' + str(len(ya_lo_contestaban)) + ' que salían aparte' if ya_lo_contestaban else ''}"
-            )
-    except Exception as _e_con:  # sin el concepto se guarda como siempre
-        logger.warning(f"[{req_id}] [PN-82] no se pudo ver el concepto: {_e_con}")
-        concepto_del_libro, ya_lo_contestaban, _estado_previo = None, [], {}
-
-    _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
-
-    # 19-10-2026 (revisión en contra): la fila que se reutiliza puede tener nota
-    # crédito o veredicto de la EPS. «⚡ Analizar todos» sobre una ACEPTADA con
-    # la nota NC-77 la dejaba RESPONDIDA, con $0 y RE9901; una LEVANTADA
-    # quedaba RESPONDIDA. Mismo freno que re-analizar (MP-08).
-    from app.api.routers.glosas import (
-        _nota_credito_de,
-        _solo_la_fecha,
-        _veredicto_de_la_eps,
-        cambiar_lo_que_no_es_el_papel,
-        freno_de_lo_ya_cerrado,
-    )
-
-    # 20-10-2026 (séptima revisión en contra): la fecha de radicación de la
-    # factura que el gestor escribió en «F. Radicación» también se guarda. Solo
-    # se guardaba la de recepción, y «Re-analizar» y el lote, que trabajan con
-    # las fechas guardadas (DS-15), ya no veían la extemporaneidad: la glosa
-    # pasaba de RE9502 a RE9901 en la base, en el papel y en el Excel del DGH.
-    # Sin fecha en el formulario no se guarda nada (no se inventa).
-    _radicacion_del_formulario = getattr(data, "fecha_radicacion", None) if data else None
-    _aviso_de_fechas = None
-
-    if existente:
-        freno_de_lo_ya_cerrado(existente, val_ac)
-
-    if existente:
-        # UPDATE de la fila existente — sobreescribe dictamen y campos.
-        from datetime import datetime, timezone as _tz
-
-        # La fila que quedó sin factura (por confirmar) recibe la del campo. Con
-        # el campo vacío, la que ya tenía su factura la conserva.
-        if numero_factura and not (existente.factura or "").strip():
-            existente.factura = numero_factura
-        # PN-82: desde ya dice qué concepto contesta (así no vuelve a la vista).
-        if concepto_del_libro is not None:
-            existente.responde_concepto_id = concepto_del_libro.id
-        existente.valor_objetado = val_obj
-        existente.valor_aceptado = val_ac
-        # El estado, el código y el sello, con la misma regla de re-analizar
-        # (segunda revisión del 19-10): con nota crédito solo cambia el papel.
-        cambiar_lo_que_no_es_el_papel(
-            existente,
-            estado=existente.estado if _veredicto_de_la_eps(existente) else estado,
-            codigo=cod_resp,
-        )
-        existente.dictamen = dictamen_final
-        existente.dictamen_generado_en = datetime.now(_tz.utc)
-        existente.dias_restantes = resultado.dias_restantes
-        existente.modelo_ia = (resultado.modelo_ia or "")[:100]
-        existente.score = resultado.score
-        # Solo se pisa si este análisis SÍ trajo Confianza: si no la trajo, se
-        # conserva la del análisis anterior en vez de borrarla.
-        if _conf_score is not None:
-            existente.confianza_score = _conf_score
-            existente.confianza_nivel = _conf_nivel
-        existente.numero_radicado = numero_radicado or existente.numero_radicado
-        existente.texto_glosa_original = tabla_excel or existente.texto_glosa_original
-        existente.cups_servicio = cup_ext or existente.cups_servicio
-        existente.servicio_descripcion = servicio_ext or existente.servicio_descripcion
-        # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
-        # nombre que traía la glosa (glosa_service.paciente_a_guardar).
-        existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
-        # 02-12-2026: la cabecera dice el paciente de la ficha cuando los soportes no
-        # lo nombran (antes decía «no identificado» con el nombre en la ficha).
-        resultado.paciente_de_la_ficha = paciente_de_la_ficha(
-            resultado.paciente, existente, current_user
-        )
-        # La escrita a mano se pone como siempre. La del libro (PN-60) solo si la
-        # fila no tenía ninguna: no pisa la suya.
-        if data and getattr(data, "fecha_recepcion", None):
-            if fecha_del_libro is None:
-                existente.fecha_recepcion = data.fecha_recepcion
-            elif existente.fecha_recepcion is None:
-                existente.fecha_recepcion = data.fecha_recepcion
-                fecha_del_libro["puesta"] = True
-        # La de radicación, solo si la fila no la tiene: la que trajo la
-        # importación de recepción no se pisa. Si la del formulario es otra,
-        # queda la guardada, se deja constancia en el registro del servidor y
-        # la respuesta se lo dice al gestor (en `correcciones`, caja «Revise»).
-        if _radicacion_del_formulario:
-            if not existente.fecha_radicacion_factura:
-                existente.fecha_radicacion_factura = _radicacion_del_formulario
-            elif _solo_la_fecha(existente.fecha_radicacion_factura) != _solo_la_fecha(
-                _radicacion_del_formulario
-            ):
-                logger.warning(
-                    f"[{req_id}] [FECHA-RADICACION] glosa {existente.id}: el formulario "
-                    f"dice {_solo_la_fecha(_radicacion_del_formulario)} y la guardada es "
-                    f"{_solo_la_fecha(existente.fecha_radicacion_factura)}; se conserva "
-                    f"la guardada"
-                )
-                _aviso_de_fechas = aviso_de_choque_de_radicacion(
-                    existente.fecha_radicacion_factura, _radicacion_del_formulario
-                )
-        db.commit()
-        db.refresh(existente)
-        glosa = existente
-        logger.info(
-            f"[{req_id}] [ANTI-DUP] Glosa existente actualizada "
-            f"ID={glosa.id} factura={numero_factura} "
-            f"codigo={resultado.codigo_glosa} cups={cup_ext} (no se duplicó)"
-        )
-    else:
-        glosa = glosa_repo.crear(
-            eps=eps,
-            paciente=resultado.paciente,
-            codigo_glosa=resultado.codigo_glosa,
-            valor_objetado=val_obj,
-            valor_aceptado=val_ac,
-            etapa=etapa,
-            estado=estado,
-            dictamen=dictamen_final,
-            dias_restantes=resultado.dias_restantes,
-            modelo_ia=(resultado.modelo_ia or "")[:100],
-            score=resultado.score,
-            confianza_score=_conf_score,
-            confianza_nivel=_conf_nivel,
-            numero_radicado=numero_radicado,
-            factura=numero_factura,
-            texto_glosa_original=tabla_excel,
-            codigo_respuesta=cod_resp,
-            cups_servicio=cup_ext or None,
-            servicio_descripcion=servicio_ext or None,
-            concepto_glosa=_concepto_glosa(resultado.codigo_glosa),
-            fecha_recepcion=data.fecha_recepcion,
-            fecha_radicacion_factura=_radicacion_del_formulario,
-            # PN-82: nace diciendo qué concepto contesta, y oculta.
-            responde_concepto_id=concepto_del_libro.id if concepto_del_libro is not None else None,
-        )
-        if fecha_del_libro is not None:
-            fecha_del_libro["puesta"] = True
-
+    # Lo que no existía en `_persistir_y_responder` tampoco existe aquí.
+    if glosa is _NO_EXISTE:
+        del glosa
     # El LISTO / NO LISTO queda guardado con la huella del escrito (29-10-2026,
     # paso 3.1 del plan de la página nueva): la bandeja lo muestra sin
     # volver a analizar. Si falla, el análisis sigue: es un dato de pantalla.
@@ -2696,6 +2467,517 @@ async def _persistir_y_responder(
         db.commit()
     except Exception:
         logger.warning(f"[{req_id}] verificación contractual no registrada", exc_info=True)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PERSISTIR_3}
+
+
+#: Lo que `_persistir_la_fila_de_la_glosa` le devuelve a `_persistir_y_responder`.
+_SALIDAS_DE_PERSISTIR_2 = (
+    "_aviso_de_fechas",
+    "_estado_previo",
+    "_nota_credito_de",
+    "_rdc",
+    "_veredicto_de_la_eps",
+    "concepto_del_libro",
+    "ya_lo_contestaban",
+    "glosa",
+)
+
+
+def _persistir_la_fila_de_la_glosa(
+    *,
+    cod_resp,
+    concepto_id,
+    cup_ext,
+    current_user,
+    data,
+    db,
+    dictamen_final,
+    eps,
+    estado,
+    etapa,
+    fecha_del_libro,
+    glosa_repo,
+    numero_factura,
+    numero_radicado,
+    req_id,
+    resultado,
+    servicio_ext,
+    tabla_excel,
+    val_ac,
+    val_obj,
+) -> dict:
+    """Guardar y responder, 2 de 3: la fila de la glosa, la que se reutiliza (sin duplicar) o
+    una nueva, con el concepto del libro y la confianza.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_persistir_y_responder`, con sus comentarios
+    y en el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_persistir_y_responder` lee después.
+    """
+    # R-backend 27-abr-2026: anti-duplicación.
+    # Si ya existe una glosa para el par (factura, codigo_glosa, cups,
+    # etapa) hacemos UPDATE en vez de INSERT. Esto evita los duplicados
+    # que ocurrían cuando el frontend llamaba /analizar dos veces para
+    # la misma glosa (ej. el gestor abre una respondida y vuelve a
+    # darle Analizar). El frontend ya redirige a /reanalizar cuando
+    # sabe el ID, pero esto es la doble salvaguarda en el server.
+    existente = None
+    try:
+        # 17-09-2026 — EL ANTI-DUPLICADO SE COMÍA RENGLONES BUENOS.
+        #
+        # Factura HUS0000549506: el lote de 22 conceptos entregó 17. Los cinco
+        # que faltaron —el 3, y el 12 al 15— no fallaron: son renglones que
+        # comparten factura, código de glosa y CUPS con uno anterior. La
+        # HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
+        # servicios distintos, y el anti-duplicado las juntó en una sola fila.
+        # Comprobado corriendo la búsqueda contra una base en memoria: el
+        # concepto 12 reutiliza la fila del concepto 11 y le pisa el dictamen.
+        #
+        # El anti-duplicado existe para otra cosa: que el auditor abra una
+        # glosa ya respondida y le dé Analizar otra vez. En ese flujo la
+        # pantalla no manda concepto_id —redirige a /reanalizar—, así que
+        # nombrar un renglón y reabrir una glosa no se confunden.
+        if str(concepto_id or "").strip():
+            logger.info(
+                f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
+                f"{numero_factura}: fila propia, la que contesta ese concepto (PN-82)"
+            )
+        else:
+            # La factura que el motor sacó del texto y está por confirmar no
+            # llega en `numero_factura` (no se guarda), pero sirve para hallar
+            # la fila que ya la tiene (sexta revisión en contra, 20-10).
+            _por_confirmar = (
+                str(getattr(data, "numero_factura", "") or "").strip()
+                if getattr(data, "factura_por_confirmar", False)
+                else ""
+            )
+            existente = fila_que_se_puede_reutilizar(
+                db,
+                numero_factura,
+                resultado.codigo_glosa,
+                etapa,
+                cup_ext,
+                texto=tabla_excel,
+                factura_por_confirmar=_por_confirmar,
+            )
+    except Exception as _e_dup:
+        logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
+
+    # 23-11-2026 (PN-82) — UNA FACTURA, UNA GLOSA. Yesid, con la HUS0000574652
+    # tres veces en la bandeja: «el motor debe reconocer la factura no duplicarla
+    # y siempre dejar el concepto mas reciente». Si este análisis contesta un
+    # concepto de la glosa del libro (el que escogió en la caja de conceptos, o
+    # el renglón del DGH pegado que nombra su número), la fila es la que ya
+    # contesta ESE concepto, o la más nueva de las que lo contestaban aparte con
+    # este mismo texto. Solo si no hay ninguna, sale una nueva. Al final,
+    # `respuesta_del_concepto.entregar` deja el escrito en el concepto y oculta
+    # esta fila: la que sale en la bandeja es la del libro.
+    from app.services import respuesta_del_concepto as _rdc
+
+    concepto_del_libro = None
+    ya_lo_contestaban: list = []
+    _estado_previo: dict = {}
+    try:
+        concepto_del_libro = (
+            _rdc.concepto_de_la_glosa_del_libro(db, concepto_id)
+            if str(concepto_id or "").strip()
+            else _rdc.concepto_que_nombra_el_texto(db, tabla_excel, numero_factura)
+        )
+        if concepto_del_libro is not None:
+            ya_lo_contestaban = _rdc.las_que_ya_lo_contestaban(
+                db, concepto_del_libro, tabla_excel, etapa
+            )
+            existente = _rdc.glosa_que_lo_contesta(db, concepto_del_libro) or (
+                ya_lo_contestaban[0] if ya_lo_contestaban else None
+            )
+            if existente is not None:
+                _estado_previo = {existente.id: existente.estado or ""}
+            logger.info(
+                f"[{req_id}] [PN-82] concepto {concepto_del_libro.id} de la glosa "
+                f"GL-{concepto_del_libro.glosa_id} del libro: "
+                f"{'reescribe GL-' + str(existente.id) if existente else 'glosa nueva'}"
+                f"{', y ' + str(len(ya_lo_contestaban)) + ' que salían aparte' if ya_lo_contestaban else ''}"
+            )
+    except Exception as _e_con:  # sin el concepto se guarda como siempre
+        logger.warning(f"[{req_id}] [PN-82] no se pudo ver el concepto: {_e_con}")
+        concepto_del_libro, ya_lo_contestaban, _estado_previo = None, [], {}
+
+    _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
+
+    # 19-10-2026 (revisión en contra): la fila que se reutiliza puede tener nota
+    # crédito o veredicto de la EPS. «⚡ Analizar todos» sobre una ACEPTADA con
+    # la nota NC-77 la dejaba RESPONDIDA, con $0 y RE9901; una LEVANTADA
+    # quedaba RESPONDIDA. Mismo freno que re-analizar (MP-08).
+    from app.api.routers.glosas import (
+        _nota_credito_de,  # noqa: F401 (sale del tramo por _SALIDAS_DE_PERSISTIR_2)
+        _solo_la_fecha,
+        _veredicto_de_la_eps,
+        cambiar_lo_que_no_es_el_papel,
+        freno_de_lo_ya_cerrado,
+    )
+
+    # 20-10-2026 (séptima revisión en contra): la fecha de radicación de la
+    # factura que el gestor escribió en «F. Radicación» también se guarda. Solo
+    # se guardaba la de recepción, y «Re-analizar» y el lote, que trabajan con
+    # las fechas guardadas (DS-15), ya no veían la extemporaneidad: la glosa
+    # pasaba de RE9502 a RE9901 en la base, en el papel y en el Excel del DGH.
+    # Sin fecha en el formulario no se guarda nada (no se inventa).
+    _radicacion_del_formulario = getattr(data, "fecha_radicacion", None) if data else None
+    _aviso_de_fechas = None
+
+    if existente:
+        freno_de_lo_ya_cerrado(existente, val_ac)
+
+    if existente:
+        # UPDATE de la fila existente — sobreescribe dictamen y campos.
+        from datetime import datetime, timezone as _tz
+
+        # La fila que quedó sin factura (por confirmar) recibe la del campo. Con
+        # el campo vacío, la que ya tenía su factura la conserva.
+        if numero_factura and not (existente.factura or "").strip():
+            existente.factura = numero_factura
+        # PN-82: desde ya dice qué concepto contesta (así no vuelve a la vista).
+        if concepto_del_libro is not None:
+            existente.responde_concepto_id = concepto_del_libro.id
+        existente.valor_objetado = val_obj
+        existente.valor_aceptado = val_ac
+        # El estado, el código y el sello, con la misma regla de re-analizar
+        # (segunda revisión del 19-10): con nota crédito solo cambia el papel.
+        cambiar_lo_que_no_es_el_papel(
+            existente,
+            estado=existente.estado if _veredicto_de_la_eps(existente) else estado,
+            codigo=cod_resp,
+        )
+        existente.dictamen = dictamen_final
+        existente.dictamen_generado_en = datetime.now(_tz.utc)
+        existente.dias_restantes = resultado.dias_restantes
+        existente.modelo_ia = (resultado.modelo_ia or "")[:100]
+        existente.score = resultado.score
+        # Solo se pisa si este análisis SÍ trajo Confianza: si no la trajo, se
+        # conserva la del análisis anterior en vez de borrarla.
+        if _conf_score is not None:
+            existente.confianza_score = _conf_score
+            existente.confianza_nivel = _conf_nivel
+        existente.numero_radicado = numero_radicado or existente.numero_radicado
+        existente.texto_glosa_original = tabla_excel or existente.texto_glosa_original
+        existente.cups_servicio = cup_ext or existente.cups_servicio
+        existente.servicio_descripcion = servicio_ext or existente.servicio_descripcion
+        # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
+        # nombre que traía la glosa (glosa_service.paciente_a_guardar).
+        existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
+        # 02-12-2026: la cabecera dice el paciente de la ficha cuando los soportes no
+        # lo nombran (antes decía «no identificado» con el nombre en la ficha).
+        resultado.paciente_de_la_ficha = paciente_de_la_ficha(
+            resultado.paciente, existente, current_user
+        )
+        # La escrita a mano se pone como siempre. La del libro (PN-60) solo si la
+        # fila no tenía ninguna: no pisa la suya.
+        if data and getattr(data, "fecha_recepcion", None):
+            if fecha_del_libro is None:
+                existente.fecha_recepcion = data.fecha_recepcion
+            elif existente.fecha_recepcion is None:
+                existente.fecha_recepcion = data.fecha_recepcion
+                fecha_del_libro["puesta"] = True
+        # La de radicación, solo si la fila no la tiene: la que trajo la
+        # importación de recepción no se pisa. Si la del formulario es otra,
+        # queda la guardada, se deja constancia en el registro del servidor y
+        # la respuesta se lo dice al gestor (en `correcciones`, caja «Revise»).
+        if _radicacion_del_formulario:
+            if not existente.fecha_radicacion_factura:
+                existente.fecha_radicacion_factura = _radicacion_del_formulario
+            elif _solo_la_fecha(existente.fecha_radicacion_factura) != _solo_la_fecha(
+                _radicacion_del_formulario
+            ):
+                logger.warning(
+                    f"[{req_id}] [FECHA-RADICACION] glosa {existente.id}: el formulario "
+                    f"dice {_solo_la_fecha(_radicacion_del_formulario)} y la guardada es "
+                    f"{_solo_la_fecha(existente.fecha_radicacion_factura)}; se conserva "
+                    f"la guardada"
+                )
+                _aviso_de_fechas = aviso_de_choque_de_radicacion(
+                    existente.fecha_radicacion_factura, _radicacion_del_formulario
+                )
+        db.commit()
+        db.refresh(existente)
+        glosa = existente
+        logger.info(
+            f"[{req_id}] [ANTI-DUP] Glosa existente actualizada "
+            f"ID={glosa.id} factura={numero_factura} "
+            f"codigo={resultado.codigo_glosa} cups={cup_ext} (no se duplicó)"
+        )
+    else:
+        glosa = glosa_repo.crear(
+            eps=eps,
+            paciente=resultado.paciente,
+            codigo_glosa=resultado.codigo_glosa,
+            valor_objetado=val_obj,
+            valor_aceptado=val_ac,
+            etapa=etapa,
+            estado=estado,
+            dictamen=dictamen_final,
+            dias_restantes=resultado.dias_restantes,
+            modelo_ia=(resultado.modelo_ia or "")[:100],
+            score=resultado.score,
+            confianza_score=_conf_score,
+            confianza_nivel=_conf_nivel,
+            numero_radicado=numero_radicado,
+            factura=numero_factura,
+            texto_glosa_original=tabla_excel,
+            codigo_respuesta=cod_resp,
+            cups_servicio=cup_ext or None,
+            servicio_descripcion=servicio_ext or None,
+            concepto_glosa=_concepto_glosa(resultado.codigo_glosa),
+            fecha_recepcion=data.fecha_recepcion,
+            fecha_radicacion_factura=_radicacion_del_formulario,
+            # PN-82: nace diciendo qué concepto contesta, y oculta.
+            responde_concepto_id=concepto_del_libro.id if concepto_del_libro is not None else None,
+        )
+        if fecha_del_libro is not None:
+            fecha_del_libro["puesta"] = True
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PERSISTIR_2}
+
+
+#: Lo que `_persistir_la_entidad_el_estado_y_la_plata` le devuelve a `_persistir_y_responder`.
+_SALIDAS_DE_PERSISTIR_1 = (
+    "cod_resp",
+    "cup_ext",
+    "dictamen_final",
+    "eps",
+    "estado",
+    "glosa_repo",
+    "servicio_ext",
+    "tipo_final",
+    "val_ac",
+    "val_obj",
+)
+
+
+def _persistir_la_entidad_el_estado_y_la_plata(
+    *,
+    contexto_pdf,
+    data,
+    db,
+    eps,
+    numero_factura,
+    req_id,
+    resultado,
+    tabla_excel,
+    valor_aceptado,
+) -> dict:
+    """Guardar y responder, 1 de 3: la entidad del papel, el cinturón del texto con error, el
+    estado y la plata del escrito.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_persistir_y_responder`, con sus comentarios
+    y en el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_persistir_y_responder` lee después.
+    """
+    # 06-10-2026 (GL-4965) — LA ENTIDAD DEL PAPEL. Cuando el texto de la glosa
+    # nombra otra entidad que la del desplegable, el motor la corrige en
+    # `data.eps` y el escrito sale a nombre de esa. La tarifa de aquí abajo, la
+    # aceptación y el registro de la base usaban la del desplegable: el papel
+    # decía MUTUAL SER y la base guardaba DISPENSARIO MEDICO.
+    eps = str(getattr(data, "eps", "") or eps)
+    # Cinturón (incidente 04-08-2026): un texto con firma de error del
+    # proveedor de IA jamás se persiste como dictamen, venga de donde venga
+    # (caché envenenado, camino viejo, lo que sea).
+    # ── ÚLTIMA MILLA: la causal de la glosa no sale como código del servicio ──
+    # 01-09-2026, pedido del auditor tras cinco corridas: «el LLM es terco con
+    # el código; bórralo a la fuerza por backend».
+    #
+    # Ya hay dos redes que lo hacen dentro del motor —una sobre el campo
+    # <servicio> del modelo y otra sobre el cuerpo del dictamen— y ambas
+    # funcionan. Esta es la tercera y va acá a propósito: en el ÚLTIMO punto
+    # por el que pasa el texto antes de persistirse y de viajar al navegador.
+    # Así deja de depender de en qué orden corran las redes de adentro, de si
+    # mañana se agrega un camino nuevo, o de si el dictamen llega armado desde
+    # otra parte. Es idempotente: si las redes de adentro ya limpiaron, no
+    # encuentra nada que hacer.
+    try:
+        from app.services.glosa_service import _quitar_causal_propia_del_cuerpo
+
+        _cod_glosa = str(getattr(resultado, "codigo_glosa", "") or "")
+        _limpio = _quitar_causal_propia_del_cuerpo(
+            getattr(resultado, "dictamen", "") or "", _cod_glosa
+        )
+        if _limpio != (getattr(resultado, "dictamen", "") or ""):
+            resultado.dictamen = _limpio
+            logger.info(
+                f"[{req_id}] [ULTIMA-MILLA] se retiró la causal {_cod_glosa} "
+                "del dictamen: es el código de la objeción, no el del servicio"
+            )
+    except Exception as _e_um:  # una limpieza cosmética jamás tumba un dictamen
+        logger.debug(f"[ULTIMA-MILLA] no aplicada: {_e_um}")
+
+    _dictamen_txt = getattr(resultado, "dictamen", "") or ""
+    if "ARGUMENTACIÓN JURÍDICA" in _dictamen_txt:
+        _cuerpo = _dictamen_txt.split("ARGUMENTACIÓN JURÍDICA", 1)[1]
+        import re as _re
+
+        _visible = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", _cuerpo)).strip()
+        if len(_visible) < 60:
+            raise HTTPException(
+                503,
+                "El dictamen salió sin argumentación jurídica; NO se guardó. "
+                "Vuelva a intentar el análisis y, si persiste, avise a administración.",
+            )
+
+    if texto_con_error_de_proveedor(getattr(resultado, "dictamen", "") or "") or (
+        texto_con_error_de_proveedor(getattr(resultado, "resumen", "") or "")
+    ):
+        raise HTTPException(
+            503,
+            "El resultado traía un error del proveedor de IA en el cuerpo; NO se "
+            "guardó. Vuelva a intentar el análisis y, si persiste, avise a administración.",
+        )
+
+    glosa_repo = GlosaRepository(db)
+    # parse_valor_cop entiende formato colombiano ("7.700,00" → 7700.0).
+    # El patrón anterior float(re.sub(r"[^\d]","",x)) inflaba 100× los
+    # valores con decimales (auditoría jun-2026, P0 #1).
+    # La factura que digitó el auditor viaja de vuelta con el dictamen.
+    #
+    # 19-08-2026. El esquema traía `factura: Optional[str] = "N/A"` y NADIE lo
+    # llenaba nunca. En pantalla, el recuadro del Auditor Forense salía como
+    # «Auditor Forense IA · N/A» y su botón quedaba inservible: preguntaba por
+    # una factura llamada «N/A». El dato estaba ahí desde el principio — el
+    # auditor lo había escrito en el formulario.
+    if numero_factura and (not resultado.factura or resultado.factura == "N/A"):
+        resultado.factura = numero_factura
+
+    _plata = _plata_del_escrito(
+        resultado,
+        data,
+        eps=eps,
+        valor_aceptado=valor_aceptado,
+        tabla_excel=tabla_excel,
+        contexto_pdf=contexto_pdf,
+        req_id=req_id,
+        db=db,
+    )
+    val_obj = _plata["val_obj"]
+    val_obj_codigo = _plata["val_obj_codigo"]
+    val_ac = _plata["val_ac"]
+    estado = _plata["estado"]
+    cod_resp_acept = _plata["cod_resp_acept"]
+    dictamen_final = _plata["dictamen_final"]
+    tipo_final = _plata["tipo_final"]
+    cup_ext, servicio_ext = _extraer_cups_servicio(
+        tabla_excel or "", contexto_pdf, montos_excluir=[val_obj, val_obj_codigo, val_ac]
+    )
+    cod_resp_m = re.search(r"\bRE\d{4}\b", tipo_final or "")
+    cod_resp = cod_resp_m.group(0) if cod_resp_m else (cod_resp_acept or "")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PERSISTIR_1}
+
+
+async def _persistir_y_responder(
+    db: Session,
+    resultado,
+    eps: str,
+    etapa: str,
+    valor_aceptado: str,
+    tabla_excel: str,
+    contexto_pdf: str,
+    numero_factura: Optional[str],
+    numero_radicado: Optional[str],
+    data,
+    current_user,
+    req_id: str,
+    concepto_id: Optional[str] = None,
+    fecha_del_libro: Optional[dict] = None,
+):
+    """Cierra el flujo: aplica banner de tarifa, decide estado, construye
+    dictamen final, persiste GlosaRecord, guarda snapshot de versión.
+
+    ``concepto_id`` nombra el renglón concreto de la factura que se está
+    respondiendo. Cuando viene, el anti-duplicado NO se aplica: quien nombra
+    un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
+    glosa ya contestada.
+    """
+    # Fase 2b: movido tal cual a `_persistir_la_entidad_el_estado_y_la_plata`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _persistir_1 = _persistir_la_entidad_el_estado_y_la_plata(
+        contexto_pdf=contexto_pdf,
+        data=data,
+        db=db,
+        eps=eps,
+        numero_factura=numero_factura,
+        req_id=req_id,
+        resultado=resultado,
+        tabla_excel=tabla_excel,
+        valor_aceptado=valor_aceptado,
+    )
+    cod_resp = _persistir_1["cod_resp"]
+    cup_ext = _persistir_1["cup_ext"]
+    dictamen_final = _persistir_1["dictamen_final"]
+    eps = _persistir_1["eps"]
+    estado = _persistir_1["estado"]
+    glosa_repo = _persistir_1["glosa_repo"]
+    servicio_ext = _persistir_1["servicio_ext"]
+    tipo_final = _persistir_1["tipo_final"]
+    val_ac = _persistir_1["val_ac"]
+    val_obj = _persistir_1["val_obj"]
+
+    # Fase 2b: movido tal cual a `_persistir_la_fila_de_la_glosa`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _persistir_2 = _persistir_la_fila_de_la_glosa(
+        cod_resp=cod_resp,
+        concepto_id=concepto_id,
+        cup_ext=cup_ext,
+        current_user=current_user,
+        data=data,
+        db=db,
+        dictamen_final=dictamen_final,
+        eps=eps,
+        estado=estado,
+        etapa=etapa,
+        fecha_del_libro=fecha_del_libro,
+        glosa_repo=glosa_repo,
+        numero_factura=numero_factura,
+        numero_radicado=numero_radicado,
+        req_id=req_id,
+        resultado=resultado,
+        servicio_ext=servicio_ext,
+        tabla_excel=tabla_excel,
+        val_ac=val_ac,
+        val_obj=val_obj,
+    )
+    _aviso_de_fechas = _persistir_2["_aviso_de_fechas"]
+    _estado_previo = _persistir_2["_estado_previo"]
+    _nota_credito_de = _persistir_2["_nota_credito_de"]
+    _rdc = _persistir_2["_rdc"]
+    _veredicto_de_la_eps = _persistir_2["_veredicto_de_la_eps"]
+    concepto_del_libro = _persistir_2["concepto_del_libro"]
+    ya_lo_contestaban = _persistir_2["ya_lo_contestaban"]
+    if _persistir_2["glosa"] is not _NO_EXISTE:
+        glosa = _persistir_2["glosa"]
+
+    # Fase 2b: movido tal cual a `_persistir_el_veredicto_y_el_expediente`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _persistir_3 = _persistir_el_veredicto_y_el_expediente(
+        _estado_previo=_estado_previo,
+        _nota_credito_de=_nota_credito_de,
+        _rdc=_rdc,
+        _veredicto_de_la_eps=_veredicto_de_la_eps,
+        concepto_del_libro=concepto_del_libro,
+        current_user=current_user,
+        data=data,
+        db=db,
+        dictamen_final=dictamen_final,
+        eps=eps,
+        estado=estado,
+        glosa_repo=glosa_repo,
+        req_id=req_id,
+        resultado=resultado,
+        ya_lo_contestaban=ya_lo_contestaban,
+        glosa=locals().get("glosa", _NO_EXISTE),
+    )
+    _glosa_del_libro = _persistir_3["_glosa_del_libro"]
     # R56 P1: ahora que la glosa existe en BD, los siguientes calls IA
     # de este request quedan trazados a su id (caso de glosas que disparen
     # un análisis adicional, ej. evaluación de riesgo).
