@@ -15692,6 +15692,18 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   → *Ya respondida (lo anotó Claude el 09-12-2026 al armar el informe de decisiones
   pendientes, G-73): MG-17.*
 
+- **P-326 · El salario mínimo y la UVB de 2027.** En `app/services/uvb.py` solo están los
+  de 2025 y 2026, con su fuente. Desde el 1 de enero, lo que pida 2027 usa las cifras de
+  2026 (`valor_uvb_vigente` y `valor_smdlv_vigente` caen al último año cargado; la ficha
+  del liquidador lo avisa en pantalla) o no arma el escrito, como el de quemados sin
+  contrato. La vista previa de ese escrito ya mira con el último año cargado (14-12-2026,
+  rama `opencode/pruebas-que-no-se-vencen`). Hay que cargar el salario mínimo de 2027
+  (decreto) y la UVB de 2027 (resolución del Ministerio de Hacienda) cuando salgan, cada
+  uno con su número y su fecha. Claude no los pone: todavía no han salido, y no se
+  inventan. *Decide Yesid:* quién pasa el decreto y la resolución, y cuándo se cargan.
+  *(14-12-2026 · lo propuso Claude, al correr las pruebas con el reloj adelantado al
+  12-02-2027 · `bitacora/2026-12-14_1218_pruebas-que-se-vencen-solas.md`)*
+
 ### Página nueva (`/v2`): bandeja, calendario de conciliaciones y aspecto de las maquetas
 
 Salen del plan del 29-10-2026 (`docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`, sección 9),

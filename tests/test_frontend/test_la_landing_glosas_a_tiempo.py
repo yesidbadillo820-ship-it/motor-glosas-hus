@@ -136,6 +136,21 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
     alerta: document.getElementById('resAlerta').textContent,
   }));
   salida.plazo_esperado = isoDe(habiles(base, 15));
+  // La alerta se mide contra el día de hoy: con el 4 de diciembre de 2026 fijo, desde
+  // el 26 de diciembre la página dice «Ese plazo ya pasó» y la prueba se caía sola.
+  // Con la fecha de hoy el plazo siempre está corriendo; con una de 2020, siempre pasó.
+  const alertaCon = async (iso) => {
+    await page.fill('#fechaGlosa', iso);
+    await page.dispatchEvent('#fechaGlosa', 'change');
+    return page.evaluate(() => document.getElementById('resAlerta').textContent);
+  };
+  const hoy = await page.evaluate(() => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  });
+  salida.alerta_de_hoy = await alertaCon(hoy);
+  salida.alerta_de_2020 = await alertaCon('2020-01-06');
+  await alertaCon(base);
 
   // ── Las pestañas del sistema ──
   salida.pestanas = await page.evaluate(() => [...document.querySelectorAll('.tab-btn')].map((b) => b.getAttribute('aria-selected')));
@@ -408,7 +423,12 @@ class TestElSimuladorDePlazos:
         # 4 de diciembre de 2026 + 15 días hábiles = 25 de diciembre de 2026.
         assert en_chromium["plazo_esperado"] == "2026-12-25"
         assert "25 de diciembre de 2026" in en_chromium["plazo"]["grande"]
-        assert "días hábiles" in en_chromium["plazo"]["alerta"]
+
+    def test_la_alerta_se_mide_contra_el_dia_de_hoy(self, en_chromium):
+        """Con la fecha de hoy le quedan días; con una de 2020 el plazo ya pasó.
+        Antes se miraba con el 4-12-2026 fijo, y la prueba se caía sola el 26-12-2026."""
+        assert "Le quedan 15 días hábiles" in en_chromium["alerta_de_hoy"]
+        assert "Ese plazo ya pasó" in en_chromium["alerta_de_2020"]
 
 
 class TestLasPestanas:
