@@ -285,6 +285,16 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       3g, 3i y de la 3j a la 3t).
     - Queda, de la sección 7 de la auditoría, «función más grande: menos de 300»: hoy es
       `_el_camino_de_la_ia`, con 4.152 renglones.
+- [ ] Fase 2b · que ninguna función del motor pase de 300 renglones, la señal de la sección
+  7 de la auditoría («función más grande: menos de 300»). Mismo método de la Fase 2: tramos
+  con nombre, movidos tal cual.
+  - 11-12: **parte 1 hecha**, en la rama `opencode/auditoria-fase-2b-1`: las etapas 4, 6,
+    7, 8, 9, 10 y 11 partidas por dentro en 49 tramos con nombre, movidos tal cual; el
+    camino de la IA (de 4.152 a 267 renglones) y la revisión de las citas (de 1.984 a 181)
+    quedan como coordinador; y la llamada a Groq y la del art. 168 bajan de 300 con tres
+    textos fijos al módulo (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3u).
+    - Siguen: `_la_revision_del_escrito_de_la_ia` (1.006 renglones) con su
+      `_defectos_que_bloquean` (524); y 28 funciones más en el resto de `app/`.
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).

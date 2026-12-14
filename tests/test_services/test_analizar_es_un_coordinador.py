@@ -94,6 +94,33 @@ class TestAnalizarEsCorta:
         ]
 
 
+def _es_coordinadora(metodo: str) -> bool:
+    """La etapa que quedó como coordinador de sus tramos (Fase 2b): empieza guardando en lo
+    sabido todos sus parámetros (`_guardar(sabido, {...})`)."""
+    arbol = ast.parse(textwrap.dedent(inspect.getsource(getattr(GlosaService, metodo))))
+    funcion = arbol.body[0]
+    for st in funcion.body:
+        if (
+            isinstance(st, ast.Expr)
+            and isinstance(st.value, ast.Call)
+            and getattr(st.value.func, "id", None) == "_guardar"
+            and isinstance(st.value.args[1], ast.Dict)
+        ):
+            claves = [k.value for k in st.value.args[1].keys]
+            assert claves == [a.arg for a in funcion.args.kwonlyargs], metodo
+            return True
+    return False
+
+
+def _centinelas_de_la_firma(metodo: str) -> set[str]:
+    funcion = ast.parse(textwrap.dedent(inspect.getsource(getattr(GlosaService, metodo)))).body[0]
+    return {
+        a.arg
+        for a, d in zip(funcion.args.kwonlyargs, funcion.args.kw_defaults)
+        if d is not None and ast.unparse(d) == "_NO_EXISTE"
+    }
+
+
 class TestCadaEtapaRecibeLoQuePide:
     @pytest.mark.parametrize("metodo,tabla", [(m, t) for m, t, _ in _llamadas_del_coordinador()])
     def test_su_tabla_de_entradas_es_su_firma(self, metodo, tabla):
@@ -107,6 +134,11 @@ class TestCadaEtapaRecibeLoQuePide:
     def test_lo_que_llega_como_centinela_la_etapa_lo_borra(self, metodo, tabla):
         """Lo que llega como `_NO_EXISTE` se borra antes de empezar (`if n is _NO_EXISTE: del
         n`): así, leerlo falla igual que cuando la variable no existía."""
+        if _es_coordinadora(metodo):
+            # Fase 2b: la etapa es a su vez coordinador. Lo que llega como `_NO_EXISTE` no se
+            # guarda en lo sabido (`_guardar`), y cada tramo lo borra al empezar.
+            assert set(_entradas(tabla).centinela) == _centinelas_de_la_firma(metodo), metodo
+            return
         fuente = inspect.getsource(getattr(GlosaService, metodo))
         for n in _entradas(tabla).centinela:
             assert f"if {n} is _NO_EXISTE:\n            del {n}" in fuente, (metodo, n)
@@ -115,6 +147,9 @@ class TestCadaEtapaRecibeLoQuePide:
     def test_lo_que_la_etapa_borra_le_llega_como_centinela(self, metodo, tabla):
         """Y al revés: lo que la etapa borra cuando llega como `_NO_EXISTE` tiene que
         llegarle así. Si le llegara None, no lo borraría y lo leería como si existiera."""
+        if _es_coordinadora(metodo):
+            assert set(_entradas(tabla).centinela) == _centinelas_de_la_firma(metodo), metodo
+            return
         arbol = ast.parse(textwrap.dedent(inspect.getsource(getattr(GlosaService, metodo))))
         borrados = {
             st.test.left.id

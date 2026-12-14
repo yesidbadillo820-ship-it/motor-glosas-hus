@@ -2683,6 +2683,55 @@ def _fundamento_con_renglones(html: str, m: "re.Match[str]", renglones: list[str
     return html[: m.start()] + nuevo + html[m.end() :]
 
 
+# Fase 2b (sección 7 de la auditoría, ninguna función de más de 300 renglones): estas constantes
+# vivían dentro de `_neutralizar_art_168_fuera_de_contexto`, que las armaba igual en cada llamada. Es fijas:
+# la función las lee igual desde aquí.
+# Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
+# Cubre: "Art. 168", "Artículo 168", "ART. 168", "Articulo 168",
+# con/sin "Ley 100", con/sin "/1993" o "de 1993".
+#
+# EL CONECTOR VA SUELTO A PROPÓSITO (24-08-2026). El dictamen GL-198 de
+# COMPENSAR salió impreso diciendo «EN VIRTUD DE LO DISPUESTO EN EL
+# ARTÍCULO 168 LA LEY 100 DE 1993» — sin el «DE». La IA se come esa
+# palabra de vez en cuando, y la versión anterior del patrón solo
+# aceptaba «DE LA LEY» o «DE LEY»: bastaba esa letra de menos para que
+# la cita inaplicable pasara derecho hasta el papel que firma el
+# auditor. Ahora «DE» y «LA» son cada uno opcionales por su lado, así
+# que las cuatro formas caen: «DE LA LEY», «DE LEY», «LA LEY», «LEY».
+#
+# 24-09-2026 (segunda revisión): con «\b» delante. Sin él, «EN VIRTUD DEL
+# ARTÍCULO 168…» casaba desde la «EL» de «DEL» y salía «EN VIRTUD DLAS
+# REGLAS…». Y la preposición se conserva: «DEL» → «DE LAS REGLAS», «AL» →
+# «A LAS REGLAS».
+#
+# 13-10-2026 (N19-3 de la batería b941): también al revés, «LA LEY
+# 100/1993, ARTÍCULO 168». Sin esa forma la cita se quedaba, y como el
+# texto de urgencias sí se iba solo, el escrito decía «…LA LEY 100/1993,
+# ARTÍCULO 168, DISPONE.». No se lleva «ARTÍCULO 168, 169» ni «168 Y 177»:
+# partir una lista de artículos deja peor el escrito que dejarla.
+pat_art168 = re.compile(
+    r"(?:\b(?P<pre>EL|AL|DEL|SEGÚN\s+EL|CONFORME\s+AL?)\s+)?"
+    r"(?:\b(?:ART[ÍI]?CULOS?|ARTS?\.?)\s*168"
+    r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*|\s+DE\s+)?\s*(?:1993)?"
+    r"|\b(?:LA\s+)?LEY\s+100(?:\s*(?:[/\-]|\s+DE\s+)\s*1993)?\s*,?\s*(?:EN\s+SU\s+)?"
+    r"(?:ART[ÍI]?CULO|ART\.?)\s*168\b(?!\s*(?:,|Y\b|E\b)\s*\d))",
+    re.IGNORECASE,
+)
+pat_art168_con_su_texto = re.compile(
+    r"(?P<cita>" + pat_art168.pattern + r")"
+    r"(?P<conector>(?:\s*,?\s*(?P<que>QUE\s+)?"
+    r"(?P<verbo>ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
+    r"(?:\s+QUE)?)?\s*:?\s*)"
+    r"(?P<texto>[«“\"][^«»“”\"<>\n]{0,600}[»”\"]"
+    # 13-10-2026: o sin comillas, la misma frase que `pat_atencion_inicial`
+    # quita más abajo. Sola, esa red dejaba el verbo de la cita colgando:
+    # «LAS REGLAS GENERALES… ESTABLECE QUE  ADEMÁS…».
+    r"|LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\s+DEBE\s+SER\s+PRESTADA"
+    r"[^.«»“”\"<>\n]{0,200}(?=\.(?!\w)(?!\s*\d)))",
+    re.IGNORECASE,
+)
+
+
 def _neutralizar_art_168_fuera_de_contexto(
     dictamen: str,
     texto_glosa: str | None = None,
@@ -2719,37 +2768,6 @@ def _neutralizar_art_168_fuera_de_contexto(
     if not regimen_279 and el_art_168_viene_al_caso(texto_glosa):
         return dictamen  # cita es aplicable, no tocar
 
-    # Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
-    # Cubre: "Art. 168", "Artículo 168", "ART. 168", "Articulo 168",
-    # con/sin "Ley 100", con/sin "/1993" o "de 1993".
-    #
-    # EL CONECTOR VA SUELTO A PROPÓSITO (24-08-2026). El dictamen GL-198 de
-    # COMPENSAR salió impreso diciendo «EN VIRTUD DE LO DISPUESTO EN EL
-    # ARTÍCULO 168 LA LEY 100 DE 1993» — sin el «DE». La IA se come esa
-    # palabra de vez en cuando, y la versión anterior del patrón solo
-    # aceptaba «DE LA LEY» o «DE LEY»: bastaba esa letra de menos para que
-    # la cita inaplicable pasara derecho hasta el papel que firma el
-    # auditor. Ahora «DE» y «LA» son cada uno opcionales por su lado, así
-    # que las cuatro formas caen: «DE LA LEY», «DE LEY», «LA LEY», «LEY».
-    #
-    # 24-09-2026 (segunda revisión): con «\b» delante. Sin él, «EN VIRTUD DEL
-    # ARTÍCULO 168…» casaba desde la «EL» de «DEL» y salía «EN VIRTUD DLAS
-    # REGLAS…». Y la preposición se conserva: «DEL» → «DE LAS REGLAS», «AL» →
-    # «A LAS REGLAS».
-    #
-    # 13-10-2026 (N19-3 de la batería b941): también al revés, «LA LEY
-    # 100/1993, ARTÍCULO 168». Sin esa forma la cita se quedaba, y como el
-    # texto de urgencias sí se iba solo, el escrito decía «…LA LEY 100/1993,
-    # ARTÍCULO 168, DISPONE.». No se lleva «ARTÍCULO 168, 169» ni «168 Y 177»:
-    # partir una lista de artículos deja peor el escrito que dejarla.
-    pat_art168 = re.compile(
-        r"(?:\b(?P<pre>EL|AL|DEL|SEGÚN\s+EL|CONFORME\s+AL?)\s+)?"
-        r"(?:\b(?:ART[ÍI]?CULOS?|ARTS?\.?)\s*168"
-        r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*|\s+DE\s+)?\s*(?:1993)?"
-        r"|\b(?:LA\s+)?LEY\s+100(?:\s*(?:[/\-]|\s+DE\s+)\s*1993)?\s*,?\s*(?:EN\s+SU\s+)?"
-        r"(?:ART[ÍI]?CULO|ART\.?)\s*168\b(?!\s*(?:,|Y\b|E\b)\s*\d))",
-        re.IGNORECASE,
-    )
     if regimen_279:
         nuevo, n0 = _sin_el_art_168_en_el_fundamento(dictamen, pat_art168)
         if n0:
@@ -2802,20 +2820,6 @@ def _neutralizar_art_168_fuera_de_contexto(
             "CONFORME A": "CONFORME A ",
         }
         return prefijo.get(pre, "") + frase_general
-
-    pat_art168_con_su_texto = re.compile(
-        r"(?P<cita>" + pat_art168.pattern + r")"
-        r"(?P<conector>(?:\s*,?\s*(?P<que>QUE\s+)?"
-        r"(?P<verbo>ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
-        r"(?:\s+QUE)?)?\s*:?\s*)"
-        r"(?P<texto>[«“\"][^«»“”\"<>\n]{0,600}[»”\"]"
-        # 13-10-2026: o sin comillas, la misma frase que `pat_atencion_inicial`
-        # quita más abajo. Sola, esa red dejaba el verbo de la cita colgando:
-        # «LAS REGLAS GENERALES… ESTABLECE QUE  ADEMÁS…».
-        r"|LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\s+DEBE\s+SER\s+PRESTADA"
-        r"[^.«»“”\"<>\n]{0,200}(?=\.(?!\w)(?!\s*\d)))",
-        re.IGNORECASE,
-    )
 
     def _el_texto_se_va(m: "re.Match[str]") -> bool:
         texto = m.group("texto")
@@ -17785,6 +17789,1235 @@ _ENTRADAS_DE_LA_ETAPA_13 = _Entradas(
 )
 
 
+#: Lo que `GlosaService._las_redes_de_lo_que_la_glosa_pide` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_1 = (
+    "dictamen",
+    "score",
+    "_e_ap",
+)
+
+
+#: Lo que `GlosaService._las_redes_de_lo_que_no_cuadra` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_2 = (
+    "dictamen",
+    "_e_cs",
+    "_e_ct",
+)
+
+
+#: Lo que `GlosaService._las_redes_del_cobro_doble_y_la_historia` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_3 = (
+    "dictamen",
+    "accion_ia",
+    "c",
+    "html_escape",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+)
+
+
+#: Lo que `GlosaService._las_redes_de_lo_que_se_afirma_sin_respaldo` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_4 = (
+    "dictamen",
+    "html_escape",
+)
+
+
+#: Lo que `GlosaService._las_redes_de_las_fechas_el_plan_y_las_cuentas` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_5 = (
+    "dictamen",
+    "_e_cs",
+    "accion_ia",
+    "html_escape",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+)
+
+
+#: Lo que `GlosaService._las_redes_de_la_tarifa_y_la_dosis` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_6 = (
+    "_dosis_duda",
+    "dictamen",
+    "accion_ia",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+)
+
+
+#: Lo que `GlosaService._la_devolucion_y_los_retoques_del_final` le devuelve a `_las_redes_del_final`.
+_SALIDAS_DE_LAS_REDES_7 = (
+    "_correcciones",
+    "dictamen",
+    "verif_citas",
+)
+
+
+#: Lo que `GlosaService._los_escritos_fijos_del_motor` le devuelve a `_elegir_el_camino`.
+_SALIDAS_DE_EL_CAMINO_1 = (
+    "_correcciones_previas",
+    "_escrito_mg21",
+    "_fijo_cobertura",
+    "_fijo_compra",
+    "_fomag_fijo",
+    "_forzado",
+    "_quemados_fijo",
+    "c",
+    "cada_codigo_con_su_seccion",
+)
+
+
+#: Lo que `GlosaService._la_ratificacion` le devuelve a `_elegir_el_camino`.
+_SALIDAS_DE_EL_CAMINO_2 = (
+    "argumento_fijo",
+    "_aviso_pide_menos",
+    "tipo_glosa",
+)
+
+
+#: Lo que `GlosaService._lo_que_pidio_el_auditor_y_la_tarifa` le devuelve a `_elegir_el_camino`.
+_SALIDAS_DE_EL_CAMINO_3 = (
+    "_aviso_del_forzado",
+    "_parcial",
+    "argumento_fijo",
+    "modo_resp",
+    "cod_res",
+    "desc_res",
+    "rec",
+    "tipo_glosa",
+)
+
+
+#: Lo que `GlosaService._la_plantilla_y_la_abstencion` le devuelve a `_elegir_el_camino`.
+_SALIDAS_DE_EL_CAMINO_4 = (
+    "_abstenerse",
+    "cups_verificado",
+    "plantilla",
+    "usa_plantilla",
+)
+
+
+#: Lo que `GlosaService._la_entidad_efectiva_y_la_arl` le devuelve a `_la_entidad_y_los_codigos`.
+_SALIDAS_DE_LA_ENTIDAD_1 = ("few_shots",)
+
+
+#: Lo que `GlosaService._el_escrito_fijo` le devuelve a `_escribir_el_escrito`.
+_SALIDAS_DE_EL_ESCRITO_1 = (
+    "_usa_quemados",
+    "accion_ia",
+    "arg_ia",
+    "arg_limpio",
+    "contrato_ia",
+    "modelo_usado",
+    "normas_clave",
+    "pac_ia",
+    "servicio_ia",
+    "tarifa_ia",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+)
+
+
+#: Lo que `GlosaService._las_marcas_la_tarifa_y_la_envoltura` le devuelve a `_despues_de_escribir`.
+_SALIDAS_DE_DESPUES_1 = (
+    "_correcciones_previas",
+    "score",
+    "arg_ia",
+    "dictamen",
+)
+
+
+#: Lo que `GlosaService._un_dictamen_por_codigo` le devuelve a `_despues_de_escribir`.
+_SALIDAS_DE_DESPUES_2 = (
+    "_aplica_mc",
+    "_correcciones_previas",
+    "_ubicaciones_de_la_ia",
+    "dictamen",
+)
+
+
+#: Lo que `GlosaService._el_codigo_principal_y_el_modo` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_1 = (
+    "_documento_precisado",
+    "_entera_con_secciones",
+    "_fecha_hecho",
+    "_hechos_sin_hc",
+    "_instruccion_principal",
+    "_regla_auditor",
+    "prefijo",
+    "texto_ia",
+    "system_prompt",
+)
+
+#: Lo que `GlosaService._el_codigo_principal_y_el_modo` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_1 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "_fecha_servicio",
+        "_fijo_compra",
+        "_parcial",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "es_extemporanea",
+        "es_ratificacion",
+        "modo_resp",
+        "pdfs_raw_para_multimodal",
+        "prefijo",
+        "texto_base",
+        "tipo_glosa",
+        "tramo_del_principal",
+        "valor_raw",
+    ),
+    centinela=("cada_codigo_con_su_seccion",),
+)
+
+
+#: Lo que `GlosaService._la_tarifa_oficial_el_anexo_y_la_aseguradora` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_2 = (
+    "ctx_oficial",
+    "system_prompt",
+)
+
+#: Lo que `GlosaService._la_tarifa_oficial_el_anexo_y_la_aseguradora` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_2 = _Entradas(
+    nombre=(
+        "_documento_precisado",
+        "_fecha_servicio",
+        "codigo_det",
+        "contexto_pdf",
+        "prefijo",
+        "texto_base",
+        "texto_ia",
+    ),
+    centinela=(
+        "ctx_oficial",
+        "system_prompt",
+    ),
+)
+
+
+#: Lo que `GlosaService._las_plantillas_y_los_ejemplos` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_3 = (
+    "afirma_soportes",
+    "aviso_de_expediente_vacio",
+    "i",
+    "system_prompt",
+)
+
+#: Lo que `GlosaService._las_plantillas_y_los_ejemplos` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_3 = _Entradas(
+    nombre=(
+        "_anio_del_plan",
+        "_fecha_servicio",
+        "_sin_soporte_alguno",
+        "codigo_det",
+        "contexto_pdf",
+        "few_shots",
+        "hint_gestor",
+        "info_tarifa",
+        "pdfs_raw_para_multimodal",
+    ),
+    centinela=("system_prompt",),
+)
+
+
+#: Lo que `GlosaService._el_cups_lo_facturado_y_las_clausulas` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_4 = (
+    "_aviso_expediente_vacio",
+    "_clausulas_contrato",
+    "_cups_del_texto",
+    "_ref_no_pactada",
+    "_val_fact_str",
+    "_val_pact_str",
+    "cups_verificado",
+    "_c",
+    "_vf",
+    "_vp",
+    "system_prompt",
+)
+
+#: Lo que `GlosaService._el_cups_lo_facturado_y_las_clausulas` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_4 = _Entradas(
+    nombre=(
+        "_aviso_expediente_vacio",
+        "_documento_precisado",
+        "_flag_campos",
+        "_regla_auditor",
+        "_texto_del_cups",
+        "codigo_det",
+        "contexto_pdf",
+        "cups_verificado",
+        "info_tarifa",
+        "pdfs_raw_para_multimodal",
+        "texto_base",
+    ),
+    centinela=(
+        "_vf",
+        "_vp",
+        "aviso_de_expediente_vacio",
+        "system_prompt",
+    ),
+)
+
+
+#: Lo que `GlosaService._el_servicio_el_hecho_y_los_soportes` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_5 = (
+    "_dato_en_cero",
+    "_evidencia_leida",
+    "_ubicacion",
+    "_dato_del_plan",
+    "_reclamo",
+    "c",
+    "dato_para_la_ia",
+    "lo_que_echa_de_menos",
+    "system_prompt",
+)
+
+#: Lo que `GlosaService._el_servicio_el_hecho_y_los_soportes` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_5 = _Entradas(
+    nombre=(
+        "_anio_del_plan",
+        "_cups_del_texto",
+        "_evidencia_leida",
+        "_hechos_sin_hc",
+        "_parcial",
+        "_radicados",
+        "_ubicacion",
+        "codigo_det",
+        "codigos_detectados",
+        "modo_resp",
+        "prefijo",
+        "texto_base",
+        "texto_ia",
+        "tiene_contrato",
+        "valor_raw",
+    ),
+    centinela=(
+        "_dato_del_plan",
+        "system_prompt",
+    ),
+)
+
+
+#: Lo que `GlosaService._el_pedido_de_la_ia` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_6 = (
+    "user_prompt",
+    "_e_sc",
+)
+
+#: Lo que `GlosaService._el_pedido_de_la_ia` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_6 = _Entradas(
+    nombre=(
+        "_aviso_expediente_vacio",
+        "_clausulas_contrato",
+        "_dias_para_la_ia",
+        "_documento_precisado",
+        "_fecha_hecho",
+        "_flag_campos",
+        "_hechos_sin_hc",
+        "_instruccion_principal",
+        "_parcial",
+        "_primera_del_rips",
+        "_ref_no_pactada",
+        "_regla_auditor",
+        "_sin_soporte_alguno",
+        "_soat_de_la_entidad",
+        "_val_fact_str",
+        "_val_pact_str",
+        "codigo_det",
+        "contexto_pdf",
+        "cups_verificado",
+        "es_extemporanea",
+        "es_ratificacion",
+        "info_tarifa",
+        "texto_base",
+        "texto_ia",
+        "tiene_pdf",
+        "valor_raw",
+    ),
+    centinela=("dato_para_la_ia",),
+)
+
+
+#: Lo que `GlosaService._la_etapa_procesal_y_las_citas_de_la_eps` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_7 = (
+    "user_prompt",
+    "c",
+)
+
+#: Lo que `GlosaService._la_etapa_procesal_y_las_citas_de_la_eps` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_7 = _Entradas(
+    nombre=(
+        "_etapa_procesal",
+        "texto_base",
+        "texto_ia",
+        "user_prompt",
+    ),
+    centinela=(
+        "c",
+        "i",
+    ),
+)
+
+
+#: Lo que `GlosaService._varios_agentes_y_la_tarifa_pactada` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_8 = (
+    "user_prompt",
+    "_e_ma",
+)
+
+#: Lo que `GlosaService._varios_agentes_y_la_tarifa_pactada` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_8 = _Entradas(
+    nombre=(
+        "_val_fact_str",
+        "_val_pact_str",
+        "codigo_det",
+        "contexto_pdf",
+        "cups_verificado",
+        "info_tarifa",
+        "texto_base",
+        "texto_ia",
+        "user_prompt",
+        "valor_raw",
+    ),
+    centinela=("rec",),
+)
+
+
+#: Lo que `GlosaService._el_homologador_y_lo_que_objeta_la_entidad` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_9 = (
+    "_ejemplos_gold",
+    "_objecion_entidad",
+    "user_prompt",
+    "SessionLocal",
+    "_e",
+)
+
+#: Lo que `GlosaService._el_homologador_y_lo_que_objeta_la_entidad` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_9 = _Entradas(
+    nombre=(
+        "_anio_del_plan",
+        "_aviso_expediente_vacio",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_primera_del_rips",
+        "_sin_soporte_alguno",
+        "codigo_det",
+        "cups_verificado",
+        "es_tarifa",
+        "info_tarifa",
+        "texto_base",
+        "texto_ia",
+        "user_prompt",
+        "valor_raw",
+    )
+)
+
+
+#: Lo que `GlosaService._el_motivo_la_dificultad_y_el_modelo` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_10 = (
+    "_es_complejo_forzar_claude",
+    "_modelo_override",
+    "user_prompt",
+    "_e",
+)
+
+#: Lo que `GlosaService._el_motivo_la_dificultad_y_el_modelo` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_10 = _Entradas(
+    nombre=(
+        "_documento_precisado",
+        "_ejemplos_gold",
+        "_fecha_servicio",
+        "_objecion_entidad",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "texto_base",
+        "texto_ia",
+        "user_prompt",
+        "valor_raw",
+    ),
+    centinela=(
+        "SessionLocal",
+        "_e",
+    ),
+)
+
+
+#: Lo que `GlosaService._el_dictamen_directo` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_11 = (
+    "_dictamen_via_qg",
+    "modelo_usado",
+    "res_ia",
+    "_obj_num",
+)
+
+#: Lo que `GlosaService._el_dictamen_directo` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_11 = _Entradas(
+    nombre=(
+        "_fecha_servicio",
+        "codigo_det",
+        "contexto_pdf",
+        "cups_verificado",
+        "info_tarifa",
+        "texto_base",
+        "tiene_contrato",
+        "valor_raw",
+    )
+)
+
+
+#: Lo que `GlosaService._la_llamada_a_la_ia` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_12 = (
+    "res_ia",
+    "_dictamen_via_qg",
+    "_qg_resultado",
+    "modelo_usado",
+)
+
+#: Lo que `GlosaService._la_llamada_a_la_ia` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_12 = _Entradas(
+    nombre=(
+        "_es_complejo_forzar_claude",
+        "_modelo_override",
+        "codigo_det",
+        "contexto_pdf",
+        "es_extemporanea",
+        "es_ratificacion",
+        "pdfs_raw_para_multimodal",
+        "res_ia",
+        "texto_ia",
+        "user_prompt",
+        "valor_raw",
+    ),
+    centinela=(
+        "_qg_resultado",
+        "system_prompt",
+    ),
+)
+
+
+#: Lo que `GlosaService._la_revision_del_escrito_de_la_ia` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_13 = (
+    "res_ia",
+    "_defectos",
+    "_pidio_la_cifra",
+    "documentos_a_la_vista",
+    "modelo_usado",
+)
+
+#: Lo que `GlosaService._la_revision_del_escrito_de_la_ia` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_13 = _Entradas(
+    nombre=(
+        "_aviso_expediente_vacio",
+        "_dato_en_cero",
+        "_dictamen_via_qg",
+        "_documento_precisado",
+        "_ejemplos_gold",
+        "_entera_con_secciones",
+        "_evidencia_leida",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_hechos_sin_hc",
+        "_modelo_override",
+        "_parcial",
+        "_regla_auditor",
+        "_sin_soporte_alguno",
+        "_val_fact_str",
+        "codigo_det",
+        "cups_verificado",
+        "es_extemporanea",
+        "es_ratificacion",
+        "info_tarifa",
+        "modo_resp",
+        "prefijo",
+        "res_ia",
+        "texto_base",
+        "texto_ia",
+        "tiene_contrato",
+        "tiene_pdf",
+        "user_prompt",
+        "valor_raw",
+    ),
+    centinela=(
+        "_e",
+        "_e_sc",
+        "_reclamo",
+        "afirma_soportes",
+        "cod_res",
+        "documentos_a_la_vista",
+        "lo_que_echa_de_menos",
+        "system_prompt",
+    ),
+)
+
+
+#: Lo que `GlosaService._lo_que_devolvio_la_ia` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_14 = (
+    "_campos_finales",
+    "_campos_llm",
+    "_campos_saltar",
+    "_quito_la_causal_del_servicio",
+    "contrato_ia",
+    "pac_ia",
+    "res_ia",
+    "servicio_ia",
+    "tarifa_ia",
+)
+
+#: Lo que `GlosaService._lo_que_devolvio_la_ia` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_14 = _Entradas(
+    nombre=(
+        "_flag_campos",
+        "codigo_det",
+        "contexto_pdf",
+        "contratos_db",
+        "cups_verificado",
+        "eps_key",
+        "res_ia",
+        "texto_base",
+    )
+)
+
+
+#: Lo que `GlosaService._la_ficha_del_contrato_y_la_tarifa` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_15 = (
+    "_correcciones_previas",
+    "contrato_ia",
+    "tarifa_ia",
+    "_ficha_vig",
+)
+
+#: Lo que `GlosaService._la_ficha_del_contrato_y_la_tarifa` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_15 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "codigo_det",
+        "contrato_ia",
+        "tarifa_ia",
+        "texto_base",
+        "texto_ia",
+    ),
+    centinela=(
+        "_c",
+        "_ficha_vig",
+    ),
+)
+
+
+#: Lo que `GlosaService._el_tope_las_normas_y_la_decision` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_16 = (
+    "accion_ia",
+    "arg_ia",
+    "normas_clave",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+    "_campos_finales",
+    "_cuenta_tarifa",
+    "_parr_tar",
+    "end",
+    "start",
+)
+
+#: Lo que `GlosaService._el_tope_las_normas_y_la_decision` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_16 = _Entradas(
+    nombre=(
+        "_campos_llm",
+        "_campos_saltar",
+        "_fecha_servicio",
+        "_fecha_servicio_cierta",
+        "_flag_campos",
+        "_parcial",
+        "accion_ia",
+        "codigo_det",
+        "codigos_detectados",
+        "info_tarifa",
+        "modo_resp",
+        "res_ia",
+        "texto_base",
+        "valor_aceptar_ia",
+        "valor_defender_ia",
+        "valor_raw",
+    ),
+    centinela=(
+        "_ficha_vig",
+        "_parr_tar",
+    ),
+)
+
+
+#: Lo que `GlosaService._las_primeras_limpiezas_del_argumento` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_17 = (
+    "arg_ia",
+    "normas_clave",
+)
+
+#: Lo que `GlosaService._las_primeras_limpiezas_del_argumento` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_17 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "arg_ia",
+        "modelo_usado",
+        "normas_clave",
+        "res_ia",
+    ),
+    centinela=(
+        "end",
+        "start",
+    ),
+)
+
+
+#: Lo que `GlosaService._las_ultimas_limpiezas_del_argumento` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_18 = (
+    "arg_ia",
+    "quitar_citas_invalidas_dinamico",
+    "quitar_parrafos_con_citas_inventadas",
+    "truncar_despues_de_levantamiento",
+)
+
+#: Lo que `GlosaService._las_ultimas_limpiezas_del_argumento` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_18 = _Entradas(
+    nombre=(
+        "arg_ia",
+        "codigo_det",
+        "es_extemporanea",
+        "es_ratificacion",
+        "modo_resp",
+        "valor_raw",
+    ),
+    centinela=(
+        "c",
+        "cod_res",
+    ),
+)
+
+
+#: Lo que `GlosaService._la_autocritica` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_19 = ("arg_ia",)
+
+#: Lo que `GlosaService._la_autocritica` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_19 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "_evidencia_leida",
+        "_hechos_sin_hc",
+        "_modelo_override",
+        "arg_ia",
+        "codigo_det",
+        "cups_verificado",
+        "es_extemporanea",
+        "es_ratificacion",
+        "modo_resp",
+        "quitar_citas_invalidas_dinamico",
+        "quitar_parrafos_con_citas_inventadas",
+        "texto_base",
+        "texto_ia",
+        "tiene_pdf",
+        "truncar_despues_de_levantamiento",
+        "user_prompt",
+        "valor_raw",
+    ),
+    centinela=(
+        "_defectos",
+        "_ficha_vig",
+        "cod_res",
+        "system_prompt",
+    ),
+)
+
+
+#: Lo que `GlosaService._el_contrato_ajeno_la_tarifa_y_la_cobertura` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_20 = (
+    "_parr_dosis",
+    "_parr_maos",
+    "arg_ia",
+    "_dosis_en_duda_de_lectura",
+    "_dosis_por_verificar",
+    "accion_ia",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+)
+
+#: Lo que `GlosaService._el_contrato_ajeno_la_tarifa_y_la_cobertura` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_20 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "_fecha_servicio",
+        "_parcial",
+        "arg_ia",
+        "contexto_pdf",
+        "texto_base",
+        "valor_raw",
+    ),
+    centinela=(
+        "_e_ma",
+        "_ficha_vig",
+        "_obj_num",
+    ),
+)
+
+
+#: Lo que `GlosaService._la_parcial_los_documentos_y_los_soportes` le devuelve a `_el_camino_de_la_ia`.
+_SALIDAS_DE_LA_IA_21 = (
+    "_ubicaciones_de_la_ia",
+    "arg_ia",
+    "arg_limpio",
+    "_citas_puestas",
+    "_parrafo_de_citas",
+    "_ubic_sin_buscar",
+    "accion_ia",
+    "cod_res",
+    "desc_res",
+    "valor_aceptar_ia",
+    "valor_defender_ia",
+)
+
+#: Lo que `GlosaService._la_parcial_los_documentos_y_los_soportes` toma de lo sabido en `_el_camino_de_la_ia`.
+_ENTRADAS_DE_LA_IA_21 = _Entradas(
+    nombre=(
+        "_correcciones_previas",
+        "_evidencia_leida",
+        "_parcial",
+        "_ubicacion",
+        "_ubicaciones_de_la_ia",
+        "arg_ia",
+        "arg_limpio",
+        "codigo_det",
+        "contexto_pdf",
+        "texto_base",
+    )
+)
+
+
+async def _con_lo_que_alcance(sabido: dict, tramo, data, entradas: _Entradas) -> None:
+    """Corre un tramo de los que viven dentro de un `try` de su etapa (Fase 2b).
+
+    Lo que el tramo alcanzó a crear se guarda en lo sabido aunque el tramo falle a la mitad,
+    igual que cuando sus renglones estaban dentro del `try`: el manejador y lo que sigue ven
+    lo mismo que antes. Después, el error sigue su camino.
+    """
+    parcial: dict = {}
+    try:
+        hecho = tramo(data, parcial, **_tomar(sabido, entradas))
+        if asyncio.iscoroutine(hecho):
+            await hecho
+    finally:
+        _guardar(sabido, parcial)
+
+
+#: Lo que `GlosaService._la_revision_los_contratos_y_los_cups` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_1 = (
+    "_e_ci",
+    "_e_cl",
+    "_escrito_de_la_ia",
+    "_mapa_ids",
+    "_primer_dia",
+    "_texto_revisado",
+    "_vc",
+    "dictamen",
+    "verif_citas",
+)
+
+#: Lo que `GlosaService._la_revision_los_contratos_y_los_cups` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_1 = _Entradas(
+    nombre=(
+        "_evidencia_leida",
+        "_ficha_vig",
+        "_primera_del_rips",
+        "_primera_soat",
+        "_recibidos",
+        "_rips_servicio",
+        "_texto_revisado",
+        "contexto_pdf",
+        "dictamen",
+        "modelo_usado",
+        "texto_base",
+        "verif_citas",
+    )
+)
+
+
+#: Lo que `GlosaService._los_cups_lo_corregido_y_las_cifras` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_2 = (
+    "_correcciones",
+    "_por_que",
+    "dictamen",
+    "x",
+)
+
+#: Lo que `GlosaService._los_cups_lo_corregido_y_las_cifras` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_2 = _Entradas(
+    nombre=(
+        "_aviso_expediente_vacio",
+        "_correcciones_previas",
+        "_ejemplos_gold",
+        "_fecha_servicio",
+        "_ficha_vig",
+        "_parr_tar",
+        "_quito_la_causal_del_servicio",
+        "_sin_soporte_alguno",
+        "codigo_det",
+        "dictamen",
+        "modelo_usado",
+    )
+)
+
+
+#: Lo que `GlosaService._la_ficha_el_contrato_y_los_frenos` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_3 = (
+    "dictamen",
+    "x",
+)
+
+#: Lo que `GlosaService._la_ficha_el_contrato_y_los_frenos` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_3 = _Entradas(
+    nombre=(
+        "_correcciones",
+        "_dato_del_plan",
+        "_dictamen_via_qg",
+        "_escrito_de_la_ia",
+        "_fecha_servicio_cierta",
+        "_ficha_vig",
+        "_qg_resultado",
+        "codigo_det",
+        "contexto_pdf",
+        "cups_verificado",
+        "dictamen",
+        "info_tarifa",
+        "texto_base",
+        "texto_ia",
+        "user_prompt",
+    ),
+    centinela=("x",),
+)
+
+
+#: Lo que `GlosaService._la_tarifa_la_cuenta_y_la_pregunta` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_4 = ("dictamen",)
+
+#: Lo que `GlosaService._la_tarifa_la_cuenta_y_la_pregunta` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_4 = _Entradas(
+    nombre=(
+        "_correcciones",
+        "_cuenta_tarifa",
+        "_parrafo_de_citas",
+        "codigo_det",
+        "dictamen",
+        "es_extemporanea",
+        "modelo_usado",
+        "modo_resp",
+        "tipo_glosa",
+    ),
+    centinela=("_por_que",),
+)
+
+
+#: Lo que `GlosaService._las_cifras_los_datos_y_la_norma_del_tema` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_5 = (
+    "_codigo_del_renglon",
+    "_codigos_rotulados",
+    "_texto_revisado",
+    "c",
+    "dictamen",
+    "v",
+    "verif_citas",
+)
+
+#: Lo que `GlosaService._las_cifras_los_datos_y_la_norma_del_tema` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_5 = _Entradas(
+    nombre=(
+        "_correcciones",
+        "_evidencia_leida",
+        "_ficha_vig",
+        "_mapa_ids",
+        "_parr_tar",
+        "_primer_dia",
+        "_recibidos",
+        "_texto_revisado",
+        "_vc",
+        "codigo_det",
+        "codigos_detectados",
+        "contexto_pdf",
+        "dictamen",
+        "texto_base",
+        "valor_de_la_glosa",
+        "valor_raw",
+    ),
+    centinela=("_e_cl",),
+)
+
+
+#: Lo que `GlosaService._las_normas_y_las_objeciones` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_6 = (
+    "_e_ci",
+    "_texto_revisado",
+    "dictamen",
+    "verif_citas",
+)
+
+#: Lo que `GlosaService._las_normas_y_las_objeciones` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_6 = _Entradas(
+    nombre=(
+        "_correcciones",
+        "_evidencia_leida",
+        "_primer_dia",
+        "_recibidos",
+        "_texto_revisado",
+        "_vc",
+        "codigo_det",
+        "contexto_pdf",
+        "dictamen",
+        "texto_base",
+    ),
+    centinela=("_e_ci",),
+)
+
+
+#: Lo que `GlosaService._la_factura_y_los_soportes` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_7 = ("dictamen",)
+
+#: Lo que `GlosaService._la_factura_y_los_soportes` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_7 = _Entradas(
+    nombre=(
+        "_ubic_sin_buscar",
+        "_ubicaciones_de_la_ia",
+        "arg_ia",
+        "codigo_det",
+        "dictamen",
+        "texto_base",
+        "texto_ia",
+    )
+)
+
+
+#: Lo que `GlosaService._el_texto_fijo_y_el_auditor_de_la_eps` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_8 = (
+    "_e_sf",
+    "dictamen",
+)
+
+#: Lo que `GlosaService._el_texto_fijo_y_el_auditor_de_la_eps` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_8 = _Entradas(
+    nombre=(
+        "_correcciones",
+        "_evidencia_leida",
+        "_fijo_compra",
+        "_sin_soporte_alguno",
+        "arg_ia",
+        "codigo_det",
+        "dictamen",
+        "es_ratificacion",
+        "modelo_usado",
+        "modo_resp",
+        "tipo_glosa",
+        "verif_citas",
+    ),
+    centinela=("x",),
+)
+
+
+#: Lo que `GlosaService._lo_inventado_y_la_cuenta_soat` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_9 = (
+    "_antes_de_las_limpiezas",
+    "_cuenta_soat_del_contrato",
+    "_hay_bloque_soat",
+    "_textos_del_motor",
+    "c",
+    "dictamen",
+)
+
+#: Lo que `GlosaService._lo_inventado_y_la_cuenta_soat` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_9 = _Entradas(
+    nombre=(
+        "_fecha_servicio",
+        "_ficha_vig",
+        "_parcial",
+        "_parr_dosis",
+        "_parr_maos",
+        "_parr_tar",
+        "argumento_fijo",
+        "ctx_oficial",
+        "dictamen",
+        "valor_raw",
+    ),
+    centinela=(
+        "_clausulas_contrato",
+        "_val_fact_str",
+        "_val_pact_str",
+        "c",
+        "v",
+    ),
+)
+
+
+#: Lo que `GlosaService._los_valores_inventados_y_el_freno_soat` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_10 = (
+    "_cifras_soat_cambiadas",
+    "_cifras_soat_sin_fuente",
+    "dictamen",
+)
+
+#: Lo que `GlosaService._los_valores_inventados_y_el_freno_soat` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_10 = _Entradas(
+    nombre=(
+        "_antes_de_las_limpiezas",
+        "_escrito_de_la_ia",
+        "_hay_bloque_soat",
+        "_parcial",
+        "_parr_tar",
+        "_textos_del_motor",
+        "dictamen",
+        "valor_raw",
+    ),
+    centinela=(
+        "_clausulas_contrato",
+        "_e_sf",
+        "_val_fact_str",
+        "_val_pact_str",
+        "c",
+    ),
+)
+
+
+#: Lo que `GlosaService._las_muletillas_la_eps_y_el_sello` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_11 = (
+    "_texto_revisado",
+    "dictamen",
+    "verif_citas",
+)
+
+#: Lo que `GlosaService._las_muletillas_la_eps_y_el_sello` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_11 = _Entradas(
+    nombre=(
+        "_codigos_rotulados",
+        "_escrito_de_la_ia",
+        "_evidencia_leida",
+        "_fecha_servicio",
+        "_primer_dia",
+        "_recibidos",
+        "_revisiones_fallidas",
+        "_texto_revisado",
+        "_vc",
+        "codigo_det",
+        "codigos_detectados",
+        "dictamen",
+        "texto_base",
+    ),
+    centinela=(
+        "_codigo_del_renglon",
+        "_e_ci",
+    ),
+)
+
+
+#: Lo que `GlosaService._si_falla_la_revision_de_las_citas` le devuelve a `_la_revision_de_las_citas`.
+_SALIDAS_DE_LAS_CITAS_FALLA = ("verif_citas",)
+
+#: Lo que `GlosaService._si_falla_la_revision_de_las_citas` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_FALLA = _Entradas(nombre=("_revisiones_fallidas",))
+
+
+#: Lo que `GlosaService._lo_que_devuelve_la_revision_de_las_citas` toma de lo sabido en `_la_revision_de_las_citas`.
+_ENTRADAS_DE_LAS_CITAS_COLA = _Entradas(
+    nombre=(
+        "_texto_revisado",
+        "dictamen",
+        "verif_citas",
+    ),
+    centinela=(
+        "_cifras_soat_cambiadas",
+        "_cifras_soat_sin_fuente",
+        "_correcciones",
+        "_cuenta_soat_del_contrato",
+        "_primer_dia",
+        "_vc",
+    ),
+)
+
+
+# Fase 2b (sección 7 de la auditoría, ninguna función de más de 300 renglones): esta constante
+# vivía dentro de `_llamar_groq_con_retry`, que la armaba igual en cada llamada. Es fija:
+# la función la lee igual desde aquí.
+_ANTI_COPIA_PREFIX = (
+    "ATENCION CRITICA — INSTRUCCIONES OBLIGATORIAS PARA EL MODELO:\n\n"
+    "1. PROHIBIDO copia-pega del prompt. NO uses frases de los ESQUELETOS, "
+    "placeholders, listas, ejemplos. Cada frase DEBE redactarse desde cero "
+    "usando exclusivamente los DATOS DEL CASO concretos. "
+    # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): con plantilla del
+    # banco, el caso manda copiarla, y este punto y el molde del 5 lo
+    # contradecían; la IA lo leía primero.
+    "Si el caso trae una plantilla del banco HUS (el bloque 'PLANTILLA(S) "
+    "JURÍDICA(S) BASE — BANCO HUS'), la plantilla manda sobre este punto y sobre "
+    "el molde del punto 5: se copia como dice ese bloque, con el parrafo "
+    "'FRENTE A LA GLOSA...' cuando ese bloque lo pide.\n\n"
+    "2. PROHIBIDAS estas frases (las usaron antes y sonaron a plantilla):\n"
+    "   - 'siendo este el sustento normativo principal'\n"
+    "   - 'queda en firme la presente glosa'\n"
+    "   - 'EL VALOR INDICADO EN EL EXPEDIENTE' / 'CUPS INDICADO EN EL EXPEDIENTE'\n"
+    "   - 'DESCRIPCION DEL SERVICIO + CUPS' / cualquier placeholder con corchetes\n\n"
+    "3. SIN DATOS = TEXTO NATURAL:\n"
+    "   - Si falta valor: 'el valor objetado consignado en el expediente'\n"
+    "   - Si falta CUPS: 'el procedimiento facturado conforme al CUPS de la factura'\n"
+    "   - Si falta medico: 'el medico tratante registrado en historia clinica'\n\n"
+    "4. NUNCA inventes: cifras, codigos CUPS, nombres, fechas, numeros de contrato.\n\n"
+    "5. ESTRUCTURA OBLIGATORIA (4 parrafos NO numerados):\n"
+    # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-14). Pedía
+    # «…SOBRE EL CODIGO [CODIGO REAL]… FACTURADO POR [VALOR REAL]», contra
+    # el system («NO escribas "SOBRE EL CODIGO [X]"») y contra el BLOQUE 1,
+    # que sin valor facturado dice que no se escriba ni se iguale a lo
+    # objetado (20 de los 23 casos no lo traen). N10 siguiendo este molde:
+    # «FACTURADO POR $ 640.000», que es lo objetado, y el motor borraba el
+    # código CO0801 con su «SOBRE EL CODIGO».
+    "   P1 IDENTIFICACION (40-60 palabras): 'ESE HUS NO ACEPTA LA GLOSA [CODIGO REAL] "
+    "POR CONCEPTO DE [TIPO COMPLETO], INTERPUESTA POR [ENTIDAD], RESPECTO DEL "
+    "[SERVICIO], POR VALOR OBJETADO DE [VALOR REAL]...'. El valor facturado, solo si "
+    "el BLOQUE 1 lo trae; nunca lo iguales a lo objetado.\n"
+    "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
+    "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas. "
+    # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3; antes N18): con este
+    # molde la IA negó la diferencia de cantidades y el cobro doble que la
+    # entidad precisaba, aunque el caso le dijera que no los negara.
+    # 13-10-2026 (R1-16): con el rótulo entero. «REGLA DE ESTE CASO» a
+    # secas es también el del aviso sin soportes y el del inventario de
+    # soportes, y este punto se activaba en los 23 casos.
+    "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
+    "(cobro doble o diferencia de cantidades), esa manda sobre este molde. "
+    # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): la misma regla,
+    # para el hecho que no se puede desmentir sin la historia clínica.
+    "Lo mismo si la regla es la de un hecho que afirma la entidad y que no se "
+    "puede desmentir sin la historia clinica: ese hecho no se niega. "
+    # 13-10-2026 (pedido del grupo de soportes de la batería 9c39ebc3).
+    "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
+    "molde no autoriza a decir que un documento esta, reposa o consta en el "
+    "expediente.\n"
+    # 14-10-2026 (batería b5dd0fd1, H04): pedía «su numero exacto (Art. X
+    # Ley YYYY/AAAA)» en toda llamada, también en la autocrítica, y la IA
+    # le ponía artículo a la norma que el caso le daba sin él: «LEY 1562
+    # DE 2012, ARTÍCULO 12» (N11-1), «LEY 100 DE 1993, ARTÍCULO 12»
+    # (N15-2), los dos con un contenido que no tienen.
+    "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales por su numero "
+    "(Ley YYYY/AAAA); el articulo, solo si este prompt lo trae con su texto; si no, "
+    "la norma sin articulo. Entre comillas va SOLO texto copiado al pie de la letra "
+    "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
+    "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
+    # 08-10-2026: aquí se pedían, en toda respuesta, los 10 días del art. 57
+    # y los correos de Cartera. El system prompt los prohíbe («REGLA DURA»)
+    # y `limpiar_cierre_extemporanea_indebido` los borra en una defensa
+    # normal; el validador los exige solo en ratificadas y extemporáneas
+    # (las de aseguradoras y ARL las escribe la IA). Van antes de la
+    # petición: `truncar_despues_de_levantamiento` corta lo de después.
+    "   P4 PETICION: cierra con 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.' Sin "
+    "plazos, sin correos y sin escalera procesal. Solo si el caso es una glosa "
+    "RATIFICADA o EXTEMPORANEA, escribe justo ANTES de esa peticion: "
+    "'COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.'\n\n"
+    "6. SALIDA EN XML estricto: <paciente>, <servicio>, <contrato>, <tarifa>, "
+    "<normas_clave>, <argumento>. NADA fuera de tags.\n\n"
+)
+
+
 class GlosaService:
     def __init__(
         self,
@@ -18299,37 +19532,23 @@ class GlosaService:
             acept_ips_det=_acept_ips_det,
         )
 
-    def _la_entidad_y_los_codigos(
+    def _la_entidad_efectiva_y_la_arl(
         self,
         data: GlosaInput,
-        texto_base: str,
-        few_shots: list[str] | None,
-        hint_gestor: str,
-        info_tarifa: dict | None,
+        *,
         _fecha_servicio,
-        _fecha_servicio_cierta,
-    ) -> "_LaEntidadYLosCodigos":
-        """Etapa 4 de `analizar`: la entidad efectiva, los ejemplos, los códigos, los
-        subconceptos y el valor de la glosa.
+        few_shots,
+        hint_gestor,
+        texto_base,
+    ) -> dict:
+        """La entidad y los códigos, 1 de 1: la entidad que de verdad paga, y si es una ARL.
 
-        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
-        Los renglones que la etapa 3 dejó entre ella y la etapa 2, movidos tal cual, con sus
-        comentarios y en el mismo orden:
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_la_entidad_y_los_codigos`,
+        con sus comentarios y en el mismo orden: la entidad efectiva (la que el auditor
+        corrigió o la que dicen los soportes) y lo que no se le sirve a una ARL.
 
-        - la entidad que dice el texto manda sobre la del desplegable (Ronda 19);
-        - a una ARL o a un régimen propio no se le sirven los ejemplos del régimen de salud;
-        - la bandera de la salida estructurada;
-        - los códigos de la glosa, el principal y los subconceptos;
-        - el valor de cada causal y el pedazo de la glosa que le toca al código principal;
-        - de dónde sale el CUPS, las unidades de lo facturado y el código SOAT con que
-          liquidó la entidad (P-60);
-        - sin glosa no hay dictamen: termina el análisis con `GlosaSinDatosError`.
-
-        Escribe en `self` lo mismo que antes (`_eps_alerta_actual` y
-        `_subconceptos_actuales`) y corrige `data.eps` igual. `analizar` recibe de vuelta once
-        valores con los mismos nombres (sin el `_` del principio); cuatro de ellos los lee
-        más abajo también con `locals()`: `codigo_det`, `valor_raw`, `valor_de_la_glosa` e
-        `info_tarifa`.
+        Devuelve, con los mismos nombres, lo que `_la_entidad_y_los_codigos` lee después.
         """
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
@@ -18405,6 +19624,51 @@ class GlosaService:
                             f"[FEW-SHOT] régimen del art. 279: {_antes_fs - len(few_shots)} "
                             "ejemplo(s) que citan el art. 168 de la Ley 100 no se usan"
                         )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ENTIDAD_1}
+
+    def _la_entidad_y_los_codigos(
+        self,
+        data: GlosaInput,
+        texto_base: str,
+        few_shots: list[str] | None,
+        hint_gestor: str,
+        info_tarifa: dict | None,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+    ) -> "_LaEntidadYLosCodigos":
+        """Etapa 4 de `analizar`: la entidad efectiva, los ejemplos, los códigos, los
+        subconceptos y el valor de la glosa.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que la etapa 3 dejó entre ella y la etapa 2, movidos tal cual, con sus
+        comentarios y en el mismo orden:
+
+        - la entidad que dice el texto manda sobre la del desplegable (Ronda 19);
+        - a una ARL o a un régimen propio no se le sirven los ejemplos del régimen de salud;
+        - la bandera de la salida estructurada;
+        - los códigos de la glosa, el principal y los subconceptos;
+        - el valor de cada causal y el pedazo de la glosa que le toca al código principal;
+        - de dónde sale el CUPS, las unidades de lo facturado y el código SOAT con que
+          liquidó la entidad (P-60);
+        - sin glosa no hay dictamen: termina el análisis con `GlosaSinDatosError`.
+
+        Escribe en `self` lo mismo que antes (`_eps_alerta_actual` y
+        `_subconceptos_actuales`) y corrige `data.eps` igual. `analizar` recibe de vuelta once
+        valores con los mismos nombres (sin el `_` del principio); cuatro de ellos los lee
+        más abajo también con `locals()`: `codigo_det`, `valor_raw`, `valor_de_la_glosa` e
+        `info_tarifa`.
+        """
+        # Movido tal cual a `_la_entidad_efectiva_y_la_arl` (partir `_la_entidad_y_los_codigos`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _la_entidad_1 = self._la_entidad_efectiva_y_la_arl(
+            data,
+            _fecha_servicio=_fecha_servicio,
+            few_shots=few_shots,
+            hint_gestor=hint_gestor,
+            texto_base=texto_base,
+        )
+        few_shots = _la_entidad_1["few_shots"]
 
         # Mejora #3: flag de salida estructurada, leído una vez. Gobierna
         # tanto la inyección al prompt (abajo) como el parseo/validación
@@ -18605,38 +19869,23 @@ class GlosaService:
             soat_de_la_entidad=_soat_de_la_entidad,
         )
 
-    async def _despues_de_escribir(
+    def _las_marcas_la_tarifa_y_la_envoltura(
         self,
         data: GlosaInput,
         *,
         _correcciones_previas,
-        _dias_para_la_ia,
-        _evidencia_leida,
-        _fecha_del_anexo,
-        _fecha_limite,
-        _fecha_servicio,
-        _parcial,
-        _primera_del_rips,
-        _radicados,
-        _ubicacion,
-        _ubicaciones_de_la_ia,
         arg_limpio,
         codigo_det,
-        codigos_detectados,
         contexto_pdf,
         cups_verificado,
-        es_extemporanea,
-        es_ratificacion,
         es_tarifa,
-        es_urgencia,
         modelo_usado,
         modo_resp,
         normas_clave,
+        score,
         texto_base,
         tiene_contrato,
-        tiene_pdf,
         tipo_glosa,
-        valor_de_la_glosa,
         valor_raw,
         _parr_tar=_NO_EXISTE,
         _usa_quemados=_NO_EXISTE,
@@ -18644,26 +19893,20 @@ class GlosaService:
         cod_res=_NO_EXISTE,
         contrato_ia=_NO_EXISTE,
         desc_res=_NO_EXISTE,
-        documentos_a_la_vista=_NO_EXISTE,
         servicio_ia=_NO_EXISTE,
         tarifa_ia=_NO_EXISTE,
-        user_prompt=_NO_EXISTE,
     ) -> dict:
-        """Etapa 11 de `analizar`: lo que sigue a escribir el escrito, antes de revisar sus citas.
+        """Después de escribir, 1 de 2: las marcas sin llenar, el párrafo de la tarifa y la envoltura.
 
-        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
-        Los renglones entre la etapa 10 (`_escribir_el_escrito`) y la etapa 7
-        (`_la_revision_de_las_citas`), movidos tal cual, con sus comentarios y en el mismo
-        orden: el porcentaje del escrito, el riesgo de ratificación, la auditoría previa, el
-        armado del dictamen con sus secciones (y las de los códigos adicionales, el
-        multicódigo), y qué documentos recibió la IA.
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_despues_de_escribir`, con
+        sus comentarios y en el mismo orden: el aviso de las marcas que quedaron sin llenar,
+        el párrafo de la tarifa del motor (de último) y la envoltura del escrito (la de la
+        auditoría previa o la de la defensa).
 
-        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
-        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
-        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar; si no se creó, no se
-        devuelve, y `analizar` no lo toca.
+        Devuelve, con los mismos nombres, lo que `_despues_de_escribir` lee después.
         """
-        # Lo que no existía en `analizar` tampoco existe aquí.
+        # Lo que no existía en `_despues_de_escribir` tampoco existe aquí.
         if _parr_tar is _NO_EXISTE:
             del _parr_tar
         if _usa_quemados is _NO_EXISTE:
@@ -18676,24 +19919,10 @@ class GlosaService:
             del contrato_ia
         if desc_res is _NO_EXISTE:
             del desc_res
-        if documentos_a_la_vista is _NO_EXISTE:
-            del documentos_a_la_vista
         if servicio_ia is _NO_EXISTE:
             del servicio_ia
         if tarifa_ia is _NO_EXISTE:
             del tarifa_ia
-        if user_prompt is _NO_EXISTE:
-            del user_prompt
-        score = self._calcular_score(
-            tipo_glosa,
-            es_extemporanea,
-            es_ratificacion,
-            tiene_pdf,
-            es_urgencia,
-            es_tarifa,
-            arg_limpio,
-        )
-
         # Ronda 2 (12-jun-2026, fix #6): si tras el sanitizer quedó algún
         # [PLACEHOLDER] crudo en el argumento, el dictamen NO está listo
         # para radicar — warning + descuento en el gauge para que el gestor
@@ -18803,7 +20032,47 @@ class GlosaService:
                 # 10-11-2026: la nota del pie dice de dónde salió el escrito.
                 modelo_ia=modelo_usado,
             )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DESPUES_1}
 
+    async def _un_dictamen_por_codigo(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _dias_para_la_ia,
+        _evidencia_leida,
+        _fecha_del_anexo,
+        _fecha_limite,
+        _fecha_servicio,
+        _parcial,
+        _primera_del_rips,
+        _radicados,
+        _ubicacion,
+        _ubicaciones_de_la_ia,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        es_extemporanea,
+        es_ratificacion,
+        modo_resp,
+        texto_base,
+        valor_de_la_glosa,
+        dictamen=_NO_EXISTE,
+    ) -> dict:
+        """Después de escribir, 2 de 2: una sección del escrito por cada código de la glosa.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_despues_de_escribir`, con
+        sus comentarios y en el mismo orden: cuando la glosa trae varios códigos, el
+        encabezado con todos y una sección de la IA por cada código adicional, cada una con
+        su control de calidad.
+
+        Devuelve, con los mismos nombres, lo que `_despues_de_escribir` lee después.
+        """
+        # Lo que no existía en `_despues_de_escribir` tampoco existe aquí.
+        if dictamen is _NO_EXISTE:
+            del dictamen
         # ── Ronda 19 (Bug BB) + Ronda 20 (Bug EE): el banner de alerta de
         # EPS corregida se inyecta AL FINAL del flujo (más abajo, justo
         # antes de construir GlosaResult), DESPUÉS de todos los sanitizers
@@ -18962,6 +20231,162 @@ class GlosaService:
                         f"{dictamen or ''}<p>⚠ ATENCIÓN: códigos de esta glosa "
                         f"{_mc.FRASE_DE_CODIGO_SIN_CONTESTAR} — responder manualmente.</p>"
                     )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DESPUES_2}
+
+    async def _despues_de_escribir(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _dias_para_la_ia,
+        _evidencia_leida,
+        _fecha_del_anexo,
+        _fecha_limite,
+        _fecha_servicio,
+        _parcial,
+        _primera_del_rips,
+        _radicados,
+        _ubicacion,
+        _ubicaciones_de_la_ia,
+        arg_limpio,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        cups_verificado,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        es_urgencia,
+        modelo_usado,
+        modo_resp,
+        normas_clave,
+        texto_base,
+        tiene_contrato,
+        tiene_pdf,
+        tipo_glosa,
+        valor_de_la_glosa,
+        valor_raw,
+        _parr_tar=_NO_EXISTE,
+        _usa_quemados=_NO_EXISTE,
+        arg_ia=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+        contrato_ia=_NO_EXISTE,
+        desc_res=_NO_EXISTE,
+        documentos_a_la_vista=_NO_EXISTE,
+        servicio_ia=_NO_EXISTE,
+        tarifa_ia=_NO_EXISTE,
+        user_prompt=_NO_EXISTE,
+    ) -> dict:
+        """Etapa 11 de `analizar`: lo que sigue a escribir el escrito, antes de revisar sus citas.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones entre la etapa 10 (`_escribir_el_escrito`) y la etapa 7
+        (`_la_revision_de_las_citas`), movidos tal cual, con sus comentarios y en el mismo
+        orden: el porcentaje del escrito, el riesgo de ratificación, la auditoría previa, el
+        armado del dictamen con sus secciones (y las de los códigos adicionales, el
+        multicódigo), y qué documentos recibió la IA.
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
+        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar; si no se creó, no se
+        devuelve, y `analizar` no lo toca.
+        """
+        # Lo que no existía en `analizar` tampoco existe aquí.
+        if _parr_tar is _NO_EXISTE:
+            del _parr_tar
+        if _usa_quemados is _NO_EXISTE:
+            del _usa_quemados
+        if arg_ia is _NO_EXISTE:
+            del arg_ia
+        if cod_res is _NO_EXISTE:
+            del cod_res
+        if contrato_ia is _NO_EXISTE:
+            del contrato_ia
+        if desc_res is _NO_EXISTE:
+            del desc_res
+        if documentos_a_la_vista is _NO_EXISTE:
+            del documentos_a_la_vista
+        if servicio_ia is _NO_EXISTE:
+            del servicio_ia
+        if tarifa_ia is _NO_EXISTE:
+            del tarifa_ia
+        if user_prompt is _NO_EXISTE:
+            del user_prompt
+        score = self._calcular_score(
+            tipo_glosa,
+            es_extemporanea,
+            es_ratificacion,
+            tiene_pdf,
+            es_urgencia,
+            es_tarifa,
+            arg_limpio,
+        )
+
+        # Movido tal cual a `_las_marcas_la_tarifa_y_la_envoltura` (partir `_despues_de_escribir`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _despues_1 = self._las_marcas_la_tarifa_y_la_envoltura(
+            data,
+            _correcciones_previas=_correcciones_previas,
+            arg_limpio=arg_limpio,
+            codigo_det=codigo_det,
+            contexto_pdf=contexto_pdf,
+            cups_verificado=cups_verificado,
+            es_tarifa=es_tarifa,
+            modelo_usado=modelo_usado,
+            modo_resp=modo_resp,
+            normas_clave=normas_clave,
+            score=score,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            tipo_glosa=tipo_glosa,
+            valor_raw=valor_raw,
+            _parr_tar=locals().get("_parr_tar", _NO_EXISTE),
+            _usa_quemados=locals().get("_usa_quemados", _NO_EXISTE),
+            arg_ia=locals().get("arg_ia", _NO_EXISTE),
+            cod_res=locals().get("cod_res", _NO_EXISTE),
+            contrato_ia=locals().get("contrato_ia", _NO_EXISTE),
+            desc_res=locals().get("desc_res", _NO_EXISTE),
+            servicio_ia=locals().get("servicio_ia", _NO_EXISTE),
+            tarifa_ia=locals().get("tarifa_ia", _NO_EXISTE),
+        )
+        _correcciones_previas = _despues_1["_correcciones_previas"]
+        score = _despues_1["score"]
+        if _despues_1["arg_ia"] is not _NO_EXISTE:
+            arg_ia = _despues_1["arg_ia"]
+        if _despues_1["dictamen"] is not _NO_EXISTE:
+            dictamen = _despues_1["dictamen"]
+
+        # Movido tal cual a `_un_dictamen_por_codigo` (partir `_despues_de_escribir`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _despues_2 = await self._un_dictamen_por_codigo(
+            data,
+            _correcciones_previas=_correcciones_previas,
+            _dias_para_la_ia=_dias_para_la_ia,
+            _evidencia_leida=_evidencia_leida,
+            _fecha_del_anexo=_fecha_del_anexo,
+            _fecha_limite=_fecha_limite,
+            _fecha_servicio=_fecha_servicio,
+            _parcial=_parcial,
+            _primera_del_rips=_primera_del_rips,
+            _radicados=_radicados,
+            _ubicacion=_ubicacion,
+            _ubicaciones_de_la_ia=_ubicaciones_de_la_ia,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            modo_resp=modo_resp,
+            texto_base=texto_base,
+            valor_de_la_glosa=valor_de_la_glosa,
+            dictamen=locals().get("dictamen", _NO_EXISTE),
+        )
+        _aplica_mc = _despues_2["_aplica_mc"]
+        _correcciones_previas = _despues_2["_correcciones_previas"]
+        _ubicaciones_de_la_ia = _despues_2["_ubicaciones_de_la_ia"]
+        if _despues_2["dictamen"] is not _NO_EXISTE:
+            dictamen = _despues_2["dictamen"]
 
         # Calcular riesgo de ratificación (heurística 0-100)
         try:
@@ -19014,6 +20439,142 @@ class GlosaService:
             logger.debug(f"[DOCS-RECIBIDOS] no se pudo saber qué recibió la IA: {_e_rec}")
         _lo_que_queda = locals()
         return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_11}
+
+    def _el_escrito_fijo(
+        self,
+        data: GlosaInput,
+        *,
+        _fijo_cobertura,
+        _fomag_fijo,
+        _quemados_fijo,
+        accion_ia,
+        argumento_fijo,
+        es_extemporanea,
+        es_ratificacion,
+        tipo_glosa,
+        valor_raw,
+        cod_res=_NO_EXISTE,
+    ) -> dict:
+        """Escribir el escrito, 1 de 1: el escrito fijo del motor (`if argumento_fijo:`).
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_escribir_el_escrito`, con sus
+        comentarios y en el mismo orden: la acción que corresponde a cada texto fijo, el
+        código y la descripción de la respuesta, y el servicio y las normas de cada uno.
+
+        Devuelve, con los mismos nombres, lo que `_escribir_el_escrito` lee después.
+        """
+        # Lo que no existía en `_escribir_el_escrito` tampoco existe aquí.
+        if cod_res is _NO_EXISTE:
+            del cod_res
+        pac_ia = "N/A"
+        # Mapeo fijo: el tipo de texto canónico determina la acción.
+        _mapa_accion = {
+            "RATIFICADA": "DEFENDER_TOTAL",
+            "EXTEMPORANEA": "DEFENDER_TOTAL",
+            "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
+            # MG-28 (25-11-2026): lo facturado está por debajo de lo pactado.
+            "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
+            "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
+            "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
+            # Casos forzados (02-09-2026). Hasta el 26-11-2026 los tres de
+            # abajo aceptaban solos (RE9702); desde MG-25 lo decide el auditor.
+            "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
+            "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
+            "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
+            # 01-12-2026 (Caso P): la aseguradora del SOAT dice que agotó la póliza.
+            "SOAT_AGOTADO_POR_VERIFICAR": "REVISAR",
+            "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
+            "INFORMATIVA_CERO": "",
+            # 29-09-2026: el texto del 17-09 pide el levantamiento total.
+            "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
+            # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
+            "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
+            # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
+            "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
+        }
+        accion_ia = _mapa_accion.get(tipo_glosa, "")
+        # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
+        _usa_quemados = bool(_quemados_fijo) and argumento_fijo == (
+            (_quemados_fijo or {}).get("argumento")
+        )
+        # 27-11-2026: el de la tarifa de FOMAG también defiende todo (MG-25).
+        _usa_fomag = bool(_fomag_fijo) and argumento_fijo == ((_fomag_fijo or {}).get("argumento"))
+        if _usa_quemados or _usa_fomag:
+            accion_ia = "DEFENDER_TOTAL"
+        try:
+            from app.services.auto_pilot_decision import _parse_valor as _pval_vobj
+
+            _vobj = _pval_vobj(valor_raw)
+        except Exception as _e_vobj:
+            logger.warning(f"[TEXTO-FIJO] valor objetado ilegible ({valor_raw!r}): {_e_vobj}")
+            _vobj = 0.0
+        if accion_ia == "DEFENDER_TOTAL":
+            valor_defender_ia = _vobj
+        elif accion_ia == "ACEPTAR_TOTAL":
+            valor_aceptar_ia = _vobj
+        # EXTEMPORANEA y ACEPTADA_* usan textos 100% fijos curados por el
+        # equipo juridico — NO pasan por _suavizar_tono() porque ese
+        # reemplaza frases como "SE EXIGE EL LEVANTAMIENTO" o "CARECE DE
+        # TODO SUSTENTO LEGAL" que son intencionales en estos textos.
+        # Las ratificadas tampoco deben tocarse (TEXTO_RATIFICADA es fijo).
+        _saltar_suavizar = tipo_glosa in (
+            "EXTEMPORANEA",
+            "RATIFICADA",
+            "ACEPTADA_TOTAL",
+            "ACEPTADA_PARCIAL",
+            "TARIFA_MATCH_PERFECTO",
+            "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
+            # Casos forzados: texto curado en Python, no se retoca.
+            *_rcf.TIPOS_POR_VERIFICAR,
+            "FA_SOPORTES_FORZADO",
+            "INFORMATIVA_CERO",
+            # El texto del 17-09 (factura de compra) cita entre comillas el
+            # art. 21 del Decreto 4747: no se retoca ni una palabra.
+            "SO_FACTURA_DE_COMPRA",
+            # MG-21: copia tal cual lo que precisa la entidad; tampoco.
+            "COBRO_DOBLE_O_CANTIDADES",
+            # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
+            "CO_PLAN_DE_BENEFICIOS",
+        )
+        # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
+        _saltar_suavizar = _saltar_suavizar or _usa_quemados or _usa_fomag
+        arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
+        # Sanitizer: aplicar al camino de texto_fijo para garantizar que
+        # ninguna plantilla hardcoded use "injustific*", EXCEPTO cuando el
+        # codigo de respuesta es RE9602 (concepto canonico del catalogo).
+        arg_ia = limpiar_palabra_injustificado(arg_ia, codigo_respuesta=cod_res)
+        # Sanitizer cierre canónico: solo ratificadas/extemporáneas
+        # llevan el "...10 días hábiles... mesa de conciliación...
+        # CARTERA@HUS.GOV.CO". Cualquier otra defensa lo pierde.
+        arg_ia = limpiar_cierre_extemporanea_indebido(
+            arg_ia,
+            es_ratificacion=es_ratificacion,
+            es_extemporanea=es_extemporanea,
+            codigo_respuesta=cod_res,
+        )
+        arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "").replace("\n", " ")
+        modelo_usado = "texto_fijo"
+        servicio_ia = ""
+        contrato_ia = ""
+        tarifa_ia = ""
+        normas_clave = ""
+        if _usa_quemados:
+            # El papel dice el servicio, la tarifa y su fuente, no «TARIFA NO
+            # DETERMINADA».
+            servicio_ia = _quemados_fijo["servicio"]
+            contrato_ia = _quemados_fijo["contrato"]
+            tarifa_ia = _quemados_fijo["tarifa"]
+            normas_clave = _quemados_fijo["normas"]
+        elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
+            servicio_ia = _fijo_cobertura["servicio"]
+            normas_clave = _fijo_cobertura["normas"]
+        elif _usa_fomag:
+            # El servicio y sus normas. Ni el contrato ni la tarifa: no se afirman (P-44).
+            servicio_ia = _fomag_fijo["servicio"]
+            normas_clave = _fomag_fijo["normas"]
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_ESCRITO_1}
 
     async def _escribir_el_escrito(
         self,
@@ -19102,114 +20663,35 @@ class GlosaService:
         if rec is _NO_EXISTE:
             del rec
         if argumento_fijo:
-            pac_ia = "N/A"
-            # Mapeo fijo: el tipo de texto canónico determina la acción.
-            _mapa_accion = {
-                "RATIFICADA": "DEFENDER_TOTAL",
-                "EXTEMPORANEA": "DEFENDER_TOTAL",
-                "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
-                # MG-28 (25-11-2026): lo facturado está por debajo de lo pactado.
-                "TARIFA_POR_DEBAJO_DE_LO_PACTADO": "DEFENDER_TOTAL",
-                "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
-                "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
-                # Casos forzados (02-09-2026). Hasta el 26-11-2026 los tres de
-                # abajo aceptaban solos (RE9702); desde MG-25 lo decide el auditor.
-                "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
-                "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
-                "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
-                # 01-12-2026 (Caso P): la aseguradora del SOAT dice que agotó la póliza.
-                "SOAT_AGOTADO_POR_VERIFICAR": "REVISAR",
-                "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
-                "INFORMATIVA_CERO": "",
-                # 29-09-2026: el texto del 17-09 pide el levantamiento total.
-                "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
-                # 17-11-2026 (MG-21): lo decide el auditor, como con la IA (MG-01).
-                "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
-                # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
-                "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
-            }
-            accion_ia = _mapa_accion.get(tipo_glosa, "")
-            # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
-            _usa_quemados = bool(_quemados_fijo) and argumento_fijo == (
-                (_quemados_fijo or {}).get("argumento")
-            )
-            # 27-11-2026: el de la tarifa de FOMAG también defiende todo (MG-25).
-            _usa_fomag = bool(_fomag_fijo) and argumento_fijo == (
-                (_fomag_fijo or {}).get("argumento")
-            )
-            if _usa_quemados or _usa_fomag:
-                accion_ia = "DEFENDER_TOTAL"
-            try:
-                from app.services.auto_pilot_decision import _parse_valor as _pval_vobj
-
-                _vobj = _pval_vobj(valor_raw)
-            except Exception as _e_vobj:
-                logger.warning(f"[TEXTO-FIJO] valor objetado ilegible ({valor_raw!r}): {_e_vobj}")
-                _vobj = 0.0
-            if accion_ia == "DEFENDER_TOTAL":
-                valor_defender_ia = _vobj
-            elif accion_ia == "ACEPTAR_TOTAL":
-                valor_aceptar_ia = _vobj
-            # EXTEMPORANEA y ACEPTADA_* usan textos 100% fijos curados por el
-            # equipo juridico — NO pasan por _suavizar_tono() porque ese
-            # reemplaza frases como "SE EXIGE EL LEVANTAMIENTO" o "CARECE DE
-            # TODO SUSTENTO LEGAL" que son intencionales en estos textos.
-            # Las ratificadas tampoco deben tocarse (TEXTO_RATIFICADA es fijo).
-            _saltar_suavizar = tipo_glosa in (
-                "EXTEMPORANEA",
-                "RATIFICADA",
-                "ACEPTADA_TOTAL",
-                "ACEPTADA_PARCIAL",
-                "TARIFA_MATCH_PERFECTO",
-                "TARIFA_POR_DEBAJO_DE_LO_PACTADO",
-                # Casos forzados: texto curado en Python, no se retoca.
-                *_rcf.TIPOS_POR_VERIFICAR,
-                "FA_SOPORTES_FORZADO",
-                "INFORMATIVA_CERO",
-                # El texto del 17-09 (factura de compra) cita entre comillas el
-                # art. 21 del Decreto 4747: no se retoca ni una palabra.
-                "SO_FACTURA_DE_COMPRA",
-                # MG-21: copia tal cual lo que precisa la entidad; tampoco.
-                "COBRO_DOBLE_O_CANTIDADES",
-                # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
-                "CO_PLAN_DE_BENEFICIOS",
-            )
-            # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
-            _saltar_suavizar = _saltar_suavizar or _usa_quemados or _usa_fomag
-            arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
-            # Sanitizer: aplicar al camino de texto_fijo para garantizar que
-            # ninguna plantilla hardcoded use "injustific*", EXCEPTO cuando el
-            # codigo de respuesta es RE9602 (concepto canonico del catalogo).
-            arg_ia = limpiar_palabra_injustificado(arg_ia, codigo_respuesta=cod_res)
-            # Sanitizer cierre canónico: solo ratificadas/extemporáneas
-            # llevan el "...10 días hábiles... mesa de conciliación...
-            # CARTERA@HUS.GOV.CO". Cualquier otra defensa lo pierde.
-            arg_ia = limpiar_cierre_extemporanea_indebido(
-                arg_ia,
-                es_ratificacion=es_ratificacion,
+            # Movido tal cual a `_el_escrito_fijo` (partir `_escribir_el_escrito`, como la Fase 2). Lo que algún
+            # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+            _el_escrito_1 = self._el_escrito_fijo(
+                data,
+                _fijo_cobertura=_fijo_cobertura,
+                _fomag_fijo=_fomag_fijo,
+                _quemados_fijo=_quemados_fijo,
+                accion_ia=accion_ia,
+                argumento_fijo=argumento_fijo,
                 es_extemporanea=es_extemporanea,
-                codigo_respuesta=cod_res,
+                es_ratificacion=es_ratificacion,
+                tipo_glosa=tipo_glosa,
+                valor_raw=valor_raw,
+                cod_res=locals().get("cod_res", _NO_EXISTE),
             )
-            arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "").replace("\n", " ")
-            modelo_usado = "texto_fijo"
-            servicio_ia = ""
-            contrato_ia = ""
-            tarifa_ia = ""
-            normas_clave = ""
-            if _usa_quemados:
-                # El papel dice el servicio, la tarifa y su fuente, no «TARIFA NO
-                # DETERMINADA».
-                servicio_ia = _quemados_fijo["servicio"]
-                contrato_ia = _quemados_fijo["contrato"]
-                tarifa_ia = _quemados_fijo["tarifa"]
-                normas_clave = _quemados_fijo["normas"]
-            elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
-                servicio_ia = _fijo_cobertura["servicio"]
-                normas_clave = _fijo_cobertura["normas"]
-            elif _usa_fomag:
-                # El servicio y sus normas. Ni el contrato ni la tarifa: no se afirman (P-44).
-                servicio_ia = _fomag_fijo["servicio"]
-                normas_clave = _fomag_fijo["normas"]
+            _usa_quemados = _el_escrito_1["_usa_quemados"]
+            accion_ia = _el_escrito_1["accion_ia"]
+            arg_ia = _el_escrito_1["arg_ia"]
+            arg_limpio = _el_escrito_1["arg_limpio"]
+            contrato_ia = _el_escrito_1["contrato_ia"]
+            modelo_usado = _el_escrito_1["modelo_usado"]
+            normas_clave = _el_escrito_1["normas_clave"]
+            pac_ia = _el_escrito_1["pac_ia"]
+            servicio_ia = _el_escrito_1["servicio_ia"]
+            tarifa_ia = _el_escrito_1["tarifa_ia"]
+            if _el_escrito_1["valor_aceptar_ia"] is not _NO_EXISTE:
+                valor_aceptar_ia = _el_escrito_1["valor_aceptar_ia"]
+            if _el_escrito_1["valor_defender_ia"] is not _NO_EXISTE:
+                valor_defender_ia = _el_escrito_1["valor_defender_ia"]
         elif _abstenerse:
             # 01-09-2026 (PRUEBA 5, FA0205) — SIN EVIDENCIA NO SE LLAMA A LA IA.
             # Ver _glosa_sin_elementos. El texto es fijo: lo único que puede
@@ -19469,7 +20951,7 @@ class GlosaService:
         _lo_que_queda = locals()
         return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_13}
 
-    def _elegir_el_camino(
+    def _los_escritos_fijos_del_motor(
         self,
         data: GlosaInput,
         *,
@@ -19479,17 +20961,12 @@ class GlosaService:
         _fecha_limite,
         _fecha_servicio,
         _fecha_servicio_cierta,
-        _soat_de_la_entidad,
-        _texto_del_cups,
         codigo_det,
         codigos_detectados,
-        contexto_pdf,
-        dias,
         eps_key,
         es_extemporanea,
         es_ratificacion,
         es_tarifa,
-        info_tarifa,
         prefijo,
         texto_base,
         tiene_contrato,
@@ -19497,23 +20974,17 @@ class GlosaService:
         tramo_del_principal,
         valor_raw,
     ) -> dict:
-        """Etapa 9 de `analizar`: elegir el camino del escrito.
+        """Elegir el camino, 1 de 4: los escritos fijos del motor, los que no pasan por la IA.
 
-        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
-        Los renglones que van entre lo que se sabe de la glosa (la entidad, los códigos, el
-        valor y los días) y el `if argumento_fijo:`, movidos tal cual, con sus comentarios y
-        en el mismo orden. Deciden por dónde va el escrito: el texto fijo de las
-        contradicciones que el modelo no debe razonar, el de la factura de compra, el de
-        cobertura, el de los quemados y el de FOMAG; la ratificación; lo que pidió el
-        auditor (defender, aceptar todo o una parte); el párrafo de la tarifa del motor; la
-        abstención y la plantilla; y lo que el camino de la IA necesita en blanco.
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movidos tal cual desde `_elegir_el_camino`, con sus
+        comentarios y en el mismo orden: el texto fijo de las contradicciones que el modelo
+        no debe razonar (casos F, I, L, M y O), el de la factura de compra del Dispensario,
+        el de MG-21, el de cobertura del plan (G-60), el de la unidad de quemados y el de
+        la tarifa de FOMAG.
 
-        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
-        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
-        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar, y si no se creó, no se
-        devuelve y `analizar` no lo toca.
+        Devuelve, con los mismos nombres, lo que `_elegir_el_camino` lee después.
         """
-        argumento_fijo = None
         # Casos F, I, L, M, O (02-09-2026) — CONTRADICCIONES QUE EL MODELO NO
         # DEBE «RAZONAR». La glosa trae en su propio texto un hecho que decide
         # la respuesta: glosado $0 (informativa), incompatibilidad clínica
@@ -19728,6 +21199,45 @@ class GlosaService:
             except Exception as _e_fm:  # noqa: BLE001 — sin el escrito, escribe la IA
                 logger.warning(f"[FOMAG-TARIFA] el motor no armó el escrito: {_e_fm}")
                 _fomag_fijo = None
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_CAMINO_1}
+
+    def _la_ratificacion(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _escrito_mg21,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _fijo_cobertura,
+        _fijo_compra,
+        _fomag_fijo,
+        _forzado,
+        _quemados_fijo,
+        _soat_de_la_entidad,
+        _texto_del_cups,
+        argumento_fijo,
+        codigo_det,
+        dias,
+        eps_key,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        info_tarifa,
+        texto_base,
+        tiene_contrato,
+        valor_raw,
+    ) -> dict:
+        """Elegir el camino, 2 de 4: la ratificación.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movida
+        tal cual desde `_elegir_el_camino`, con sus comentarios y en el mismo orden: la
+        ratificación de una aseguradora, que va al motor; la que llega sin motivo, y el
+        escrito de la ratificación cuando no va al análisis.
+
+        Devuelve, con los mismos nombres, lo que `_elegir_el_camino` lee después.
+        """
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         # P-254 (G-73): si la aseguradora ratifica solo con su fórmula, sin motivo
@@ -19921,7 +21431,36 @@ class GlosaService:
                 codigo_de_la_entidad=_frase_del_codigo_de_la_entidad(_soat_de_la_entidad),
             )
             tipo_glosa = "TA_TARIFA"
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_CAMINO_2}
 
+    def _lo_que_pidio_el_auditor_y_la_tarifa(
+        self,
+        data: GlosaInput,
+        *,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _forzado,
+        argumento_fijo,
+        codigo_det,
+        eps_key,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        info_tarifa,
+        tiene_contrato,
+        valor_raw,
+    ) -> dict:
+        """Elegir el camino, 3 de 4: lo que pidió el auditor, la tarifa pactada y el código.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movido
+        tal cual desde `_elegir_el_camino`, con sus comentarios y en el mismo orden: el camino
+        forzado, el modo de respuesta de cada concepto, la aceptación parcial o total, el
+        párrafo de la tarifa pactada cuando cuadra, el código de respuesta según el Manual
+        Único y el que impone el camino forzado.
+
+        Devuelve, con los mismos nombres, lo que `_elegir_el_camino` lee después.
+        """
         # Aplicación del camino forzado (casos F, I, L, M, O). Gana sobre las
         # ramas de tarifa de arriba —por eso va después—, pero no sobre la
         # extemporaneidad ni la ratificación, que ya se descartaron al calcular
@@ -20119,7 +21658,31 @@ class GlosaService:
             cod_res, desc_res = _forzado["cod"], _forzado["desc"]
             if _forzado.get("aviso"):
                 _aviso_del_forzado = (_forzado["aviso_titulo"], _forzado["aviso"])
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_CAMINO_3}
 
+    def _la_plantilla_y_la_abstencion(
+        self,
+        data: GlosaInput,
+        *,
+        _parcial,
+        _texto_del_cups,
+        codigo_det,
+        contexto_pdf,
+        es_extemporanea,
+        es_ratificacion,
+        modo_resp,
+        texto_base,
+    ) -> dict:
+        """Elegir el camino, 4 de 4: la plantilla del código y la abstención.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidas
+        tal cual desde `_elegir_el_camino`, con sus comentarios y en el mismo orden: la
+        plantilla que contesta sola cuando hay una sola objeción, el CUPS que se extrae antes
+        de decidir, y si hay con qué responder (la abstención es un camino más, sin IA).
+
+        Devuelve, con los mismos nombres, lo que `_elegir_el_camino` lee después.
+        """
         plantilla = obtener_plantilla_por_codigo(codigo_det)
         # 06-08-2026 (OT-012) — la plantilla del código corta el paso a la IA
         # y responde sola. Con una sola objeción está bien: es texto aprobado.
@@ -20192,6 +21755,168 @@ class GlosaService:
             )
         except Exception as _e_ab:
             logger.debug(f"[ABSTENCION] predicado no evaluado: {_e_ab}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EL_CAMINO_4}
+
+    def _elegir_el_camino(
+        self,
+        data: GlosaInput,
+        *,
+        _anio_del_plan,
+        _aviso_fila_apartada,
+        _fecha_del_anexo,
+        _fecha_limite,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _soat_de_la_entidad,
+        _texto_del_cups,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        dias,
+        eps_key,
+        es_extemporanea,
+        es_ratificacion,
+        es_tarifa,
+        info_tarifa,
+        prefijo,
+        texto_base,
+        tiene_contrato,
+        tiene_pdf,
+        tramo_del_principal,
+        valor_raw,
+    ) -> dict:
+        """Etapa 9 de `analizar`: elegir el camino del escrito.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que van entre lo que se sabe de la glosa (la entidad, los códigos, el
+        valor y los días) y el `if argumento_fijo:`, movidos tal cual, con sus comentarios y
+        en el mismo orden. Deciden por dónde va el escrito: el texto fijo de las
+        contradicciones que el modelo no debe razonar, el de la factura de compra, el de
+        cobertura, el de los quemados y el de FOMAG; la ratificación; lo que pidió el
+        auditor (defender, aceptar todo o una parte); el párrafo de la tarifa del motor; la
+        abstención y la plantilla; y lo que el camino de la IA necesita en blanco.
+
+        No escribe en `self` ni sale a mitad de camino. Al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lo que algún camino no crea va y vuelve como no existía
+        (`_NO_EXISTE`): si no venía, aquí se borra antes de empezar, y si no se creó, no se
+        devuelve y `analizar` no lo toca.
+        """
+        argumento_fijo = None
+        # Movido tal cual a `_los_escritos_fijos_del_motor` (partir `_elegir_el_camino`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _el_camino_1 = self._los_escritos_fijos_del_motor(
+            data,
+            _anio_del_plan=_anio_del_plan,
+            _aviso_fila_apartada=_aviso_fila_apartada,
+            _fecha_del_anexo=_fecha_del_anexo,
+            _fecha_limite=_fecha_limite,
+            _fecha_servicio=_fecha_servicio,
+            _fecha_servicio_cierta=_fecha_servicio_cierta,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            eps_key=eps_key,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            es_tarifa=es_tarifa,
+            prefijo=prefijo,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            tiene_pdf=tiene_pdf,
+            tramo_del_principal=tramo_del_principal,
+            valor_raw=valor_raw,
+        )
+        _correcciones_previas = _el_camino_1["_correcciones_previas"]
+        _escrito_mg21 = _el_camino_1["_escrito_mg21"]
+        _fijo_cobertura = _el_camino_1["_fijo_cobertura"]
+        _fijo_compra = _el_camino_1["_fijo_compra"]
+        _fomag_fijo = _el_camino_1["_fomag_fijo"]
+        _forzado = _el_camino_1["_forzado"]
+        _quemados_fijo = _el_camino_1["_quemados_fijo"]
+        if _el_camino_1["c"] is not _NO_EXISTE:
+            c = _el_camino_1["c"]
+        if _el_camino_1["cada_codigo_con_su_seccion"] is not _NO_EXISTE:
+            cada_codigo_con_su_seccion = _el_camino_1["cada_codigo_con_su_seccion"]
+        # Movido tal cual a `_la_ratificacion` (partir `_elegir_el_camino`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _el_camino_2 = self._la_ratificacion(
+            data,
+            _correcciones_previas=_correcciones_previas,
+            _escrito_mg21=_escrito_mg21,
+            _fecha_servicio=_fecha_servicio,
+            _fecha_servicio_cierta=_fecha_servicio_cierta,
+            _fijo_cobertura=_fijo_cobertura,
+            _fijo_compra=_fijo_compra,
+            _fomag_fijo=_fomag_fijo,
+            _forzado=_forzado,
+            _quemados_fijo=_quemados_fijo,
+            _soat_de_la_entidad=_soat_de_la_entidad,
+            _texto_del_cups=_texto_del_cups,
+            argumento_fijo=argumento_fijo,
+            codigo_det=codigo_det,
+            dias=dias,
+            eps_key=eps_key,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            es_tarifa=es_tarifa,
+            info_tarifa=info_tarifa,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            valor_raw=valor_raw,
+        )
+        argumento_fijo = _el_camino_2["argumento_fijo"]
+        if _el_camino_2["_aviso_pide_menos"] is not _NO_EXISTE:
+            _aviso_pide_menos = _el_camino_2["_aviso_pide_menos"]
+        if _el_camino_2["tipo_glosa"] is not _NO_EXISTE:
+            tipo_glosa = _el_camino_2["tipo_glosa"]
+
+        # Movido tal cual a `_lo_que_pidio_el_auditor_y_la_tarifa` (partir `_elegir_el_camino`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _el_camino_3 = self._lo_que_pidio_el_auditor_y_la_tarifa(
+            data,
+            _fecha_servicio=_fecha_servicio,
+            _fecha_servicio_cierta=_fecha_servicio_cierta,
+            _forzado=_forzado,
+            argumento_fijo=argumento_fijo,
+            codigo_det=codigo_det,
+            eps_key=eps_key,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            es_tarifa=es_tarifa,
+            info_tarifa=info_tarifa,
+            tiene_contrato=tiene_contrato,
+            valor_raw=valor_raw,
+        )
+        _aviso_del_forzado = _el_camino_3["_aviso_del_forzado"]
+        _parcial = _el_camino_3["_parcial"]
+        argumento_fijo = _el_camino_3["argumento_fijo"]
+        modo_resp = _el_camino_3["modo_resp"]
+        if _el_camino_3["cod_res"] is not _NO_EXISTE:
+            cod_res = _el_camino_3["cod_res"]
+        if _el_camino_3["desc_res"] is not _NO_EXISTE:
+            desc_res = _el_camino_3["desc_res"]
+        if _el_camino_3["rec"] is not _NO_EXISTE:
+            rec = _el_camino_3["rec"]
+        if _el_camino_3["tipo_glosa"] is not _NO_EXISTE:
+            tipo_glosa = _el_camino_3["tipo_glosa"]
+
+        # Movido tal cual a `_la_plantilla_y_la_abstencion` (partir `_elegir_el_camino`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _el_camino_4 = self._la_plantilla_y_la_abstencion(
+            data,
+            _parcial=_parcial,
+            _texto_del_cups=_texto_del_cups,
+            codigo_det=codigo_det,
+            contexto_pdf=contexto_pdf,
+            es_extemporanea=es_extemporanea,
+            es_ratificacion=es_ratificacion,
+            modo_resp=modo_resp,
+            texto_base=texto_base,
+        )
+        _abstenerse = _el_camino_4["_abstenerse"]
+        cups_verificado = _el_camino_4["cups_verificado"]
+        plantilla = _el_camino_4["plantilla"]
+        usa_plantilla = _el_camino_4["usa_plantilla"]
         arg_limpio = ""
         normas_clave = ""
         modelo_usado = "desconocido"
@@ -20223,127 +21948,41 @@ class GlosaService:
         _lo_que_queda = locals()
         return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_9}
 
-    async def _el_camino_de_la_ia(
+    def _el_codigo_principal_y_el_modo(
         self,
         data: GlosaInput,
         *,
-        _anio_del_plan,
-        _aviso_expediente_vacio,
-        _citas_puestas,
         _correcciones_previas,
-        _dias_para_la_ia,
-        _etapa_procesal,
-        _evidencia_leida,
         _fecha_servicio,
-        _fecha_servicio_cierta,
         _fijo_compra,
-        _flag_campos,
         _parcial,
-        _parrafo_de_citas,
-        _pidio_la_cifra,
-        _primera_del_rips,
-        _radicados,
-        _sin_soporte_alguno,
-        _soat_de_la_entidad,
-        _texto_del_cups,
-        _ubicacion,
-        _ubicaciones_de_la_ia,
-        accion_ia,
-        arg_limpio,
         codigo_det,
         codigos_detectados,
         contexto_pdf,
-        contratos_db,
-        cups_verificado,
-        eps_key,
         es_extemporanea,
         es_ratificacion,
-        es_tarifa,
-        few_shots,
-        hint_gestor,
-        info_tarifa,
-        modelo_usado,
         modo_resp,
-        normas_clave,
         pdfs_raw_para_multimodal,
         prefijo,
         texto_base,
-        tiene_contrato,
-        tiene_pdf,
         tipo_glosa,
         tramo_del_principal,
-        valor_aceptar_ia,
-        valor_defender_ia,
         valor_raw,
-        _cuenta_tarifa=_NO_EXISTE,
-        _dato_del_plan=_NO_EXISTE,
-        _dosis_en_duda_de_lectura=_NO_EXISTE,
-        _dosis_por_verificar=_NO_EXISTE,
-        _ficha_vig=_NO_EXISTE,
-        _parr_tar=_NO_EXISTE,
-        _qg_resultado=_NO_EXISTE,
-        _ubic_sin_buscar=_NO_EXISTE,
-        _vf=_NO_EXISTE,
-        _vp=_NO_EXISTE,
         cada_codigo_con_su_seccion=_NO_EXISTE,
-        cod_res=_NO_EXISTE,
-        ctx_oficial=_NO_EXISTE,
-        desc_res=_NO_EXISTE,
-        documentos_a_la_vista=_NO_EXISTE,
-        rec=_NO_EXISTE,
     ) -> dict:
-        """Etapa 8 de `analizar`: el camino de la IA, cuando no hay texto fijo, ni abstención,
-        ni plantilla.
+        """El camino de la IA, 1 de 21.
 
-        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
-        La rama `else` del `if argumento_fijo:` (4.076 renglones), movida tal cual, con sus
-        comentarios y en el mismo orden, un nivel de sangría más a la izquierda: armar lo
-        que la IA recibe (la ficha, el contrato, la tarifa, los ejemplos, los soportes),
-        llamarla con su cadena de respaldo, y lo que se le hace a su respuesta antes de las
-        redes del final. Sus funciones de apoyo (las que tienen los `return`) se definen
-        adentro, igual que antes.
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el prefijo, el tramo de la glosa que le toca al
+        código principal, la diferencia de cantidades, el pedido de la auditoría previa, lo
+        que la entidad ya reconoció y el documento que la glosa precisa.
 
-        No escribe en `self` ni sale a mitad de camino: al terminar devuelve, en un dict,
-        lo que `analizar` lee después. Lleva `await`, así que es `async`.
-
-        Lo que algún camino no crea llega como no existía: `analizar` pasa
-        `locals().get(nombre, _NO_EXISTE)` y aquí se borra antes de empezar, así que leerlo
-        falla igual que antes. Al salir, lo que no se creó vuelve como `_NO_EXISTE`, y
-        `analizar` no lo toca.
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
         """
-        # Lo que no existía en `analizar` tampoco existe aquí (ver arriba).
-        if _cuenta_tarifa is _NO_EXISTE:
-            del _cuenta_tarifa
-        if _dato_del_plan is _NO_EXISTE:
-            del _dato_del_plan
-        if _dosis_en_duda_de_lectura is _NO_EXISTE:
-            del _dosis_en_duda_de_lectura
-        if _dosis_por_verificar is _NO_EXISTE:
-            del _dosis_por_verificar
-        if _ficha_vig is _NO_EXISTE:
-            del _ficha_vig
-        if _parr_tar is _NO_EXISTE:
-            del _parr_tar
-        if _qg_resultado is _NO_EXISTE:
-            del _qg_resultado
-        if _ubic_sin_buscar is _NO_EXISTE:
-            del _ubic_sin_buscar
-        if _vf is _NO_EXISTE:
-            del _vf
-        if _vp is _NO_EXISTE:
-            del _vp
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
         if cada_codigo_con_su_seccion is _NO_EXISTE:
             del cada_codigo_con_su_seccion
-        if cod_res is _NO_EXISTE:
-            del cod_res
-        if ctx_oficial is _NO_EXISTE:
-            del ctx_oficial
-        if desc_res is _NO_EXISTE:
-            del desc_res
-        if documentos_a_la_vista is _NO_EXISTE:
-            del documentos_a_la_vista
-        if rec is _NO_EXISTE:
-            del rec
         prefijo = tipo_glosa[:2].upper() if tipo_glosa else "FA"
         # 29-09-2026 — si el texto del 17-09 no se pudo usar (servicio de
         # antes de abril), se dice acá: solo cuando de verdad escribe la IA.
@@ -20479,6 +22118,37 @@ class GlosaService:
                 # P-61 (09-12-2026): el mismo texto que recibe el user prompt.
                 texto_glosa=texto_ia,
             )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_1}
+
+    def _la_tarifa_oficial_el_anexo_y_la_aseguradora(
+        self,
+        data: GlosaInput,
+        *,
+        _documento_precisado,
+        _fecha_servicio,
+        codigo_det,
+        contexto_pdf,
+        prefijo,
+        texto_base,
+        texto_ia,
+        ctx_oficial=_NO_EXISTE,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 2 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la tarifa oficial cuando es TA con CUPS, el
+        anexo de soportes y la aseguradora SOAT con el contrato que cita la glosa.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if ctx_oficial is _NO_EXISTE:
+            del ctx_oficial
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # Fase 3: inyectar contexto de tarifa oficial si es TA con CUPS
         # conocido. Le da a la IA el valor EXACTO publicado (Res. 124/2026
         # HUS o Circular 047/2025 SOAT) para que arme un dictamen con
@@ -20696,6 +22366,37 @@ class GlosaService:
                 )
             system_prompt = system_prompt + hint_aseguradora
             logger.info(f"[ASEGURADORA SOAT] detectada: {nombre_real} — prompt reforzado")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_2}
+
+    def _las_plantillas_y_los_ejemplos(
+        self,
+        data: GlosaInput,
+        *,
+        _anio_del_plan,
+        _fecha_servicio,
+        _sin_soporte_alguno,
+        codigo_det,
+        contexto_pdf,
+        few_shots,
+        hint_gestor,
+        info_tarifa,
+        pdfs_raw_para_multimodal,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 3 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: lo que se le corrige a las plantillas del banco
+        (TA-G01, tarifas, SO sin soportes), los ejemplos del pedido y los ejemplos
+        ganadores.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # 21-08-2026. La plantilla TA-G01 del banco dice «EN AUSENCIA DE
         # CONTRATO BILATERAL FORMAL ENTRE EL HUS Y LA ENTIDAD PAGADORA…» y
         # se le ofrecía a la IA como ejemplo a imitar SIN mirar si el motor
@@ -20802,6 +22503,48 @@ class GlosaService:
             bloque_ejemplos += "\n--- FIN EJEMPLOS ---\n\nGenera una respuesta NUEVA para el caso actual inspirándote en el estilo anterior, adaptando a los datos específicos. No copies literal."
             system_prompt = system_prompt + bloque_ejemplos
             logger.info(f"Prompt enriquecido con {len(few_shots)} plantilla(s) gold")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_3}
+
+    def _el_cups_lo_facturado_y_las_clausulas(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_expediente_vacio,
+        _documento_precisado,
+        _flag_campos,
+        _regla_auditor,
+        _texto_del_cups,
+        codigo_det,
+        contexto_pdf,
+        cups_verificado,
+        info_tarifa,
+        pdfs_raw_para_multimodal,
+        texto_base,
+        _vf=_NO_EXISTE,
+        _vp=_NO_EXISTE,
+        aviso_de_expediente_vacio=_NO_EXISTE,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 4 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el CUPS verificado y su respaldo del DGH, lo
+        facturado y lo pactado, las cláusulas del contrato, la salida estructurada, el aviso
+        de que no hay soportes y el cobro doble.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _vf is _NO_EXISTE:
+            del _vf
+        if _vp is _NO_EXISTE:
+            del _vp
+        if aviso_de_expediente_vacio is _NO_EXISTE:
+            del aviso_de_expediente_vacio
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # CUPS verificado: extraer SOLO del texto de la glosa (no del PDF
         # que trae números de ingreso/HC/folio que no son CUPS).
         # Ronda 47 fix: aceptar códigos alfanuméricos con sufijos tipo
@@ -20953,6 +22696,46 @@ class GlosaService:
         # arriba, antes del system prompt).
         if _regla_auditor:
             system_prompt = system_prompt + "\n\n" + _regla_auditor
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_4}
+
+    def _el_servicio_el_hecho_y_los_soportes(
+        self,
+        data: GlosaInput,
+        *,
+        _anio_del_plan,
+        _cups_del_texto,
+        _evidencia_leida,
+        _hechos_sin_hc,
+        _parcial,
+        _radicados,
+        _ubicacion,
+        codigo_det,
+        codigos_detectados,
+        modo_resp,
+        prefijo,
+        texto_base,
+        texto_ia,
+        tiene_contrato,
+        valor_raw,
+        _dato_del_plan=_NO_EXISTE,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 5 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el servicio que trae la glosa, el hecho que
+        solo prueba la historia, la entidad que paga el SOAT pleno, la cobertura (P-253), la
+        pregunta de último, el soporte que piden y dónde está cada uno.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _dato_del_plan is _NO_EXISTE:
+            del _dato_del_plan
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # 10-11-2026 (tanda 2, M101 y M116): el servicio que la propia glosa trae
         # facturado en $ 0, también a la IA. En una defensa, como la regla de arriba.
         _dato_en_cero = ""
@@ -21100,7 +22883,55 @@ class GlosaService:
         except Exception as _e_ubi:  # noqa: BLE001 — sin el dato, como antes
             _ubicacion = None
             logger.debug(f"[SOPORTES-PAGINAS] no ubicados: {_e_ubi}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_5}
 
+    def _el_pedido_de_la_ia(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_expediente_vacio,
+        _clausulas_contrato,
+        _dias_para_la_ia,
+        _documento_precisado,
+        _fecha_hecho,
+        _flag_campos,
+        _hechos_sin_hc,
+        _instruccion_principal,
+        _parcial,
+        _primera_del_rips,
+        _ref_no_pactada,
+        _regla_auditor,
+        _sin_soporte_alguno,
+        _soat_de_la_entidad,
+        _val_fact_str,
+        _val_pact_str,
+        codigo_det,
+        contexto_pdf,
+        cups_verificado,
+        es_extemporanea,
+        es_ratificacion,
+        info_tarifa,
+        texto_base,
+        texto_ia,
+        tiene_pdf,
+        valor_raw,
+        dato_para_la_ia=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 6 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el pedido a la IA (`build_user_prompt`) y lo
+        que se le agrega: la instrucción del código principal, el código SOAT de la entidad,
+        el dato del material, concepto por concepto, la salida estructurada y la defensa
+        clínica.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if dato_para_la_ia is _NO_EXISTE:
+            del dato_para_la_ia
         user_prompt = build_user_prompt(
             texto_glosa=texto_ia,
             contexto_pdf=contexto_pdf,
@@ -21226,7 +23057,35 @@ class GlosaService:
                     )
         except Exception as _e_dc:
             logger.debug(f"[DEFENSA-CLINICA] no inyectada: {_e_dc}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_6}
 
+    def _la_etapa_procesal_y_las_citas_de_la_eps(
+        self,
+        data: GlosaInput,
+        *,
+        _etapa_procesal,
+        texto_base,
+        texto_ia,
+        user_prompt,
+        c=_NO_EXISTE,
+        i=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 7 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la etapa procesal (ratificación o
+        conciliación), la extemporaneidad de la ratificación y las citas que la entidad
+        induce.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if c is _NO_EXISTE:
+            del c
+        if i is _NO_EXISTE:
+            del i
         # ═══════════════════════════════════════════════════════════
         #  Etapa procesal (Caso J, 02-09-2026). Si la glosa está en
         #  ratificación o conciliación, el modelo tiene PROHIBIDO
@@ -21362,7 +23221,37 @@ class GlosaService:
                 )
         except Exception as _e_ci:
             logger.debug(f"[CITA-INDUCIDA] detector no aplicado: {_e_ci}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_7}
 
+    async def _varios_agentes_y_la_tarifa_pactada(
+        self,
+        data: GlosaInput,
+        *,
+        _val_fact_str,
+        _val_pact_str,
+        codigo_det,
+        contexto_pdf,
+        cups_verificado,
+        info_tarifa,
+        texto_base,
+        texto_ia,
+        user_prompt,
+        valor_raw,
+        rec=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 8 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la base de varios agentes y la tarifa pactada
+        del catálogo.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if rec is _NO_EXISTE:
+            del rec
         # Multi-agent foundation (env var MULTI_AGENT_HABILITADO=1):
         # ejecuta el Auditor Agent ANTES de la IA principal para
         # producir hallazgos estructurados (JSON con fortalezas,
@@ -21536,7 +23425,37 @@ class GlosaService:
                     )
                 )
             user_prompt = user_prompt + bloque_tarifa
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_8}
 
+    def _el_homologador_y_lo_que_objeta_la_entidad(
+        self,
+        data: GlosaInput,
+        *,
+        _anio_del_plan,
+        _aviso_expediente_vacio,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _primera_del_rips,
+        _sin_soporte_alguno,
+        codigo_det,
+        cups_verificado,
+        es_tarifa,
+        info_tarifa,
+        texto_base,
+        texto_ia,
+        user_prompt,
+        valor_raw,
+    ) -> dict:
+        """El camino de la IA, 9 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el homologador CUPS → SOAT, el bloque de varios
+        agentes, los ejemplos ganadores y lo que objeta la entidad.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
         # ── Homologador CUPS → SOAT (jun-2026) ──
         # En glosas de TARIFA (TA) con un CUPS detectado, inyectamos la
         # homologación OFICIAL CUPS→SOAT (Manual Único Res. 2775 → Manual
@@ -21704,7 +23623,42 @@ class GlosaService:
                 user_prompt = user_prompt + bloque_fs
         except Exception as _e:
             logger.debug(f"Few-shot Gold no inyectado: {_e}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_9}
 
+    def _el_motivo_la_dificultad_y_el_modelo(
+        self,
+        data: GlosaInput,
+        *,
+        _documento_precisado,
+        _ejemplos_gold,
+        _fecha_servicio,
+        _objecion_entidad,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        texto_base,
+        texto_ia,
+        user_prompt,
+        valor_raw,
+        SessionLocal=_NO_EXISTE,
+        _e=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 10 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: los puntos que hay que refutar del motivo, la
+        calibración por dificultad, qué modelo escribe (y si el caso es complejo) y la IA de
+        pago de este análisis.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if SessionLocal is _NO_EXISTE:
+            del SessionLocal
+        if _e is _NO_EXISTE:
+            del _e
         # ═══════════════════════════════════════════════════════════
         #  R-CEREBRO #6: Análisis del motivo EPS — puntos a refutar
         #  Parsea el texto de la glosa para extraer qué dice la EPS
@@ -21900,7 +23854,31 @@ class GlosaService:
                 )
         except Exception as _e_pago:
             logger.debug(f"[ROUTING-IA] no se pudo leer la preferencia de IA de pago: {_e_pago}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_10}
 
+    def _el_dictamen_directo(
+        self,
+        data: GlosaInput,
+        *,
+        _fecha_servicio,
+        codigo_det,
+        contexto_pdf,
+        cups_verificado,
+        info_tarifa,
+        texto_base,
+        tiene_contrato,
+        valor_raw,
+    ) -> dict:
+        """El camino de la IA, 11 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el dictamen directo, sin tokens, cuando la
+        preauditoría ya es contundente, y si el escrito salió del Quality Gate.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
         # ═══════════════════════════════════════════════════════════
         #  R-CEREBRO #10: Skip Claude (dictamen directo sin tokens).
         #  Si la pre-auditoría ya da veredicto contundente
@@ -22009,7 +23987,41 @@ class GlosaService:
         # hasta 2 llamadas LLM extra por glosa y podía producir veredictos
         # contradictorios (auditoría jun-2026, P1 #3).
         _dictamen_via_qg = False
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_11}
 
+    async def _la_llamada_a_la_ia(
+        self,
+        data: GlosaInput,
+        *,
+        _es_complejo_forzar_claude,
+        _modelo_override,
+        codigo_det,
+        contexto_pdf,
+        es_extemporanea,
+        es_ratificacion,
+        pdfs_raw_para_multimodal,
+        res_ia,
+        texto_ia,
+        user_prompt,
+        valor_raw,
+        _qg_resultado=_NO_EXISTE,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 12 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la llamada a la IA cuando no hubo dictamen
+        directo (con PDF, con herramientas o el pedido clásico).
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _qg_resultado is _NO_EXISTE:
+            del _qg_resultado
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # Si NO se emitió directamente, llamar al LLM como siempre.
         if not res_ia:
             # Orden de preferencia para invocar al LLM:
@@ -22174,7 +24186,78 @@ class GlosaService:
                         codigo=codigo_det,
                         modelo_override=_modelo_override,
                     )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_12}
 
+    async def _la_revision_del_escrito_de_la_ia(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_expediente_vacio,
+        _dato_en_cero,
+        _dictamen_via_qg,
+        _documento_precisado,
+        _ejemplos_gold,
+        _entera_con_secciones,
+        _evidencia_leida,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _hechos_sin_hc,
+        _modelo_override,
+        _parcial,
+        _regla_auditor,
+        _sin_soporte_alguno,
+        _val_fact_str,
+        codigo_det,
+        cups_verificado,
+        es_extemporanea,
+        es_ratificacion,
+        info_tarifa,
+        modo_resp,
+        prefijo,
+        res_ia,
+        texto_base,
+        texto_ia,
+        tiene_contrato,
+        tiene_pdf,
+        user_prompt,
+        valor_raw,
+        _e=_NO_EXISTE,
+        _e_sc=_NO_EXISTE,
+        _reclamo=_NO_EXISTE,
+        afirma_soportes=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+        documentos_a_la_vista=_NO_EXISTE,
+        lo_que_echa_de_menos=_NO_EXISTE,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 13 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la revisión del escrito que devolvió la IA
+        (R-CEREBRO #1): los defectos que bloquean y la nueva redacción, si hace falta. Pasa
+        de 300 renglones: se parte por dentro en una parte siguiente.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _e is _NO_EXISTE:
+            del _e
+        if _e_sc is _NO_EXISTE:
+            del _e_sc
+        if _reclamo is _NO_EXISTE:
+            del _reclamo
+        if afirma_soportes is _NO_EXISTE:
+            del afirma_soportes
+        if cod_res is _NO_EXISTE:
+            del cod_res
+        if documentos_a_la_vista is _NO_EXISTE:
+            del documentos_a_la_vista
+        if lo_que_echa_de_menos is _NO_EXISTE:
+            del lo_que_echa_de_menos
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # ═══════════════════════════════════════════════════════════
         #  R-CEREBRO #1: Validación post-generación con retry
         #  Detecta defectos críticos (frases prohibidas, tags
@@ -23110,7 +25193,32 @@ class GlosaService:
                 # 08-10-2026: antes era un aviso de depuración, que nadie ve;
                 # con él se apagaba en silencio toda la validación del escrito.
                 logger.warning(f"[VALIDACION-IA] Validación post-gen no aplicada: {_e}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_13}
 
+    def _lo_que_devolvio_la_ia(
+        self,
+        data: GlosaInput,
+        *,
+        _flag_campos,
+        codigo_det,
+        contexto_pdf,
+        contratos_db,
+        cups_verificado,
+        eps_key,
+        res_ia,
+        texto_base,
+    ) -> dict:
+        """El camino de la IA, 14 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: lo que devolvió la IA: los campos
+        estructurados, el razonamiento, el servicio (sin la causal ni lo inventado), el
+        contrato y la tarifa.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
         # ═══════════════════════════════════════════════════════════
         #  Mejora #3 (jun-2026) — Salida estructurada incremental.
         #  Si el flag está ON, parsear el bloque <CAMPOS_ESTRUCTURADOS>
@@ -23221,6 +25329,38 @@ class GlosaService:
             )
         except Exception as _e_ti:
             logger.debug(f"[TARIFA-INVENTADA] guarda no aplicada: {_e_ti}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_14}
+
+    def _la_ficha_del_contrato_y_la_tarifa(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        codigo_det,
+        contrato_ia,
+        tarifa_ia,
+        texto_base,
+        texto_ia,
+        _c=_NO_EXISTE,
+        _ficha_vig=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 15 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: lo que la ficha del escrito dice del contrato y
+        la tarifa, que escribe la IA y el motor corrige.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _c is _NO_EXISTE:
+            del _c
+        if _ficha_vig is _NO_EXISTE:
+            del _ficha_vig
         # 31-08-2026 (PRUEBA 2 DE ESTRÉS — CL4506, NUEVA EPS). LA FICHA
         # DECÍA «TARIFA NO DETERMINADA» Y EL DICTAMEN SALIÓ CON
         # «Contrato: 02-01-06-00077-2017 · Tarifa pactada: SOAT PLENO».
@@ -23402,6 +25542,47 @@ class GlosaService:
                         )
         except Exception as _e_vv:
             logger.debug(f"[VIGENCIA-VENCIDA] guarda no aplicada: {_e_vv}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_15}
+
+    def _el_tope_las_normas_y_la_decision(
+        self,
+        data: GlosaInput,
+        *,
+        _campos_llm,
+        _campos_saltar,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _flag_campos,
+        _parcial,
+        accion_ia,
+        codigo_det,
+        codigos_detectados,
+        info_tarifa,
+        modo_resp,
+        res_ia,
+        texto_base,
+        valor_aceptar_ia,
+        valor_defender_ia,
+        valor_raw,
+        _ficha_vig=_NO_EXISTE,
+        _parr_tar=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 16 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el párrafo del tope (lo arma el motor), las
+        normas, el cruce de los campos estructurados, la decisión de la IA y sus valores, y
+        el argumento.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _ficha_vig is _NO_EXISTE:
+            del _ficha_vig
+        if _parr_tar is _NO_EXISTE:
+            del _parr_tar
         # 01-09-2026 — ROLLBACK DEL CAMINO JSON, decisión del auditor.
         # Se probó pedirle al modelo un objeto JSON con dos claves en vez
         # del XML de once etiquetas. En la corrida de prueba el resultado
@@ -23560,7 +25741,36 @@ class GlosaService:
             # dentro de <argumento>, antes de «ESE HUS…»—. Ahí solo se corta
             # lo que tiene forma de campo de la ficha.
             arg_ia = _quitar_los_campos_sueltos(arg_ia, solo_si_son_campos=True)
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_16}
 
+    def _las_primeras_limpiezas_del_argumento(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        arg_ia,
+        modelo_usado,
+        normas_clave,
+        res_ia,
+        end=_NO_EXISTE,
+        start=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 17 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: las primeras limpiezas del argumento: el
+        razonamiento que se coló, las marcas, los códigos, los tiempos verbales y el
+        Markdown.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if end is _NO_EXISTE:
+            del end
+        if start is _NO_EXISTE:
+            del start
         # Ronda 3 (16-jun-2026): sanitizador de chain-of-thought ANTES
         # de cualquier otro procesamiento. Razonadores como qwen3 (y
         # ocasionalmente gpt-oss) emiten razonamiento en inglés ("Let
@@ -23687,7 +25897,37 @@ class GlosaService:
         # «HA PRESTADO»). Es el mismo paso, no una red nueva. El auditor ve lo
         # que se cambió.
         arg_ia = self._corregir_palabras_del_escrito(arg_ia, _correcciones_previas)
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_17}
 
+    def _las_ultimas_limpiezas_del_argumento(
+        self,
+        data: GlosaInput,
+        *,
+        arg_ia,
+        codigo_det,
+        es_extemporanea,
+        es_ratificacion,
+        modo_resp,
+        valor_raw,
+        c=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 18 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: las últimas limpiezas del argumento: el cierre,
+        los datos del paciente, las repeticiones, las mayúsculas, los montos inventados, el
+        tono y las citas inválidas.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if c is _NO_EXISTE:
+            del c
+        if cod_res is _NO_EXISTE:
+            del cod_res
         # 10b) Sanitizer global: eliminar "injustificado/a/os/as" en
         # todas sus formas (directiva ESE HUS mayo 2026 — Yesid).
         # Reemplaza por sinónimos profesionales sin la raíz "injustific".
@@ -23845,7 +26085,54 @@ class GlosaService:
         arg_ia = quitar_citas_invalidas_dinamico(arg_ia, eps=str(data.eps or ""))
         # 3. Truncar coda procesal después del cierre canónico
         arg_ia = truncar_despues_de_levantamiento(arg_ia)
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_18}
 
+    async def _la_autocritica(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _evidencia_leida,
+        _hechos_sin_hc,
+        _modelo_override,
+        arg_ia,
+        codigo_det,
+        cups_verificado,
+        es_extemporanea,
+        es_ratificacion,
+        modo_resp,
+        quitar_citas_invalidas_dinamico,
+        quitar_parrafos_con_citas_inventadas,
+        texto_base,
+        texto_ia,
+        tiene_pdf,
+        truncar_despues_de_levantamiento,
+        user_prompt,
+        valor_raw,
+        _defectos=_NO_EXISTE,
+        _ficha_vig=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+        system_prompt=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 19 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la autocrítica: se valida el borrador y se pide
+        la corrección si es pobre.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _defectos is _NO_EXISTE:
+            del _defectos
+        if _ficha_vig is _NO_EXISTE:
+            del _ficha_vig
+        if cod_res is _NO_EXISTE:
+            del cod_res
+        if system_prompt is _NO_EXISTE:
+            del system_prompt
         # AUTO-CRÍTICA: valida el borrador y pide corrección si es pobre.
         # Solo aplica en modo normal (no auditoria_previa, no texto-fijo).
         # Se limita a 1 iteración para no aumentar latencia >2x.
@@ -24031,7 +26318,40 @@ class GlosaService:
                         logger.warning(f"[AUTO-CRITICA] refinamiento falló: {_e_ref}")
             except Exception as _e_val:
                 logger.debug(f"[AUTO-CRITICA] validación falló: {_e_val}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_19}
 
+    def _el_contrato_ajeno_la_tarifa_y_la_cobertura(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _fecha_servicio,
+        _parcial,
+        arg_ia,
+        contexto_pdf,
+        texto_base,
+        valor_raw,
+        _e_ma=_NO_EXISTE,
+        _ficha_vig=_NO_EXISTE,
+        _obj_num=_NO_EXISTE,
+    ) -> dict:
+        """El camino de la IA, 20 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: el contrato ajeno, la tarifa del anexo 9, la
+        osteosíntesis, la cobertura SOAT y ADRES, y la cuenta que hace Python.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
+        # Lo que no existía en `_el_camino_de_la_ia` tampoco existe aquí.
+        if _e_ma is _NO_EXISTE:
+            del _e_ma
+        if _ficha_vig is _NO_EXISTE:
+            del _ficha_vig
+        if _obj_num is _NO_EXISTE:
+            del _obj_num
         # 01-09-2026 (PRUEBA 3, AU0201) — EL CONTRATO AJENO SE REFUTA DE
         # ENTRADA. Si la entidad fundó su glosa en un contrato que no nos
         # vincula, eso derriba la causal antes de discutir el fondo, y así
@@ -24219,7 +26539,34 @@ class GlosaService:
                     )
         except Exception as _e_pd:
             logger.debug(f"[PARTICION-DOSIS] no aplicada: {_e_pd}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_20}
 
+    def _la_parcial_los_documentos_y_los_soportes(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones_previas,
+        _evidencia_leida,
+        _parcial,
+        _ubicacion,
+        _ubicaciones_de_la_ia,
+        arg_ia,
+        arg_limpio,
+        codigo_det,
+        contexto_pdf,
+        texto_base,
+    ) -> dict:
+        """El camino de la IA, 21 de 21.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde `_el_camino_de_la_ia`, con
+        sus comentarios y en el mismo orden: la aceptación parcial, los documentos que nadie
+        aportó, la ley que no se legitima (caso G), el MIPRES (caso N), el soporte con su
+        archivo y su folio, y el argumento final.
+
+        Devuelve, con los mismos nombres, lo que `_el_camino_de_la_ia` lee después.
+        """
         # 06-10-2026 (decisión de Yesid) — LA PARCIAL: la aceptación arriba y
         # la defensa de la diferencia debajo, en el mismo papel, con RE9801.
         # Lo que el auditor aceptó manda sobre el reparto por dosis.
@@ -24374,90 +26721,306 @@ class GlosaService:
         arg_ia = arg_ia.replace("\n", "<br/>").replace("*", "")
         arg_ia = _normalizar_mayusculas_sostenidas(arg_ia)
         _lo_que_queda = locals()
-        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA}
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA_21}
 
-    async def _la_revision_de_las_citas(
+    async def _el_camino_de_la_ia(
         self,
         data: GlosaInput,
         *,
+        _anio_del_plan,
         _aviso_expediente_vacio,
+        _citas_puestas,
         _correcciones_previas,
+        _dias_para_la_ia,
+        _etapa_procesal,
         _evidencia_leida,
         _fecha_servicio,
         _fecha_servicio_cierta,
         _fijo_compra,
+        _flag_campos,
         _parcial,
         _parrafo_de_citas,
+        _pidio_la_cifra,
         _primera_del_rips,
-        _primera_soat,
-        _recibidos,
-        _revisiones_fallidas,
-        _rips_servicio,
+        _radicados,
         _sin_soporte_alguno,
-        _texto_revisado,
+        _soat_de_la_entidad,
+        _texto_del_cups,
+        _ubicacion,
         _ubicaciones_de_la_ia,
-        argumento_fijo,
+        accion_ia,
+        arg_limpio,
         codigo_det,
         codigos_detectados,
         contexto_pdf,
+        contratos_db,
         cups_verificado,
-        dictamen,
+        eps_key,
         es_extemporanea,
         es_ratificacion,
+        es_tarifa,
+        few_shots,
+        hint_gestor,
         info_tarifa,
         modelo_usado,
         modo_resp,
+        normas_clave,
+        pdfs_raw_para_multimodal,
+        prefijo,
         texto_base,
+        tiene_contrato,
+        tiene_pdf,
         tipo_glosa,
-        valor_de_la_glosa,
+        tramo_del_principal,
+        valor_aceptar_ia,
+        valor_defender_ia,
         valor_raw,
-        verif_citas,
-        _cuenta_tarifa=None,
-        _dato_del_plan=None,
-        _dictamen_via_qg=None,
-        _ejemplos_gold=None,
-        _ficha_vig=None,
-        _parr_dosis=None,
-        _parr_maos=None,
-        _parr_tar=None,
-        _qg_resultado=None,
-        _quito_la_causal_del_servicio=None,
-        _ubic_sin_buscar=None,
-        arg_ia=None,
-        ctx_oficial=None,
-        texto_ia=None,
-        user_prompt=None,
-        _clausulas_contrato=_NO_EXISTE,
-        _val_fact_str=_NO_EXISTE,
-        _val_pact_str=_NO_EXISTE,
-    ) -> "_LaRevisionDeLasCitas":
-        """Etapa 7 de `analizar`: la revisión de las citas del escrito y sus redes.
+        _cuenta_tarifa=_NO_EXISTE,
+        _dato_del_plan=_NO_EXISTE,
+        _dosis_en_duda_de_lectura=_NO_EXISTE,
+        _dosis_por_verificar=_NO_EXISTE,
+        _ficha_vig=_NO_EXISTE,
+        _parr_tar=_NO_EXISTE,
+        _qg_resultado=_NO_EXISTE,
+        _ubic_sin_buscar=_NO_EXISTE,
+        _vf=_NO_EXISTE,
+        _vp=_NO_EXISTE,
+        cada_codigo_con_su_seccion=_NO_EXISTE,
+        cod_res=_NO_EXISTE,
+        ctx_oficial=_NO_EXISTE,
+        desc_res=_NO_EXISTE,
+        documentos_a_la_vista=_NO_EXISTE,
+        rec=_NO_EXISTE,
+    ) -> dict:
+        """Etapa 8 de `analizar`: el camino de la IA, cuando no hay texto fijo, ni abstención,
+        ni plantilla.
 
         10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
-        El `try` de 1.891 renglones que va después de saber qué documentos recibió la IA,
-        movido tal cual, con sus comentarios y en el mismo orden: el primer día de atención,
-        la revisión de las citas del escrito contra el corpus de normas, y las redes que
-        corrigen o frenan el escrito según lo que encontró (las cifras de la cuenta SOAT, el
-        valor inventado, la cita que no se puede comprobar…). Si la revisión se cae, el
-        reporte queda vacío y la revisión fallida se anota, como antes.
+        La rama `else` del `if argumento_fijo:` (4.076 renglones), movida tal cual: armar lo
+        que la IA recibe (la ficha, el contrato, la tarifa, los ejemplos, los soportes),
+        llamarla con su cadena de respaldo, y lo que se le hace a su respuesta antes de las
+        redes del final.
 
-        No escribe en `self` ni lleva `return`: al terminar devuelve lo que `analizar` lee
-        después (`_LaRevisionDeLasCitas`). Lleva un `await`, así que es `async`.
+        Fase 2b (sección 7 de la auditoría: ninguna función de más de 300 renglones): esos
+        renglones están, tal cual y en el mismo orden, en 21 tramos, y esta etapa quedó como
+        coordinador, igual que `analizar`. Lo que se va sabiendo vive en `sabido`: cada tramo
+        toma de ahí lo que pide (`_ENTRADAS_DE_LA_IA_N`), y lo que devuelve se guarda ahí.
+        Los tramos, en el orden en que corren:
 
-        Lo que el tramo lee con `locals().get` llega igual (con `locals().get`, o por su
-        nombre si siempre existe). Tres valores que algún camino no crea y que el tramo lee
-        por su nombre —las cláusulas del contrato y lo facturado y lo pactado de la tarifa—
-        no existen en el camino del texto fijo: ahí, leerlos falla, el `try` de la red del
-        valor inventado lo atrapa y esa red no corre. Para que siga igual, cuando no venían
-        tampoco existen aquí (se borran antes de empezar).
+        1. el código principal y el modo; 2. la tarifa oficial, el anexo y la aseguradora;
+        3. las plantillas y los ejemplos; 4. el CUPS, lo facturado y las cláusulas; 5. el
+        servicio, el hecho y los soportes; 6. el pedido de la IA; 7. la etapa procesal y las
+        citas de la entidad; 8. varios agentes y la tarifa pactada; 9. el homologador y lo
+        que objeta la entidad; 10. el motivo, la dificultad y el modelo; 11. el dictamen
+        directo; 12. la llamada a la IA; 13. la revisión del escrito de la IA; 14. lo que
+        devolvió la IA; 15. la ficha del contrato y la tarifa; 16. el tope, las normas y la
+        decisión; 17 y 18. las limpiezas del argumento; 19. la autocrítica; 20. el contrato
+        ajeno, la tarifa y la cobertura; 21. la parcial, los documentos y los soportes.
+
+        No escribe en `self` ni sale a mitad de camino: al terminar devuelve, en un dict, lo
+        que `analizar` lee después. Lleva `await`, así que es `async`.
+
+        Lo que algún camino no crea llega como `_NO_EXISTE` y no se guarda: sigue sin existir.
+        El tramo que lo lee lo recibe como `_NO_EXISTE` y lo borra al empezar, así que leerlo
+        falla igual que antes. Al salir, lo que no se creó vuelve como `_NO_EXISTE`, y
+        `analizar` no lo toca.
         """
-        # Lo que no existía en `analizar` tampoco existe aquí (ver arriba).
-        if _clausulas_contrato is _NO_EXISTE:
-            del _clausulas_contrato
-        if _val_fact_str is _NO_EXISTE:
-            del _val_fact_str
-        if _val_pact_str is _NO_EXISTE:
-            del _val_pact_str
+        # Lo que llegó como `_NO_EXISTE` (no existía en `analizar`) no se guarda: sigue sin existir.
+        sabido: dict = {}
+        _guardar(
+            sabido,
+            {
+                "_anio_del_plan": _anio_del_plan,
+                "_aviso_expediente_vacio": _aviso_expediente_vacio,
+                "_citas_puestas": _citas_puestas,
+                "_correcciones_previas": _correcciones_previas,
+                "_dias_para_la_ia": _dias_para_la_ia,
+                "_etapa_procesal": _etapa_procesal,
+                "_evidencia_leida": _evidencia_leida,
+                "_fecha_servicio": _fecha_servicio,
+                "_fecha_servicio_cierta": _fecha_servicio_cierta,
+                "_fijo_compra": _fijo_compra,
+                "_flag_campos": _flag_campos,
+                "_parcial": _parcial,
+                "_parrafo_de_citas": _parrafo_de_citas,
+                "_pidio_la_cifra": _pidio_la_cifra,
+                "_primera_del_rips": _primera_del_rips,
+                "_radicados": _radicados,
+                "_sin_soporte_alguno": _sin_soporte_alguno,
+                "_soat_de_la_entidad": _soat_de_la_entidad,
+                "_texto_del_cups": _texto_del_cups,
+                "_ubicacion": _ubicacion,
+                "_ubicaciones_de_la_ia": _ubicaciones_de_la_ia,
+                "accion_ia": accion_ia,
+                "arg_limpio": arg_limpio,
+                "codigo_det": codigo_det,
+                "codigos_detectados": codigos_detectados,
+                "contexto_pdf": contexto_pdf,
+                "contratos_db": contratos_db,
+                "cups_verificado": cups_verificado,
+                "eps_key": eps_key,
+                "es_extemporanea": es_extemporanea,
+                "es_ratificacion": es_ratificacion,
+                "es_tarifa": es_tarifa,
+                "few_shots": few_shots,
+                "hint_gestor": hint_gestor,
+                "info_tarifa": info_tarifa,
+                "modelo_usado": modelo_usado,
+                "modo_resp": modo_resp,
+                "normas_clave": normas_clave,
+                "pdfs_raw_para_multimodal": pdfs_raw_para_multimodal,
+                "prefijo": prefijo,
+                "texto_base": texto_base,
+                "tiene_contrato": tiene_contrato,
+                "tiene_pdf": tiene_pdf,
+                "tipo_glosa": tipo_glosa,
+                "tramo_del_principal": tramo_del_principal,
+                "valor_aceptar_ia": valor_aceptar_ia,
+                "valor_defender_ia": valor_defender_ia,
+                "valor_raw": valor_raw,
+                "_cuenta_tarifa": _cuenta_tarifa,
+                "_dato_del_plan": _dato_del_plan,
+                "_dosis_en_duda_de_lectura": _dosis_en_duda_de_lectura,
+                "_dosis_por_verificar": _dosis_por_verificar,
+                "_ficha_vig": _ficha_vig,
+                "_parr_tar": _parr_tar,
+                "_qg_resultado": _qg_resultado,
+                "_ubic_sin_buscar": _ubic_sin_buscar,
+                "_vf": _vf,
+                "_vp": _vp,
+                "cada_codigo_con_su_seccion": cada_codigo_con_su_seccion,
+                "cod_res": cod_res,
+                "ctx_oficial": ctx_oficial,
+                "desc_res": desc_res,
+                "documentos_a_la_vista": documentos_a_la_vista,
+                "rec": rec,
+            },
+        )
+        _guardar(
+            sabido,
+            self._el_codigo_principal_y_el_modo(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_1)),
+        )
+        _guardar(
+            sabido,
+            self._la_tarifa_oficial_el_anexo_y_la_aseguradora(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_2)
+            ),
+        )
+        _guardar(
+            sabido,
+            self._las_plantillas_y_los_ejemplos(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_3)),
+        )
+        _guardar(
+            sabido,
+            self._el_cups_lo_facturado_y_las_clausulas(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_4)
+            ),
+        )
+        _guardar(
+            sabido,
+            self._el_servicio_el_hecho_y_los_soportes(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_5)),
+        )
+        _guardar(sabido, self._el_pedido_de_la_ia(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_6)))
+        _guardar(
+            sabido,
+            self._la_etapa_procesal_y_las_citas_de_la_eps(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_7)
+            ),
+        )
+        _guardar(
+            sabido,
+            await self._varios_agentes_y_la_tarifa_pactada(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_8)
+            ),
+        )
+        _guardar(
+            sabido,
+            self._el_homologador_y_lo_que_objeta_la_entidad(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_9)
+            ),
+        )
+        _guardar(
+            sabido,
+            self._el_motivo_la_dificultad_y_el_modelo(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_10)
+            ),
+        )
+        _guardar(sabido, self._el_dictamen_directo(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_11)))
+        _guardar(
+            sabido, await self._la_llamada_a_la_ia(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_12))
+        )
+        _guardar(
+            sabido,
+            await self._la_revision_del_escrito_de_la_ia(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_13)
+            ),
+        )
+        _guardar(sabido, self._lo_que_devolvio_la_ia(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_14)))
+        _guardar(
+            sabido,
+            self._la_ficha_del_contrato_y_la_tarifa(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_15)),
+        )
+        _guardar(
+            sabido,
+            self._el_tope_las_normas_y_la_decision(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_16)),
+        )
+        _guardar(
+            sabido,
+            self._las_primeras_limpiezas_del_argumento(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_17)
+            ),
+        )
+        _guardar(
+            sabido,
+            self._las_ultimas_limpiezas_del_argumento(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_18)
+            ),
+        )
+        _guardar(sabido, await self._la_autocritica(data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_19)))
+        _guardar(
+            sabido,
+            self._el_contrato_ajeno_la_tarifa_y_la_cobertura(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_20)
+            ),
+        )
+        _guardar(
+            sabido,
+            self._la_parcial_los_documentos_y_los_soportes(
+                data, **_tomar(sabido, _ENTRADAS_DE_LA_IA_21)
+            ),
+        )
+        return {n: sabido.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_IA}
+
+    async def _la_revision_los_contratos_y_los_cups(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _evidencia_leida,
+        _ficha_vig,
+        _primera_del_rips,
+        _primera_soat,
+        _recibidos,
+        _rips_servicio,
+        _texto_revisado,
+        contexto_pdf,
+        dictamen,
+        modelo_usado,
+        texto_base,
+        verif_citas,
+    ) -> None:
+        """La revisión de las citas, 1 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la revisión de
+        las citas (`verificar_citas`), el aviso de radicar con citas dudosas, los contratos
+        ajenos, el contrato inventado, la cláusula sin respaldo, el periodo inventado, las
+        comillas huérfanas y los CUPS falsos.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
         try:
             from app.services.citation_verifier import verificar_citas as _vc
 
@@ -24662,7 +27225,44 @@ class GlosaService:
                     dictamen = _dictamen_sin_cups_falso
             except Exception as _e_cf:
                 logger.debug(f"[CUPS-FALSO] red final no aplicada: {_e_cf}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_1 if n in _lo_que_hay}
+            )
 
+    def _los_cups_lo_corregido_y_las_cifras(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _aviso_expediente_vacio,
+        _correcciones_previas,
+        _ejemplos_gold,
+        _fecha_servicio,
+        _ficha_vig,
+        _parr_tar,
+        _quito_la_causal_del_servicio,
+        _sin_soporte_alguno,
+        codigo_det,
+        dictamen,
+        modelo_usado,
+    ) -> None:
+        """La revisión de las citas, 2 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la factura
+        citada como CUPS, lo que la máquina corrigió (a la vista), los CUPS sin respaldo, el
+        servicio, la plantilla de una CL, los dos encabezados y las cifras que nadie
+        calculó.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        try:
             # ═══════════════════════════════════════════════════════════
             #  Ronda 32 (22-jul-2026) — RED FINAL factura citada como CUPS.
             #  Evidencia: los 4 casos de prueba del 22-jul ("CUPS 224871",
@@ -24816,7 +27416,52 @@ class GlosaService:
                     logger.warning(f"[PLATA-INVENTADA] el modelo escribió: {_plata}")
             except Exception as _e_pi2:
                 logger.debug(f"[PLATA-INVENTADA] red no aplicada: {_e_pi2}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_2 if n in _lo_que_hay}
+            )
 
+    def _la_ficha_el_contrato_y_los_frenos(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _correcciones,
+        _dato_del_plan,
+        _dictamen_via_qg,
+        _escrito_de_la_ia,
+        _fecha_servicio_cierta,
+        _ficha_vig,
+        _qg_resultado,
+        codigo_det,
+        contexto_pdf,
+        cups_verificado,
+        dictamen,
+        info_tarifa,
+        texto_base,
+        texto_ia,
+        user_prompt,
+        x=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 3 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: el escrito
+        contra la ficha, el papel de UISALUD, el contrato que no se afirma sin la fecha del
+        servicio ni con una entidad sin contrato, los frenos sin IA y el freno del quality
+        gate.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if x is _NO_EXISTE:
+            del x
+        try:
             # 08-09-2026 (caso 1, TA0701 COOSALUD) — EL ESCRITO CONTRA LA
             # FICHA DEL PROPIO MOTOR. Esto BLOQUEA, no avisa: el aviso de
             # «plata que el motor no calculó» ya había visto algo y el
@@ -25034,7 +27679,45 @@ class GlosaService:
                     )
                 except Exception as _e_qg:  # noqa: BLE001 — se dice en el registro
                     logger.warning(f"[QG] no se pudo poner el freno del gate: {_e_qg}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_3 if n in _lo_que_hay}
+            )
 
+    def _la_tarifa_la_cuenta_y_la_pregunta(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _correcciones,
+        _cuenta_tarifa,
+        _parrafo_de_citas,
+        codigo_det,
+        dictamen,
+        es_extemporanea,
+        modelo_usado,
+        modo_resp,
+        tipo_glosa,
+        _por_que=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 4 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la glosa de
+        tarifa sin el contrato, la cuenta que el motor ya hizo, si el escrito contesta lo
+        que le preguntaron y el anexo que no se puede leer.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _por_que is _NO_EXISTE:
+            del _por_que
+        try:
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
             # el defecto era el mismo: afirmaban que el valor «se ajusta» o
@@ -25250,7 +27933,53 @@ class GlosaService:
                     logger.warning("[ANEXO-NO-CARGADO] el escrito jura cumplir un anexo")
             except Exception as _e_anx:
                 logger.debug(f"[ANEXO-NO-CARGADO] red no aplicada: {_e_anx}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_4 if n in _lo_que_hay}
+            )
 
+    def _las_cifras_los_datos_y_la_norma_del_tema(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _correcciones,
+        _evidencia_leida,
+        _ficha_vig,
+        _mapa_ids,
+        _parr_tar,
+        _primer_dia,
+        _recibidos,
+        _texto_revisado,
+        _vc,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        dictamen,
+        texto_base,
+        valor_de_la_glosa,
+        valor_raw,
+        _e_cl=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 5 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la cifra que
+        dice el escrito, lo que no se adivina (caso N17), el triage, el CIE-10 y las fechas
+        que ningún PDF trae, los códigos rotulados y la norma citada para el tema
+        equivocado.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _e_cl is _NO_EXISTE:
+            del _e_cl
+        try:
             # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
             # objetaba $19.500 y el texto radicable decía «POR UN VALOR
             # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
@@ -25415,7 +28144,48 @@ class GlosaService:
                     dictamen = _dictamen_norma_ok
             except Exception as _e_nm:
                 logger.debug(f"[NORMA-TEMA-EQUIVOCADO] red final no aplicada: {_e_nm}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_5 if n in _lo_que_hay}
+            )
 
+    def _las_normas_y_las_objeciones(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _correcciones,
+        _evidencia_leida,
+        _primer_dia,
+        _recibidos,
+        _texto_revisado,
+        _vc,
+        codigo_det,
+        contexto_pdf,
+        dictamen,
+        texto_base,
+        _e_ci=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 6 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: las tres redes
+        de normas (el año, el «de» y el artículo), el resto que deja una corrección, la
+        segunda objeción, la pertinencia sin la nota operatoria, las cláusulas que nadie
+        leyó, la objeción de dinero, el sello (2.ª vez) y los avisos de la factura y de a
+        quién le responde.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _e_ci is _NO_EXISTE:
+            del _e_ci
+        try:
             # Foto del texto antes de las tres redes de normas, para saber
             # después si hay que volver a revisar las citas.
             _dictamen_antes_de_las_redes_de_normas = dictamen
@@ -25618,7 +28388,39 @@ class GlosaService:
                         )
             except Exception as _e_psi:
                 logger.debug(f"[PAGADOR-SIN-IDENTIFICAR] aviso no aplicado: {_e_psi}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_6 if n in _lo_que_hay}
+            )
 
+    def _la_factura_y_los_soportes(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _ubic_sin_buscar,
+        _ubicaciones_de_la_ia,
+        arg_ia,
+        codigo_det,
+        dictamen,
+        texto_base,
+        texto_ia,
+    ) -> None:
+        """La revisión de las citas, 7 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la fila pegada
+        de otra factura, la factura que salió del expediente, no radicar sin el soporte de
+        la causal, la ubicación que el motor no halló en Y: y la tanda del 28-10.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        try:
             # 06-10-2026 (GL-4964) — LA FILA PEGADA ES DE OTRA FACTURA. Se usa
             # la del campo, que es la que escribió el auditor, y se avisa: el
             # escrito queda NO LISTO hasta que confirme cuál es.
@@ -25749,7 +28551,48 @@ class GlosaService:
                     )
             except Exception as _e_ai2:  # noqa: BLE001 — sin el dato, como antes
                 logger.debug(f"[ARTICULO-INEXISTENTE] freno no aplicado: {_e_ai2}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_7 if n in _lo_que_hay}
+            )
 
+    def _el_texto_fijo_y_el_auditor_de_la_eps(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _correcciones,
+        _evidencia_leida,
+        _fijo_compra,
+        _sin_soporte_alguno,
+        arg_ia,
+        codigo_det,
+        dictamen,
+        es_ratificacion,
+        modelo_usado,
+        modo_resp,
+        tipo_glosa,
+        verif_citas,
+        x=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 8 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la tanda del
+        29-10, el texto del 17-09 (completo o no se radica), la respuesta que no existe, la
+        glosa de soportes con el folio y el auditor de la EPS antes de radicar.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if x is _NO_EXISTE:
+            del x
+        try:
             # 29-10-2026 (batería del 29-10, N17-2; Yesid: «dale, arregla lo del
             # N17-2»). Después del segundo intento, el escrito de la IA sigue sin
             # pedir el levantamiento: NO LISTO. Solo marca; el texto no se toca.
@@ -25902,7 +28745,58 @@ class GlosaService:
                     dictamen = _dictamen_con_de
             except Exception as _e_pc:
                 logger.debug(f"[PREPOSICION-COMIDA] red final no aplicada: {_e_pc}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_8 if n in _lo_que_hay}
+            )
 
+    def _lo_inventado_y_la_cuenta_soat(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _fecha_servicio,
+        _ficha_vig,
+        _parcial,
+        _parr_dosis,
+        _parr_maos,
+        _parr_tar,
+        argumento_fijo,
+        ctx_oficial,
+        dictamen,
+        valor_raw,
+        _clausulas_contrato=_NO_EXISTE,
+        _val_fact_str=_NO_EXISTE,
+        _val_pact_str=_NO_EXISTE,
+        c=_NO_EXISTE,
+        v=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 9 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: la EPS
+        inventada, las frases absurdas, los marcadores de la plantilla, las alucinaciones
+        del pedido y la cuenta SOAT del contrato.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _clausulas_contrato is _NO_EXISTE:
+            del _clausulas_contrato
+        if _val_fact_str is _NO_EXISTE:
+            del _val_fact_str
+        if _val_pact_str is _NO_EXISTE:
+            del _val_pact_str
+        if c is _NO_EXISTE:
+            del c
+        if v is _NO_EXISTE:
+            del v
+        try:
             # ═══════════════════════════════════════════════════════════
             #  Ronda 5 (16-jun-2026) — RED FINAL EPS inventada.
             #  Evidencia caso 4: con EPS=COOSALUD el dictamen escribió
@@ -26077,7 +28971,55 @@ class GlosaService:
                     dictamen = _dictamen_sin_alucs
             except Exception as _e_alc:
                 logger.debug(f"[ALUCINACIONES-PROMPT] red final no aplicada: {_e_alc}")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_9 if n in _lo_que_hay}
+            )
 
+    def _los_valores_inventados_y_el_freno_soat(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _antes_de_las_limpiezas,
+        _escrito_de_la_ia,
+        _hay_bloque_soat,
+        _parcial,
+        _parr_tar,
+        _textos_del_motor,
+        dictamen,
+        valor_raw,
+        _clausulas_contrato=_NO_EXISTE,
+        _e_sf=_NO_EXISTE,
+        _val_fact_str=_NO_EXISTE,
+        _val_pact_str=_NO_EXISTE,
+        c=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 10 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: los valores
+        inventados y el freno de las cifras SOAT sin fuente.
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _clausulas_contrato is _NO_EXISTE:
+            del _clausulas_contrato
+        if _e_sf is _NO_EXISTE:
+            del _e_sf
+        if _val_fact_str is _NO_EXISTE:
+            del _val_fact_str
+        if _val_pact_str is _NO_EXISTE:
+            del _val_pact_str
+        if c is _NO_EXISTE:
+            del c
+        try:
             # ═══════════════════════════════════════════════════════════
             #  Ronda 13 (24-jun-2026) — RED FINAL valores inventados (Bug J).
             #  Evidencia (24-jun, doppler obstétrica): usuario no aportó
@@ -26186,7 +29128,52 @@ class GlosaService:
                         f"{_cifras_soat_sin_fuente}: NO LISTO hasta que el gestor las escriba "
                         "o las quite"
                     )
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_10 if n in _lo_que_hay}
+            )
 
+    def _las_muletillas_la_eps_y_el_sello(
+        self,
+        data: GlosaInput,
+        _lo_alcanzado: dict,
+        *,
+        _codigos_rotulados,
+        _escrito_de_la_ia,
+        _evidencia_leida,
+        _fecha_servicio,
+        _primer_dia,
+        _recibidos,
+        _revisiones_fallidas,
+        _texto_revisado,
+        _vc,
+        codigo_det,
+        codigos_detectados,
+        dictamen,
+        texto_base,
+        _codigo_del_renglon=_NO_EXISTE,
+        _e_ci=_NO_EXISTE,
+    ) -> None:
+        """La revisión de las citas, 11 de 11.
+
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movido tal cual desde el `try` de
+        `_la_revision_de_las_citas`, con sus comentarios y en el mismo orden: las muletillas
+        normativas, la EPS detectada del texto, el código coherente, el truncamiento y el
+        sello que habla del texto final (3.ª vez).
+
+        Corre dentro de un `try/finally`: lo que alcanzó a crear vuelve en `_lo_alcanzado` aunque algo
+        falle a la mitad, así que el manejador de la etapa ve lo mismo que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _codigo_del_renglon is _NO_EXISTE:
+            del _codigo_del_renglon
+        if _e_ci is _NO_EXISTE:
+            del _e_ci
+        try:
             # ═══════════════════════════════════════════════════════════
             #  Ronda 13 (24-jun-2026) — RED FINAL muletillas normativas
             #  (Bugs D, F, G). Citas-comodín que la IA usaba como relleno
@@ -26342,13 +29329,67 @@ class GlosaService:
                 # Antes, `logger.debug`: el reporte quedaba del texto de antes (A3).
                 logger.warning(f"[REDES-FINALES] no se pudo re-revisar las citas: {_e_rf}")
                 _revisiones_fallidas.append("la segunda revisión de las citas")
+        finally:
+            # Lo que alcanzó a crear vuelve aunque algo falle a la mitad, como cuando estos
+            # renglones vivían en el `try` de `_la_revision_de_las_citas`.
+            _lo_que_hay = locals()
+            _lo_alcanzado.update(
+                {n: _lo_que_hay[n] for n in _SALIDAS_DE_LAS_CITAS_11 if n in _lo_que_hay}
+            )
 
-        except Exception as _e:
-            # Antes, `logger.debug` y a seguir: sin reporte no había hallazgo GRAVE que
-            # frenara, y el escrito salía LISTO sin revisar una cita (A3, 27-11-2026).
-            logger.warning(f"[CONFIDENCE] la revisión de citas falló: {_e}")
-            verif_citas = None
-            _revisiones_fallidas.append("la revisión de las citas")
+    def _si_falla_la_revision_de_las_citas(
+        self,
+        data: GlosaInput,
+        *,
+        _e,
+        _revisiones_fallidas,
+    ) -> dict:
+        """La revisión de las citas: lo que se hace si falla (el `except` de la etapa).
+
+        Fase 2b de la auditoría. Movido tal cual desde el `except` de `_la_revision_de_las_citas`:
+        el aviso, `verif_citas` en None y la revisión fallida anotada. Recibe la excepción con
+        su mismo nombre, y devuelve lo que la etapa lee después.
+        """
+        # Antes, `logger.debug` y a seguir: sin reporte no había hallazgo GRAVE que
+        # frenara, y el escrito salía LISTO sin revisar una cita (A3, 27-11-2026).
+        logger.warning(f"[CONFIDENCE] la revisión de citas falló: {_e}")
+        verif_citas = None
+        _revisiones_fallidas.append("la revisión de las citas")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_CITAS_FALLA}
+
+    def _lo_que_devuelve_la_revision_de_las_citas(
+        self,
+        data: GlosaInput,
+        *,
+        _texto_revisado,
+        dictamen,
+        verif_citas,
+        _cifras_soat_cambiadas=_NO_EXISTE,
+        _cifras_soat_sin_fuente=_NO_EXISTE,
+        _correcciones=_NO_EXISTE,
+        _cuenta_soat_del_contrato=_NO_EXISTE,
+        _primer_dia=_NO_EXISTE,
+        _vc=_NO_EXISTE,
+    ) -> "_LaRevisionDeLasCitas":
+        """La revisión de las citas: lo que devuelve la etapa (su `return`), tal cual.
+
+        Fase 2b de la auditoría. Lo que algún camino no creó (porque el `try` se cortó a la mitad)
+        llega como `_NO_EXISTE` y se borra al empezar, así que el `return` lo lee igual que antes.
+        """
+        # Lo que no existía en la etapa tampoco existe aquí.
+        if _cifras_soat_cambiadas is _NO_EXISTE:
+            del _cifras_soat_cambiadas
+        if _cifras_soat_sin_fuente is _NO_EXISTE:
+            del _cifras_soat_sin_fuente
+        if _correcciones is _NO_EXISTE:
+            del _correcciones
+        if _cuenta_soat_del_contrato is _NO_EXISTE:
+            del _cuenta_soat_del_contrato
+        if _primer_dia is _NO_EXISTE:
+            del _primer_dia
+        if _vc is _NO_EXISTE:
+            del _vc
         return _LaRevisionDeLasCitas(
             dictamen=dictamen,
             verif_citas=verif_citas,
@@ -26359,6 +29400,188 @@ class GlosaService:
             cifras_soat_cambiadas=locals().get("_cifras_soat_cambiadas"),
             cifras_soat_sin_fuente=locals().get("_cifras_soat_sin_fuente"),
             cuenta_soat_del_contrato=locals().get("_cuenta_soat_del_contrato"),
+        )
+
+    async def _la_revision_de_las_citas(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_expediente_vacio,
+        _correcciones_previas,
+        _evidencia_leida,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _fijo_compra,
+        _parcial,
+        _parrafo_de_citas,
+        _primera_del_rips,
+        _primera_soat,
+        _recibidos,
+        _revisiones_fallidas,
+        _rips_servicio,
+        _sin_soporte_alguno,
+        _texto_revisado,
+        _ubicaciones_de_la_ia,
+        argumento_fijo,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        cups_verificado,
+        dictamen,
+        es_extemporanea,
+        es_ratificacion,
+        info_tarifa,
+        modelo_usado,
+        modo_resp,
+        texto_base,
+        tipo_glosa,
+        valor_de_la_glosa,
+        valor_raw,
+        verif_citas,
+        _cuenta_tarifa=None,
+        _dato_del_plan=None,
+        _dictamen_via_qg=None,
+        _ejemplos_gold=None,
+        _ficha_vig=None,
+        _parr_dosis=None,
+        _parr_maos=None,
+        _parr_tar=None,
+        _qg_resultado=None,
+        _quito_la_causal_del_servicio=None,
+        _ubic_sin_buscar=None,
+        arg_ia=None,
+        ctx_oficial=None,
+        texto_ia=None,
+        user_prompt=None,
+        _clausulas_contrato=_NO_EXISTE,
+        _val_fact_str=_NO_EXISTE,
+        _val_pact_str=_NO_EXISTE,
+    ) -> "_LaRevisionDeLasCitas":
+        """Etapa 7 de `analizar`: la revisión de las citas del escrito y sus redes.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        El `try` de la revisión de las citas (1.891 renglones), movido tal cual: la revisión
+        (`verificar_citas`) y las redes finales sobre el escrito.
+
+        Fase 2b (sección 7 de la auditoría: ninguna función de más de 300 renglones): el cuerpo
+        del `try` está, tal cual y en el mismo orden, en 11 tramos, y esta etapa quedó como
+        coordinador, igual que `analizar`. Lo que se va sabiendo vive en `sabido`.
+
+        Lo que cambia es dónde vive el código, no lo que hace. Cada tramo corre su parte dentro de
+        un `try/finally` y deja en lo sabido lo que alcanzó a crear aunque falle a la mitad
+        (`_con_lo_que_alcance`): si algo falla, el manejador y el `return` ven lo mismo que
+        cuando todo estaba en un solo `try`. El manejador (`_si_falla_la_revision_de_las_citas`)
+        y el `return` (`_lo_que_devuelve_la_revision_de_las_citas`) van en sus propios tramos,
+        tal cual.
+
+        No escribe en `self` ni sale a mitad de camino. Lleva `await`, así que es `async`.
+        """
+        # Lo que llegó como `_NO_EXISTE` (no existía en `analizar`) no se guarda: sigue sin existir.
+        sabido: dict = {}
+        _guardar(
+            sabido,
+            {
+                "_aviso_expediente_vacio": _aviso_expediente_vacio,
+                "_correcciones_previas": _correcciones_previas,
+                "_evidencia_leida": _evidencia_leida,
+                "_fecha_servicio": _fecha_servicio,
+                "_fecha_servicio_cierta": _fecha_servicio_cierta,
+                "_fijo_compra": _fijo_compra,
+                "_parcial": _parcial,
+                "_parrafo_de_citas": _parrafo_de_citas,
+                "_primera_del_rips": _primera_del_rips,
+                "_primera_soat": _primera_soat,
+                "_recibidos": _recibidos,
+                "_revisiones_fallidas": _revisiones_fallidas,
+                "_rips_servicio": _rips_servicio,
+                "_sin_soporte_alguno": _sin_soporte_alguno,
+                "_texto_revisado": _texto_revisado,
+                "_ubicaciones_de_la_ia": _ubicaciones_de_la_ia,
+                "argumento_fijo": argumento_fijo,
+                "codigo_det": codigo_det,
+                "codigos_detectados": codigos_detectados,
+                "contexto_pdf": contexto_pdf,
+                "cups_verificado": cups_verificado,
+                "dictamen": dictamen,
+                "es_extemporanea": es_extemporanea,
+                "es_ratificacion": es_ratificacion,
+                "info_tarifa": info_tarifa,
+                "modelo_usado": modelo_usado,
+                "modo_resp": modo_resp,
+                "texto_base": texto_base,
+                "tipo_glosa": tipo_glosa,
+                "valor_de_la_glosa": valor_de_la_glosa,
+                "valor_raw": valor_raw,
+                "verif_citas": verif_citas,
+                "_cuenta_tarifa": _cuenta_tarifa,
+                "_dato_del_plan": _dato_del_plan,
+                "_dictamen_via_qg": _dictamen_via_qg,
+                "_ejemplos_gold": _ejemplos_gold,
+                "_ficha_vig": _ficha_vig,
+                "_parr_dosis": _parr_dosis,
+                "_parr_maos": _parr_maos,
+                "_parr_tar": _parr_tar,
+                "_qg_resultado": _qg_resultado,
+                "_quito_la_causal_del_servicio": _quito_la_causal_del_servicio,
+                "_ubic_sin_buscar": _ubic_sin_buscar,
+                "arg_ia": arg_ia,
+                "ctx_oficial": ctx_oficial,
+                "texto_ia": texto_ia,
+                "user_prompt": user_prompt,
+                "_clausulas_contrato": _clausulas_contrato,
+                "_val_fact_str": _val_fact_str,
+                "_val_pact_str": _val_pact_str,
+            },
+        )
+        try:
+            await _con_lo_que_alcance(
+                sabido, self._la_revision_los_contratos_y_los_cups, data, _ENTRADAS_DE_LAS_CITAS_1
+            )
+            await _con_lo_que_alcance(
+                sabido, self._los_cups_lo_corregido_y_las_cifras, data, _ENTRADAS_DE_LAS_CITAS_2
+            )
+            await _con_lo_que_alcance(
+                sabido, self._la_ficha_el_contrato_y_los_frenos, data, _ENTRADAS_DE_LAS_CITAS_3
+            )
+            await _con_lo_que_alcance(
+                sabido, self._la_tarifa_la_cuenta_y_la_pregunta, data, _ENTRADAS_DE_LAS_CITAS_4
+            )
+            await _con_lo_que_alcance(
+                sabido,
+                self._las_cifras_los_datos_y_la_norma_del_tema,
+                data,
+                _ENTRADAS_DE_LAS_CITAS_5,
+            )
+            await _con_lo_que_alcance(
+                sabido, self._las_normas_y_las_objeciones, data, _ENTRADAS_DE_LAS_CITAS_6
+            )
+            await _con_lo_que_alcance(
+                sabido, self._la_factura_y_los_soportes, data, _ENTRADAS_DE_LAS_CITAS_7
+            )
+            await _con_lo_que_alcance(
+                sabido, self._el_texto_fijo_y_el_auditor_de_la_eps, data, _ENTRADAS_DE_LAS_CITAS_8
+            )
+            await _con_lo_que_alcance(
+                sabido, self._lo_inventado_y_la_cuenta_soat, data, _ENTRADAS_DE_LAS_CITAS_9
+            )
+            await _con_lo_que_alcance(
+                sabido,
+                self._los_valores_inventados_y_el_freno_soat,
+                data,
+                _ENTRADAS_DE_LAS_CITAS_10,
+            )
+            await _con_lo_que_alcance(
+                sabido, self._las_muletillas_la_eps_y_el_sello, data, _ENTRADAS_DE_LAS_CITAS_11
+            )
+        except Exception as _e:
+            _guardar(
+                sabido,
+                self._si_falla_la_revision_de_las_citas(
+                    data, _e=_e, **_tomar(sabido, _ENTRADAS_DE_LAS_CITAS_FALLA)
+                ),
+            )
+        return self._lo_que_devuelve_la_revision_de_las_citas(
+            data, **_tomar(sabido, _ENTRADAS_DE_LAS_CITAS_COLA)
         )
 
     def _la_confianza_y_el_piloto(
@@ -26543,80 +29766,29 @@ class GlosaService:
         _lo_que_queda = locals()
         return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LA_ETAPA_12}
 
-    async def _las_redes_del_final(
+    def _las_redes_de_lo_que_la_glosa_pide(
         self,
         data: GlosaInput,
         *,
-        texto_base,
-        contexto_pdf,
-        info_tarifa,
-        pdfs_raw_para_multimodal,
-        dictamen,
-        score,
-        verif_citas,
-        accion_ia,
-        valor_aceptar_ia,
-        valor_defender_ia,
-        modo_resp,
-        modelo_usado,
-        argumento_fijo,
-        tipo_glosa,
-        prefijo,
-        codigo_det,
-        codigos_detectados,
-        valor_raw,
-        tiene_pdf,
-        tiene_contrato,
-        es_tarifa,
-        _parcial,
         _acept_ips_det,
         _ext_texto_det,
-        _aviso_del_forzado,
-        _evidencia_leida,
-        _fecha_servicio,
-        _rips_servicio,
-        _revisiones_fallidas,
-        _texto_revisado,
-        _recibidos,
-        _anio_del_plan,
-        _rips_del_plan_leido,
-        _aviso_expediente_vacio,
-        _correcciones=None,
-        _vc=None,
-        _primer_dia=None,
-        _aviso_pide_menos=None,
-        _cifras_soat_cambiadas=None,
-        _cifras_soat_sin_fuente=None,
-        _cuenta_soat_del_contrato=None,
-        _cuenta_tarifa=None,
-        _documento_precisado=_NO_EXISTE,
-        _dosis_en_duda_de_lectura=None,
-        _dosis_por_verificar=None,
-        texto_ia=None,
-    ) -> "_LasRedesDelFinal":
-        """Etapa 6 de `analizar`: las redes del final, sobre el escrito ya escrito.
+        dictamen,
+        modelo_usado,
+        modo_resp,
+        score,
+        texto_base,
+        valor_raw,
+    ) -> dict:
+        """Las redes del final, 1 de 7: lo que la glosa pide y el escrito tiene que contestar.
 
-        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
-        Los renglones entre el letrero de la entidad corregida y la etapa 5, movidos tal
-        cual, con sus comentarios y en el mismo orden: los post-validadores que revisan el
-        escrito y le ponen sus avisos (conceptos sin responder, cláusulas citadas, la glosa
-        que supera lo facturado, la contradictoria, la anterior a la factura, la doble
-        glosa, la tarifa, el plan de beneficios, la dosis, la cifra SOAT cambiada, la
-        devolución…) y, al final, los retoques del texto final (1) a (5).
+        Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna
+        función de más de 300 renglones). Movidas tal cual desde `_las_redes_del_final`, con
+        sus comentarios y en el mismo orden: el concepto que el dictamen no respondió, la
+        cláusula que citó la entidad, la lista de la defensa clínica, la extemporaneidad que
+        solo dice el texto y la aceptación parcial que declara el texto.
 
-        No escribe en `self` y no lleva `return`: al terminar devuelve, con los mismos
-        nombres, lo que `analizar` lee después (`_LasRedesDelFinal`). Lleva un `await`
-        (leer el plan de beneficios en otro hilo), así que es `async`, como `analizar`.
-
-        Lo que el tramo leía con `locals().get` porque hay caminos que no lo crean llega
-        igual: `analizar` lo pasa con `locals().get`, y aquí un parámetro es una variable
-        local, así que `locals().get` lo encuentra, o lee None si no venía, como antes.
-        `_vc` se usa solo cuando la revisión de citas ya corrió, y entonces existe.
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
         """
-        # `_documento_precisado` llega como no existía cuando no existe, y se borra: la red del
-        # soporte exigible pregunta si existe (`in locals()`) para saber si escribió la IA.
-        if _documento_precisado is _NO_EXISTE:
-            del _documento_precisado
         # ── Concepto×concepto: post-validador ──
         # Si la glosa tenía varios conceptos y el dictamen omitió alguno,
         # avisamos al gestor con un banner rojo (el concepto omitido se da
@@ -26799,7 +29971,33 @@ class GlosaService:
                 )
         except Exception as _e_ap:
             logger.debug(f"[ACEPTACION-TEXTO] aviso no agregado: {_e_ap}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_1}
 
+    def _las_redes_de_lo_que_no_cuadra(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_del_forzado,
+        _parcial,
+        codigos_detectados,
+        contexto_pdf,
+        dictamen,
+        modo_resp,
+        texto_base,
+        tiene_pdf,
+        valor_raw,
+    ) -> dict:
+        """Las redes del final, 2 de 7: lo que no cuadra entre la glosa, la factura y los soportes.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidas
+        tal cual desde `_las_redes_del_final`, con sus comentarios y en el mismo orden: la
+        glosa que cobra más de lo facturado, la que se contradice, los hechos clínicos sin
+        soporte, los soportes incompletos, la glosa anterior a la radicación, la misma plata
+        objetada dos veces y los casos que decide el auditor (I, L y M).
+
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
+        """
         # ── La glosa cobra más de lo que se facturó (05-08-2026, OT-002) ──
         # Glosa de prueba SO0202 de SUMIMEDICAL: "VALOR FACTURADO $1.500.000
         # ... VALOR GLOSADO $1.850.000". El motor armó toda la defensa
@@ -27003,7 +30201,36 @@ class GlosaService:
         # en el papel (`html_a_texto.quitar_cuadros_de_trabajo`).
         if _aviso_del_forzado and modo_resp == "defender" and not _parcial:
             dictamen = dictamen + recuadro_lo_decide_el_auditor(*_aviso_del_forzado)
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_2}
 
+    def _las_redes_del_cobro_doble_y_la_historia(
+        self,
+        data: GlosaInput,
+        *,
+        _parcial,
+        argumento_fijo,
+        codigo_det,
+        codigos_detectados,
+        contexto_pdf,
+        dictamen,
+        modo_resp,
+        pdfs_raw_para_multimodal,
+        texto_base,
+        texto_ia,
+        tiene_pdf,
+        tipo_glosa,
+    ) -> dict:
+        """Las redes del final, 3 de 7: el cobro doble, las cantidades y lo que prueba la historia.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidas
+        tal cual desde `_las_redes_del_final`, con sus comentarios y en el mismo orden: el
+        cobro doble concreto y la diferencia de cantidades (los decide el auditor), la frase
+        que la glosa le manda escribir a la respuesta y el hecho que solo prueba la historia
+        clínica.
+
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
+        """
         # ── Cobro doble concreto: lo decide el auditor (30-09-2026) ──────
         # Aprobado por Yesid: el motor no niega un cobro doble que la entidad
         # precisa sin tener con qué probarlo, y le deja la decisión al auditor.
@@ -27211,7 +30438,44 @@ class GlosaService:
                     break
         except Exception as _e_hf:
             logger.debug(f"[HECHO-SIN-HC] freno no aplicado: {_e_hf}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_3}
 
+    def _las_redes_de_lo_que_se_afirma_sin_respaldo(
+        self,
+        data: GlosaInput,
+        *,
+        _aviso_expediente_vacio,
+        argumento_fijo,
+        codigo_det,
+        contexto_pdf,
+        dictamen,
+        modo_resp,
+        prefijo,
+        texto_base,
+        texto_ia,
+        _documento_precisado=_NO_EXISTE,
+        _e_ap=_NO_EXISTE,
+        html_escape=_NO_EXISTE,
+    ) -> dict:
+        """Las redes del final, 4 de 7: lo que el escrito afirma o copia sin respaldo.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidas
+        tal cual desde `_las_redes_del_final`, con sus comentarios y en el mismo orden: el
+        soporte que el anexo sí exige llamado «no exigible», el régimen propio contestado con
+        el plan de las EPS, el art. 168 de la Ley 100 a un régimen del art. 279, el plan de
+        sanidad sin su texto, las instrucciones del motor y la orden «por su nombre» copiadas
+        en el escrito, y el «SE ADJUNTA» con el expediente vacío.
+
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
+        """
+        # Lo que no existía en `_las_redes_del_final` tampoco existe aquí.
+        if _documento_precisado is _NO_EXISTE:
+            del _documento_precisado
+        if _e_ap is _NO_EXISTE:
+            del _e_ap
+        if html_escape is _NO_EXISTE:
+            del html_escape
         # ── El soporte que el anexo SÍ exige, llamado «no exigible» (13-10-2026) ──
         # Batería 9c39ebc3 (N08-2, N08-3, N23-3); decisión de Yesid: «Quitar el
         # empuje y frenar». Si el escrito llama «no exigible», «adicional», «no
@@ -27457,7 +30721,45 @@ class GlosaService:
                     logger.warning("[ADJUNTA-SIN-SOPORTES] el escrito dice que adjunta algo")
         except Exception as _e_as:
             logger.debug(f"[ADJUNTA-SIN-SOPORTES] freno no aplicado: {_e_as}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_4}
 
+    async def _las_redes_de_las_fechas_el_plan_y_las_cuentas(
+        self,
+        data: GlosaInput,
+        *,
+        _anio_del_plan,
+        _aviso_pide_menos,
+        _cuenta_tarifa,
+        _fecha_servicio,
+        _primer_dia,
+        _rips_del_plan_leido,
+        _rips_servicio,
+        dictamen,
+        info_tarifa,
+        texto_base,
+        _e_cs=_NO_EXISTE,
+        _e_ct=_NO_EXISTE,
+        html_escape=_NO_EXISTE,
+    ) -> dict:
+        """Las redes del final, 5 de 7: la plata que se pide, las fechas, el plan y las cuentas.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidas
+        tal cual desde `_las_redes_del_final`, con sus comentarios y en el mismo orden: el
+        escrito que pide menos de lo que la entidad ya reconoció, la fecha del servicio que
+        falta, el plan de beneficios sin el año de la atención, el documento que le da
+        instrucciones al auditor, la cuenta SOAT del motor y la cuenta de la tarifa que
+        favorece a la entidad.
+
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
+        """
+        # Lo que no existía en `_las_redes_del_final` tampoco existe aquí.
+        if _e_cs is _NO_EXISTE:
+            del _e_cs
+        if _e_ct is _NO_EXISTE:
+            del _e_ct
+        if html_escape is _NO_EXISTE:
+            del html_escape
         # ── El escrito pide menos plata de la que la entidad ya reconoció ──
         # 15-09-2026 (Dispensario, texto fijo DMBUG). El aviso se arma allá
         # arriba y se pega aquí, con los demás avisos del motor, fuera del
@@ -27658,7 +30960,42 @@ class GlosaService:
                 )
         except Exception as _e_ct:
             logger.debug(f"[CUENTA-TARIFA] aviso no agregado: {_e_ct}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_5}
 
+    def _las_redes_de_la_tarifa_y_la_dosis(
+        self,
+        data: GlosaInput,
+        *,
+        _cifras_soat_cambiadas,
+        _cifras_soat_sin_fuente,
+        _cuenta_soat_del_contrato,
+        _dosis_en_duda_de_lectura,
+        _dosis_por_verificar,
+        _parcial,
+        argumento_fijo,
+        dictamen,
+        es_tarifa,
+        info_tarifa,
+        modo_resp,
+        texto_base,
+        tiene_contrato,
+        valor_raw,
+        html_escape=_NO_EXISTE,
+    ) -> dict:
+        """Las redes del final, 6 de 7: la tarifa, el SOAT, la dosis y lo que se acepta.
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidas
+        tal cual desde `_las_redes_del_final`, con sus comentarios y en el mismo orden: lo
+        objetado que supera la tarifa de referencia, el SOAT pleno sin contrato, el contrato
+        apartado que daría un excedente, la dosis que los soportes no prueban, el escrito que
+        acepta sin que el auditor haya aceptado y la cifra SOAT que cambió una limpieza.
+
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
+        """
+        # Lo que no existía en `_las_redes_del_final` tampoco existe aquí.
+        if html_escape is _NO_EXISTE:
+            del html_escape
         # ── Lo objetado supera la tarifa de referencia: lo decide el auditor ──
         # 09-10-2026 (batería 71cab92a, N17; decisión de Yesid: «Institucional,
         # como referencia»). Sin el CUPS en el anexo (o sin contrato que rija),
@@ -27829,7 +31166,42 @@ class GlosaService:
                 list(locals().get("_cuenta_soat_del_contrato") or []),
                 sin_fuente=list(locals().get("_cifras_soat_sin_fuente") or []),
             )
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_6}
 
+    def _la_devolucion_y_los_retoques_del_final(
+        self,
+        data: GlosaInput,
+        *,
+        _correcciones,
+        _evidencia_leida,
+        _primer_dia,
+        _recibidos,
+        _revisiones_fallidas,
+        _texto_revisado,
+        _vc,
+        codigo_det,
+        dictamen,
+        texto_base,
+        verif_citas,
+        _e_cs=_NO_EXISTE,
+        c=_NO_EXISTE,
+    ) -> dict:
+        """Las redes del final, 7 de 7: la devolución y los retoques del texto final (1) a (5).
+
+        Fase 2b de la auditoría (sección 7: ninguna función de más de 300 renglones). Movidos
+        tal cual desde `_las_redes_del_final`, con sus comentarios y en el mismo orden: el
+        aviso de que no es una glosa sino una devolución, y lo último que se le hace al texto
+        antes de entregarlo (la comilla sin pareja, el sello y el freno del gate, que hablan
+        del texto final).
+
+        Devuelve, con los mismos nombres, lo que `_las_redes_del_final` lee después.
+        """
+        # Lo que no existía en `_las_redes_del_final` tampoco existe aquí.
+        if _e_cs is _NO_EXISTE:
+            del _e_cs
+        if c is _NO_EXISTE:
+            del c
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
         # respondió con el formato de glosa de facturación, porque el único
@@ -27927,6 +31299,251 @@ class GlosaService:
                 logger.info(f"[QG] freno al día con el texto final: {_frenos_levantados}")
         except Exception as _e_fg:  # noqa: BLE001 — el freno se queda como lo puso el gate
             logger.warning(f"[QG] no se pudo volver a mirar el freno del gate: {_e_fg}")
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_LAS_REDES_7}
+
+    async def _las_redes_del_final(
+        self,
+        data: GlosaInput,
+        *,
+        texto_base,
+        contexto_pdf,
+        info_tarifa,
+        pdfs_raw_para_multimodal,
+        dictamen,
+        score,
+        verif_citas,
+        accion_ia,
+        valor_aceptar_ia,
+        valor_defender_ia,
+        modo_resp,
+        modelo_usado,
+        argumento_fijo,
+        tipo_glosa,
+        prefijo,
+        codigo_det,
+        codigos_detectados,
+        valor_raw,
+        tiene_pdf,
+        tiene_contrato,
+        es_tarifa,
+        _parcial,
+        _acept_ips_det,
+        _ext_texto_det,
+        _aviso_del_forzado,
+        _evidencia_leida,
+        _fecha_servicio,
+        _rips_servicio,
+        _revisiones_fallidas,
+        _texto_revisado,
+        _recibidos,
+        _anio_del_plan,
+        _rips_del_plan_leido,
+        _aviso_expediente_vacio,
+        _correcciones=None,
+        _vc=None,
+        _primer_dia=None,
+        _aviso_pide_menos=None,
+        _cifras_soat_cambiadas=None,
+        _cifras_soat_sin_fuente=None,
+        _cuenta_soat_del_contrato=None,
+        _cuenta_tarifa=None,
+        _documento_precisado=_NO_EXISTE,
+        _dosis_en_duda_de_lectura=None,
+        _dosis_por_verificar=None,
+        texto_ia=None,
+    ) -> "_LasRedesDelFinal":
+        """Etapa 6 de `analizar`: las redes del final, sobre el escrito ya escrito.
+
+        10-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones entre el letrero de la entidad corregida y la etapa 5, movidos tal
+        cual, con sus comentarios y en el mismo orden: los post-validadores que revisan el
+        escrito y le ponen sus avisos (conceptos sin responder, cláusulas citadas, la glosa
+        que supera lo facturado, la contradictoria, la anterior a la factura, la doble
+        glosa, la tarifa, el plan de beneficios, la dosis, la cifra SOAT cambiada, la
+        devolución…) y, al final, los retoques del texto final (1) a (5).
+
+        No escribe en `self` y no lleva `return`: al terminar devuelve, con los mismos
+        nombres, lo que `analizar` lee después (`_LasRedesDelFinal`). Lleva un `await`
+        (leer el plan de beneficios en otro hilo), así que es `async`, como `analizar`.
+
+        Lo que el tramo leía con `locals().get` porque hay caminos que no lo crean llega
+        igual: `analizar` lo pasa con `locals().get`, y aquí un parámetro es una variable
+        local, así que `locals().get` lo encuentra, o lee None si no venía, como antes.
+        `_vc` se usa solo cuando la revisión de citas ya corrió, y entonces existe.
+        """
+        # `_documento_precisado` llega como no existía cuando no existe, y se borra: la red del
+        # soporte exigible pregunta si existe (`in locals()`) para saber si escribió la IA.
+        if _documento_precisado is _NO_EXISTE:
+            del _documento_precisado
+        # Movido tal cual a `_las_redes_de_lo_que_la_glosa_pide` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_1 = self._las_redes_de_lo_que_la_glosa_pide(
+            data,
+            _acept_ips_det=_acept_ips_det,
+            _ext_texto_det=_ext_texto_det,
+            dictamen=dictamen,
+            modelo_usado=modelo_usado,
+            modo_resp=modo_resp,
+            score=score,
+            texto_base=texto_base,
+            valor_raw=valor_raw,
+        )
+        dictamen = _las_redes_1["dictamen"]
+        score = _las_redes_1["score"]
+        if _las_redes_1["_e_ap"] is not _NO_EXISTE:
+            _e_ap = _las_redes_1["_e_ap"]
+
+        # Movido tal cual a `_las_redes_de_lo_que_no_cuadra` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_2 = self._las_redes_de_lo_que_no_cuadra(
+            data,
+            _aviso_del_forzado=_aviso_del_forzado,
+            _parcial=_parcial,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            dictamen=dictamen,
+            modo_resp=modo_resp,
+            texto_base=texto_base,
+            tiene_pdf=tiene_pdf,
+            valor_raw=valor_raw,
+        )
+        dictamen = _las_redes_2["dictamen"]
+        if _las_redes_2["_e_cs"] is not _NO_EXISTE:
+            _e_cs = _las_redes_2["_e_cs"]
+        if _las_redes_2["_e_ct"] is not _NO_EXISTE:
+            _e_ct = _las_redes_2["_e_ct"]
+
+        # Movido tal cual a `_las_redes_del_cobro_doble_y_la_historia` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_3 = self._las_redes_del_cobro_doble_y_la_historia(
+            data,
+            _parcial=_parcial,
+            argumento_fijo=argumento_fijo,
+            codigo_det=codigo_det,
+            codigos_detectados=codigos_detectados,
+            contexto_pdf=contexto_pdf,
+            dictamen=dictamen,
+            modo_resp=modo_resp,
+            pdfs_raw_para_multimodal=pdfs_raw_para_multimodal,
+            texto_base=texto_base,
+            texto_ia=texto_ia,
+            tiene_pdf=tiene_pdf,
+            tipo_glosa=tipo_glosa,
+        )
+        dictamen = _las_redes_3["dictamen"]
+        if _las_redes_3["accion_ia"] is not _NO_EXISTE:
+            accion_ia = _las_redes_3["accion_ia"]
+        if _las_redes_3["c"] is not _NO_EXISTE:
+            c = _las_redes_3["c"]
+        if _las_redes_3["html_escape"] is not _NO_EXISTE:
+            html_escape = _las_redes_3["html_escape"]
+        if _las_redes_3["valor_aceptar_ia"] is not _NO_EXISTE:
+            valor_aceptar_ia = _las_redes_3["valor_aceptar_ia"]
+        if _las_redes_3["valor_defender_ia"] is not _NO_EXISTE:
+            valor_defender_ia = _las_redes_3["valor_defender_ia"]
+
+        # Movido tal cual a `_las_redes_de_lo_que_se_afirma_sin_respaldo` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_4 = self._las_redes_de_lo_que_se_afirma_sin_respaldo(
+            data,
+            _aviso_expediente_vacio=_aviso_expediente_vacio,
+            argumento_fijo=argumento_fijo,
+            codigo_det=codigo_det,
+            contexto_pdf=contexto_pdf,
+            dictamen=dictamen,
+            modo_resp=modo_resp,
+            prefijo=prefijo,
+            texto_base=texto_base,
+            texto_ia=texto_ia,
+            _documento_precisado=locals().get("_documento_precisado", _NO_EXISTE),
+            _e_ap=locals().get("_e_ap", _NO_EXISTE),
+            html_escape=locals().get("html_escape", _NO_EXISTE),
+        )
+        dictamen = _las_redes_4["dictamen"]
+        if _las_redes_4["html_escape"] is not _NO_EXISTE:
+            html_escape = _las_redes_4["html_escape"]
+
+        # Movido tal cual a `_las_redes_de_las_fechas_el_plan_y_las_cuentas` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_5 = await self._las_redes_de_las_fechas_el_plan_y_las_cuentas(
+            data,
+            _anio_del_plan=_anio_del_plan,
+            _aviso_pide_menos=_aviso_pide_menos,
+            _cuenta_tarifa=_cuenta_tarifa,
+            _fecha_servicio=_fecha_servicio,
+            _primer_dia=_primer_dia,
+            _rips_del_plan_leido=_rips_del_plan_leido,
+            _rips_servicio=_rips_servicio,
+            dictamen=dictamen,
+            info_tarifa=info_tarifa,
+            texto_base=texto_base,
+            _e_cs=locals().get("_e_cs", _NO_EXISTE),
+            _e_ct=locals().get("_e_ct", _NO_EXISTE),
+            html_escape=locals().get("html_escape", _NO_EXISTE),
+        )
+        dictamen = _las_redes_5["dictamen"]
+        if _las_redes_5["_e_cs"] is not _NO_EXISTE:
+            _e_cs = _las_redes_5["_e_cs"]
+        if _las_redes_5["accion_ia"] is not _NO_EXISTE:
+            accion_ia = _las_redes_5["accion_ia"]
+        if _las_redes_5["html_escape"] is not _NO_EXISTE:
+            html_escape = _las_redes_5["html_escape"]
+        if _las_redes_5["valor_aceptar_ia"] is not _NO_EXISTE:
+            valor_aceptar_ia = _las_redes_5["valor_aceptar_ia"]
+        if _las_redes_5["valor_defender_ia"] is not _NO_EXISTE:
+            valor_defender_ia = _las_redes_5["valor_defender_ia"]
+
+        # Movido tal cual a `_las_redes_de_la_tarifa_y_la_dosis` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_6 = self._las_redes_de_la_tarifa_y_la_dosis(
+            data,
+            _cifras_soat_cambiadas=_cifras_soat_cambiadas,
+            _cifras_soat_sin_fuente=_cifras_soat_sin_fuente,
+            _cuenta_soat_del_contrato=_cuenta_soat_del_contrato,
+            _dosis_en_duda_de_lectura=_dosis_en_duda_de_lectura,
+            _dosis_por_verificar=_dosis_por_verificar,
+            _parcial=_parcial,
+            argumento_fijo=argumento_fijo,
+            dictamen=dictamen,
+            es_tarifa=es_tarifa,
+            info_tarifa=info_tarifa,
+            modo_resp=modo_resp,
+            texto_base=texto_base,
+            tiene_contrato=tiene_contrato,
+            valor_raw=valor_raw,
+            html_escape=locals().get("html_escape", _NO_EXISTE),
+        )
+        _dosis_duda = _las_redes_6["_dosis_duda"]
+        dictamen = _las_redes_6["dictamen"]
+        if _las_redes_6["accion_ia"] is not _NO_EXISTE:
+            accion_ia = _las_redes_6["accion_ia"]
+        if _las_redes_6["valor_aceptar_ia"] is not _NO_EXISTE:
+            valor_aceptar_ia = _las_redes_6["valor_aceptar_ia"]
+        if _las_redes_6["valor_defender_ia"] is not _NO_EXISTE:
+            valor_defender_ia = _las_redes_6["valor_defender_ia"]
+
+        # Movido tal cual a `_la_devolucion_y_los_retoques_del_final` (partir `_las_redes_del_final`, como la Fase 2). Lo que algún
+        # camino no crea va y vuelve como no existía (`_NO_EXISTE`).
+        _las_redes_7 = self._la_devolucion_y_los_retoques_del_final(
+            data,
+            _correcciones=_correcciones,
+            _evidencia_leida=_evidencia_leida,
+            _primer_dia=_primer_dia,
+            _recibidos=_recibidos,
+            _revisiones_fallidas=_revisiones_fallidas,
+            _texto_revisado=_texto_revisado,
+            _vc=_vc,
+            codigo_det=codigo_det,
+            dictamen=dictamen,
+            texto_base=texto_base,
+            verif_citas=verif_citas,
+            _e_cs=locals().get("_e_cs", _NO_EXISTE),
+            c=locals().get("c", _NO_EXISTE),
+        )
+        _correcciones = _las_redes_7["_correcciones"]
+        dictamen = _las_redes_7["dictamen"]
+        verif_citas = _las_redes_7["verif_citas"]
         return _LasRedesDelFinal(
             dictamen=dictamen,
             verif_citas=verif_citas,
@@ -30109,81 +33726,6 @@ class GlosaService:
         ultimo_error: Exception = Exception("Groq: sin intentos")
         primer_error: Optional[Exception] = None
 
-        _ANTI_COPIA_PREFIX = (
-            "ATENCION CRITICA — INSTRUCCIONES OBLIGATORIAS PARA EL MODELO:\n\n"
-            "1. PROHIBIDO copia-pega del prompt. NO uses frases de los ESQUELETOS, "
-            "placeholders, listas, ejemplos. Cada frase DEBE redactarse desde cero "
-            "usando exclusivamente los DATOS DEL CASO concretos. "
-            # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): con plantilla del
-            # banco, el caso manda copiarla, y este punto y el molde del 5 lo
-            # contradecían; la IA lo leía primero.
-            "Si el caso trae una plantilla del banco HUS (el bloque 'PLANTILLA(S) "
-            "JURÍDICA(S) BASE — BANCO HUS'), la plantilla manda sobre este punto y sobre "
-            "el molde del punto 5: se copia como dice ese bloque, con el parrafo "
-            "'FRENTE A LA GLOSA...' cuando ese bloque lo pide.\n\n"
-            "2. PROHIBIDAS estas frases (las usaron antes y sonaron a plantilla):\n"
-            "   - 'siendo este el sustento normativo principal'\n"
-            "   - 'queda en firme la presente glosa'\n"
-            "   - 'EL VALOR INDICADO EN EL EXPEDIENTE' / 'CUPS INDICADO EN EL EXPEDIENTE'\n"
-            "   - 'DESCRIPCION DEL SERVICIO + CUPS' / cualquier placeholder con corchetes\n\n"
-            "3. SIN DATOS = TEXTO NATURAL:\n"
-            "   - Si falta valor: 'el valor objetado consignado en el expediente'\n"
-            "   - Si falta CUPS: 'el procedimiento facturado conforme al CUPS de la factura'\n"
-            "   - Si falta medico: 'el medico tratante registrado en historia clinica'\n\n"
-            "4. NUNCA inventes: cifras, codigos CUPS, nombres, fechas, numeros de contrato.\n\n"
-            "5. ESTRUCTURA OBLIGATORIA (4 parrafos NO numerados):\n"
-            # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-14). Pedía
-            # «…SOBRE EL CODIGO [CODIGO REAL]… FACTURADO POR [VALOR REAL]», contra
-            # el system («NO escribas "SOBRE EL CODIGO [X]"») y contra el BLOQUE 1,
-            # que sin valor facturado dice que no se escriba ni se iguale a lo
-            # objetado (20 de los 23 casos no lo traen). N10 siguiendo este molde:
-            # «FACTURADO POR $ 640.000», que es lo objetado, y el motor borraba el
-            # código CO0801 con su «SOBRE EL CODIGO».
-            "   P1 IDENTIFICACION (40-60 palabras): 'ESE HUS NO ACEPTA LA GLOSA [CODIGO REAL] "
-            "POR CONCEPTO DE [TIPO COMPLETO], INTERPUESTA POR [ENTIDAD], RESPECTO DEL "
-            "[SERVICIO], POR VALOR OBJETADO DE [VALOR REAL]...'. El valor facturado, solo si "
-            "el BLOQUE 1 lo trae; nunca lo iguales a lo objetado.\n"
-            "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
-            "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas. "
-            # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3; antes N18): con este
-            # molde la IA negó la diferencia de cantidades y el cobro doble que la
-            # entidad precisaba, aunque el caso le dijera que no los negara.
-            # 13-10-2026 (R1-16): con el rótulo entero. «REGLA DE ESTE CASO» a
-            # secas es también el del aviso sin soportes y el del inventario de
-            # soportes, y este punto se activaba en los 23 casos.
-            "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
-            "(cobro doble o diferencia de cantidades), esa manda sobre este molde. "
-            # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): la misma regla,
-            # para el hecho que no se puede desmentir sin la historia clínica.
-            "Lo mismo si la regla es la de un hecho que afirma la entidad y que no se "
-            "puede desmentir sin la historia clinica: ese hecho no se niega. "
-            # 13-10-2026 (pedido del grupo de soportes de la batería 9c39ebc3).
-            "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
-            "molde no autoriza a decir que un documento esta, reposa o consta en el "
-            "expediente.\n"
-            # 14-10-2026 (batería b5dd0fd1, H04): pedía «su numero exacto (Art. X
-            # Ley YYYY/AAAA)» en toda llamada, también en la autocrítica, y la IA
-            # le ponía artículo a la norma que el caso le daba sin él: «LEY 1562
-            # DE 2012, ARTÍCULO 12» (N11-1), «LEY 100 DE 1993, ARTÍCULO 12»
-            # (N15-2), los dos con un contenido que no tienen.
-            "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales por su numero "
-            "(Ley YYYY/AAAA); el articulo, solo si este prompt lo trae con su texto; si no, "
-            "la norma sin articulo. Entre comillas va SOLO texto copiado al pie de la letra "
-            "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
-            "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
-            # 08-10-2026: aquí se pedían, en toda respuesta, los 10 días del art. 57
-            # y los correos de Cartera. El system prompt los prohíbe («REGLA DURA»)
-            # y `limpiar_cierre_extemporanea_indebido` los borra en una defensa
-            # normal; el validador los exige solo en ratificadas y extemporáneas
-            # (las de aseguradoras y ARL las escribe la IA). Van antes de la
-            # petición: `truncar_despues_de_levantamiento` corta lo de después.
-            "   P4 PETICION: cierra con 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.' Sin "
-            "plazos, sin correos y sin escalera procesal. Solo si el caso es una glosa "
-            "RATIFICADA o EXTEMPORANEA, escribe justo ANTES de esa peticion: "
-            "'COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.'\n\n"
-            "6. SALIDA EN XML estricto: <paciente>, <servicio>, <contrato>, <tarifa>, "
-            "<normas_clave>, <argumento>. NADA fuera de tags.\n\n"
-        )
         # 13-11-2026: con la regla de MG-01, el segundo párrafo no pide razones.
         system_reforzado = (
             encabezado_de_groq_para_el_caso(_ANTI_COPIA_PREFIX, system, user) + system
