@@ -106,6 +106,9 @@ tools\autodeploy_motor_local.cmd YA
     pantalla: 116 pasaron.
 - Verificador completo (`bash scripts/verificar.sh`), con todo lo de esta
   sesión: **VERDE**, 40.333 pruebas pasaron y 259 se saltaron, en 18 min 45 s.
+- El mismo verificador después de traer `motor-glosas` al día (con el #1523 y
+  el #1525): **VERDE**, 40.475 pruebas pasaron y 259 se saltaron, en 21 min
+  46 s.
 - Documentos:
   - `docs/DECISIONES_DEL_AUDITOR.md`: la Policía en DGH-16, más P-324 y P-325;
   - `docs/OBJECIONES_DGH_WEB.md`: el renglón de la Policía.

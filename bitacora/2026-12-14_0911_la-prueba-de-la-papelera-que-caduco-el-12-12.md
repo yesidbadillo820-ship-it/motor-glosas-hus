@@ -9,13 +9,16 @@ días (`DIAS_PARA_RESTAURAR`, en `app/services/papelera.py`), así que desde el
 12-12-2026 la lista salía vacía. Fallaba también sola, y fallaba igual en la
 rama principal: era la fecha, no el código.
 
-**El arreglo** (solo en la prueba; la papelera no se tocó). La prueba fija el
-reloj de la papelera en el 20-11-2026, ocho días después del borrado. Todo lo
-demás que revisa sigue igual: el motivo, la hora de Bogotá («12/11/2026
-13:05:09»), quién la borró, el estado, la factura y el valor.
+**El arreglo de este chat** (solo en la prueba; la papelera no se tocó). La
+prueba fijaba el reloj de la papelera en el 20-11-2026, ocho días después del
+borrado. Antes: 1 falló y 59 pasaron en ese archivo. Después: 60 pasaron.
 
-**Comprobado.** Antes: 1 falló y 59 pasaron en ese archivo. Después: 60
-pasaron. Ninguna otra prueba pone a mano una fecha de borrado en la papelera.
+**El que quedó es el del #1525.** El mismo 14-12, el #1525 («Pruebas que se
+vencen solas») arregló la misma prueba, y entró primero a `motor-glosas`. Ese
+arreglo también fija el reloj, y además pone la fecha del borrado en «ayer» y
+no en un día fijo. Al traer `motor-glosas` al día, los dos arreglos chocaron en
+los mismos renglones, y quedó el del #1525 tal cual. Este PR ya no cambia ese
+archivo.
 
 #### PENDIENTE
 
@@ -27,6 +30,7 @@ Nada de este frente.
 
 #### CHANGELOG
 
-- `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`: en
-  `test_trae_por_que_cuando_y_quien`, `monkeypatch` de `papelera.ahora_utc` al
-  20-11-2026 15:00 UTC.
+- `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`: quedó igual a
+  `motor-glosas`, con el arreglo del #1525. El de este chat (un `monkeypatch`
+  de `papelera.ahora_utc` al 20-11-2026) quedó en el commit `4bd99d86` y no
+  llega a la rama principal.

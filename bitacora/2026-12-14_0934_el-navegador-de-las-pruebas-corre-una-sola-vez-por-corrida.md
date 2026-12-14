@@ -115,3 +115,7 @@ la carpeta temporal de la corrida, con su hora, y la memoria cada 2 segundos.
   - si sin xdist no pasa por el JSON, falla 1.
 
   El archivo quedó idéntico después de cada prueba.
+- Después de traer `motor-glosas` al día (con el #1523 y el #1525), el
+  verificador completo salió **VERDE**: 40.475 pruebas pasaron y 259 se
+  saltaron, en 21 min 46 s. `trabajo.js`, `recarga.js` y
+  `bandeja_navegable.js` corrieron una vez cada uno.
