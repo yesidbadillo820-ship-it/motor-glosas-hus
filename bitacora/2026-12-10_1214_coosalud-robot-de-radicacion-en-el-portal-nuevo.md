@@ -673,6 +673,106 @@ los `.cmd`, y esa no estaba entre ellas. Con un `.cmd` nuevo se corren todas las
 revisan los bots de Windows (`tests/test_tools/test_los_bots_*.py` y las demás de la
 lista del CHANGELOG).
 
+#### 14-12-2026, mañana — el informe de todos los errores, y cada acuse solo en su ENV (v8)
+
+Yesid pidió dos cosas. La primera: «sacame el informe de todos los errores que se tuvieron
+desde un inicio todo esos errores de tipificacion, todo desde que empezamos con eso». La
+segunda: «necesito organizar los "[…]\COOSALUD\DESCARGAS DE ACUSE" en sus respectivas
+carpetas como se habia acordado, dejandolos solo asi». De ejemplo mandó
+`KARIN\ENV-239688-`, con sus dos acuses, IMG y RIPS. Lo del informe quedó al final de
+CO-40, y lo de los acuses como CO-43.
+
+**El informe de errores, en Excel (CO-40).** Sale de lo que el robot dejó en la carpeta de
+salida. Yesid lo mandó en `ERRORES_COOSALUD_PARA_CLAUDE.zip`:
+- los 8 registros (`REGISTRO_RADICACION*.csv`);
+- las correcciones en `\\prime` (`CORRECCIONES_EN_PRIME*.csv`);
+- el Excel de «Mis facturas» del 12-12 a las 11:37.
+
+Los registros van del 10-12 a las 12:35 al 11-12 a las 17:25: 12.502 renglones, de 4.638
+facturas. Se le entregó en el chat `INFORME_ERRORES_COOSALUD_14122026.xlsx`, con cinco
+hojas:
+- RESUMEN;
+- ERRORES: 4.021 filas, una por cada error de cada factura, con qué hacer;
+- TIPIFICACIÓN: los 1.942 nombres que el robot arregló solo;
+- DEVUELTAS: 23;
+- SIN RADICAR AL CORTE: 439.
+
+Lo que mostró:
+- 1.813 facturas tuvieron algún error. En 1.349 ya está todo resuelto, y 464 tienen algo
+  pendiente.
+- Por grupo, en facturas, con las que siguen sin resolver entre paréntesis:
+
+  | Grupo | Facturas | Sin resolver |
+  |---|---|---|
+  | Tipificación | 1.482 | 90 |
+  | Falta el XML, el RIPS o el CUV | 163 | 54 |
+  | Archivo que por dentro es de otra factura | 117 | 71 |
+  | CUV rechazado por el Ministerio | 4 | 1 |
+  | Soporte que pide el portal | 359 | 351 |
+  | El portal o el robot | 29 | 20 |
+  | Acuse | 4 | 2 |
+  | Devueltas por COOSALUD | 23 | 23 |
+
+  De las devueltas, 22 son DE1601 (no afiliado) y 1 es DE5601 (fuera del plazo).
+- En la tipificación, lo que más salió:
+  - la copia de la factura con solo el número: 860, y el robot las quitó todas a
+    `QUITADOS_DE_PRIME`;
+  - PDF sin tipificar: 563, de las que 80 siguen sin resolver;
+  - `.PDF` en mayúscula: 540;
+  - XML con otro nombre: 153;
+  - RIPS o CUV con otro nombre: 150.
+- Sin radicar al corte quedaron 439: LILIANA 183, SOFIA 157 y KARIN 99.
+- Ningún mensaje del registro quedó sin clasificar.
+- Se comprobó aparte, con los archivos tal como llegaron y sin pasar por el programa:
+  - de las 4.638 facturas, la última vez quedaron 4.199 RADICADA y 439 en REVISAR;
+  - «Mis facturas» trae 4.201: 4.178 pendientes de auditoría y 23 devueltas;
+  - los 1.942 renglones de TIPIFICACIÓN son los de las correcciones (498 + 598 + 479 +
+    367).
+- Lo que se haya corregido o radicado después del corte no sale. Para tenerlo al día, se
+  vuelve a sacar con el programa nuevo (abajo).
+
+**Los acuses, cada uno solo en su ENV (CO-43).** La v8 todavía no estaba fusionada. Por eso
+se le dieron a Yesid cuatro bloques de PowerShell, para correr en sesión normal:
+- el 1 deja el programa `mover_acuses_al_env.py` en la carpeta de salida de D: y revisa
+  sin cambiar nada;
+- el 2 pasa los acuses;
+- el 3 deshace;
+- el 4 junta en un ZIP lo que hay que mandarle a Claude.
+
+Corrió el 1 y el 2 a las 08:44:
+- los 4.199 acuses de DESCARGAS ya estaban iguales en su ENV, con la misma huella SHA-256,
+  porque la v7 los había copiado. Se quitaron de DESCARGAS, y el respaldo quedó en
+  `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026\ACUSES_QUITADOS_DE_DESCARGAS_14122026_084422`;
+- en DESCARGAS quedó un solo archivo, `Thumbs.db`. No es un acuse: Windows lo hace para
+  mostrar las miniaturas;
+- lo hecho quedó en `MOVER_ACUSES_14122026_084422.csv`, en la misma carpeta de salida.
+  Para deshacer, se corre el bloque 3: llama al mismo programa con `--deshacer` y esa
+  lista.
+
+Ese programa no va al repositorio: lo mismo lo hace ahora la v8 del robot.
+
+**La v8 del robot: el acuse pasa a su ENV.** La opción 6 (ORGANIZAR ACUSES), y el modo TODO
+al final de cada vuelta, ya no copian el acuse: lo pasan a su ENV, y sale de DESCARGAS. Si
+en el ENV ya está igual, el de DESCARGAS va a `ACUSES_QUITADOS_DE_DESCARGAS`, en la
+carpeta de salida. En DESCARGAS solo se queda lo que hay que revisar:
+- si en el ENV hay otro acuse distinto;
+- si la factura no tiene carpeta;
+- si la factura está en dos ENV y el registro no dice cuál.
+
+Nunca pisa un archivo. Si el servidor no deja mover, copia, compara la huella y solo
+entonces quita el de DESCARGAS. Si no lo puede quitar, lo dice. Probado con carpetas de
+prueba, incluidos el servidor que no deja renombrar y el archivo que no se deja borrar. En
+`\\prime` no se ha probado: lo dirá la próxima corrida.
+
+**El programa del informe.** `tools/informe_errores_coosalud.py` saca el mismo Excel de la
+carpeta de salida del robot. Solo lee: no toca `\\prime` ni el portal. Corrido aquí con el
+ZIP de Yesid, da lo mismo que el Excel entregado: las 4 hojas de datos, igual renglón por
+renglón; en el RESUMEN, los mismos renglones, aunque los que empatan pueden salir en otro
+orden. En el PC, cuando se fusione, en sesión normal y sin administrador:
+`cd C:\motor-glosas\repo` y luego `py -3 tools\informe_errores_coosalud.py`. Deja
+`INFORME_ERRORES_COOSALUD_<ddmmaaaa>.xlsx` en
+`D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026`.
+
 #### PENDIENTE
 - **Yesid:**
   - correr `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal, y
@@ -683,9 +783,18 @@ lista del CHANGELOG).
     con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
     carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
     carpetas con `FEV_` (HUS594896, HUS597051, HUS599053, HUS595109 y HUS601641);
-  - pasarle al equipo el Excel `REVISAR_COOSALUD_11122026.xlsx` (las 428, con una hoja por
-    gestora) para que pida y arregle lo suyo (CO-41). Cuando terminen, volver a correr el
-    robot con la opción 3, sobre COOSALUD o sobre la carpeta de la gestora;
+  - pasarle al equipo el Excel `INFORME_ERRORES_COOSALUD_14122026.xlsx`, que reemplaza al
+    `REVISAR_COOSALUD_11122026.xlsx` de las 428. Ahí están las 439 sin radicar al corte
+    (hoja SIN RADICAR AL CORTE) y, en la hoja ERRORES, qué hacer con cada una. El equipo
+    pide y arregla lo suyo (CO-41). Cuando terminen, se vuelve a correr el robot con la
+    opción 3, sobre COOSALUD o sobre la carpeta de la gestora;
+  - decidir la respuesta a COOSALUD de las 23 devueltas (hoja DEVUELTAS): 22 por no
+    afiliado (DE1601) y 1 por fuera del plazo (DE5601), cada una con su plazo;
+  - fusionar el PR de la v8 cuando la verificación salga en VERDE, sin robot corriendo. De
+    ahí en adelante, el robot pasa los acuses a su ENV en vez de copiarlos;
+  - decir cuándo se puede borrar el respaldo
+    `ACUSES_QUITADOS_DE_DESCARGAS_14122026_084422` de D: (4.199 copias, iguales a las que
+    están en cada ENV). Mientras exista, el bloque 3 puede deshacer;
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
     salidas de «Qué hacer», ya está en `C:\motor-glosas\repo\tools`
@@ -721,7 +830,10 @@ lista del CHANGELOG).
   - el informe con `--pdfs` (todos los PDF de las ya mandadas). Sin `--pdfs` ya corrió
     contra las carpetas reales: el de las 16:45;
   - el modo TODO en el PC: las ventanas nuevas de Windows (en las pruebas se abren sin
-    ventana), y que la sesión del portal siga viva entre vueltas.
+    ventana), y que la sesión del portal siga viva entre vueltas;
+  - la v8 en `\\prime`: que el acuse pase de DESCARGAS a su ENV renombrándolo dentro del
+    mismo servidor, y que el de respaldo vaya a D: (copia, compara y quita);
+  - `tools/informe_errores_coosalud.py` en el PC. Aquí corrió con el ZIP real.
 
 #### LO QUE SIGUE
 - Si se vuelve a pedir el Excel de las REVISAR (en Excel, no en Word: CO-40), meter sus
@@ -737,6 +849,9 @@ lista del CHANGELOG).
   puede corregir solo, se agrega.
 - Con el primer ZIP del modo TODO (`CORRIDA_COOSALUD.zip`), ver cuántas vueltas dio,
   cuánto tardó cada una y cuántas facturas quedaron «con la carpeta igual».
+- Con ese mismo ZIP, sacar el informe de errores al día con
+  `tools/informe_errores_coosalud.py` y ver cuántas de las 439 se radicaron. Revisar
+  también el `ORGANIZAR_ACUSES_*.csv`: lo que quedó en DESCARGAS para revisar, y por qué.
 
 #### CHANGELOG
 **Primera versión (mañana del 10-12):**
@@ -970,3 +1085,43 @@ por Yesid el 14-12 a las 08:10):**
   Pasaron 40.132 y se saltaron 99, en 21 min 52 s. El juego dorado (347), el formato y
   los errores, bien. La cobertura de `glosa_service.py` quedó en 88,42 % (el piso es
   88,10 %).
+
+**v8 y el informe de errores (14-12):**
+- **`tools/radicar_coosalud_portal.py`** (sigue solo ASCII):
+  - `mover_sin_pisar()`: en Windows, `os.rename`, que no pisa; en lo demás, `os.link`. Si
+    el servidor no deja, copia con `copiar_entero()`, compara la huella y solo entonces
+    quita el original. Si el destino ya existe, nunca lo pisa (`FileExistsError`);
+  - `guardado_de_descargas()`: el nombre del respaldo, sin pisar (`Acuse_X.pdf`,
+    `Acuse_X_2.pdf`…);
+  - `pasar_acuse()`: los desenlaces de cada acuse. Son «MOVIDO AL ENV», «QUITADO DE
+    DESCARGAS - YA ESTABA IGUAL EN EL ENV», «REVISAR - EN EL ENV HAY OTRO DISTINTO»,
+    «COPIADO AL ENV, PERO NO SE PUDO QUITAR DE DESCARGAS», «YA ESTABA IGUAL EN EL ENV, PERO
+    NO SE PUDO QUITAR DE DESCARGAS» y «NO SE PUDO MOVER»;
+  - `organizar_acuses()` usa `pasar_acuse()`, guarda en `ACUSES_QUITADOS_DE_DESCARGAS` y
+    dice cuántos quedan en DESCARGAS para revisar. En el modo TODO (`solo_nuevos`), las
+    huellas de los que ya estaban iguales no se vuelven a escribir. Al final llama a
+    `olvidar_listados()`;
+  - el menú (opciones 0 y 6), el cierre del modo TODO y el encabezado dicen «pasa».
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección de la v8, la opción 6 y dónde queda
+  cada cosa.
+- **`tools/informe_errores_coosalud.py`** (nuevo): el Excel de errores (CO-40) a partir de
+  la carpeta de salida. Lee:
+  - `REGISTRO_RADICACION*.csv`, `CORRECCIONES_EN_PRIME*.csv` y `ORGANIZAR_ACUSES_*.csv`;
+  - el `MIS_FACTURAS_*.xlsx` más nuevo, según la fecha de su nombre.
+
+  Las reglas de cada tipo de error están en `REGLAS`. Lo que no encaja sale al final como
+  «MENSAJES SIN CLASIFICAR». Si no hay registros, devuelve 1 y lo dice. Opciones: la
+  carpeta, el Excel y `--nota`.
+- **Pruebas:**
+  - `tests/test_tools/test_informe_errores_coosalud.py` (nueva, 6 pruebas);
+  - en `tests/test_tools/test_radicar_coosalud_portal.py`, `TestOrganizarAcuses` (10
+    pruebas) con lo de la v8: pasa sin pisar, el mismo tamaño no basta, correrlo dos veces
+    no cambia nada, el respaldo no se pisa, el servidor que no deja renombrar, el archivo
+    que no se deja quitar y `mover_sin_pisar()`. La de la réplica comprueba que DESCARGAS
+    queda sin acuses.
+- **Comprobado antes de la batería** (con 4 núcleos): 691 pruebas bien en 1 min 43 s. Son
+  las del robot, las del informe y las que barren `tools/`: las de calidad, los errores
+  tragados, los robots que avisan, las marcas de trabajo pendiente, los lectores de pesos y
+  los pendientes de auditoría.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-43, la nota en CO-35 y lo del 14-12 al final de
+  CO-40. En «Ya no se hace» quedó «copiar el acuse y dejar el de DESCARGAS».
