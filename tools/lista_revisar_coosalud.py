@@ -116,6 +116,17 @@ QUE_HACER: list[tuple[str, str]] = [
     ),
     ("es del NIT", "El RIPS es de otro prestador: poner el RIPS del HUS (NIT 900006037)."),
     (
+        "el portal pide una sola por envio",
+        "El RIPS trae servicios de dos sedes del HUS (codPrestador) y el portal pide escoger"
+        " una sola. Decidir en cuál se radica y avisar: el robot no adivina la sede.",
+    ),
+    (
+        "y el portal solo ofrece",
+        "El RIPS es de una sede (codPrestador) que el portal no tiene en su lista: revisar el"
+        " RIPS. El portal solo ofrece la 680010079201 (HUS) y la 680010079203 (Unidad"
+        " Ambulatoria de Rehabilitación).",
+    ),
+    (
         "Avisos",
         "Corregir lo que dice el aviso del portal (por ejemplo, un soporte exigido que falta)."
         " El robot no manda facturas con avisos (Yesid, 10-12-2026).",

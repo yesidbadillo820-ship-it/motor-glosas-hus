@@ -1,5 +1,22 @@
 LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
-Versión del robot: 14-12-2026 (v8). NO es el portal de glosas VCO (vco.ctamedicas.com).
+Versión del robot: 15-12-2026 (v9). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v9 (15-12-2026): EL ROBOT ESCOGE LA SEDE EN LA LISTA NUEVA DE «CARGAR PAQUETE».
+Ese día el portal puso en «Sede (código de habilitación)» una lista con las dos
+sedes del HUS, sin ninguna escogida, y el robot fallaba con «no veo la sede
+680010079201». Yesid, 15-12-2026: «COLOCARON AHORA UNA NUEVA OPCION ENTONCES
+MODIFICAR EL BOT PARA QUE SELECCIONE LA QUE DEBE Y RADIQUE».
+- La lista trae la 680010079201 (HOSPITAL UNIVERSITARIO DE SANTANDER) y la
+  680010079203 (Unidad Ambulatoria de Rehabilitación).
+- La sede de cada factura es la que dice su RIPS (el codPrestador de los
+  servicios, que es el código de habilitación de la sede). Si el RIPS no lo
+  dice, va a la 680010079201, como todo lo que se radicó hasta ese día.
+- El robot abre la lista, escoge la sede, y antes de oprimir «Enviar paquete»
+  comprueba en el panel «Envío» que quedó esa. Si quedó otra, no envía.
+- Espera hasta 30 segundos a que la página pinte la lista (antes miraba una
+  sola vez, al instante).
+- No adivina: la factura cuyo RIPS trae servicios de las dos sedes, o de una
+  sede que el portal no ofrece, queda en REVISAR para que el equipo decida.
 
 v8 (14-12-2026): CADA ACUSE QUEDA SOLO EN LA CARPETA DE SU ENV.
 Yesid, 14-12-2026: «organizar los [...] DESCARGAS DE ACUSE en sus respectivas

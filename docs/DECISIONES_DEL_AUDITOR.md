@@ -2260,6 +2260,23 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
 
   *(14-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
 
+- **CO-44 · El robot escoge la sede en la lista de «Cargar paquete» y radica.** Yesid,
+  15-12-2026, con tres fotos del portal: «COLOCARON AHORA UNA NUEVA OPCION ENTONCES
+  MODIFICAR EL BOT PARA QUE SELECCIONE LA QUE DEBE Y RADIQUE». Las fotos muestran que
+  «Sede (código de habilitación)» trae la 680010079201 (HOSPITAL UNIVERSITARIO DE
+  SANTANDER) y la 680010079203 (Unidad Ambulatoria de Rehabilitación), sin ninguna
+  escogida. Hasta ese día salía escogida sola la única que había, la 680010079201.
+  → *Sin preguntar:* el robot (v9) abre la lista, escoge la sede y radica.
+  - *Lo propuso Claude (que Yesid lo confirme):*
+    - la sede «que debe» es la del RIPS de la factura: el `codPrestador` de sus servicios,
+      que es el código de habilitación de la sede. Sin `codPrestador`, la 680010079201;
+    - no se adivina: la factura con servicios de las dos sedes, o de una sede que la lista
+      no trae, queda en REVISAR;
+    - antes de «Enviar paquete» se comprueba en el panel «Envío» que quedó esa sede; si
+      quedó otra, no se envía.
+
+  *(15-12-2026 · chat; `bitacora/2026-12-15_1315_coosalud-v9-la-sede-en-la-lista-…`)*
+
 ### Ya no se hace (cambiado después)
 
 - Copiar el acuse a su ENV y dejar el de `DESCARGAS DE ACUSE` (lo propuso Claude en CO-35,

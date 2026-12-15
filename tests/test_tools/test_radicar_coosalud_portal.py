@@ -2719,3 +2719,193 @@ class TestV7DosVentanas:
         revisar = max(salida.glob("REVISAR_COOSALUD_*.xlsx"), key=lambda p: p.stat().st_mtime)
         filas = list(load_workbook(revisar)["TODAS"].iter_rows(values_only=True))[1:]
         assert [(x[2], x[3]) for x in filas] == [("HUS700073", "RECHAZADA POR EL PORTAL")]
+
+
+# ---------------------------------------------------------------------------
+# v9 (15-12-2026): la lista de sedes de «Cargar paquete». Ese día el portal puso
+# en «Sede (código de habilitación)» las dos sedes del HUS, sin ninguna escogida, y
+# el robot fallaba en 2 segundos con «no veo la sede 680010079201» (piloto de Yesid,
+# LORENA ENV-240996: entró HUS594401 y fallaron HUS594408, HUS594432 y HUS594982).
+# ---------------------------------------------------------------------------
+
+
+def _rips(*codigos: str, fac: str = "HUS1") -> dict:
+    """Un RIPS con un servicio por cada codPrestador (van dentro de cada servicio)."""
+    return {
+        "numDocumentoIdObligado": NIT,
+        "numFactura": fac,
+        "usuarios": [
+            {
+                "servicios": {
+                    "consultas": [{"codPrestador": c, "codConsulta": "890201"} for c in codigos],
+                    "medicamentos": [{"codPrestador": c} for c in codigos[:1]],
+                }
+            }
+        ],
+    }
+
+
+def _con_sede(env: Path, fac: str, *codigos: str) -> Path:
+    """Una factura cuyo RIPS trae esos codPrestador."""
+    import json
+
+    carpeta = _factura(env, fac)
+    (env / "RIPS" / f"{fac}.json").write_text(json.dumps(_rips(*codigos, fac=fac)))
+    return carpeta
+
+
+class TestSedeDelRips:
+    def test_lee_el_codprestador_de_cada_servicio(self):
+        assert rc.sedes_del_rips(_rips("680010079201", "680010079201")) == {"680010079201"}
+        assert rc.sedes_del_rips({"usuarios": []}) == set()
+        assert rc.sedes_del_rips([{"CodPrestador": " 68001-0079203 "}]) == {"680010079203"}
+
+    def test_una_sede_la_de_siempre_otra_del_portal_dos_o_una_que_no_esta(self):
+        assert rc.sede_del_rips(_rips("680010079201"), "HUS1.json") == ("680010079201", "", "")
+        # Sin codPrestador: la de siempre (así se radicó todo hasta el 15-12-2026).
+        assert rc.sede_del_rips({}, "HUS1.json") == (rc.SEDE, "", "")
+        sede, problema, nota = rc.sede_del_rips(_rips("680010079203"), "HUS1.json")
+        assert (sede, problema) == ("680010079203", "")
+        assert "Unidad Ambulatoria de Rehabilitacion" in nota
+        # Dos sedes, o una que el portal no ofrece: no se adivina.
+        sede, problema, nota = rc.sede_del_rips(_rips("680010079201", "680010079203"), "HUS1.json")
+        assert (sede, nota) == ("", "")
+        assert "trae servicios de 2 sedes (680010079201, 680010079203)" in problema
+        sede, problema, _ = rc.sede_del_rips(_rips("680010079299"), "HUS1.json")
+        assert sede == ""
+        assert "es de la sede 680010079299, y el portal solo ofrece" in problema
+
+    def test_revisar_contenido_deja_la_sede_y_lleva_a_revisar_la_que_no_se_puede(self, tmp_path):
+        coo = _coosalud(tmp_path)
+        env = coo / "KARIN" / "ENV-900-"
+        # Las tres carpetas primero: el robot guarda el listado de cada carpeta una vez.
+        c1 = _con_sede(env, "HUS900001", "680010079203")
+        c2 = _con_sede(env, "HUS900002", "680010079201", "680010079203")
+        c3 = _factura(env, "HUS900003")  # el RIPS de las pruebas: {}
+        f1 = rc.armar_factura(c1)
+        problemas, notas = rc.revisar_contenido(f1, pdfs=False)
+        assert (problemas, f1.sede) == ([], "680010079203")
+        assert any("680010079203" in n for n in notas)
+        f2 = rc.armar_factura(c2)
+        problemas, _ = rc.revisar_contenido(f2, pdfs=False)
+        assert f2.sede == "" and "2 sedes" in problemas[0]
+        f3 = rc.armar_factura(c3)
+        assert rc.revisar_contenido(f3, pdfs=False)[0] == []
+        assert f3.sede == rc.SEDE
+
+    def test_los_dos_informes_entienden_los_mensajes_nuevos(self):
+        import informe_errores_coosalud as ie
+        import lista_revisar_coosalud as lr
+
+        dos = rc.sede_del_rips(_rips("680010079201", "680010079203"), "HUS1.json")[1]
+        otra = rc.sede_del_rips(_rips("680010079299"), "HUS1.json")[1]
+        for problema, tipo in (
+            (dos, "RIPS con servicios de dos sedes (el portal pide una)"),
+            (otra, "RIPS de una sede que el portal no ofrece"),
+            ("no veo la sede 680010079201 en Cargar paquete: no la pude escoger", None),
+            ("antes de enviar, la sede escogida era la 680010079203 y no la 680010079201", None),
+        ):
+            regla = next((r for r in ie.REGLAS if r[0].search(problema)), None)
+            assert regla is not None, problema
+            if tipo:
+                assert regla[2] == tipo
+        assert "no adivina la sede" in lr.que_hacer("HUS1", [dos])
+        assert "Unidad Ambulatoria de Rehabilitación" in lr.que_hacer("HUS1", [otra])
+
+    @pytest.mark.parametrize(
+        "texto, sede",
+        [
+            # El panel Envío del portal (11-12 y 15-12-2026).
+            (
+                "Envío\nSede\n680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER · Bucaramanga",
+                "680010079201",
+            ),
+            ("Envío\nSede\t680010079203 · Unidad Ambulatoria de Rehabilitación", "680010079203"),
+            ("Envío\nSede 680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER", "680010079201"),
+            # Sin escoger: la lista abierta también muestra los códigos, y eso no cuenta.
+            (
+                "Sede (código de habilitación)\nElige la sede\n680010079201 · HOSPITAL\n"
+                "680010079203 · Unidad\nEnvío\nFacturas para enviar 0",
+                "",
+            ),
+        ],
+    )
+    def test_la_sede_escogida_se_lee_en_el_panel_envio(self, texto, sede):
+        m = rc.RE_SEDE_ELEGIDA.search(texto)
+        assert (m.group(1) if m else "") == sede
+
+
+@pytest.fixture
+def replica_sedes():
+    from .replica_portal_coosalud import ESTADO, arrancar
+
+    srv, url = arrancar(validacion_s=0.3, sede_ui="lista", sede_tarde_ms=1500)
+    yield url, ESTADO
+    srv.shutdown()
+    srv.server_close()
+
+
+class TestV9LaListaDeSedes:
+    def _correr(self, tmp_path, url, *extra):
+        salida = tmp_path / "salida"
+        base = [
+            "--carpeta",
+            str(_coosalud(tmp_path)),
+            "--salida",
+            str(salida),
+            "--portal",
+            url,
+            "--sin-cabeza",
+        ]
+        assert rc.main(["--modo", "piloto", "--si", *base, *extra]) == 0
+        return rc.leer_registros(salida)
+
+    def test_escoge_la_sede_de_cada_factura_en_la_lista_y_radica(self, tmp_path, replica_sedes):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_sedes
+        env = _coosalud(tmp_path) / "LORENA" / "ENV-240996"
+        _factura(env, "HUS594408")  # RIPS sin codPrestador: la 680010079201 de siempre
+        _con_sede(env, "HUS594432", "680010079201")
+        _con_sede(env, "HUS594982", "680010079203")  # la Unidad Ambulatoria
+        ultimos = self._correr(tmp_path, url, *chromium)
+        for fac in ("HUS594408", "HUS594432", "HUS594982"):
+            assert ultimos[fac]["Resultado"] == rc.R_RADICADA, ultimos[fac]
+        sedes = {
+            it["numero"]: estado["envios"][it["envio"]]["sede"]
+            for it in estado["intentos"]
+            if it["envio"]
+        }
+        assert sedes == {
+            "HUS594408": "680010079201",
+            "HUS594432": "680010079201",
+            "HUS594982": "680010079203",
+        }
+
+    def test_la_lista_hecha_con_select_tambien(self, tmp_path, replica_sedes):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_sedes
+        from .replica_portal_coosalud import CONFIG
+
+        CONFIG["sede_ui"] = "select"
+        _con_sede(_coosalud(tmp_path) / "LORENA" / "ENV-240997", "HUS594995", "680010079201")
+        ultimos = self._correr(tmp_path, url, *chromium)
+        assert ultimos["HUS594995"]["Resultado"] == rc.R_RADICADA
+        envio = next(it["envio"] for it in estado["intentos"] if it["envio"])
+        assert estado["envios"][envio]["sede"] == "680010079201"
+
+    def test_si_la_lista_no_trae_la_sede_no_manda_nada_y_dice_que_vio(
+        self, tmp_path, replica_sedes, monkeypatch
+    ):
+        chromium = _chromium_para_el_robot()
+        url, estado = replica_sedes
+        from .replica_portal_coosalud import CONFIG
+
+        CONFIG["sedes"] = [["680010079203", "Unidad Ambulatoria de Rehabilitación"]]
+        monkeypatch.setattr(rc, "ESPERA_SEDE_S", 8)  # la lista sale a los 1,5 s
+        _factura(_coosalud(tmp_path) / "LORENA" / "ENV-240998", "HUS595453")
+        ultimos = self._correr(tmp_path, url, *chromium)
+        fila = ultimos["HUS595453"]
+        assert fila["Resultado"] == rc.R_ERROR
+        assert "no veo la sede 680010079201" in fila["Detalle"]
+        assert "la lista solo trae 680010079203" in fila["Detalle"]
+        assert not [x for x in estado["intentos"] if x["envio"]]
