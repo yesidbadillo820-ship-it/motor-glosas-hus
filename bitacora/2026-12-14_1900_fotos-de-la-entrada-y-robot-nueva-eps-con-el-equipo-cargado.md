@@ -61,7 +61,14 @@ Nueva EPS y las de las fotos.
   14-12 ya era un día pasado, y le quedó una duda que la prueba no esperaba. A las 00:18,
   sola, pasa: 10 de 10. No se tocó aquí. Queda en PENDIENTE.
 
-**Verificación completa.** Se corre sola cuando termine el ensayo, y se anota aquí.
+**Verificación completa: VERDE.** Se corrió `bash scripts/verificar.sh` sola, sin nada
+más al mismo tiempo, sobre el código del commit `131f60ef`. El commit siguiente solo
+cambia esta nota.
+- Formato y errores: bien.
+- Juego dorado: 347 de 347.
+- Batería: 40.651 pruebas pasan, 40 se saltan y ninguna falla, en 28 min 12 s. Pasaron
+  también las del aviso de versión nueva, que arregla otro chat.
+- Cobertura de `glosa_service.py`: 88,62 %, con el piso en 88,30 %.
 
 **Lo que Yesid dijo de cómo se trabajan estas pruebas** quedó como G-74 en
 `docs/DECISIONES_DEL_AUDITOR.md`, con sus frases. En su mensaje dijo «ver CLAUDE.md»,
