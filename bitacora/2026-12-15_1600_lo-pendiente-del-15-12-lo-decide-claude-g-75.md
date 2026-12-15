@@ -49,6 +49,10 @@ Lo que se decidió y se hizo:
 5. **El tablero al día:** la Fase 2b quedó marcada como hecha, porque sus cuatro partes se
    fusionaron el 14-12 (#1518 a #1521).
 
+**Batería VERDE** (`bash scripts/verificar.sh` en 86f4e489d): 40.619 pruebas pasan y 110 se
+saltan, en 31 min 25 s. El juego dorado pasa 347 de 347, y la cobertura de
+`glosa_service.py` quedó en 88,62 %, con el piso en 88,30 %.
+
 #### PENDIENTE
 
 - **Cargar el salario mínimo y la UVB de 2027 cuando salgan** (P-326, ya decidido: lo hace
