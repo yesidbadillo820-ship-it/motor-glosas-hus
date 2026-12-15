@@ -1526,6 +1526,21 @@ decida (mandamiento 9 de `CLAUDE.md`).
     respondió la malla del 18-11 que ya está en el motor (MG-13): P-06 y P-31.
 
   *(09-12-2026 · chat de ese día · `bitacora/2026-12-09_0854_la-base-del-pc-sellada-los-cuatro-indices-que-le-faltaban-y-.md` y la del mismo día de estas decisiones)*
+- **G-74 · Una prueba que falla con el equipo cargado se reproduce y se le arregla la
+  causa.** Yesid, 14-12-2026, al encargar cuatro de las seis pruebas que fallaron en la
+  verificación del PR #1526: «Ninguna prueba se salta, se pone en cuarentena ni se marca
+  como «inestable».» De las fotos de la entrada: «Primero hay que reproducirlo […]. La
+  página se toca solo si el defecto es de ella.» Del robot de Nueva EPS: «Hay que
+  reproducirla primero […] y arreglar la causa real. Lo que no se hace es solo subir el
+  tiempo de espera.» → *Sin preguntar:*
+  - primero, una prueba que falle con el código de antes, con el mismo mensaje de la
+    verificación;
+  - después se arregla la causa: en la prueba, si el defecto es de ella; en el programa,
+    si es de él;
+  - subir un tiempo de espera, solo, no cuenta como arreglo.
+
+  *(14-12-2026 · chat de ese día ·
+  `bitacora/2026-12-14_1900_fotos-de-la-entrada-y-robot-nueva-eps-con-el-equipo-cargado.md`)*
 
 ### Ya no se hace (cambiado después)
 
