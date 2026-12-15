@@ -35,6 +35,7 @@ from test_la_pagina_se_recarga_sola import (
     _modulos_de_node,
     _puerto_libre,
 )
+from una_vez_por_corrida import una_vez_por_corrida
 
 RAIZ = Path(__file__).resolve().parents[2]
 V2_HTML = (RAIZ / "static" / "v2.html").read_text(encoding="utf-8")
@@ -298,6 +299,7 @@ async function entrar(nav, usuario) {
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def pantalla(motor_del_asistente):
     foto = os.environ.get("FOTO_ASISTENTE", "")
     return _guion_en_el_navegador(motor_del_asistente, _GUION, "asistente.js", foto)

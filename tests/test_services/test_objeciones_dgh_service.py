@@ -433,6 +433,82 @@ def _axa() -> bytes:
     )  # fmt: skip
 
 
+MOTIVO_POLICIA = (
+    "TA0101 GLOSA POR MVC A COD 903883H GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA VALOR COBRADO "
+    "$4.700 VR. PACTADO $4.000 DIF. $700 * 1 = $700\n\n"
+    "FA0602 GLOSA A MATERIAL INCLUIDO EN MATERIALES Y SUTURAS UTILIZADOS EN PQX\n"
+    "FMQ01113 CATETER INTRAVENOSO 20 $ 5.800\n\nTOTAL \n$6.500"
+)
+
+
+def _policia(membrete: bool = True) -> bytes:
+    """Certificación de glosa de la POLICÍA (radicación 4436, 14-12-2026): el
+    membrete arriba, el cuadro en la fila 14 y el renglón de totales al pie. El
+    MOTIVO trae la glosa de tarifa y la hoja de gastos ítem por ítem, con el
+    catéter escrito FMQ01113 (en el DGH es FMQ0113).
+
+    Sin el membrete, el cuadro queda en la primera fila: son los encabezados que
+    lee la pantalla para reconocer a las demás entidades."""
+    from datetime import datetime
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "CONTRATOS"
+    cuadro = 14
+    if membrete:
+        ws["D3"] = "CERTIFICACIÓN DE AUDITORÍA MÉDICA- GLOSA"
+        ws["L4"] = "POLICÍA NACIONAL"
+        ws["A11"] = "No. RADICACION"
+        ws["C11"] = 4436
+        ws["D11"] = "DEL"
+        ws["E11"] = datetime(2026, 12, 4)
+    else:
+        cuadro = 1
+    encabezados = ["N.", "No.FACTURA", "VR. FACTURADO", "VR. GLOSA ", "VALOR ACEPTADO IPS",
+                   "MOTIVO DE GLOSA"]  # fmt: skip
+    for j, (h, v) in enumerate(
+        zip(encabezados, [19, "HUS548556", 90000, 6500, 0, MOTIVO_POLICIA]), start=1
+    ):
+        ws.cell(row=cuadro, column=j, value=h)
+        ws.cell(row=cuadro + 1, column=j, value=v)
+    ws.cell(row=cuadro + 2, column=3, value=90000)
+    ws.cell(row=cuadro + 2, column=4, value=6500)
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+def _con_vinculo_a_otro_libro(datos: bytes) -> bytes:
+    """El Excel con un vínculo a otro libro cuya copia no viene en el archivo: si
+    alguien carga el vínculo, no abre. La certificación real de la Policía trae
+    la copia de uno de 87 MB, y cargarla tardaba 13 segundos cada vez."""
+    import zipfile
+
+    relaciones = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    entrada = zipfile.ZipFile(io.BytesIO(datos))
+    salida = io.BytesIO()
+    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as z:
+        for parte in entrada.infolist():
+            contenido = entrada.read(parte.filename)
+            if parte.filename == "xl/workbook.xml":
+                contenido = contenido.replace(
+                    b"</sheets>",
+                    b'</sheets><externalReferences><externalReference xmlns:r="'
+                    + relaciones
+                    + b'" r:id="rIdVinculo"/></externalReferences>',
+                )
+            elif parte.filename == "xl/_rels/workbook.xml.rels":
+                contenido = contenido.replace(
+                    b"</Relationships>",
+                    b'<Relationship Id="rIdVinculo" Type="'
+                    + relaciones
+                    + b'/externalLink" Target="externalLinks/externalLink1.xml"/>'
+                    b"</Relationships>",
+                )
+            z.writestr(parte, contenido)
+    return salida.getvalue()
+
+
 # ─── De quién es el archivo ─────────────────────────────────────────────────
 
 
@@ -517,6 +593,42 @@ class TestDetectarEntidad:
         ]:
             assert svc.detectar_entidad(armar()).id == esperado
 
+    def test_policia(self):
+        """Su primer renglón es el membrete, no los encabezados, y aquí viene en
+        blanco: la pantalla decía «está vacío». Se reconoce por el membrete
+        (radicación 4436, 14-12-2026)."""
+        assert svc.detectar_entidad(_policia()).id == "policia"
+
+    def test_policia_sin_el_membrete_no_se_procesa_a_ciegas(self):
+        """Sin el membrete puede ser de otra entidad: no se adivina."""
+        with pytest.raises(svc.ErrorObjeciones, match="No reconozco"):
+            svc.detectar_entidad(_policia(membrete=False))
+
+    def test_policia_con_un_vinculo_a_otro_libro(self):
+        """La certificación real trae la copia de otro libro de 87 MB: reconocerla
+        tardaba 25 segundos. Ni los encabezados ni el bot cargan el vínculo."""
+        assert svc.detectar_entidad(_con_vinculo_a_otro_libro(_policia())).id == "policia"
+
+    def test_policia_no_le_roba_el_archivo_a_nadie(self):
+        """La Policía se busca solo cuando los encabezados no reconocen a nadie:
+        cada archivo se sigue yendo a su entidad."""
+        for armar, esperado in [
+            (_famisanar, "famisanar"),
+            (_dispensario, "dispensario"),
+            (_savia, "savia"),
+            (_saludtotal, "saludtotal"),
+            (_saludtotal_septiembre, "saludtotal"),
+            (_sanitas, "sanitas"),
+            (_vco, "vco"),
+            (_adres, "adres"),
+            (_mutual, "mutual"),
+            (_mutual_corto, "mutual"),
+            (_capital, "capital"),
+            (_familiar, "familiar"),
+            (_axa, "axa"),
+        ]:
+            assert svc.detectar_entidad(armar()).id == esperado
+
     def test_saludtotal_con_los_encabezados_nuevos(self):
         """En septiembre cambió NumeroFac_ → FACTURA, ValorGlosaTotalxServ →
         VALOR GLOSA y CodMotvGlosaEspc → CODIGO, y dejó de reconocerse."""
@@ -584,6 +696,25 @@ class TestProcesar:
         assert any("38 %" in a for a in r.avisos), "la pantalla dice cómo glosó FAMILIAR"
         filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
         assert [f[10] for f in filas[1:]] == ["FMQ0113", "903883H"]
+
+    def test_policia_de_punta_a_punta(self):
+        """La certificación de la Policía (14-12-2026): la glosa de tarifa con el
+        código que nombra, y la hoja de gastos ítem por ítem con el código del
+        DGH (FMQ01113 → FMQ0113). El renglón de totales del pie no entra, y cuadra."""
+        r = svc.procesar(_policia(), _dgh(), fecha="2026-12-14")
+        assert r.entidad_id == "policia"
+        assert r.objeciones == 2 and r.valor_total == 6500
+        assert r.reglas_ok
+        assert r.confianza["SIN CRUCE"] == 0
+        assert r.nombre_objeciones == "OBJECIONES_POLICIA_14122026.xlsx"
+        assert r.nombre_cruce == "CRUCE_POLICIA_14122026.xlsx"
+        assert any(a.endswith("cuadra.") for a in r.avisos)
+        assert any("FMQ01113 de la Policía → FMQ0113 del DGH" in a for a in r.avisos)
+        filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
+        assert [(f[9], f[10], f[12], f[13], f[15]) for f in filas[1:]] == [
+            ("TA0101", "903883H", None, 700, 0),
+            ("FA0602", "FMQ0113", None, 5800, 0),
+        ]
 
     def test_axa_de_punta_a_punta(self):
         """El lote real del 19-10 no lo reconocía el botón. Ahora: el material

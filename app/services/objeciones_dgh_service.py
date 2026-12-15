@@ -41,6 +41,10 @@ Entidades que sabe leer hoy:
     COLPATRIA    «Liquidación de reclamación SOAT» en PDF, una por
                  reclamación. Se reconoce por su texto; un PDF que no es de
                  MUNDIAL, de POSITIVA ni de AXA es de EMSSANAR.
+    POLICÍA      la «Certificación de auditoría médica – glosa» en Excel
+    NACIONAL     (desde el 14-12-2026). Arriba va el membrete y no los
+                 encabezados: se reconoce por el membrete cuando los
+                 encabezados no dicen de quién es.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -388,6 +392,22 @@ ENTIDADES: tuple[Entidad, ...] = (
             "«DescripcionGlosa»."
         ),
     ),
+    Entidad(
+        id="policia",
+        nombre="POLICÍA NACIONAL",
+        corto="POLICIA",
+        modulo="organizar_objeciones_policia",
+        # No se reconoce por encabezados: el primer renglón es el membrete. Se
+        # reconoce por él («POLICÍA NACIONAL», «CERTIFICACIÓN DE AUDITORÍA
+        # MÉDICA») y por el cuadro de abajo (14-12-2026, radicación 4436).
+        senas=(),
+        columnas=0,
+        ayuda=(
+            "Certificación de auditoría médica – glosa de la POLICÍA NACIONAL (Excel, hoja "
+            "CONTRATOS). Cada glosa del MOTIVO va en su renglón; la hoja de gastos, ítem "
+            "por ítem, con el código del DGH de cada uno, si las piezas suman el VR. GLOSA."
+        ),
+    ),
 )
 
 
@@ -397,7 +417,12 @@ def catalogo_entidades() -> list[dict[str, Any]]:
 
 
 def _encabezados(datos: bytes) -> list[str]:
-    """Los encabezados de la primera hoja con contenido, normalizados."""
+    """Los encabezados de la primera hoja con contenido, normalizados.
+
+    Sin los vínculos a otros libros (`keep_links=False`): la certificación de la
+    Policía del 14-12-2026 trae la copia de uno de 87 MB, y solo abrirla tardaba
+    13 segundos. Los encabezados salen de la propia hoja.
+    """
     from openpyxl import load_workbook
 
     cruce = _cargar("_cruce_dgh")
@@ -405,7 +430,7 @@ def _encabezados(datos: bytes) -> list[str]:
         ruta = Path(carpeta) / "entrada.xlsx"
         ruta.write_bytes(datos)
         try:
-            wb = load_workbook(filename=str(ruta), data_only=True, read_only=True)
+            wb = load_workbook(filename=str(ruta), data_only=True, read_only=True, keep_links=False)
         except Exception as exc:  # archivo corrupto o que no es Excel
             raise ErrorObjeciones(
                 "No pude abrir el archivo: ¿seguro que es un Excel (.xlsx)?"
@@ -442,6 +467,11 @@ def detectar_entidad(datos: bytes) -> Entidad:
     todo PDF se tomaba como de EMSSANAR, y la liquidación de MUNDIAL no pasaba;
     con la notificación de POSITIVA pasaba lo mismo hasta el 10-11-2026, y con
     la liquidación de AXA hasta el 25-11-2026.
+
+    Un Excel que ninguna entidad reconoce por los encabezados puede ser la
+    certificación de glosa de la POLICÍA: su primer renglón es el membrete, y
+    se reconoce por él (14-12-2026). Se mira solo entonces, para no abrir dos
+    veces el Excel de las demás.
     """
     if es_pdf(datos):
         if _cargar("organizar_objeciones_mundial").es_liquidacion_mundial(datos):
@@ -453,12 +483,15 @@ def detectar_entidad(datos: bytes) -> Entidad:
         return entidad_por_id("emssanar")
 
     cabecera = set(_encabezados(datos))
-    if not cabecera:
-        raise ErrorObjeciones("El archivo de la entidad está vacío.")
-
     puntajes = [(sum(1 for s in e.senas if s in cabecera), e) for e in ENTIDADES]
     puntajes.sort(key=lambda p: p[0], reverse=True)
     mejor, entidad = puntajes[0]
+    # Antes de decir que está vacío: `_encabezados` lee solo el primer renglón de
+    # cada hoja, y el de la certificación de la Policía puede venir en blanco.
+    if mejor < 2 and _cargar("organizar_objeciones_policia").es_certificacion_policia(datos):
+        return entidad_por_id("policia")
+    if not cabecera:
+        raise ErrorObjeciones("El archivo de la entidad está vacío.")
     if mejor < 2:
         leidos = ", ".join(sorted(cabecera)[:8])
         raise ErrorObjeciones(
@@ -996,6 +1029,21 @@ def _filas_positiva(
     return filas
 
 
+def _filas_policia(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    """La certificación de glosa de la POLICÍA NACIONAL (un Excel)."""
+    omitidos: list[dict] = []
+    certificacion = bot.leer_certificacion(_uno(rutas), omitidos=omitidos)
+    objeciones = bot.objeciones_de(certificacion)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    filas = bot.construir_filas(objeciones, fecha, servicios, trazas)
+    # Lo que se partió por ítems, los códigos que quedaron distintos y las
+    # facturas que no están en el export.
+    avisos.extend(bot.avisos_del_lote(certificacion, objeciones, filas, servicios))
+    return filas
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -1013,6 +1061,7 @@ _ARMADORES = {
     "axa": _filas_axa,
     "mundial": _filas_mundial,
     "positiva": _filas_positiva,
+    "policia": _filas_policia,
 }
 
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
@@ -1325,6 +1374,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "axa",
         "mundial",
         "positiva",
+        "policia",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":

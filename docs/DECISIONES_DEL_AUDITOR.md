@@ -2495,6 +2495,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
   `BITACORA.md:8907-8925`; `docs/OBJECIONES_DGH_WEB.md:33-34`)*
+  - *14-12-2026:* entró la POLICÍA NACIONAL con su lote real (radicación 4436): la
+    «Certificación de auditoría médica – glosa» en Excel, con el bot
+    `tools/organizar_objeciones_policia.py`. La pantalla la reconoce por el membrete,
+    porque su primer renglón no trae los encabezados.
 - **DGH-17 · El motor común del cruce no se cambia sin su visto bueno.** Los
   criterios de `tools/_cruce_dgh.py` los usan todas las entidades, así que no
   cambian sin Yesid. Las fallas comprobadas sí se arreglan, con su prueba. → *Sin
@@ -12309,6 +12313,30 @@ aquí y pasa a su frente.
   `app/services/objeciones_dgh_service.py`, `renglones_por_aclarar` · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Que entre en la
   lista «por aclarar», como los de $0. Hecho: PR #1462, fusionado el 09-12-2026.*
+- **P-324 · POLICÍA: ¿la hoja de gastos va ítem por ítem?** La certificación de glosa de
+  la POLICÍA NACIONAL (radicación 4436, 14-12-2026) trae en el MOTIVO varias glosas
+  (TA0101 y FA0602) y, en la FA0602, la hoja de gastos con un ítem por renglón
+  (FMQ0177 JERINGA 5 ML $700 × 5 = $3.500…). Cada ítem es un servicio distinto en la
+  factura. *Mientras tanto:* va un renglón por glosa y, en la hoja de gastos, uno por
+  ítem, cada uno con el código del DGH de su factura, **solo si las piezas suman al peso
+  el VR. GLOSA**. Si no suman, va un renglón con el valor de la columna, a REVISAR. Así
+  salieron 12 facturas en 19 renglones por $1.934.400, que cuadra. Ningún valor cambia.
+  - *Lo propuso Claude (falta que lo confirme),* como se hace con AXA (OT-06). La otra
+    forma es un renglón por factura, con el código de la primera glosa y el servicio de
+    mayor valor, y se pierde qué ítem se glosó.
+
+  *(14-12-2026 · `tools/organizar_objeciones_policia.py`, `piezas_del_motivo` · decide
+  Yesid)*
+- **P-325 · El aviso de celdas combinadas (P-19) también nombra las del membrete.** Con
+  la certificación de la Policía, la pantalla avisa «La hoja «CONTRATOS» tiene celdas
+  combinadas hacia abajo (D1:K2, D3:K4, L1:M3)…». Las tres son del membrete, arriba del
+  cuadro, y ninguna es de FACTURA. *Mientras tanto:* el aviso sale igual, como lo pidió
+  Yesid (G-73). No cambia el archivo.
+  - *Lo propuso Claude (falta que lo confirme):* que el aviso nombre solo las celdas
+    combinadas que tocan el cuadro (del encabezado hacia abajo). Es un cambio del motor
+    común, así que no se hace sin su visto bueno (DGH-17).
+
+  *(14-12-2026 · `tools/_cruce_dgh.py`, `avisos_del_libro` · decide Yesid)*
 
 ### Dispensario / SIMED
 
