@@ -39,7 +39,9 @@ Lo que se hizo:
 - **La batería final de esta parte y la 3.4 juntas (14-12) salió en ROJO por una prueba ajena:**
   la de la lista de la Papelera tenía escrita la fecha del 12-11-2026, y la lista solo muestra
   lo borrado en los últimos 30 días. Desde el 12-12 a la 1:05 p. m. fallaba en todas las ramas,
-  también en `motor-glosas`. Ahora usa la fecha de ayer, a la misma hora.
+  también en `motor-glosas`. Quedó con el arreglo del #1523 (chat de COOSALUD): el «hoy» de la
+  papelera fijo en el día siguiente al borrado. El de aquí («ayer») se juntó con ese al
+  fusionar el #1525 y se quitó el mismo 14-12 (`bitacora/2026-12-14_1218_…`).
 
 #### PENDIENTE
 
@@ -72,6 +74,7 @@ Lo que se hizo:
 - `tests/test_tools/test_medir_tiempos_de_analizar.py`: el mensaje de la validación se mira en el
   árbol.
 - `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`: la prueba de la lista
-  (`test_trae_por_que_cuando_y_quien`) borra «ayer a las 18:05:09 UTC», no el 12-11-2026 fijo.
+  (`test_trae_por_que_cuando_y_quien`) quedó con el arreglo del #1523; el «ayer» de aquí se
+  quitó el 14-12.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md`: la sección 3x.
 - `PROYECTO.md`: la Fase 2b.

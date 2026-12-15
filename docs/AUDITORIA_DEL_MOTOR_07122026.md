@@ -1540,7 +1540,9 @@ reintento), porque su `try` se traga el error y devuelve lo que alcanzó a queda
    ROJO por una sola prueba, que no es de esta parte: la de la lista de la Papelera
    (`test_trae_por_que_cuando_y_quien`) tenía escrita la fecha del 12-11-2026, y la lista solo
    muestra lo borrado en los últimos 30 días. Desde el 12-12 a la 1:05 p. m. de Bogotá fallaba
-   en todas las ramas, también en `motor-glosas`. Ahora usa la fecha de ayer, a la misma hora.
+   en todas las ramas, también en `motor-glosas`. Quedó con el arreglo del #1523 (chat de
+   COOSALUD): el «hoy» de la papelera fijo en el día siguiente al borrado. El de esta parte
+   («ayer») se juntó con ese al fusionar el #1525 y se quitó el mismo 14-12.
 
 **Lo que se vio de paso, y se arregló (en la herramienta, no en el motor).**
 
