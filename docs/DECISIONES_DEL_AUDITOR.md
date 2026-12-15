@@ -1541,6 +1541,51 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(14-12-2026 · chat de ese día ·
   `bitacora/2026-12-14_1900_fotos-de-la-entrada-y-robot-nueva-eps-con-el-equipo-cargado.md`)*
+- **G-75 · Lo que quedaba pendiente el 15-12-2026 lo decide Claude.** Yesid, 15-12-2026.
+  Preguntó «QUE TENEMOS PENDIENTE», Claude le listó lo que esperaba su palabra, y contestó:
+  «TODOS ESTOS CAMBIOS USTED MISMA LOS PUEDE DECIDIR E INCLUSO TOMAR UNA MEJOR OPCION DE LA
+  QUE YO TOMARIA ENTONCES CONTINUA CON LOS TRABAJOS». → *Sin preguntar:*
+  - los puntos de esa lista los decide Claude, cada uno con su razón, y los hace. Cada
+    decisión dice «lo decidió Claude, por G-75»: es de Claude, con permiso de Yesid, y no una
+    frase suya;
+  - la delegación no cambia lo demás:
+    - no se inventan cifras que no han salido (el salario mínimo y la UVB de 2027);
+    - lo que se mide en el PC se mide en el PC;
+    - los PR van en borrador y los fusiona él;
+    - siguen las reglas de seguridad: nada de claves ni de datos de pacientes, nada de push
+      forzado, y nada se borra sin su visto bueno.
+  - Lo que se decidió ese día (todo lo decidió Claude, por G-75):
+    1. **P-311, punto 1:** el plan de la auditoría va a la par de F14. Lo que se podía hacer
+       sin el PC está hecho. Lo que falta medir (4.2) se mide en el PC en la misma visita que
+       F14.
+    2. **P-311, punto 4** (Yesid, 09-12: «(4) con los números del PC»): la regla para leer
+       esos números. Se queda SQLite, salvo que con los datos de verdad la Bandeja, el
+       tablero o la búsqueda tarden más de 2 segundos, o que el registro del motor muestre
+       «database is locked». Si pasa algo de eso, se pasa a PostgreSQL.
+    3. **La página vieja** (Fase 5; punto 6 de la sección 4 de
+       `docs/AUDITORIA_DEL_MOTOR_07122026.md`): lo decide el mapa de uso de 30 días (F8,
+       `MAPA_DE_USO.cmd`). Se retira una pantalla vieja solo si en esos 30 días nadie la usó
+       y la página nueva tiene la suya. Va una por PR, en borrador, y mientras tanto no se
+       borra nada.
+    4. **La CSP de verdad** (Fase 3): sin un cambio grande de una vez. Cada pantalla de
+       `index.html` que se toque por otra razón sale sin manejadores en línea. La CSP
+       bloquea cuando una sesión de prueba en el PC con `CSP_SOLO_AVISAR=1` dé cero avisos
+       de la página.
+    5. **P-326, el salario mínimo y la UVB de 2027:**
+       - Claude los carga apenas salgan, del decreto y de la resolución del Ministerio de
+         Hacienda, con su número y su fecha. Es como se hizo con los de 2026 (P-100: cotejados
+         en el normograma oficial). No hace falta que Yesid los pase; si la sesión no alcanza
+         la fuente oficial, se le pide el PDF.
+       - Mientras falten, el motor lo dice en pantalla: en la franja de arriba de la página
+         y en Inicio de la página nueva.
+    6. **El simulador de la página pública** (`static/glosas-a-tiempo.html`) descuenta los
+       festivos de Colombia con la misma fórmula del motor. Lo que le queda a una glosa se
+       cuenta desde hoy, no desde la notificación.
+    7. **pypdf** va en `requirements-dev.txt`, con la versión fija: sin él, 17 pruebas de las
+       notas crédito del ADRES se saltaban solas.
+
+  *(15-12-2026 · chat de la Fase 2 · rama `opencode/pendientes-del-15-12` ·
+  `bitacora/2026-12-15_1600_lo-pendiente-del-15-12-lo-decide-claude-g-75.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -15646,6 +15691,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1750_fase-2-de-la-auditoria-etapa-3-los-dias-habiles-y-la-extempo.md`)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «(3) deje 480; (2) y (5) confirmadas; (4) con
   los números del PC.»*
+  → *15-12-2026 (G-75; lo decidió Claude, con el permiso de Yesid).* El punto 1: a la par de
+  F14, y 4.2 se mide en el PC en la misma visita. Para el 4, la regla para leer los números:
+  se queda SQLite, salvo que la Bandeja, el tablero o la búsqueda tarden más de 2 segundos
+  con los datos de verdad, o que el registro muestre «database is locked». La página vieja y
+  la CSP, como dice G-75.
 
 - **P-323 · Los topes de las descargas (Fase 3.4 de la auditoría, lo que faltó).** El plan
   de la auditoría pedía «límites por costo en rutas de IA y exportación», y la señal de la
@@ -15803,6 +15853,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   inventan. *Decide Yesid:* quién pasa el decreto y la resolución, y cuándo se cargan.
   *(14-12-2026 · lo propuso Claude, al correr las pruebas con el reloj adelantado al
   12-02-2027 · `bitacora/2026-12-14_1218_pruebas-que-se-vencen-solas.md`)*
+  → *Resuelta el 15-12-2026 (G-75; lo decidió Claude, con el permiso de Yesid: «TODOS ESTOS
+  CAMBIOS USTED MISMA LOS PUEDE DECIDIR…»).* Claude los carga apenas salgan, del decreto y de
+  la resolución, con su número y su fecha; si la sesión no alcanza la fuente oficial, le
+  pide el PDF a Yesid. Mientras falten, el motor lo dice en pantalla: la franja de arriba de
+  la página (`GET /health`) e Inicio de la página nueva (`GET /health/detail`), con
+  `uvb.aviso_de_las_cifras_del_anio` (rama `opencode/pendientes-del-15-12`).
 
 ### Página nueva (`/v2`): bandeja, calendario de conciliaciones y aspecto de las maquetas
 
