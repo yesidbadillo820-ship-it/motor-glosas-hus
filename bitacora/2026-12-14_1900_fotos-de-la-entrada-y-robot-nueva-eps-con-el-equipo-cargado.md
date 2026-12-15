@@ -44,7 +44,22 @@ cargado.
 
 **Ensayo con el equipo cargado.** Se corrió la batería completa con el código de antes,
 4 procesos, como la verificación. Al lado se repetían una y otra vez las dos pruebas de
-Nueva EPS y las de las fotos. Al escribir esto seguía corriendo: se anota aquí cuando termine.
+Nueva EPS y las de las fotos.
+- **Lo que dio.** 37 vueltas en 30 minutos, y ninguna falló. De 1.184 clics medidos, el
+  más lento tardó 0,07 segundos. La memoria libre bajó hasta 0,8 GB, pero el sistema
+  operativo no tuvo que matar ningún proceso.
+- **Lo que no se pudo saber.** Con esta carga el equipo nunca se quedó quieto como el
+  14-12. Por qué se quedó quieto ese día no quedó demostrado. Puede haber sido otro trabajo
+  pesado al mismo tiempo, o la máquina de la nube detenida unos segundos, pero eso no se
+  comprobó.
+- **Otra falla, que no es de este encargo.** La batería de ese ensayo dio 4 fallas en
+  otra prueba: `TestElUltimoDiaPedidoAparte`, en `test_certificados_nueva_eps.py`, la del
+  robot de los certificados. La causa está comprobada: esa prueba lee la fecha de «hoy»
+  (`HOY = date.today()`) cuando se carga el archivo, y el robot vuelve a leerla cuando la
+  prueba corre. La batería cargó las pruebas el 14-12 a las 23:47 y esta corrió a las
+  00:00:03 del 15-12, ya con la fecha cambiada (hora del equipo, UTC). Para el robot, el
+  14-12 ya era un día pasado, y le quedó una duda que la prueba no esperaba. A las 00:18,
+  sola, pasa: 10 de 10. No se tocó aquí. Queda en PENDIENTE.
 
 **Verificación completa.** Se corre sola cuando termine el ensayo, y se anota aquí.
 
@@ -64,9 +79,16 @@ pero esa regla no estaba escrita en ninguna parte del repositorio.
   lectura», y el «Guardar» del modo ventana. Ninguno ha fallado. El de «Guardar» no se
   puede volver a oprimir a ciegas, porque guardaría dos veces: primero hay que mirar si
   guardó. Se arregla cada uno cuando haya con qué probarlo.
+- **Claude:** la prueba `TestElUltimoDiaPedidoAparte` (certificados de Nueva EPS) falla
+  si la batería cruza la medianoche. En el PC le pasaría a quien corra
+  `tools\VERIFICAR.cmd` poco antes de las 12 de la noche. Se arregla haciendo que la prueba
+  le fije al robot el día de «hoy», en vez de leer la fecha al cargar el archivo. Antes,
+  una prueba que lo reproduzca (G-74). El `HOY` de arriba del mismo archivo, que usan las
+  pruebas del robot completo, tiene la misma forma: se revisa en el mismo arreglo.
 
 #### LO QUE SIGUE
 
+- La prueba de los certificados que falla al cruzar la medianoche.
 - Los cuatro clics del robot de Nueva EPS que quedaron pendientes, empezando por
   «Guardar», que es el que más pesa si falla.
 
