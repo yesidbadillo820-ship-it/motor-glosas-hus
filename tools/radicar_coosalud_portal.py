@@ -18,6 +18,11 @@ v8 (14-12-2026): ORGANIZAR ACUSES (opcion 6, y al final de cada vuelta del
 modo TODO) ya no copia el acuse a su ENV: lo pasa, y en DESCARGAS DE ACUSE solo
 quedan los que hay que revisar. Yesid: "organizar los [...] DESCARGAS DE ACUSE en
 sus respectivas carpetas como se habia acordado, dejandolos solo asi".
+v9 (15-12-2026): el portal puso en "Sede (codigo de habilitacion)" una lista con
+las dos sedes del HUS, sin ninguna escogida. Yesid: "COLOCARON AHORA UNA NUEVA
+OPCION ENTONCES MODIFICAR EL BOT PARA QUE SELECCIONE LA QUE DEBE Y RADIQUE". El
+robot abre la lista, escoge la sede del RIPS de la factura (su codPrestador) y lo
+comprueba en el panel Envio antes de mandar.
 Lo pidio Yesid el 10-12-2026: "un script que me ayude a radicar unos soportes
 factura por factura y me saque el pdf de que si se envio". Los acuses se bajan
 todos a COOSALUD\DESCARGAS DE ACUSE ("Y LUEGO LAS ORGANIZAMOS", 10-12-2026), y
@@ -132,6 +137,20 @@ from urllib.parse import urljoin
 PORTAL = "https://ctamedicas.coosalud.com"
 NIT = "900006037"
 SEDE = "680010079201"
+# v9 (15-12-2026): las sedes que ofrece la lista "Sede (codigo de habilitacion)" de
+# Cargar paquete (fotos de Yesid de ese dia). Hasta ese dia la unica era la 680010079201
+# y salia escogida sola; desde ese dia no sale ninguna escogida y hay que escogerla.
+# La sede de cada factura es el codPrestador de su RIPS: el codigo de habilitacion
+# de la sede (municipio + prestador + sede, 12 cifras). Si el RIPS no lo trae, va a
+# la 680010079201, como todo lo que se radico hasta el 15-12-2026.
+SEDES_PORTAL = {
+    "680010079201": "HOSPITAL UNIVERSITARIO DE SANTANDER",
+    "680010079203": "Unidad Ambulatoria de Rehabilitacion",
+}
+ESPERA_SEDE_S = 30  # lo que se espera a que la pagina pinte la lista de sedes
+RE_COD_SEDE = re.compile(r"(?<!\d)(\d{12})(?!\d)")
+# El panel Envio muestra la sede escogida: "Envio / Sede / 680010079201 - HOSPITAL...".
+RE_SEDE_ELEGIDA = re.compile(r"Env[i\u00ed]o\s+Sede\s*:?\s*(\d{12})(?!\d)")
 FACTURA_PRUEBA = "HUS587764"  # la prueba manual de Yesid del 10-12-2026
 CARPETA_DEF = r"\\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD"
 SALIDA_DEF = r"D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026"
@@ -472,6 +491,7 @@ class Factura:
     nombres: dict = field(default_factory=dict)
     correcciones: list = field(default_factory=list)
     quitar: list = field(default_factory=list)
+    sede: str = ""  # v9: la sede de su RIPS (codPrestador); "" = la SEDE de siempre
 
     def nombre_de(self, p: Path) -> str:
         """El nombre con que el archivo llega al portal."""
@@ -1606,6 +1626,53 @@ def campo(obj, *nombres: str) -> str:
     return ""
 
 
+def sedes_del_rips(obj) -> set[str]:
+    """v9: los codPrestador del RIPS (codigo de habilitacion de la sede, 12 cifras).
+
+    Van en cada servicio (consultas, procedimientos, medicamentos...), no arriba."""
+    vistos: set[str] = set()
+    pila = [obj]
+    while pila:
+        x = pila.pop()
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if str(k).lower() == "codprestador":
+                    cod = re.sub(r"\D", "", str(v or ""))
+                    if cod:
+                        vistos.add(cod)
+                elif isinstance(v, (dict, list)):
+                    pila.append(v)
+        elif isinstance(x, list):
+            pila.extend(y for y in x if isinstance(y, (dict, list)))
+    return vistos
+
+
+def sede_del_rips(obj, nombre: str) -> tuple[str, str, str]:
+    """v9: (sede, problema, nota) de la factura de ese RIPS.
+
+    La sede es el codPrestador de sus servicios, si es uno solo y el portal lo ofrece.
+    Sin codPrestador va a la SEDE de siempre. Con dos sedes, o con una que el portal
+    no ofrece, no se adivina: queda en REVISAR para que decida el equipo."""
+    codigos = sedes_del_rips(obj)
+    if not codigos:
+        return SEDE, "", ""
+    if len(codigos) > 1:
+        return (
+            "",
+            f"el RIPS {nombre} trae servicios de {len(codigos)} sedes"
+            f" ({', '.join(sorted(codigos))}) y el portal pide una sola por envio:"
+            " decida en cual se radica",
+            "",
+        )
+    cod = next(iter(codigos))
+    if cod not in SEDES_PORTAL:
+        ofrece = ", ".join(f"{k} ({v})" for k, v in SEDES_PORTAL.items())
+        return "", f"el RIPS {nombre} es de la sede {cod}, y el portal solo ofrece {ofrece}", ""
+    if cod == SEDE:
+        return cod, "", ""
+    return cod, "", f"se radica en la sede {cod} ({SEDES_PORTAL[cod]}): es la de su RIPS"
+
+
 def texto_pdf(ruta: Path, hojas: int = 2) -> str | None:
     """El texto de las primeras hojas del PDF; None si no se puede leer."""
     try:
@@ -1665,6 +1732,11 @@ def revisar_contenido(f: Factura, pdfs: bool = True) -> tuple[list[str], list[st
                     obligado = re.sub(r"\D", "", campo(obj, "numDocumentoIdObligado"))
                     if obligado and not obligado.startswith(NIT):
                         problemas.append(f"el RIPS {p.name} es del NIT {obligado}, no del {NIT}")
+                    f.sede, problema, nota = sede_del_rips(obj, p.name)  # v9
+                    if problema:
+                        problemas.append(problema)
+                    if nota:
+                        notas.append(nota)
                 continue
             if low.endswith(".pdf"):
                 if not pdfs:
@@ -2545,6 +2617,7 @@ class Portal:
         self.tmp.mkdir(parents=True, exist_ok=True)
         self.ultimo_acuse: Path | None = None  # el PDF recien bajado, para leer sus huellas
         self.entro = False  # ya entro una vez: si despues pide la clave, el portal cerro la sesion
+        self.sede_pedida = ""  # v9: la sede escogida para el envio que se esta cargando
 
     # -- utilidades ---------------------------------------------------------
     def _pausa(self, segundos: float) -> None:
@@ -2888,27 +2961,129 @@ class Portal:
             except Exception:
                 return
 
-    def _asegurar_sede(self) -> None:
-        listas = self.page.locator("select")
-        for i in range(listas.count()):
-            s = listas.nth(i)
-            try:
-                opciones = s.locator("option").all_inner_texts()
-            except Exception:  # adorno: esa lista no se deja leer; se prueba la siguiente
-                continue
-            for o in opciones:
-                if SEDE in o:
-                    actual = s.evaluate(
-                        "e => e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : ''"
-                    )
-                    if SEDE not in (actual or ""):
-                        s.select_option(label=o)
-                        self._pausa(1)
-                    return
-        if SEDE in self.texto():
-            return
+    def sede_elegida(self, t: str | None = None) -> str:
+        """v9: el codigo de la sede que muestra el panel Envio ("" si no hay ninguna)."""
+        m = RE_SEDE_ELEGIDA.search(self.texto() if t is None else t)
+        return m.group(1) if m else ""
+
+    def _asegurar_sede(self, sede: str = SEDE) -> None:
+        """Deja escogida la sede en Cargar paquete y lo comprueba en el panel Envio.
+
+        v9 (15-12-2026): desde ese dia la sede se escoge en una lista, y la pagina la
+        pinta un momento despues de "Seleccionar archivos". Antes el robot miraba una sola
+        vez; ahora lo intenta hasta ESPERA_SEDE_S segundos antes de dar el error. Lo que
+        vale es el panel Envio: la lista abierta tambien muestra los codigos."""
+        self.sede_pedida = sede
+        limite = time.time() + ESPERA_SEDE_S
+        vistas: set[str] = set()
+        while True:
+            if self.sede_elegida() == sede:
+                return
+            vistas |= self._elegir_sede(sede)
+            self._pausa(0.5)
+            if self.sede_elegida() == sede:
+                return
+            if time.time() > limite:
+                break
+            self._pausa(1)
+        self._cerrar_lista()
+        actual = self.sede_elegida()
         cap = self.captura("sin_sede")
-        raise CambioPortal(f"no veo la sede {SEDE} en Cargar paquete (foto: {cap})")
+        if actual:
+            detalle = f"quedo escogida la {actual}"
+        elif vistas:
+            detalle = "la lista solo trae " + ", ".join(sorted(vistas))
+        else:
+            detalle = "no salio la lista de sedes"
+        raise CambioPortal(
+            f"no veo la sede {sede} en Cargar paquete: no la pude escoger, {detalle} (foto: {cap})"
+        )
+
+    def _elegir_sede(self, sede: str) -> set[str]:
+        """Escoge la sede en la lista. Devuelve los codigos de sede que vio en ella."""
+        vistas: set[str] = set()
+        # 1) Una lista <select> de las de siempre.
+        try:
+            listas = self.page.locator("select")
+            for i in range(listas.count()):
+                s = listas.nth(i)
+                opciones = s.locator("option").all_inner_texts()
+                for j, o in enumerate(opciones):
+                    codigos = RE_COD_SEDE.findall(o)
+                    vistas.update(codigos)
+                    if sede in codigos:
+                        s.select_option(index=j)
+                        return vistas
+        except Exception:  # adorno: esa lista no se deja leer; se prueba la lista del portal nuevo
+            pass
+        # 2) La lista del portal nuevo ("Elige la sede"): un clic la abre y otro escoge.
+        for abridor in self._abridores_sede():
+            try:
+                abridor.click(timeout=5000)
+            except Exception:  # adorno: ese control no se dejo abrir; se prueba el siguiente
+                continue
+            fin = time.time() + 2.5
+            while time.time() < fin:
+                for el, txt in self._renglones_visibles():
+                    codigos = RE_COD_SEDE.findall(txt)
+                    vistas.update(codigos)
+                    if sede in codigos:
+                        try:
+                            el.click(timeout=5000)
+                            return vistas
+                        except Exception:  # adorno: el renglon se movio; se vuelve a mirar
+                            pass
+                self._pausa(0.3)
+            self._cerrar_lista()
+        return vistas
+
+    def _abridores_sede(self) -> list:
+        """Los controles que pueden abrir la lista de sedes, sin repetir, en orden."""
+        # El de la etiqueta va de ultimo: al lado de "Sede" hay un boton (i) de ayuda.
+        candidatos = (
+            self.page.get_by_role("combobox", name=re.compile(r"sede", re.I)),
+            self.page.get_by_text(re.compile(r"^\s*Elige la sede\s*$", re.I)),
+            self.page.locator("[aria-haspopup=listbox]"),
+            self.page.get_by_role("combobox"),
+            self.page.get_by_label(re.compile(r"Sede", re.I)),
+        )
+        vistos: list = []
+        for loc in candidatos:
+            try:
+                for i in range(min(loc.count(), 5)):
+                    el = loc.nth(i)
+                    if el.is_visible():
+                        vistos.append(el)
+            except (
+                Exception
+            ):  # adorno: ese localizador no sirve en esta pagina; se prueba el siguiente
+                continue
+        return vistos[:6]
+
+    def _renglones_visibles(self) -> list:
+        """Los renglones de la lista abierta: role=option, los li, o lo que diga "<codigo> -"."""
+        for loc in (
+            self.page.get_by_role("option"),
+            self.page.locator("li"),
+            self.page.get_by_text(re.compile(r"(?<!\d)\d{12}\s*\u00b7")),
+        ):
+            vistos = []
+            try:
+                for i in range(min(loc.count(), 60)):
+                    el = loc.nth(i)
+                    if el.is_visible():
+                        vistos.append((el, el.inner_text(timeout=2000)))
+            except Exception:  # adorno: la lista se esta pintando; se vuelve a mirar
+                continue
+            if any(RE_COD_SEDE.search(txt) for _, txt in vistos):
+                return vistos
+        return []
+
+    def _cerrar_lista(self) -> None:
+        try:
+            self.page.keyboard.press("Escape")
+        except Exception:  # adorno: no habia nada abierto
+            pass
 
     def _contadores(self, t: str) -> dict:
         def num(etiqueta: str):
@@ -2928,9 +3103,10 @@ class Portal:
         """Escoge los archivos y espera a que el portal los lea. Devuelve (problemas, avisos)."""
         archivos = [p for f in facturas for p in f.subir]
         nombres = {k: v for f in facturas for k, v in f.nombres.items()}
+        sede = facturas[0].sede or SEDE  # v9: un envio lleva facturas de una sola sede
         self.ir("/cargar-paquete", esperar="Seleccionar archivos")
         self._limpiar_cargue()
-        self._asegurar_sede()
+        self._asegurar_sede(sede)
         rutas = self.rutas_para_subir(archivos, nombres=nombres)
         try:
             self._escoger(rutas)
@@ -2939,7 +3115,7 @@ class Portal:
             rutas = self.rutas_para_subir(archivos, todo_local=True, nombres=nombres)
             self.ir("/cargar-paquete", esperar="Seleccionar archivos")
             self._limpiar_cargue()
-            self._asegurar_sede()
+            self._asegurar_sede(sede)
             self._escoger(rutas)
         return self._esperar_lectura(facturas, len(archivos))
 
@@ -3129,6 +3305,15 @@ class Portal:
         b = self._boton_enviar()
         if b is None:
             raise CambioPortal("no encontre el boton Enviar paquete")
+        # v9: nunca se manda con otra sede. Si el panel Envio muestra otra, no se envia.
+        pedida = getattr(self, "sede_pedida", "")
+        elegida = self.sede_elegida()
+        if pedida and elegida and elegida != pedida:
+            cap = self.captura("otra_sede")
+            raise CambioPortal(
+                f"antes de enviar, la sede escogida era la {elegida} y no la {pedida}:"
+                f" no se envio (foto: {cap})"
+            )
         antes = self.aviso_no_salio()
         if antes:
             cap = self.captura("paquete_no_salio")
@@ -3465,6 +3650,14 @@ def procesar_paquete(
             continue
         a_enviar.append(f)
     if not a_enviar:
+        return salida
+    if len({f.sede or SEDE for f in a_enviar}) > 1:
+        # v9: el portal pide una sola sede por envio.
+        salida.update(
+            _uno_por_uno(
+                portal, reg, a_enviar, args, mis, reintento, "Son facturas de sedes distintas"
+            )
+        )
         return salida
 
     huellas = {f.numero: huella_paquete(f) for f in a_enviar}  # v7: lo que vio el portal

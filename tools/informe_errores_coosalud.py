@@ -140,6 +140,19 @@ REGLAS: list[tuple[re.Pattern[str], str, str, str]] = [
         "RIPS de otro NIT",
         EQUIPO,
     ),
+    # v9 (15-12-2026): la sede de la factura sale del codPrestador de su RIPS.
+    (
+        re.compile(r"el RIPS " + ARCH + r" trae servicios de \d+ sedes", re.I),
+        G_OTRO,
+        "RIPS con servicios de dos sedes (el portal pide una)",
+        EQUIPO,
+    ),
+    (
+        re.compile(r"el RIPS " + ARCH + r" es de la sede (?P<otra>\d+), y el portal solo", re.I),
+        G_OTRO,
+        "RIPS de una sede que el portal no ofrece",
+        EQUIPO,
+    ),
     (
         re.compile(ARCH + r" dice que el Ministerio no valido el RIPS", re.I),
         G_DANADO,
@@ -262,6 +275,12 @@ REGLAS: list[tuple[re.Pattern[str], str, str, str]] = [
         re.compile(r"no veo la sede", re.I),
         G_PORTAL,
         "La sede no apareció en «Cargar paquete»",
+        PORTAL_Q,
+    ),
+    (
+        re.compile(r"la sede escogida era la", re.I),
+        G_PORTAL,
+        "Otra sede escogida al momento de enviar (no se envió)",
         PORTAL_Q,
     ),
     (

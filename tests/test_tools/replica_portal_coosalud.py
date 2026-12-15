@@ -37,7 +37,20 @@ CONFIG: dict = {
     # clic en Enviar paquete (el segundo clic las manda), y los clics que el portal no oye.
     "avisos": set(),
     "clic_perdido": 0,
+    # v9 (15-12-2026): como muestra la sede Cargar paquete. "texto": la unica sede, ya
+    # escogida (hasta el 15-12). "lista": la lista nueva de las fotos de Yesid, sin
+    # ninguna escogida. "select": la misma lista hecha con <select>. "sede_tarde_ms":
+    # cuanto tarda la pagina en pintar la lista.
+    "sede_ui": "texto",
+    "sede_tarde_ms": 0,
+    "sedes": [],
 }
+
+# Las dos sedes que muestra la lista desde el 15-12-2026 (fotos de Yesid).
+SEDES_LISTA = [
+    ("680010079201", "HOSPITAL UNIVERSITARIO DE SANTANDER"),
+    ("680010079203", "Unidad Ambulatoria de Rehabilitación"),
+]
 
 PREVIAS = [
     ("HUS587764", "RAD-33917_20261210_112403", "Radicada · pendiente de auditoría"),
@@ -126,18 +139,31 @@ def pag_verificar() -> str:
 
 PAG_CARGAR = """<h1>Cargar paquete</h1><div>PRESTADOR ESE HOSPITAL UNIVERSITARIO DE SANTANDER NIT 900006037-4</div>
 <div>1 Selecciona la sede y los archivos</div>
-<div>SEDE HOSPITAL UNIVERSITARIO DE SANTANDER 680010079201 · Bucaramanga</div>
+__SEDE_TEXTO__<div>Archivos del cargue</div>
+<div><span id="lblSede">Sede (código de habilitación)</span> <button class="info" aria-label="Ayuda: qué es la sede">i</button></div><div id="cajaSede"></div>
 <div>Arrastra aquí tus archivos o carpetas: XML, JSON de RIPS, CUV y PDF de soportes</div>
 <button id="selArch">Seleccionar archivos</button> <button id="selCarp">Seleccionar carpeta</button>
 <input type="file" id="fa" multiple hidden><input type="file" id="fc" webkitdirectory hidden>
 <div id="lista"></div><div id="facs"></div>
-<div id="panel"><h4>Envío</h4><div>Sede 680010079201 · HOSPITAL UNIVERSITARIO DE SANTANDER</div>
+<div id="panel"><h4>Envío</h4><div id="psede"></div>
 <div>Facturas para enviar <b id="nc">0</b></div><div>Facturas pendientes <b id="np">0</b></div><div>Archivos sin asociar <b id="ns">0</b></div>
 <button id="env" disabled>Enviar paquete</button><div id="aviso"></div>
 <div>Se habilita cuando eliges la sede, al menos una factura trae su XML y no hay archivos leyéndose o subiéndose. Los avisos de soportes no impiden enviar.</div></div>
 <script>
 const files=[];const fa=document.getElementById('fa');
 const AVISOS=__AVISOS__;let avisado=false;let perdidos=__PERDIDOS__;
+const UI='__SEDE_UI__';const SEDES=__SEDES__;let sede=(UI==='texto')?'680010079201':'';
+function panelSede(){const s=SEDES.find(x=>x[0]===sede);document.getElementById('psede').innerHTML=sede?(UI==='texto'?'<div>Sede '+sede+' · HOSPITAL UNIVERSITARIO DE SANTANDER</div>':'<div>Sede</div><div>'+sede+' · '+(s?s[1]:'')+' · Bucaramanga</div>'):'';}
+function pintarSede(){const caja=document.getElementById('cajaSede');
+ if(UI==='select'){caja.innerHTML='<select id="selSede" aria-labelledby="lblSede"><option value="">Elige la sede</option>'+SEDES.map(s=>'<option value="'+s[0]+'">'+s[0]+' · '+s[1]+' · Bucaramanga</option>').join('')+'</select>';
+  document.getElementById('selSede').onchange=e=>{sede=e.target.value;panelSede();pintar();};return;}
+ if(UI!=='lista')return;
+ caja.innerHTML='<div role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lblSede" id="cb">Elige la sede</div>'+'<ul role="listbox" id="lb" style="display:none">'+SEDES.map(s=>'<li role="option" data-c="'+s[0]+'">'+s[0]+' · '+s[1]+' · Bucaramanga</li>').join('')+'</ul>';
+ const cb=document.getElementById('cb'),lb=document.getElementById('lb');
+ cb.onclick=()=>{const ab=lb.style.display!=='none';lb.style.display=ab?'none':'block';cb.setAttribute('aria-expanded',String(!ab));};
+ lb.onclick=e=>{const li=e.target.closest('li');if(!li)return;sede=li.dataset.c;cb.textContent=li.textContent;lb.style.display='none';cb.setAttribute('aria-expanded','false');panelSede();pintar();};}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const lb=document.getElementById('lb');if(lb)lb.style.display='none';}});
+panelSede();setTimeout(pintarSede,__SEDE_TARDE__);
 document.getElementById('selArch').onclick=()=>fa.click();
 fa.onchange=()=>{for(const f of fa.files){const o={file:f,estado:'Leyendo…'};files.push(o);setTimeout(()=>{o.estado='Leído';pintar();},300+Math.random()*500);}fa.value='';pintar();};
 function inv(n){let m;
@@ -158,7 +184,7 @@ function pintar(){
  const tot=Object.keys(g).length;
  document.getElementById('facs').innerHTML='<h4>Facturas del cargue</h4><div>'+comp+' de '+tot+' factura'+(tot===1?'':'s')+' completa'+(comp===1?'':'s')+'.</div>'+h;
  document.getElementById('nc').textContent=comp;document.getElementById('np').textContent=pend;document.getElementById('ns').textContent=sin;
- const leyendo=files.some(o=>o.estado!=='Leído');document.getElementById('env').disabled=!(comp>0&&!leyendo);}
+ const leyendo=files.some(o=>o.estado!=='Leído');document.getElementById('env').disabled=!(sede&&comp>0&&!leyendo);}
 document.getElementById('lista').onclick=e=>{const b=e.target.closest('.quitar');if(!b)return;files.splice(+b.dataset.i,1);pintar();};
 document.getElementById('env').onclick=async()=>{const b=document.getElementById('env');
  if(perdidos>0){perdidos--;return;}
@@ -170,7 +196,7 @@ document.getElementById('env').onclick=async()=>{const b=document.getElementById
  // Como el portal real (10-12-2026): si un archivo escogido se borró o cambió, no envía nada.
  try{for(const o of files)await o.file.arrayBuffer();}catch(e){b.disabled=false;b.textContent='Enviar paquete';
   document.getElementById('aviso').textContent='No se pudo preparar el paquete: un archivo elegido ya no se puede leer. Quítalo, vuelve a cargarlo y envía de nuevo.';return;}
- const fd=new FormData();for(const o of files)fd.append('archivos',o.file,o.file.name);
+ const fd=new FormData();fd.append('sede',sede);for(const o of files)fd.append('archivos',o.file,o.file.name);
  const r=await fetch('/api/enviar',{method:'POST',body:fd});const j=await r.json();location.href='/facturas/envios/'+j.uuid;};
 </script>"""
 
@@ -220,7 +246,7 @@ def pag_envio(uid: str) -> str:
         )
     return shell(f"""<h1>Resumen del envío</h1><button>Descargar documentos (.zip)</button>
 <h3>Datos del envío</h3><div>Envío ENV-{env["num"]:06d}</div><div>Fecha y hora del envío 10/12/2026</div>
-<div>Código de habilitación de la sede 680010079201</div>{kpis}<div>{proceso}</div>
+<div>Código de habilitación de la sede {env.get("sede") or "680010079201"}</div>{kpis}<div>{proceso}</div>
 <h3>Facturas del envío</h3><button>Descargar Excel</button><table><tr><th>FACTURA</th><th>VALOR</th><th>NÚMERO DE RADICACIÓN</th><th>FECHA</th><th>ESTADO</th><th>MOTIVO</th></tr>
 {"".join(filas)}{lote}{"".join(rad_filas)}</table><h3>Avance por validación</h3><div>Integridad del paquete 1 · Pasó</div>""")
 
@@ -379,6 +405,18 @@ class Manejador(BaseHTTPRequestHandler):
             if ruta == "/cargar-paquete":
                 perdidos, CONFIG["clic_perdido"] = CONFIG["clic_perdido"], 0  # solo la primera vez
                 pagina = PAG_CARGAR.replace("__AVISOS__", json.dumps(sorted(CONFIG["avisos"])))
+                ui = CONFIG["sede_ui"]
+                texto = (
+                    "<div>SEDE HOSPITAL UNIVERSITARIO DE SANTANDER 680010079201 · Bucaramanga</div>\n"
+                    if ui == "texto"
+                    else ""
+                )
+                pagina = (
+                    pagina.replace("__SEDE_TEXTO__", texto)
+                    .replace("__SEDE_UI__", ui)
+                    .replace("__SEDES__", json.dumps(CONFIG["sedes"] or SEDES_LISTA))
+                    .replace("__SEDE_TARDE__", str(int(CONFIG["sede_tarde_ms"])))
+                )
                 return self._enviar(shell(pagina.replace("__PERDIDOS__", str(perdidos))))
             if ruta == "/facturas":
                 return self._enviar(pag_facturas())
@@ -433,9 +471,14 @@ class Manejador(BaseHTTPRequestHandler):
                 b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + cuerpo
             )
             archivos = []
+            sede = ""
             for parte in msg.iter_parts():
                 nombre = parte.get_filename()
                 datos = parte.get_payload(decode=True) or b""
+                if nombre is None:
+                    if parte.get_param("name", header="content-disposition") == "sede":
+                        sede = datos.decode("utf-8", "replace").strip()
+                    continue
                 archivos.append((nombre, len(datos), hashlib.sha256(datos).hexdigest()))
             time.sleep(1.0)
             grupos: dict[str, list] = {}
@@ -449,7 +492,11 @@ class Manejador(BaseHTTPRequestHandler):
                     grupos.setdefault(m.group(1).upper(), []).append(a)
             with LOCK:
                 uid = str(uuid.uuid4())
-                ESTADO["envios"][uid] = {"num": ESTADO["sig_env"], "creado": time.time()}
+                ESTADO["envios"][uid] = {
+                    "num": ESTADO["sig_env"],
+                    "creado": time.time(),
+                    "sede": sede,
+                }
                 ESTADO["sig_env"] += 1
                 for fac, arch in grupos.items():
                     nombres = {x[0].lower() for x in arch}
@@ -482,6 +529,9 @@ def configurar(
     validacion_s: float = 2.0,
     avisos=(),
     clic_perdido: int = 0,
+    sede_ui: str = "texto",
+    sede_tarde_ms: int = 0,
+    sedes=(),
 ) -> None:
     """Deja la replica como recien abierta: sin envios, con las facturas ya radicadas de siempre."""
     with LOCK:
@@ -497,6 +547,9 @@ def configurar(
                 "auto_login": not manual,
                 "avisos": {x.strip().upper() for x in avisos if x.strip()},
                 "clic_perdido": clic_perdido,
+                "sede_ui": sede_ui,
+                "sede_tarde_ms": sede_tarde_ms,
+                "sedes": [list(s) for s in sedes],
             }
         )
         cargar_previas([x.strip().upper() for x in previas if x.strip()])
