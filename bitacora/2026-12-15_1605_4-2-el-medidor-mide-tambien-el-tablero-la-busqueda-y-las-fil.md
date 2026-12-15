@@ -19,6 +19,12 @@ la bandeja, el tablero o la búsqueda tardan más de 2 segundos, o si el registr
 Rama `opencode/medir-4-2-tablero-y-busqueda`, sobre `motor-glosas` 3243a2664. No toca el
 motor: solo la herramienta, su prueba y la guía de la auditoría (sección 3d).
 
+Probado con 300 glosas inventadas: imprime las cuatro consultas nuevas y las 65 tablas
+con sus filas. La prueba nueva falla con el medidor de antes («KeyError:
+'tablero_y_busqueda'»). **Batería VERDE** (`bash scripts/verificar.sh` en fc7a81f8a): 40.606
+pruebas pasan y 110 se saltan, en 35 min 2 s. El juego dorado pasa 347 de 347, y la
+cobertura de `glosa_service.py` quedó en 88,62 %.
+
 #### PENDIENTE
 
 - Correrlo en el PC, con la copia de la base real. Se corre en la misma visita que F14,
