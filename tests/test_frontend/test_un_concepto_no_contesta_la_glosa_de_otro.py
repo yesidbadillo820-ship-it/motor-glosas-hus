@@ -86,6 +86,8 @@ var _siguienteId = 3200;
 
 function cargarConceptoDeFactura(k){ _textarea.value = 'TEXTO DE LA GLOSA DEL CONCEPTO ' + k; }
 function fmtCOP(v){ return '$' + v; }
+// Desde el #1534 (CSP) el lote pinta sus botones con escHtml.
+function escHtml(v){ return v == null ? '' : String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function toast(){}
 function esc(s){ return String(s || ''); }
 
@@ -331,7 +333,8 @@ class TestLaTarjetaDiceLoQueFalto:
 
     def test_sin_faltantes_si_la_ofrece(self, tmp_path):
         html = _tarjeta(tmp_path, "[]")
-        assert "marcarFacturaRespondida(4400" in html
+        # Desde el #1534 (CSP) el botón va por data-pa-accion, sin onclick.
+        assert 'data-pa-accion="lote-marcar-respondida" data-pa-dato="4400"' in html
 
     def test_la_lista_roja_no_va_dentro_del_encabezado_fijo(self, tmp_path):
         """Revisión 24-09: dentro del encabezado fijo, con muchas fallas, tapaba

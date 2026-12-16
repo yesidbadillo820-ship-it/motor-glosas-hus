@@ -89,6 +89,9 @@ def _pintar(dato, tmp_path: Path) -> str:
         "var _f=new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',"
         "minimumFractionDigits:0});\n"
         "function fmtCOP(v){return v?_f.format(v):'$0'}\n"
+        # Desde el #1534 (CSP) el botón lleva su dato en data-pa-*, con escHtml.
+        "function escHtml(v){ return v == null ? '' : String(v).replace(/&/g,'&amp;')"
+        ".replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\n"
         "function _dictamenLoEscribioLaIA(d){ return String(d.modelo_ia||'') !== 'texto_fijo'; }\n"
         + _funcion("function renderAccionIA")
         + "\nprocess.stdout.write(renderAccionIA("
@@ -129,7 +132,8 @@ class TestCuandoElCruceSiCuadra:
     def test_el_boton_sigue_ahi(self, tmp_path):
         html = _pintar(RADIOGRAFIA, tmp_path)
         assert "Aplicar recomendación" in html
-        assert "aplicarRecomendacionIA" in html
+        # Desde el #1534 (CSP) el botón va por data-pa-accion, sin onclick.
+        assert 'data-pa-accion="aplicar-recomendacion"' in html
 
     def test_no_aparece_el_aviso(self, tmp_path):
         assert "Sin botón a propósito" not in _pintar(RADIOGRAFIA, tmp_path)

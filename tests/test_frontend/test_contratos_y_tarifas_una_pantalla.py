@@ -195,6 +195,7 @@ def test_el_buscador_y_el_enlace_directo_a_tarifas_llevan_a_la_pantalla_unica():
         "var document = {querySelector: function(q){ selectores.push(q);"
         " return hay ? {click: function(){ hechos.push('click'); }} : null; }};"
         "function sidebarTab(b, id){ hechos.push('sidebarTab:' + id); }"
+        "function _snBotonDe(){ return null; }"
         + HTML[i:j]
         + "var a = irAPanel('tarifas'), b = irAPanel('historial'); hay = false;"
         "var c = irAPanel('no-existe');"
@@ -284,7 +285,7 @@ def test_recargar_contratos_no_le_borra_la_eps_a_la_glosa_de_analizar():
     contrato) rehacían el desplegable de EPS de Analizar y el filtro de
     Historial: la glosa se iba con «OTRA / SIN DEFINIR» sin que nadie lo viera."""
     r = _node(
-        _SELECT_FALSO + "var cajas = {'eps-sel': new Sel(), 'h-eps': new Sel(),"
+        _SELECT_FALSO + "var window = {}; var cajas = {'eps-sel': new Sel(), 'h-eps': new Sel(),"
         " 'contratos-grid': {innerHTML: ''}, 'n-contratos': {textContent: ''}};"
         "var document = {getElementById: function(id){ return cajas[id]; }};"
         "function authH(){ return {}; } function avisarNoCargo(){}"

@@ -545,6 +545,7 @@ class TestTarifasYNormasSonDosPestanas:
         codigo = (
             "var abiertos = []; function tab(b, id){ abiertos.push(id); }"
             "function sidebarTab(){ abiertos.push('por-el-boton'); }"
+            "function _snBotonDe(){ return null; }"
             "var PANEL_ALIAS = {tarifas: 'contratos'};"
             "var document = {querySelector: function(){ return null; },"
             " getElementById: function(id){ return id === 'p-normas' ? {} : null; }};"
