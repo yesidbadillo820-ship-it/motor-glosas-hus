@@ -977,7 +977,29 @@ LEEME = [
 ]
 
 
-def escribir_excel(env: Envio, salida: Path, hoy: date | None = None) -> Path:
+def guardar_libro(wb, ruta: Path, avisar=print) -> Path:
+    """Guarda el Excel. Si el de la misma fecha está abierto en Excel, Windows no deja
+    reemplazarlo: entonces lo deja al lado, con la hora, y lo dice. Sin esto, un Excel
+    abierto tumbaba la corrida al final, ya con todo revisado (16-12-2026: Yesid
+    miraba el de la primera corrida mientras se preparaba la segunda)."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    # Con el número del proceso: dos ventanas que terminan a la vez no pisan el mismo.
+    temporal = ruta.with_name(f"{ruta.stem}.{os.getpid()}.tmp.xlsx")
+    wb.save(temporal)
+    try:
+        temporal.replace(ruta)
+        return ruta
+    except PermissionError:
+        otra = ruta.with_name(f"{ruta.stem}_{datetime.now():%H%M%S}.xlsx")
+        temporal.replace(otra)
+        avisar(
+            f"   OJO: {ruta.name} está abierto en Excel y no se puede reemplazar. "
+            f"Esta vez quedó como {otra.name}."
+        )
+        return otra
+
+
+def escribir_excel(env: Envio, salida: Path, hoy: date | None = None, avisar=print) -> Path:
     from openpyxl import Workbook
 
     hoy = hoy or date.today()
@@ -1070,8 +1092,7 @@ def escribir_excel(env: Envio, salida: Path, hoy: date | None = None) -> Path:
     for renglon in LEEME:
         hoja.append([renglon])
     hoja.column_dimensions["A"].width = 110
-    wb.save(ruta)
-    return ruta
+    return guardar_libro(wb, ruta, avisar)
 
 
 def _tamano(ruta: Path) -> int:
