@@ -16,6 +16,7 @@ from app.database import get_db
 from app.models.db import AuditLogRecord, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
 from app.services import registro_actividad
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
@@ -463,7 +464,7 @@ def stats_audit_log(
     }
 
 
-@router.get("/export.xlsx")
+@router.get("/export.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_audit_excel(
     clase: Optional[str] = None,
     accion: Optional[str] = None,
@@ -501,7 +502,7 @@ def exportar_audit_excel(
     )
 
 
-@router.get("/export.csv")
+@router.get("/export.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_audit_csv(
     desde: Optional[str] = Query(None, description="ISO date YYYY-MM-DD"),
     hasta: Optional[str] = Query(None, description="ISO date YYYY-MM-DD"),

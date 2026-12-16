@@ -1341,11 +1341,15 @@ def avisos_del_libro(ruta: Path) -> list[str]:
 
     Lee todas las hojas solo para contar y avisar. No cambia nada de lo que entra.
     Las celdas combinadas de una sola fila (un título) no se avisan.
+
+    No carga los vínculos a otros libros (`keep_links=False`): la certificación de
+    la Policía del 14-12-2026 trae la copia de uno de 87 MB, que no se usa para
+    contar ni para avisar, y abrirla tardaba más de 13 segundos.
     """
     try:
         from openpyxl import load_workbook
 
-        wb = load_workbook(str(ruta), data_only=True)
+        wb = load_workbook(str(ruta), data_only=True, keep_links=False)
     except Exception:  # noqa: BLE001 — si no abre, el bot lo dirá al leerlo
         return []
     avisos: list[str] = []

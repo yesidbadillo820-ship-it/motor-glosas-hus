@@ -64,8 +64,27 @@ def health(db: Session = Depends(get_db)):
     return {
         "status": "ok",
         "version": cfg.app_version,
-        "banner": (cfg.banner_capacitacion or "").strip(),
+        "banner": _franja_de_arriba(),
     }
+
+
+def _franja_de_arriba() -> str:
+    """Lo que la página pone en la franja amarilla de arriba (static/index.html).
+
+    El aviso de capacitación que ponga el administrador y, desde el 15-12-2026 (P-326),
+    el de las cifras del año que le falten al motor: el salario mínimo y la UVB.
+    """
+    from app.services.uvb import aviso_de_las_cifras_del_anio
+
+    avisos = ((cfg.banner_capacitacion or "").strip(), aviso_de_las_cifras_del_anio())
+    return " · ".join(a for a in avisos if a)
+
+
+def _cifras_del_anio() -> dict:
+    """Si el año en curso tiene su salario mínimo y su UVB (P-326). Inicio lo muestra."""
+    from app.services.uvb import cifras_del_anio
+
+    return cifras_del_anio()
 
 
 @router.get("/health/detail")
@@ -129,6 +148,7 @@ def health_detail(
             # variables de IA que faltan. Nunca un valor. Inicio lo muestra.
             **_estado_de_la_ia(),
         },
+        "cifras_del_anio": _cifras_del_anio(),
     }
 
 

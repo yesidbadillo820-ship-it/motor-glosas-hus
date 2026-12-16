@@ -18,6 +18,7 @@ from app.api.deps import get_no_gestor
 from app.repositories.audit_repository import AuditRepository
 from app.services import informe_ejecutivo
 from app.services import informe_gestion as gestion
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/informes", tags=["informes"])
 
@@ -185,7 +186,7 @@ def informe_de_gestion(
     return gestion.informe(db, current_user, **filtros)
 
 
-@router.get("/gestion.xlsx")
+@router.get("/gestion.xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def informe_de_gestion_excel(
     filtros: dict = Depends(_filtros_de_gestion),
     db: Session = Depends(get_db),

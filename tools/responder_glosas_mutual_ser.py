@@ -1490,6 +1490,8 @@ def _elegir_por_boton(page: Page, etapa: Etapa, rx: re.Pattern, codigo: str = ""
     - clic en la opción del código, y ACEPTAR o GUARDAR si los pide.
     Antes esperaba la opción justo después del botón y, si no salía, pulsaba Escape,
     y la lista podía volver a ser botón. Si la lista queda en otro código, se detiene.
+    Espera 6 s y por lo menos 20 miradas: un rato en que el PC se queda quieto no le
+    gasta el plazo sin mirar (14-12-2026).
     False si no hay ese botón o no aparece la opción."""
     boton = page.get_by_role("button", name=etapa.codigo)
     try:
@@ -1501,7 +1503,13 @@ def _elegir_por_boton(page: Page, etapa: Etapa, rx: re.Pattern, codigo: str = ""
         return False
     t0 = time.time()
     abri_la_lista = False
-    while time.time() - t0 < 6:
+    # Se rinde a los 6 s Y después de mirar 20 veces (20 x 250 ms). Contaba solo los
+    # segundos: si el PC se quedaba quieto en ese rato, el plazo se iba sin mirar, abría
+    # la lista ya tarde y pulsaba Escape con la opción a la vista. Pasó en la
+    # verificación del 14-12-2026, con 4 tandas de pruebas a la vez.
+    miradas = 0
+    while miradas < 20 or time.time() - t0 < 6:
+        miradas += 1
         el = _opcion_del_codigo(page, rx)
         if el is not None:
             el.click()

@@ -399,9 +399,11 @@ class TestLaReglaParaLaIA:
 
         import app.services.glosa_service as gs
 
-        fuente = inspect.getsource(gs.GlosaService)
-        assert "(cobro doble o diferencia de cantidades), esa manda sobre este molde." in fuente
-        assert "puede desmentir sin la historia clinica: ese hecho no se niega." in fuente
+        # Desde la Fase 2b (11-12-2026) el encabezado es una constante del módulo.
+        assert "_ANTI_COPIA_PREFIX" in inspect.getsource(gs.GlosaService._llamar_groq_con_retry)
+        encabezado = gs._ANTI_COPIA_PREFIX
+        assert "(cobro doble o diferencia de cantidades), esa manda sobre este molde." in encabezado
+        assert "puede desmentir sin la historia clinica: ese hecho no se niega." in encabezado
 
     def test_la_marca_del_no_listo_es_un_defecto(self):
         from app.services.marcas_de_bloqueo import MARCAS_DE_BLOQUEO, MOTIVOS_QUE_SON_DATOS

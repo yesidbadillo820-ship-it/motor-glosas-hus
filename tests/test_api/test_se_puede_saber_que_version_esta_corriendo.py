@@ -75,11 +75,12 @@ class TestSaleEnElDiagnostico:
         """El motor manda: si hay DOS motores corriendo, ningún otro dato del
         panel es confiable y eso tiene que verse primero. La versión va justo
         detrás, que es lo segundo que uno necesita saber cuando algo falla."""
-        from pathlib import Path as _P
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        fuente = (
-            _P(__file__).resolve().parents[2] / "app" / "api" / "routers" / "diagnostico.py"
-        ).read_text(encoding="utf-8")
+        # 11-12-2026 (Fase 2b, parte 3): `diagnostico_completo` quedó partida en tramos, que
+        # van escritos más arriba en el archivo. El orden que importa es el del código que
+        # corre: la función con cada tramo en el renglón que lo llama.
+        fuente = fuente_con_sus_tramos("app.api.routers.diagnostico.diagnostico_completo")
         orden = []
         for m in re.finditer(r'out\["secciones"\]\["(\w+)"\]', fuente):
             if m.group(1) not in orden:

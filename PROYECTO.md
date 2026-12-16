@@ -220,8 +220,9 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 Yesid auditó el motor y mandó los hallazgos el 07-12: «bueno aparte de lo pendiente le
 hice una auditoria a el motor y estos son los hallazgos que encontre». Diez hallazgos y un
 plan en seis fases. El texto completo, con lo que comprobó Claude hallazgo por hallazgo,
-está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. No está en la fila del plan único: si va
-antes de F14, después o a la par, lo decide Yesid (P-311).
+está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. Va a la par de F14 (P-311, punto 1; lo
+decidió Claude el 15-12-2026, por G-75): lo que se podía hacer sin el PC está hecho, y lo
+que falta medir (4.2) se mide en el PC en la misma visita que F14.
 
 - [x] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71) y fusionada ese día (#1438): las
   dos rutas públicas ya no cuentan de más, la migración de emergencia responde 409 en
@@ -240,7 +241,7 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
       lo decide Yesid (P-311).
   - Fusionada el 09-12 (#1445) (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
-- [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+- [x] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
   - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
     fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
   - 08-12: **etapa 2 hecha**, en la rama `opencode/auditoria-fase-2-etapa-2`: la tarifa,
@@ -273,9 +274,44 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     escrito por el camino elegido (274 renglones) mudado tal cual a `_escribir_el_escrito`.
   - 10-12: **etapa 11 hecha**, en la rama `opencode/auditoria-fase-2-etapa-11`: lo de
     después de escribir (328 renglones) mudado tal cual a `_despues_de_escribir`.
-    - Siguen: las etapas 12 a 14, ya mudadas en ramas locales, una por PR.
-    - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g, 3i y de la 3j a la 3q).
+  - 10-12: **etapa 12 hecha**, en la rama `opencode/auditoria-fase-2-etapa-12`: la
+    confianza y el piloto (128 renglones) mudados tal cual a `_la_confianza_y_el_piloto`.
+  - 10-12: **etapa 13 hecha**, en la rama `opencode/auditoria-fase-2-etapa-13`: lo que se
+    sabe de la glosa (64 renglones) mudado tal cual a `_lo_que_se_sabe_de_la_glosa`.
+  - 10-12: **etapa 14 hecha**, en la rama `opencode/auditoria-fase-2-etapa-14`: `analizar`
+    queda como coordinador de 102 renglones: lo sabido en un dict y cada etapa con su tabla
+    de entradas.
+    - Hecha y probada: `analizar` es un coordinador de menos de 300 renglones, la meta de
+      la sección 5 de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f,
+      3g, 3i y de la 3j a la 3t).
+    - Queda, de la sección 7 de la auditoría, «función más grande: menos de 300»: hoy es
+      `_el_camino_de_la_ia`, con 4.152 renglones.
+- [x] Fase 2b · que ninguna función del motor pase de 300 renglones, la señal de la sección
+  7 de la auditoría («función más grande: menos de 300»). Mismo método de la Fase 2: tramos
+  con nombre, movidos tal cual.
+  - 11-12: **parte 1 hecha**, en la rama `opencode/auditoria-fase-2b-1`: las etapas 4, 6,
+    7, 8, 9, 10 y 11 partidas por dentro en 49 tramos con nombre, movidos tal cual; el
+    camino de la IA (de 4.152 a 267 renglones) y la revisión de las citas (de 1.984 a 181)
+    quedan como coordinador; y la llamada a Groq y la del art. 168 bajan de 300 con tres
+    textos fijos al módulo (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3u).
+  - 11-12: **parte 2 hecha**, en la rama `opencode/auditoria-fase-2b-2`: el pedido a la IA
+    (`build_user_prompt`, 1.999 renglones) queda como coordinador de diez tramos, en 133;
+    lo común de los tramos pasa a `app/services/tramos.py`
+    (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3v).
+  - 11-12: **parte 3 hecha**, en la rama `opencode/auditoria-fase-2b-3`: las funciones
+    grandes del resto de `app/` (los informes en Excel y PDF, el diagnóstico, guardar y
+    responder, la revisión de las citas, los defectos críticos…), partidas en tramos con
+    nombre, movidos tal cual; la prueba del tope mide ahora todo `app/`
+    (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3w).
+  - 11-12: **parte 4 hecha**, en la rama `opencode/auditoria-fase-2b-4`: 8 funciones más,
+    partidas en tramos con nombre (`_procesar_filas_conceptos`, `_procesar_filas_hoja`,
+    `_analizar_impl`, `lifespan`, `armar`, `_defectos_que_bloquean`,
+    `_la_revision_del_escrito_de_la_ia`, `_portada_del_consolidado`); la herramienta parte
+    ahora métodos y dentro de un `try` o de un ciclo, y se niega si un error a la mitad del
+    tramo pudiera dejar algo distinto (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3x).
+    - Ninguna función de `app/` pasa ya de 300 renglones (sección 3x).
+  - Las cuatro partes se fusionaron el 14-12 (#1518, #1519, #1520 y #1521). La batería sobre
+    `motor-glosas` del 15-12 (a43e3d68c) dio VERDE: 40.594 pruebas, cobertura 88,62 %.
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
   480 minutos (P-311, (3), G-73).
@@ -287,12 +323,20 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - 3.1: el inventario de lo que las páginas traen en línea;
     - 3.2: la CSP en modo «solo avisar», apagada por defecto (`CSP_SOLO_AVISAR=1`).
     - Fusionada el 09-12 (#1446).
+    - 11-12: **3.4 completa**, en la rama `opencode/auditoria-fase-3-4-exportaciones`
+      (sección 3c): las 61 rutas que arman un Excel, un PDF, un ZIP o un CSV tienen tope por
+      minuto, por persona (10, 30 o 60 según lo que arman; P-323, aprobado por Yesid el 13-12). El
+      08-12 solo se habían puesto las de IA, y el plan pedía «IA y exportación».
     - Falta encender la CSP de verdad (mover los manejadores de `index.html`, semanas). La
       renovación del token no hace falta: los 480 minutos se quedan.
+    - Cómo se enciende (lo decidió Claude el 15-12-2026, por G-75): sin un cambio grande de
+      una vez. Cada pantalla de `index.html` que se toque por otra razón sale sin
+      manejadores en línea. La CSP bloquea de verdad cuando una sesión de prueba en el PC
+      con `CSP_SOLO_AVISAR=1` dé cero avisos de la página.
     - Se marca cuando se encienda la CSP
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
 - [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
-  o PostgreSQL con esos números (lo decide Yesid).
+  o PostgreSQL con esos números (con la regla de abajo, G-75).
   - 08-12: **4.1 hecha**, en la rama `opencode/auditoria-fase-4`: la migración base
     reproduce la base desde cero, una prueba compara las dos bases, los ALTER del
     arranque quedan congelados y el arranque sella la base del PC sin tocarla.
@@ -304,7 +348,11 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       conciliación, agenda y radicación, la lista de mesas preguntaba por cada mesa (42
       consultas con 40 mesas); ahora hace 3, con las mismas cifras. Los demás no crecían.
     - 4.1 y 4.3 se fusionaron el 09-12 (#1447 y #1451).
-    - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
+    - Faltan 4.2 y 4.4: necesitan el PC. La regla para 4.4 (lo decidió Claude el
+      15-12-2026, por G-75, sobre lo que dijo Yesid el 09-12: «(4) con los números del PC»):
+      se queda SQLite, salvo que con los datos de verdad la Bandeja, el tablero o la
+      búsqueda tarden más de 2 segundos, o que el registro del motor muestre «database is
+      locked». Si pasa algo de eso, se pasa a PostgreSQL.
     - Se marca cuando estén 4.2 y 4.4
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
@@ -312,7 +360,10 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     respuesta en cuatro rutas de glosas, ninguna ruta tapa a otra (los prefijos
     repetidos no tapaban nada) y las «213 marcas» eran la palabra «TODO» del español.
     Fusionado el 09-12 (#1448).
-    - Falta retirar la página vieja, pantalla por pantalla: lo decide Yesid.
+    - Falta retirar la página vieja, pantalla por pantalla. La regla (lo decidió Claude el
+      15-12-2026, por G-75): la decide el mapa de uso de 30 días (F8, `MAPA_DE_USO.cmd` en
+      el PC). Se retira una pantalla vieja solo si en esos 30 días nadie la usó y la página
+      nueva tiene la suya. Va una por PR, en borrador, y mientras tanto no se borra nada.
     - Sin fecha de cierre: no se marca (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección
       3e).
 

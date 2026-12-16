@@ -46,6 +46,7 @@ from app.services.glosa_service import (
     generar_texto_extemporanea,
 )
 from app.services.vencimiento_dinamico import dias_restantes_hoy
+from app.services.tramos import _NO_EXISTE
 
 
 # ─── El semáforo: la regla única de vencimiento (10-11-2026) ─────────────────
@@ -1943,6 +1944,678 @@ class ResumenImportacion:
         }
 
 
+#: Lo que `_conceptos_el_texto_de_cada_glosa_y_guardar` le devuelve a `_procesar_filas_conceptos`.
+_SALIDAS_DE_CONCEPTOS_2 = ()
+
+
+def _conceptos_el_texto_de_cada_glosa_y_guardar(
+    *,
+    _padre_cache,
+    resumen,
+    self,
+) -> dict:
+    """La hoja de conceptos del DGH, 2 de 2: el texto de cada glosa con conceptos, y guardar.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde
+    `RecepcionService._procesar_filas_conceptos`, con sus comentarios y en el mismo orden: el
+    `flush`, el texto de la glosa compuesto con sus conceptos (solo si estaba vacío o lo había
+    compuesto una importación anterior) y el `commit`, con su `rollback` si falla.
+
+    Es lo último del método: lo que devuelve no se lee después.
+    """
+    # Compilar texto_glosa_original de cada glosa que recibió conceptos:
+    # es lo que la IA del auto-responder lee como "texto de la glosa".
+    # Sin esto, la IA recibía el dictamen placeholder ("Pendiente de
+    # análisis...") en vez del CONCEPTO real de la EPS. Solo se pisa si
+    # el campo está vacío o si lo compuso una importación anterior
+    # (empieza con MARCA_TEXTO_CONCEPTOS) — el texto manual se respeta.
+    try:
+        self.db.flush()  # los conceptos recién agregados deben ser visibles
+    except Exception as e:
+        logger.warning(f"flush pre-compilación de conceptos falló: {e}")
+    padres_unicos = {p.id: p for p in _padre_cache.values() if p is not None and p.id}
+    for glosa_padre in padres_unicos.values():
+        try:
+            actual = (glosa_padre.texto_glosa_original or "").strip()
+            if actual and not actual.startswith(MARCA_TEXTO_CONCEPTOS):
+                continue
+            texto = componer_texto_desde_conceptos(self.db, glosa_padre)
+            if texto:
+                glosa_padre.texto_glosa_original = texto
+        except Exception as e:
+            logger.warning(
+                f"No se pudo compilar texto de conceptos para glosa {glosa_padre.id}: {e}"
+            )
+
+    try:
+        self.db.commit()
+    except Exception as e:
+        logger.error(f"Error guardando conceptos: {e}")
+        self.db.rollback()
+        resumen.errores.append(f"Error al guardar conceptos: {e}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CONCEPTOS_2}
+
+
+#: Lo que `_conceptos_la_cache_y_lo_tomado` le devuelve a `_procesar_filas_conceptos`.
+_SALIDAS_DE_CONCEPTOS_1 = (
+    "_MISS",
+    "_el_que_ya_esta",
+    "_logged_facturas",
+    "_padre_cache",
+    "_tomar",
+)
+
+
+def _conceptos_la_cache_y_lo_tomado(
+    *,
+    self,
+) -> dict:
+    """La hoja de conceptos del DGH, 1 de 2: la caché de la glosa padre y lo que la hoja ya tomó.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde
+    `RecepcionService._procesar_filas_conceptos`, con sus comentarios y en el mismo orden: la
+    caché de la glosa padre por (factura, consecutivo), los conceptos de cada glosa por su
+    huella, lo que la hoja ya tomó y las dos funciones internas que los usan (`_tomar` y
+    `_el_que_ya_esta`). Las funciones internas leen esas variables por dentro: como se crean
+    aquí y el método no las vuelve a asignar, ven las mismas listas y los mismos diccionarios
+    que antes.
+
+    Devuelve, con los mismos nombres, lo que `_procesar_filas_conceptos` lee después.
+    """
+    # Cache de la glosa padre por (factura, consecutivo). Una hoja I/R
+    # trae DECENAS de filas-concepto por glosa; sin cache se hacían
+    # 3 queries/fila + se re-logueaba el mismo fallback cientos de
+    # veces, dejando la importación corriendo MINUTOS. Resolviendo
+    # una sola vez por clave: O(filas) → unas pocas queries.
+    _MISS = object()
+    _padre_cache: dict = {}
+    _logged_facturas: set = set()
+
+    # 02-12-2026: los conceptos que ya están en cada glosa, por su huella. Se
+    # leen con una sola consulta por glosa (no una por renglón). Los que esta
+    # hoja ya tomó o creó no se vuelven a tomar; `_tomados` guarda los objetos
+    # para que su id() no lo reutilice otro mientras dura la hoja.
+    _por_glosa: dict[int, dict[tuple, list]] = {}
+    _tomados: list = []
+    _ids_tomados: set[int] = set()
+
+    def _tomar(concepto) -> None:
+        _tomados.append(concepto)
+        _ids_tomados.add(id(concepto))
+
+    def _el_que_ya_esta(glosa_id: int, huella: tuple, solo_sin_oid: bool):
+        """El concepto guardado de la glosa con esa huella, que la hoja no haya
+        tomado. Para un renglón CON Oid solo vale uno sin Oid: el que tiene
+        otro Oid es otro concepto del DGH."""
+        por_huella = _por_glosa.get(glosa_id)
+        if por_huella is None:
+            por_huella = {}
+            guardados = (
+                self.db.query(ConceptoGlosaRecord)
+                .filter(ConceptoGlosaRecord.glosa_id == glosa_id)
+                .order_by(ConceptoGlosaRecord.id.asc())
+                .all()
+            )
+            for c in guardados:
+                clave = huella_del_concepto(
+                    c.codigo_glosa, c.cups_codigo, c.centro_costo, c.valor_objetado
+                )
+                por_huella.setdefault(clave, []).append(c)
+            _por_glosa[glosa_id] = por_huella
+        for c in por_huella.get(huella, ()):
+            if id(c) in _ids_tomados:
+                continue
+            if solo_sin_oid and str(c.oid_dgh or "").strip():
+                continue
+            return c
+        return None
+
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CONCEPTOS_1}
+
+
+#: Lo que `_hoja_contar_la_fila` le devuelve a `_procesar_filas_hoja`.
+_SALIDAS_DE_HOJA_3 = ()
+
+
+def _hoja_contar_la_fila(
+    *,
+    aviso_valor,
+    consecutivo,
+    dias_plazo,
+    dias_restantes,
+    dias_transcurridos,
+    eps_canonica,
+    factura,
+    fecha_entrega,
+    fecha_vence,
+    gestor,
+    profesional_medico,
+    resumen,
+    semaforo,
+    tipo_glosa_excel,
+    valor,
+    estado=_NO_EXISTE,
+    numero_radicado_real=_NO_EXISTE,
+) -> dict:
+    """Cada fila de una hoja del DGH, 4 de 4: el aviso del valor y lo que se cuenta en el resumen.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `RecepcionService._procesar_filas_hoja`, con
+    sus comentarios y en el mismo orden: el aviso del valor (solo si quedó guardado), el total,
+    las extemporáneas y ratificadas, el semáforo y la fila del gestor.
+
+    Corre dentro del `try` de cada fila, como el tramo 2, con la misma comprobación.
+
+    Devuelve, con los mismos nombres, lo que `_procesar_filas_hoja` lee después.
+    """
+    # Lo que no existía en `_procesar_filas_hoja` tampoco existe aquí.
+    if estado is _NO_EXISTE:
+        del estado
+    if numero_radicado_real is _NO_EXISTE:
+        del numero_radicado_real
+    if aviso_valor and (valor < 0 or abs(valor) < 0.005):
+        resumen.errores.append(aviso_valor)
+    resumen.total += 1
+    # 20-08-2026. Estos dos se contaban arriba, al clasificar la
+    # fila — ANTES de saber si la fila iba a entrar. Una fila que
+    # después resultaba duplicada hacía `continue` y se saltaba el
+    # `total`, pero su extemporaneidad YA estaba contada.
+    #
+    # Yesid resubió el mismo archivo y la pantalla mostró «0 glosas
+    # detectadas» junto a «29 EXTEMPORÁNEAS»: dos números que no
+    # pueden ser ciertos a la vez. Peor: el aviso le sugería revisar
+    # la hoja y los encabezados del Excel, mandándolo a buscar un
+    # problema que no existía. Lo que pasaba era que las 35 ya
+    # estaban importadas.
+    if estado == "EXTEMPORANEA":
+        resumen.extemporaneas += 1
+    elif estado == "RATIFICADA":
+        resumen.ratificadas += 1
+    resumen.semaforo[semaforo] = resumen.semaforo.get(semaforo, 0) + 1
+    resumen.por_gestor.setdefault(gestor, []).append(
+        {
+            "factura": factura,
+            "consecutivo_dgh": consecutivo,
+            "eps": eps_canonica,
+            "valor": valor,
+            "vence": fecha_vence.strftime("%d/%m/%Y"),
+            # Lo que queda del plazo de 15 días hábiles (negativo:
+            # vencida hace esos días). El VENCE es el de Cartera.
+            "dias_plazo": dias_plazo,
+            "fecha_entrega": fecha_entrega.strftime("%d/%m/%Y") if fecha_entrega else "N/A",
+            "semaforo": semaforo,
+            "estado": estado,
+            "tipo_glosa": tipo_glosa_excel or "-",
+            "radicado": numero_radicado_real or "-",
+            # 20-08-2026. El correo al gestor decía QUÉ llegó pero
+            # no QUÉ HACER. El plan sale de datos que este mismo
+            # archivo ya trae: causal, tipo de glosa, médico y los
+            # días entre radicación y notificación.
+            "plan": _plan_de(
+                codigo_glosa=None,
+                tipo_glosa=tipo_glosa_excel,
+                dias_restantes=dias_restantes,
+                dias_radicacion=dias_transcurridos,
+                estado=estado,
+                valor=valor,
+                profesional_medico=profesional_medico,
+            ),
+        }
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_HOJA_3}
+
+
+#: Lo que `_hoja_actualizar_la_que_ya_estaba` le devuelve a `_procesar_filas_hoja`.
+_SALIDAS_DE_HOJA_2 = (
+    "valor",
+    "estado",
+    "requiere_ia",
+)
+
+
+def _hoja_actualizar_la_que_ya_estaba(
+    *,
+    campos,
+    con_texto_fijo,
+    correo_antes,
+    dias_transcurridos,
+    es_extemporanea,
+    existente,
+    fecha_dgh,
+    fecha_rad,
+    gestor,
+    nombre_hoja,
+    num_fila,
+    ratificada,
+    ratificada_al_motor,
+    resumen,
+    self,
+    sin_valor,
+    valor,
+    estado=_NO_EXISTE,
+    requiere_ia=_NO_EXISTE,
+) -> dict:
+    """Cada fila de una hoja del DGH, 3 de 4: actualizar la glosa que ya estaba.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `RecepcionService._procesar_filas_hoja`, con
+    sus comentarios y en el mismo orden: si la glosa ya se trabajó se respeta lo que tiene, el
+    paso a ratificada, los campos que se actualizan y los que no, la asignación del gestor y la
+    cuenta de actualizadas.
+
+    Corre dentro del `try` de cada fila, como el tramo 2, con la misma comprobación.
+
+    Devuelve, con los mismos nombres, lo que `_procesar_filas_hoja` lee después.
+    """
+    # Lo que no existía en `_procesar_filas_hoja` tampoco existe aquí.
+    if estado is _NO_EXISTE:
+        del estado
+    if requiere_ia is _NO_EXISTE:
+        del requiere_ia
+    # Distinto en algún campo → actualizar (posible reimportación con correcciones)
+    respetar = glosa_ya_trabajada(existente)
+    sin_etapa = False
+    pasa_a_ratificada = False
+    if respetar and ratificada:
+        # Una glosa ya contestada que llega en la hoja R. «Es la
+        # misma etapa» se decide con la hoja por la que entró, no
+        # con el estado de ahora: el gestor la marca respondida,
+        # la EPS la levanta o la ratifica (séptima revisión en
+        # contra, 20-10-2026).
+        etapa_guardada = (existente.etapa_recepcion or "").strip().upper()
+        if etapa_guardada == "INICIAL":
+            # Entró por la hoja INICIAL y llega como ratificada con
+            # la misma factura y el mismo consecutivo. Si es otra
+            # etapa o la misma glosa lo decide Yesid (es plata):
+            # mientras tanto se hace como antes y se avisa.
+            resumen.registrar_contestada_para_revisar(existente, "ratificada", valor)
+            respetar = False
+            pasa_a_ratificada = True
+        elif etapa_guardada != "RATIFICADA":
+            # Sin la hoja anotada (cargada antes de este cambio o
+            # hecha en /analizar): no se sabe si es la misma
+            # ratificación vuelta a subir. Lado seguro: se deja
+            # como está y se avisa.
+            sin_etapa = True
+    if respetar:
+        # Ya trabajada: solo los datos de la recepción. Un vacío
+        # del archivo no borra lo guardado. Si la entidad cambió el
+        # valor, manda el guardado (lado seguro, como P-89 mientras
+        # Yesid decide) y el resumen avisa.
+        if sin_etapa:
+            resumen.registrar_contestada_para_revisar(existente, "ratificada_sin_etapa", valor)
+        elif not sin_valor and abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01:
+            # Sin la columna del valor el archivo no trae valor:
+            # no es que la entidad lo haya cambiado a $0
+            # (24-10-2026).
+            resumen.registrar_contestada_para_revisar(existente, "valor", valor)
+        # P-92 (Yesid, 09-12-2026, G-73): si las fechas nuevas la
+        # vuelven extemporánea, se avisa. Se mira con las fechas
+        # guardadas, antes de copiar las nuevas. A la ratificada
+        # no: su plazo no se cuenta con estas fechas.
+        if not ratificada:
+            aviso_plazo = extemporanea_por_las_fechas_nuevas(
+                existente, fecha_rad, fecha_dgh, es_extemporanea
+            )
+            if aviso_plazo:
+                resumen.registrar_contestada_para_revisar(
+                    existente,
+                    "extemporanea",
+                    valor,
+                    dias_antes=aviso_plazo["dias_antes"],
+                    dias_ahora=dias_transcurridos,
+                    fecha_radicacion=fecha_rad,
+                    fecha_documento_dgh=fecha_dgh,
+                )
+        for k in DATOS_DE_LA_RECEPCION:
+            if k in campos and campos[k] is not None:
+                setattr(existente, k, campos[k])
+        resumen.contestadas_respetadas += 1
+        requiere_ia = False
+        # El resumen y el correo dicen lo que quedó en la base.
+        estado = existente.estado or estado
+        valor = float(existente.valor_objetado or 0)
+    else:
+        # La primera respuesta, al historial, antes de pisarla.
+        respuesta_guardada = pasa_a_ratificada and _guardar_la_respuesta_inicial(self.db, existente)
+        for k, v in campos.items():
+            # 24-10-2026: si la hoja no trae la columna del
+            # valor, el $0 no es un dato de la entidad: no pisa
+            # el valor que la glosa ya tenía guardado.
+            if sin_valor and k == "valor_objetado":
+                continue
+            # MC-24 (18-11-2026). Yesid: de la primera
+            # respuesta se conserva «todo porque es lo que se
+            # va a llevar a conciliar». La hoja de ratificadas
+            # no trae cuándo se radicó la factura, ni el
+            # radicado, ni el tipo de glosa: ese vacío los
+            # borraba. El 17-11 se probó conservar la fecha y
+            # se quitó, porque con la recepción de la
+            # ratificación daba 36 días y el escrito salía con
+            # RE9502 en una glosa que llegó a tiempo. Ahora se
+            # conserva y no entra a la cuenta del plazo
+            # (`glosa_ratificada.radicacion_para_el_plazo`).
+            if ratificada and _se_conserva_al_ratificar(existente, k, v):
+                continue
+            setattr(existente, k, v)
+        if sin_valor:
+            valor = float(existente.valor_objetado or 0)
+        if respuesta_guardada and not ratificada_al_motor:
+            _guardar_el_texto_de_ratificada(self.db, existente)
+        if con_texto_fijo:
+            _calificar_el_texto_fijo(existente)
+    resumen.actualizadas += 1
+    self._anotar_asignacion(existente, correo_antes, gestor, nombre_hoja, num_fila, resumen)
+    if existente.id is not None:
+        if requiere_ia:
+            resumen.glosas_ids_para_auto_responder.append(existente.id)
+        resumen.glosas_ids_todas.append(existente.id)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_HOJA_2}
+
+
+#: Lo que `_hoja_plazos_estado_y_campos` le devuelve a `_procesar_filas_hoja`.
+_SALIDAS_DE_HOJA_1 = (
+    "aviso_valor",
+    "campos",
+    "con_texto_fijo",
+    "correo_antes",
+    "dias_plazo",
+    "dias_restantes",
+    "dias_transcurridos",
+    "es_extemporanea",
+    "existente",
+    "ratificada",
+    "ratificada_al_motor",
+    "semaforo",
+    "estado",
+    "numero_radicado_real",
+    "requiere_ia",
+)
+
+
+def _hoja_plazos_estado_y_campos(
+    *,
+    _get,
+    auditor_email_asignado,
+    consecutivo,
+    devolucion,
+    entidad,
+    eps_canonica,
+    eps_codigo,
+    factura,
+    fecha_dgh,
+    fecha_entrega,
+    fecha_rad,
+    fecha_rec,
+    fecha_vence,
+    gestor,
+    hoja_es_ratificada,
+    hoy,
+    nombre_hoja,
+    num_fila,
+    observacion_tecnico,
+    profesional_medico,
+    radicado_info,
+    referencia,
+    resumen,
+    self,
+    sin_valor,
+    tecnico_recepcion,
+    tipo_glosa_excel,
+    valor,
+) -> dict:
+    """Cada fila de una hoja del DGH, 2 de 4: los plazos, el estado y los campos de la glosa.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `RecepcionService._procesar_filas_hoja`, con
+    sus comentarios y en el mismo orden: la marca de devolución, el aviso del valor en $0 o
+    negativo, la extemporaneidad, los días hábiles hasta el VENCE, el semáforo, la ratificación,
+    el estado y si la glosa va o no a la IA, la glosa que ya estaba y los campos que se guardan.
+
+    Corre dentro del `try` de cada fila: si algo falla a la mitad, la fila se anota como error y
+    se sigue con la siguiente. Lo que este tramo asigna, la fila siguiente lo vuelve a calcular
+    antes de leerlo, y nada de lo que corre después del error lo lee (lo comprobó la herramienta
+    de la Fase 2b antes de mudarlo).
+
+    Devuelve, con los mismos nombres, lo que `_procesar_filas_hoja` lee después.
+    """
+    # PN-45 (18-11-2026): la fila viene en una hoja de glosas y entra
+    # como glosa, como siempre. Si Cartera la marcó «S» en
+    # «DEVOLUCION S/N», se cuenta para decirlo en el resumen.
+    if devolucion == "S":
+        resumen.marcadas_devolucion_en_glosas += 1
+
+    # 24-10-2026: un valor negativo o en $0 se avisa, fila por fila,
+    # pero la fila entra igual y con el valor que trae. Si a la hoja
+    # le falta la columna, el aviso es uno solo para toda la hoja.
+    # Revisión en contra del mismo día: el aviso se escribe al
+    # terminar la fila, y solo si ese valor de verdad quedó
+    # guardado; una glosa ya contestada conserva el suyo.
+    aviso_valor = None
+    if not sin_valor and (valor < 0 or abs(valor) < 0.005):
+        aviso_valor = _aviso_valor_de_fila(
+            nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
+        )
+
+    # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con
+    # régimen especial). A una aseguradora o ARL no se le alega nunca
+    # (MG-30, 30-11-2026): entra RADICADA y la contesta el motor.
+    skip_extemporaneidad = _no_aplicar_extemporaneidad(observacion_tecnico) or es_aseguradora_o_arl(
+        entidad, eps_canonica
+    )
+
+    # Extemporaneidad: días hábiles entre FECHA RADICACION y FECHA DOCUMENTO DGH
+    dias_transcurridos = 0
+    es_extemporanea = False
+    if fecha_rad and fecha_dgh:
+        dias_transcurridos = _dias_habiles(fecha_rad, fecha_dgh)
+        es_extemporanea = (
+            dias_transcurridos > DIAS_HABILES_LIMITE_EXTEMPORANEA and not skip_extemporaneidad
+        )
+
+    # Los días hábiles hasta el VENCE de Cartera se guardan como
+    # antes (los leen varias pantallas). El semáforo, en cambio, va
+    # con la regla única (10-11-2026, PN-22 y PN-24): 15 días hábiles
+    # desde la recepción, los mismos de Vencimientos.
+    dias_restantes = _dias_habiles(hoy, fecha_vence) if fecha_vence > hoy else 0
+    dias_plazo = dias_restantes_hoy(fecha_rec, hoy)
+    semaforo = _semaforo(dias_plazo)
+
+    # Ratificación: la hoja entera puede ser de ratificaciones (nombre
+    # "RATIFICADA") o bien detectarse fila a fila en RADICADO/REFERENCIA.
+    ratificada = hoja_es_ratificada or _es_ratificada(radicado_info, referencia)
+
+    # numero_radicado: si RADICADO no es un texto de ratificación, es el radicado real
+    if ratificada:
+        numero_radicado_real = None
+    else:
+        numero_radicado_real = radicado_info or None
+
+    # requiere_ia: SOLO las glosas INICIAL pendientes necesitan
+    # que el cerebro IA redacte el dictamen (usando el concepto
+    # de las hojas I/R como contexto). RATIFICADA y EXTEMPORÁNEA
+    # ya traen su TEXTO FIJO definitivo → mandarlas a la IA solo
+    # quema tokens y tiempo (directiva Yesid 2026-05-19). Igual
+    # se incluyen en glosas_ids_todas para que salgan en el
+    # Excel-respuesta con su texto fijo.
+    # P-275 (Yesid, 09-12-2026, G-73): la ratificada de una aseguradora o
+    # una ARL no lleva la plantilla: entra RATIFICADA y la contesta el
+    # motor, que analiza el motivo (DS-13), como la extemporánea (MG-30).
+    ratificada_al_motor = ratificada and es_aseguradora_o_arl(entidad, eps_canonica)
+    con_texto_fijo = (ratificada and not ratificada_al_motor) or es_extemporanea
+    if ratificada and not ratificada_al_motor:
+        estado = "RATIFICADA"
+        texto_ref = radicado_info or referencia
+        dictamen = _dictamen_ratificada(eps_canonica, factura, texto_ref)
+        requiere_ia = False
+    elif ratificada_al_motor:
+        estado = "RATIFICADA"
+        requiere_ia = True
+        dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
+    elif es_extemporanea:
+        estado = "EXTEMPORANEA"
+        dictamen = _dictamen_extemporanea(eps_canonica, factura, dias_transcurridos)
+        requiere_ia = False
+    else:
+        estado = "RADICADA"
+        requiere_ia = True
+        dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
+
+    # 24-10-2026: sin la columna del valor la IA respondería una glosa
+    # de $0 que no es de $0. No se manda; entra igual, con su letrero.
+    if sin_valor:
+        requiere_ia = False
+
+    # Upsert por (factura + consecutivo_dgh) o solo factura si no hay consecutivo
+    q = self.db.query(GlosaRecord).filter(GlosaRecord.factura == factura)
+    if consecutivo:
+        q = q.filter(GlosaRecord.consecutivo_dgh == consecutivo)
+    existente = q.first()
+
+    campos = dict(
+        eps=eps_canonica,
+        eps_codigo=eps_codigo or None,
+        paciente="N/A",
+        factura=factura,
+        numero_radicado=(numero_radicado_real or None) and str(numero_radicado_real)[:50],
+        consecutivo_dgh=consecutivo or None,
+        gestor_nombre=gestor,
+        tecnico_recepcion=tecnico_recepcion or None,
+        fecha_radicacion_factura=fecha_rad,
+        fecha_documento_dgh=fecha_dgh,
+        fecha_recepcion=fecha_rec,
+        fecha_entrega=fecha_entrega,
+        fecha_vencimiento=fecha_vence,
+        es_devolucion=devolucion or None,
+        radicado_info=radicado_info or None,
+        referencia=referencia or None,
+        observacion_tecnico=observacion_tecnico or None,
+        tipo_glosa_excel=tipo_glosa_excel or None,
+        profesional_medico=profesional_medico or None,
+        valor_objetado=valor,
+        valor_aceptado=0.0,
+        etapa="RESPUESTA A GLOSA",
+        estado=estado,
+        dictamen=dictamen,
+        dias_restantes=dias_restantes,
+        # Dias habiles FECHA RADICACION -> FECHA DOCUMENTO DGH (excl. findes/festivos).
+        # Es lo que el auditor ve en la columna "Dias" de Mis glosas, usado como
+        # indicador de extemporaneidad (si > 20, EPS gloso fuera de termino).
+        dias_radicacion_dgh=dias_transcurridos,
+        prioridad=semaforo,
+        workflow_state=estado,
+        modelo_ia="importacion_recepcion",
+        # Por cuál hoja entró: con esto, y no con el estado de
+        # ahora, se decide si una hoja R vuelta a subir es la misma
+        # etapa (séptima revisión en contra, 20-10-2026).
+        etapa_recepcion="RATIFICADA" if ratificada else "INICIAL",
+    )
+    # Solo si se resolvió un usuario: así una reimportación sin
+    # match NUNCA borra una asignación manual previa (la clave
+    # ausente no entra al setattr del upsert).
+    if auditor_email_asignado:
+        campos["auditor_email"] = auditor_email_asignado
+
+    # El gestor que tenía antes, para anotar si el libro se lo cambia.
+    correo_antes = (getattr(existente, "auditor_email", "") or "") if existente else ""
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_HOJA_1}
+
+
+#: Lo que `_hoja_los_datos_de_la_fila` le devuelve a `_procesar_filas_hoja`.
+_SALIDAS_DE_HOJA_0 = (
+    "auditor_email_asignado",
+    "consecutivo",
+    "devolucion",
+    "eps_canonica",
+    "eps_codigo",
+    "fecha_dgh",
+    "fecha_entrega",
+    "fecha_rad",
+    "fecha_rec",
+    "fecha_vence",
+    "gestor",
+    "observacion_tecnico",
+    "profesional_medico",
+    "radicado_info",
+    "referencia",
+    "tecnico_recepcion",
+    "tipo_glosa_excel",
+    "valor",
+)
+
+
+def _hoja_los_datos_de_la_fila(
+    *,
+    _get,
+    entidad,
+    factura,
+    nombre_hoja,
+    num_fila,
+    resumen,
+    self,
+) -> dict:
+    """Cada fila de una hoja del DGH, 1 de 4: lo que la fila dice, ya leído y limpio.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `RecepcionService._procesar_filas_hoja`, con
+    sus comentarios y en el mismo orden: el código y el nombre de la entidad (y su nombre
+    canónico), el consecutivo del DGH, el gestor y su usuario, el radicado, la referencia, las
+    observaciones, el tipo de glosa, la médica, el técnico, la devolución, las fechas y el
+    valor.
+
+    Corre dentro del `try` de cada fila, como los tramos que siguen, con la misma comprobación.
+
+    Devuelve, con los mismos nombres, lo que `_procesar_filas_hoja` lee después.
+    """
+    # Separar código plan (U220181) del nombre para normalización
+    eps_codigo, eps_nombre_limpio = _split_entidad(entidad)
+    # Ronda 10 (17-jun-2026) — el Syscafe-DGH manda nombres
+    # verbosos ("C260043 - ENTIDAD PROMOTORA DE SALUD FAMISANAR
+    # S A S CONTRIBUTIVO"). Antes guardábamos esa cadena cruda
+    # como `eps` y la IA la copiaba al dictamen como cabecera.
+    # Normalizamos a la clave canónica del catálogo (FAMISANAR
+    # EPS, FOMAG, MUTUAL SER EPS) — los mismos nombres que
+    # conocen sus bloques de contexto contractual y el resto
+    # del catálogo.
+    eps_canonica = _normalizar_eps_canonica(entidad) or entidad
+
+    consecutivo = str(_get("consecutivo_dgh") or "").strip()
+    gestor = str(_get("gestor") or "").strip().upper() or "SIN ASIGNAR"
+    # Asignación automática: GESTOR del Excel → usuario activo
+    # (auditor_email). Si no hay match queda sin asignar y se
+    # reporta advertencia (una vez por gestor).
+    auditor_email_asignado = self._resolver_gestor(gestor, resumen)
+    # 20-11-2026 (PN-65): lo que el libro dice de la asignación de
+    # cada factura, para reportar lo que no cuadra.
+    if gestor == "SIN ASIGNAR":
+        resumen.filas_sin_gestor.append({"hoja": nombre_hoja, "fila": num_fila, "factura": factura})
+    elif auditor_email_asignado:
+        resumen.gestores_por_factura.setdefault(factura, {})[auditor_email_asignado] = gestor
+    radicado_info = sin_marcas_de_excel(_get("radicado"))
+    referencia = sin_marcas_de_excel(_get("referencia"))
+    observacion_tecnico = _fix_mojibake(str(_get("observacion_tecnico") or "").strip())
+    tipo_glosa_excel = str(_get("tipo_glosa") or "").strip()
+    profesional_medico = str(_get("profesional_medico") or "").strip()
+    tecnico_recepcion = str(_get("tecnico_recepcion") or "").strip()
+    devolucion = str(_get("devolucion") or "").strip().upper()[:1]
+
+    fecha_entrega = _a_fecha(_get("fecha_entrega"))
+    fecha_rad = _a_fecha(_get("fecha_radicacion"))
+    fecha_dgh = _a_fecha(_get("fecha_documento_dgh"))
+    fecha_rec = _a_fecha(_get("fecha_recepcion"))
+    fecha_vence = _a_fecha(_get("vence"))
+    valor = _a_float(_get("valor_glosa"))
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_HOJA_0}
+
+
 class RecepcionService:
     def __init__(self, db: Session):
         self.db = db
@@ -2362,193 +3035,89 @@ class RecepcionService:
                     )
                     continue
 
-                # Separar código plan (U220181) del nombre para normalización
-                eps_codigo, eps_nombre_limpio = _split_entidad(entidad)
-                # Ronda 10 (17-jun-2026) — el Syscafe-DGH manda nombres
-                # verbosos ("C260043 - ENTIDAD PROMOTORA DE SALUD FAMISANAR
-                # S A S CONTRIBUTIVO"). Antes guardábamos esa cadena cruda
-                # como `eps` y la IA la copiaba al dictamen como cabecera.
-                # Normalizamos a la clave canónica del catálogo (FAMISANAR
-                # EPS, FOMAG, MUTUAL SER EPS) — los mismos nombres que
-                # conocen sus bloques de contexto contractual y el resto
-                # del catálogo.
-                eps_canonica = _normalizar_eps_canonica(entidad) or entidad
-
-                consecutivo = str(_get("consecutivo_dgh") or "").strip()
-                gestor = str(_get("gestor") or "").strip().upper() or "SIN ASIGNAR"
-                # Asignación automática: GESTOR del Excel → usuario activo
-                # (auditor_email). Si no hay match queda sin asignar y se
-                # reporta advertencia (una vez por gestor).
-                auditor_email_asignado = self._resolver_gestor(gestor, resumen)
-                # 20-11-2026 (PN-65): lo que el libro dice de la asignación de
-                # cada factura, para reportar lo que no cuadra.
-                if gestor == "SIN ASIGNAR":
-                    resumen.filas_sin_gestor.append(
-                        {"hoja": nombre_hoja, "fila": num_fila, "factura": factura}
-                    )
-                elif auditor_email_asignado:
-                    resumen.gestores_por_factura.setdefault(factura, {})[auditor_email_asignado] = (
-                        gestor
-                    )
-                radicado_info = sin_marcas_de_excel(_get("radicado"))
-                referencia = sin_marcas_de_excel(_get("referencia"))
-                observacion_tecnico = _fix_mojibake(str(_get("observacion_tecnico") or "").strip())
-                tipo_glosa_excel = str(_get("tipo_glosa") or "").strip()
-                profesional_medico = str(_get("profesional_medico") or "").strip()
-                tecnico_recepcion = str(_get("tecnico_recepcion") or "").strip()
-                devolucion = str(_get("devolucion") or "").strip().upper()[:1]
-
-                fecha_entrega = _a_fecha(_get("fecha_entrega"))
-                fecha_rad = _a_fecha(_get("fecha_radicacion"))
-                fecha_dgh = _a_fecha(_get("fecha_documento_dgh"))
-                fecha_rec = _a_fecha(_get("fecha_recepcion"))
-                fecha_vence = _a_fecha(_get("vence"))
-                valor = _a_float(_get("valor_glosa"))
+                # Fase 2b: movido tal cual a `_hoja_los_datos_de_la_fila`. Lo que algún camino no crea va y vuelve
+                # como no existía (`_NO_EXISTE`).
+                _hoja_0 = _hoja_los_datos_de_la_fila(
+                    _get=_get,
+                    entidad=entidad,
+                    factura=factura,
+                    nombre_hoja=nombre_hoja,
+                    num_fila=num_fila,
+                    resumen=resumen,
+                    self=self,
+                )
+                auditor_email_asignado = _hoja_0["auditor_email_asignado"]
+                consecutivo = _hoja_0["consecutivo"]
+                devolucion = _hoja_0["devolucion"]
+                eps_canonica = _hoja_0["eps_canonica"]
+                eps_codigo = _hoja_0["eps_codigo"]
+                fecha_dgh = _hoja_0["fecha_dgh"]
+                fecha_entrega = _hoja_0["fecha_entrega"]
+                fecha_rad = _hoja_0["fecha_rad"]
+                fecha_rec = _hoja_0["fecha_rec"]
+                fecha_vence = _hoja_0["fecha_vence"]
+                gestor = _hoja_0["gestor"]
+                observacion_tecnico = _hoja_0["observacion_tecnico"]
+                profesional_medico = _hoja_0["profesional_medico"]
+                radicado_info = _hoja_0["radicado_info"]
+                referencia = _hoja_0["referencia"]
+                tecnico_recepcion = _hoja_0["tecnico_recepcion"]
+                tipo_glosa_excel = _hoja_0["tipo_glosa_excel"]
+                valor = _hoja_0["valor"]
 
                 if fecha_vence is None or fecha_rec is None:
                     resumen.errores.append(f"Fila {num_fila}: fechas VENCE/RECEPCION inválidas")
                     continue
-                # PN-45 (18-11-2026): la fila viene en una hoja de glosas y entra
-                # como glosa, como siempre. Si Cartera la marcó «S» en
-                # «DEVOLUCION S/N», se cuenta para decirlo en el resumen.
-                if devolucion == "S":
-                    resumen.marcadas_devolucion_en_glosas += 1
-
-                # 24-10-2026: un valor negativo o en $0 se avisa, fila por fila,
-                # pero la fila entra igual y con el valor que trae. Si a la hoja
-                # le falta la columna, el aviso es uno solo para toda la hoja.
-                # Revisión en contra del mismo día: el aviso se escribe al
-                # terminar la fila, y solo si ese valor de verdad quedó
-                # guardado; una glosa ya contestada conserva el suyo.
-                aviso_valor = None
-                if not sin_valor and (valor < 0 or abs(valor) < 0.005):
-                    aviso_valor = _aviso_valor_de_fila(
-                        nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
-                    )
-
-                # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con
-                # régimen especial). A una aseguradora o ARL no se le alega nunca
-                # (MG-30, 30-11-2026): entra RADICADA y la contesta el motor.
-                skip_extemporaneidad = _no_aplicar_extemporaneidad(
-                    observacion_tecnico
-                ) or es_aseguradora_o_arl(entidad, eps_canonica)
-
-                # Extemporaneidad: días hábiles entre FECHA RADICACION y FECHA DOCUMENTO DGH
-                dias_transcurridos = 0
-                es_extemporanea = False
-                if fecha_rad and fecha_dgh:
-                    dias_transcurridos = _dias_habiles(fecha_rad, fecha_dgh)
-                    es_extemporanea = (
-                        dias_transcurridos > DIAS_HABILES_LIMITE_EXTEMPORANEA
-                        and not skip_extemporaneidad
-                    )
-
-                # Los días hábiles hasta el VENCE de Cartera se guardan como
-                # antes (los leen varias pantallas). El semáforo, en cambio, va
-                # con la regla única (10-11-2026, PN-22 y PN-24): 15 días hábiles
-                # desde la recepción, los mismos de Vencimientos.
-                dias_restantes = _dias_habiles(hoy, fecha_vence) if fecha_vence > hoy else 0
-                dias_plazo = dias_restantes_hoy(fecha_rec, hoy)
-                semaforo = _semaforo(dias_plazo)
-
-                # Ratificación: la hoja entera puede ser de ratificaciones (nombre
-                # "RATIFICADA") o bien detectarse fila a fila en RADICADO/REFERENCIA.
-                ratificada = hoja_es_ratificada or _es_ratificada(radicado_info, referencia)
-
-                # numero_radicado: si RADICADO no es un texto de ratificación, es el radicado real
-                if ratificada:
-                    numero_radicado_real = None
-                else:
-                    numero_radicado_real = radicado_info or None
-
-                # requiere_ia: SOLO las glosas INICIAL pendientes necesitan
-                # que el cerebro IA redacte el dictamen (usando el concepto
-                # de las hojas I/R como contexto). RATIFICADA y EXTEMPORÁNEA
-                # ya traen su TEXTO FIJO definitivo → mandarlas a la IA solo
-                # quema tokens y tiempo (directiva Yesid 2026-05-19). Igual
-                # se incluyen en glosas_ids_todas para que salgan en el
-                # Excel-respuesta con su texto fijo.
-                # P-275 (Yesid, 09-12-2026, G-73): la ratificada de una aseguradora o
-                # una ARL no lleva la plantilla: entra RATIFICADA y la contesta el
-                # motor, que analiza el motivo (DS-13), como la extemporánea (MG-30).
-                ratificada_al_motor = ratificada and es_aseguradora_o_arl(entidad, eps_canonica)
-                con_texto_fijo = (ratificada and not ratificada_al_motor) or es_extemporanea
-                if ratificada and not ratificada_al_motor:
-                    estado = "RATIFICADA"
-                    texto_ref = radicado_info or referencia
-                    dictamen = _dictamen_ratificada(eps_canonica, factura, texto_ref)
-                    requiere_ia = False
-                elif ratificada_al_motor:
-                    estado = "RATIFICADA"
-                    requiere_ia = True
-                    dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
-                elif es_extemporanea:
-                    estado = "EXTEMPORANEA"
-                    dictamen = _dictamen_extemporanea(eps_canonica, factura, dias_transcurridos)
-                    requiere_ia = False
-                else:
-                    estado = "RADICADA"
-                    requiere_ia = True
-                    dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
-
-                # 24-10-2026: sin la columna del valor la IA respondería una glosa
-                # de $0 que no es de $0. No se manda; entra igual, con su letrero.
-                if sin_valor:
-                    requiere_ia = False
-
-                # Upsert por (factura + consecutivo_dgh) o solo factura si no hay consecutivo
-                q = self.db.query(GlosaRecord).filter(GlosaRecord.factura == factura)
-                if consecutivo:
-                    q = q.filter(GlosaRecord.consecutivo_dgh == consecutivo)
-                existente = q.first()
-
-                campos = dict(
-                    eps=eps_canonica,
-                    eps_codigo=eps_codigo or None,
-                    paciente="N/A",
+                # Fase 2b: movido tal cual a `_hoja_plazos_estado_y_campos`. Lo que algún camino no crea va y vuelve
+                # como no existía (`_NO_EXISTE`).
+                _hoja_1 = _hoja_plazos_estado_y_campos(
+                    _get=_get,
+                    auditor_email_asignado=auditor_email_asignado,
+                    consecutivo=consecutivo,
+                    devolucion=devolucion,
+                    entidad=entidad,
+                    eps_canonica=eps_canonica,
+                    eps_codigo=eps_codigo,
                     factura=factura,
-                    numero_radicado=(numero_radicado_real or None)
-                    and str(numero_radicado_real)[:50],
-                    consecutivo_dgh=consecutivo or None,
-                    gestor_nombre=gestor,
-                    tecnico_recepcion=tecnico_recepcion or None,
-                    fecha_radicacion_factura=fecha_rad,
-                    fecha_documento_dgh=fecha_dgh,
-                    fecha_recepcion=fecha_rec,
+                    fecha_dgh=fecha_dgh,
                     fecha_entrega=fecha_entrega,
-                    fecha_vencimiento=fecha_vence,
-                    es_devolucion=devolucion or None,
-                    radicado_info=radicado_info or None,
-                    referencia=referencia or None,
-                    observacion_tecnico=observacion_tecnico or None,
-                    tipo_glosa_excel=tipo_glosa_excel or None,
-                    profesional_medico=profesional_medico or None,
-                    valor_objetado=valor,
-                    valor_aceptado=0.0,
-                    etapa="RESPUESTA A GLOSA",
-                    estado=estado,
-                    dictamen=dictamen,
-                    dias_restantes=dias_restantes,
-                    # Dias habiles FECHA RADICACION -> FECHA DOCUMENTO DGH (excl. findes/festivos).
-                    # Es lo que el auditor ve en la columna "Dias" de Mis glosas, usado como
-                    # indicador de extemporaneidad (si > 20, EPS gloso fuera de termino).
-                    dias_radicacion_dgh=dias_transcurridos,
-                    prioridad=semaforo,
-                    workflow_state=estado,
-                    modelo_ia="importacion_recepcion",
-                    # Por cuál hoja entró: con esto, y no con el estado de
-                    # ahora, se decide si una hoja R vuelta a subir es la misma
-                    # etapa (séptima revisión en contra, 20-10-2026).
-                    etapa_recepcion="RATIFICADA" if ratificada else "INICIAL",
+                    fecha_rad=fecha_rad,
+                    fecha_rec=fecha_rec,
+                    fecha_vence=fecha_vence,
+                    gestor=gestor,
+                    hoja_es_ratificada=hoja_es_ratificada,
+                    hoy=hoy,
+                    nombre_hoja=nombre_hoja,
+                    num_fila=num_fila,
+                    observacion_tecnico=observacion_tecnico,
+                    profesional_medico=profesional_medico,
+                    radicado_info=radicado_info,
+                    referencia=referencia,
+                    resumen=resumen,
+                    self=self,
+                    sin_valor=sin_valor,
+                    tecnico_recepcion=tecnico_recepcion,
+                    tipo_glosa_excel=tipo_glosa_excel,
+                    valor=valor,
                 )
-                # Solo si se resolvió un usuario: así una reimportación sin
-                # match NUNCA borra una asignación manual previa (la clave
-                # ausente no entra al setattr del upsert).
-                if auditor_email_asignado:
-                    campos["auditor_email"] = auditor_email_asignado
-
-                # El gestor que tenía antes, para anotar si el libro se lo cambia.
-                correo_antes = (getattr(existente, "auditor_email", "") or "") if existente else ""
+                aviso_valor = _hoja_1["aviso_valor"]
+                campos = _hoja_1["campos"]
+                con_texto_fijo = _hoja_1["con_texto_fijo"]
+                correo_antes = _hoja_1["correo_antes"]
+                dias_plazo = _hoja_1["dias_plazo"]
+                dias_restantes = _hoja_1["dias_restantes"]
+                dias_transcurridos = _hoja_1["dias_transcurridos"]
+                es_extemporanea = _hoja_1["es_extemporanea"]
+                existente = _hoja_1["existente"]
+                ratificada = _hoja_1["ratificada"]
+                ratificada_al_motor = _hoja_1["ratificada_al_motor"]
+                semaforo = _hoja_1["semaforo"]
+                if _hoja_1["estado"] is not _NO_EXISTE:
+                    estado = _hoja_1["estado"]
+                if _hoja_1["numero_radicado_real"] is not _NO_EXISTE:
+                    numero_radicado_real = _hoja_1["numero_radicado_real"]
+                if _hoja_1["requiere_ia"] is not _NO_EXISTE:
+                    requiere_ia = _hoja_1["requiere_ia"]
                 if existente:
                     # Detectar duplicado exacto (misma factura+consecutivo+valor+fecha)
                     # P-92 (09-12-2026): tampoco es duplicado si cambió la FECHA
@@ -2593,115 +3162,34 @@ class RecepcionService:
                         if aviso_valor:  # idéntica: el valor guardado es el del archivo
                             resumen.errores.append(aviso_valor)
                         continue
-                    # Distinto en algún campo → actualizar (posible reimportación con correcciones)
-                    respetar = glosa_ya_trabajada(existente)
-                    sin_etapa = False
-                    pasa_a_ratificada = False
-                    if respetar and ratificada:
-                        # Una glosa ya contestada que llega en la hoja R. «Es la
-                        # misma etapa» se decide con la hoja por la que entró, no
-                        # con el estado de ahora: el gestor la marca respondida,
-                        # la EPS la levanta o la ratifica (séptima revisión en
-                        # contra, 20-10-2026).
-                        etapa_guardada = (existente.etapa_recepcion or "").strip().upper()
-                        if etapa_guardada == "INICIAL":
-                            # Entró por la hoja INICIAL y llega como ratificada con
-                            # la misma factura y el mismo consecutivo. Si es otra
-                            # etapa o la misma glosa lo decide Yesid (es plata):
-                            # mientras tanto se hace como antes y se avisa.
-                            resumen.registrar_contestada_para_revisar(
-                                existente, "ratificada", valor
-                            )
-                            respetar = False
-                            pasa_a_ratificada = True
-                        elif etapa_guardada != "RATIFICADA":
-                            # Sin la hoja anotada (cargada antes de este cambio o
-                            # hecha en /analizar): no se sabe si es la misma
-                            # ratificación vuelta a subir. Lado seguro: se deja
-                            # como está y se avisa.
-                            sin_etapa = True
-                    if respetar:
-                        # Ya trabajada: solo los datos de la recepción. Un vacío
-                        # del archivo no borra lo guardado. Si la entidad cambió el
-                        # valor, manda el guardado (lado seguro, como P-89 mientras
-                        # Yesid decide) y el resumen avisa.
-                        if sin_etapa:
-                            resumen.registrar_contestada_para_revisar(
-                                existente, "ratificada_sin_etapa", valor
-                            )
-                        elif (
-                            not sin_valor
-                            and abs(float(existente.valor_objetado or 0) - float(valor)) >= 0.01
-                        ):
-                            # Sin la columna del valor el archivo no trae valor:
-                            # no es que la entidad lo haya cambiado a $0
-                            # (24-10-2026).
-                            resumen.registrar_contestada_para_revisar(existente, "valor", valor)
-                        # P-92 (Yesid, 09-12-2026, G-73): si las fechas nuevas la
-                        # vuelven extemporánea, se avisa. Se mira con las fechas
-                        # guardadas, antes de copiar las nuevas. A la ratificada
-                        # no: su plazo no se cuenta con estas fechas.
-                        if not ratificada:
-                            aviso_plazo = extemporanea_por_las_fechas_nuevas(
-                                existente, fecha_rad, fecha_dgh, es_extemporanea
-                            )
-                            if aviso_plazo:
-                                resumen.registrar_contestada_para_revisar(
-                                    existente,
-                                    "extemporanea",
-                                    valor,
-                                    dias_antes=aviso_plazo["dias_antes"],
-                                    dias_ahora=dias_transcurridos,
-                                    fecha_radicacion=fecha_rad,
-                                    fecha_documento_dgh=fecha_dgh,
-                                )
-                        for k in DATOS_DE_LA_RECEPCION:
-                            if k in campos and campos[k] is not None:
-                                setattr(existente, k, campos[k])
-                        resumen.contestadas_respetadas += 1
-                        requiere_ia = False
-                        # El resumen y el correo dicen lo que quedó en la base.
-                        estado = existente.estado or estado
-                        valor = float(existente.valor_objetado or 0)
-                    else:
-                        # La primera respuesta, al historial, antes de pisarla.
-                        respuesta_guardada = pasa_a_ratificada and _guardar_la_respuesta_inicial(
-                            self.db, existente
-                        )
-                        for k, v in campos.items():
-                            # 24-10-2026: si la hoja no trae la columna del
-                            # valor, el $0 no es un dato de la entidad: no pisa
-                            # el valor que la glosa ya tenía guardado.
-                            if sin_valor and k == "valor_objetado":
-                                continue
-                            # MC-24 (18-11-2026). Yesid: de la primera
-                            # respuesta se conserva «todo porque es lo que se
-                            # va a llevar a conciliar». La hoja de ratificadas
-                            # no trae cuándo se radicó la factura, ni el
-                            # radicado, ni el tipo de glosa: ese vacío los
-                            # borraba. El 17-11 se probó conservar la fecha y
-                            # se quitó, porque con la recepción de la
-                            # ratificación daba 36 días y el escrito salía con
-                            # RE9502 en una glosa que llegó a tiempo. Ahora se
-                            # conserva y no entra a la cuenta del plazo
-                            # (`glosa_ratificada.radicacion_para_el_plazo`).
-                            if ratificada and _se_conserva_al_ratificar(existente, k, v):
-                                continue
-                            setattr(existente, k, v)
-                        if sin_valor:
-                            valor = float(existente.valor_objetado or 0)
-                        if respuesta_guardada and not ratificada_al_motor:
-                            _guardar_el_texto_de_ratificada(self.db, existente)
-                        if con_texto_fijo:
-                            _calificar_el_texto_fijo(existente)
-                    resumen.actualizadas += 1
-                    self._anotar_asignacion(
-                        existente, correo_antes, gestor, nombre_hoja, num_fila, resumen
+                    # Fase 2b: movido tal cual a `_hoja_actualizar_la_que_ya_estaba`. Lo que algún camino no crea va y vuelve
+                    # como no existía (`_NO_EXISTE`).
+                    _hoja_2 = _hoja_actualizar_la_que_ya_estaba(
+                        campos=campos,
+                        con_texto_fijo=con_texto_fijo,
+                        correo_antes=correo_antes,
+                        dias_transcurridos=dias_transcurridos,
+                        es_extemporanea=es_extemporanea,
+                        existente=existente,
+                        fecha_dgh=fecha_dgh,
+                        fecha_rad=fecha_rad,
+                        gestor=gestor,
+                        nombre_hoja=nombre_hoja,
+                        num_fila=num_fila,
+                        ratificada=ratificada,
+                        ratificada_al_motor=ratificada_al_motor,
+                        resumen=resumen,
+                        self=self,
+                        sin_valor=sin_valor,
+                        valor=valor,
+                        estado=locals().get("estado", _NO_EXISTE),
+                        requiere_ia=locals().get("requiere_ia", _NO_EXISTE),
                     )
-                    if existente.id is not None:
-                        if requiere_ia:
-                            resumen.glosas_ids_para_auto_responder.append(existente.id)
-                        resumen.glosas_ids_todas.append(existente.id)
+                    valor = _hoja_2["valor"]
+                    if _hoja_2["estado"] is not _NO_EXISTE:
+                        estado = _hoja_2["estado"]
+                    if _hoja_2["requiere_ia"] is not _NO_EXISTE:
+                        requiere_ia = _hoja_2["requiere_ia"]
                 else:
                     nueva = GlosaRecord(**campos)
                     if con_texto_fijo:
@@ -2719,56 +3207,26 @@ class RecepcionService:
                         en_cero += 1
                     else:
                         conservaron += 1
-                if aviso_valor and (valor < 0 or abs(valor) < 0.005):
-                    resumen.errores.append(aviso_valor)
-                resumen.total += 1
-                # 20-08-2026. Estos dos se contaban arriba, al clasificar la
-                # fila — ANTES de saber si la fila iba a entrar. Una fila que
-                # después resultaba duplicada hacía `continue` y se saltaba el
-                # `total`, pero su extemporaneidad YA estaba contada.
-                #
-                # Yesid resubió el mismo archivo y la pantalla mostró «0 glosas
-                # detectadas» junto a «29 EXTEMPORÁNEAS»: dos números que no
-                # pueden ser ciertos a la vez. Peor: el aviso le sugería revisar
-                # la hoja y los encabezados del Excel, mandándolo a buscar un
-                # problema que no existía. Lo que pasaba era que las 35 ya
-                # estaban importadas.
-                if estado == "EXTEMPORANEA":
-                    resumen.extemporaneas += 1
-                elif estado == "RATIFICADA":
-                    resumen.ratificadas += 1
-                resumen.semaforo[semaforo] = resumen.semaforo.get(semaforo, 0) + 1
-                resumen.por_gestor.setdefault(gestor, []).append(
-                    {
-                        "factura": factura,
-                        "consecutivo_dgh": consecutivo,
-                        "eps": eps_canonica,
-                        "valor": valor,
-                        "vence": fecha_vence.strftime("%d/%m/%Y"),
-                        # Lo que queda del plazo de 15 días hábiles (negativo:
-                        # vencida hace esos días). El VENCE es el de Cartera.
-                        "dias_plazo": dias_plazo,
-                        "fecha_entrega": fecha_entrega.strftime("%d/%m/%Y")
-                        if fecha_entrega
-                        else "N/A",
-                        "semaforo": semaforo,
-                        "estado": estado,
-                        "tipo_glosa": tipo_glosa_excel or "-",
-                        "radicado": numero_radicado_real or "-",
-                        # 20-08-2026. El correo al gestor decía QUÉ llegó pero
-                        # no QUÉ HACER. El plan sale de datos que este mismo
-                        # archivo ya trae: causal, tipo de glosa, médico y los
-                        # días entre radicación y notificación.
-                        "plan": _plan_de(
-                            codigo_glosa=None,
-                            tipo_glosa=tipo_glosa_excel,
-                            dias_restantes=dias_restantes,
-                            dias_radicacion=dias_transcurridos,
-                            estado=estado,
-                            valor=valor,
-                            profesional_medico=profesional_medico,
-                        ),
-                    }
+                # Fase 2b: movido tal cual a `_hoja_contar_la_fila`. Lo que algún camino no crea va y vuelve
+                # como no existía (`_NO_EXISTE`).
+                _hoja_3 = _hoja_contar_la_fila(
+                    aviso_valor=aviso_valor,
+                    consecutivo=consecutivo,
+                    dias_plazo=dias_plazo,
+                    dias_restantes=dias_restantes,
+                    dias_transcurridos=dias_transcurridos,
+                    eps_canonica=eps_canonica,
+                    factura=factura,
+                    fecha_entrega=fecha_entrega,
+                    fecha_vence=fecha_vence,
+                    gestor=gestor,
+                    profesional_medico=profesional_medico,
+                    resumen=resumen,
+                    semaforo=semaforo,
+                    tipo_glosa_excel=tipo_glosa_excel,
+                    valor=valor,
+                    estado=locals().get("estado", _NO_EXISTE),
+                    numero_radicado_real=locals().get("numero_radicado_real", _NO_EXISTE),
                 )
 
             except Exception as e:
@@ -2864,53 +3322,16 @@ class RecepcionService:
         guardado se toma una sola vez por hoja, así dos renglones iguales del mismo
         archivo siguen siendo dos conceptos (02-12-2026).
         """
-        # Cache de la glosa padre por (factura, consecutivo). Una hoja I/R
-        # trae DECENAS de filas-concepto por glosa; sin cache se hacían
-        # 3 queries/fila + se re-logueaba el mismo fallback cientos de
-        # veces, dejando la importación corriendo MINUTOS. Resolviendo
-        # una sola vez por clave: O(filas) → unas pocas queries.
-        _MISS = object()
-        _padre_cache: dict = {}
-        _logged_facturas: set = set()
-
-        # 02-12-2026: los conceptos que ya están en cada glosa, por su huella. Se
-        # leen con una sola consulta por glosa (no una por renglón). Los que esta
-        # hoja ya tomó o creó no se vuelven a tomar; `_tomados` guarda los objetos
-        # para que su id() no lo reutilice otro mientras dura la hoja.
-        _por_glosa: dict[int, dict[tuple, list]] = {}
-        _tomados: list = []
-        _ids_tomados: set[int] = set()
-
-        def _tomar(concepto) -> None:
-            _tomados.append(concepto)
-            _ids_tomados.add(id(concepto))
-
-        def _el_que_ya_esta(glosa_id: int, huella: tuple, solo_sin_oid: bool):
-            """El concepto guardado de la glosa con esa huella, que la hoja no haya
-            tomado. Para un renglón CON Oid solo vale uno sin Oid: el que tiene
-            otro Oid es otro concepto del DGH."""
-            por_huella = _por_glosa.get(glosa_id)
-            if por_huella is None:
-                por_huella = {}
-                guardados = (
-                    self.db.query(ConceptoGlosaRecord)
-                    .filter(ConceptoGlosaRecord.glosa_id == glosa_id)
-                    .order_by(ConceptoGlosaRecord.id.asc())
-                    .all()
-                )
-                for c in guardados:
-                    clave = huella_del_concepto(
-                        c.codigo_glosa, c.cups_codigo, c.centro_costo, c.valor_objetado
-                    )
-                    por_huella.setdefault(clave, []).append(c)
-                _por_glosa[glosa_id] = por_huella
-            for c in por_huella.get(huella, ()):
-                if id(c) in _ids_tomados:
-                    continue
-                if solo_sin_oid and str(c.oid_dgh or "").strip():
-                    continue
-                return c
-            return None
+        # Fase 2b: movido tal cual a `_conceptos_la_cache_y_lo_tomado`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _conceptos_1 = _conceptos_la_cache_y_lo_tomado(
+            self=self,
+        )
+        _MISS = _conceptos_1["_MISS"]
+        _el_que_ya_esta = _conceptos_1["_el_que_ya_esta"]
+        _logged_facturas = _conceptos_1["_logged_facturas"]
+        _padre_cache = _conceptos_1["_padre_cache"]
+        _tomar = _conceptos_1["_tomar"]
 
         for num_fila, fila in enumerate(filas, start=primera_fila):
             if all(c is None or str(c).strip() == "" for c in fila):
@@ -3135,33 +3556,10 @@ class RecepcionService:
                 logger.warning(f"Error procesando concepto fila {num_fila}: {e}")
                 continue
 
-        # Compilar texto_glosa_original de cada glosa que recibió conceptos:
-        # es lo que la IA del auto-responder lee como "texto de la glosa".
-        # Sin esto, la IA recibía el dictamen placeholder ("Pendiente de
-        # análisis...") en vez del CONCEPTO real de la EPS. Solo se pisa si
-        # el campo está vacío o si lo compuso una importación anterior
-        # (empieza con MARCA_TEXTO_CONCEPTOS) — el texto manual se respeta.
-        try:
-            self.db.flush()  # los conceptos recién agregados deben ser visibles
-        except Exception as e:
-            logger.warning(f"flush pre-compilación de conceptos falló: {e}")
-        padres_unicos = {p.id: p for p in _padre_cache.values() if p is not None and p.id}
-        for glosa_padre in padres_unicos.values():
-            try:
-                actual = (glosa_padre.texto_glosa_original or "").strip()
-                if actual and not actual.startswith(MARCA_TEXTO_CONCEPTOS):
-                    continue
-                texto = componer_texto_desde_conceptos(self.db, glosa_padre)
-                if texto:
-                    glosa_padre.texto_glosa_original = texto
-            except Exception as e:
-                logger.warning(
-                    f"No se pudo compilar texto de conceptos para glosa {glosa_padre.id}: {e}"
-                )
-
-        try:
-            self.db.commit()
-        except Exception as e:
-            logger.error(f"Error guardando conceptos: {e}")
-            self.db.rollback()
-            resumen.errores.append(f"Error al guardar conceptos: {e}")
+        # Fase 2b: movido tal cual a `_conceptos_el_texto_de_cada_glosa_y_guardar`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _conceptos_2 = _conceptos_el_texto_de_cada_glosa_y_guardar(
+            _padre_cache=_padre_cache,
+            resumen=resumen,
+            self=self,
+        )

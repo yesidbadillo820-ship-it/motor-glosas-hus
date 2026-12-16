@@ -108,6 +108,7 @@
         fechaLarga(new Date())
       ) +
       '<div class="v2-error oculto" role="alert" id="ini-sin-ia"></div>' +
+      '<div class="v2-error oculto" role="alert" id="ini-sin-cifras"></div>' +
       '<section class="v2-hoy" id="ini-hoy" aria-labelledby="ini-hoy-t"><h2 class="v2-hoy-titulo" id="ini-hoy-t">Lo primero de hoy</h2>' +
       '<div id="ini-hoy-lista">' + V2.cargando('Mirando lo urgente…') + '</div></section>' +
       '<div class="stat-grid stat-grid-4" id="ini-tarjetas">' + V2.cargando('Leyendo las cifras…') + '</div>' +
@@ -202,6 +203,15 @@
             (faltan ? 'Faltan en el servidor: ' + esc(faltan) + '. ' : '') +
             'La pone el administrador en el archivo .env del motor.';
           caja.classList.remove('oculto');
+        }
+        // P-326 (15-12-2026): el año nuevo sin su salario mínimo o su UVB cargados.
+        var cifras = (d && d.cifras_del_anio) || {};
+        var cajaCifras = cont.querySelector('#ini-sin-cifras');
+        if (cajaCifras && cifras.aviso) {
+          cajaCifras.innerHTML =
+            '<b>' + esc(cifras.aviso) + '</b> ' +
+            'Se cargan con el decreto del salario mínimo y la resolución de la UVB, cuando salgan.';
+          cajaCifras.classList.remove('oculto');
         }
       })
       .catch(function (e) {

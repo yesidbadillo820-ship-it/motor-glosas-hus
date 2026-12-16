@@ -61,6 +61,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.logging_utils import logger
+from app.services.tramos import _NO_EXISTE
 
 MODO_PRUEBA = "prueba"
 MODO_REAL = "real"
@@ -1252,103 +1253,49 @@ def _mb(peso: int) -> str:
     return f"{peso / (1024 * 1024):.1f}".replace(".", ",")
 
 
-def _enviar(
-    db: Session,
-    glosas: list[Any],
-    usuario: Any,
-    consecutivo: str,
+#: Lo que `_enviar_el_correo_y_su_constancia` le devuelve a `_enviar`.
+_SALIDAS_DE_ENVIAR_1 = (
+    "constancia",
+    "enviado_en",
+    "nombradas",
+    "resultado",
+    "correo",
+    "e",
+    "g",
+)
+
+
+def _enviar_el_correo_y_su_constancia(
     *,
-    prueba: bool,
-    reenviar: bool,
-    buzon: Optional[Buzon],
-    contexto_ssl: Optional[ssl.SSLContext],
-    para: Optional[list[str]] = None,
-    confirmo_direcciones: bool = False,
-    excel: Optional[bytes] = None,
-) -> ResultadoDelEnvio:
-    """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
-    (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
-    from app.core.tz import ahora_utc
-    from app.services import carpeta_del_gi as cg
-    from app.services.bandeja_glosas import _entidad, correo_de_la_glosa
-    from app.services.pdf_radicable import pdf_radicable
-    from app.services.radicacion_eps import dejar_radicada
-    from app.services.respuesta_del_concepto import valores_del_papel
+    ahora_utc,
+    b,
+    contexto_ssl,
+    cr,
+    db,
+    entidad,
+    gi,
+    glosas,
+    otros,
+    piezas,
+    primera,
+    prueba,
+    una,
+    usuario,
+    valores_del_papel,
+    g=_NO_EXISTE,
+) -> dict:
+    """Enviar la respuesta por correo, 1 de 1: el peso de los adjuntos, los valores del
+    papel, el envío, la constancia y el resultado.
 
-    una = len(glosas) == 1
-    primera = glosas[0]
-    entidad = _entidad(primera) or primera.eps or "la entidad"
-    cr = correo_de_la_glosa(primera, con_el_motor=False)
-    if not cr:
-        raise NoSeEnvia(
-            f"{entidad} no se contesta por correo: el motor solo envía a las entidades de la "
-            "plantilla de correo (P-160).",
-            motivo="SIN_CORREO",
-        )
-    entidad = cr.get("entidad") or entidad
-    if not una:
-        de_otra = [
-            g.factura or f"glosa {g.id}"
-            for g in glosas[1:]
-            if ((correo_de_la_glosa(g, con_el_motor=False) or {}).get("entidad") or "")
-            != (cr.get("entidad") or "")
-        ]
-        if de_otra:
-            raise NoSeEnvia(
-                f"Un correo va a una sola entidad, y {las_facturas(de_otra)} no "
-                f"{'es' if len(de_otra) == 1 else 'son'} de {entidad} o no se "
-                f"{'contesta' if len(de_otra) == 1 else 'contestan'} por correo. No salió nada.",
-                motivo="ENTIDADES",
-            )
-    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas.
-    # 09-12-2026 (P-264, G-73). Yesid: «Cartera revisa las ocho direcciones antes del primer
-    # envío real. No se manda nada "como está".» Las de la ficha de Cartera, que ningún
-    # correo ha confirmado, ya no salen aunque el gestor diga que las revisó
-    # (`confirmo_direcciones` ya no destraba nada): primero Cartera las confirma y se pasan
-    # a la plantilla del correo (app/data/correo_de_respuesta_de_glosas.json), como las de
-    # FAMISANAR. La prueba al buzón sí se puede.
-    cr = {**cr, "para": a_quienes(cr, para)}
-    if not prueba and cr.get("por_confirmar"):
-        raise NoSeEnvia(
-            f"Las direcciones de {entidad} salen de la ficha de Cartera, y Cartera todavía no "
-            "las ha revisado. No se manda nada como está (P-264): cuando Cartera las confirme, "
-            "se pasan a la plantilla del correo y ahí sí sale. No salió nada. La prueba al "
-            "buzón sí se puede.",
-            motivo="DIRECCIONES_POR_CONFIRMAR",
-        )
-    b = _el_buzon_listo(buzon, prueba)
-    gi = cg.consecutivo_valido(consecutivo)
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_enviar`, con sus comentarios y en el
+    mismo orden.
 
-    if not prueba:
-        frenos = [(g, f) for g in glosas if (f := _lo_que_la_frena(db, g, entidad, reenviar))]
-        if frenos and una:
-            motivo, mensaje, _ = frenos[0][1]
-            raise NoSeEnvia(mensaje, motivo=motivo)
-        if frenos:
-            raise _el_freno_del_paquete(frenos)
-    # PN-92: el Excel de la entidad que lo pide (SANITAS), lleno ahora con la Bandeja.
-    otros = _el_excel_de_la_entidad(db, cr, glosas, excel, usuario, prueba=prueba)
-
-    elaborado = usuario.nombre or usuario.email or ""
-    piezas: list[tuple[str, bytes]] = []
-    sin_pdf: list[str] = []
-    for g in glosas:
-        hecho = pdf_radicable(db, g, elaborado=elaborado)
-        if hecho is None:
-            sin_pdf.append(g.factura or f"glosa {g.id}")
-        else:
-            piezas.append((g.factura or "", hecho[0]))
-    if sin_pdf and una:
-        raise NoSeEnvia(
-            "La glosa no tiene respuesta en el motor: no hay PDF que enviar. Contéstela primero.",
-            motivo="SIN_PDF",
-        )
-    if sin_pdf:
-        raise NoSeEnvia(
-            f"{las_facturas(sin_pdf)} no {'tiene' if len(sin_pdf) == 1 else 'tienen'} respuesta "
-            "en el motor: no hay PDF que enviar. Contéstela primero. No salió nada.",
-            motivo="SIN_PDF",
-        )
+    Devuelve, con los mismos nombres, lo que `_enviar` lee después.
+    """
+    # Lo que no existía en `_enviar` tampoco existe aquí.
+    if g is _NO_EXISTE:
+        del g
     peso = sum(len(pdf) for _, pdf in piezas) + sum(len(datos) for _, datos, _ in otros)
     if peso > PESO_MAXIMO:
         raise NoSeEnvia(
@@ -1455,6 +1402,137 @@ def _enviar(
         f"{'prueba' if prueba else 'respuesta'} enviada por correo a "
         f"{'; '.join(correo.para)} ({correo.message_id}) por {usuario.email}"
     )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_ENVIAR_1}
+
+
+def _enviar(
+    db: Session,
+    glosas: list[Any],
+    usuario: Any,
+    consecutivo: str,
+    *,
+    prueba: bool,
+    reenviar: bool,
+    buzon: Optional[Buzon],
+    contexto_ssl: Optional[ssl.SSLContext],
+    para: Optional[list[str]] = None,
+    confirmo_direcciones: bool = False,
+    excel: Optional[bytes] = None,
+) -> ResultadoDelEnvio:
+    """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
+    (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
+    from app.core.tz import ahora_utc
+    from app.services import carpeta_del_gi as cg
+    from app.services.bandeja_glosas import _entidad, correo_de_la_glosa
+    from app.services.pdf_radicable import pdf_radicable
+    from app.services.radicacion_eps import dejar_radicada
+    from app.services.respuesta_del_concepto import valores_del_papel
+
+    una = len(glosas) == 1
+    primera = glosas[0]
+    entidad = _entidad(primera) or primera.eps or "la entidad"
+    cr = correo_de_la_glosa(primera, con_el_motor=False)
+    if not cr:
+        raise NoSeEnvia(
+            f"{entidad} no se contesta por correo: el motor solo envía a las entidades de la "
+            "plantilla de correo (P-160).",
+            motivo="SIN_CORREO",
+        )
+    entidad = cr.get("entidad") or entidad
+    if not una:
+        de_otra = [
+            g.factura or f"glosa {g.id}"
+            for g in glosas[1:]
+            if ((correo_de_la_glosa(g, con_el_motor=False) or {}).get("entidad") or "")
+            != (cr.get("entidad") or "")
+        ]
+        if de_otra:
+            raise NoSeEnvia(
+                f"Un correo va a una sola entidad, y {las_facturas(de_otra)} no "
+                f"{'es' if len(de_otra) == 1 else 'son'} de {entidad} o no se "
+                f"{'contesta' if len(de_otra) == 1 else 'contestan'} por correo. No salió nada.",
+                motivo="ENTIDADES",
+            )
+    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas.
+    # 09-12-2026 (P-264, G-73). Yesid: «Cartera revisa las ocho direcciones antes del primer
+    # envío real. No se manda nada "como está".» Las de la ficha de Cartera, que ningún
+    # correo ha confirmado, ya no salen aunque el gestor diga que las revisó
+    # (`confirmo_direcciones` ya no destraba nada): primero Cartera las confirma y se pasan
+    # a la plantilla del correo (app/data/correo_de_respuesta_de_glosas.json), como las de
+    # FAMISANAR. La prueba al buzón sí se puede.
+    cr = {**cr, "para": a_quienes(cr, para)}
+    if not prueba and cr.get("por_confirmar"):
+        raise NoSeEnvia(
+            f"Las direcciones de {entidad} salen de la ficha de Cartera, y Cartera todavía no "
+            "las ha revisado. No se manda nada como está (P-264): cuando Cartera las confirme, "
+            "se pasan a la plantilla del correo y ahí sí sale. No salió nada. La prueba al "
+            "buzón sí se puede.",
+            motivo="DIRECCIONES_POR_CONFIRMAR",
+        )
+    b = _el_buzon_listo(buzon, prueba)
+    gi = cg.consecutivo_valido(consecutivo)
+
+    if not prueba:
+        frenos = [(g, f) for g in glosas if (f := _lo_que_la_frena(db, g, entidad, reenviar))]
+        if frenos and una:
+            motivo, mensaje, _ = frenos[0][1]
+            raise NoSeEnvia(mensaje, motivo=motivo)
+        if frenos:
+            raise _el_freno_del_paquete(frenos)
+    # PN-92: el Excel de la entidad que lo pide (SANITAS), lleno ahora con la Bandeja.
+    otros = _el_excel_de_la_entidad(db, cr, glosas, excel, usuario, prueba=prueba)
+
+    elaborado = usuario.nombre or usuario.email or ""
+    piezas: list[tuple[str, bytes]] = []
+    sin_pdf: list[str] = []
+    for g in glosas:
+        hecho = pdf_radicable(db, g, elaborado=elaborado)
+        if hecho is None:
+            sin_pdf.append(g.factura or f"glosa {g.id}")
+        else:
+            piezas.append((g.factura or "", hecho[0]))
+    if sin_pdf and una:
+        raise NoSeEnvia(
+            "La glosa no tiene respuesta en el motor: no hay PDF que enviar. Contéstela primero.",
+            motivo="SIN_PDF",
+        )
+    if sin_pdf:
+        raise NoSeEnvia(
+            f"{las_facturas(sin_pdf)} no {'tiene' if len(sin_pdf) == 1 else 'tienen'} respuesta "
+            "en el motor: no hay PDF que enviar. Contéstela primero. No salió nada.",
+            motivo="SIN_PDF",
+        )
+    # Fase 2b: movido tal cual a `_enviar_el_correo_y_su_constancia`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _enviar_1 = _enviar_el_correo_y_su_constancia(
+        ahora_utc=ahora_utc,
+        b=b,
+        contexto_ssl=contexto_ssl,
+        cr=cr,
+        db=db,
+        entidad=entidad,
+        gi=gi,
+        glosas=glosas,
+        otros=otros,
+        piezas=piezas,
+        primera=primera,
+        prueba=prueba,
+        una=una,
+        usuario=usuario,
+        valores_del_papel=valores_del_papel,
+        g=locals().get("g", _NO_EXISTE),
+    )
+    constancia = _enviar_1["constancia"]
+    enviado_en = _enviar_1["enviado_en"]
+    nombradas = _enviar_1["nombradas"]
+    resultado = _enviar_1["resultado"]
+    if _enviar_1["correo"] is not _NO_EXISTE:
+        correo = _enviar_1["correo"]
+    if _enviar_1["e"] is not _NO_EXISTE:
+        e = _enviar_1["e"]
+    if _enviar_1["g"] is not _NO_EXISTE:
+        g = _enviar_1["g"]
     if prueba:
         return resultado
 

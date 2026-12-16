@@ -38,6 +38,8 @@ contratos pactan "TARIFAS PROPIAS" que aluden a la Res. 054/2026 HUS).
 
 from __future__ import annotations
 
+from datetime import date
+
 
 # ─── UVB (Manual SOAT 2026) ─────────────────────────────────────────────────
 
@@ -160,6 +162,50 @@ def anio_con_unidad_propia(anio: int) -> bool:
     Quien consulte por un año sin dato tiene que enterarse.
     """
     return anio_con_uvb_propia(anio) and anio_con_smdlv_propio(anio)
+
+
+def cifras_que_faltan(anio: int) -> list[str]:
+    """Lo que el motor no tiene de ese año para liquidar: el salario mínimo y la UVB.
+
+    15-12-2026 (P-326). El SMLMV lo fija un decreto a fin de año y la UVB una
+    resolución del Ministerio de Hacienda: ninguno se puede cargar antes de que salga,
+    y no se inventa. Mientras falten, lo que el motor liquide de ese año sale con las
+    cifras del año anterior o sin cifra, según la pantalla (lo dice cada una:
+    `ficha_liquidador.advertencia_del_anio`, `soat_pleno_reconocido.anio_para_la_vista_previa`).
+    """
+    faltan = []
+    if anio not in SMLMV_POR_VIGENCIA:
+        faltan.append("el salario mínimo (SMLMV)")
+    if anio not in UVB_POR_VIGENCIA:
+        faltan.append("la UVB")
+    return faltan
+
+
+def aviso_de_las_cifras_del_anio(hoy: date | None = None) -> str:
+    """El aviso para la pantalla cuando al año en curso le faltan sus cifras; si no, vacío.
+
+    Lo muestran la franja de arriba de la página (GET /health, `banner`) e Inicio en la
+    página nueva (GET /health/detail, `cifras_del_anio`). Se quita solo el día que las dos
+    cifras quedan cargadas, con su fuente, en `SMLMV_POR_VIGENCIA` y `UVB_POR_VIGENCIA`.
+    """
+    anio = (hoy or date.today()).year
+    faltan = cifras_que_faltan(anio)
+    if not faltan:
+        return ""
+    return (
+        f"Falta cargar en el motor {' y '.join(faltan)} de {anio}. Mientras tanto, revise a "
+        f"mano toda liquidación de servicios de {anio}."
+    )
+
+
+def cifras_del_anio(hoy: date | None = None) -> dict:
+    """Si el año en curso tiene su salario mínimo y su UVB, para Inicio (GET /health/detail)."""
+    hoy = hoy or date.today()
+    return {
+        "anio": hoy.year,
+        "faltan": cifras_que_faltan(hoy.year),
+        "aviso": aviso_de_las_cifras_del_anio(hoy),
+    }
 
 
 def _redondear_a_centena(v: float) -> int:

@@ -21,6 +21,7 @@ from xml.sax.saxutils import escape as _xml_escape
 from app.core.logging_utils import logger
 from app.core.tz import ahora_bogota, dias_completos
 from app.services.tabla_pdf_entre_hojas import alto_de_la_hoja, tabla_entre_hojas
+from app.services.tramos import _NO_EXISTE
 
 # Regla del área (08-09-2026): cuando una factura tiene varias observaciones,
 # el gestor las escribe en un solo motivo separándolas con «//». El PDF y la
@@ -141,102 +142,152 @@ def motivo_para_pdf(texto) -> str:
     return "<br/><br/>".join(f"{n}- {_recortar(p, cupo)}" for n, p in enumerate(partes, 1))
 
 
-def generar_pdf_oficio_devolucion(
-    consecutivo: str,
-    fecha_generado,
-    numero_radicado: str,
-    facturas: list[dict],
-    generado_por: str = "",
-    fecha_recibido=None,
-) -> bytes:
-    """Arma el PDF del oficio de devolución y devuelve los bytes.
+#: Lo que `_pdf_oficio_firmas_y_pie` le devuelve a `generar_pdf_oficio_devolucion`.
+_SALIDAS_DE_PDF_OFICIO_2 = ()
 
-    `facturas`: lista de dicts con envio, factura, fecha_factura, valor,
-    nit, entidad, motivo_devolucion y auditor_codigo.
 
-    `auditor_codigo` (23-09-2026): quién auditó/gestionó ESA factura en
-    particular — distinto de `generado_por`, que es quien generó el oficio
-    completo (un documento puede juntar facturas devueltas por auditores
-    distintos). Ya viene resuelto por quien llama (código si se encontró,
-    si no el nombre tal cual): este módulo solo lo imprime.
+def _pdf_oficio_firmas_y_pie(
+    *,
+    Image,
+    ImageReader,
+    Paragraph,
+    ParagraphStyle,
+    Spacer,
+    TA_CENTER,
+    Table,
+    TableStyle,
+    ancho_util,
+    cm,
+    colors,
+    generado_por,
+    gris,
+    st_firma,
+    story,
+) -> dict:
+    """El oficio de devolución en PDF, 2 de 2: el bloque de firmas (quien entrega y quien
+    recibe) y el pie con la hora en que se generó.
 
-    `fecha_recibido`: cuándo se recibió el oficio de recepción (con hora).
-    Junto con `fecha_generado` permite imprimir los días que la cuenta estuvo
-    en pre-auditoría. Ambas se toman de lo guardado, no del momento de
-    imprimir: reimprimir el mismo oficio meses después da el mismo documento.
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `generar_pdf_oficio_devolucion`, con sus
+    comentarios y en el mismo orden. Agrega al mismo `story` de la función.
+
+    Devuelve, con los mismos nombres, lo que `generar_pdf_oficio_devolucion` lee después.
     """
-    from reportlab.lib import colors
-    from reportlab.lib.colors import HexColor
-    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
-    from reportlab.lib.pagesizes import landscape, letter
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.lib.utils import ImageReader
-    from reportlab.lib.units import cm
-    from reportlab.platypus import (
-        Image,
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
-    )
 
-    navy = HexColor("#0b3d91")
-    gris = HexColor("#555555")
+    # --- Bloque de firmas ------------------------------------------
+    def _bloque_firma(encima, nombre, cargo, empresa):
+        """Tablita de un firmante: espacio/imagen de firma, línea y datos."""
+        filas_firma = [
+            [encima],
+            [Paragraph(f"<b>{nombre}</b>", st_firma)],
+            [Paragraph(cargo, st_firma)],
+            [Paragraph(empresa, st_firma)],
+        ]
+        t = Table(filas_firma, colWidths=[9.5 * cm])
+        t.setStyle(
+            TableStyle(
+                [
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    # Línea de firma: solo sobre la fila del nombre.
+                    ("LINEABOVE", (0, 1), (0, 1), 0.7, colors.black),
+                    ("TOPPADDING", (0, 1), (0, 1), 5),
+                    ("TOPPADDING", (0, 2), (0, -1), 1),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+                ]
+            )
+        )
+        return t
 
-    st_titulo = ParagraphStyle(
-        "titulo",
-        fontName="Helvetica-Bold",
-        fontSize=10.5,
-        leading=13,
-        alignment=TA_CENTER,
-        textColor=navy,
+    if os.path.exists(RUTA_FIRMA):
+        # Conservar la proporción real de la firma escaneada.
+        from reportlab.lib.utils import ImageReader
+
+        iw, ih = ImageReader(RUTA_FIRMA).getSize()
+        ancho_firma = 6.0 * cm
+        alto_firma = ancho_firma * ih / iw if iw else 1.3 * cm
+        firma_entrega = Image(RUTA_FIRMA, width=ancho_firma, height=alto_firma)
+    else:
+        firma_entrega = Spacer(1, 1.3 * cm)
+    bloque_izq = _bloque_firma(firma_entrega, FIRMANTE_NOMBRE, FIRMANTE_CARGO, FIRMANTE_EMPRESA)
+    bloque_der = [
+        Paragraph("<b>RECIBIDO:</b>", st_firma),
+        _bloque_firma(Spacer(1, 1.3 * cm), RECIBE_NOMBRE, RECIBE_CARGO, RECIBE_EMPRESA),
+    ]
+    t_firmas = Table(
+        [[bloque_izq, bloque_der]],
+        colWidths=[ancho_util / 2.0, ancho_util / 2.0],
     )
-    st_sub = ParagraphStyle(
-        "sub",
+    t_firmas.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ]
+        )
+    )
+    story.append(t_firmas)
+
+    st_pie = ParagraphStyle(
+        "pie",
         fontName="Helvetica",
-        fontSize=9,
-        leading=11,
+        fontSize=7,
+        leading=9,
         alignment=TA_CENTER,
         textColor=gris,
     )
-    st_meta = ParagraphStyle(
-        "meta",
-        fontName="Helvetica-Bold",
-        fontSize=9.5,
-        leading=12,
+    generado = ahora_bogota().strftime("%d/%m/%Y %H:%M")
+    story.append(Spacer(1, 12))
+    story.append(
+        Paragraph(
+            f"Documento generado por el módulo de Pre-auditoría SINAC el {generado}"
+            + (f" · Elaborado por: {generado_por}" if generado_por else ""),
+            st_pie,
+        )
     )
-    st_celda = ParagraphStyle("celda", fontName="Helvetica", fontSize=7.5, leading=9)
-    st_celda_b = ParagraphStyle("celda_b", fontName="Helvetica-Bold", fontSize=7.5, leading=9)
-    st_nota = ParagraphStyle(
-        "nota",
-        fontName="Helvetica",
-        fontSize=8.5,
-        leading=11,
-        alignment=TA_JUSTIFY,
-    )
-    st_firma = ParagraphStyle(
-        "firma",
-        fontName="Helvetica",
-        fontSize=8.5,
-        leading=11,
-        alignment=TA_CENTER,
-    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PDF_OFICIO_2}
 
-    buf = BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=landscape(letter),
-        leftMargin=1.4 * cm,
-        rightMargin=1.4 * cm,
-        topMargin=1.2 * cm,
-        bottomMargin=1.2 * cm,
-        title=f"Oficio de devolución {consecutivo}",
-        author="SINAC SC SAS - ESE Hospital Universitario de Santander",
-    )
-    ancho_util = doc.width
-    story = []
 
+#: Lo que `_pdf_oficio_encabezado_y_facturas` le devuelve a `generar_pdf_oficio_devolucion`.
+_SALIDAS_DE_PDF_OFICIO_1 = ()
+
+
+def _pdf_oficio_encabezado_y_facturas(
+    *,
+    HexColor,
+    Image,
+    ImageReader,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    ancho_util,
+    cm,
+    colors,
+    consecutivo,
+    doc,
+    facturas,
+    fecha_generado,
+    fecha_recibido,
+    navy,
+    numero_radicado,
+    st_celda,
+    st_celda_b,
+    st_meta,
+    st_nota,
+    st_sub,
+    st_titulo,
+    story,
+) -> dict:
+    """El oficio de devolución en PDF, 1 de 2: el encabezado (logo, título, consecutivo y los
+    días que se tardó la respuesta) y la tabla de las facturas devueltas, con la nota.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `generar_pdf_oficio_devolucion`, con sus
+    comentarios y en el mismo orden. Agrega al mismo `story` de la función.
+
+    Devuelve, con los mismos nombres, lo que `generar_pdf_oficio_devolucion` lee después.
+    """
     # --- Encabezado: logo + título + consecutivo/fecha -------------
     # El logo es un adorno: si el archivo está dañado o quedó a medias —cosa
     # que pasa cuando el autodespliegue se cae a mitad de la bajada—, el oficio
@@ -415,76 +466,153 @@ def generar_pdf_oficio_devolucion(
 
     story.append(Paragraph(NOTA, st_nota))
     story.append(Spacer(1, 26))
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PDF_OFICIO_1}
 
-    # --- Bloque de firmas ------------------------------------------
-    def _bloque_firma(encima, nombre, cargo, empresa):
-        """Tablita de un firmante: espacio/imagen de firma, línea y datos."""
-        filas_firma = [
-            [encima],
-            [Paragraph(f"<b>{nombre}</b>", st_firma)],
-            [Paragraph(cargo, st_firma)],
-            [Paragraph(empresa, st_firma)],
-        ]
-        t = Table(filas_firma, colWidths=[9.5 * cm])
-        t.setStyle(
-            TableStyle(
-                [
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    # Línea de firma: solo sobre la fila del nombre.
-                    ("LINEABOVE", (0, 1), (0, 1), 0.7, colors.black),
-                    ("TOPPADDING", (0, 1), (0, 1), 5),
-                    ("TOPPADDING", (0, 2), (0, -1), 1),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
-                ]
-            )
-        )
-        return t
 
-    if os.path.exists(RUTA_FIRMA):
-        # Conservar la proporción real de la firma escaneada.
-        from reportlab.lib.utils import ImageReader
+def generar_pdf_oficio_devolucion(
+    consecutivo: str,
+    fecha_generado,
+    numero_radicado: str,
+    facturas: list[dict],
+    generado_por: str = "",
+    fecha_recibido=None,
+) -> bytes:
+    """Arma el PDF del oficio de devolución y devuelve los bytes.
 
-        iw, ih = ImageReader(RUTA_FIRMA).getSize()
-        ancho_firma = 6.0 * cm
-        alto_firma = ancho_firma * ih / iw if iw else 1.3 * cm
-        firma_entrega = Image(RUTA_FIRMA, width=ancho_firma, height=alto_firma)
-    else:
-        firma_entrega = Spacer(1, 1.3 * cm)
-    bloque_izq = _bloque_firma(firma_entrega, FIRMANTE_NOMBRE, FIRMANTE_CARGO, FIRMANTE_EMPRESA)
-    bloque_der = [
-        Paragraph("<b>RECIBIDO:</b>", st_firma),
-        _bloque_firma(Spacer(1, 1.3 * cm), RECIBE_NOMBRE, RECIBE_CARGO, RECIBE_EMPRESA),
-    ]
-    t_firmas = Table(
-        [[bloque_izq, bloque_der]],
-        colWidths=[ancho_util / 2.0, ancho_util / 2.0],
+    `facturas`: lista de dicts con envio, factura, fecha_factura, valor,
+    nit, entidad, motivo_devolucion y auditor_codigo.
+
+    `auditor_codigo` (23-09-2026): quién auditó/gestionó ESA factura en
+    particular — distinto de `generado_por`, que es quien generó el oficio
+    completo (un documento puede juntar facturas devueltas por auditores
+    distintos). Ya viene resuelto por quien llama (código si se encontró,
+    si no el nombre tal cual): este módulo solo lo imprime.
+
+    `fecha_recibido`: cuándo se recibió el oficio de recepción (con hora).
+    Junto con `fecha_generado` permite imprimir los días que la cuenta estuvo
+    en pre-auditoría. Ambas se toman de lo guardado, no del momento de
+    imprimir: reimprimir el mismo oficio meses después da el mismo documento.
+    """
+    from reportlab.lib import colors
+    from reportlab.lib.colors import HexColor
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.utils import ImageReader
+    from reportlab.lib.units import cm
+    from reportlab.platypus import (
+        Image,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
     )
-    t_firmas.setStyle(
-        TableStyle(
-            [
-                ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
-                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ]
-        )
-    )
-    story.append(t_firmas)
 
-    st_pie = ParagraphStyle(
-        "pie",
+    navy = HexColor("#0b3d91")
+    gris = HexColor("#555555")
+
+    st_titulo = ParagraphStyle(
+        "titulo",
+        fontName="Helvetica-Bold",
+        fontSize=10.5,
+        leading=13,
+        alignment=TA_CENTER,
+        textColor=navy,
+    )
+    st_sub = ParagraphStyle(
+        "sub",
         fontName="Helvetica",
-        fontSize=7,
-        leading=9,
+        fontSize=9,
+        leading=11,
         alignment=TA_CENTER,
         textColor=gris,
     )
-    generado = ahora_bogota().strftime("%d/%m/%Y %H:%M")
-    story.append(Spacer(1, 12))
-    story.append(
-        Paragraph(
-            f"Documento generado por el módulo de Pre-auditoría SINAC el {generado}"
-            + (f" · Elaborado por: {generado_por}" if generado_por else ""),
-            st_pie,
-        )
+    st_meta = ParagraphStyle(
+        "meta",
+        fontName="Helvetica-Bold",
+        fontSize=9.5,
+        leading=12,
+    )
+    st_celda = ParagraphStyle("celda", fontName="Helvetica", fontSize=7.5, leading=9)
+    st_celda_b = ParagraphStyle("celda_b", fontName="Helvetica-Bold", fontSize=7.5, leading=9)
+    st_nota = ParagraphStyle(
+        "nota",
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=11,
+        alignment=TA_JUSTIFY,
+    )
+    st_firma = ParagraphStyle(
+        "firma",
+        fontName="Helvetica",
+        fontSize=8.5,
+        leading=11,
+        alignment=TA_CENTER,
+    )
+
+    buf = BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=landscape(letter),
+        leftMargin=1.4 * cm,
+        rightMargin=1.4 * cm,
+        topMargin=1.2 * cm,
+        bottomMargin=1.2 * cm,
+        title=f"Oficio de devolución {consecutivo}",
+        author="SINAC SC SAS - ESE Hospital Universitario de Santander",
+    )
+    ancho_util = doc.width
+    story = []
+
+    # Fase 2b: movido tal cual a `_pdf_oficio_encabezado_y_facturas`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _pdf_oficio_1 = _pdf_oficio_encabezado_y_facturas(
+        HexColor=HexColor,
+        Image=Image,
+        ImageReader=ImageReader,
+        Paragraph=Paragraph,
+        Spacer=Spacer,
+        Table=Table,
+        TableStyle=TableStyle,
+        ancho_util=ancho_util,
+        cm=cm,
+        colors=colors,
+        consecutivo=consecutivo,
+        doc=doc,
+        facturas=facturas,
+        fecha_generado=fecha_generado,
+        fecha_recibido=fecha_recibido,
+        navy=navy,
+        numero_radicado=numero_radicado,
+        st_celda=st_celda,
+        st_celda_b=st_celda_b,
+        st_meta=st_meta,
+        st_nota=st_nota,
+        st_sub=st_sub,
+        st_titulo=st_titulo,
+        story=story,
+    )
+
+    # Fase 2b: movido tal cual a `_pdf_oficio_firmas_y_pie`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _pdf_oficio_2 = _pdf_oficio_firmas_y_pie(
+        Image=Image,
+        ImageReader=ImageReader,
+        Paragraph=Paragraph,
+        ParagraphStyle=ParagraphStyle,
+        Spacer=Spacer,
+        TA_CENTER=TA_CENTER,
+        Table=Table,
+        TableStyle=TableStyle,
+        ancho_util=ancho_util,
+        cm=cm,
+        colors=colors,
+        generado_por=generado_por,
+        gris=gris,
+        st_firma=st_firma,
+        story=story,
     )
 
     doc.build(story)

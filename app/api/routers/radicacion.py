@@ -26,6 +26,7 @@ from app.database import get_db
 from app.models.db import RAD_ESTADOS_VIVOS, GlosaRecord, RadicacionEpsRecord, UsuarioRecord
 from app.services import asignacion_de_facturas as asignacion
 from app.services import radicacion_eps as svc
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/radicacion", tags=["radicacion-eps"])
 
@@ -282,6 +283,7 @@ def enviar_el_correo_de_la_entidad(
 @router.post(
     "/entidades/marcar-radicadas",
     summary="Marcar radicadas, con un GI, las facturas LISTO de una entidad",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
 )
 async def marcar_radicadas_de_la_entidad(
     entidad: str = Form(..., min_length=2, max_length=200),
@@ -456,7 +458,11 @@ def datos_del_ensayo(
     return datos
 
 
-@router.get("/portal/{glosa_id}/pdf", summary="El PDF radicable que el robot sube al portal")
+@router.get(
+    "/portal/{glosa_id}/pdf",
+    summary="El PDF radicable que el robot sube al portal",
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 def pdf_para_el_portal(
     glosa_id: int,
     db: Session = Depends(get_db),

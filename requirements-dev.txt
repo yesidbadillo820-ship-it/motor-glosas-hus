@@ -20,6 +20,13 @@ pytest-xdist==3.8.0
 pytest-cov==7.1.0
 coverage==7.18.0
 
+# 15-12-2026 — el bot que anexa las notas crédito del ADRES lee y arma los PDF
+# con pypdf, y sus 17 pruebas (tests/test_tools/test_anexar_notas_credito_adres.py)
+# se saltaban solas cuando no estaba (pytest.importorskip): la batería decía
+# VERDE sin haberlas corrido. Va fija en la versión con la que pasó la batería
+# del 14-12-2026.
+pypdf==7.3.1
+
 # Motor de la caja de herramientas PDF de la Suite Cartera HUS
 # (tools/suite_cartera_hus). Necesario para tests/test_pdf_tools.py; si falta,
 # esas pruebas se saltan solas (pytest.importorskip), no fallan.

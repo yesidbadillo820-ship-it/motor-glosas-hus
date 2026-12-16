@@ -59,6 +59,7 @@ from app.models.db import MESA_CERRADA
 from app.services import acta_conciliacion_armar as armador
 from app.services import mesa_conciliacion as mesa_svc
 from app.utils.moneda import parse_valor_cop
+from app.services.tramos import _NO_EXISTE
 
 # ── Límites (un .zip pequeño puede desinflarse en gigas: «zip bomba») ────
 MAX_BYTES_ZIP = 100 * 1024 * 1024
@@ -1405,79 +1406,60 @@ def _repartir_en_una_casilla(
     return escritas
 
 
-def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -> dict:
-    """Escribe en la mesa lo que la entidad concilió en sus mallas.
+#: Lo que `_aplicar_a_mesa_renglon_por_renglon` le devuelve a `aplicar_a_mesa`.
+_SALIDAS_DE_APLICAR_A_MESA_1 = (
+    "radicados",
+    "ya_aceptadas",
+    "ya_igual",
+    "d",
+    "x",
+)
 
-    Cada glosa de la malla se empareja con UN renglón de la mesa por la
-    factura y el valor glosado y, cuando los dos lo tienen, por el código.
-    Lo que no se puede ubicar en un solo renglón, el renglón que les sirve a
-    dos glosas, lo que no cuadra y lo que la mesa ya tiene decidido distinto
-    NO se escribe: se devuelve para que una persona decida. Lo demás se
-    escribe con `guardar_linea`, como si el gestor lo hubiera escrito en la
-    pantalla. El resultado no depende del orden en que se suben los archivos.
+
+def _aplicar_a_mesa_renglon_por_renglon(
+    *,
+    a_revisar,
+    aplicadas,
+    db,
+    en_juego,
+    forzadas,
+    grupos,
+    lectura,
+    mesa_id,
+    por_clave,
+    por_factura,
+    radicados,
+    repetidas,
+    respuesta_que_la_hoja_no_trae,
+    sin_renglon,
+    tocadas,
+    usuario,
+    ya_aceptadas,
+    ya_decididos,
+    ya_igual,
+    d=_NO_EXISTE,
+    de_la_factura=_NO_EXISTE,
+    linea=_NO_EXISTE,
+    x=_NO_EXISTE,
+) -> dict:
+    """Aplicar la malla a la mesa, 1 de 1: cada decisión de la malla, lo que está en juego,
+    cada renglón con su glosa y lo que no se pudo ubicar.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `aplicar_a_mesa`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `aplicar_a_mesa` lee después.
     """
-    mesa = mesa_svc._mesa_viva(db, mesa_id)
-    if mesa is None:
-        return {"estado": "no_existe"}
-    if mesa.estado == MESA_CERRADA:
-        return {"estado": "cerrada", "detalle": "Esta mesa ya se cerró: no admite cambios."}
-
-    lineas = mesa_svc.lineas_de(db, mesa_id)
-    por_clave: dict[tuple[str, int], list[Any]] = defaultdict(list)
-    por_factura: dict[str, list[Any]] = defaultdict(list)
-    for linea in lineas:
-        clave = linea.factura_clave or armador.clave_factura(linea.factura)
-        por_clave[(clave, round(linea.glosa_inicial or 0.0))].append(linea)
-        por_factura[clave].append(linea)
-
-    aplicadas: list[dict] = []
-    ya_igual = 0
-    ya_decididos: list[dict] = []
-    revisar: list[dict] = []
-    sin_renglon: list[dict] = []
-    repetidas: list[dict] = []
-    radicados = 0
-    ya_aceptadas = 0
-    tocadas: set[int] = set()
-    # Lo aceptado en la glosa inicial según la hoja de trabajo, por factura.
-    aceptado_en_la_hoja = {
-        clave: round(sum(x.valor_aceptado_tramite or 0.0 for x in de_la_factura), 2)
-        for clave, de_la_factura in por_factura.items()
-    }
-
-    def respuesta_que_la_hoja_no_trae(d: Decision) -> str:
-        """La malla dice que la IPS aceptó algo al responder la glosa (BQ) y
-        la hoja de trabajo no trae nada aceptado en la glosa inicial de esa
-        factura: escribir sería volver RATIFICADO lo que ya se aceptó."""
-        if d.aceptado_en_respuesta <= _TOL or aceptado_en_la_hoja.get(d.factura_clave, 0.0) > _TOL:
-            return ""
-        return (
-            f"La malla dice que la IPS aceptó {mesa_svc.pesos_del_texto(d.aceptado_en_respuesta)} "
-            "al responder la glosa («VALOR ACEPTADO POR LA IPS»), y la hoja de trabajo no trae "
-            "nada aceptado en la glosa inicial de esta factura: confirme lo aceptado en la glosa "
-            "inicial antes de escribir la conciliación."
-        )
-
-    def a_revisar(d: Decision, motivo: str, linea: Any = None, **cifras: Any) -> None:
-        item = {**d.a_dict(), "motivo": motivo, **cifras}
-        if linea is not None:
-            item.update(
-                item=linea.item or "",
-                cod_glosa_mesa=linea.cod_glosa or "",
-                por_conciliar=linea.por_conciliar,
-                aceptado_en_glosa_inicial=linea.valor_aceptado_tramite or 0.0,
-            )
-        revisar.append(item)
-
-    # 1) La misma glosa en varios archivos: con las mismas cifras se escribe
-    #    una vez; con cifras distintas no se escoge ninguna, y si una de las
-    #    copias trae algo que no deja escribirla sola (segunda instancia, un
-    #    sin conciliar que no cuadra…), no se escribe ninguna.
-    grupos: dict[tuple, list[Decision]] = defaultdict(list)
-    for d in lectura.decisiones:
-        grupos[_clave_de_glosa(d)].append(d)
-    forzadas: dict[int, str] = {}
-    en_juego: list[Decision] = []
+    # Lo que no existía en `aplicar_a_mesa` tampoco existe aquí.
+    if d is _NO_EXISTE:
+        del d
+    if de_la_factura is _NO_EXISTE:
+        del de_la_factura
+    if linea is _NO_EXISTE:
+        del linea
+    if x is _NO_EXISTE:
+        del x
     for d in lectura.decisiones:
         grupo = grupos[_clave_de_glosa(d)]
         archivos_del_grupo = sorted({x.archivo for x in grupo})
@@ -1667,6 +1649,117 @@ def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -
                     + "."
                 )
         sin_renglon.append({**d.a_dict(), "motivo": motivo})
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_APLICAR_A_MESA_1}
+
+
+def aplicar_a_mesa(db: Any, mesa_id: int, lectura: Lectura, usuario: str = "") -> dict:
+    """Escribe en la mesa lo que la entidad concilió en sus mallas.
+
+    Cada glosa de la malla se empareja con UN renglón de la mesa por la
+    factura y el valor glosado y, cuando los dos lo tienen, por el código.
+    Lo que no se puede ubicar en un solo renglón, el renglón que les sirve a
+    dos glosas, lo que no cuadra y lo que la mesa ya tiene decidido distinto
+    NO se escribe: se devuelve para que una persona decida. Lo demás se
+    escribe con `guardar_linea`, como si el gestor lo hubiera escrito en la
+    pantalla. El resultado no depende del orden en que se suben los archivos.
+    """
+    mesa = mesa_svc._mesa_viva(db, mesa_id)
+    if mesa is None:
+        return {"estado": "no_existe"}
+    if mesa.estado == MESA_CERRADA:
+        return {"estado": "cerrada", "detalle": "Esta mesa ya se cerró: no admite cambios."}
+
+    lineas = mesa_svc.lineas_de(db, mesa_id)
+    por_clave: dict[tuple[str, int], list[Any]] = defaultdict(list)
+    por_factura: dict[str, list[Any]] = defaultdict(list)
+    for linea in lineas:
+        clave = linea.factura_clave or armador.clave_factura(linea.factura)
+        por_clave[(clave, round(linea.glosa_inicial or 0.0))].append(linea)
+        por_factura[clave].append(linea)
+
+    aplicadas: list[dict] = []
+    ya_igual = 0
+    ya_decididos: list[dict] = []
+    revisar: list[dict] = []
+    sin_renglon: list[dict] = []
+    repetidas: list[dict] = []
+    radicados = 0
+    ya_aceptadas = 0
+    tocadas: set[int] = set()
+    # Lo aceptado en la glosa inicial según la hoja de trabajo, por factura.
+    aceptado_en_la_hoja = {
+        clave: round(sum(x.valor_aceptado_tramite or 0.0 for x in de_la_factura), 2)
+        for clave, de_la_factura in por_factura.items()
+    }
+
+    def respuesta_que_la_hoja_no_trae(d: Decision) -> str:
+        """La malla dice que la IPS aceptó algo al responder la glosa (BQ) y
+        la hoja de trabajo no trae nada aceptado en la glosa inicial de esa
+        factura: escribir sería volver RATIFICADO lo que ya se aceptó."""
+        if d.aceptado_en_respuesta <= _TOL or aceptado_en_la_hoja.get(d.factura_clave, 0.0) > _TOL:
+            return ""
+        return (
+            f"La malla dice que la IPS aceptó {mesa_svc.pesos_del_texto(d.aceptado_en_respuesta)} "
+            "al responder la glosa («VALOR ACEPTADO POR LA IPS»), y la hoja de trabajo no trae "
+            "nada aceptado en la glosa inicial de esta factura: confirme lo aceptado en la glosa "
+            "inicial antes de escribir la conciliación."
+        )
+
+    def a_revisar(d: Decision, motivo: str, linea: Any = None, **cifras: Any) -> None:
+        item = {**d.a_dict(), "motivo": motivo, **cifras}
+        if linea is not None:
+            item.update(
+                item=linea.item or "",
+                cod_glosa_mesa=linea.cod_glosa or "",
+                por_conciliar=linea.por_conciliar,
+                aceptado_en_glosa_inicial=linea.valor_aceptado_tramite or 0.0,
+            )
+        revisar.append(item)
+
+    # 1) La misma glosa en varios archivos: con las mismas cifras se escribe
+    #    una vez; con cifras distintas no se escoge ninguna, y si una de las
+    #    copias trae algo que no deja escribirla sola (segunda instancia, un
+    #    sin conciliar que no cuadra…), no se escribe ninguna.
+    grupos: dict[tuple, list[Decision]] = defaultdict(list)
+    for d in lectura.decisiones:
+        grupos[_clave_de_glosa(d)].append(d)
+    forzadas: dict[int, str] = {}
+    en_juego: list[Decision] = []
+    # Fase 2b: movido tal cual a `_aplicar_a_mesa_renglon_por_renglon`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _aplicar_a_mesa_1 = _aplicar_a_mesa_renglon_por_renglon(
+        a_revisar=a_revisar,
+        aplicadas=aplicadas,
+        db=db,
+        en_juego=en_juego,
+        forzadas=forzadas,
+        grupos=grupos,
+        lectura=lectura,
+        mesa_id=mesa_id,
+        por_clave=por_clave,
+        por_factura=por_factura,
+        radicados=radicados,
+        repetidas=repetidas,
+        respuesta_que_la_hoja_no_trae=respuesta_que_la_hoja_no_trae,
+        sin_renglon=sin_renglon,
+        tocadas=tocadas,
+        usuario=usuario,
+        ya_aceptadas=ya_aceptadas,
+        ya_decididos=ya_decididos,
+        ya_igual=ya_igual,
+        d=locals().get("d", _NO_EXISTE),
+        de_la_factura=locals().get("de_la_factura", _NO_EXISTE),
+        linea=locals().get("linea", _NO_EXISTE),
+        x=locals().get("x", _NO_EXISTE),
+    )
+    radicados = _aplicar_a_mesa_1["radicados"]
+    ya_aceptadas = _aplicar_a_mesa_1["ya_aceptadas"]
+    ya_igual = _aplicar_a_mesa_1["ya_igual"]
+    if _aplicar_a_mesa_1["d"] is not _NO_EXISTE:
+        d = _aplicar_a_mesa_1["d"]
+    if _aplicar_a_mesa_1["x"] is not _NO_EXISTE:
+        x = _aplicar_a_mesa_1["x"]
     db.commit()
 
     sin_malla = [_renglon(x) for x in lineas if x.id not in tocadas]

@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from datetime import date
 from html import escape
 
 from app.services.marcas_de_bloqueo import MARCA_SOAT_PLENO_RECONOCIDO
@@ -198,6 +199,29 @@ def tarifa_de_quemados(salarios_diarios: float, anio: int) -> int | None:
     if not smlmv:
         return None
     return int(round(salarios_diarios * smlmv / 30 / 100)) * 100
+
+
+def _hoy() -> date:
+    return date.today()
+
+
+def anio_para_la_vista_previa(hoy: date | None = None) -> int:
+    """El año con que la vista previa mira si el escrito será el de quemados.
+
+    La vista previa todavía no sabe el año del servicio, y miraba con el de hoy. Del
+    1 de enero hasta que se cargue el salario mínimo del año nuevo en
+    `uvb.SMLMV_POR_VIGENCIA`, ese año no tiene salario: `escrito_de_quemados` no se
+    armaba y el recuadro volvía a decir «SOAT PLENO», lo que se arregló el 24-11-2026
+    con la HUS0000574344. Salió el 14-12-2026, al correr las pruebas con el reloj
+    adelantado al 12-02-2027 (lo propuso Claude).
+
+    En enero, casi todo lo que se glosa es del año anterior: se mira con el último año
+    que tiene su salario cargado, sin inventar el del año nuevo. El escrito no cambia:
+    lo arma el análisis con el año del servicio.
+    """
+    anio = (hoy or _hoy()).year
+    cargados = [a for a in SMLMV if a <= anio]
+    return anio if anio in SMLMV or not cargados else max(cargados)
 
 
 def _pesos(valor: int) -> str:

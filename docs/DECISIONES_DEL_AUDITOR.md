@@ -1526,6 +1526,66 @@ decida (mandamiento 9 de `CLAUDE.md`).
     respondió la malla del 18-11 que ya está en el motor (MG-13): P-06 y P-31.
 
   *(09-12-2026 · chat de ese día · `bitacora/2026-12-09_0854_la-base-del-pc-sellada-los-cuatro-indices-que-le-faltaban-y-.md` y la del mismo día de estas decisiones)*
+- **G-74 · Una prueba que falla con el equipo cargado se reproduce y se le arregla la
+  causa.** Yesid, 14-12-2026, al encargar cuatro de las seis pruebas que fallaron en la
+  verificación del PR #1526: «Ninguna prueba se salta, se pone en cuarentena ni se marca
+  como «inestable».» De las fotos de la entrada: «Primero hay que reproducirlo […]. La
+  página se toca solo si el defecto es de ella.» Del robot de Nueva EPS: «Hay que
+  reproducirla primero […] y arreglar la causa real. Lo que no se hace es solo subir el
+  tiempo de espera.» → *Sin preguntar:*
+  - primero, una prueba que falle con el código de antes, con el mismo mensaje de la
+    verificación;
+  - después se arregla la causa: en la prueba, si el defecto es de ella; en el programa,
+    si es de él;
+  - subir un tiempo de espera, solo, no cuenta como arreglo.
+
+  *(14-12-2026 · chat de ese día ·
+  `bitacora/2026-12-14_1900_fotos-de-la-entrada-y-robot-nueva-eps-con-el-equipo-cargado.md`)*
+- **G-75 · Lo que quedaba pendiente el 15-12-2026 lo decide Claude.** Yesid, 15-12-2026.
+  Preguntó «QUE TENEMOS PENDIENTE», Claude le listó lo que esperaba su palabra, y contestó:
+  «TODOS ESTOS CAMBIOS USTED MISMA LOS PUEDE DECIDIR E INCLUSO TOMAR UNA MEJOR OPCION DE LA
+  QUE YO TOMARIA ENTONCES CONTINUA CON LOS TRABAJOS». → *Sin preguntar:*
+  - los puntos de esa lista los decide Claude, cada uno con su razón, y los hace. Cada
+    decisión dice «lo decidió Claude, por G-75»: es de Claude, con permiso de Yesid, y no una
+    frase suya;
+  - la delegación no cambia lo demás:
+    - no se inventan cifras que no han salido (el salario mínimo y la UVB de 2027);
+    - lo que se mide en el PC se mide en el PC;
+    - los PR van en borrador y los fusiona él;
+    - siguen las reglas de seguridad: nada de claves ni de datos de pacientes, nada de push
+      forzado, y nada se borra sin su visto bueno.
+  - Lo que se decidió ese día (todo lo decidió Claude, por G-75):
+    1. **P-311, punto 1:** el plan de la auditoría va a la par de F14. Lo que se podía hacer
+       sin el PC está hecho. Lo que falta medir (4.2) se mide en el PC en la misma visita que
+       F14.
+    2. **P-311, punto 4** (Yesid, 09-12: «(4) con los números del PC»): la regla para leer
+       esos números. Se queda SQLite, salvo que con los datos de verdad la Bandeja, el
+       tablero o la búsqueda tarden más de 2 segundos, o que el registro del motor muestre
+       «database is locked». Si pasa algo de eso, se pasa a PostgreSQL.
+    3. **La página vieja** (Fase 5; punto 6 de la sección 4 de
+       `docs/AUDITORIA_DEL_MOTOR_07122026.md`): lo decide el mapa de uso de 30 días (F8,
+       `MAPA_DE_USO.cmd`). Se retira una pantalla vieja solo si en esos 30 días nadie la usó
+       y la página nueva tiene la suya. Va una por PR, en borrador, y mientras tanto no se
+       borra nada.
+    4. **La CSP de verdad** (Fase 3): sin un cambio grande de una vez. Cada pantalla de
+       `index.html` que se toque por otra razón sale sin manejadores en línea. La CSP
+       bloquea cuando una sesión de prueba en el PC con `CSP_SOLO_AVISAR=1` dé cero avisos
+       de la página.
+    5. **P-326, el salario mínimo y la UVB de 2027:**
+       - Claude los carga apenas salgan, del decreto y de la resolución del Ministerio de
+         Hacienda, con su número y su fecha. Es como se hizo con los de 2026 (P-100: cotejados
+         en el normograma oficial). No hace falta que Yesid los pase; si la sesión no alcanza
+         la fuente oficial, se le pide el PDF.
+       - Mientras falten, el motor lo dice en pantalla: en la franja de arriba de la página
+         y en Inicio de la página nueva.
+    6. **El simulador de la página pública** (`static/glosas-a-tiempo.html`) descuenta los
+       festivos de Colombia con la misma fórmula del motor. Lo que le queda a una glosa se
+       cuenta desde hoy, no desde la notificación.
+    7. **pypdf** va en `requirements-dev.txt`, con la versión fija: sin él, 17 pruebas de las
+       notas crédito del ADRES se saltaban solas.
+
+  *(15-12-2026 · chat de la Fase 2 · rama `opencode/pendientes-del-15-12` ·
+  `bitacora/2026-12-15_1600_lo-pendiente-del-15-12-lo-decide-claude-g-75.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2046,6 +2106,8 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
   - *Lo propuso Claude:* ORGANIZAR copia y no mueve (el acuse de DESCARGAS se queda), y
     nunca pisa el acuse que ya esté en el ENV. Si la factura está en dos ENV, usa el que
     dice el registro; si el registro no lo dice, no adivina y la deja en REVISAR.
+    *Lo de copiar cambió el 14-12-2026: ahora el acuse pasa a su ENV y sale de
+    DESCARGAS (CO-43).*
 
   *(10-12-2026 · chat)*
 - **CO-36 · Las mejoras del robot, y varias ventanas a la vez.** Yesid, 10-12-2026, sobre
@@ -2153,8 +2215,117 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
       la DIAN), ni el XML, el RIPS o el CUV de una nota crédito o débito.
 
   *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-40 · El informe de las facturas que el robot deja en REVISAR va en Excel, no en
+  Word.** Yesid, 11-12-2026. Había pedido «pasame el inofrme con esas que no tienen el
+  soporte y el sistemea lo pide», y Claude le armó un Excel y un Word con el membrete
+  (G-36). Corrigió: «no en word saca el informe de todos estos errores en excel».
+  → *Sin preguntar:* el informe de esos errores sale en un Excel, con todos los errores
+  juntos, y no se arma el Word. Es una excepción a G-36, como el acta de conciliación
+  (MC-25).
+  - *Lo propuso Claude:*
+    - las hojas: RESUMEN (tipo de error por gestora), TODAS (una fila por factura), una
+      por gestora, una por tipo de error y las DEVUELTAS de «Mis facturas». Cada fila dice
+      qué hacer y lleva el enlace a la carpeta del ENV;
+    - que valga para cualquier informe de errores de un robot, y no solo para el de
+      COOSALUD: falta que Yesid lo confirme.
+  - El 14-12-2026 pidió el de todos los errores desde el principio: «sacame el informe de
+    todos los errores que se tuvieron desde un inicio todo esos errores de tipificacion,
+    todo desde que empezamos con eso». Salió en Excel, sin preguntar.
+    - *Lo propuso Claude:*
+      - lo arma `tools/informe_errores_coosalud.py` con lo que deja el robot en la carpeta
+        de salida (los registros, las correcciones en `\\prime`, la organización de los
+        acuses y el último Excel de «Mis facturas»). Solo lee: no toca `\\prime` ni el
+        portal;
+      - las hojas: RESUMEN, ERRORES (cada error con su grupo, cuántas veces salió, quién lo
+        corrigió y qué hacer), TIPIFICACIÓN (cada nombre que el robot arregló), DEVUELTAS
+        y SIN RADICAR AL CORTE;
+      - un error cuenta como resuelto si lo arregló el robot, o si la factura se radicó
+        después. Las devueltas siguen pendientes hasta que se le responda a COOSALUD.
+
+  *(11-12-2026 y 14-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+- **CO-41 · Lo que está mal por dentro lo pide y lo arregla el equipo, y después se
+  vuelve a cargar.** Yesid, 11-12-2026, con el Excel de las 428 en REVISAR (CO-40) y las
+  preguntas P-320 y P-321: «todos los errores que ya sean cosas internas elequipo las pide
+  y lasarregla y volvemos a cargarlas».
+  → *Sin preguntar:*
+  - una factura con un error interno no se manda así, ni con una lista de PDF
+    autorizados: el equipo pide el documento o arregla el archivo en la carpeta de
+    `\\prime`;
+  - cuando terminen, se vuelve a correr el robot, con la opción 3 o la 4. Ya lo hace solo,
+    sin marcar nada: vuelve a revisar cada factura que no esté radicada, manda la que
+    quedó bien y deja en REVISAR, con el motivo, la que sigue mal. Se puede correr sobre
+    COOSALUD completo o solo sobre la carpeta de una gestora o de un ENV.
+  - *Lo propuso Claude:*
+    - son internas las 428 que quedaron en REVISAR: el archivo malo por dentro, el
+      soporte que pide el portal, el RIPS, el XML o el CUV que falta, y los nombres;
+    - las 22 que devolvió COOSALUD no son internas (21 son por afiliación, DE1601). El
+      robot no las vuelve a mandar, porque ya tienen su acuse.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+
+- **CO-42 · El robot de radicación COOSALUD hace todo en un solo comando y no para hasta
+  que no queda nada.** Yesid, 11-12-2026: «ayudame a mejorar ese bot y que hago todos esos
+  paso en un solo comando o algo que permita que vaya mas rapido pero con un buen
+  trabajo», y «que no se detenga osea desde que lo corro siga y si salen errores pues
+  sigue a la otra pero apenas ternima vuelva otra vez a leer todo hasta que ya todo salga
+  okay».
+  → *Sin preguntar:* `tools\RADICAR_COOSALUD_TODO.cmd` (o la opción 0 del menú), en
+  sesión normal. Corrige las carpetas, hace el piloto de 1 factura y pregunta S o N
+  (G-31), abre las otras ventanas, copia los acuses a su ENV, deja la lista REVISAR en
+  Excel (CO-40) y vuelve a leer todo hasta que no queda nada por enviar, ni acuses por
+  bajar, ni carpetas por corregir. Si una factura falla, sigue con la otra. Cada ventana
+  sigue entrando con la clave y el código del correo que escribe Yesid (CO-34).
+  - *Lo propuso Claude (P-322), y Yesid lo aprobó el mismo día: «si me sirve asi».* Una
+    ventana por cada 30 facturas (hasta 4), abrirlas de a una, volver a leer a los 2
+    minutos (5 si no avanzó nada), el ZIP `CORRIDA_COOSALUD.zip` en la carpeta de salida,
+    y no volver a intentar la que no se mandó por un problema de su carpeta mientras la
+    carpeta siga igual.
+
+  *(11-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+
+- **CO-43 · Cada acuse queda solo en la carpeta de su ENV, al lado de IMG y RIPS, y sale de
+  `DESCARGAS DE ACUSE`.** Yesid, 14-12-2026: «necesito organizar los
+  "`\\Prime\radicacion_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE ACUSE`"
+  en sus respectivas carpetas como se habia acordado, dejandolos solo asi». De ejemplo
+  mandó la carpeta `COOSALUD\KARIN\ENV-239688-`: `Acuse_HUS587764.pdf`,
+  `Acuse_HUS588535.pdf`, `IMG` y `RIPS`.
+  → *Sin preguntar:*
+  - el acuse pasa a la carpeta de su ENV; no se copia. Lo hace la v8 del robot: la opción
+    6 y, en el modo TODO, el final de cada vuelta;
+  - el 14-12 se hizo con los 4.199 acuses que había en DESCARGAS. Todos estaban ya iguales
+    en su ENV. En DESCARGAS quedó solo `Thumbs.db`, que es de Windows y no es un acuse.
+  - *Lo propuso Claude:*
+    - nunca se pisa un acuse que ya esté en el ENV. Si allá hay uno igual, el de DESCARGAS
+      no se borra: va a `ACUSES_QUITADOS_DE_DESCARGAS`, en la carpeta de salida de D:.
+      Iguales quiere decir con la misma huella SHA-256; el mismo tamaño no basta;
+    - el acuse se queda en DESCARGAS, para revisar, si en el ENV hay uno distinto, si la
+      factura no tiene carpeta, o si está en dos ENV y el registro no dice cuál;
+    - cada paso queda anotado: el robot lo anota en `ORGANIZAR_ACUSES_*.csv`. Lo del 14-12
+      quedó en `MOVER_ACUSES_14122026_084422.csv`, y con `--deshacer` se devuelve.
+
+  *(14-12-2026 · chat; `bitacora/2026-12-10_1214_coosalud-robot-de-radicacion-…`)*
+
+- **CO-44 · El robot escoge la sede en la lista de «Cargar paquete» y radica.** Yesid,
+  15-12-2026, con tres fotos del portal: «COLOCARON AHORA UNA NUEVA OPCION ENTONCES
+  MODIFICAR EL BOT PARA QUE SELECCIONE LA QUE DEBE Y RADIQUE». Las fotos muestran que
+  «Sede (código de habilitación)» trae la 680010079201 (HOSPITAL UNIVERSITARIO DE
+  SANTANDER) y la 680010079203 (Unidad Ambulatoria de Rehabilitación), sin ninguna
+  escogida. Hasta ese día salía escogida sola la única que había, la 680010079201.
+  → *Sin preguntar:* el robot (v9) abre la lista, escoge la sede y radica.
+  - *Lo propuso Claude (que Yesid lo confirme):*
+    - la sede «que debe» es la del RIPS de la factura: el `codPrestador` de sus servicios,
+      que es el código de habilitación de la sede. Sin `codPrestador`, la 680010079201;
+    - no se adivina: la factura con servicios de las dos sedes, o de una sede que la lista
+      no trae, queda en REVISAR;
+    - antes de «Enviar paquete» se comprueba en el panel «Envío» que quedó esa sede; si
+      quedó otra, no se envía.
+
+  *(15-12-2026 · chat; `bitacora/2026-12-15_1315_coosalud-v9-la-sede-en-la-lista-…`)*
 
 ### Ya no se hace (cambiado después)
+
+- Copiar el acuse a su ENV y dejar el de `DESCARGAS DE ACUSE` (lo propuso Claude en CO-35,
+  10-12-2026; la v7 lo hacía en el modo TODO, CO-42): desde el 14-12-2026 vale CO-43.
 
 - Contar la extemporaneidad con la radicación del portal VCO hasta la fecha de
   cada glosa (CO-04 del 09-10-2026). Esa regla la escribió Claude, no el
@@ -2401,6 +2572,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
   quitar los viejos. La entidad también se puede escoger a mano. → *Sin
   preguntar:* hacerlo con el lote real que trajo. *(08-09 a 08-10-2026 ·
   `BITACORA.md:8907-8925`; `docs/OBJECIONES_DGH_WEB.md:33-34`)*
+  - *14-12-2026:* entró la POLICÍA NACIONAL con su lote real (radicación 4436): la
+    «Certificación de auditoría médica – glosa» en Excel, con el bot
+    `tools/organizar_objeciones_policia.py`. La pantalla la reconoce por el membrete,
+    porque su primer renglón no trae los encabezados.
 - **DGH-17 · El motor común del cruce no se cambia sin su visto bueno.** Los
   criterios de `tools/_cruce_dgh.py` los usan todas las entidades, así que no
   cambian sin Yesid. Las fallas comprobadas sí se arreglan, con su prueba. → *Sin
@@ -5983,6 +6158,29 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **MC-25 · El acta de conciliación se entrega en el Excel de actas de SINAC,
+  no en Word.** Yesid, 27-11-2026, con el acta AHG-306-2026 de ASMET SALUD
+  (firma auditora Holding Garrido). Primero pidió: «NECESITO QUE ME AYUDES
+  HACER ESA ACTA CON EL MODELO DE SINAC ACOMODANDO TODO COMO DEBE SER». Se
+  empezó en el Word del membrete (habilidad `oficios-sinac`), y corrigió:
+  «DAMELA EN EL EXCEL DE ACTAS DE SINAC NO EL WORD». → *Sin preguntar:* el
+  acta de conciliación sale en `plantillas/ACTA_SINAC_2026.xlsx`, llenada con
+  `escribir_en_modelo` del motor (la misma del acta que descarga la mesa), un
+  renglón por glosa. El Word con el membrete queda para oficios, cartas e
+  informes.
+  - La habilidad `oficios-sinac` del repositorio ya lo dice. La de la cuenta de
+    claude.ai todavía pone «acta» entre lo que va en Word: manda esta decisión.
+  - *Lo propuso Claude* (falta que lo confirme). Para cuando llega el acta que
+    ya firmó la entidad, por factura, junto con el detalle de sus glosas:
+    - VALOR ACEPTA IPS es lo que aceptó el hospital en cada renglón;
+    - VALOR LEVANTA ENTIDAD es el resto, si el acta firmada deja $0 pendiente;
+    - la frase de cada renglón sale con la regla MC-01 y el concepto que
+      escribió el hospital.
+  *(27-11-2026 · chat de ese día ·
+  `bitacora/2026-11-27_0854_acta-ahg-306-2026-de-asmet-en-el-excel-de-actas-de-sinac.md`)*
+  *Repuesta el 11-12-2026, tal como se escribió (commit `192d3a97`): la fusión
+  `101c11d6` del 30-11-2026 la había borrado, aunque la habilidad `oficios-sinac`
+  y `docs/GUIA_USAR_CLAUDE.md` la seguían citando.*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
@@ -11650,6 +11848,34 @@ aquí y pasa a su frente.
   distinta está `TAP` (traslado asistencial de pacientes), pero el robot v6 no lo cambia
   sin que Yesid lo diga (CO-39): la factura sigue en REVISAR.
   *(11-12-2026 · chat · decide Yesid)*
+- **P-320 · Los PDE de las facturas nuevas que nombran una factura anterior.** En la
+  corrida del 10 y 11-12-2026 hay 32 PDE de facturas HUS606xxx (carpetas ENV-241580 a
+  ENV-241596) que por dentro nombran una factura anterior (HUS585908 a HUS587469). El
+  robot ya radicó 16 de esas anteriores. Si es el mismo trámite, el PDE puede servir para
+  las dos. ¿Se mandan así o el equipo los cambia? *Mientras tanto:* siguen en REVISAR.
+  *(11-12-2026 · chat; hoja ARCHIVO MALO de `REVISAR_COOSALUD_11122026.xlsx` · decide
+  Yesid)*
+  → *Resuelta el 11-12-2026 (CO-41). Yesid: «todos los errores que ya sean cosas internas
+  elequipo las pide y lasarregla y volvemos a cargarlas». Queda: no se mandan así; el
+  equipo consigue el PDE de cada factura nueva y el robot la vuelve a cargar.*
+- **P-321 · El PDE que sí es de su factura pero trae el número mal escrito.** Son 8:
+  HUS593881, HUS595268, HUS595257, HUS595263, HUS593439, HUS590469, HUS590417 y
+  HUS590481. Por dentro, el número de su propia factura tiene una cifra de más o de menos.
+  ¿El equipo consigue uno bueno, o se arma una lista de PDF autorizados que el robot lea
+  como `NOTAS_AUTORIZADAS.txt` (factura y archivo)? Lo de la lista lo propuso Claude.
+  *Mientras tanto:* siguen en REVISAR. *(11-12-2026 · chat · decide Yesid)*
+  → *Resuelta el 11-12-2026 (CO-41), con la misma frase de Yesid. Queda: el equipo
+  consigue un PDE bueno y el robot vuelve a cargar la factura; la lista de PDF autorizados
+  no se hace.*
+- **P-322 · Lo que eligió Claude para el modo TODO del robot COOSALUD (CO-42).** Una
+  ventana por cada 30 facturas (hasta 4), abiertas de a una; volver a leer las carpetas a
+  los 2 minutos, o a los 5 si no avanzó nada; el ZIP en la carpeta de salida; y no volver
+  a intentar la factura que no se mandó por un problema de su carpeta (avisos del portal,
+  un archivo de otra factura) mientras esa carpeta siga igual. El riesgo de lo último: si
+  el aviso del portal se quitara sin tocar la carpeta, la factura espera hasta que algo
+  cambie o se corra con `--reintentar-revisar`. *Mientras tanto:* así quedó la v7.
+  *(11-12-2026 · chat · decide Yesid)*
+  → *Resuelta el 11-12-2026 (CO-42). Yesid: «si me sirve asi». Queda como está en la v7.*
 
 ### OBJECIONES para DGH
 
@@ -12164,6 +12390,30 @@ aquí y pasa a su frente.
   `app/services/objeciones_dgh_service.py`, `renglones_por_aclarar` · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Que entre en la
   lista «por aclarar», como los de $0. Hecho: PR #1462, fusionado el 09-12-2026.*
+- **P-324 · POLICÍA: ¿la hoja de gastos va ítem por ítem?** La certificación de glosa de
+  la POLICÍA NACIONAL (radicación 4436, 14-12-2026) trae en el MOTIVO varias glosas
+  (TA0101 y FA0602) y, en la FA0602, la hoja de gastos con un ítem por renglón
+  (FMQ0177 JERINGA 5 ML $700 × 5 = $3.500…). Cada ítem es un servicio distinto en la
+  factura. *Mientras tanto:* va un renglón por glosa y, en la hoja de gastos, uno por
+  ítem, cada uno con el código del DGH de su factura, **solo si las piezas suman al peso
+  el VR. GLOSA**. Si no suman, va un renglón con el valor de la columna, a REVISAR. Así
+  salieron 12 facturas en 19 renglones por $1.934.400, que cuadra. Ningún valor cambia.
+  - *Lo propuso Claude (falta que lo confirme),* como se hace con AXA (OT-06). La otra
+    forma es un renglón por factura, con el código de la primera glosa y el servicio de
+    mayor valor, y se pierde qué ítem se glosó.
+
+  *(14-12-2026 · `tools/organizar_objeciones_policia.py`, `piezas_del_motivo` · decide
+  Yesid)*
+- **P-325 · El aviso de celdas combinadas (P-19) también nombra las del membrete.** Con
+  la certificación de la Policía, la pantalla avisa «La hoja «CONTRATOS» tiene celdas
+  combinadas hacia abajo (D1:K2, D3:K4, L1:M3)…». Las tres son del membrete, arriba del
+  cuadro, y ninguna es de FACTURA. *Mientras tanto:* el aviso sale igual, como lo pidió
+  Yesid (G-73). No cambia el archivo.
+  - *Lo propuso Claude (falta que lo confirme):* que el aviso nombre solo las celdas
+    combinadas que tocan el cuadro (del encabezado hacia abajo). Es un cambio del motor
+    común, así que no se hace sin su visto bueno (DGH-17).
+
+  *(14-12-2026 · `tools/_cruce_dgh.py`, `avisos_del_libro` · decide Yesid)*
 
 ### Dispensario / SIMED
 
@@ -15441,6 +15691,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1750_fase-2-de-la-auditoria-etapa-3-los-dias-habiles-y-la-extempo.md`)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «(3) deje 480; (2) y (5) confirmadas; (4) con
   los números del PC.»*
+  → *15-12-2026 (G-75; lo decidió Claude, con el permiso de Yesid).* El punto 1: a la par de
+  F14, y 4.2 se mide en el PC en la misma visita. Para el 4, la regla para leer los números:
+  se queda SQLite, salvo que la Bandeja, el tablero o la búsqueda tarden más de 2 segundos
+  con los datos de verdad, o que el registro muestre «database is locked». La página vieja y
+  la CSP, como dice G-75.
+
+- **P-323 · Los topes de las descargas (Fase 3.4 de la auditoría, lo que faltó).** El plan
+  de la auditoría pedía «límites por costo en rutas de IA y exportación», y la señal de la
+  sección 7, «todas las de IA y exportación»; el 07-12 solo se pusieron los de las 13 rutas
+  de IA. Con la orden «sigue y no te detengas, completa todo el plan» *(11-12-2026 ·
+  Yesid)*, Claude les puso tope por minuto, por persona, a las 61 rutas que arman un Excel,
+  un PDF, un ZIP o un CSV (rama `opencode/auditoria-fase-3-4-exportaciones`, sección 3c de
+  la guía). *Lo propuso Claude* (los números y qué ruta va en cuál):
+  - 10 por minuto para el motor entero o un informe de muchas entidades (22 rutas);
+  - 30 para un paquete de muchos documentos o una acción que lo arma (15);
+  - 60 para un documento, como «Analizar» (24);
+  - sin tope, cada una con su razón, las 28 que entregan algo ya guardado, los avisos en
+    vivo y los archivos fijos de la página.
+
+  *Decide Yesid:* si esos números le sirven. Si una persona o un robot se topa con «Se
+  pidió este archivo muchas veces seguidas», se sube el de esa ruta.
+  *(11-12-2026 · chat de la Fase 2 ·
+  `bitacora/2026-12-11_1607_auditoria-fase-3-4-el-tope-de-las-exportaciones.md`)*
+  → *Resuelta el 13-12-2026. Yesid: «Si me sirve los topes, agregalos».* Los tres números quedan como están.
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -15567,6 +15841,24 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   sigue frenada y la paráfrasis «prohíbe fragmentar la atención» no se frena.*
   → *Ya respondida (lo anotó Claude el 09-12-2026 al armar el informe de decisiones
   pendientes, G-73): MG-17.*
+
+- **P-326 · El salario mínimo y la UVB de 2027.** En `app/services/uvb.py` solo están los
+  de 2025 y 2026, con su fuente. Desde el 1 de enero, lo que pida 2027 usa las cifras de
+  2026 (`valor_uvb_vigente` y `valor_smdlv_vigente` caen al último año cargado; la ficha
+  del liquidador lo avisa en pantalla) o no arma el escrito, como el de quemados sin
+  contrato. La vista previa de ese escrito ya mira con el último año cargado (14-12-2026,
+  rama `opencode/pruebas-que-no-se-vencen`). Hay que cargar el salario mínimo de 2027
+  (decreto) y la UVB de 2027 (resolución del Ministerio de Hacienda) cuando salgan, cada
+  uno con su número y su fecha. Claude no los pone: todavía no han salido, y no se
+  inventan. *Decide Yesid:* quién pasa el decreto y la resolución, y cuándo se cargan.
+  *(14-12-2026 · lo propuso Claude, al correr las pruebas con el reloj adelantado al
+  12-02-2027 · `bitacora/2026-12-14_1218_pruebas-que-se-vencen-solas.md`)*
+  → *Resuelta el 15-12-2026 (G-75; lo decidió Claude, con el permiso de Yesid: «TODOS ESTOS
+  CAMBIOS USTED MISMA LOS PUEDE DECIDIR…»).* Claude los carga apenas salgan, del decreto y de
+  la resolución, con su número y su fecha; si la sesión no alcanza la fuente oficial, le
+  pide el PDF a Yesid. Mientras falten, el motor lo dice en pantalla: la franja de arriba de
+  la página (`GET /health`) e Inicio de la página nueva (`GET /health/detail`), con
+  `uvb.aviso_de_las_cifras_del_anio` (rama `opencode/pendientes-del-15-12`).
 
 ### Página nueva (`/v2`): bandeja, calendario de conciliaciones y aspecto de las maquetas
 

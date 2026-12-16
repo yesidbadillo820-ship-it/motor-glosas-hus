@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_usuario_actual
 from app.models.db import UsuarioRecord
 from app.services import biblioteca_normas
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/consulta-normativa", tags=["consulta-normativa"])
 
@@ -130,7 +131,7 @@ def listar_normas(
     }
 
 
-@router.get("/normas/export.json")
+@router.get("/normas/export.json", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_normas(
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):

@@ -17,6 +17,10 @@ Aquí se comprueba:
    nuevas), las rayitas y la pausa funcionan, la letra se lee sobre el velo,
    con «menos movimiento» no pasan solas, en el celular la caja de entrar no
    baja, y fuera de temporada la entrada queda como siempre.
+
+   El reloj de la página está quieto: las fotos solo pasan cuando la prueba lo
+   adelanta (page.clock.runFor). Así lo que se mide no depende de qué tan
+   cargado esté el equipo (14-12-2026).
 """
 
 from __future__ import annotations
@@ -220,18 +224,26 @@ async function abrir(nav, o) {
   const page = await ctx.newPage();
   const errores = [];
   page.on('pageerror', (e) => errores.push(String(e)));
+  // El reloj de la página queda quieto desde antes de abrirla: solo avanza cuando
+  // la prueba lo dice (runFor). Con install solo, corría con la hora de verdad
+  // mientras la página cargaba y mientras la prueba medía, y con el equipo
+  // cargado la foto pasaba sola antes de la primera medida (14-12-2026).
   await page.clock.install({ time: new Date(o.fecha) });
-  await page.route('**/*', (route) => {
+  await page.clock.pauseAt(new Date(o.fecha));
+  await page.route('**/*', async (route) => {
     const u = new URL(route.request().url());
     if (u.hostname !== 'motor.prueba') return route.abort();
     const archivo = path.join(STATIC, u.pathname.replace(/^\/static\//, ''));
     if (!u.pathname.startsWith('/static/') || !fs.existsSync(archivo)) return route.fulfill({ status: 404, body: '' });
+    // Las fotos que nombra o.lentas llegan o.demora ms tarde, como con el equipo cargado.
+    if (o.lentas && o.lentas.test(u.pathname)) await new Promise((listo) => setTimeout(listo, o.demora));
     return route.fulfill({ status: 200, contentType: TIPOS[path.extname(archivo)] || 'application/octet-stream',
       body: fs.readFileSync(archivo) });
   });
+  const desde = Date.now();
   await page.goto('http://motor.prueba/static/v2.html' + (o.busqueda || ''), { waitUntil: 'load' });
   await page.clock.runFor(300);
-  return { ctx, page, errores };
+  return { ctx, page, errores, desde };
 }
 
 const medir = (page) => page.evaluate(() => {
@@ -275,9 +287,12 @@ const medir = (page) => page.evaluate(() => {
   const salida = { errores: [] };
   const juntar = (a) => salida.errores.push(...a.errores);
 
-  // En diciembre, con el tema quitado (como lo tenía Yesid).
-  let a = await abrir(nav, { fecha: '2026-12-01T10:00:00', guardado: 'off' });
+  // En diciembre, con el tema quitado (como lo tenía Yesid). Las dos fotos que se
+  // piden al abrir llegan 8 s tarde, más de lo que dura cada foto (7 s).
+  let a = await abrir(nav, { fecha: '2026-12-01T10:00:00', guardado: 'off',
+    lentas: /\/navidad-[12]-/, demora: 8000 });
   salida.inicio = await medir(a.page);
+  salida.inicio_ms = Date.now() - a.desde;  // la hora de verdad, no la de la página
   await a.page.click('.lh-raya >> nth=2');
   salida.tercera = await medir(a.page);
   await a.page.click('.lh-pausa');
@@ -358,6 +373,30 @@ def en_el_navegador(tmp_path_factory):
 
 def test_sin_errores_en_la_pagina(en_el_navegador):
     assert en_el_navegador["errores"] == []
+
+
+def test_aunque_las_fotos_tarden_la_primera_medida_es_de_la_foto_1(en_el_navegador):
+    """14-12-2026: en la verificación completa, con el equipo muy cargado, la
+    medida «inicio» ya traía la foto 2 y fallaron las dos pruebas siguientes.
+    La página cambia de foto cada CADA ms (7 s), y el reloj de la página corría
+    con la hora de verdad mientras abría: si abrir y medir tardaba más de 7 s, la
+    primera foto ya había pasado. Ahora el reloj queda quieto hasta que la prueba
+    lo adelanta.
+
+    Para que esto no dependa de la suerte, en «inicio» las dos primeras fotos
+    llegan 8 s tarde: con el reloj corriendo, esta corrida falla siempre."""
+    cada = int(re.search(r"var CADA = (\d+);", JS.read_text(encoding="utf-8")).group(1))
+    assert en_el_navegador["inicio_ms"] > cada, (
+        f"abrir y medir tardó {en_el_navegador['inicio_ms']} ms, menos que una foto "
+        f"({cada} ms): así esta prueba no comprueba nada"
+    )
+    assert [f["activa"] for f in en_el_navegador["inicio"]["fotos"]] == [
+        True,
+        False,
+        False,
+        False,
+        False,
+    ]
 
 
 def test_en_diciembre_salen_las_cinco_fotos_aunque_el_tema_este_quitado(en_el_navegador):

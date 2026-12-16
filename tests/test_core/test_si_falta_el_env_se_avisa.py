@@ -66,22 +66,20 @@ class TestNoGritaPorLoNormal:
 
 class TestElPanelDeDiagnosticoLoMuestra:
     def test_hay_una_seccion_de_configuracion(self):
-        import inspect
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        from app.api.routers import diagnostico
-
-        fuente = inspect.getsource(diagnostico.diagnostico_completo)
+        # Desde la Fase 2b (11-12-2026) la ruta está partida en tramos: se lee entera.
+        fuente = fuente_con_sus_tramos("app.api.routers.diagnostico.diagnostico_completo")
         assert '"configuracion"' in fuente
         assert "diagnostico_del_env" in fuente
 
     def test_se_marca_como_error_y_no_como_aviso_menor(self):
         """Sin `.env` el motor corre sin claves de IA ni correo: eso no es un
         detalle, es que media aplicación no funciona."""
-        import inspect
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        from app.api.routers import diagnostico
-
-        fuente = inspect.getsource(diagnostico.diagnostico_completo)
+        # Desde la Fase 2b (11-12-2026) la ruta está partida en tramos: se lee entera.
+        fuente = fuente_con_sus_tramos("app.api.routers.diagnostico.diagnostico_completo")
         assert '"ok" if _env["existe"] else "error"' in fuente
 
     def test_una_carpeta_ilegible_no_tumba_el_diagnostico(self, monkeypatch):

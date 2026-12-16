@@ -452,21 +452,374 @@ sobre `motor-glosas`: `claude/radicar-coosalud-179699834026908`. La rama de ayer
 pudo reescribir. Mientras tanto, la copia de `C:\motor-glosas\repo` es la v5, que no lee
 el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
 
+Yesid fusionó el PR #1508 el 11-12 a las 11:16. Cuando el autodespliegue lo baje (o con
+`autodeploy_motor_local.cmd YA`), el robot se corre desde
+`C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`, con la sesión normal. El registro, las
+fotos y el perfil del navegador siguen en la carpeta de D: (CO-35): el robot los busca ahí
+aunque se corra desde el repositorio.
+
+#### 11-12-2026, tarde — la corrida leída: el Excel de los archivos malos por dentro
+
+Yesid subió el ZIP de la corrida: los 4 registros, las 4 `CORRECCIONES_EN_PRIME`, 14
+«Mis facturas» y su robot. Pidió: «sacame el excel de los errores delos archivos interns
+vienen mal solo que sea de lo que esta mal por que su archivo en su interior este mal nada
+de tipificaciones ya que eso lo arregla el bot». Después: «y los otros 400 casos por
+revisar de que son?».
+
+**Lo que dicen los registros** (del 10-12 a las 13:34 al 11-12 a las 09:48; el último
+renglón de cada factura):
+- 4.458 facturas: 4.030 RADICADA y 428 en REVISAR.
+- En «Mis facturas» de las 09:27 hay 4.018. De ellas, 22 las devolvió COOSALUD: 21 por
+  DE1601 (el usuario no estaba afiliado en la fecha) y 1 por DE5601 (se presentó
+  después de los 22 días hábiles). Ninguna se devolvió por un archivo.
+
+**Las 428 en REVISAR, por qué:**
+- **63 con un archivo malo por dentro (67 archivos).** Son las del Excel
+  `ERRORES_INTERNOS_COOSALUD_11122026.xlsx` (RESUMEN, TODAS y una hoja por gestora):
+  - 48 PDE o HEV que nombran otra factura;
+  - 8 PDE con el número de su propia factura mal escrito: le sobra o le falta una cifra;
+  - 2 PDE cruzados entre la HUS589490 y la HUS589491;
+  - 5 FEV que son la factura de otra;
+  - 4 CUV que dicen que el Ministerio no validó el RIPS.
+
+  Ojo: 32 de esos PDE son de facturas nuevas (HUS606xxx, carpetas ENV-241580 a
+  ENV-241596) y nombran una factura anterior (HUS585908 a HUS587469). De esas
+  anteriores, el robot ya radicó 16. Puede ser el mismo trámite para las dos facturas:
+  eso lo decide Yesid.
+- **337 con aviso del portal: falta un soporte que el portal exige.** DQX en 167, PDX en
+  127, HAU en 63, HEV en 33 y HAM en 3; una factura puede pedir dos. En las 337, ese
+  soporte no estaba entre los archivos que se subieron.
+- **19 sin el RIPS, el XML o el CUV**, que no aparecieron ni con otro nombre.
+- **8 con un nombre que el robot no se atrevió a arreglar:**
+  - `TAB_` (P-319) y `PD_`;
+  - los tres soportes de la HUS595401, con el número HUS565401;
+  - cinco PDF de más en carpetas que ya tienen su `FEV_`: HUS594896, HUS597051,
+    HUS599053, HUS595109 y HUS601641.
+
+  Esos cinco son el caso que arregla la revisión de la v6 (09:30). El robot del ZIP era
+  el primer v6 (d8e78b40, 180.740 bytes). El revisado (183.905) entró con la fusión del
+  PR #1508.
+- **1, la HUS600428:** el robot de antes del arreglo no leyó el contador del portal. No
+  es de archivos.
+
+La HUS589652 ya no tiene el XML de otra factura: el 11-12 llegó hasta los avisos (le
+falta el DQX).
+
+**Lo que arregló el robot en `\\prime`:** 1.722 cambios en 1.253 facturas.
+- El 10-12, con la v5: 834 copias sin tipificar quitadas, 648 extensiones, 20 NIT, 1
+  con la extensión y el NIT, y 17 nombres con separadores.
+- El 11-12, con la v6:
+  - 68 XML y 65 CUV que tenían otro nombre, reconocidos por dentro;
+  - 2 FEV tipificadas por dentro;
+  - 3 prefijos con las letras en otro orden;
+  - 1 CUV en PDF quitado;
+  - 19 copias, 43 extensiones y 1 nombre con separadores.
+
+Caso real (mandamiento 12): la HUS601282 (`HUS601282.pdf`, tipificada FEV por dentro) y
+la HUS592855 (OFP → OPF) se radicaron después del arreglo. Con eso se comprobó que la
+factura real del HUS trae el número y el CUFE como los lee la v6.
+
+El Excel salió de un script de un solo uso, hecho en el chat y fuera del repositorio. Lee
+los registros, no las carpetas: lo que el equipo corrigió después de las 09:48 del 11-12
+no se ve ahí.
+
+**Después, todo en un solo Excel (CO-40).** Yesid pidió «pasame el inofrme con esas que
+no tienen el soporte y el sistemea lo pide». Claude armó un Excel y un Word con el
+membrete, y él corrigió: «no en word saca el informe de todos estos errores en excel». El
+Word no se entregó. Se entregó `REVISAR_COOSALUD_11122026.xlsx`, que reemplaza al de los
+archivos malos por dentro (ese quedó como su hoja ARCHIVO MALO):
+- RESUMEN: el tipo de error por gestora. KARIN tiene 93, LILIANA 171 y SOFIA 164, que
+  suman las 428. También van las 22 devueltas;
+- TODAS (una fila por factura) y una hoja por gestora, con «Qué hacer» y el enlace a la
+  carpeta del ENV;
+- una hoja por tipo de error:
+  - ARCHIVO MALO (67 archivos);
+  - FALTA SOPORTE (337), con una columna por soporte y el enlace a la foto del aviso;
+  - FALTA RIPS-XML-CUV (19);
+  - NOMBRES Y OTROS (9);
+- DEVUELTAS: las 22 del portal, con el código, el motivo, la fecha y el plazo para
+  responder que da el portal.
+
+Se comprobó contra los archivos del ZIP, sin el script que lo armó:
+- las 428 son las mismas del registro, y las de cada hoja de tipo son las de TODAS;
+- en ninguna de las 337 se subió el soporte que pide el aviso;
+- las 22 devueltas son las de «Mis facturas», y ninguna está en REVISAR.
+
+De paso se encontró que la decisión MC-25 (el acta de conciliación va en el Excel de
+actas, no en Word) ya no estaba en `docs/DECISIONES_DEL_AUDITOR.md`. La había borrado la
+fusión `101c11d6` del 30-11, aunque la habilidad `oficios-sinac` la sigue citando. Se
+repuso tal como se escribió el 27-11. Esa fusión quitó otros 12 renglones, y se
+revisaron uno por uno. Siguen en el registro, pero con otro número (MG-26 es MG-30 y
+P-255 es P-275), con otra ruta (`docs/historico/`) o reemplazados por algo más nuevo (lo
+de GENESIS del 25-11). Solo se había perdido la MC-25.
+
+**Lo interno lo arregla el equipo (CO-41).** Con el Excel en la mano, Yesid dijo: «todos
+los errores que ya sean cosas internas elequipo las pide y lasarregla y volvemos a
+cargarlas». Con eso se cerraron P-320 (los 32 PDE que nombran una factura anterior) y
+P-321 (los 8 PDE con el número mal escrito): no se mandan así ni con una lista de PDF
+autorizados. El equipo consigue el documento bueno, y la factura se vuelve a cargar.
+
+Para volver a cargarlas, el robot no necesita ningún cambio. Se revisó en el código
+(`resumen_local` y `procesar_paquete`): toda factura que quedó en REVISAR se vuelve a
+mirar en cada corrida. Si quedó bien, sale; si no, vuelve a REVISAR con el motivo. Se
+puede correr sobre COOSALUD completo o sobre la carpeta de una gestora o de un ENV.
+
+Lo que cuesta volver a probar una que sigue mal se midió en los 4 registros del ZIP:
+- una con aviso del portal tarda 16 segundos (la mitad de los intentos tardó entre 11 y
+  32 s);
+- una con un archivo malo por dentro tarda 1 segundo, porque se ve antes de subir nada.
+
+En la corrida del 10 y 11-12, 235 de las 339 que tuvieron aviso se probaron más de una
+vez, siempre con el mismo aviso. Si se vuelve a correr con las 337 sin arreglar, con el
+promedio (21 s) son unas 2 horas de ventana, o unos 30 minutos con 4 ventanas. Primero se
+le dijo a Yesid 22 minutos, con la mediana, y se corrigió al pasarle los comandos.
+
+**Los comandos para volver a cargarlas.** Yesid: «pasame los comandos para corrr
+nuevamente el bot para que radique lo que ya estan corrigiendo». Se le pasaron, desde
+`C:\motor-glosas\repo` y en sesión normal:
+- comprobar el tamaño del robot, o correr el autodespliegue con `YA`. Se le dijo que
+  debía pesar 183.905 bytes, y en el PC son 188.237 (ver abajo);
+- cerrar las ventanas del robot que sigan abiertas, también las de la copia vieja de D:;
+- abrir la ventana 1 con la opción 3, que hace el piloto, y las ventanas 2, 3 y 4 después
+  de que la 1 diga «PILOTO BIEN»;
+- al terminar, correr la opción 6 y `lista_revisar_coosalud.py`, que da la lista de lo que
+  falta.
+
+Si todas están arregladas, son unos 40 minutos con 4 ventanas: una radicada tarda 22 s en
+promedio. A eso se suma el arranque.
+
+Yesid midió el robot y le salió 188.237 bytes, antes y después del `YA`. Está bien: es el
+revisado (`d6a6aa35`). Claude le había dicho 183.905, que es lo que pesa en GitHub, y se
+equivocó. En el PC, Git le pone a cada renglón el fin de renglón de Windows, que lleva un
+carácter más. El robot tiene 4.332 renglones: 183.905 + 4.332 = 188.237. Las copias que
+se pasan por el chat no cambian: la de D: que vino en el ZIP pesaba 180.740, lo mismo que
+el primer v6 en GitHub.
+
+Para la próxima: un `.py` de `C:\motor-glosas\repo` pesa lo de GitHub más un byte por
+renglón. `.gitattributes` solo fija el fin de renglón de Windows para los `.cmd`, `.bat` y
+`.ps1`, y a los `.py` se lo pone Git en el PC.
+
+#### 11-12-2026, tarde — v7: todo en un solo comando, y no para hasta que no queda nada
+
+Yesid: «ayudame a mejorar ese bot y que hago todos esos paso en un solo comando o algo
+que permita que vaya mas rapido pero con un buen trabajo», y «que no se detenga [...]
+si salen errores pues sigue a la otra pero apenas ternima vuelva otra vez a leer todo
+hasta que ya todo salga okay». Quedó anotado como CO-42.
+
+**Lo que hace ahora.** Un doble clic en `tools\RADICAR_COOSALUD_TODO.cmd` (o la opción 0
+del menú), en sesión normal:
+1. corrige las carpetas en `\\prime` (lo de la opción 7);
+2. hace el piloto de 1 factura y pregunta S o N (G-31);
+3. si son más de 30 facturas, abre las otras ventanas (una por cada 30, hasta 4), de a
+   una: abre la siguiente cuando Yesid ya entró al portal en la anterior. Cada una entra
+   con la clave y el código del correo que escribe él (CO-34), trabaja sus carpetas ENV
+   y se cierra sola al terminar;
+4. si una factura falla, sigue con la otra. Al final de cada vuelta copia los acuses a su
+   ENV (opción 6), deja la lista REVISAR en Excel para el equipo (CO-40) y un ZIP,
+   `CORRIDA_COOSALUD.zip`, en la carpeta de salida, para mandárselo a Claude;
+5. vuelve a leer todas las carpetas a los 2 minutos (5 si no avanzó nada): manda lo que
+   el equipo corrigió y repite lo que falló. Para cuando no queda nada por enviar, ni
+   acuses por bajar, ni carpetas por corregir («TODO LISTO»), o con Ctrl+C.
+
+**Lo que no se manda no se repite mientras su carpeta siga igual.** El 11-12 hubo 574
+intentos con «Avisos de soportes», de unos 20 segundos cada uno, siempre con el mismo
+aviso. Ahora, cuando una factura no se manda por un problema de su carpeta (el aviso o
+un archivo de otra factura), el robot anota la huella de la carpeta en
+`HUELLAS_DE_REVISAR.csv`: el nombre, el tamaño y la fecha de cada archivo de la carpeta
+de la factura y de los que se suben (el XML, el RIPS y el CUV de la carpeta RIPS). En la
+corrida siguiente, si la huella es la misma, no la intenta; en cuanto el equipo pone,
+quita, cambia o renombra un archivo, va sola. Las de los avisos de antes de la v7, que
+no tienen huella, cuentan igual si se subieron los mismos archivos y ninguno se puso o
+cambió después. En la lista REVISAR salen con «La carpeta sigue igual que el …». Para
+intentarlas igual: `--reintentar-revisar`. Esto lo propuso Claude (P-322), y lo de antes
+en LO QUE SIGUE queda hecho: el riesgo que se anotó ahí (que el equipo arregle el RIPS y
+no el soporte) no pasa, porque la huella también mira el RIPS, el XML y el CUV.
+
+**Un error que se arregló antes de entregarlo.** En la primera versión, desde la vuelta 2
+las rechazadas por el portal no se volvían a leer, y se salían de la lista REVISAR. Ahora
+solo se dejan de leer las que ya tienen su acuse.
+
+**Probado** con la réplica del portal y navegadores de verdad (sin portal real):
+- la que tuvo avisos no se intenta en la corrida siguiente (ni se abre el portal); con
+  `--reintentar-revisar` sí, y cuando el equipo pone el soporte, se radica;
+- modo TODO en una ventana: la vuelta 1 radica la lista y deja una sin CUV y otra con
+  avisos; entre vueltas «el equipo» las corrige, y el robot las manda en la 2 y en la 3,
+  sin intentar en la 2 la que seguía igual. Termina con «TODO LISTO»;
+- modo TODO en dos ventanas, con otro robot de verdad en la segunda (otro proceso, como
+  en el PC): la 1 hace el piloto, abre la 2 y la espera; la 2 manda lo de su ENV sin
+  otro piloto; ninguna factura va dos veces, y la rechazada sale en la lista REVISAR.
+
+**Yesid lo aprobó.** Lo que eligió Claude para el modo TODO (una ventana por cada 30
+facturas, las esperas de 2 y 5 minutos, el ZIP en la carpeta de salida y no repetir la
+que sigue igual): «si me sirve asi» (11-12-2026). P-322 queda resuelta en CO-42.
+
+**Cuándo fusionar.** Yesid preguntó «lo fusiono?» mientras corría la verificación. Se le
+dijo que no todavía: primero la verificación en VERDE, y que termine la corrida del robot
+que tenga abierta. El autodespliegue solo espera a la gente que está usando la página
+del motor (`/sistema/ocupacion`), no a los robots: a los 5 minutos de fusionar cambia los
+archivos del robot, y un `.cmd` que Windows está leyendo puede fallar si le cambian el
+archivo por debajo.
+
+**Se fusionó a las 17:11, y la verificación salió en ROJO por una prueba.** Yesid: «pero
+necesito rapido». Fusionó el PR #1514 a las 17:11, con la verificación al 61 %. GitHub no
+corrió sus revisiones (por lo del pago de la cuenta), y así el autodespliegue lo aplica
+igual. La verificación terminó a los 22 minutos, en ROJO por una sola prueba de 40.132:
+`test_cada_cmd_y_bat_tiene_pausa`, porque `RADICAR_COOSALUD_TODO.cmd` no tenía su propia
+pausa. Eso no cambiaba lo que Yesid iba a correr: ese archivo solo llama a
+`RADICAR_COOSALUD.cmd`, y ese sí espera antes de cerrarse. Lo que quedaba sin cubrir era
+el caso en que `RADICAR_COOSALUD.cmd` no estuviera junto a él: la ventana se cerraba sin
+decir nada. Ahora lo dice y espera. Antes de entregar se habían corrido tres pruebas de
+los `.cmd`, y esa no estaba entre ellas. Con un `.cmd` nuevo se corren todas las que
+revisan los bots de Windows (`tests/test_tools/test_los_bots_*.py` y las demás de la
+lista del CHANGELOG).
+
+#### 14-12-2026, mañana — el informe de todos los errores, y cada acuse solo en su ENV (v8)
+
+Yesid pidió dos cosas. La primera: «sacame el informe de todos los errores que se tuvieron
+desde un inicio todo esos errores de tipificacion, todo desde que empezamos con eso». La
+segunda: «necesito organizar los "[…]\COOSALUD\DESCARGAS DE ACUSE" en sus respectivas
+carpetas como se habia acordado, dejandolos solo asi». De ejemplo mandó
+`KARIN\ENV-239688-`, con sus dos acuses, IMG y RIPS. Lo del informe quedó al final de
+CO-40, y lo de los acuses como CO-43.
+
+**El informe de errores, en Excel (CO-40).** Sale de lo que el robot dejó en la carpeta de
+salida. Yesid lo mandó en `ERRORES_COOSALUD_PARA_CLAUDE.zip`:
+- los 8 registros (`REGISTRO_RADICACION*.csv`);
+- las correcciones en `\\prime` (`CORRECCIONES_EN_PRIME*.csv`);
+- el Excel de «Mis facturas» del 12-12 a las 11:37.
+
+Los registros van del 10-12 a las 12:35 al 11-12 a las 17:25: 12.502 renglones, de 4.638
+facturas. Se le entregó en el chat `INFORME_ERRORES_COOSALUD_14122026.xlsx`, con cinco
+hojas:
+- RESUMEN;
+- ERRORES: 4.021 filas, una por cada error de cada factura, con qué hacer;
+- TIPIFICACIÓN: los 1.942 nombres que el robot arregló solo;
+- DEVUELTAS: 23;
+- SIN RADICAR AL CORTE: 439.
+
+Lo que mostró:
+- 1.813 facturas tuvieron algún error. En 1.349 ya está todo resuelto, y 464 tienen algo
+  pendiente.
+- Por grupo, en facturas, con las que siguen sin resolver entre paréntesis:
+
+  | Grupo | Facturas | Sin resolver |
+  |---|---|---|
+  | Tipificación | 1.482 | 90 |
+  | Falta el XML, el RIPS o el CUV | 163 | 54 |
+  | Archivo que por dentro es de otra factura | 117 | 71 |
+  | CUV rechazado por el Ministerio | 4 | 1 |
+  | Soporte que pide el portal | 359 | 351 |
+  | El portal o el robot | 29 | 20 |
+  | Acuse | 4 | 2 |
+  | Devueltas por COOSALUD | 23 | 23 |
+
+  De las devueltas, 22 son DE1601 (no afiliado) y 1 es DE5601 (fuera del plazo).
+- En la tipificación, lo que más salió:
+  - la copia de la factura con solo el número: 860, y el robot las quitó todas a
+    `QUITADOS_DE_PRIME`;
+  - PDF sin tipificar: 563, de las que 80 siguen sin resolver;
+  - `.PDF` en mayúscula: 540;
+  - XML con otro nombre: 153;
+  - RIPS o CUV con otro nombre: 150.
+- Sin radicar al corte quedaron 439: LILIANA 183, SOFIA 157 y KARIN 99.
+- Ningún mensaje del registro quedó sin clasificar.
+- Se comprobó aparte, con los archivos tal como llegaron y sin pasar por el programa:
+  - de las 4.638 facturas, la última vez quedaron 4.199 RADICADA y 439 en REVISAR;
+  - «Mis facturas» trae 4.201: 4.178 pendientes de auditoría y 23 devueltas;
+  - los 1.942 renglones de TIPIFICACIÓN son los de las correcciones (498 + 598 + 479 +
+    367).
+- Lo que se haya corregido o radicado después del corte no sale. Para tenerlo al día, se
+  vuelve a sacar con el programa nuevo (abajo).
+
+**Los acuses, cada uno solo en su ENV (CO-43).** La v8 todavía no estaba fusionada. Por eso
+se le dieron a Yesid cuatro bloques de PowerShell, para correr en sesión normal:
+- el 1 deja el programa `mover_acuses_al_env.py` en la carpeta de salida de D: y revisa
+  sin cambiar nada;
+- el 2 pasa los acuses;
+- el 3 deshace;
+- el 4 junta en un ZIP lo que hay que mandarle a Claude.
+
+Corrió el 1 y el 2 a las 08:44:
+- los 4.199 acuses de DESCARGAS ya estaban iguales en su ENV, con la misma huella SHA-256,
+  porque la v7 los había copiado. Se quitaron de DESCARGAS, y el respaldo quedó en
+  `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026\ACUSES_QUITADOS_DE_DESCARGAS_14122026_084422`;
+- en DESCARGAS quedó un solo archivo, `Thumbs.db`. No es un acuse: Windows lo hace para
+  mostrar las miniaturas;
+- lo hecho quedó en `MOVER_ACUSES_14122026_084422.csv`, en la misma carpeta de salida.
+  Para deshacer, se corre el bloque 3: llama al mismo programa con `--deshacer` y esa
+  lista.
+
+Ese programa no va al repositorio: lo mismo lo hace ahora la v8 del robot.
+
+**La v8 del robot: el acuse pasa a su ENV.** La opción 6 (ORGANIZAR ACUSES), y el modo TODO
+al final de cada vuelta, ya no copian el acuse: lo pasan a su ENV, y sale de DESCARGAS. Si
+en el ENV ya está igual, el de DESCARGAS va a `ACUSES_QUITADOS_DE_DESCARGAS`, en la
+carpeta de salida. En DESCARGAS solo se queda lo que hay que revisar:
+- si en el ENV hay otro acuse distinto;
+- si la factura no tiene carpeta;
+- si la factura está en dos ENV y el registro no dice cuál.
+
+Nunca pisa un archivo. Si el servidor no deja mover, copia, compara la huella y solo
+entonces quita el de DESCARGAS. Si no lo puede quitar, lo dice. Probado con carpetas de
+prueba, incluidos el servidor que no deja renombrar y el archivo que no se deja borrar. En
+`\\prime` no se ha probado: lo dirá la próxima corrida.
+
+**El programa del informe.** `tools/informe_errores_coosalud.py` saca el mismo Excel de la
+carpeta de salida del robot. Solo lee: no toca `\\prime` ni el portal. Corrido aquí con el
+ZIP de Yesid, da lo mismo que el Excel entregado: las 4 hojas de datos, igual renglón por
+renglón; en el RESUMEN, los mismos renglones, aunque los que empatan pueden salir en otro
+orden. En el PC, cuando se fusione, en sesión normal y sin administrador:
+`cd C:\motor-glosas\repo` y luego `py -3 tools\informe_errores_coosalud.py`. Deja
+`INFORME_ERRORES_COOSALUD_<ddmmaaaa>.xlsx` en
+`D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026`.
+
+**La verificación salió en ROJO por una prueba de la papelera, que no era de este
+cambio.** Fue la prueba que comprueba que la lista de la papelera trae el motivo, la hora
+de Bogotá y quién borró. Ponía como fecha de borrado el 12-11-2026, fija, y la papelera
+muestra solo lo de los últimos 30 días, contados desde hoy. El 12-12-2026 a las 18:05
+(hora UTC) la fecha quedó por fuera y la prueba empezó a fallar sola, con cualquier
+cambio. También falla en la rama principal sin este cambio. Desde ese momento, cualquier
+verificación completa, la de cualquier chat o la de OpenCode, sale en ROJO hasta que se
+fusione el arreglo. Se arregló la prueba, no la papelera: para la papelera, «hoy» queda
+fijo en el día siguiente al borrado, y la prueba comprueba lo mismo de antes.
+
+En la segunda corrida, ya con ese arreglo, falló otra prueba que tampoco era de este
+cambio: una del robot de Mutual Ser, que en la primera corrida había pasado. Sola pasó 8
+de 8 veces, y con la máquina cargada también 8 de 8: falla de vez en cuando, sin que
+cambie el código. No se tocó ese robot, que trabaja en el portal real, ni se apagó la
+prueba. A Yesid se le dejó la tarea aparte «Arreglar la prueba inestable del robot de
+Mutual Ser», con la evidencia. La tercera corrida salió en VERDE.
+
 #### PENDIENTE
 - **Yesid:**
-  - correr la v6: una ventana con la opción 3 hasta «PILOTO BIEN» y después las otras 3.
-    Mirar en `CORRECCIONES_EN_PRIME*.csv` lo que arregló, y mandar lo que siga en REVISAR;
-  - revisar y fusionar el PR #1508 (el letrero, la v6 y el piloto sin tope). Hasta que se
-    fusione, el robot y el informe se corren desde la carpeta de D:, con `.\`;
+  - correr `C:\motor-glosas\repo\tools\RADICAR_COOSALUD_TODO.cmd`, en sesión normal, y
+    mandar a Claude el `CORRIDA_COOSALUD.zip` que deja en la carpeta de salida. La v7
+    (PR #1514, 11-12 a las 17:11) y el arreglo del lanzador (PR #1516, 14-12 a las 08:10)
+    ya están fusionados, y el autodespliegue los aplica solo;
+  - correr el robot revisado desde `C:\motor-glosas\repo\tools\RADICAR_COOSALUD.cmd`,
+    con el piloto. El PC ya lo tiene: pesa 188.237 bytes, medido el 11-12. El de la
+    carpeta de D: es el primer v6 (180.740), y por eso no arregló los cinco PDF de más en
+    carpetas con `FEV_` (HUS594896, HUS597051, HUS599053, HUS595109 y HUS601641);
+  - pasarle al equipo el Excel `INFORME_ERRORES_COOSALUD_14122026.xlsx`, que reemplaza al
+    `REVISAR_COOSALUD_11122026.xlsx` de las 428. Ahí están las 439 sin radicar al corte
+    (hoja SIN RADICAR AL CORTE) y, en la hoja ERRORES, qué hacer con cada una. El equipo
+    pide y arregla lo suyo (CO-41). Cuando terminen, se vuelve a correr el robot con la
+    opción 3, sobre COOSALUD o sobre la carpeta de la gestora;
+  - decidir la respuesta a COOSALUD de las 23 devueltas (hoja DEVUELTAS): 22 por no
+    afiliado (DE1601) y 1 por fuera del plazo (DE5601), cada una con su plazo;
+  - fusionar el PR #1523 de la v8, que tiene la verificación en VERDE desde el 14-12. Se
+    fusiona sin ninguna ventana del robot corriendo. De ahí en adelante, el robot pasa los
+    acuses a su ENV en vez de copiarlos;
+  - decir cuándo se puede borrar el respaldo
+    `ACUSES_QUITADOS_DE_DESCARGAS_14122026_084422` de D: (4.199 copias, iguales a las que
+    están en cada ENV). Mientras exista, el bloque 3 puede deshacer;
   - decir qué tipo es `TAB_` (P-319);
   - pasarle al equipo el informe de las 16:45 (26 facturas). El informe nuevo, con las dos
-    salidas de «Qué hacer», es un solo archivo para cambiar en la carpeta de D:;
-  - decidir qué se hace con el PDF que sí es de su factura pero trae el número mal
-    escrito por dentro (los PDE de HUS593881 y HUS595268). O el equipo consigue uno
-    bueno, o se arma una lista de PDF autorizados, como `NOTAS_AUTORIZADAS.txt`. Eso
-    último lo propuso Claude, y no se hace sin su sí;
+    salidas de «Qué hacer», ya está en `C:\motor-glosas\repo\tools`
+    (`informe_otra_factura_coosalud.py`);
+  - decir si el informe de errores va en Excel para cualquier robot, y no solo para el
+    de COOSALUD (CO-40 lo deja como propuesta de Claude);
   - que una persona mire la HUS603303 (su FEV se llama HUS603288) y la HUS602989;
-  - mirar en el registro qué pasó con la HUS589652;
   - decidir qué se hace con las facturas que ya se mandaron con el archivo de otra
     factura; en el informe salen como «Ya se mandó». En el de las 16:45 no salió
     ninguna;
@@ -479,26 +832,35 @@ el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
   - del frente anterior (los PDF sin tipificar, en el archivo de bitácora de las
     10:26): el PASO 2 completo y la LISTA.
 - **Claude:**
-  - la tarjeta del robot en la página Robots del motor (CO-32).
+  - la tarjeta del robot en la página Robots del motor (CO-32);
+  - encontrar por qué la prueba del robot de Mutual Ser
+    (`test_si_el_portal_no_confirma_el_envio_no_se_da_por_enviada`) falla de vez en cuando
+    en la verificación completa, y arreglarlo sin saltar la prueba. Quedó como tarea
+    sugerida el 14-12.
 - **Sin probar todavía:**
-  - la v6 contra las carpetas reales. Falta ver la factura en PDF de verdad (el CUFE, el
-    número) y lo que arregla en `\\prime`. Si la factura impresa del HUS trae «Código
-    Único de Validación» o el número de otra factura, la revisión la deja en REVISAR
-    («parece el CUV», «nombra también otras facturas»): el error posible es no
-    arreglarla, no mandar algo equivocado. Si sale así, se ajusta con ese texto real;
+  - la revisión de la v6 (la del PR #1508) contra las carpetas reales: hasta el ZIP del
+    11-12, corría el primer v6. El primer v6 ya tipificó por dentro dos facturas reales, y una se
+    radicó (HUS601282). Si una factura impresa del HUS trae «Código Único de Validación»
+    o el número de otra factura, la revisión la deja en REVISAR («parece el CUV»,
+    «nombra también otras facturas»): el error posible es no arreglarla, no mandar algo
+    equivocado. Si sale así, se ajusta con ese texto real;
   - una factura radicada con el letrero nuevo. El robot ya lee el número (08:45), pero
     falta ver si cambió algo más en el resumen que sale después de mandar. El piloto lo
     dice;
   - que la sesión del portal dure toda la noche;
   - el candado de las ventanas en Windows: que no deje abrir dos con el mismo número;
   - el informe con `--pdfs` (todos los PDF de las ya mandadas). Sin `--pdfs` ya corrió
-    contra las carpetas reales: el de las 16:45.
+    contra las carpetas reales: el de las 16:45;
+  - el modo TODO en el PC: las ventanas nuevas de Windows (en las pruebas se abren sin
+    ventana), y que la sesión del portal siga viva entre vueltas;
+  - la v8 en `\\prime`: que el acuse pase de DESCARGAS a su ENV renombrándolo dentro del
+    mismo servidor, y que el de respaldo vaya a D: (copia, compara y quita);
+  - `tools/informe_errores_coosalud.py` en el PC. Aquí corrió con el ZIP real.
 
 #### LO QUE SIGUE
-- Con la primera corrida de la v6, contar en `CORRECCIONES_EN_PRIME*.csv` cuántas arregló
-  por cada caso, y ver si alguna factura real no se tipificó por cómo sale su texto.
-- Si Yesid dice que sí a la lista de PDF autorizados, el robot la lee como
-  `NOTAS_AUTORIZADAS.txt`: factura y archivo, y manda ese PDF aunque hable de otro número.
+- Si se vuelve a pedir el Excel de las REVISAR (en Excel, no en Word: CO-40), meter sus
+  hojas en `lista_revisar_coosalud.py`, que mira las carpetas como están y no solo el
+  registro: las de cada tipo de error y las DEVUELTAS de «Mis facturas».
 - En el informe de las 16:45 no salió nada que no fuera de otra factura (por ejemplo, un
   número de otra cosa dentro de un PDF). Mirarlo otra vez en el próximo.
 - Con la salida del robot en el PC, revisar las facturas de carpetas con nota que
@@ -507,10 +869,11 @@ el letrero nuevo. Por eso el robot se sigue corriendo desde la carpeta de D:.
   robot no las ve, y nadie se entera.
 - Con el primer `INCONSISTENCIAS_*.csv` real, ver qué avisos salen más. Si alguno se
   puede corregir solo, se agrega.
-- Cada vez que el robot vuelve a correr, intenta otra vez las que tuvieron avisos (unos
-  35 segundos cada una), por si el equipo ya las corrigió. Si son muchas, dejarlas al
-  final de la fila, y saltarlas si su carpeta no cambió desde el aviso. Lo propone
-  Claude; está pendiente.
+- Con el primer ZIP del modo TODO (`CORRIDA_COOSALUD.zip`), ver cuántas vueltas dio,
+  cuánto tardó cada una y cuántas facturas quedaron «con la carpeta igual».
+- Con ese mismo ZIP, sacar el informe de errores al día con
+  `tools/informe_errores_coosalud.py` y ver cuántas de las 439 se radicaron. Revisar
+  también el `ORGANIZAR_ACUSES_*.csv`: lo que quedó en DESCARGAS para revisar, y por qué.
 
 #### CHANGELOG
 **Primera versión (mañana del 10-12):**
@@ -691,3 +1054,115 @@ real en la réplica y pypdf y openpyxl en el `.cmd`. 55 pruebas.
   nueva `claude/radicar-coosalud-179699834026908`. La de ayer
   (`claude/radicar-coosalud-17969231359215`) quedó como estaba: el empuje forzado para
   rehacerla no se aceptó, y su PR, el #1506, ya estaba fusionado.
+
+**v7, todo en un solo comando (tarde del 11-12):**
+- **`tools/radicar_coosalud_portal.py`** (sigue solo ASCII):
+  - `huella_paquete()`, `sin_cambios()`, `leer_huellas()` y `Registro.anotar_huella()`:
+    la huella de la carpeta de lo que no se mandó, en `HUELLAS_DE_REVISAR{ventana}.csv`.
+    `procesar_paquete()` la anota en los dos casos de «NO se envio» (el contenido y los
+    avisos; en los avisos, la huella de antes de cargar). `resumen_local()` tiene el grupo
+    nuevo `sin_cambio`, que no va con `--reintentar-revisar`.
+  - `Registro.cambiar_ventana()` y `sufijo_ventana()`: la ventana 1 pasa de «1/1» a «1/N».
+  - `--modo todo` (opción 0 del menú), con `--ventanas` y `--vueltas`. `preparar()` lee y
+    corrige; `correr()` hace las vueltas (`pasada()`), espera a las otras ventanas, y al
+    final de cada vuelta `fase_final()`: los acuses nuevos a su ENV
+    (`organizar_acuses(solo_nuevos=True)`), la lista REVISAR (solo si cambió) y
+    `armar_zip()`. Para con «TODO LISTO» (`lo_que_falta()` en cero), con `--vueltas` o
+    con Ctrl+C. Una vuelta que se cae se repite hasta 3 veces.
+  - `Orquestador`, `comando_hija()` y `abrir_ventana()`: las ventanas 2 a 4 son el mismo
+    robot con `--modo masivo --hija`. Cuentan cómo van en
+    `VENTANAS\estado_ventana_{k}de{n}.txt`, y la 1 abre la siguiente cuando la anterior
+    entró al portal (o a los 25 minutos). `main()` suelta el candado antes de decir
+    «TERMINO».
+  - Desde la vuelta 2 solo se dejan de leer las carpetas con su acuse (las rechazadas sí
+    se leen, para que sigan en la lista REVISAR).
+- **`tools/lista_revisar_coosalud.py`:** `filas_revisar()` recibe las facturas y el
+  registro del robot, y las de `sin_cambio` salen con `SIGUE_IGUAL`.
+- **`tools/RADICAR_COOSALUD.cmd`:** con el argumento `TODO` corre `--modo todo` sin menú.
+  **`tools/RADICAR_COOSALUD_TODO.cmd`** (nuevo, CRLF): el doble clic.
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección de la v7 y la opción 0.
+- **Pruebas:** en `tests/test_tools/test_radicar_coosalud_portal.py`,
+  `TestV7LaCarpetaSigueIgual` (5), `TestV7Ventanas` (14), `TestV7ContraLaReplica` (2) y
+  `TestV7DosVentanas` (1, con otro proceso del robot de verdad); en
+  `tests/test_tools/test_lista_revisar_coosalud.py`, la de `SIGUE_IGUAL`.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-42 y P-322.
+- **Verificación** (`bash scripts/verificar.sh` sobre 1cb174c2; terminó después de la
+  fusión): ROJO. Pasaron 40.131, se saltaron 99 y falló 1,
+  `test_los_bots_no_se_cierran_sin_avisar.py::…::test_cada_cmd_y_bat_tiene_pausa`:
+  `RADICAR_COOSALUD_TODO.cmd` no decía «pause». Tardó 22 min 15 s. La cobertura de
+  `glosa_service.py` quedó en 88,42 % (el piso es 88,10 %).
+
+**Arreglo del lanzador TODO (11-12, después de la fusión del #1514; PR #1516, fusionado
+por Yesid el 14-12 a las 08:10):**
+- **`tools/RADICAR_COOSALUD_TODO.cmd`** (CRLF, solo ASCII): si no encuentra
+  `RADICAR_COOSALUD.cmd` junto a él, lo dice y espera (`pause`). Si lo encuentra, lo llama
+  con `TODO` como antes y devuelve su código de salida.
+- Pruebas de los bots de Windows: `test_los_bots_no_se_cierran_sin_avisar`,
+  `test_los_bots_de_windows_abren_bien`, `test_los_bots_cmd_llevan_su_motor_al_dia`,
+  `test_no_desplegar_lo_que_esta_en_rojo`, `test_arranque_unificado`,
+  `test_el_rojo_que_nadie_corrio`, `test_los_robots_avisan_lo_que_saltan`,
+  `test_robots_no_confirmada` y `test_la_red_apagada_deja_arrancar_el_bucle_en_windows`.
+  Pasaron 182 y se saltaron 16.
+- **Verificación** (`bash scripts/verificar.sh` sobre 9d07b4b9, PR #1516): VERDE.
+  Pasaron 40.132 y se saltaron 99, en 21 min 52 s. El juego dorado (347), el formato y
+  los errores, bien. La cobertura de `glosa_service.py` quedó en 88,42 % (el piso es
+  88,10 %).
+
+**v8 y el informe de errores (14-12):**
+- **`tools/radicar_coosalud_portal.py`** (sigue solo ASCII):
+  - `mover_sin_pisar()`: en Windows, `os.rename`, que no pisa; en lo demás, `os.link`. Si
+    el servidor no deja, copia con `copiar_entero()`, compara la huella y solo entonces
+    quita el original. Si el destino ya existe, nunca lo pisa (`FileExistsError`);
+  - `guardado_de_descargas()`: el nombre del respaldo, sin pisar (`Acuse_X.pdf`,
+    `Acuse_X_2.pdf`…);
+  - `pasar_acuse()`: los desenlaces de cada acuse. Son «MOVIDO AL ENV», «QUITADO DE
+    DESCARGAS - YA ESTABA IGUAL EN EL ENV», «REVISAR - EN EL ENV HAY OTRO DISTINTO»,
+    «COPIADO AL ENV, PERO NO SE PUDO QUITAR DE DESCARGAS», «YA ESTABA IGUAL EN EL ENV, PERO
+    NO SE PUDO QUITAR DE DESCARGAS» y «NO SE PUDO MOVER»;
+  - `organizar_acuses()` usa `pasar_acuse()`, guarda en `ACUSES_QUITADOS_DE_DESCARGAS` y
+    dice cuántos quedan en DESCARGAS para revisar. En el modo TODO (`solo_nuevos`), las
+    huellas de los que ya estaban iguales no se vuelven a escribir. Al final llama a
+    `olvidar_listados()`;
+  - el menú (opciones 0 y 6), el cierre del modo TODO y el encabezado dicen «pasa».
+- **`tools/LEEME_radicar_coosalud.txt`:** la sección de la v8, la opción 6 y dónde queda
+  cada cosa.
+- **`tools/informe_errores_coosalud.py`** (nuevo): el Excel de errores (CO-40) a partir de
+  la carpeta de salida. Lee:
+  - `REGISTRO_RADICACION*.csv`, `CORRECCIONES_EN_PRIME*.csv` y `ORGANIZAR_ACUSES_*.csv`;
+  - el `MIS_FACTURAS_*.xlsx` más nuevo, según la fecha de su nombre.
+
+  Las reglas de cada tipo de error están en `REGLAS`. Lo que no encaja sale al final como
+  «MENSAJES SIN CLASIFICAR». Si no hay registros, devuelve 1 y lo dice. Opciones: la
+  carpeta, el Excel y `--nota`.
+- **Pruebas:**
+  - `tests/test_tools/test_informe_errores_coosalud.py` (nueva, 6 pruebas);
+  - en `tests/test_tools/test_radicar_coosalud_portal.py`, `TestOrganizarAcuses` (10
+    pruebas) con lo de la v8: pasa sin pisar, el mismo tamaño no basta, correrlo dos veces
+    no cambia nada, el respaldo no se pisa, el servidor que no deja renombrar, el archivo
+    que no se deja quitar y `mover_sin_pisar()`. La de la réplica comprueba que DESCARGAS
+    queda sin acuses.
+- **Comprobado antes de la batería** (con 4 núcleos): 691 pruebas bien en 1 min 43 s. Son
+  las del robot, las del informe y las que barren `tools/`: las de calidad, los errores
+  tragados, los robots que avisan, las marcas de trabajo pendiente, los lectores de pesos y
+  los pendientes de auditoría.
+- **`docs/DECISIONES_DEL_AUDITOR.md`:** CO-43, la nota en CO-35 y lo del 14-12 al final de
+  CO-40. En «Ya no se hace» quedó «copiar el acuse y dejar el de DESCARGAS».
+- **Verificación** (`bash scripts/verificar.sh` sobre 69282cef): ROJO. Pasaron 40.455, se
+  saltaron 99 y falló 1, en 23 minutos:
+  `tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py::TestLaLista::test_trae_por_que_cuando_y_quien`.
+  `servicio.listar()` filtra `eliminado_en >= ahora_utc() - 30 días`, y la prueba fijaba
+  `eliminado_en` en 2026-11-12 18:05:09 UTC. Falla igual sobre `origin/motor-glosas`
+  (2c68579f). La cobertura de `glosa_service.py` quedó en 88,58 % (el piso es 88,30 %).
+  Formato, errores y el juego dorado (347) salieron bien.
+- **`tests/test_api/test_la_papelera_pregunta_antes_y_avisa.py`:** esa prueba fija
+  `papelera.ahora_utc` en 2026-11-13 12:00 UTC con `monkeypatch`. Las 60 pruebas del
+  archivo pasan. No se tocó `app/`.
+- **Verificación sobre d05b24ea, segunda corrida:** ROJO. Pasaron 40.455 y falló 1:
+  `tests/test_tools/test_responder_glosas_mutual_ser.py::test_si_el_portal_no_confirma_el_envio_no_se_da_por_enviada`.
+  Dijo «no pude seleccionar el código 'RE9901' de la respuesta inicial (no apareció la
+  opción)», en `_seleccionar_codigo()` después de `_elegir_por_boton()`. Sobre 69282cef
+  había pasado. Corrida sola pasó 8 de 8, y con 6 procesos ocupando los 4 núcleos, 8 de
+  8. Quedó como tarea sugerida aparte, sin tocar el robot ni saltar la prueba.
+- **Verificación sobre d05b24ea, tercera corrida:** VERDE. Pasaron 40.456 y se saltaron
+  99, en 24 min 42 s. El formato, los errores y el juego dorado (347) salieron bien. La
+  cobertura de `glosa_service.py` quedó en 88,58 % (el piso es 88,30 %).

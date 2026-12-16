@@ -709,7 +709,8 @@ class TestCorreAlFinalDeTodo:
         # resultado se arma en otra etapa. Se lee el análisis completo, con cada etapa en el
         # sitio donde se la llama (`tests/el_analisis.py`). No cuenta pasar el escrito de una
         # etapa a otra: ni `dictamen=dictamen` al llamarla ni `dictamen = _etapa6.dictamen` al
-        # recibirlo. Eso no lo modifica.
+        # recibirlo. Eso no lo modifica. Tampoco de un tramo a su etapa (Fase 2b, 10-12-2026):
+        # `dictamen = _las_redes_7["dictamen"]`.
         from tests.el_analisis import fuente_del_analisis
 
         analisis = fuente_del_analisis()
@@ -719,7 +720,7 @@ class TestCorreAlFinalDeTodo:
             linea.strip()
             for linea in analisis[ini:fin].splitlines()
             if re.match(r"\s*dictamen\s+(\+?=)\s", linea)
-            and not re.match(r"\s*dictamen = _etapa\d+(\.dictamen|\[\"dictamen\"\])$", linea)
+            and not re.match(r"\s*dictamen = _[a-z_]+?\d+(\.dictamen|\[\"dictamen\"\])$", linea)
         ]
         assert despues == ["dictamen = _dictamen_comillas_ok"], (
             f"algo modifica el dictamen después de la red de comillas: {despues}"

@@ -130,11 +130,10 @@ class TestLasClavesSeTraducenAlCatalogo:
             assert candidatos == [esperado], (largo, candidatos)
 
     def test_el_seed_traduce_por_contencion_unica(self):
-        import inspect
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        from app import main
-
-        src = inspect.getsource(main.lifespan)
+        # Desde la Fase 2b (parte 4, 11-12-2026) el arranque está partido en tramos.
+        src = fuente_con_sus_tramos("app.arranque.ciclo.lifespan")
         assert "_clave_de_contrato" in src
         assert "len(candidatos) == 1" in src, "una coincidencia ambigua no puede resolverse sola"
 
