@@ -68,9 +68,11 @@ def _hay_node():
         pytest.skip("node no está instalado en este entorno")
 
 
-def _funcion(nombre: str) -> str:
+def _funcion(nombre: str, ultima: bool = False) -> str:
+    """La función de la página. Con `ultima`, la última que se llama así: en el
+    navegador, de dos funciones con el mismo nombre vale la de más abajo."""
     pagina = INDEX.read_text(encoding="utf-8", errors="ignore")
-    i = pagina.index(nombre)
+    i = pagina.rindex(nombre) if ultima else pagina.index(nombre)
     prof, k = 0, pagina.index("{", i)
     while k < len(pagina):
         if pagina[k] == "{":
@@ -89,10 +91,10 @@ def _pintar(dato, tmp_path: Path) -> str:
         "var _f=new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',"
         "minimumFractionDigits:0});\n"
         "function fmtCOP(v){return v?_f.format(v):'$0'}\n"
-        # Desde el #1534 (CSP) el botón lleva su dato en data-pa-*, con escHtml.
-        "function escHtml(v){ return v == null ? '' : String(v).replace(/&/g,'&amp;')"
-        ".replace(/</g,'&lt;').replace(/>/g,'&gt;'); }\n"
         "function _dictamenLoEscribioLaIA(d){ return String(d.modelo_ia||'') !== 'texto_fijo'; }\n"
+        # 16-12-2026 (PR #1533): el botón lleva sus datos en data-pa-dato, pasados por escHtml.
+        + _funcion("function escHtml", ultima=True)
+        + "\n"
         + _funcion("function renderAccionIA")
         + "\nprocess.stdout.write(renderAccionIA("
         + json.dumps(dato, ensure_ascii=False)
@@ -111,8 +113,12 @@ class TestCuandoElCruceNoCuadra:
         assert "Aplicar recomendación" not in _pintar(FLUOROSCOPIA, tmp_path)
 
     def test_tampoco_la_llamada_que_aplica(self, tmp_path):
-        """Lo que importa no es el rótulo sino que no se pueda disparar."""
-        assert "aplicarRecomendacionIA" not in _pintar(FLUOROSCOPIA, tmp_path)
+        """Lo que importa no es el rótulo sino que no se pueda disparar. Desde el
+        16-12-2026 (PR #1533) el gatillo es `data-pa-accion="aplicar-recomendacion"`,
+        que `static/csp-analizar.js` convierte en `aplicarRecomendacionIA`."""
+        html = _pintar(FLUOROSCOPIA, tmp_path)
+        assert 'data-pa-accion="aplicar-recomendacion"' not in html
+        assert "aplicarRecomendacionIA" not in html
 
     def test_explica_por_que_no_hay_boton(self, tmp_path):
         html = _pintar(FLUOROSCOPIA, tmp_path)
@@ -132,8 +138,7 @@ class TestCuandoElCruceSiCuadra:
     def test_el_boton_sigue_ahi(self, tmp_path):
         html = _pintar(RADIOGRAFIA, tmp_path)
         assert "Aplicar recomendación" in html
-        # Desde el #1534 (CSP) el botón va por data-pa-accion, sin onclick.
-        assert 'data-pa-accion="aplicar-recomendacion"' in html
+        assert 'data-pa-accion="aplicar-recomendacion" data-pa-dato="100"' in html
 
     def test_no_aparece_el_aviso(self, tmp_path):
         assert "Sin botón a propósito" not in _pintar(RADIOGRAFIA, tmp_path)

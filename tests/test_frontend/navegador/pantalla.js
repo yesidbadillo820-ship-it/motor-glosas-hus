@@ -349,10 +349,8 @@ async function medirLote(page) {
       estados: Array.from(document.querySelectorAll('#f-factura-conceptos .concepto-row')).map(
         (f) => (f.querySelector('.lote-estado') || {}).textContent || ''
       ),
-      // 16-12-2026: «Detener» y «Seguir» todavía llevan onclick (el #1534 no
-      // los pasó a data-pa-accion); se buscan de las dos formas.
-      detener: !!document.querySelector('#lote-progreso button[onclick="detenerLote()"], #lote-progreso button[data-pa-accion="detener-lote"]'),
-      seguir: (document.querySelector('#lote-progreso button[onclick="seguirLote()"], #lote-progreso button[data-pa-accion="seguir-lote"]') || {}).textContent || null,
+      detener: !!document.querySelector('#lote-progreso button[data-pa-accion="detener-lote"]'),
+      seguir: (document.querySelector('#lote-progreso button[data-pa-accion="seguir-lote"]') || {}).textContent || null,
       analizar_todos_deshabilitado: !!(document.querySelector('#f-factura-conceptos button[data-pa-accion="responder-todos-conceptos"]') || {}).disabled,
       espera_lote: (document.querySelector('#result-area .res-espera-lote') || {}).textContent || null,
     }));
@@ -398,7 +396,7 @@ async function medirLote(page) {
   await espera(600);
   const con_falla = await tablero();
   await page.unroute('**/analizar/async', falla);
-  await page.click('#lote-progreso button[onclick="seguirLote()"]');
+  await page.click('#lote-progreso button[data-pa-accion="seguir-lote"]');
   await espera(800);
   await terminado();
   await espera(600);

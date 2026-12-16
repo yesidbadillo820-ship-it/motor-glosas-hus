@@ -1,10 +1,10 @@
-"""El menú reconoce sus botones también cuando ya no llevan onclick (#1534).
+"""El menú reconoce sus botones también cuando ya no llevan onclick (CSP).
 
-16-12-2026. El #1534 («Analizar glosa: quitar manejadores en línea para la CSP
-en modo aviso») le quitó el onclick al botón «Analizar» del menú lateral: ahora
-lo abre `data-pa-accion="sidebar-tab"`, con la pantalla en `data-pa-dato`. Pero
-varias partes de la página reconocían los botones del menú leyendo su onclick,
-y con «Analizar» dejaron de reconocerlo:
+16-12-2026. El PR de la CSP («Analizar glosa: quitar manejadores en línea para la
+CSP en modo aviso») le quitó el onclick al botón «Analizar» del menú lateral:
+ahora lo abre `data-pa-accion="sidebar-tab"`, con la pantalla en `data-pa-dato`.
+Pero varias partes de la página reconocían los botones del menú leyendo su
+onclick, y con «Analizar» dejaron de reconocerlo:
 
   · el menú del gestor («6 arriba, el resto plegado», decisión de Yesid del
     06-10-2026): «Analizar» se iba a «Más herramientas» y, como es la pantalla
@@ -13,8 +13,13 @@ y con «Analizar» dejaron de reconocerlo:
     se escondía (hoy no pasa, pero pasaría con el siguiente que se cambie);
   · Ctrl+K, el buscador («nueva glosa») y los enlaces directos a un panel.
 
-Y Enter en la contraseña dejó de entrar: el #1534 solo lo conectó en el código
-de 6 cifras.
+Dos chats lo arreglaron el mismo día. Quedó el arreglo del #1538 (`snPantallaDe`
+y `snBotonDe`), y estas pruebas lo comprueban con el menú de verdad.
+
+La última prueba cuida el Enter de la contraseña. Este chat creyó que el PR de
+la CSP lo había dañado y lo conectó otra vez en csp-analizar.js. No estaba
+dañado: la página lo atiende desde antes (`login-pass` con su addEventListener).
+Con los dos, un Enter entraba dos veces. Se quitó el de csp-analizar.js.
 
 Aquí se corre el JavaScript de verdad en node, con botones de mentira hechos de
 los atributos que de verdad tiene el menú.
@@ -77,8 +82,8 @@ def test_reconoce_la_pantalla_con_onclick_y_sin_onclick():
         BOTONES_DE_MENTIRA
         + "var BOTONES = [];\n"
         + "var document = { querySelectorAll: function(){ return BOTONES; } };\n"
-        + _funcion("_snPantallaDe")
-        + _funcion("_snBotonDe")
+        + _funcion("snPantallaDe")
+        + _funcion("snBotonDe")
         + r"""
 var analizar = boton({'class': 'sn-item active', 'data-pa-accion': 'sidebar-tab', 'data-pa-dato': 'analizar'});
 var mias = boton({'class': 'sn-item', onclick: "sidebarTab(this,'mis-glosas')"});
@@ -86,13 +91,13 @@ var otro = boton({'class': 'sn-item', 'data-pa-accion': 'login'});
 var fuera = boton({'class': 'sn-item', onclick: "window.location.href='/importar-recepcion'"});
 BOTONES = [analizar, mias, otro, fuera];
 console.log(JSON.stringify({
-  sin_onclick: _snPantallaDe(analizar),
-  con_onclick: _snPantallaDe(mias),
-  otra_accion: _snPantallaDe(otro),
-  a_otra_pagina: _snPantallaDe(fuera),
-  boton_analizar: _snBotonDe('analizar') === analizar,
-  boton_mias: _snBotonDe('mis-glosas') === mias,
-  ninguno: _snBotonDe('no-existe'),
+  sin_onclick: snPantallaDe(analizar),
+  con_onclick: snPantallaDe(mias),
+  otra_accion: snPantallaDe(otro),
+  a_otra_pagina: snPantallaDe(fuera),
+  boton_analizar: snBotonDe('analizar') === analizar,
+  boton_mias: snBotonDe('mis-glosas') === mias,
+  ninguno: snBotonDe('no-existe'),
 }));
 """
     )
@@ -122,10 +127,10 @@ def test_las_seis_tareas_del_gestor_se_encuentran_en_el_menu_de_verdad():
         + "var MENU_DIARIO_GESTOR = "
         + diario.group(1)
         + ";\n"
-        + _funcion("_snPantallaDe")
-        + _funcion("_snBotonDe")
+        + _funcion("snPantallaDe")
+        + _funcion("snBotonDe")
         + r"""
-var faltan = MENU_DIARIO_GESTOR.filter(function(id){ return !_snBotonDe(id); });
+var faltan = MENU_DIARIO_GESTOR.filter(function(id){ return !snBotonDe(id); });
 console.log(JSON.stringify({faltan: faltan, n: MENU_DIARIO_GESTOR.length}));
 """
     )
@@ -148,7 +153,7 @@ var document = {
 var USER_ROL = 'AUDITOR';
 var AUDITOR_TABS_PERMITIDAS = {'analizar': true, 'mis-glosas': true};
 """
-        + _funcion("_snPantallaDe")
+        + _funcion("snPantallaDe")
         + _funcion("aplicarRestriccionesRol")
         + r"""
 var analizar = boton({'data-pa-accion': 'sidebar-tab', 'data-pa-dato': 'analizar'});
@@ -167,31 +172,31 @@ console.log(JSON.stringify(BOTONES.map(function(b){ return b.style.display || 's
 def test_las_busquedas_por_pantalla_usan_la_ayuda():
     """Ctrl+K, los enlaces a un panel, los informes y «nueva glosa» del buscador
     encuentran el botón aunque no tenga onclick."""
-    assert "|| _snBotonDe(destino)" in _funcion("irAPanel")
-    assert "if(!target) target = _snBotonDe(id);" in _funcion("navReporte")
-    for nombre in ("ejecutarCpItem",):
-        assert "|| _snBotonDe(a.tab)" in _funcion(nombre)
-    assert HTML.count("|| _snBotonDe(a.tab);") == 2, "Ctrl+K tiene dos lugares que abren el panel"
-    assert "var btn = _snBotonDe('analizar');" in HTML
-    assert "var tab = _snPantallaDe(btn);" in _funcion("aplicarRestriccionesRol")
+    assert "snBotonDe(destino)" in _funcion("irAPanel")
+    assert "sidebarTab(snBotonDe(id), id);" in _funcion("navReporte")
+    assert "var btn = snBotonDe(a.tab);" in _funcion("ejecutarCpItem")
+    assert HTML.count("var btn = snBotonDe(a.tab);") == 2, (
+        "Ctrl+K tiene dos lugares que abren el panel"
+    )
+    assert "var btn = snBotonDe('analizar');" in HTML
+    assert "var tab = snPantallaDe(btn);" in _funcion("aplicarRestriccionesRol")
 
 
-def test_cada_busqueda_por_onclick_apunta_a_un_boton_que_todavia_lo_tiene():
-    """La guarda para el siguiente botón que pierda su onclick: si se le quita a
-    «Mis glosas», la búsqueda del comando de voz deja de encontrarlo. Esta
-    prueba lo dice antes de que llegue al PC."""
-    nombres = set(re.findall(r"\.sn-item\[onclick\*=(?:\"|')?(?:\\')?([a-z][a-z0-9-]*)", HTML))
-    assert {"mis-glosas", "historial", "papelera"} <= nombres
-    sin_onclick = sorted(n for n in nombres if f"sidebarTab(this,'{n}')" not in HTML)
-    assert not sin_onclick, (
-        f"Estos botones del menú ya no tienen onclick y se buscan por él: {sin_onclick}. "
-        "Use _snBotonDe('...') en esas búsquedas."
+def test_ninguna_busqueda_lee_el_onclick_del_menu():
+    """La guarda para el siguiente botón que pierda su onclick: ninguna parte de
+    la página busca un botón del menú por el texto de su onclick."""
+    assert not re.findall(r"\.sn-item\[onclick", HTML), (
+        "Hay búsquedas de botones del menú por su onclick. Use snBotonDe('...')."
     )
 
 
-def test_enter_en_la_contrasena_entra():
-    """Antes del #1534 la contraseña tenía onkeydown con Enter; ahora lo conecta
-    csp-analizar.js, igual que el código de 6 cifras."""
+def test_enter_en_la_contrasena_entra_una_sola_vez():
+    """La página atiende el Enter de la contraseña. csp-analizar.js atiende solo
+    el del código de 6 cifras. Si los dos atendieran la contraseña, un Enter
+    llamaría dos veces a doLogin."""
+    inicio = HTML.index("document.getElementById('login-pass').addEventListener('keydown'")
+    oyente_de_la_pagina = HTML[inicio : HTML.index("\n});\n", inicio) + 5]
+    assert "onkeydown" not in HTML.split('id="login-pass"', 1)[1].split(">", 1)[0]
     js = (
         r"""
 var elementos = {};
@@ -215,6 +220,7 @@ function teclear(id, tecla){
   (e.oyentes.keydown || []).forEach(function(f){ f({key: tecla}); });
 }
 """
+        + oyente_de_la_pagina
         + CSP
         + r"""
 teclear('login-pass', 'a');

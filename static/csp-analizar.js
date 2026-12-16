@@ -273,6 +273,12 @@
     'imprimir-lote': function () {
       imprimirLoteConsolidado();
     },
+    'detener-lote': function () {
+      detenerLote();
+    },
+    'seguir-lote': function () {
+      seguirLote();
+    },
     'toggle-chat-glosa': function (el) {
       toggleChatGlosa(Number(arg(el, 'data-pa-dato')), el);
     },
@@ -430,10 +436,6 @@
     document.addEventListener('change', alCambiar);
     document.addEventListener('keydown', alPulsarTecla);
 
-    // 16-12-2026: Enter en la contraseña también entra, como antes del #1534.
-    conectar('login-pass', 'keydown', function (ev) {
-      if (ev.key === 'Enter') doLogin();
-    });
     conectar('login-totp', 'keydown', function (ev) {
       if (ev.key === 'Enter') doLogin();
     });

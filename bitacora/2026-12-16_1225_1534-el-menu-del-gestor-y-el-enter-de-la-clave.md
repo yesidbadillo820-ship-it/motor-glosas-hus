@@ -1,5 +1,27 @@
 ### Lo que dejó el #1534 (CSP) en la pantalla de Analizar: el menú del gestor, Enter en la contraseña y la batería roja (16-12)
 
+> **Corrección del mismo día (19:15). Dos cosas de esta nota cambiaron:**
+>
+> 1. **El Enter de la contraseña nunca se dañó.** La página lo atiende desde
+>    antes del #1534 (`login-pass` con su `addEventListener`, en
+>    `static/index.html`), y el punto 2 de abajo es un error de este chat. El
+>    arreglo que se puso en `static/csp-analizar.js` hacía que un Enter
+>    llamara dos veces a `doLogin()`. Se quitó, y la prueba ahora comprueba
+>    que un Enter entre **una sola vez**
+>    (`test_enter_en_la_contrasena_entra_una_sola_vez`).
+> 2. **El menú lo arregló también otro chat, en el #1538**, que Yesid fusionó
+>    a las 18:50 (`snPantallaDe` y `snBotonDe`, que cubren más lugares). Al
+>    juntar `motor-glosas` con la rama del #1537 quedó el arreglo del #1538.
+>    Las ayudas de este chat (`_snPantallaDe` y `_snBotonDe`) se quitaron, y
+>    sus pruebas usan ahora las del #1538. Lo que dicen los puntos de abajo
+>    sobre `_snBotonDe` ya no aplica.
+>
+> Además, `motor-glosas` quedó con dos pruebas en ROJO después del #1538. Su
+> arnés de node no traía `snBotonDe`:
+> `test_un_panel_sin_boton_en_el_menu_de_siempre_se_abre_igual` y
+> `test_el_buscador_y_el_enlace_directo_a_tarifas_llevan_a_la_pantalla_unica`.
+> Se arreglaron en el mismo commit del #1537.
+
 El #1534 («Analizar glosa: quitar manejadores en línea para la CSP en modo
 aviso») se fusionó hoy en `motor-glosas`, y con él la batería quedó en ROJO.
 Se revisó, uno por uno, cada botón que cambió: casi todos hacen lo mismo que

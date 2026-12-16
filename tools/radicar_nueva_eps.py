@@ -102,7 +102,7 @@ import responder_glosas_nueva_eps as nep  # noqa: E402
 import revision_previa_nueva_eps as rp  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "16-12-2026 (2)"
+VERSION = "16-12-2026 (4)"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -1443,9 +1443,7 @@ def escribir_excel(
     ]:
         leeme.append([linea])
     leeme.column_dimensions["A"].width = 110
-    salida.mkdir(parents=True, exist_ok=True)
-    wb.save(ruta)
-    return ruta
+    return rp.guardar_libro(wb, ruta, logger.warning)
 
 
 # ─── La corrida ──────────────────────────────────────────────────────────────
@@ -1473,7 +1471,7 @@ def revisar(base: Path, salida: Path, pedidos: set[str], ocr: bool) -> list[rp.E
     envios = []
     for carpeta in carpetas:
         env = rp.revisar_envio(carpeta, lector, avisar=logger.info)
-        ruta = rp.escribir_excel(env, salida)
+        ruta = rp.escribir_excel(env, salida, avisar=logger.warning)
         logger.info(
             f"  {env.nombre}: {len(env.facturas)} factura(s): {len(env.listas)} lista(s) y "
             f"{len(env.retenidas)} retenida(s). Excel: {ruta.name}"

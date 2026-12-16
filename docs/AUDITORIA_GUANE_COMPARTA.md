@@ -42,7 +42,7 @@ antes de calificar, no de memoria.
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
-| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. Abajo, en «El NAS de Comparta como origen 5». |
+| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. Falta correrla (bloque 3). Abajo, en «El NAS de Comparta como origen 5». |
 | 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -1635,8 +1635,10 @@ ayude como prueba para lo que teniamos en la resolucion de la demanda».
 | .xlsm | 9 | 17,9 |
 | .JPG | 4 | 0,2 |
 
-- **Los 301 `.crdownload` son descargas de Chrome que quedaron a medias**: hay que volver a
-  bajarlos del NAS. La herramienta de abajo los lista en la hoja `Descargas_a_medias`.
+- **Los 301 `.crdownload` no quedaron a medias (corregido el 16-12 en la tarde).** Se creyó
+  así en la mañana. El reconocimiento los abrió todos, y por dentro son Excel: se leen como
+  cualquier otro. Solo hay que volver a bajar los que no se dejen leer. Abajo, en «Las
+  descargas sin confirmar».
 - **Hasta el 16-12 ninguna herramienta abría los Excel por dentro.** Las etapas 2 y 5 leen
   PDF; de un Excel solo sacaban la huella.
 
@@ -1658,7 +1660,8 @@ es `ENLACE_<n>`), y:
 **La herramienta nueva: `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`**, que corre
 `tools/auditoria_documental/que_trae_el_origen.py`. Mira UN origen aparte de los demás (por
 defecto, el último que se sumó):
-1. qué trae: archivos, tipos, GB y las descargas a medias;
+1. qué trae: archivos, tipos, GB, y las descargas sin confirmar de Chrome: las que abren
+   completas se leen como Excel, y las que no, se dicen para volver a bajarlas;
 2. cuánto es copia de lo que ya estaba, por la huella SHA-256 de la etapa 2, y de cuál origen;
 3. de cada glosada, el grupo que tenía **sin** ese origen (el mismo de `GLOSADAS_SOPORTES`) y
    lo que hay de ella en el origen, en este orden: su PDF y lo que trae; otro archivo con su
@@ -1697,7 +1700,7 @@ número de una factura no prueba que sea su soporte ni que se haya enviado con l
 
 | Carpeta | Archivo |
 |---|---|
-| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `QUE_TRAE_EL_ORIGEN_<n>_<fecha>.xlsx`, con las hojas Resumen, Glosadas, Sin_la_81_con_algo, Documentos_del_origen, Descargas_a_medias, Hojas_de_calculo, En_las_hojas, Correos y En_el_texto |
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `QUE_TRAE_EL_ORIGEN_<n>_<fecha>.xlsx`, con las hojas Resumen, Glosadas, Sin_la_81_con_algo, Documentos_del_origen, Descargas_sin_confirmar (antes Descargas_a_medias), Hojas_de_calculo, En_las_hojas, Correos y En_el_texto |
 | `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_ORIGEN_<n>_<fecha>.txt`, con solo cifras, los títulos de las columnas y los nombres enmascarados |
 
 **Cómo se probó.** 36 pruebas, con archivos inventados: Excel armados como los guarda Excel y
@@ -1720,6 +1723,93 @@ cd C:\motor-glosas\repo
 .\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --demas
 .\tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
 ```
+
+### Lo que dijo el bloque 2 con el NAS de verdad (16-12, de 11:12 a 12:22)
+
+Yesid corrió el reconocimiento con los 5 orígenes, la etapa 2, la lectura con `--demas` y la
+búsqueda de las pendientes. Subió los 4 resúmenes y la bitácora del procesamiento.
+
+- **Reconocimiento:** 14.132 archivos y 299,51 GB en los 5 orígenes. Del NAS, 6.515 y
+  99,36 GB, y nada ilegible. C: tenía 5,68 GB libres.
+- **Etapa 2 (huellas):** el NAS tardó 51 minutos, sin errores de archivo.
+  - De 1.587 PDF del NAS (los sueltos y los de adentro de sus ZIP), solo 360 son nuevos. Los
+    demás son copia, por la huella, de PDF que ya estaban: los distintos pasaron de 7.080 a
+    7.440.
+  - Excel: 4.218 documentos, 1.860 distintos. Correos: 49, 6 distintos. TXT: 378, 135
+    distintos. Word: 62, 35 distintos.
+  - Las 76 huellas del índice del expediente (SAMAI) siguen coincidiendo.
+  - «No se pudo leer»: 157 «muy grandes para leerlos en memoria» y 2 con error, 110 GB. Antes
+    del NAS no había ninguno. Casi seguro son las hojas de las descargas sin confirmar (abajo):
+    la etapa 2 tomó cada parte de esos Excel por un documento. No son para revisar a mano, porque
+    la herramienta los lee enteros. Los 2 con error pueden ser descargas a las que les falta un
+    pedazo, y la herramienta lo dice.
+- **Lectura (`--demas`):** 124 PDF escaneados nuevos, 1.136 páginas, en 13 minutos. Las
+  glosadas siguen igual: 1.134 con un PDF con su número y 607 sin él. El NAS no trajo ningún
+  PDF con la forma de la acreencia (`D07_804006936_<número>.pdf`) para las que no lo tienen.
+- **Búsqueda de las 609 pendientes** (`buscar_pendientes.py`, versión 2026-11-20):
+
+  | | 20-11 | 16-12 |
+  |---|---:|---:|
+  | con un archivo que lleva su número | 2 | 544 |
+  | nombradas en un documento que no es una lista | 9 | 378 |
+  | HAY ALGO CON SU NÚMERO: abrir y revisar | 7 | 559 ($221.134.027) |
+  | SOLO EN LISTAS | 599 | 48 ($3.484.205) |
+  | TIENE SU PDF EN OTRO ORIGEN | 2 | 2 ($1.938.250) |
+
+  El salto no lo trajo el NAS. De las 544 por el nombre, 542 tienen el archivo en el origen 4,
+  el archivo de facturación de la Clínica. Se sumó el 09-12, y hasta hoy no se había buscado
+  así. Del NAS son 29. Lo de la Clínica prueba que la factura existe, no que se entregó con la
+  acreencia (GC-07). El resumen no dice de qué origen es lo hallado por el texto: lo dice el
+  Excel, en la hoja En_el_texto. Uno de los hallados por el nombre es «un ZIP con su número»:
+  puede ser el número que Chrome pone en «Sin confirmar 123456.crdownload». Desde la versión
+  2026-12-16 de `buscar_pendientes.py`, ese número ya no se busca.
+
+### Las descargas sin confirmar (corregido el 16-12 en la tarde)
+
+En la mañana se dijo que los 301 `.crdownload` quedaron a medias y había que volver a
+bajarlos. **No era así:**
+- El reconocimiento de las 11:12 los abrió todos como ZIP («no se pudieron abrir: 0»).
+- Por dentro traen las partes de un Excel. Entre todos los ZIP del NAS (estos y los 13 `.zip`)
+  aparecieron 6.171 `.xml`, 2.577 `.rels`, 656 `.bin` y 180 `.vml`, que son partes de Excel.
+  Los XML pesan 233 GB descomprimidos. Antes del NAS no había ninguno.
+- Que el índice del ZIP abra quiere decir que el final del archivo está. Si Chrome bajaba por
+  pedazos, puede faltar uno del medio, y eso lo dice la lectura.
+- 281 tienen un nombre de la forma «AAA AAAAAAAAA 999999.crdownload». Es la que Chrome le pone
+  a lo que nadie confirmó: «Sin confirmar 123456.crdownload». El número lo pone Chrome al azar,
+  y el nombre real se perdió.
+
+**Qué cambió** (`que_trae_el_origen.py` versión 2026-12-16.2; `buscar_pendientes.py`
+versión 2026-12-16):
+- Cada descarga sin confirmar que por dentro es un Excel (o un Word) vuelve a ser un solo
+  documento, con la huella del archivo entero, y se lee como libro. Sin el cambio, la
+  herramienta habría leído cada parte suelta como un texto, con dos problemas:
+  - no sabía en qué columna iba cada número, así que contaba también los de las columnas de
+    plata;
+  - cargaba en memoria hojas de varios GB, y con 4 procesos a la vez podía colgar el PC.
+- Lo de adentro de un ZIP que pasa de 512 MB se lee por partes.
+- Los temporales del Excel van a `14_BASE_DE_DATOS\TEMPORALES_DEL_EXCEL`, en D:, y se borran
+  al terminar. openpyxl escribe cada hoja en un temporal, y C: tenía 5,68 GB libres.
+- El número que Chrome pone en el nombre no se busca como factura.
+- La hoja `Descargas_a_medias` pasa a llamarse `Descargas_sin_confirmar`. De cada descarga
+  dice qué es por dentro, si se leyó y qué hacer. Solo hay que volver a bajar las que no abren
+  o no se dejan leer.
+
+**Cómo se probó.** 5 pruebas nuevas en `test_que_trae_el_origen_auditoria.py`, más un caso
+cambiado, y una de 5 casos en `test_buscar_pendientes_auditoria.py`. Usan:
+- un Excel completo guardado como «Sin confirmar 139632.crdownload», con el número de una
+  glosada;
+- uno al que le falta la hoja;
+- uno igual a otro Excel;
+- un CSV dentro de un ZIP, leído por partes.
+
+Primero se hicieron 6 daños a propósito. Las pruebas notaron 5: faltaba la del Excel
+repetido, que se agregó, y con ella notaron los 6. **No probado:** con el NAS de verdad.
+
+**Cuánto tarda el bloque 3.** En el contenedor, un Excel de 110 MB de XML se leyó en 1,6 a
+2 segundos: unos 60 MB por segundo y por proceso. Las descargas sin confirmar son 233 GB de XML,
+unos 16 minutos con 4 procesos. Los demás Excel pueden tardar otro tanto: depende de cuánto
+pesen los 1.860 distintos. En total, de media hora a una hora y media. La herramienta avisa
+cada 30 segundos cuánto falta, y se puede cortar y volver a correr.
 
 ## Qué sale del PC y qué no (GC-03)
 

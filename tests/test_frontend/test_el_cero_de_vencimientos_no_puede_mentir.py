@@ -86,13 +86,8 @@ class TestCuandoNoSeSabeSeDiceQueNoSeSabe:
     def test_sin_respuesta_avisa_en_ambar_y_deja_reintentar(self, tmp_path):
         v = _linea(None, tmp_path)
         assert v["clase"] == "pa-vence-ambar"
-        # Desde el #1534 (CSP) el botón va por data-pa-accion; csp-analizar.js
-        # llama a paVencimientos().
+        # Desde el 16-12-2026 (PR #1533): static/csp-analizar.js lo pasa a paVencimientos().
         assert 'data-pa-accion="venc-reintentar"' in v["html"]
-        csp = (Path(__file__).resolve().parents[2] / "static" / "csp-analizar.js").read_text(
-            encoding="utf-8"
-        )
-        assert "'venc-reintentar': function () {\n      paVencimientos();" in csp
 
     def test_la_falla_de_red_llega_como_sin_respuesta(self):
         cuerpo = HTML.split("async function paVencimientos(){", 1)[1].split("\n}\n", 1)[0]

@@ -7,8 +7,9 @@ ayude a verificar lo que sea un docuemnto lo que sea que nos ayude como prueba p
 teniamos en la resolucion de la demanda». Esa carpeta entra a la base como un origen más (el
 5), y los informes de siempre la mezclan con los otros cuatro. Este dice, de UN origen:
 
- 1. Qué trae: cuántos archivos, de qué tipo y cuánto pesan, y las descargas que quedaron a
-    medias (`.crdownload`), que hay que volver a bajar.
+ 1. Qué trae: cuántos archivos, de qué tipo y cuánto pesan, y las descargas que Chrome no
+    terminó de guardar (`.crdownload`): la que abre completa se lee como cualquier otro
+    archivo, y la que no abre quedó a medias y hay que volver a bajarla.
  2. Cuánto es copia de lo que ya estaba: con la huella SHA-256 de la etapa 2, cada documento
     del origen es nuevo o es copia de uno de otro origen (y dice de cuál).
  3. En cuáles facturas reclamadas aparece algo del origen, y sobre todo en las de la glosa
@@ -31,7 +32,17 @@ teniamos en la resolucion de la demanda». Esa carpeta entra a la base como un o
 LO QUE NO HACE. No cambia los grupos ni los demás informes. Que algo del origen lleve el
 número de una factura no prueba que sea su soporte, ni que se haya enviado con la acreencia
 (GC-06, GC-07): se abre y se revisa. Los PDF no se abren: su texto sale de la base. Las hojas
-de cálculo y los textos sí se abren, solo para leer; los de adentro de un ZIP, en memoria.
+de cálculo y los textos sí se abren, solo para leer; los de adentro de un ZIP, en memoria, o
+por partes si pasan de 512 MB.
+
+LAS DESCARGAS SIN CONFIRMAR (16-12-2026). Del NAS llegaron 301 `.crdownload`, 281 con un
+nombre de la forma que Chrome le pone a lo que nadie confirmó («Sin confirmar 123456.crdownload»).
+El reconocimiento las abrió todas como ZIP, y por dentro traen las partes de un Excel: el final
+del archivo está, aunque su nombre real se perdió. La etapa 2 las tomó por ZIP y contó cada
+parte como un documento. Aquí cada una vuelve a ser un solo libro, que se lee entero (si le
+falta un pedazo, la lectura lo dice); sus partes no se leen sueltas, porque solas no dicen en
+qué columna va cada número. El número que Chrome pone en el nombre no es una factura y no se
+busca (`buscar_pendientes.por_el_nombre`).
 
 CUÁNTO TARDA. Lo que más pesa son las hojas de cálculo. Se leen varias a la vez
 (`--procesos`), y un Excel de 12 MB tarda de 1 a 1,5 segundos (medido el 16-12-2026). Avisa
@@ -53,14 +64,18 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
 import datetime as dt
 import hashlib
 import io
 import json
 import re
+import shutil
 import sqlite3
 import sys
+import tempfile
 import time
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -76,12 +91,14 @@ import leer_hojas as lh  # noqa: E402
 import leer_soportes as ls  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-12-16"
+VERSION = "2026-12-16.2"
 
 # Lo que este programa no sabe abrir por dentro: se dice, para abrirlo a mano.
 NO_SE_ABREN = frozenset({"xls", "xlsb", "ods", "doc", "mdb", "accdb", "dbf", "rtf", "msg"})
 IMAGENES = frozenset({"jpg", "jpeg", "png", "tif", "tiff", "bmp", "gif"})
 A_MEDIAS = frozenset({"crdownload", "part", "partial", "download", "tmp"})
+# La parte de adentro que dice que un ZIP con otro nombre es un Excel o un Word.
+_PARTE_QUE_DICE_EL_TIPO = {"xl/workbook.xml": "xlsx", "word/document.xml": "docx"}
 LEIDAS = "QUE_TRAE_EL_ORIGEN_HOJAS_LEIDAS.jsonl"
 AVISO_CADA_SEG = 30
 # Las hojas que se leen primero: las que por su nombre parecen de facturas o de la Clínica.
@@ -163,7 +180,8 @@ def _envolver(prefijo: str, partes: list[str], ancho: int = 98) -> list[str]:
 
 
 def documentos_de_la_etapa2(con: sqlite3.Connection) -> dict[int, dict]:
-    """Cada documento de la etapa 2, con su origen y el documento del que es copia."""
+    """Cada documento de la etapa 2, con su origen y el documento del que es copia. Una
+    descarga sin confirmar que por dentro es un Excel o un Word va como un solo documento."""
     salida = {}
     for fila in con.execute(
         "SELECT d.id, d.archivo_id, d.ruta_interna, d.nombre, d.extension, d.tamano, d.sha256,"
@@ -189,6 +207,137 @@ def documentos_de_la_etapa2(con: sqlite3.Connection) -> dict[int, dict]:
             "origen": origen,
             "archivo": archivo,
         }
+    return un_documento_por_libro(con, salida)
+
+
+def libros_sin_confirmar(con: sqlite3.Connection) -> dict[int, str]:
+    """De cada descarga sin confirmar (`.crdownload`…) que por dentro es un Excel o un Word,
+    su tipo de verdad: {archivo: «xlsx» o «docx»}. Sale del índice del ZIP que listó el
+    reconocimiento: si lo listó, el final del archivo está. Si además le falta un pedazo del
+    medio, la lectura lo dice."""
+    if "zip_miembros" not in rl._tablas(con):
+        return {}
+    partes = sorted(_PARTE_QUE_DICE_EL_TIPO)
+    terminaciones = sorted(A_MEDIAS)
+    salida: dict[int, str] = {}
+    for archivo_id, interno in con.execute(
+        "SELECT m.archivo_id, lower(m.nombre_interno) FROM zip_miembros m"
+        " JOIN archivos a ON a.id = m.archivo_id"
+        f" WHERE lower(m.nombre_interno) IN ({','.join('?' * len(partes))})"
+        f" AND lower(COALESCE(a.extension, '')) IN ({','.join('?' * len(terminaciones))})",
+        (*partes, *terminaciones),
+    ):
+        salida.setdefault(archivo_id, _PARTE_QUE_DICE_EL_TIPO[interno])
+    return salida
+
+
+def un_documento_por_libro(con: sqlite3.Connection, salida: dict[int, dict]) -> dict[int, dict]:
+    """La etapa 2 tomó por ZIP la descarga sin confirmar de un Excel, y contó cada parte de
+    adentro (`xl/worksheets/sheet1.xml`…) como un documento. Aquí vuelve a ser uno solo, con
+    su tipo de verdad y la huella del archivo entero, para leerlo como un libro."""
+    libros = libros_sin_confirmar(con)
+    partes: dict[int, list[int]] = defaultdict(list)
+    for i, d in salida.items():
+        if d["archivo_id"] in libros and d["ruta_interna"]:
+            partes[d["archivo_id"]].append(i)
+    if not partes:
+        return salida
+    de_partes: set[int] = set()
+    nuevos: set[int] = set()
+    for archivo_id, ids in sorted(partes.items()):
+        origen, rel, tamano, sha = con.execute(
+            "SELECT origen, ruta_relativa, tamano, sha256 FROM archivos WHERE id = ?",
+            (archivo_id,),
+        ).fetchone()
+        de_partes.update(ids)
+        for i in ids:
+            del salida[i]
+        nuevo = min(ids)
+        nuevos.add(nuevo)
+        salida[nuevo] = {
+            "id": nuevo,
+            "archivo_id": archivo_id,
+            "ruta_interna": "",
+            "nombre": rc._base_del_nombre(rel),
+            "extension": libros[archivo_id],
+            "tamano": tamano or 0,
+            "sha256": sha or "",
+            "paginas": 0,
+            "paginas_con_texto": 0,
+            "original": nuevo,
+            "clase": "",
+            "fecha_en_zip": "",
+            "error": None,
+            "origen": origen,
+            "archivo": rel,
+            "sin_confirmar": True,
+        }
+    # De cuál es copia: del primero con la misma huella. Lo que la etapa 2 daba por copia de
+    # una de esas partes ya no tiene de cuál serlo.
+    primero: dict[str, int] = {}
+    for i in sorted(salida):
+        if salida[i]["sha256"]:
+            primero.setdefault(salida[i]["sha256"], i)
+    huellas = {salida[i]["sha256"] for i in nuevos if salida[i]["sha256"]}
+    for i, d in salida.items():
+        if i in nuevos or d["original"] in de_partes or d["sha256"] in huellas:
+            d["original"] = primero.get(d["sha256"], i) if d["sha256"] else i
+    return salida
+
+
+def descargas_sin_confirmar(con: sqlite3.Connection, origen: int) -> list[dict]:
+    """Las descargas que Chrome no terminó de guardar (`.crdownload`…), con lo que son por
+    dentro («es»): «xlsx» o «docx» si abren como un Excel o un Word, «zip» si abren como un
+    ZIP de otra cosa, y vacío si no abren o no se sabe si están enteras (a medias)."""
+    libros = libros_sin_confirmar(con)
+    terminaciones = sorted(A_MEDIAS)
+    if "zips_listados" in rl._tablas(con):
+        sql = (
+            "SELECT a.id, a.ruta_relativa, a.tamano, a.tipo, z.archivo_id IS NOT NULL, z.error"
+            " FROM archivos a LEFT JOIN zips_listados z ON z.archivo_id = a.id"
+        )
+    else:
+        sql = "SELECT a.id, a.ruta_relativa, a.tamano, a.tipo, 0, NULL FROM archivos a"
+    salida = []
+    for archivo_id, rel, tamano, tipo, listado, error in con.execute(
+        sql + " WHERE a.origen = ? AND lower(COALESCE(a.extension, '')) IN"
+        f" ({','.join('?' * len(terminaciones))}) ORDER BY a.ruta_relativa",
+        (origen, *terminaciones),
+    ):
+        if archivo_id in libros:
+            es = libros[archivo_id]
+        elif tipo == "ZIP" and listado and not error:
+            es = "zip"
+        else:
+            es = ""
+        salida.append({"archivo_id": archivo_id, "ruta": rel, "tamano": tamano or 0, "es": es})
+    return salida
+
+
+def estado_de_las_descargas(
+    descargas: list[dict], info: dict[int, dict], hojas: dict[int, dict]
+) -> dict[int, tuple[str, str, str]]:
+    """De cada descarga sin confirmar: (qué es por dentro, qué pasó, qué hacer)."""
+    doc_de = {d["archivo_id"]: i for i, d in info.items() if d.get("sin_confirmar")}
+    salida = {}
+    for x in descargas:
+        if x["es"] in ("xlsx", "docx"):
+            que = "un Excel completo" if x["es"] == "xlsx" else "un Word completo"
+            i = doc_de.get(x["archivo_id"])
+            h = hojas.get(i) if i is not None else None
+            if i is None:
+                estado = (que, "la etapa 2 no ha pasado por ella", "correr PROCESAR_AUDITORIA")
+            elif h is None:
+                estado = (que, "todavía sin leer", "volver a correr esto: sigue donde iba")
+            elif h.get("error"):
+                estado = (que, f"no se dejó leer: {h['error']}", "volver a bajarla del NAS")
+            else:
+                estado = (que, "se leyó entera", "nada: lo que trae va en las demás hojas")
+        elif x["es"] == "zip":
+            estado = ("un ZIP completo", "sus documentos van con los demás", "nada")
+        else:
+            estado = ("no abre", "quedó a medias", "volver a bajarla del NAS")
+        salida[x["archivo_id"]] = estado
     return salida
 
 
@@ -216,12 +365,7 @@ def inventario(con: sqlite3.Connection, origen: int, info: dict[int, dict]) -> d
         + ") THEN 1 ELSE 0 END) FROM archivos WHERE origen = ?",
         (*sorted(A_MEDIAS), origen),
     ).fetchone()
-    a_medias = con.execute(
-        "SELECT ruta_relativa, tamano FROM archivos WHERE origen = ? AND lower(extension) IN ("
-        + ",".join("?" * len(A_MEDIAS))
-        + ") ORDER BY ruta_relativa",
-        (origen, *sorted(A_MEDIAS)),
-    ).fetchall()
+    descargas = descargas_sin_confirmar(con, origen)
     procesados = None
     if "archivos_procesados" in rl._tablas(con):
         procesados = con.execute(
@@ -232,7 +376,9 @@ def inventario(con: sqlite3.Connection, origen: int, info: dict[int, dict]) -> d
     docs = [d for d in info.values() if d["origen"] == origen]
     por_ext: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for d in docs:
-        x = por_ext[d["extension"] or "(sin)"]
+        x = por_ext[
+            (d["extension"] or "(sin)") + (" sin confirmar" if d.get("sin_confirmar") else "")
+        ]
         x[0] += 1
         x[1] += d["tamano"]
     nuevos_pdf = [d for d in docs if d["extension"] == "pdf" and d["original"] == d["id"]]
@@ -241,7 +387,7 @@ def inventario(con: sqlite3.Connection, origen: int, info: dict[int, dict]) -> d
         "archivos": archivos[0],
         "bytes": archivos[1],
         "zips": archivos[2] or 0,
-        "a_medias": a_medias,
+        "descargas": descargas,
         "procesados": procesados,
         "documentos": len(docs),
         "por_extension": sorted(por_ext.items(), key=lambda kv: (-kv[1][0], kv[0])),
@@ -275,12 +421,7 @@ def leer_un_archivo(tarea: tuple) -> dict:
     inicio = time.monotonic()
     try:
         if interno:
-            lector = ls.Lector({0: Path(raiz)})
-            try:
-                datos = lector.leer(0, archivo, interno)
-            finally:
-                lector.cerrar()
-            r = lh.leer(io.BytesIO(datos), extension, _BUSCADOS, _NIT)
+            r = _leer_de_adentro(Path(raiz), archivo, interno, extension)
         else:
             r = lh.leer(rc.ruta_para_abrir(Path(raiz), archivo), extension, _BUSCADOS, _NIT)
     except Exception as e:  # noqa: BLE001 — dañado, con clave, cortado o en otro formato
@@ -288,6 +429,26 @@ def leer_un_archivo(tarea: tuple) -> dict:
     r["segundos"] = round(time.monotonic() - inicio, 2)
     r["clave"] = clave
     return r
+
+
+def _leer_de_adentro(raiz: Path, archivo: str, interno: str, extension: str) -> dict:
+    """Un archivo de adentro de un ZIP, sin sacarlo al disco: en memoria si cabe
+    (`rc.TOPE_EN_MEMORIA`); si no, por partes, para no llenar la memoria del PC."""
+    if "!/" in interno:  # de un ZIP de adentro: esos se leen en memoria desde el reconocimiento
+        lector = ls.Lector({0: raiz})
+        try:
+            datos = lector.leer(0, archivo, interno)
+        finally:
+            lector.cerrar()
+        return lh.leer(io.BytesIO(datos), extension, _BUSCADOS, _NIT)
+    with zipfile.ZipFile(rc.ruta_para_abrir(raiz, archivo)) as zf:
+        miembro = zf.getinfo(interno)
+        if miembro.file_size <= rc.TOPE_EN_MEMORIA:
+            return lh.leer(io.BytesIO(zf.read(miembro)), extension, _BUSCADOS, _NIT)
+        if extension in ("docx", "eml"):
+            raise ValueError(f"muy grande para leerlo en memoria ({miembro.file_size} bytes)")
+        with zf.open(miembro) as f:
+            return lh.leer(f, extension, _BUSCADOS, _NIT)
 
 
 def _clave(d: dict) -> str:
@@ -616,6 +777,52 @@ def clases_de_hoja(hojas: dict[int, dict], info: dict[int, dict]) -> list[tuple]
     return sorted(((t, n, r) for t, (n, r) in clases.items()), key=lambda x: (-x[1], x[0]))
 
 
+def _las_descargas_en_el_resumen(
+    descargas: list[dict], info: dict[int, dict], hojas: dict[int, dict]
+) -> list[str]:
+    """Las descargas sin confirmar, en el resumen: cuántas abren, cuántas se leyeron y cuántas
+    hay que volver a bajar."""
+    estados = estado_de_las_descargas(descargas, info, hojas)
+    libros = [x for x in descargas if x["es"] in ("xlsx", "docx")]
+    pasado = Counter(estados[x["archivo_id"]][1].split(":")[0] for x in libros)
+    leidas, rotas = pasado["se leyó entera"], pasado["no se dejó leer"]
+    zips = sum(1 for x in descargas if x["es"] == "zip")
+    no_abren = sum(1 for x in descargas if not x["es"])
+    volver = [x for x in descargas if estados[x["archivo_id"]][2] == "volver a bajarla del NAS"]
+    de_chrome = sum(
+        1 for x in libros if bp._NOMBRE_DE_CHROME.fullmatch(rc._base_del_nombre(x["ruta"]))
+    )
+    L = [
+        f"  DESCARGAS QUE CHROME NO TERMINÓ DE GUARDAR (.crdownload): {rc._miles(len(descargas))}"
+        f" ({rc._gb(sum(x['tamano'] for x in descargas))} GB)"
+    ]
+    partes = []
+    if libros:
+        partes += [
+            f"abren completas como Excel o Word: {rc._miles(len(libros))}",
+            f"se leyeron enteras: {rc._miles(leidas)}",
+            f"no se dejaron leer: {rc._miles(rotas)}",
+            f"sin leer todavía: {rc._miles(len(libros) - leidas - rotas)}",
+        ]
+    if zips:
+        partes.append(f"abren completas como ZIP: {rc._miles(zips)}")
+    if no_abren:
+        partes.append(f"no abren: {rc._miles(no_abren)}")
+    L += _envolver("    ", partes)
+    if de_chrome:
+        L += [
+            f"    {rc._miles(de_chrome)} de las que abren se llaman «Sin confirmar …»: su nombre"
+            " real se perdió,",
+            "    y lo que son sale de sus hojas (hoja Hojas_de_calculo).",
+        ]
+    if volver:
+        L.append(
+            f"    HAY QUE VOLVER A BAJAR DEL NAS: {rc._miles(len(volver))}"
+            f" ({rc._gb(sum(x['tamano'] for x in volver))} GB; hoja Descargas_sin_confirmar)."
+        )
+    return L
+
+
 def armar_resumen(
     origen: int,
     raiz: Path,
@@ -648,12 +855,8 @@ def armar_resumen(
         f" ({rc._miles(inv['zips'])} ZIP) · {rc._miles(inv['documentos'])} documentos,"
         " contando los de adentro de los ZIP",
     ]
-    if inv["a_medias"]:
-        L += [
-            f"  DESCARGAS A MEDIAS: {rc._miles(len(inv['a_medias']))}"
-            f" ({rc._gb(sum(t or 0 for _r, t in inv['a_medias']))} GB). No se bajaron completas:",
-            "  hay que volver a bajarlas del NAS (la lista va en el Excel, hoja Descargas_a_medias).",
-        ]
+    if inv["descargas"]:
+        L += _las_descargas_en_el_resumen(inv["descargas"], info, hojas)
     if inv["procesados"] is not None and inv["procesados"] < inv["archivos"]:
         L += [
             f"  OJO: la etapa 2 solo ha pasado por {rc._miles(inv['procesados'])} de esos"
@@ -820,6 +1023,23 @@ def armar_resumen(
 #  El Excel (en el PC: con rutas y lo que dicen las celdas)
 # ═══════════════════════════════════════════════════════════════════════
 
+
+@contextlib.contextmanager
+def temporales_en(destino: Path):
+    """Mientras se arma el Excel, sus temporales van al disco del destino. openpyxl escribe
+    cada hoja en un temporal antes de guardar, y con lo del NAS pueden ser varios GB: en el PC
+    de cartera, C: tenía 5,7 GB libres (reconocimiento del 16-12-2026)."""
+    carpeta = destino / "14_BASE_DE_DATOS" / "TEMPORALES_DEL_EXCEL"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    antes = tempfile.tempdir
+    tempfile.tempdir = str(carpeta)
+    try:
+        yield carpeta
+    finally:
+        tempfile.tempdir = antes
+        shutil.rmtree(carpeta, ignore_errors=True)
+
+
 TITULOS_GLOSADAS = [
     "grupo (sin este origen)",
     "factura",
@@ -946,13 +1166,30 @@ def exportar(
         ],
         documentos,
     )
-    consultas["Descargas_a_medias"] = rl._hoja(
+    estados = estado_de_las_descargas(inv["descargas"], info, hojas)
+    consultas["Descargas_sin_confirmar"] = rl._hoja(
         mem,
-        "a_medias",
-        ["archivo a medias", "nombre sin la terminación de la descarga", "bytes que alcanzó"],
+        "sin_confirmar",
         [
-            [r, re.sub(r"\.(crdownload|part|partial|download|tmp)$", "", r, flags=re.I), t]
-            for r, t in inv["a_medias"]
+            "archivo",
+            "nombre sin la terminación de la descarga",
+            "bytes",
+            "qué es por dentro",
+            "qué pasó",
+            "qué hacer",
+        ],
+        [
+            [
+                x["ruta"],
+                ""
+                if bp._NOMBRE_DE_CHROME.fullmatch(rc._base_del_nombre(x["ruta"]))
+                else re.sub(
+                    r"\.(crdownload|part|partial|download|tmp)$", "", x["ruta"], flags=re.I
+                ),
+                x["tamano"],
+                *estados[x["archivo_id"]],
+            ]
+            for x in inv["descargas"]
         ],
     )
     vistas: set[str] = set()
@@ -1259,11 +1496,22 @@ def main(argv: list[str] | None = None) -> int:
         avance.decir("  Armando el Excel…")
         carpeta = destino / rl.CARPETA_SALIDA
         carpeta.mkdir(parents=True, exist_ok=True)
-        generados.append(
-            exportar(
-                carpeta, marca, origen, resumen, filas, sin_la_81, info, hojas, hay_de, con_81, inv
+        with temporales_en(destino):
+            generados.append(
+                exportar(
+                    carpeta,
+                    marca,
+                    origen,
+                    resumen,
+                    filas,
+                    sin_la_81,
+                    info,
+                    hojas,
+                    hay_de,
+                    con_81,
+                    inv,
+                )
             )
-        )
     herramientas = destino / "13_HERRAMIENTAS_Y_SCRIPTS"
     herramientas.mkdir(parents=True, exist_ok=True)
     generados.append(rc.copiar_este_programa(herramientas, Path(__file__), VERSION))

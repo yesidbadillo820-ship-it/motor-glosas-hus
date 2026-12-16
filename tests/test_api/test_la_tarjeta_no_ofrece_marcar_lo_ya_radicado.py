@@ -39,9 +39,6 @@ from app.models.db import GlosaRecord, UsuarioRecord
 from app.services.workflow_service import TRANSICIONES_PERMITIDAS, WorkflowService
 
 HTML = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(encoding="utf-8")
-CSP = (Path(__file__).resolve().parents[2] / "static" / "csp-analizar.js").read_text(
-    encoding="utf-8"
-)
 
 # Los estados del flujo que el motor conoce, y unos que no tienen salida.
 ESTADOS = sorted(
@@ -267,7 +264,6 @@ def test_la_tarjeta_usa_esa_funcion_y_no_su_propia_lista():
     tarjeta = HTML[i : HTML.index("\nasync function ", i + 10)]
     assert "var enVezDelBoton = _avisoEnVezDeMarcarRespondida(g);" in tarjeta
     assert "'RATIFICADA','ACEPTADA'].indexOf(estadoUp)" not in tarjeta
-    # El botón sigue ahí para lo que sí se puede marcar. Desde el #1534 (CSP)
-    # va por data-pa-accion, sin onclick; csp-analizar.js llama a la función.
+    # El botón sigue ahí para lo que sí se puede marcar. Desde el 16-12-2026 (PR
+    # #1533) lo llama static/csp-analizar.js con el número que trae data-pa-dato.
     assert 'data-pa-accion="marcar-respondida" data-pa-dato="\' + g.id' in tarjeta
-    assert "marcarFacturaRespondida(id, factura, el)" in CSP

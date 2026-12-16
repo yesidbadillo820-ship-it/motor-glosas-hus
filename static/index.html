@@ -2590,7 +2590,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   body,html{background:#fff!important;color:#000!important;font-size:10pt}
   header,.sidebar-nav,.nav-bar,.no-print,#toasts,.cp-backdrop,#chpw-backdrop,
   .modal-bg,#loading,.hdr-btn,.btn,.btn-primary,.btn-secondary,.sn-item,
-  .toast-wrap,[onclick],.refinar-panel{display:none!important}
+  .toast-wrap,[onclick],[data-pa-accion],.refinar-panel{display:none!important}
   .panel,.panel-hero,.form-card,.card-premium{box-shadow:none!important;border:1px solid #ccc!important;background:#fff!important}
   .panel{padding:0!important}
   a{color:#000!important;text-decoration:underline!important}
@@ -2600,7 +2600,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   /* 26-08-2026: los avisos de «no radicar» son lo único del sistema que SÍ
      debe imprimirse — y en rojo. Si alguien imprime un dictamen que los lleva,
      tiene que verlo antes de radicarlo. La regla de arriba oculta [onclick] y
-     .btn; esta se asegura de que el aviso no se vaya con ellos. */
+     .btn (y, desde el 16-12-2026, [data-pa-accion], los botones sin onclick
+     de la CSP); esta se asegura de que el aviso no se vaya con ellos. */
   .aviso-no-radicar{
     display:block!important;border:2px solid #dc2626!important;
     background:#fef2f2!important;color:#7f1d1d!important;font-weight:700!important;
@@ -10877,11 +10878,11 @@ function _procesarComandoVoz(txt){
     nuevaGlosa(); toast('🎤 Comando','Nueva glosa iniciada','success'); return;
   }
   if(/mis\s+glosas|bandeja/.test(txt)){
-    var el = document.querySelector('.sn-item[onclick*=mis-glosas]');
+    var el = snBotonDe('mis-glosas');
     if(el) el.click(); toast('🎤 Comando','Mis glosas','success'); return;
   }
   if(/historial/.test(txt)){
-    var el = document.querySelector('.sn-item[onclick*=historial]');
+    var el = snBotonDe('historial');
     if(el) el.click(); toast('🎤 Comando','Historial','success'); return;
   }
   if(/analizar|enviar|analizalo/.test(txt)){
@@ -14853,11 +14854,11 @@ function _lotePintarProgreso(){
       titulo = 'Analizando el lote: van ' + (c.listo + c.falta_dato + c.no_listo + c.fallo + c.no_intentado) + ' de ' + L.total;
       accion = L.detener
         ? '<span class="lote-progreso-nota">Se detiene al terminar el concepto en curso…</span>'
-        : '<button type="button" class="btn-secondary" onclick="detenerLote()">⏹ Detener después de este concepto</button>';
+        : '<button type="button" class="btn-secondary" data-pa-accion="detener-lote">⏹ Detener después de este concepto</button>';
     } else {
       titulo = 'Lote terminado: ' + conDictamen + ' de ' + L.total + ' con dictamen';
       accion = faltan > 0
-        ? '<button type="button" class="btn btn-primary" onclick="seguirLote()">↻ Seguir con los que faltan (' + faltan + ')</button>'
+        ? '<button type="button" class="btn btn-primary" data-pa-accion="seguir-lote">↻ Seguir con los que faltan (' + faltan + ')</button>'
         : '';
     }
     var partes = [];
@@ -16634,7 +16635,7 @@ function ejecutarCpItemCombinado(i){
   if(!a) return;
   if(a.tab){
     cerrarCommandPalette();
-    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]') || _snBotonDe(a.tab);
+    var btn = snBotonDe(a.tab);
     if(btn) btn.click();
   } else if(a.accion){
     a.accion();
@@ -16646,7 +16647,7 @@ function ejecutarCpItem(i){
   if(a.tab){
     cerrarCommandPalette();
     // Buscar y clickear el botón correspondiente en sidebar
-    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]') || _snBotonDe(a.tab);
+    var btn = snBotonDe(a.tab);
     if(btn) btn.click();
   } else if(a.accion){
     a.accion();
@@ -18114,9 +18115,32 @@ function aplicarPermisosDelMenu(){
 // de «Contratos y tarifas» desde el 26-10-2026 (MG-13). El buscador rápido, los
 // enlaces directos (/#tarifas) y los atajos pasan por aquí.
 var PANEL_ALIAS = {tarifas: 'contratos'};
+
+// 16-12-2026: desde el PR #1533 (la CSP), un botón del menú puede abrir su
+// pantalla con data-pa-accion="sidebar-tab" y data-pa-dato="<pantalla>" en vez
+// de onclick="sidebarTab(this,'<pantalla>')". Cada parte buscaba el botón por
+// el texto de su onclick: con «Analizar glosa» ya cambiado, el menú del gestor
+// dejó de plegarse y el buscador rápido no lo abría. Estas dos lo encuentran de
+// las dos formas, y por el nombre exacto de la pantalla.
+function snPantallaDe(btn){
+  if(!btn || !btn.getAttribute) return '';
+  if(btn.getAttribute('data-pa-accion') === 'sidebar-tab') return btn.getAttribute('data-pa-dato') || '';
+  var m = (btn.getAttribute('onclick') || '').match(/sidebarTab\(this,\s*'([^']+)'\)/);
+  return m ? m[1] : '';
+}
+
+function snBotonDe(id){
+  if(!id || !document.querySelectorAll) return null;
+  var botones = document.querySelectorAll('.sn-item');
+  for(var k = 0; k < botones.length; k++){
+    if(snPantallaDe(botones[k]) === id) return botones[k];
+  }
+  return null;
+}
+
 function irAPanel(id){
   var destino = PANEL_ALIAS[id] || id;
-  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]') || _snBotonDe(destino);
+  var btn = snBotonDe(destino);
   if(!btn){
     // 11-11-2026: un panel sin botón en el menú de esta página («Normas», que es
     // pestaña de «Tarifas y normas» en la página nueva) se abre igual.
@@ -18160,13 +18184,7 @@ function intelIrA(id){ navReporte(id); }
 
 function navReporte(id){
   // Marca el .sn-item correcto del sidebar y navega (sidebarTab gestiona todo)
-  var target = null;
-  document.querySelectorAll('.sn-item').forEach(function(b){
-    var oc = b.getAttribute('onclick') || '';
-    if(oc.indexOf("'" + id + "'") >= 0) target = b;
-  });
-  if(!target) target = _snBotonDe(id);
-  sidebarTab(target, id);
+  sidebarTab(snBotonDe(id), id);
 }
 function pintarRepTabbars(){
   // 10-11-2026: dentro de la página nueva no se pintan. Ella tiene su menú y sus
@@ -20150,7 +20168,7 @@ function _elimTecla(ev){ if(ev.key === 'Escape') _elimCerrar(); }
 function irALaPapelera(factura){
   var caja = document.getElementById('pap-buscar');
   if(caja) caja.value = factura || '';
-  sidebarTab(document.querySelector('.sn-item[onclick*="papelera"]'), 'papelera');
+  sidebarTab(snBotonDe('papelera'), 'papelera');
 }
 
 function _elimPorQueNo(estado, detalle){
@@ -28721,7 +28739,7 @@ document.addEventListener('keydown', function(ev){
     if(chk){ chk.checked = !chk.checked; try{chk.dispatchEvent(new Event('change',{bubbles:true}));}catch(_){} }
   } else if((ev.key === 'Enter' || ev.key === 'e') && idx >= 0){
     ev.preventDefault();
-    var btn = rows[idx].querySelector('button[onclick*="responderGlosa"], button[onclick*="verDetalleGlosa"]');
+    var btn = rows[idx].querySelector('button[onclick*="responderGlosa"], button[data-pa-accion="responder-glosa"], button[onclick*="verDetalleGlosa"]');
     if(btn) btn.click();
     else {
       var dataId = rows[idx].getAttribute('data-id');
@@ -35822,13 +35840,10 @@ function aplicarRestriccionesRol(){
   // 1) Ocultar items del sidebar que no estén permitidos
   var items = document.querySelectorAll('.sn-item');
   items.forEach(function(btn){
-    var onclickStr = btn.getAttribute('onclick') || '';
-    // Ignorar botones externos (importar recepción, pre-auditoría) — van a URLs
-    if(onclickStr.indexOf("window.location.href='/importar") >= 0) return;
-    if(onclickStr.indexOf("window.location.href='/preauditoria") >= 0) return;
-    // 16-12-2026: con _snPantallaDe, un botón sin onclick (CSP, #1534) que no
-    // es del gestor también se esconde.
-    var tab = _snPantallaDe(btn);
+    // Los botones externos (importar recepción, pre-auditoría) van a otra
+    // página y no tienen pantalla aquí. Desde el 16-12-2026 la pantalla se lee
+    // con snPantallaDe: un botón sin onclick (CSP) tampoco se salta el permiso.
+    var tab = snPantallaDe(btn);
     if(!tab) return;
     if(!AUDITOR_TABS_PERMITIDAS[tab]){
       btn.style.display = 'none';
@@ -35870,25 +35885,8 @@ function aplicarRestriccionesRol(){
 // ═══════════════════════════════════════════════════════════════════════
 var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', 'historial', 'consulta-normativa', 'mi-dia'];
 
-// 16-12-2026: desde el #1534 (CSP en modo aviso) un botón del menú puede abrir
-// su pantalla sin onclick, con data-pa-accion="sidebar-tab" y la pantalla en
-// data-pa-dato (hoy, «Analizar»). Lo que reconoce un botón del menú por su
-// pantalla entiende las dos formas. Antes de esto, «Analizar» se le iba al
-// gestor a «Más herramientas», la dejaba abierta, y Ctrl+K no la encontraba.
 function _snPantallaDe(btn){
-  if(btn.getAttribute('data-pa-accion') === 'sidebar-tab') return btn.getAttribute('data-pa-dato') || '';
-  var oc = btn.getAttribute('onclick') || '';
-  var m = oc.match(/sidebarTab\(this,'([^']+)'\)/);
-  return m ? m[1] : '';
-}
-
-// El botón del menú que abre esa pantalla, tenga onclick o no.
-function _snBotonDe(pantalla){
-  var botones = document.querySelectorAll('.sn-item');
-  for(var i = 0; i < botones.length; i++){
-    if(_snPantallaDe(botones[i]) === pantalla) return botones[i];
-  }
-  return null;
+  return snPantallaDe(btn);
 }
 
 function _snMasGuardado(){
@@ -39921,7 +39919,7 @@ function _spotComandos(query){
       icon:'⏰', label:'Ver glosas alertas / vencidas',
       sub:'Abre el panel Alertas',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'alertas\'"]');
+        var btn = snBotonDe('alertas');
         if(btn){ cerrarSpotlight(); btn.click(); }
       }
     });
@@ -39933,7 +39931,7 @@ function _spotComandos(query){
       icon:'📊', label:'Mi desempeño del mes',
       sub:'Abre el panel personal con KPIs propios',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'mi-desempeno\'"]');
+        var btn = snBotonDe('mi-desempeno');
         if(btn){ cerrarSpotlight(); btn.click(); }
       }
     });
@@ -39945,7 +39943,7 @@ function _spotComandos(query){
       icon:'⚡', label:'Mando ejecutivo',
       sub:'KPIs, alertas y rankings en una sola vista (coord/admin)',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'mando\'"]');
+        var btn = snBotonDe('mando');
         if(btn){ cerrarSpotlight(); btn.click(); }
         else toast('No disponible','Solo coord/admin','warning');
       }
@@ -39958,7 +39956,7 @@ function _spotComandos(query){
       icon:'🏖️', label:'Configurar vacaciones / licencia',
       sub:'Delegue sus asignaciones a un colega por un tiempo',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'usuarios\'"]');
+        var btn = snBotonDe('usuarios');
         if(btn){ cerrarSpotlight(); btn.click(); }
       }
     });
@@ -39973,7 +39971,7 @@ function _spotComandos(query){
       icon:'🆕', label:'Nueva glosa (panel Analizar)',
       sub:'Limpia el formulario y abre Analizar',
       run:function(){
-        var btn = _snBotonDe('analizar');
+        var btn = snBotonDe('analizar');
         if(btn){
           cerrarSpotlight();
           btn.click();
