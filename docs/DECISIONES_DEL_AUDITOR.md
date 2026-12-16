@@ -4830,6 +4830,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   de la Ley 100 el art. 168 no viene al caso (MG-09, 14-10). → *Sin preguntar:*
   así. *(13-10-2026 · batería 9c39ebc3, N01 y N02; reemplaza la del 24-09, ver
   «Ya no se hace»)*
+  - **Ampliada el 16-12-2026: también la urgencia que trae el RIPS.** Con la
+    HUS0000585496 de SANITAS se le preguntó a Yesid, y escogió «Ampliar MG-05»: «El
+    art. 168 también viene al caso cuando el RIPS o la epicrisis de la factura
+    muestran que la atención fue por urgencias, aunque la entidad no lo escriba. Los
+    8 textos quedan como están, y el motor escribe solo los de SANITAS con ese
+    argumento cuando el RIPS trae la urgencia.» El motor lee la urgencia en el RIPS
+    de la factura; la epicrisis todavía no la lee solo. Sigue siendo una sola regla
+    para el prompt y para la red, con el mismo dato, y no viene si la entidad
+    escribe que el servicio fue programado, ambulatorio o electivo, ni en los
+    regímenes del art. 279. → *Sin preguntar:* así. *(16-12-2026 · HUS0000585496,
+    respuesta de Yesid a la pregunta del chat)*
 - **MG-06 · Sin contrato que cubra el servicio, la tarifa del hospital es la
   institucional, como referencia.** Con el contrato vencido o sin el CUPS en el
   anexo, nunca se llama «pactada». El Manual SOAT rige supletoriamente: el 07-10

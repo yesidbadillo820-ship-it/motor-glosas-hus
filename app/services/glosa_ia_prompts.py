@@ -4649,8 +4649,19 @@ FAMILIAS_DE_OBJECION: tuple[tuple[str, str, "re.Pattern[str]", tuple[str, ...]],
 )
 
 
-def el_art_168_viene_al_caso(texto_glosa: Optional[str], regimen: Optional[str] = None) -> bool:
+def el_art_168_viene_al_caso(
+    texto_glosa: Optional[str], regimen: Optional[str] = None, urgencia_del_rips: bool = False
+) -> bool:
     """¿Se le entrega a la IA el art. 168 de la Ley 100 (atención de urgencias)?
+
+    16-12-2026 — MG-05 AMPLIADA (decisión de Yesid, HUS0000585496 de SANITAS): con
+    `urgencia_del_rips`, también viene al caso cuando el RIPS de la factura trae una
+    atención de urgencias, aunque la entidad no lo escriba. SANITAS glosaba «PRESTACION
+    NO SE ENCUENTRA CONTRATADA» en una atención que entró por urgencias, y con la regla
+    del 13-10 el motor no podía decirle que la urgencia no requiere contrato. Sigue
+    siendo una sola regla para el prompt y para la red: las dos reciben el mismo dato.
+    Tampoco viene si la entidad escribe que el servicio fue programado, ambulatorio o
+    electivo (`_RE_NO_ES_URGENCIA`), ni en los regímenes del art. 279 (MG-09).
 
     14-10-2026, decisión de Yesid (H09 de la batería b5dd0fd1): «El art. 168 de
     la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
@@ -4697,7 +4708,13 @@ def el_art_168_viene_al_caso(texto_glosa: Optional[str], regimen: Optional[str] 
     """
     if regimen and es_regimen_del_art_279(regimen):
         return False
-    return la_urgencia_viene_al_caso(texto_glosa)
+    if la_urgencia_viene_al_caso(texto_glosa):
+        return True
+    if not urgencia_del_rips:
+        return False
+    from app.services.glosa_service import _RE_NO_ES_URGENCIA
+
+    return not _RE_NO_ES_URGENCIA.search(_sin_el_nombre_de_la_causal(texto_glosa or ""))
 
 
 def la_urgencia_viene_al_caso(texto_glosa: Optional[str]) -> bool:
@@ -5248,6 +5265,7 @@ _ENTRADAS_DE_EL_PEDIDO_1 = _Entradas(
         "sin_soportes",
         "soportes_en_el_servidor",
         "texto_glosa",
+        "urgencia_del_rips",
     )
 )
 
@@ -5261,6 +5279,7 @@ def _el_pedido_la_entidad_y_los_conceptos(
     sin_soportes,
     soportes_en_el_servidor,
     texto_glosa,
+    urgencia_del_rips,
 ) -> dict:
     """El pedido a la IA, 1 de 10.
 
@@ -5353,7 +5372,10 @@ def _el_pedido_la_entidad_y_los_conceptos(
         _regimen_279 = regimen_del_art_279(eps, texto_glosa, fecha_hecho=fecha_hecho)
     except Exception:  # noqa: BLE001 — sin el régimen, como antes
         _regimen_279 = ""
-    _viene_el_168 = el_art_168_viene_al_caso(texto_glosa, _regimen_279)
+    # 16-12-2026 (MG-05 ampliada): también con la urgencia que trae el RIPS.
+    _viene_el_168 = el_art_168_viene_al_caso(
+        texto_glosa, _regimen_279, urgencia_del_rips=bool(urgencia_del_rips)
+    )
 
     prefijo = codigo[:2].upper() if codigo and len(codigo) >= 2 else "FA"
     if prefijo not in _NOMBRE_TIPO:
@@ -7884,8 +7906,13 @@ def build_user_prompt(
     unidades: int = 0,
     hecho_sin_historia: bool = False,
     primer_dia_del_servicio=None,
+    urgencia_del_rips: bool = False,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `urgencia_del_rips` (16-12-2026, MG-05 ampliada por Yesid): el RIPS de la factura
+    trae una atención de urgencias. Con eso el art. 168 de la Ley 100 viene al caso
+    aunque la entidad no lo escriba (`el_art_168_viene_al_caso`).
 
     `primer_dia_del_servicio` (25-11-2026, tarea 52): el primer día de la atención
     según el RIPS. Con él, la cláusula del contrato que nombra una norma que ese
@@ -7966,6 +7993,7 @@ def build_user_prompt(
             "unidades": unidades,
             "hecho_sin_historia": hecho_sin_historia,
             "primer_dia_del_servicio": primer_dia_del_servicio,
+            "urgencia_del_rips": urgencia_del_rips,
         },
     )
     _guardar(
