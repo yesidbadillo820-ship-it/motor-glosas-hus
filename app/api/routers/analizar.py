@@ -3958,6 +3958,8 @@ _NOMBRE_DEL_SOPORTE = {
     "pdx": "el resultado de los procedimientos de apoyo diagnóstico",
     "otros_procedimientos": "la orden o prescripción facultativa",
     "comprobante_recibido_cobro": "el comprobante de recibido del usuario",
+    # 16-12-2026: la SO21 la pide (la autorización va ahí); el nombre de la Bandeja.
+    "pde": "la evidencia del envío del trámite",
 }
 
 

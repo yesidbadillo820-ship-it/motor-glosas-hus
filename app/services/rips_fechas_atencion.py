@@ -79,6 +79,11 @@ class FechasAtencion:
     # y no en una suposición (`sin_contrato_por_urgencias`).
     urgencias: bool = False
     inicio_urgencias: Optional[datetime] = None
+    # (código del servicio, número de autorización tal como viene; "" si no trae) de
+    # cada consulta, procedimiento, medicamento y otro servicio del RIPS, sin repetir
+    # (16-12-2026, HUS0000585496). Las SO21 objetan ese número: el motor lo busca en
+    # los PDF radicados de la factura (`autorizacion_del_rips`).
+    autorizaciones: tuple[tuple[str, str], ...] = ()
 
     @property
     def completas(self) -> bool:
@@ -179,7 +184,39 @@ def fechas_de_datos(datos: dict, archivo: str = "") -> FechasAtencion:
         primera_fecha=_la_primera_fecha(rips),
         urgencias=bool(urgencias),
         inicio_urgencias=min((u for u in urgencias if u is not None), default=None),
+        autorizaciones=_las_autorizaciones(datos),
     )
+
+
+# El campo del código en cada servicio del RIPS que lleva número de autorización.
+_CODIGO_DE_CADA_SERVICIO = (
+    ("consultas", "codConsulta"),
+    ("procedimientos", "codProcedimiento"),
+    ("medicamentos", "codTecnologiaSalud"),
+    ("otrosServicios", "codTecnologiaSalud"),
+)
+
+
+def _las_autorizaciones(datos: dict) -> tuple[tuple[str, str], ...]:
+    """(código, número de autorización tal como viene; "" si no trae) de cada servicio.
+
+    Se lee del JSON tal cual, no del modelo del motor: los medicamentos y los otros
+    servicios del modelo no guardan el número. Un servicio sin código no cuenta."""
+    vistos: list[tuple[str, str]] = []
+    for usuario in datos.get("usuarios") or []:
+        servicios = usuario.get("servicios") if isinstance(usuario, dict) else None
+        if not isinstance(servicios, dict):
+            continue
+        for lista, campo in _CODIGO_DE_CADA_SERVICIO:
+            for s in servicios.get(lista) or []:
+                if not isinstance(s, dict):
+                    continue
+                codigo = str(s.get(campo) or "").strip()
+                numero = s.get("numAutorizacion")
+                par = (codigo, "" if numero is None else str(numero).strip())
+                if codigo and par not in vistos:
+                    vistos.append(par)
+    return tuple(vistos)
 
 
 def _las_urgencias(rips) -> list[Optional[datetime]]:

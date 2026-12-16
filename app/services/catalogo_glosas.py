@@ -46,7 +46,13 @@ SOPORTE_QUE_PIDE_LA_CAUSAL: dict[str, tuple[str, ...]] = {
     "SO06": ("descripcion_quirurgica", "historia_clinica"),
     "SO07": ("hoja_administracion_medicamentos", "historia_clinica"),
     "SO08": ("pdx", "historia_clinica"),
-    "SO21": ("historia_clinica", "epicrisis"),
+    # 16-12-2026 (HUS0000585496, SANITAS): la SO21 objeta el número de autorización que
+    # trae el RIPS (SO2101 a SO2104), no la historia clínica. Con la historia y la epicrisis
+    # el motor buscaba el soporte genérico de las SO, y el escrito de tres SO2103 nombró el
+    # resultado, la descripción quirúrgica y la hoja de gasto. Se contesta con el RIPS y con
+    # la autorización, que en el HUS va en el PDE o en el OPF; el número lo busca
+    # `autorizacion_del_rips`. Lo propuso Claude (G-75).
+    "SO21": ("rips", "pde", "otros_procedimientos"),
     "SO37": ("otros_procedimientos", "historia_clinica"),
     "SO39": ("comprobante_recibido_cobro",),
     "SO40": ("registro_anestesia", "historia_clinica"),

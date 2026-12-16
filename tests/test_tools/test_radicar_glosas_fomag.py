@@ -521,13 +521,15 @@ function abrir(f){
     const tr = document.createElement('tr');
     tr.innerHTML = '<td>CC - 0000</td><td>' + r.servicio + '</td><td>' + r.desc + '</td><td>' + r.valor + '</td><td>'
       + r.cod + '</td><td>...</td><td>...</td><td>' + r.detalle + '</td><td>' + r.valor + '</td>'
-      + '<td><select><option value=""></option><option value="RE9901">RE9901 - El prestador informa que la glosa</option>'
-      + '<option value="RE9602">RE9602 - Glosa injustificada</option></select></td>'
+      + (CFG.listaVuetify ? '<td class="codrta1"></td>'
+         : '<td><select><option value=""></option><option value="RE9901">RE9901 - El prestador informa que la glosa</option>'
+           + '<option value="RE9602">RE9602 - Glosa injustificada</option></select></td>')
       + '<td><select></select></td><td><select></select></td>'
       + '<td><button class="edit">✏</button></td>'
       + '<td><input class="acepta"></td><td><input class="noacepta"></td><td></td>'
       + '<td><button class="clip">📎</button><input type="file" class="oculto"></td>'
       + '<td><button class="check">✓</button></td>';
+    if (CFG.listaVuetify) listaVuetify(i, tr, r);
     const sel = tr.querySelector('select');
     if (g) { sel.value = g.codigo; sel.disabled = true; ponerReiniciar(i, tr); }
     sel.onchange = () => { borrador[i].codigo = sel.value;
@@ -545,6 +547,41 @@ function abrir(f){
     if (chk) chk.onclick = () => guardarFila(i, tr);
     tb.appendChild(tr);
   });
+}
+// 16-12-2026, HUS0000585876: en Horus la «Cod. rta1» es un autocompletar de Vuetify
+// (v-autocomplete). Al abrirlo pinta solo los primeros códigos; los demás salen al bajar
+// o al escribir. Sin coincidencias dice «No data available».
+function listaVuetify(i, tr, r){
+  const td = tr.querySelector('td.codrta1');
+  td.innerHTML = '<div class="v-input v-autocomplete v-select"><div class="v-input__control">'
+    + '<div role="combobox" aria-haspopup="listbox" aria-expanded="false" class="v-input__slot">'
+    + '<div class="v-select__slot"><div class="v-select__selections"><input type="text" autocomplete="off">'
+    + '</div></div></div></div></div>';
+  const slot = td.querySelector('[role=combobox]'), caja = td.querySelector('input');
+  const codigos = CFG.listaVuetify.codigos, primeros = CFG.listaVuetify.primeros || 8;
+  let menu = document.getElementById('menu-vuetify');
+  if (!menu) { menu = document.createElement('div'); menu.id = 'menu-vuetify';
+    menu.className = 'v-menu__content'; menu.style.cssText = 'position:fixed;top:60px;left:10px;background:#fff;display:none';
+    document.body.appendChild(menu); }
+  function pintar(){
+    const q = caja.value.trim().toUpperCase();
+    const hay = codigos.filter((c) => c.toUpperCase().includes(q)).slice(0, primeros);
+    menu.innerHTML = '<div role="listbox">' + (hay.length
+      ? hay.map((c) => '<div class="v-list-item" role="option">' + c + '</div>').join('')
+      : '<div class="v-list-item">No data available</div>') + '</div>';
+    menu.querySelectorAll('[role=option]').forEach((o) => { o.onclick = () => escoger(o.textContent); });
+    menu.style.display = 'block'; slot.setAttribute('aria-expanded', 'true'); }
+  function escoger(texto){
+    const sel = td.querySelector('.v-select__selections');
+    sel.querySelectorAll('.v-select__selection').forEach((e) => e.remove());
+    const d = document.createElement('div'); d.className = 'v-select__selection'; d.textContent = texto;
+    sel.insertBefore(d, caja); caja.value = ''; menu.style.display = 'none';
+    slot.setAttribute('aria-expanded', 'false');
+    borrador[i].codigo = texto.split(' ')[0];
+    if (!CFG.sinAutollenar) tr.querySelector('.noacepta').value = r.valor; }
+  slot.onclick = pintar; caja.oninput = pintar;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { menu.style.display = 'none';
+    slot.setAttribute('aria-expanded', 'false'); } });
 }
 // 27-11-2026, el pantallazo de Yesid: guardado el renglón, el ✓ pasa a ser «Reiniciar glosa».
 // Oprimirlo borra la respuesta: es la trampa para que el robot nunca lo haga.
@@ -710,6 +747,33 @@ class TestEnElHorusDeMentira:
             "noAcepta": "117300",
         }
         assert (con_el_motor / "HUS0000580849.pdf").read_bytes().startswith(b"%PDF")
+
+    def test_la_lista_de_horus_que_solo_pinta_los_primeros_codigos(self, horus, con_el_motor):
+        """16-12-2026, HUS0000585876: el ensayo falló con «No pude dejar RE9901 en
+        «Cod. rta1»». La lista de Horus (Vuetify) pinta solo los primeros códigos y
+        RE9901 va al final: el robot ahora lo escribe para que la lista lo traiga."""
+        codigos = [f"RE{n:04d} - Código {n}" for n in range(101, 3001, 100)] + [
+            "RE9901 - El prestador informa que la glosa no procede"
+        ]
+        page = horus(listaVuetify={"codigos": codigos, "primeros": 8})
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        guardado = page.evaluate("window.__respuesta")["0"]
+        assert (guardado["codigo"], guardado["noAcepta"]) == ("RE9901", "117300")
+
+    def test_si_horus_no_trae_el_codigo_lo_dice_y_no_guarda_nada(self, horus, con_el_motor):
+        codigos = ["RE9502 - Glosa extemporánea", "RE9602 - Glosa injustificada"]
+        page = horus(listaVuetify={"codigos": codigos})
+        with pytest.raises(radicador_comun.RequierePersona) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert "no trae el código RE9901" in str(e.value)
+        assert "RE9502 - Glosa extemporánea" in str(e.value)
+        assert "RE9602 - Glosa injustificada" in str(e.value)
+        assert page.evaluate("window.__log") == []
 
     def test_dos_renglones_cada_uno_con_su_escrito(self, horus, con_el_motor):
         dos = {"radicado": "17590465", "valor": "$ 122.000", "renglones": [_GLUCO, _UNA]}

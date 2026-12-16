@@ -18079,11 +18079,13 @@ _SALIDAS_DE_LA_IA_5 = (
 _ENTRADAS_DE_LA_IA_5 = _Entradas(
     nombre=(
         "_anio_del_plan",
+        "_correcciones_previas",
         "_cups_del_texto",
         "_evidencia_leida",
         "_hechos_sin_hc",
         "_parcial",
         "_radicados",
+        "_rips_servicio",
         "_ubicacion",
         "codigo_det",
         "codigos_detectados",
@@ -23799,11 +23801,13 @@ class GlosaService:
         data: GlosaInput,
         *,
         _anio_del_plan,
+        _correcciones_previas,
         _cups_del_texto,
         _evidencia_leida,
         _hechos_sin_hc,
         _parcial,
         _radicados,
+        _rips_servicio,
         _ubicacion,
         codigo_det,
         codigos_detectados,
@@ -23961,6 +23965,26 @@ class GlosaService:
                 texto_base, str(getattr(data, "eps", "") or "")
             ):
                 _ubicacion = _ubic.sin_ofrecer(_ubicacion, "EL CERTIFICADO DE AGOTAMIENTO DEL SOAT")
+            # 16-12-2026 (HUS0000585496): una SO21 objeta el número de autorización que trae
+            # el RIPS. El motor lo busca en los PDF radicados (`autorizacion_del_rips`): lo
+            # hallado se nombra, lo que no se ofrece, y el gestor sabe en qué quedó.
+            if _ubicacion is None:
+                from app.services import autorizacion_del_rips as _aut
+
+                _de_la_autorizacion = _aut.ubicar_la_autorizacion(
+                    texto_base or texto_ia, codigo_det, _radicados, _rips_servicio, _cups_del_texto
+                )
+                if _de_la_autorizacion:
+                    _ubicacion = _de_la_autorizacion["ubicacion"]
+                    if _aut.dato_para_la_ia(_de_la_autorizacion):
+                        system_prompt = (
+                            system_prompt + "\n\n" + _aut.dato_para_la_ia(_de_la_autorizacion)
+                        )
+                    _correcciones_previas.extend(_de_la_autorizacion["notas"])
+                    logger.info(
+                        f"[SO21-AUTORIZACION] {codigo_det}: "
+                        + " | ".join(_de_la_autorizacion["datos"])[:300]
+                    )
             if _ubicacion and _ubicacion.get("citas"):
                 system_prompt = system_prompt + "\n\n" + _ubic.instruccion_para_la_ia(_ubicacion)
                 if _ubic.paginas_como_evidencia(_ubicacion):

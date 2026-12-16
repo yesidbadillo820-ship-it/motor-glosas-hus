@@ -14633,7 +14633,10 @@ function cargarConceptoDeFactura(keyOrId){
     }
     editor.value = textoFinal;
   }
-  // Auto-seleccionar la EPS si la conocemos
+  // Auto-seleccionar la EPS si la conocemos. La del concepto en pantalla queda
+  // guardada: si la lista de entidades todavía carga, `loadContratos` la pone al
+  // terminar (16-12-2026, HUS0000582761).
+  window._entidadDelConcepto = {plan: g.eps || '', corto: g.tercero_nombre || ''};
   seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
 }
 
@@ -14927,6 +14930,108 @@ function seguirLote(){
   _correrLote(faltan, (window._lote_resultados || []).slice());
 }
 
+// ═══ La lista de la Bandeja, una glosa tras otra (E2 del lote, 16-12-2026) ═══
+// Yesid, 16-12-2026: que el motor «lea el excel, identifique el problema de cada glosa,
+// encuentre la solución y radique por lote». En la Bandeja se pega la lista de facturas
+// (E1) y «Analizar estas N» manda aquí sus glosas: cada una se abre como con «Responder»
+// (`responderGlosa`) y corre su «Analizar todos», el de siempre, sin preguntar en cada
+// una: ya se preguntó una vez en la Bandeja. Lo que ya está respondido se trae como
+// está, sin IA. La que no abre o no trae conceptos se salta, y el letrero lo dice.
+// «Detener» para al terminar la glosa que va: ninguna queda a medias. Lo propuso Claude.
+var _COLA_ESPERA_MS = 30000;
+function _colaEsperarConceptos(ms){
+  var hasta = Date.now() + (ms || _COLA_ESPERA_MS);
+  return new Promise(function(listo){
+    (function mirar(){
+      var lista = window._factura_conceptos || [];
+      if(lista.length || Date.now() > hasta) listo(lista);
+      else setTimeout(mirar, 200);
+    })();
+  });
+}
+function _colaPintar(){
+  var C = window._cola;
+  var caja = document.getElementById('cola-letrero');
+  if(!C){ if(caja && caja.remove) caja.remove(); return; }
+  if(!caja){
+    caja = document.createElement('div');
+    caja.id = 'cola-letrero';
+    caja.setAttribute('role', 'status');
+    caja.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;max-width:380px;padding:10px 14px;'
+      + 'border-radius:10px;background:#0f172a;color:#fff;font-size:.85rem;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+    document.body.appendChild(caja);
+  }
+  var n = C.ids.length;
+  var fallas = C.fallas.map(function(f){ return escHtml((f.factura || ('glosa #' + f.id)) + ': ' + f.motivo); });
+  caja.innerHTML = C.activa
+    ? '<b>Lista de la Bandeja:</b> glosa ' + Math.min(C.i + 1, n) + ' de ' + n
+      + (C.factura ? ' (' + escHtml(C.factura) + ')' : '') + '. '
+      + (C.detener ? 'Se detiene al terminar esta.'
+        : '<button type="button" onclick="detenerLaCola()" style="margin-left:6px">Detener</button>')
+    : '<b>Terminó la lista:</b> ' + C.hechas.length + ' de ' + n + ' analizadas'
+      + (C.detener && C.hechas.length + C.fallas.length < n ? ' (se detuvo)' : '') + '.'
+      + (fallas.length ? '<br>Sin analizar: ' + fallas.join('; ') + '.' : '')
+      + ' <button type="button" onclick="cerrarLaCola()" style="margin-left:6px">Cerrar</button>';
+}
+function detenerLaCola(){
+  var C = window._cola;
+  if(!C || !C.activa) return;
+  C.detener = true;
+  _colaPintar();
+}
+function cerrarLaCola(){
+  if(window._cola && window._cola.activa) return;
+  window._cola = null;
+  _colaPintar();
+}
+async function analizarLaCola(ids){
+  if((window._cola && window._cola.activa) || (window._lote && window._lote.activo)){
+    toast('Ya hay un análisis corriendo', 'Espere a que termine o deténgalo para analizar la lista.', 'warning');
+    return false;
+  }
+  var C = window._cola = { ids: (ids || []).slice(0, 300), i: 0, activa: true, detener: false,
+                           hechas: [], fallas: [], factura: '' };
+  try{
+    for(; C.i < C.ids.length && !C.detener; C.i++){
+      var id = C.ids[C.i];
+      C.factura = '';
+      _colaPintar();
+      try{
+        window._factura_conceptos = [];
+        window._glosa_id_actual = null;
+        // Si la glosa no abre, responderGlosa avisa con un alert(), que
+        // dejaría la lista parada hasta un clic: aquí el aviso va a la lista.
+        var _alertaDeSiempre = window.alert, _loQueDijo = '';
+        window.alert = function(m){ _loQueDijo = String(m == null ? '' : m); };
+        try{ await responderGlosa(id); } finally { window.alert = _alertaDeSiempre; }
+        if(window._glosa_id_actual !== id){
+          C.fallas.push({ id: id, factura: '',
+                          motivo: 'no se pudo abrir' + (_loQueDijo ? ' (' + _loQueDijo + ')' : '') });
+          continue;
+        }
+        C.factura = (document.getElementById('f-factura') || {}).value || '';
+        _colaPintar();
+        var lista = await _colaEsperarConceptos();
+        if(!lista.length){
+          C.fallas.push({ id: id, factura: C.factura, motivo: 'no trae conceptos; analícela sola' });
+          continue;
+        }
+        if(await responderTodosLosConceptos({ sinPreguntar: true })) C.hechas.push(id);
+        else C.fallas.push({ id: id, factura: C.factura, motivo: '«Analizar todos» no corrió' });
+      }catch(e){
+        C.fallas.push({ id: id, factura: C.factura, motivo: (e && e.message) || String(e) });
+      }
+    }
+  } finally {
+    C.activa = false;
+    _colaPintar();
+    if(window.EMBEBIDA && EMBEBIDA.activa){
+      EMBEBIDA.avisar('cola', { total: C.ids.length, hechas: C.hechas.length, fallas: C.fallas.length });
+    }
+  }
+  return true;
+}
+
 // ═══ «Analizar todos» trae lo que ya está respondido (01-12-2026) ═══
 // Yesid: «que analizar todos se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA
 // TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A
@@ -15013,12 +15118,16 @@ function _loteItemGuardado(g, x){
   };
 }
 
-async function responderTodosLosConceptos(){
+// 16-12-2026 (E2 del lote): `opciones.sinPreguntar` lo usa la lista de la Bandeja
+// (`analizarLaCola`), que ya preguntó una vez por todas las facturas. Devuelve true si
+// el lote corrió y false si no se analizó nada.
+async function responderTodosLosConceptos(opciones){
+  opciones = opciones || {};
   var conceptos = window._factura_conceptos || [];
-  if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
+  if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return false; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
+    return false;
   }
   // Sin saber qué está guardado no se analiza nada: la IA cambiaría la respuesta de
   // la médica por la suya.
@@ -15028,12 +15137,12 @@ async function responderTodosLosConceptos(){
   }catch(e){
     toast('No se analizó nada', 'No se pudo leer lo que ya está respondido en la factura ('
       + ((e && e.message) || e) + '). Sin eso, la IA podría cambiar la respuesta de la médica. Intente de nuevo.', 'error');
-    return;
+    return false;
   }
   // Otro clic mientras se leía: el primero ya arrancó.
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
+    return false;
   }
   var partes = _lotePartir(conceptos, guardadas);
   var _analisis = _loteAgrupar(partes.analizar.slice()).length;
@@ -15052,7 +15161,7 @@ async function responderTodosLosConceptos(){
     aviso += 'No se analiza ninguno con IA.';
   }
   if(partes.traer.length) aviso += '\n\nPara volver a analizar uno con IA, ábralo en la lista y use «Analizar».';
-  if(!confirm(aviso)) return;
+  if(!opciones.sinPreguntar && !confirm(aviso)) return false;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -15076,7 +15185,7 @@ async function responderTodosLosConceptos(){
     return _loteItemGuardado(g, x);
   });
   // Arrancamos secuencialmente (evita saturar IA)
-  _correrLote(partes.analizar, previos);
+  return _correrLote(partes.analizar, previos).then(function(){ return true; });
 }
 
 async function procesarConceptosSecuencial(conceptos, idx, total, previos){
@@ -15141,6 +15250,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var g = conceptos[i];
     var n = g._lote_n || (i + 1);
     var key = g.concepto_id != null ? ('c'+g.concepto_id) : ('g'+g.id);
+    // 16-12-2026 (HUS0000582761): sin la lista de entidades, el concepto se analizaba
+    // como «OTRA / SIN DEFINIR» (ver `loadContratos`).
+    if(window._contratosCargando){ try{ await window._contratosCargando; }catch(_){} }
     cargarConceptoDeFactura(key);
     var editor = document.getElementById('f-glosa');
     var gemelos = g._gemelos || [];
@@ -20354,6 +20466,7 @@ async function responderGlosa(id){
     var epsSel = document.getElementById('eps-sel');
     if(epsSel && g.eps){
       epsSel.value = 'OTRA / SIN DEFINIR';
+      window._entidadDelConcepto = {plan: g.eps || '', corto: g.tercero_nombre || ''};
       seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
     }
 
@@ -21685,6 +21798,17 @@ function etiquetaEntidad(nombre){
   return NOMBRE_VISIBLE_ENTIDAD[String(nombre || '').toUpperCase().trim()] || nombre;
 }
 async function loadContratos(){
+  // 16-12-2026 (HUS0000582761, glosa #10113). El CL0101, primer concepto de «Analizar
+  // todos», salió con «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA» y los otros 22 con la
+  // entidad. Al abrir la factura desde la Bandeja (/?responder=<id>) el concepto se
+  // carga mientras esto todavía arma la lista: el desplegable solo tiene «OTRA / SIN
+  // DEFINIR», `seleccionarEntidadEnDesplegable` no encuentra con qué y el primer
+  // análisis se va sin entidad. Ahora quien va a leer la entidad («Analizar todos» y
+  // «Analizar») espera esta carga, y al terminar se vuelve a poner la entidad del
+  // concepto en pantalla (`window._entidadDelConcepto`). Si hay dos cargas a la vez,
+  // manda la última.
+  var _listo, _esta = new Promise(function(r){ _listo = r; });
+  window._contratosCargando = _esta;
   try{
     var r=await fetch('/contratos/',{headers:authH()});
     var data=await r.json();
@@ -21737,11 +21861,21 @@ async function loadContratos(){
       var s = par[0], v = par[1];
       if(v && Array.prototype.some.call(s.options, function(o){ return o.value === v; })) s.value = v;
     });
+    // 16-12-2026: el concepto que se cargó mientras se armaba la lista se queda con
+    // su entidad. Lo que ya estaba escogido no se toca.
+    var _pendiente = window._entidadDelConcepto;
+    if(_pendiente && (!sel.value || sel.value === 'OTRA / SIN DEFINIR')){
+      seleccionarEntidadEnDesplegable(_pendiente.plan, _pendiente.corto);
+    }
     // La guía conversacional copia este desplegable en su primer paso. Si
     // ya está pintada y todavía va en ese paso, se repinta para que las
     // entidades aparezcan sin que el gestor tenga que recargar.
     try{ if(PA_GUIA && PA_GUIA.arrancada && PA_GUIA.i === 0) paGuiaRender(); }catch(e){}
   }catch(e){ avisarNoCargo('los contratos', e); }
+  finally{
+    if(window._contratosCargando === _esta) window._contratosCargando = null;
+    _listo();
+  }
 }
 
 // ─── ANALIZAR AL ESTILO CLAUDE (19-10-2026) ──────────────────────────────
@@ -21916,6 +22050,7 @@ function paOlvidarLaGlosaAnterior(){
   var fp = document.getElementById('f-pdf');
   if(fp && fp.files && fp.files.length){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
   window._conceptoEnCurso = null;
+  window._entidadDelConcepto = null;
   window._conceptoClaveActual = null;
   window._concepto_modo_actual = null;
   window._concepto_valor_parcial = 0;
@@ -24365,6 +24500,9 @@ async function analizar(modoOverride){
       return reanalizarConIA(idActivo, true, plataAbierta);
     }
   }
+  // 16-12-2026: con la lista de entidades a medio cargar, el desplegable dice
+  // «OTRA / SIN DEFINIR» aunque el concepto tenga la suya (ver `loadContratos`).
+  if(window._contratosCargando){ try{ await window._contratosCargando; }catch(_){} }
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
   if(!eps){
@@ -41579,6 +41717,11 @@ function preAudModal(titulo, cuerpo){
   EMBEBIDA.alRecibir('responder', function(d){
     var id = parseInt(d.id, 10);
     if(id && typeof responderGlosa === 'function') responderGlosa(id);
+  });
+  // E2 del lote (16-12-2026): «Analizar estas N» de la lista pegada en la Bandeja.
+  EMBEBIDA.alRecibir('cola', function(d){
+    var ids = (d.ids || []).map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x > 0; });
+    if(ids.length && typeof analizarLaCola === 'function') analizarLaCola(ids);
   });
   // El tema de temporada sigue al de afuera (si allá se quita, aquí también).
   EMBEBIDA.alCambiarTemporada = function(clave){

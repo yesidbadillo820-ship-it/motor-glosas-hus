@@ -729,11 +729,94 @@ def _poner_pesos(page, celda, valor: int, nombre: str) -> None:
         raise RuntimeError(f"«{nombre}» quedó en {actual} y debía quedar en {valor}.")
 
 
+#: Un código de respuesta (RE9901, RE9602…) en el texto de una opción.
+_CODIGO_RE = re.compile(r"\bRE\d{4}\b", re.IGNORECASE)
+
+#: Las opciones de una lista que se abre aparte (Vuetify en Horus; Angular Material).
+_OPCIONES = (
+    ".v-menu__content [role=option], .v-menu__content .v-list-item, "
+    "[role=listbox] [role=option], mat-option"
+)
+
+
+def _opciones_a_la_vista(page) -> list[str]:
+    """El texto de las opciones que la lista abierta muestra, para decir qué ofreció."""
+    try:
+        textos = page.evaluate(
+            """(sel) => Array.from(document.querySelectorAll(sel))
+                .filter((e) => e.offsetParent !== null)
+                .map((e) => (e.innerText || '').trim().replace(/\\s+/g, ' '))
+                .filter(Boolean)""",
+            _OPCIONES,
+        )
+    except Exception:  # noqa: BLE001  # adorno: es solo para el mensaje; sin él, el error dice que no vio opciones
+        return []
+    vistas: list[str] = []
+    for t in textos or []:
+        if t not in vistas:
+            vistas.append(t[:60])
+    return vistas[:12]
+
+
+def _escoger_escribiendo(page, celda, codigo: str) -> tuple[bool, list[str]]:
+    """Escribe el código en la casilla de la lista y escoge la opción que lo trae.
+
+    16-12-2026, HUS0000585876: la «Cod. rta1» de Horus es un autocompletar de
+    Vuetify. Al abrirse pinta solo los primeros códigos de la lista, y los demás
+    salen al bajar o al escribir. El robot abría la lista, no veía RE9901 y se
+    rendía. Escribiendo el código, la lista lo trae arriba.
+
+    Devuelve si quedó escogido y, si no, las opciones que mostró la lista: con lo
+    escrito, o sin nada escrito si con lo escrito no salió ninguna."""
+    from responder_glosas_fomag import _primer_visible
+
+    caja = _primer_visible(celda.locator("input:not([type=hidden]):not([type=checkbox])"))
+    if caja is None:
+        return False, []
+    try:
+        caja.click(timeout=3000)
+        caja.fill("")
+        caja.type(codigo, delay=40)
+    except Exception:  # noqa: BLE001  # adorno: si no deja escribir, se prueba abrir la lista con un clic (lo de antes)
+        return False, []
+    opcion = None
+    fin = time.time() + 8
+    while time.time() < fin and opcion is None:
+        opcion = _primer_visible(page.locator(_OPCIONES).filter(has_text=codigo))
+        if opcion is None:
+            page.wait_for_timeout(250)
+    if opcion is None:
+        vistas = _opciones_a_la_vista(page)
+        if not any(_CODIGO_RE.search(v) for v in vistas):
+            # Con lo escrito no salió nada («No data available»): sin escribir, la
+            # lista dice qué códigos ofrece Horus para este renglón.
+            try:
+                caja.fill("")
+                page.wait_for_timeout(600)
+                vistas = _opciones_a_la_vista(page) or vistas
+            except Exception:  # noqa: BLE001  # adorno: solo para decir qué ofrecía la lista
+                pass
+        try:
+            page.keyboard.press("Escape")
+        except Exception:  # noqa: BLE001  # adorno: cierra la lista antes de seguir
+            pass
+        return False, vistas
+    for forzar in (False, True):
+        try:
+            opcion.click(timeout=3000, force=forzar)
+            break
+        except Exception:  # noqa: BLE001  # adorno: si el clic normal no entra, se prueba forzado; abajo se mira lo escogido
+            continue
+    page.wait_for_timeout(500)
+    return codigo.upper() in _valor_del_desplegable(celda).upper(), []
+
+
 def _elegir_codigo(page, celda, codigo: str) -> None:
     """El código en «Cod. rta1», y que se vea escogido.
 
-    Con una lista normal (`<select>`) se escoge su opción. Con la de Angular
-    (la de Horus) se usa la del robot de RATIFICADAS, que abre la lista y hace
+    Con una lista normal (`<select>`) se escoge su opción. Con la de Horus (un
+    autocompletar) se escribe el código para que la lista lo traiga y se escoge;
+    si así no sale, se usa la del robot de RATIFICADAS, que abre la lista y hace
     clic. Esa da por escogido el código si lo ve en el texto de la casilla, y en
     una lista normal ese texto trae todas las opciones: por eso la normal va
     aparte, y al final siempre se mira lo escogido."""
@@ -741,6 +824,7 @@ def _elegir_codigo(page, celda, codigo: str) -> None:
 
     if celda is None:
         raise RuntimeError("El renglón no tiene la casilla «Cod. rta1».")
+    vistas: list[str] = []
     lista = celda.locator("select")
     if lista.count() > 0:
         opciones = lista.first.locator("option")
@@ -756,9 +840,21 @@ def _elegir_codigo(page, celda, codigo: str) -> None:
             raise RequierePersona(f"La lista «Cod. rta1» de Horus no tiene el código {codigo}.")
         lista.first.select_option(value=valor)
     else:
-        _elegir_codigo_en_celda(page, celda, codigo)
+        escogido, vistas = _escoger_escribiendo(page, celda, codigo)
+        if not escogido and not vistas:
+            _elegir_codigo_en_celda(page, celda, codigo, nombre="Cod. rta1")
     if codigo.upper() not in _valor_del_desplegable(celda).upper():
-        raise RuntimeError(f"No pude dejar {codigo} en «Cod. rta1».")
+        if any(_CODIGO_RE.search(v) for v in vistas):
+            # La lista cargó y no trae el código: qué responder lo decide una persona.
+            raise RequierePersona(
+                f"La lista «Cod. rta1» de Horus no trae el código {codigo} para este "
+                f"renglón. Muestra: {'; '.join(vistas)}."
+            )
+        if vistas:
+            lo_que_ofrece = " La lista de Horus mostró: " + "; ".join(vistas) + "."
+        else:
+            lo_que_ofrece = " La lista de Horus no mostró ninguna opción."
+        raise RuntimeError(f"No pude dejar {codigo} en «Cod. rta1».{lo_que_ofrece}")
 
 
 def _llenar_renglon(page, form: Formulario, h: RenglonDeHorus, m: dict) -> None:

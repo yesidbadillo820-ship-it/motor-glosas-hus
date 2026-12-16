@@ -324,7 +324,17 @@
     return claves.map(function (k) { return esc(k.toLowerCase().replace(/_/g, ' ')) + ': ' + V2.num(l[k]); }).join('<br>');
   }
 
-  function mostrar(cont) {
+  // E3 del lote (16-12-2026): la lista de facturas pegada en la Bandeja llega en la
+  // dirección (#/radicar-entidades?facturas=…). Con ella, cada entidad muestra solo lo
+  // de esas facturas, y el paquete, el correo, el libro y «Ya las radiqué» usan eso.
+  var lista = '';
+  function conLaLista(sep) {
+    return lista ? sep + 'facturas=' + encodeURIComponent(lista) : '';
+  }
+
+  function mostrar(cont, params) {
+    lista = (params && params.get('facturas')) || '';
+    var cuantas = lista ? lista.split(',').filter(function (x) { return x; }).length : 0;
     cont.innerHTML =
       V2.cabeza(
         // 09-11-2026 (PN-26): antes «Radicación ante entidades». Son respuestas a
@@ -336,6 +346,12 @@
           'Arma el paquete y manda al libro de radicación lo que tiene robot. Donde se radica por correo, el motor puede enviarlo desde el buzón del hospital.',
         '<a class="btn-secondary" href="#/plazos">Radicación y plazos</a>'
       ) +
+      (lista
+        ? '<div class="bj-calificar rd-lista" id="rd-lista"><div class="bj-calificar-txt">' + V2.icono('lista') +
+          '<span><b>Solo las facturas de la lista pegada en la Bandeja' + (cuantas ? ' (' + V2.num(cuantas) + ')' : '') + '.</b> ' +
+          'Lo de cada entidad es lo de esas facturas: el paquete, el correo, el libro y «Ya las radiqué».</span></div>' +
+          '<span class="v2-acciones"><a class="btn-secondary btn-sm" href="#/radicar-entidades">Ver todas las facturas</a></span></div>'
+        : '') +
       '<div id="rd-entidades">' + V2.cargando('Contando lo abierto por entidad…') + '</div>' +
       '<div id="rd-lote"></div>';
     cargar(cont);
@@ -343,11 +359,13 @@
 
   function cargar(cont) {
     var div = cont.querySelector('#rd-entidades');
-    api('/radicacion/entidades')
+    api('/radicacion/entidades' + conLaLista('?'))
       .then(function (d) {
         var filas = d.entidades || [];
         if (!filas.length) {
-          div.innerHTML = V2.vacio('No hay glosas abiertas', 'Cuando lleguen glosas, aquí sale cada entidad con lo suyo.');
+          div.innerHTML = lista
+            ? V2.vacio('Ninguna factura de la lista tiene glosas abiertas', 'Puede que ya estén radicadas o cerradas. Con «Ver todas las facturas» sale cada entidad con lo suyo.')
+            : V2.vacio('No hay glosas abiertas', 'Cuando lleguen glosas, aquí sale cada entidad con lo suyo.');
           return;
         }
         div.innerHTML =
@@ -376,7 +394,7 @@
     var div = cont.querySelector('#rd-lote');
     div.innerHTML = V2.cargando('Leyendo las glosas de ' + esc(ent.entidad) + '…');
     div.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    api('/radicacion/entidades/lote?entidad=' + encodeURIComponent(ent.entidad))
+    api('/radicacion/entidades/lote?entidad=' + encodeURIComponent(ent.entidad) + conLaLista('&'))
       .then(function (d) {
         var gl = d.glosas || [];
         // Todas las calificadas LISTO que no están en el libro, aunque la tabla
