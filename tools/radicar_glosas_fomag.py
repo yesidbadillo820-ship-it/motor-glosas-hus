@@ -845,11 +845,22 @@ _JS_LISTA_VUE = r"""(c, [cod, escoger]) => {
   const patron = new RegExp('\\b' + cod.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
   const i = textos.findIndex((t) => patron.test(t));
   if (escoger && i >= 0) vm.selectItem(lista[i]);
+  // 16-12-2026, el ensayo de las 14:57: Vuetify cambia el valor (`internalValue`) en el
+  // acto, pero pasa lo escogido a `selectedItems` en el ciclo siguiente. Leído en el
+  // mismo instante, `selectedItems` seguía vacío. Cuenta lo uno o lo otro, y el valor
+  // puede ser el código o un número de Horus: se busca su código en la lista.
+  const valor = vm.internalValue !== undefined ? vm.internalValue : vm.lazyValue;
+  const valores = valor == null ? [] : (Array.isArray(valor) ? valor : [valor]);
+  const esElCodigo = (v) => (v !== null && typeof v === 'object')
+    ? patron.test(texto(v))
+    : patron.test(String(v)) || lista.some((it) => patron.test(texto(it))
+        && typeof it === 'object' && it !== null && leer(() => vm.getValue(it)) === String(v));
   return {
     vue: true, n: lista.length, esta: i >= 0,
     muestra: textos.slice(0, 8).map((t) => t.slice(0, 60)),
     cargando: !!vm.loading, apagada: !!vm.isDisabled, solo_lectura: !!vm.isReadonly,
-    escogido: (vm.selectedItems || []).some((it) => patron.test(texto(it))),
+    escogido: (vm.selectedItems || []).some((it) => patron.test(texto(it)))
+      || valores.some(esElCodigo),
   };
 }"""
 
@@ -958,7 +969,11 @@ def _escoger_en_la_lista_vue(page, celda, codigo: str) -> tuple[bool, dict, list
                 break
         if estado.get("esta"):
             estado = _lista_vue(celda, codigo, escoger=True)
-            page.wait_for_timeout(500)
+            # Lo escogido se pone al día en el ciclo siguiente de Vue: se vuelve a leer.
+            fin = time.time() + 3
+            while not estado.get("escogido") and time.time() < fin:
+                page.wait_for_timeout(300)
+                estado = _lista_vue(celda, codigo)
         elif caja is not None:
             try:
                 caja.fill("")  # que no quede lo escrito en la casilla

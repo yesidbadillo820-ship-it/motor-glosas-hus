@@ -555,7 +555,11 @@ function abrir(f){
 // que hace el clic en una opción. Este menú nunca se abre.
 //   alAbrir: Horus pide los códigos a su servidor al abrir la casilla (llegan después);
 //   alEscribir: los busca en su servidor con lo que se escribe (2 letras o más);
-//   envuelta: Horus envuelve la lista en un componente suyo (`__vue__` es el de afuera).
+//   envuelta: Horus envuelve la lista en un componente suyo (`__vue__` es el de afuera);
+//   conId: el valor de cada código es un número de Horus, no el código.
+// El ensayo de las 14:57 enseñó cómo cambia lo escogido en Vuetify 2: `selectItem` pone
+// el valor (`internalValue`) en el acto, y `selectedItems` y la casilla se ponen al día
+// en el ciclo siguiente, cuando corre su vigilante. Así lo hace esta lista.
 function listaVue(i, tr, r){
   const td = tr.querySelector('td.codrta1');
   td.innerHTML = '<div class="v-input v-autocomplete v-select"><div class="v-input__control">'
@@ -564,18 +568,21 @@ function listaVue(i, tr, r){
     + '</div></div></div></div></div>';
   const raiz = td.querySelector('.v-autocomplete'), caja = td.querySelector('input');
   const cfg = CFG.listaVue;
-  const todos = cfg.codigos.map((c) => ({text: c, value: c.split(' ')[0]}));
+  const todos = cfg.codigos.map((c, n) => ({text: c, value: cfg.conId ? 100 + n : c.split(' ')[0]}));
   const vm = {
     $el: raiz, items: [], loading: false, isDisabled: false, isReadonly: false, selectedItems: [],
+    lazyValue: null, get internalValue(){ return this.lazyValue; },
     getText(it){ return it.text; }, getValue(it){ return it.value; },
     selectItem(it){
-      this.selectedItems = [it]; window.__escogidos = (window.__escogidos || 0) + 1;
-      const sel = td.querySelector('.v-select__selections');
-      sel.querySelectorAll('.v-select__selection').forEach((e) => e.remove());
-      const d = document.createElement('div'); d.className = 'v-select__selection'; d.textContent = it.text;
-      sel.insertBefore(d, caja); caja.value = '';
-      borrador[i].codigo = it.value;
-      if (!CFG.sinAutollenar) tr.querySelector('.noacepta').value = r.valor; },
+      this.lazyValue = this.getValue(it); window.__escogidos = (window.__escogidos || 0) + 1;
+      borrador[i].codigo = it.text.split(' ')[0];
+      if (!CFG.sinAutollenar) tr.querySelector('.noacepta').value = r.valor;
+      setTimeout(() => {
+        this.selectedItems = [it];
+        const sel = td.querySelector('.v-select__selections');
+        sel.querySelectorAll('.v-select__selection').forEach((e) => e.remove());
+        const d = document.createElement('div'); d.className = 'v-select__selection'; d.textContent = it.text;
+        sel.insertBefore(d, caja); caja.value = ''; }, 60); },
   };
   if (cfg.alAbrir) {
     td.querySelector('[role=combobox]').addEventListener('click', () => {
@@ -834,8 +841,13 @@ class TestEnElHorusDeMentira:
 
     @pytest.mark.parametrize(
         "como",
-        [{"alAbrir": 1500}, {"alEscribir": True}, {"envuelta": True}],
-        ids=["la_pide_al_abrirla", "la_busca_con_lo_escrito", "envuelta_en_otro_componente"],
+        [{"alAbrir": 1500}, {"alEscribir": True}, {"envuelta": True}, {"conId": True}],
+        ids=[
+            "la_pide_al_abrirla",
+            "la_busca_con_lo_escrito",
+            "envuelta_en_otro_componente",
+            "el_valor_es_un_numero_de_horus",
+        ],
     )
     def test_la_lista_que_horus_llena_tarde_o_envuelve(self, horus, con_el_motor, como):
         page = horus(listaVue={"codigos": self._CODIGOS_DE_HORUS, **como})
