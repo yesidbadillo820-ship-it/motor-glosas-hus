@@ -521,7 +521,7 @@ function abrir(f){
     const tr = document.createElement('tr');
     tr.innerHTML = '<td>CC - 0000</td><td>' + r.servicio + '</td><td>' + r.desc + '</td><td>' + r.valor + '</td><td>'
       + r.cod + '</td><td>...</td><td>...</td><td>' + r.detalle + '</td><td>' + r.valor + '</td>'
-      + (CFG.listaVuetify ? '<td class="codrta1"></td>'
+      + (CFG.listaVuetify || CFG.listaVue ? '<td class="codrta1"></td>'
          : '<td><select><option value=""></option><option value="RE9901">RE9901 - El prestador informa que la glosa</option>'
            + '<option value="RE9602">RE9602 - Glosa injustificada</option></select></td>')
       + '<td><select></select></td><td><select></select></td>'
@@ -530,6 +530,7 @@ function abrir(f){
       + '<td><button class="clip">📎</button><input type="file" class="oculto"></td>'
       + '<td><button class="check">✓</button></td>';
     if (CFG.listaVuetify) listaVuetify(i, tr, r);
+    if (CFG.listaVue) listaVue(i, tr, r);
     const sel = tr.querySelector('select');
     if (g) { sel.value = g.codigo; sel.disabled = true; ponerReiniciar(i, tr); }
     sel.onchange = () => { borrador[i].codigo = sel.value;
@@ -547,6 +548,43 @@ function abrir(f){
     if (chk) chk.onclick = () => guardarFila(i, tr);
     tb.appendChild(tr);
   });
+}
+// 16-12-2026, HUS0000585876, el ensayo de las 14:22: el menú de la lista no pinta nada,
+// ni con el clic ni con lo escrito. La lista es un componente de Vuetify 2, y Vue lo deja
+// en `__vue__` de su elemento: ahí están sus códigos (`items`) y `selectItem`, que es lo
+// que hace el clic en una opción. Este menú nunca se abre.
+//   alAbrir: Horus pide los códigos a su servidor al abrir la casilla (llegan después);
+//   alEscribir: los busca en su servidor con lo que se escribe (2 letras o más);
+//   envuelta: Horus envuelve la lista en un componente suyo (`__vue__` es el de afuera).
+function listaVue(i, tr, r){
+  const td = tr.querySelector('td.codrta1');
+  td.innerHTML = '<div class="v-input v-autocomplete v-select"><div class="v-input__control">'
+    + '<div role="combobox" aria-haspopup="listbox" aria-expanded="false" class="v-input__slot">'
+    + '<div class="v-select__slot"><div class="v-select__selections"><input type="text" autocomplete="off">'
+    + '</div></div></div></div></div>';
+  const raiz = td.querySelector('.v-autocomplete'), caja = td.querySelector('input');
+  const cfg = CFG.listaVue;
+  const todos = cfg.codigos.map((c) => ({text: c, value: c.split(' ')[0]}));
+  const vm = {
+    $el: raiz, items: [], loading: false, isDisabled: false, isReadonly: false, selectedItems: [],
+    getText(it){ return it.text; }, getValue(it){ return it.value; },
+    selectItem(it){
+      this.selectedItems = [it]; window.__escogidos = (window.__escogidos || 0) + 1;
+      const sel = td.querySelector('.v-select__selections');
+      sel.querySelectorAll('.v-select__selection').forEach((e) => e.remove());
+      const d = document.createElement('div'); d.className = 'v-select__selection'; d.textContent = it.text;
+      sel.insertBefore(d, caja); caja.value = '';
+      borrador[i].codigo = it.value;
+      if (!CFG.sinAutollenar) tr.querySelector('.noacepta').value = r.valor; },
+  };
+  if (cfg.alAbrir) {
+    td.querySelector('[role=combobox]').addEventListener('click', () => {
+      vm.loading = true; setTimeout(() => { vm.loading = false; vm.items = todos; }, cfg.alAbrir); });
+  } else if (cfg.alEscribir) {
+    caja.addEventListener('input', () => { const q = caja.value.trim().toUpperCase();
+      vm.items = q.length >= 2 ? todos.filter((t) => t.text.toUpperCase().includes(q)) : []; });
+  } else { vm.items = todos; }
+  raiz.__vue__ = cfg.envuelta ? {$el: raiz, $children: [vm]} : vm;
 }
 // 16-12-2026, HUS0000585876: en Horus la «Cod. rta1» es un autocompletar de Vuetify
 // (v-autocomplete). Al abrirlo pinta solo los primeros códigos; los demás salen al bajar
@@ -690,6 +728,8 @@ def horus(navegador, tmp_path, monkeypatch):
         # Los avisos de mentira salen al instante: las esperas de Horus (30 y 15 s) sobran.
         monkeypatch.setattr(rgf, "ESPERA_DEL_ADJUNTO_S", 2)
         monkeypatch.setattr(rgf, "ESPERA_DEL_GUARDADO_S", 3)
+        # La lista de mentira carga en menos de 2 s: la espera de Horus (16 s) sobra.
+        monkeypatch.setattr(rgf, "ESPERA_DE_LA_LISTA_S", 4)
         return page
 
     return abrir
@@ -773,6 +813,56 @@ class TestEnElHorusDeMentira:
         assert "no trae el código RE9901" in str(e.value)
         assert "RE9502 - Glosa extemporánea" in str(e.value)
         assert "RE9602 - Glosa injustificada" in str(e.value)
+        assert page.evaluate("window.__log") == []
+
+    _CODIGOS_DE_HORUS = [f"RE{n:04d} - Código {n}" for n in range(101, 3001, 100)] + [
+        "RE9901 - El prestador informa que la glosa no procede"
+    ]
+
+    def test_la_lista_que_no_se_pinta_se_lee_de_su_componente(self, horus, con_el_motor):
+        """16-12-2026, HUS0000585876, el ensayo de las 14:22: la lista «Cod. rta1» no
+        mostró ninguna opción, ni con el clic ni con lo escrito. El robot ahora lee la
+        lista desde su componente de Vue y escoge ahí, como el clic en la opción."""
+        page = horus(listaVue={"codigos": self._CODIGOS_DE_HORUS})
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        guardado = page.evaluate("window.__respuesta")["0"]
+        assert (guardado["codigo"], guardado["noAcepta"]) == ("RE9901", "117300")
+        assert page.evaluate("window.__escogidos") == 1
+
+    @pytest.mark.parametrize(
+        "como",
+        [{"alAbrir": 1500}, {"alEscribir": True}, {"envuelta": True}],
+        ids=["la_pide_al_abrirla", "la_busca_con_lo_escrito", "envuelta_en_otro_componente"],
+    )
+    def test_la_lista_que_horus_llena_tarde_o_envuelve(self, horus, con_el_motor, como):
+        page = horus(listaVue={"codigos": self._CODIGOS_DE_HORUS, **como})
+        rgf.radicar(page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None)
+        assert page.evaluate("window.__respuesta")["0"]["codigo"] == "RE9901"
+
+    def test_si_la_lista_llega_vacia_lo_dice_y_no_guarda_nada(self, horus, con_el_motor):
+        """Si Horus no trae ningún código, no hay qué escoger: el robot para, dice
+        cuántos trajo y qué le pidió Horus a su servidor, y no guarda nada."""
+        page = horus(listaVue={"codigos": []})
+        with pytest.raises(RuntimeError) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert "Horus no trajo ningún código" in str(e.value)
+        assert "(0 códigos)" in str(e.value)
+        assert page.evaluate("window.__log") == []
+
+    def test_si_la_lista_no_trae_el_codigo_dice_lo_que_trae(self, horus, con_el_motor):
+        codigos = ["RE9502 - Glosa extemporánea", "RE9602 - Glosa injustificada"]
+        page = horus(listaVue={"codigos": codigos})
+        with pytest.raises(radicador_comun.RequierePersona) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert "no trae el código RE9901" in str(e.value)
+        assert "RE9502 - Glosa extemporánea" in str(e.value)
         assert page.evaluate("window.__log") == []
 
     def test_dos_renglones_cada_uno_con_su_escrito(self, horus, con_el_motor):
