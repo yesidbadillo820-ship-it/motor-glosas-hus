@@ -236,6 +236,49 @@ class TestEmparejar:
             rad.emparejar(objeciones, _escritos(*escritos))
 
 
+class TestElSimedPartioRenglones:
+    """16-12-2026, HUS0000583503: el SIMED mostró 16 objeciones y el motor tenía 13
+    renglones. Si el Dispensario partió renglones y la plata cuadra, cada parte va con el
+    escrito de su renglón; si queda duda, no se adivina."""
+
+    def test_las_partes_de_un_renglon_llevan_su_escrito(self):
+        escritos = _escritos((38300, "TEXTO A"), (254500, "TEXTO B"))
+        pares = rad.emparejar([_ob(1, 30000), _ob(2, 254500), _ob(3, 8300)], escritos)
+        assert [(o.num, e.detalle) for o, e in pares] == [
+            (1, "TEXTO A"),
+            (2, "TEXTO B"),
+            (3, "TEXTO A"),
+        ]
+
+    def test_renglones_iguales_con_el_mismo_escrito_no_estorban(self):
+        escritos = _escritos((200, "MISMO"), (200, "MISMO"), (50, "OTRO"))
+        pares = rad.emparejar([_ob(1, 100), _ob(2, 100), _ob(3, 200), _ob(4, 50)], escritos)
+        assert [(o.num, e.detalle) for o, e in pares] == [
+            (1, "MISMO"),
+            (2, "MISMO"),
+            (3, "MISMO"),
+            (4, "OTRO"),
+        ]
+
+    def test_dos_maneras_de_repartir_con_escritos_distintos_no_se_adivina(self):
+        escritos = _escritos((200, "A"), (200, "B"))
+        with pytest.raises(rc.RequierePersona, match="no se sabe qué va"):
+            rad.emparejar([_ob(1, 100), _ob(2, 100), _ob(3, 200)], escritos)
+
+    def test_si_los_totales_no_cuadran_dice_las_dos_listas(self):
+        escritos = _escritos((38300, "A"))
+        with pytest.raises(rc.RequierePersona) as e:
+            rad.emparejar([_ob(1, 38300), _ob(7, 5000)], escritos)
+        dice = str(e.value)
+        assert "En el SIMED: #1 $ 38.300; #7 $ 5.000 (total $ 43.300)" in dice
+        assert "(total $ 38.300)" in dice
+
+    def test_si_las_partes_no_suman_ningun_renglon_no_se_adivina(self):
+        escritos = _escritos((300, "A"), (300, "B"))
+        with pytest.raises(rc.RequierePersona, match="3 objeción"):
+            rad.emparejar([_ob(1, 250), _ob(2, 250), _ob(3, 100)], escritos)
+
+
 # ─── El robot: radicar con las pantallas del SIMED imitadas ─────────────────
 
 
