@@ -40,7 +40,7 @@ lee del registro de Windows.
    HUS5808490.
 3. Antes de escribir nada, comprueba:
    - que cada renglón de Horus sea uno del motor (código de glosa, valor y servicio);
-   - que ninguno esté contestado ya;
+   - que ninguno esté contestado ya con otro código de respuesta;
    - que cada renglón tenga su escrito y su código;
    - que el escrito quepa.
 
@@ -55,14 +55,27 @@ lee del registro de Windows.
    | Vr. inicial acepta prestador | lo aceptado: $ 0 (MG-25) |
    | Vr. inicial no acepta prestador | lo objetado menos lo aceptado |
    | ✓ | guarda el renglón: sale «Respuesta a glosa guardada con éxito!», el renglón queda bloqueado y el ✓ pasa a ser «Reiniciar glosa», que el robot **nunca** oprime |
-   | Archivo | el PDF radicable de la factura (`HUS0000580849.pdf`), **después del ✓**: sale «Adjunto cargado con éxito!» |
+   | Archivo | el PDF radicable de la factura (`HUS0000580849.pdf`), **después del ✓ y cuando el renglón ya quedó guardado**: sale «Adjunto cargado con éxito!» |
 
    El orden es el que hizo Yesid el 27-11-2026 con la grabadora abierta. Antes del ✓,
    Horus no recibe el PDF («Aun no existe una respuesta!») y borra lo escrito en el
    renglón: así se cayó el piloto (trabajo #51).
-5. Toma el pantallazo del formulario lleno y oprime **GUARDAR RESPUESTA**: sale
-   «Respuesta guardada con éxito.», Horus vuelve a la lista y la factura sale de
-   PENDIENTES.
+
+   Después del ✓, el robot espera hasta 30 segundos a que el ✓ pase a «Reiniciar
+   glosa» y a que se quite «Procesando Información». Solo entonces sube el PDF. Si
+   Horus todavía contesta «Aun no existe una respuesta!», espera y lo vuelve a subir,
+   hasta 3 veces. Así se cayó la HUS0000585876 el 16-12-2026, a las 15:58: el robot
+   subió el PDF mientras Horus seguía «Procesando», y el renglón quedó guardado sin el
+   PDF.
+
+   **Si el renglón ya está guardado** (de una corrida anterior que no terminó), el robot
+   compara lo guardado con lo del motor: el código, lo aceptado, lo no aceptado y el
+   escrito. Si todo es lo del motor, sigue desde ahí: sube el PDF y oprime GUARDAR
+   RESPUESTA, sin reiniciar el renglón ni escribir encima. Si algo es distinto, para
+   sin tocar nada.
+5. Toma el pantallazo del formulario lleno y oprime **GUARDAR RESPUESTA**. Tiene que
+   salir «Respuesta guardada con éxito.», y Horus vuelve a la lista. Después el robot
+   vuelve a buscar la factura en PENDIENTES. Solo si ya no está, la da por radicada.
 6. El motor deja la glosa **radicada**, con el pantallazo de prueba y el número de
    la cuenta en Horus (por ejemplo, FOMAG-17590465).
 
@@ -137,6 +150,12 @@ administrador) y una persona para el captcha.
 | En la consola: «no vi el aviso «Adjunto cargado»» | Horus no dijo nada del PDF. El robot sigue, y deja `FOMAG_<factura>_sin_adjunto_….png` con lo que muestra la casilla «Archivo». | Mirar ese pantallazo. |
 | «Horus no recibió el PDF del renglón después del ✓, y no se oprimió GUARDAR RESPUESTA» | El renglón quedó guardado, pero Horus dijo que no al PDF. La respuesta no salió. | Mirar Horus y resolverla en «Radicar respuestas». |
 | «El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa»» | El robot llegó a un renglón ya guardado. No lo toca: oprimir «Reiniciar glosa» borraría la respuesta. | Mirar la factura en Horus. |
+| En la consola: «el renglón … ya está guardado en Horus con la respuesta del motor: sigo con el PDF» | Una corrida anterior guardó el renglón y no alcanzó a subir el PDF (así quedó la HUS0000585876 el 16-12-2026). | Nada: el robot sube el PDF y oprime GUARDAR RESPUESTA. |
+| «El renglón … ya está guardado en Horus con otra respuesta (…). El robot no escribe encima ni lo reinicia» | Lo guardado en Horus no es lo del motor: otro código, otra plata u otro escrito. Entre paréntesis dice qué no coincide. | Mirar la factura en Horus. |
+| «Horus ya tiene N renglón(es) contestado(s) con otra respuesta» | Horus muestra el renglón contestado con un código distinto del que tiene el motor. | Mirar la factura en Horus. |
+| «Horus dijo que guardó el renglón, pero el ✓ no pasó a «Reiniciar glosa» en 30 segundos» | Horus se quedó guardando. No se subió el PDF ni se oprimió GUARDAR RESPUESTA. | Mirar Horus y resolverla en «Radicar respuestas»: «Sí quedó» o «No quedó». |
+| «Oprimí GUARDAR RESPUESTA y el formulario se cerró, pero Horus no dijo «Respuesta guardada con éxito.»» / «… y el formulario no se cerró» | Horus no confirmó la respuesta. | Mirar la factura en Horus y resolverla en «Radicar respuestas». |
+| «Oprimí GUARDAR RESPUESTA y Horus dijo «Respuesta guardada con éxito.», pero la factura … sigue en PENDIENTES» | Horus dijo que la guardó, pero no la sacó de PENDIENTES. | Mirar la factura en Horus y resolverla en «Radicar respuestas». |
 | «Sí quedó» en una dudosa que radicó una persona | Desde el 27-11-2026 la glosa dice «lo verificó …», no «Radicada por el robot». Si ya se había marcado radicada con su GI, no se repite la carpeta. | Nada: queda como fue. |
 
 ## 6. Si Horus cambia: la grabadora
