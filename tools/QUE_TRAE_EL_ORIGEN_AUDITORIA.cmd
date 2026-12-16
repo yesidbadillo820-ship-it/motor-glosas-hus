@@ -14,7 +14,9 @@ REM  el 16-12-2026: "informacion que nos ayude a verificar lo que sea un
 REM  docuemnto lo que sea que nos ayude como prueba".
 REM
 REM  Que hace, del origen:
-REM    1. que trae: archivos, tipos, GB, y las descargas a medias;
+REM    1. que trae: archivos, tipos, GB, y las descargas que Chrome dejo
+REM       sin confirmar (.crdownload): la que abre completa se lee como
+REM       cualquier Excel; la que no abre se dice, para volver a bajarla;
 REM    2. cuanto es copia de lo que ya estaba (por la huella SHA-256);
 REM    3. en cuales de las 1.741 glosadas (8.1) aparece algo: por el
 REM       nombre, por el texto de las paginas y dentro de los Excel, TXT,

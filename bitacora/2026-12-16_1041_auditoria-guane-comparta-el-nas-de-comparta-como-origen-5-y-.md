@@ -12,7 +12,8 @@ NAS de Comparta con el script del 11-12 y el 14-12.
 4.183 .xlsx (61 GB), 1.451 PDF (3,2 GB), 376 TXT (7,1 GB), 301 .crdownload (29,8 GB), 57 Word,
 52 PNG, 49 correos .eml, 20 .XLS viejos, 13 ZIP, 9 .xlsm y 4 JPG.
 - **Los 301 `.crdownload` son descargas que quedaron a medias.** Hay que volver a bajarlos del
-  NAS.
+  NAS. *(Corregido en la tarde: no quedaron a medias, son Excel completos; ver la nota de las
+  12:46.)*
 - D: tenía 291 GB libres. La copia a `D:\download_2026-12-16_NAS_COMPARTA_ENLACE_01` arrancó a
   las 10:01:46. Yesid preguntó dos veces qué hacer, porque robocopy no muestra nada mientras
   copia: se le dio un contador para otra ventana.
@@ -67,7 +68,9 @@ NAS de Comparta con el script del 11-12 y el 14-12.
 - **Yesid:**
   - que termine la copia y correr el bloque 2;
   - mandar los resúmenes `RESUMEN_PARA_EL_CHAT_…`;
-  - volver a bajar del NAS los 301 `.crdownload`.
+  - ~~volver a bajar del NAS los 301 `.crdownload`~~. Corregido en la tarde: abren completos
+    y son Excel. Solo se vuelven a bajar los que no se dejen leer
+    (`bitacora/2026-12-16_1246_auditoria-guane-comparta-lo-que-dijo-el-bloque-2-y-las-desca.md`).
 - **Cuando se fusione el PR:** correr `QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd` y mandar su
   `RESUMEN_PARA_EL_CHAT_ORIGEN_5_…`.
 - **Lo que no se abre solo, para mirarlo a mano:** los 20 .XLS viejos, las 56 imágenes y los
