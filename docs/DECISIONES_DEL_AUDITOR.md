@@ -13324,19 +13324,32 @@ aquí y pasa a su frente.
   - *Lo propuso Claude:*
     - el PDF que escribe junto al número del paciente otro tipo que el del RIPS (por
       ejemplo CC donde el RIPS dice TI) va en rojo, y la factura se retiene;
-    - si ese PDF se leyó con OCR, o trae los dos tipos, va en amarillo, porque puede ser
-      un error de lectura;
+    - se mira hoja por hoja (desde la versión (5)). Si la hoja que escribe el otro tipo
+      se leyó con OCR, va en amarillo, porque puede ser un error de lectura. Cuenta el
+      OCR del robot y también el que trae el escáner: letras invisibles encima de la
+      imagen. Si el PDF trae también el tipo del RIPS, también va en amarillo. El
+      hallazgo dice la hoja;
     - el RIPS con dos tipos para el mismo número va en rojo, y el RIPS con más de un
       paciente va en amarillo;
     - el PDF que escribe el número sin tipo no se compara, y la hoja SOPORTES dice «no
       lo escribe»;
     - la hoja donde las letras no traen el documento se vuelve a leer con OCR. Esa
-      segunda lectura solo rescata: no pone rojos.
-  - En ENV-241710 salió un solo caso, en amarillo: el PDE de HUS600053 dice CC y el RIPS
-    dice TI.
-  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (4)».
+      segunda lectura solo rescata: no pone rojos;
+    - la hoja escaneada donde la máquina no leyó el documento va en amarillo, y su imagen
+      va a la hoja MIRAR A OJO del Excel (versión 5). Así sale la CRC del hospital, que
+      se llena a mano.
+  - En ENV-241710 salió un solo caso: el PDE de HUS600053, con TI en el RIPS.
+    - La (4) lo puso en amarillo, «se leyó con OCR». Con el PDE real se vio que la CC
+      está en la hoja 2, la lista de chequeo del HUS (GFI-FAC-FO-04), en la letra del
+      PDF. El OCR era de la hoja 3, que no trae letras.
+    - La hoja 1, la autorización de NUEVA EPS, sí dice TI. Pero el OCR del escáner la
+      leyó pegada al número («71…»), y la máquina no la ve. Por eso no cuenta como
+      «trae los dos tipos». Si se leyera, saldría en amarillo.
+    - Con la (5) sale en rojo, y dice la hoja 2.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (5)».
 
-  *(16-12-2026 · lo propuso Claude al armar la versión (4))*
+  *(16-12-2026 · lo propuso Claude al armar la versión (4); la (5) lo mira hoja por
+  hoja, con la CRC y el PDE reales que mandó Yesid)*
 
 ### Motor de Glosas
 

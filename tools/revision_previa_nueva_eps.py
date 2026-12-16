@@ -46,6 +46,7 @@ El robot que radica (radicar_nueva_eps.py) corre esta misma revisión antes de s
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -62,7 +63,7 @@ import auditar_devoluciones_eps as ade  # noqa: E402
 import cruzar_autorizaciones_eps as cae  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "16-12-2026 (4)"  # la misma del robot que radica (radicar_nueva_eps.py)
+VERSION = "16-12-2026 (5)"  # la misma del robot que radica (radicar_nueva_eps.py)
 NIT_HUS = "900006037"
 # Pantallazo 3 de la guía del portal (16-12-2026): «FACTRAMED solo recibirá facturas con
 # fecha de inicio de prestación igual o posterior al 1 de septiembre de 2025».
@@ -114,6 +115,7 @@ NOMBRE_MALO = "NOMBRE DEL PDF FUERA DEL FORMATO"
 NIT_MALO = "NIT EQUIVOCADO EN EL NOMBRE DEL PDF"
 TIPO_DESCONOCIDO = "TIPO DE SOPORTE QUE NO ESTÁ EN EL ANEXO TÉCNICO 2"
 PACIENTE_NO_HALLADO = "NO SE HALLÓ EL DOCUMENTO DEL PACIENTE"
+PACIENTE_A_OJO = "HOJA ESCANEADA: EL DOCUMENTO SE MIRA A OJO"
 OTRO_PACIENTE_PDF = "EL PDF PARECE DE OTRO PACIENTE"
 TIPO_DOC_DISTINTO = "EL TIPO DE DOCUMENTO NO ES EL DEL RIPS"
 RIPS_DOS_TIPOS = "EL RIPS TRAE DOS TIPOS DE DOCUMENTO PARA EL MISMO NÚMERO"
@@ -145,6 +147,8 @@ QUE_HACER = {
     NOMBRE_MALO: "Renombrar el PDF como <TIPO>_900006037_<factura>.pdf.",
     NIT_MALO: "Renombrar el PDF con el NIT 900006037.",
     OTRO_PACIENTE_PDF: "Revisar el PDF: parece de otro paciente.",
+    PACIENTE_A_OJO: "Mirar la imagen en la hoja MIRAR A OJO: si el número escrito es el del RIPS, "
+    "no hay que hacer nada; si es otro, corregir el soporte.",
     TIPO_DOC_DISTINTO: "Revisar el tipo de documento del paciente y dejar el mismo en el RIPS "
     "y en los soportes.",
     RIPS_DOS_TIPOS: "Revisar el RIPS: el mismo número va con dos tipos de documento.",
@@ -177,6 +181,7 @@ class Soporte:
     paciente: str = ""  # «sí», «sí, con OCR», «no» o «no se leyó»
     tipo_doc: str = ""  # el tipo (CC, TI…) que el PDF escribe junto al número del paciente
     error: str = ""
+    mirar: int = 0  # la hoja escaneada que va a MIRAR A OJO (0: ninguna)
 
 
 @dataclass
@@ -369,38 +374,78 @@ def inventario(carpeta: Path) -> Envio:
 
 
 def _clase_primeras() -> str:
-    return f"NEPS-PRIMERAS-{HOJAS_PACIENTE}@{ade._lang_ocr() or 'sin-ocr'}"
+    # «-HOJAS» desde la versión (5): lo guardado antes no dice cómo se leyó cada hoja.
+    return f"NEPS-PRIMERAS-{HOJAS_PACIENTE}-HOJAS@{ade._lang_ocr() or 'sin-ocr'}"
+
+
+# Cómo se leyó cada hoja del comienzo del PDF. OCR_ESCANER son las letras invisibles que el
+# escáner deja encima de la imagen (modo de pintura 3): el PDF las trae como texto, pero son
+# OCR y pueden estar mal leídas. Así venían, en ENV-241710 (16-12-2026), la CRC de HUS600029
+# (el escáner leyó el número escrito a mano como «10c1SGL/S Zo») y la autorización del PDE
+# de HUS600053 («TI.» quedó como «71»).
+LETRA, OCR_ROBOT, OCR_ESCANER, IMAGEN, VACIA = "letra", "ocr", "escaner", "imagen", "vacia"
+DE_OCR = (OCR_ROBOT, OCR_ESCANER)  # el texto de la hoja salió de un OCR
+ESCANEADA = (OCR_ROBOT, OCR_ESCANER, IMAGEN)  # la hoja es una imagen
+
+
+def _letra_invisible(pg) -> bool:
+    """¿Las letras de la hoja son el OCR invisible del escáner (casi ninguna se ve)?"""
+    try:
+        trazos = pg.get_texttrace()
+    except Exception:  # noqa: BLE001 — PyMuPDF viejo u hoja rara: se lee como letra, igual que en la (4)
+        return False
+    visibles = invisibles = 0
+    for tr in trazos:
+        n = len(tr.get("chars") or ())
+        if tr.get("type") == 3 or tr.get("opacity") == 0:
+            invisibles += n
+        else:
+            visibles += n
+    return invisibles >= 20 and visibles < 20
+
+
+def _como_hoja(pg, texto: str) -> str:
+    """LETRA, OCR_ESCANER, IMAGEN o VACIA: lo que trae la hoja, antes del OCR del robot."""
+    if len(texto.strip()) >= 20:
+        return OCR_ESCANER if _letra_invisible(pg) else LETRA
+    return IMAGEN if pg.get_images() else VACIA
 
 
 def leer_primeras_hojas(ruta: Path, ocr: bool = True, forzar: bool = False, dpi: int = 200) -> dict:
-    """{'paginas', 'texto', 'ocr', 'error', 'fallo_ocr'} de las primeras hojas del PDF.
+    """{'paginas', 'texto', 'hojas', 'como', 'ocr', 'error', 'fallo_ocr'} de las primeras
+    hojas del PDF. 'hojas' trae el texto de cada hoja y 'como', cómo se leyó cada una
+    (LETRA, OCR_ROBOT, OCR_ESCANER, IMAGEN o VACIA). 'ocr' cuenta las hojas leídas con OCR,
+    el del robot o el que trae el escáner.
 
     Sin `forzar`, el OCR solo lee la hoja escaneada (sin letras y con imagen). Con `forzar`
     lee todas, aunque traigan letras: es la segunda mirada de `Lector.con_ocr`."""
+    vacio = {"paginas": 0, "texto": "", "hojas": [], "como": [], "ocr": 0}
     try:
         import fitz
     except ImportError:
-        return {"paginas": 0, "texto": "", "ocr": 0, "error": "falta pymupdf"}
+        return {**vacio, "error": "falta pymupdf"}
     try:
         doc = fitz.open(str(ruta))
     except Exception as e:  # noqa: BLE001
-        return {"paginas": 0, "texto": "", "ocr": 0, "error": f"no abre ({type(e).__name__})"}
-    partes, con_ocr, fallo = [], 0, False
+        return {**vacio, "error": f"no abre ({type(e).__name__})"}
+    partes, comos, fallo = [], [], False
     try:
         paginas = doc.page_count
         for n in range(min(paginas, HOJAS_PACIENTE)):
             pg = doc.load_page(n)
             texto = pg.get_text() or ""
-            if ocr and (forzar or (len(texto.strip()) < 20 and pg.get_images())):
+            como = _como_hoja(pg, texto)
+            if ocr and (forzar or como == IMAGEN):
                 leido = ade._ocr_pagina(pg, dpi)
                 fallo = fallo or leido is None
                 if leido:
-                    texto, con_ocr = leido, con_ocr + 1
+                    texto, como = leido, OCR_ROBOT
             partes.append(texto)
+            comos.append(como)
     finally:
         doc.close()
-    return {"paginas": paginas, "texto": "\f".join(partes), "ocr": con_ocr, "error": "",
-            "fallo_ocr": fallo}  # fmt: skip
+    return {"paginas": paginas, "texto": "\f".join(partes), "hojas": partes, "como": comos,
+            "ocr": sum(c in DE_OCR for c in comos), "error": "", "fallo_ocr": fallo}  # fmt: skip
 
 
 class Lector:
@@ -439,10 +484,12 @@ class Lector:
         se ve en la hoja. El dato puede ir en una imagen pegada sobre una hoja con letras:
         así se comprobó con un PDF armado, donde las letras no lo traen y el OCR sí. También
         puede ir con letras que el PDF no traduce a texto, aunque eso no se ha comprobado.
-        El OCR lee la hoja como se ve. Con un CRC real de ese envío falta confirmar cuál
-        de las dos causas era."""
+        El OCR lee la hoja como se ve. La CRC real de HUS600029, que mandó Yesid ese mismo
+        día, mostró una tercera causa: el formato del hospital (GFI-FAC-FO-02) se llena a
+        mano, y ni el OCR del escáner ni este leen letra a mano. Desde la versión (5) esa
+        hoja va a la hoja MIRAR A OJO del Excel (ver `imagen_para_mirar`)."""
         dpi = 300
-        clase = f"NEPS-OCR-{HOJAS_PACIENTE}-{dpi}@{ade._lang_ocr() or 'sin-ocr'}"
+        clase = f"NEPS-OCR-{HOJAS_PACIENTE}-{dpi}-HOJAS@{ade._lang_ocr() or 'sin-ocr'}"
         llave = self.cache._llave(clase, [ruta])
         dato = self.cache.datos.get(llave)
         if not isinstance(dato, dict):
@@ -719,31 +766,90 @@ def tipos_junto_al_documento(texto: str, numero: str) -> set[str]:
     return hallados
 
 
-def revisar_tipo_documento(f: Factura, s: Soporte, texto: str, con_ocr: bool) -> None:
+def _tipos_en_hojas(tipos: set[str], donde: dict[str, list[int]]) -> str:
+    """«CC (hoja 2)», «TI (hoja 1) y CC (hojas 2, 3)»."""
+    return " y ".join(
+        f"{t} (hoja{'s' if len(donde[t]) > 1 else ''} {', '.join(map(str, donde[t]))})"
+        for t in sorted(tipos)
+    )
+
+
+def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
     """¿El PDF escribe junto al número del paciente el mismo tipo que el RIPS? Yesid,
     16-12-2026: «QUE EL TIPO DE DOCUMENTO Y EL DOCUMENTO SEA EL MISMO EN TODOS LOS SOPORTES
     EN SUS PDF Y EN LOS JSON». Lo propuso Claude (P-332), mientras Yesid decide: rojo si el
-    PDF dice otro tipo; amarillo si se leyó con OCR o si el PDF trae también el del RIPS."""
+    PDF dice otro tipo; amarillo si la hoja que lo dice se leyó con OCR (el del robot o el
+    que trae el escáner) o si el PDF trae también el del RIPS.
+
+    Se mira hoja por hoja desde la versión (5). En la (4) bastaba una hoja con OCR para
+    decir «se leyó con OCR» de todo el PDF: en el PDE de HUS600053 (ENV-241710) la CC estaba
+    en la letra de la hoja 2 y la hoja con OCR era la 3, que no trae letras."""
     documentos = f.datos.get("documentos") or []
+    hojas = leido.get("hojas") or [leido.get("texto") or ""]
+    comos = leido.get("como") or [LETRA] * len(hojas)
     vistos: set[str] = set()
     for num in sorted({n for _t, n in documentos}):
         del_rips = {t for t, n in documentos if n == num and t}
-        escritos = tipos_junto_al_documento(texto, num)
-        if s.tipo == "FEV":
-            escritos |= {t for t, n in ade.extraer_documentos_fev(texto) if t and n == num}
-        vistos |= escritos
-        otros = escritos - del_rips
+        donde: dict[str, list[int]] = defaultdict(list)  # tipo → hojas que lo escriben
+        for i, texto in enumerate(hojas, 1):
+            escritos = tipos_junto_al_documento(texto, num)
+            if s.tipo == "FEV":
+                escritos |= {t for t, n in ade.extraer_documentos_fev(texto) if t and n == num}
+            for t in escritos:
+                donde[t].append(i)
+        vistos |= set(donde)
+        otros = set(donde) - del_rips
         if not del_rips or not otros:
             continue
-        tambien = escritos & del_rips
+        tambien = set(donde) & del_rips
+        hojas_otros = sorted({h for t in otros for h in donde[t]})
+        con_ocr = all(h <= len(comos) and comos[h - 1] in DE_OCR for h in hojas_otros)
         nombre = s.ruta.name
-        f.anotar(AMARILLO if con_ocr or tambien else ROJO, TIPO_DOC_DISTINTO,
-                 f"{nombre}: junto al documento {num} dice {' y '.join(sorted(otros))}"
-                 + (f" (y también {' y '.join(sorted(tambien))})" if tambien else "")
-                 + f"; el RIPS dice {' y '.join(sorted(del_rips))}"
-                 + (". Se leyó con OCR: puede ser un error de lectura." if con_ocr else "."),
-                 nombre, f"1 a {min(s.paginas, HOJAS_PACIENTE)}")  # fmt: skip
+        detalle = (
+            f"{nombre}: junto al documento {num} dice {_tipos_en_hojas(otros, donde)}"
+            + (f" y también {_tipos_en_hojas(tambien, donde)}" if tambien else "")
+            + f"; el RIPS dice {' y '.join(sorted(del_rips))}."
+        )
+        if con_ocr:
+            detalle += (
+                " Esa hoja es escaneada y se leyó con OCR: puede ser un error de lectura."
+                if len(hojas_otros) == 1
+                else " Esas hojas son escaneadas y se leyeron con OCR: puede ser un error de lectura."
+            )
+        else:
+            detalle += " Está en la letra del PDF, no en OCR."
+        f.anotar(AMARILLO if con_ocr or tambien else ROJO, TIPO_DOC_DISTINTO, detalle, nombre,
+                 ", ".join(map(str, hojas_otros)))  # fmt: skip
     s.tipo_doc = ", ".join(sorted(vistos)) if vistos else "no lo escribe"
+
+
+# Los rótulos impresos de la CRC del hospital (formato GFI-FAC-FO-02, «CERTIFICACIÓN DEL
+# PACIENTE POR SERVICIOS PRESTADOS EN LA ESE HUS»). Sus datos se escriben a mano.
+_RE_FORMATO_CRC = re.compile(r"GFI-FAC-FO-02|CERTIFICACION DEL PACIENTE|IDENTIFICADO CON")
+
+
+def _en_las_primeras(paginas: int) -> str:
+    """«en su única hoja», «en sus 2 hojas» o «en las primeras 3 hojas» (antes de la (5)
+    decía «en las primeras 1 hojas»)."""
+    n = min(paginas, HOJAS_PACIENTE)
+    if paginas > HOJAS_PACIENTE:
+        return f"en las primeras {n} hojas"
+    return "en su única hoja" if n == 1 else f"en sus {n} hojas"
+
+
+def _detalle_a_ojo(f: Factura, s: Soporte, texto: str, lector: Lector) -> str:
+    """El hallazgo de la hoja escaneada donde la máquina no leyó el documento del RIPS."""
+    docs = ", ".join(f"{t} {n}".strip() for t, n in f.datos.get("documentos") or [])
+    detalle = (
+        f"{s.ruta.name}: {_en_las_primeras(s.paginas)} no se leyó el "
+        f"documento del RIPS ({docs or 'sin documento'}), y la hoja {s.mirar} es escaneada"
+        f"{'' if lector.ocr else ' (corrida sin OCR)'}."
+    )
+    if s.tipo == "CRC" or _RE_FORMATO_CRC.search(_plano(texto)):
+        detalle += " La CRC del hospital se llena a mano, y la máquina no lee letra a mano."
+    else:
+        detalle += " Puede ir escrito a mano, o la imagen no se deja leer."
+    return detalle + " Mírela en la hoja MIRAR A OJO."
 
 
 def revisar_soportes(f: Factura, lector: Lector) -> None:
@@ -785,19 +891,24 @@ def revisar_soportes(f: Factura, lector: Lector) -> None:
             if _trae_paciente(otra["texto"], pacientes):
                 s.paciente = "sí, con OCR"
                 s.hojas_ocr = max(s.hojas_ocr, otra["ocr"])
-                revisar_tipo_documento(f, s, otra["texto"], con_ocr=True)
+                revisar_tipo_documento(f, s, otra)
                 continue
+        # La primera hoja escaneada donde no se leyó el documento va a MIRAR A OJO (versión 5).
+        escaneadas = [i for i, c in enumerate(leido.get("como") or [], 1) if c in ESCANEADA]
         if not texto.strip():
             s.paciente = "no se leyó"
+            s.mirar = escaneadas[0] if escaneadas else 0
             f.anotar(AMARILLO, PACIENTE_NO_HALLADO,
                      f"{nombre}: no se pudo leer el texto de las primeras hojas"
-                     f"{'' if lector.ocr else ' (corrida sin OCR)'}.", nombre, "1")  # fmt: skip
+                     f"{'' if lector.ocr else ' (corrida sin OCR)'}"
+                     + (f". La hoja {s.mirar} va en MIRAR A OJO." if s.mirar else "."),
+                     nombre, "1")  # fmt: skip
             continue
         if not pacientes:
             continue
         if any(_cifras_iguales(texto, p) for p in pacientes):
             s.paciente = "sí"
-            revisar_tipo_documento(f, s, texto, con_ocr=s.hojas_ocr > 0)
+            revisar_tipo_documento(f, s, leido)
             continue
         s.paciente = "no"
         _tipo, otro = ade.extraer_documento(texto)
@@ -805,9 +916,13 @@ def revisar_soportes(f: Factura, lector: Lector) -> None:
             f.anotar(ROJO, OTRO_PACIENTE_PDF,
                      f"{nombre}: en las primeras hojas el documento es {otro} y el del RIPS es "
                      f"{', '.join(pacientes)}.", nombre, f"1 a {min(s.paginas, HOJAS_PACIENTE)}")  # fmt: skip
+        elif escaneadas:
+            s.mirar = escaneadas[0]
+            f.anotar(AMARILLO, PACIENTE_A_OJO, _detalle_a_ojo(f, s, texto, lector), nombre,
+                     str(s.mirar))  # fmt: skip
         else:
             f.anotar(AMARILLO, PACIENTE_NO_HALLADO,
-                     f"{nombre}: en las primeras {min(s.paginas, HOJAS_PACIENTE)} hojas no aparece "
+                     f"{nombre}: {_en_las_primeras(s.paginas)} no aparece "
                      f"el documento del RIPS ({', '.join(pacientes)}).", nombre)  # fmt: skip
     if not fevs:
         f.anotar(ROJO, SIN_FEV, "SOPORTES no trae la FEV de esta factura.")
@@ -1115,6 +1230,96 @@ def _hoja(wb, nombre: str, cabecera: list[str], anchos: list[int], filas: list[l
     return ws
 
 
+# ─── MIRAR A OJO: la imagen de la hoja escaneada ─────────────────────────────
+# La CRC del hospital se llena a mano: «Yo ___ Identificado con T.I ___ C.C ___ / Otro ___
+# Cual? ___ No. ___ de ___, / con dirección de residencia ___». El recorte va del renglón
+# del nombre al de la dirección: trae el nombre, las casillas del tipo y el número. Si la
+# hoja no trae esos rótulos en sus letras (o viene girada), va la hoja entera, en pequeño.
+DPI_RECORTE, DPI_HOJA_ENTERA = 150, 90
+ANCHO_MAX, ALTO_MAX = 760, 540  # en píxeles: Excel no deja un renglón de más de 409 puntos
+
+
+def _caja_del_paciente(pg):
+    """El rectángulo del bloque del paciente en la CRC del hospital, o None."""
+    import fitz
+
+    palabras = sorted(pg.get_text("words"), key=lambda w: (w[1], w[0]))
+    arriba = next((w for w in palabras if _plano(w[4]).startswith("IDENTIFICAD")), None)
+    if arriba is None:
+        return None
+    abajo = next(
+        (w for w in palabras if _plano(w[4]).startswith("RESIDENCIA") and w[1] > arriba[3]), None
+    )
+    if abajo is None:
+        return None
+    alto = max(arriba[3] - arriba[1], 8.0)
+    r = pg.rect
+    caja = fitz.Rect(
+        r.x0 + r.width * 0.02,
+        max(r.y0, arriba[1] - 1.6 * alto),
+        r.x1 - r.width * 0.02,
+        min(r.y1, abajo[1] - 0.1 * alto),
+    )
+    return caja if caja.height > alto else None
+
+
+def imagen_para_mirar(ruta: Path, hoja: int) -> tuple[bytes, str]:
+    """(PNG en grises, qué muestra) de la hoja escaneada: el bloque del paciente de la CRC
+    si se hallan sus rótulos; si no, la hoja entera."""
+    import fitz
+
+    doc = fitz.open(str(ruta))
+    try:
+        pg = doc.load_page(hoja - 1)
+        caja = None if pg.rotation else _caja_del_paciente(pg)
+        if caja is not None:
+            pix = pg.get_pixmap(dpi=DPI_RECORTE, clip=caja, colorspace=fitz.csGRAY)
+            return pix.tobytes("png"), "el renglón del paciente"
+        pix = pg.get_pixmap(dpi=DPI_HOJA_ENTERA, colorspace=fitz.csGRAY)
+        return pix.tobytes("png"), "la hoja entera"
+    finally:
+        doc.close()
+
+
+def _hoja_mirar(wb, facturas: list[Factura]):
+    """La hoja MIRAR A OJO: una fila por hoja escaneada donde la máquina no leyó el
+    documento del paciente, con su imagen al lado del documento del RIPS."""
+    filas = [(f, s) for f in facturas for s in f.soportes if s.mirar]
+    datos = []
+    for f, s in filas:
+        crc = s.tipo == "CRC"
+        datos.append([
+            f.numero, s.ruta.name, s.mirar,
+            ", ".join(f"{t} {n}".strip() for t, n in f.datos.get("documentos") or []),
+            "¿El número escrito a mano es el del RIPS? ¿Marcaron el tipo (T.I, C.C u Otro)?"
+            if crc else "¿El documento del paciente que se ve es el del RIPS?",
+            "",
+        ])  # fmt: skip
+    ws = _hoja(wb, "MIRAR A OJO",
+               ["Factura", "Archivo", "Hoja", "Documento en el RIPS", "Qué mirar", "Imagen"],
+               [14, 30, 6, 18, 34, 110], datos)  # fmt: skip
+    ws.auto_filter.ref = None  # las imágenes no se mueven con el filtro: mejor sin filtro
+    try:
+        from openpyxl.drawing.image import Image as ImagenExcel
+    except ImportError:
+        ImagenExcel = None
+    for fila, (_f, s) in enumerate(filas, 2):
+        try:
+            if ImagenExcel is None:
+                raise ImportError("falta Pillow")
+            png, que = imagen_para_mirar(s.ruta, s.mirar)
+            img = ImagenExcel(io.BytesIO(png))
+        except Exception as e:  # noqa: BLE001
+            ws.cell(fila, 6, f"(no se pudo sacar la imagen: {type(e).__name__}; abra el PDF)")
+            continue
+        escala = min(1.0, ANCHO_MAX / img.width, ALTO_MAX / img.height)
+        img.width, img.height = int(img.width * escala), int(img.height * escala)
+        ws.add_image(img, f"F{fila}")
+        ws.row_dimensions[fila].height = img.height * 0.75 + 6
+        ws.cell(fila, 5).value = f"{ws.cell(fila, 5).value} (La imagen es {que}.)"
+    return ws
+
+
 LEEME = [
     "QUÉ ES: la revisión previa de un envío de NUEVA EPS antes de radicarlo en FACTRAMED.",
     "La pidió Yesid el 16-12-2026 (NE-12 a NE-18 de docs/DECISIONES_DEL_AUDITOR.md, 5.20).",
@@ -1128,12 +1333,16 @@ LEEME = [
     "LAS HOJAS:",
     "- RESUMEN: una fila por factura, con su veredicto.",
     "- HALLAZGOS: lo que no cuadra, en rojo, amarillo o gris (informativo), y qué hacer.",
+    "- MIRAR A OJO: la imagen de cada hoja escaneada donde la máquina no leyó el documento",
+    "  del paciente, al lado del documento del RIPS. La CRC del hospital se llena a mano, y",
+    "  la letra a mano no la lee ninguna máquina: se compara a ojo (versión 5).",
     "- ESTANCIA: los días cobrados de cada código de estancia contra los autorizados (NE-17).",
     "- AUTORIZACIONES PDE: lo que autoriza cada número de autorización del PDE.",
     "- SOLICITUDES ANEXO 3: lo que pidió el hospital y los correos con que se mandó.",
     "  Son prueba de que se pidió; no son autorizaciones (NE-17).",
     "- SERVICIOS RIPS: cada renglón del RIPS con su autorización y cómo quedó en el cruce.",
-    "- SOPORTES: cada PDF, su tipo, sus hojas, si trae el documento del paciente y con qué",
+    "- SOPORTES: cada PDF, su tipo, sus hojas, cuántas de las 3 primeras se leyeron con OCR",
+    "  (el del robot o el que trae el escáner), si trae el documento del paciente y con qué",
     "  tipo (CC, TI, RC…) lo escribe, al lado del tipo que dice el RIPS.",
     "- AVISOS CUV: las notificaciones del Ministerio en el ResultadosDoker.",
     "- SIN FACTURA: archivos del envío que no se suben (no dicen de qué factura son).",
@@ -1146,8 +1355,9 @@ LEEME = [
     "- FACTRAMED solo recibe atenciones desde el 01-09-2025 (aviso del portal).",
     "- El tipo y el número de documento del paciente tienen que ser los mismos en el RIPS",
     "  y en cada PDF (lo pidió Yesid el 16-12-2026). El PDF que escribe otro tipo junto al",
-    "  número va en rojo; si se leyó con OCR o trae también el del RIPS, en amarillo. Lo",
-    "  propuso Claude (P-332) mientras Yesid decide.",
+    "  número va en rojo; si la hoja que lo dice se leyó con OCR (el del robot o el que trae",
+    "  el escáner) o el PDF trae también el del RIPS, en amarillo. El hallazgo dice la hoja.",
+    "  Lo propuso Claude (P-332) mientras Yesid decide.",
     "- El RIPS con dos tipos para el mismo número va en rojo; con más de un paciente, en",
     "  amarillo (P-332).",
     "- Si el documento no aparece en las letras del PDF, se vuelve a mirar la hoja con OCR",
@@ -1155,6 +1365,8 @@ LEEME = [
     "",
     "LO QUE NO SE PUEDE ASEGURAR:",
     "- Lo leído con OCR puede traer errores: el amarillo de «no se halló» puede ser del OCR.",
+    "- Las letras que trae un PDF escaneado son el OCR del escáner, no lo que se ve: el robot",
+    "  las cuenta como OCR. La letra a mano no la lee ni ese OCR ni el del robot.",
     "- El documento del paciente se busca en las primeras 3 hojas de cada PDF.",
     "- El tipo solo se compara donde el PDF lo escribe pegado al número del paciente. Si no",
     "  lo escribe, la hoja SOPORTES dice «no lo escribe».",
@@ -1222,6 +1434,7 @@ def escribir_excel(env: Envio, salida: Path, hoy: date | None = None, avisar=pri
           [14, 10, 30, 80, 34, 8, 45],
           [[h.factura, h.nivel, h.tipo, h.detalle, h.archivo, h.pagina, h.que_hacer]
            for f in facturas for h in f.hallazgos], color_col=1)  # fmt: skip
+    _hoja_mirar(wb, facturas)
     _hoja(wb, "ESTANCIA",
           ["Factura", "Código", "Días cobrados", "Días con autorización", "Autorizados en el PDE",
            "Días sin autorizar", "Valor sin autorizar", "Autorizaciones del PDE",

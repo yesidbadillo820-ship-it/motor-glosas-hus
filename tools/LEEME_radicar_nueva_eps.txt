@@ -1,5 +1,5 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 16-12-2026 (4).
+Versión del robot: 16-12-2026 (5).
 Guía armada el 16-12-2026.
 
 =====================================================================
@@ -12,8 +12,15 @@ nada, revisa cada factura:
   - los PDF de los soportes, también los escaneados (con OCR);
   - que el tipo (CC, TI, RC...) y el número de documento del paciente
     sean los mismos en el RIPS y en cada PDF. Lo pidió Yesid el
-    16-12-2026. El PDF que escribe otro tipo sale en rojo; si se leyó
-    con OCR, en amarillo (P-332, mientras Yesid decide);
+    16-12-2026. Se mira hoja por hoja (versión 5): si la hoja que
+    escribe otro tipo está en la letra del PDF, sale en rojo; si es
+    escaneada y se leyó con OCR (el del robot o el que trae el
+    escáner), en amarillo. El hallazgo dice la hoja (P-332, mientras
+    Yesid decide);
+  - la hoja escaneada donde la máquina no leyó el documento del
+    paciente va al Excel, a la hoja MIRAR A OJO, con su imagen al lado
+    del documento del RIPS (versión 5). La CRC del hospital se llena a
+    mano, y la letra a mano no la lee ninguna máquina;
   - que cada servicio del RIPS lleve su autorización, y que la autorización
     sea de ese servicio y no de otro;
   - en una internación, que no haya dos números de autorización para la
@@ -111,7 +118,9 @@ Paso 3. Opción 1, REVISAR. Escriba o pegue la carpeta del envío. No abre
         el portal. Al terminar quedan dos Excel en la carpeta de salida:
           REVISION_PREVIA_NUEVA_EPS_<ENV>_<DDMMAAAA>.xlsx
             cada factura en verde (LISTA), amarillo o rojo (RETENIDA),
-            con lo que se encontró y «Qué hacer»;
+            con lo que se encontró y «Qué hacer». La hoja MIRAR A OJO
+            trae la imagen de cada hoja escaneada donde la máquina no
+            leyó el documento del paciente, para compararla con el RIPS;
           RADICACION_NUEVA_EPS_<DDMMAAAA>.xlsx
             lo que se subiría y lo que no.
         Mírelos antes de seguir. Lo que salga en rojo se corrige en la
@@ -182,7 +191,8 @@ SI ALGO FALLA
   archivos de la lista de arriba van juntos.
 - No instala los paquetes o el navegador: revise el internet del equipo.
 - No se pudo instalar Tesseract: el robot trabaja igual. Los PDF con
-  texto se leen; los escaneados salen en amarillo para mirarlos a mano.
+  texto se leen; los escaneados salen en amarillo para mirarlos a mano,
+  en la hoja MIRAR A OJO del Excel.
 - El navegador del robot no abre el portal: córralo con el Chrome del
   equipo. PowerShell normal, sin administrador:
 

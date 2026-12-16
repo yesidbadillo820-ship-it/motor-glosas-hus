@@ -119,10 +119,13 @@ def test_los_botones_de_adentro_que_llevan_a_otra_pagina_pasan_por_afuera():
         "EMBEBIDA.ir(\\'/importar-recepcion\\')",
     ):
         assert llamada in CLASICA, llamada
-    # Solo quedan los dos del menú lateral, que adentro no se ve, y los dos
-    # textos con que aplicarRestriccionesRol() los reconoce.
+    # Solo quedan los dos del menú lateral, que adentro no se ve. Hasta el
+    # 16-12-2026 había dos más: los textos con que aplicarRestriccionesRol()
+    # los saltaba. El arreglo de la CSP (#1538) los quitó, porque snPantallaDe()
+    # no les halla pantalla y el «if(!tab) return;» ya los salta.
     sueltos = re.findall(r"location\.href\s*=\s*\\?'/(?:importar|preauditoria)", CLASICA)
-    assert len(sueltos) == 4, sueltos
+    assert len(sueltos) == 2, sueltos
+    assert "var tab = snPantallaDe(btn);\n    if(!tab) return;" in CLASICA
 
 
 # ── El menú de la nueva ya no sale ───────────────────────────────────────
