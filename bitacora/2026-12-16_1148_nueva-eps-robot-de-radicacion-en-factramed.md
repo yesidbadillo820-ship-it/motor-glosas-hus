@@ -69,19 +69,28 @@ error del robot:
   su propia carpeta y avisa si falta, y el lanzador no arranca sin él. Es la versión
   «16-12-2026 (2)».
 - Con el ZIP nuevo descomprimido aparte, un caso igual con números inventados salió
-  LISTA, y RETENIDA cuando se le quitó el catálogo. Falta lo que confirma de verdad:
-  la nueva corrida de Yesid con ENV-241710. Su lectura de los PDF queda guardada, así
-  que esta vez no los vuelve a leer y debería tardar menos.
-- Lo que no se sabe todavía: qué son el otro rojo y el amarillo de HUS601528, el rojo
-  de HUS600046 y los 2 o 3 amarillos de cada factura LISTA. Eso lo dice el Excel
+  LISTA, y RETENIDA cuando se le quitó el catálogo.
+- **Comprobado con el caso real.** Yesid volvió a correr la opción 1 con el ZIP nuevo
+  a las 13:08. Tardó 2 segundos, porque la lectura de los PDF quedó guardada.
+  HUS601528 salió LISTA (antes 2 rojos y 1 amarillo, ahora 0 rojos y 2 amarillos):
+  los dos rojos eran por el catálogo que faltaba. El envío quedó en 17 LISTAS y 1
+  RETENIDA, HUS600046 (1 rojo y 4 amarillos).
+- Lo que no se sabe todavía: qué es el rojo de HUS600046 y qué son los 2 o 3
+  amarillos de cada factura. Eso lo dice el Excel
   `REVISION_PREVIA_NUEVA_EPS_ENV-241710_16122026.xlsx`.
+- Otro arreglo de esa tarde: si el Excel de la corrida anterior sigue abierto, Windows
+  no deja reemplazarlo, y el robot se paraba al final con un error, ya con todo
+  revisado. No le pasó a Yesid porque lo cerró antes, pero lo tenía abierto cuando
+  mandó las imágenes. Ahora el robot deja el Excel al lado, con la hora
+  (`…_16122026_131500.xlsx`), y lo dice. Va en la versión
+  «16-12-2026 (3)», que todavía no se le ha mandado: viaja en el próximo ZIP.
 
 #### PENDIENTE
 
-- Yesid: volver a correr la opción 1 con el ZIP nuevo (versión «16-12-2026 (2)») y
-  mandar `REVISION_PREVIA_NUEVA_EPS_ENV-241710_16122026.xlsx`.
-- [Qué son el otro rojo y el amarillo de HUS601528, el rojo de HUS600046 y los
-  amarillos de las LISTAS]. Lo dice ese Excel.
+- Yesid: mandar `REVISION_PREVIA_NUEVA_EPS_ENV-241710_16122026.xlsx`, el de la
+  corrida de las 13:08.
+- [Qué es el rojo de HUS600046 y qué son los 2 o 3 amarillos de cada factura]. Lo
+  dice ese Excel.
 - ENV-241710 está en el PC de cartera (trae RIPS\ y SOPORTES\). El piloto va en el PC
   de NUEVA EPS (NE-05): para ese día hay que copiar la carpeta allá.
 - [Si el lector de escaneados (Tesseract) se instala en el PC de NUEVA EPS]. Sin él,
@@ -132,3 +141,5 @@ error del robot:
     `tarifas_propias_hus.json.gz`, y la guía los nombra.
   - 7 pruebas nuevas con el caso de HUS601528, con otros números: el cruce con y sin
     catálogo, la revisión previa, la carpeta del ZIP con y sin catálogo y el aviso.
+- El Excel abierto: `guardar_libro()` en `tools/revision_previa_nueva_eps.py` (lo usan
+  los dos Excel del robot), versión «16-12-2026 (3)» y 2 pruebas.

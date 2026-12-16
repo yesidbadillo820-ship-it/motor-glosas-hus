@@ -568,3 +568,29 @@ def test_no_lee_las_variables_ni_escribe_claves(mod):
     fuente = _MOTOR.read_text(encoding="utf-8")
     assert "getpass" not in fuente and "os.environ" not in fuente
     assert os.sep  # el módulo carga en cualquier sistema
+
+
+# --------------------------- el Excel abierto --------------------------------
+
+
+def test_si_el_excel_esta_abierto_lo_deja_al_lado_y_lo_dice(mod, tmp_path, monkeypatch):
+    """En Windows, un Excel abierto no se deja reemplazar: la corrida no se cae al
+    final, deja el Excel con la hora y no toca el que está abierto."""
+    openpyxl = pytest.importorskip("openpyxl")
+    ruta = tmp_path / "REVISION_PREVIA_NUEVA_EPS_ENV-240001_16122026.xlsx"
+    ruta.write_bytes(b"el que tiene abierto")
+    real = Path.replace
+
+    def abierto(self, destino):
+        if Path(destino) == ruta:
+            raise PermissionError(13, "El archivo está abierto en Excel")
+        return real(self, destino)
+
+    monkeypatch.setattr(Path, "replace", abierto)
+    avisos = []
+    otra = mod.guardar_libro(openpyxl.Workbook(), ruta, avisos.append)
+    assert otra.parent == ruta.parent and otra.name.startswith(ruta.stem + "_")
+    assert ruta.read_bytes() == b"el que tiene abierto"
+    assert openpyxl.load_workbook(otra).sheetnames
+    assert not list(tmp_path.glob("*.tmp.xlsx"))
+    assert len(avisos) == 1 and ruta.name in avisos[0] and otra.name in avisos[0]
