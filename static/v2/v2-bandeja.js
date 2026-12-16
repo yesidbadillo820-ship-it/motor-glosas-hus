@@ -74,7 +74,29 @@
   ];
 
   // Coordinación abre con todas; el gestor, con las suyas (P-149).
-  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, para_aprobar: false, estado: '', causal: '', entidad: '', q: '', pagina: 1 };
+  // `facturas`: la lista pegada (E1 del lote, 16-12-2026), como HUS0000585496 separadas por coma.
+  var filtros = { alcance: null, pestana: 'abiertas', vista: 'abiertas', veredicto: '', vence: false, vencidas: false, para_aprobar: false, estado: '', causal: '', entidad: '', q: '', facturas: '', pagina: 1 };
+
+  // ── La lista de facturas pegada (E1 del lote, 16-12-2026) ─────────────
+  // Yesid, 16-12-2026: que el motor «lea el excel, identifique el problema de
+  // cada glosa, encuentre la solución y radique por lote». El primer paso: pegar
+  // la columna de facturas del Excel y ver solo esas. La misma lectura que el
+  // motor (`bandeja_glosas.facturas_de_la_lista`): una factura entera por pedazo
+  // (HUS0000585496, HUS585496 o 585496), sin repetir y hasta 300.
+  var MAX_FACTURAS_PEGADAS = 300;
+  function facturasDeLaLista(texto) {
+    var vistas = [];
+    String(texto || '')
+      .split(/[\s,;|]+/)
+      .forEach(function (pedazo) {
+        var m = /^(?:HUS[-_]?)?(\d{4,12})$/i.exec(pedazo.trim());
+        if (!m || vistas.length >= MAX_FACTURAS_PEGADAS) return;
+        var n = String(parseInt(m[1], 10));
+        var canonica = 'HUS' + (n.length >= 10 ? n : ('0000000000' + n).slice(-10));
+        if (vistas.indexOf(canonica) < 0) vistas.push(canonica);
+      });
+    return vistas;
+  }
   var elegida = null;
   // Al volver a la bandeja, la fila de la glosa abierta se deja a la vista (F-07).
   var restaurarFila = false;
@@ -163,6 +185,7 @@
     if (filtros.causal) p.set('causal', filtros.causal);
     if (filtros.entidad) p.set('entidad', filtros.entidad);
     if (filtros.q) p.set('q', filtros.q);
+    if (filtros.facturas) p.set('facturas', filtros.facturas);
     if (filtros.pagina > 1) p.set('pagina', String(filtros.pagina));
     var g = glosa === undefined ? elegida : glosa;
     if (g) p.set('glosa', g);
@@ -211,6 +234,7 @@
     if (params.has('entidad')) filtros.entidad = String(params.get('entidad') || '').trim();
     else if (V2.entidad()) filtros.entidad = V2.entidad();
     filtros.q = params.get('q') || '';
+    filtros.facturas = facturasDeLaLista(params.get('facturas') || '').join(',');
     var pagina = parseInt(params.get('pagina'), 10);
     filtros.pagina = pagina > 0 ? pagina : 1;
     var glosa = params.get('glosa') || '';
@@ -235,7 +259,8 @@
       (filtros.estado ? '&estado=' + filtros.estado : '') +
       (filtros.causal ? '&causal=' + filtros.causal : '') +
       (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
-      (filtros.q ? '&q=' + encodeURIComponent(filtros.q) : '')
+      (filtros.q ? '&q=' + encodeURIComponent(filtros.q) : '') +
+      (filtros.facturas ? '&facturas=' + encodeURIComponent(filtros.facturas) : '')
     );
   }
 
@@ -255,12 +280,15 @@
         'Bandeja de glosas',
         'Escoja una glosa: a la derecha sale el caso, lo que dice el motor del escrito, los soportes que la glosa necesita ' +
           'y todo lo que se puede hacer con ella.',
-        '<button type="button" class="btn-secondary" id="bj-csv">' + icono('descargar') + 'Bajar la lista</button>' +
+        '<button type="button" class="btn-secondary" id="bj-pegar" title="Pegue la columna de facturas de un Excel y vea solo esas">' +
+          icono('lista') + 'Pegar facturas</button>' +
+          '<button type="button" class="btn-secondary" id="bj-csv">' + icono('descargar') + 'Bajar la lista</button>' +
           // 12-11-2026: consulta solo mira; «Analizar glosa» no está en su menú.
           (V2.puedeEditar() ? '<a class="btn-primary" href="#/analizar">' + icono('mas') + 'Analizar una glosa nueva</a>' : '')
       ) +
       '<div class="bj-pestanas" role="tablist" aria-label="Qué glosas ver" id="bj-pestanas"></div>' +
       '<div class="bj-calificar oculto" id="bj-calificar"></div>' +
+      '<div class="bj-calificar bj-lote oculto" id="bj-lote" role="status"></div>' +
       '<div class="v2-filtros bj-filtros">' +
       '<span class="v2-cal-vistas oculto" id="bj-alcance" role="group" aria-label="De quién"></span>' +
       '<select class="v2-control" id="bj-causal" aria-label="Causal"><option value="">Todas las causales</option>' +
@@ -301,6 +329,9 @@
     });
     cont.querySelector('#bj-csv').onclick = function () {
       bajarCsv(this);
+    };
+    cont.querySelector('#bj-pegar').onclick = function () {
+      pegarFacturas(cont);
     };
     llenarEntidades(cont);
     pintarPestanas(cont, null);
@@ -378,7 +409,12 @@
 
   var cifras = null;
   function cargarCifras(cont) {
-    api('/bandeja-glosas/resumen?alcance=' + filtros.alcance + (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : ''))
+    api(
+      '/bandeja-glosas/resumen?alcance=' + filtros.alcance +
+        (filtros.entidad ? '&entidad=' + encodeURIComponent(filtros.entidad) : '') +
+        // Con una lista pegada, las cifras de las pestañas son las de esas facturas.
+        (filtros.facturas ? '&facturas=' + encodeURIComponent(filtros.facturas) : '')
+    )
       .then(function (r) {
         cifras = r;
         pintarPestanas(cont, r);
@@ -519,6 +555,98 @@
     });
   }
 
+  // La ventana para pegar la lista (E1 del lote, 16-12-2026). Con la lista, la
+  // bandeja muestra solo esas facturas, en la pestaña y con los filtros de siempre.
+  function pegarFacturas(cont) {
+    var v = V2.ventana(
+      'Pegar facturas',
+      '<p class="v2-tenue">Pegue la columna de facturas del Excel, tal cual: una por renglón, o separadas por coma o espacio. ' +
+        'Sirven HUS0000585496, HUS585496 o 585496. Hasta ' + MAX_FACTURAS_PEGADAS + '.</p>' +
+        '<textarea class="v2-control" id="bj-pegadas" rows="10" style="width:100%" aria-label="Facturas"></textarea>' +
+        '<p class="v2-tenue" id="bj-pegadas-cuenta" aria-live="polite"></p>' +
+        '<div class="v2-acciones"><button type="button" class="btn-primary" id="bj-pegadas-ver">' + icono('lista') + 'Ver solo estas</button>' +
+        '<button type="button" class="btn-secondary" id="bj-pegadas-no">Cancelar</button></div>'
+    );
+    var caja = v.cuerpo.querySelector('#bj-pegadas');
+    var cuenta = v.cuerpo.querySelector('#bj-pegadas-cuenta');
+    caja.value = filtros.facturas ? filtros.facturas.split(',').join('\n') : '';
+    function contar() {
+      var n = facturasDeLaLista(caja.value).length;
+      cuenta.textContent = n ? n + (n === 1 ? ' factura' : ' facturas') + (n >= MAX_FACTURAS_PEGADAS ? ' (el tope)' : '') : '';
+    }
+    caja.addEventListener('input', contar);
+    contar();
+    caja.focus();
+    v.cuerpo.querySelector('#bj-pegadas-no').onclick = v.cerrar;
+    v.cuerpo.querySelector('#bj-pegadas-ver').onclick = function () {
+      var lista = facturasDeLaLista(caja.value);
+      if (!lista.length) {
+        V2.aviso('No se encontró ninguna factura en lo pegado. Pegue la columna de facturas (HUS…).', 'error');
+        return;
+      }
+      v.cerrar();
+      usarLaLista(cont, lista.join(','));
+    };
+  }
+  function usarLaLista(cont, facturas) {
+    filtros.facturas = facturas;
+    filtros.pagina = 1;
+    fijarDireccion();
+    cargarCifras(cont);
+    cargarLista(cont);
+  }
+  // Lo que pasó con cada factura pegada: cuántas salen aquí, cuántas en otra
+  // pestaña o con otro filtro, y cuáles no están en la bandeja.
+  function pintarListaPegada(cont, lote) {
+    var caja = cont.querySelector('#bj-lote');
+    if (!caja) return;
+    if (!filtros.facturas || !lote) {
+      caja.classList.add('oculto');
+      caja.innerHTML = '';
+      return;
+    }
+    var partes = [V2.num(lote.en_esta_vista) + ' en esta pestaña'];
+    if (lote.en_otra_vista) partes.push(V2.num(lote.en_otra_vista) + ' en otra pestaña o con otro filtro');
+    if (lote.no_estan.length) partes.push(V2.num(lote.no_estan.length) + ' no ' + (lote.no_estan.length === 1 ? 'está' : 'están') + ' en la bandeja');
+    caja.innerHTML =
+      '<div class="bj-calificar-txt">' + icono('lista') + '<span><b>Solo las ' + V2.num(lote.pedidas) + ' facturas pegadas.</b> ' +
+      esc(partes.join(' · ')) + '.' +
+      (lote.no_estan.length ? '<br/><small class="v2-tenue">No están: ' + esc(lote.no_estan.join(', ')) + '</small>' : '') +
+      '</span></div>' +
+      '<span class="v2-acciones">' +
+      (lote.en_otra_vista && filtros.pestana !== 'todas' ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-todas">Ver en «Todas»</button>' : '') +
+      (lote.no_estan.length ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-copiar">' + icono('copiar') + 'Copiar las que no están</button>' : '') +
+      '<button type="button" class="btn-secondary btn-sm" id="bj-lote-cambiar">Cambiar la lista</button>' +
+      '<button type="button" class="btn-secondary btn-sm" id="bj-lote-quitar">' + icono('cerrar') + 'Quitar la lista</button></span>';
+    caja.classList.remove('oculto');
+    var todas = caja.querySelector('#bj-lote-todas');
+    if (todas)
+      todas.onclick = function () {
+        aplicarPestana('todas');
+        fijarDireccion();
+        pintarPestanas(cont, cifras);
+        cargarLista(cont);
+      };
+    var copiar = caja.querySelector('#bj-lote-copiar');
+    if (copiar)
+      copiar.onclick = function () {
+        navigator.clipboard.writeText(lote.no_estan.join('\n')).then(
+          function () {
+            V2.aviso('Copiadas las ' + lote.no_estan.length + ' que no están en la bandeja.', 'ok');
+          },
+          function () {
+            V2.aviso('El navegador no dejó copiar.', 'error');
+          }
+        );
+      };
+    caja.querySelector('#bj-lote-cambiar').onclick = function () {
+      pegarFacturas(cont);
+    };
+    caja.querySelector('#bj-lote-quitar').onclick = function () {
+      usarLaLista(cont, '');
+    };
+  }
+
   var pedidoLista = 0;
   function cargarLista(cont) {
     var caja = cont.querySelector('#bj-lista');
@@ -534,6 +662,7 @@
           fijarDireccion();
         }
         pintarAlcance(cont, d);
+        pintarListaPegada(cont, d.lista_pegada);
         pintarLista(cont, caja, d);
       })
       .catch(function (e) {
@@ -557,7 +686,7 @@
   }
 
   function vacioDeLaLista() {
-    var conFiltro = filtros.q || filtros.entidad || filtros.causal;
+    var conFiltro = filtros.q || filtros.entidad || filtros.causal || filtros.facturas;
     var abiertas = filtros.pestana === 'abiertas';
     var ratificadas = !conFiltro && abiertas && cifras && cifras.ratificadas ? cifras.ratificadas.glosas : 0;
     if (ratificadas) {

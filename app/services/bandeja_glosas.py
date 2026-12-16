@@ -567,6 +567,83 @@ def _de_la_entidad(query, entidad: str):
     return query
 
 
+# ── La lista de facturas pegada (E1 del lote, 16-12-2026) ──────────────────
+#
+# Yesid, 16-12-2026, con el Excel de Cartera de las facturas por vencer: que el
+# motor «lea el excel, identifique el problema de cada glosa, encuentre la
+# solución y radique por lote». El primer paso: pegar la columna de facturas del
+# Excel en la Bandeja y ver solo esas, con lo que falta de cada una. Lo propuso
+# Claude (G-75).
+#: Cuántas facturas se pueden pegar de una vez (la dirección de la página las lleva).
+MAX_FACTURAS_PEGADAS = 300
+_FACTURA_PEGADA = re.compile(r"(?:HUS[-_]?)?(\d{4,12})", re.IGNORECASE)
+
+
+def facturas_de_la_lista(texto: Optional[str]) -> list[str]:
+    """Las facturas de una lista pegada, como HUS0000585496, sin repetir y en el orden
+    en que vienen. Sirve la columna del Excel tal cual: una por renglón, o separadas
+    por coma, punto y coma, tabulador o espacio. Cuenta lo que es una factura entera
+    («HUS0000585496», «HUS585496» o «585496»); lo demás (nombres, fechas, valores
+    con puntos) no. Hasta `MAX_FACTURAS_PEGADAS`."""
+    vistas: list[str] = []
+    for pedazo in re.split(r"[\s,;|]+", str(texto or "")):
+        m = _FACTURA_PEGADA.fullmatch(pedazo.strip())
+        if not m:
+            continue
+        canonica = f"HUS{int(m.group(1)):010d}"
+        if canonica not in vistas:
+            vistas.append(canonica)
+        if len(vistas) >= MAX_FACTURAS_PEGADAS:
+            break
+    return vistas
+
+
+def _formas_de_la_factura(canonica: str) -> tuple[str, ...]:
+    """Cómo puede estar guardada en la base: HUS0000585496, HUS585496 o 585496."""
+    numero = int(canonica[3:])
+    return (canonica, f"HUS{numero}", str(numero))
+
+
+def _de_las_facturas(query, facturas: Optional[list[str]]):
+    """Solo las glosas de esas facturas. Usa el índice de la factura sin espacios y en
+    mayúsculas (`ix_historial_factura_norm`)."""
+    if not facturas:
+        return query
+    formas = sorted({f for c in facturas for f in _formas_de_la_factura(c)})
+    return query.filter(func.upper(func.trim(GlosaRecord.factura)).in_(formas))
+
+
+def _canonica(factura: Optional[str]) -> str:
+    digitos = re.sub(r"\D", "", str(factura or ""))
+    return f"HUS{int(digitos):010d}" if digitos else ""
+
+
+def lo_de_la_lista(db: Session, usuario: UsuarioRecord, facturas: list[str], en_esta_vista) -> dict:
+    """Qué pasó con cada factura pegada: cuántas salen en esta pestaña, cuántas están en
+    la bandeja pero en otra pestaña o con otro filtro, y cuáles no están en lo que este
+    usuario puede ver. `en_esta_vista` es la consulta de la lista con todos sus filtros."""
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+
+    aqui = {
+        _canonica(f) for (f,) in en_esta_vista.with_entities(GlosaRecord.factura).order_by(None)
+    }
+    todas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
+    todas, _ = _de_quien(db, usuario, todas, "todas")
+    en_la_bandeja = {
+        _canonica(f)
+        for (f,) in _de_las_facturas(todas, facturas)
+        .with_entities(GlosaRecord.factura)
+        .order_by(None)
+    }
+    return {
+        "pedidas": len(facturas),
+        "en_esta_vista": sum(1 for f in facturas if f in aqui),
+        "en_otra_vista": sum(1 for f in facturas if f in en_la_bandeja and f not in aqui),
+        "no_estan": [f for f in facturas if f not in en_la_bandeja],
+        "tope": MAX_FACTURAS_PEGADAS,
+    }
+
+
 def _primer_motivo(texto: Optional[str]) -> Optional[str]:
     """El primer motivo del NO LISTO guardado, para la lista de Inicio."""
     import json
@@ -599,11 +676,13 @@ def _consulta_de_la_bandeja(
     vencidas: bool = False,
     para_aprobar: bool = False,
     columnas: tuple = (),
+    facturas: Optional[list[str]] = None,
 ):
     """La consulta de la lista de la bandeja con todos sus filtros, sin orden ni
     página: la usan `lista()` y `ubicacion()` (T2.3 del encargo del 23-11-2026), para
     que la página que dice el motor sea la misma que muestra la lista. Devuelve la
-    consulta y el alcance que de verdad se aplicó."""
+    consulta y el alcance que de verdad se aplicó. `facturas`: las de una lista pegada
+    (`facturas_de_la_lista`), o ninguna."""
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
 
     query = db.query(GlosaRecord)
@@ -612,6 +691,7 @@ def _consulta_de_la_bandeja(
     query = query.filter(_NO_OCULTA_POR_DUPLICADA)
 
     query, alcance = _de_quien(db, usuario, query, alcance)
+    query = _de_las_facturas(query, facturas)
 
     cerrada = _cerrada()
     if vista == "abiertas":
@@ -687,16 +767,19 @@ def lista(
     vence: bool = False,
     vencidas: bool = False,
     para_aprobar: bool = False,
+    facturas: str = "",
 ) -> dict:
     """La lista de la bandeja (P-149, lo propuso Claude): el gestor ve lo suyo
     abierto, ordenado por vencimiento; coordinación puede ver todo. El VIEWER
     ve todas, sin el nombre de los pacientes. `vence` son las que vencen en
     ≤ umbral días; `vencidas`, las que ya vencieron (04-11-2026).
     `para_aprobar`: los borradores del piloto automático, que esperan el clic
-    de una persona (PN-80, 23-11-2026)."""
+    de una persona (PN-80, 23-11-2026). `facturas`: una lista pegada (E1 del lote,
+    16-12-2026); la respuesta dice en `lista_pegada` qué pasó con cada una."""
     por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
     pagina = max(1, int(pagina or 1))
     ve_todas = es_coordinacion(usuario) or usuario.rol == ROL_VIEWER
+    pegadas = facturas_de_la_lista(facturas)
     query, alcance = _consulta_de_la_bandeja(
         db,
         usuario,
@@ -711,6 +794,7 @@ def lista(
         vencidas=vencidas,
         para_aprobar=para_aprobar,
         columnas=_COLUMNAS_LISTA,
+        facturas=pegadas,
     )
 
     total = query.count()
@@ -821,11 +905,18 @@ def lista(
         "alcance": alcance,
         "vista": vista,
         "puede_ver_todas": ve_todas,
+        "lista_pegada": lo_de_la_lista(db, usuario, pegadas, query) if pegadas else None,
     }
 
 
 def por_entidad(
-    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = "", tope: int = 8
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    entidad: str = "",
+    tope: int = 8,
+    facturas: Optional[list[str]] = None,
 ) -> dict:
     """Lo glosado por entidad, para las barras de Inicio (maqueta de Stitch del
     29-10-2026): de TODAS las glosas que le tocan (abiertas y cerradas), cuánto
@@ -843,7 +934,7 @@ def por_entidad(
 
     query = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     query, alcance = _de_quien(db, usuario, query, alcance)
-    query = _de_la_entidad(query, entidad)
+    query = _de_las_facturas(_de_la_entidad(query, entidad), facturas)
     abierta = ~_cerrada()
     objetado = func.coalesce(GlosaRecord.valor_objetado, 0)
     aceptado = func.coalesce(GlosaRecord.valor_aceptado, 0)
@@ -991,6 +1082,8 @@ def ubicacion(
     de `_orden_de_la_bandeja()`, en dos consultas y sin traer la lista.
     """
     por_pagina = max(5, min(int(por_pagina or 30), POR_PAGINA_MAX))
+    if isinstance(filtros.get("facturas"), str):  # la lista pegada, como la manda la página
+        filtros["facturas"] = facturas_de_la_lista(filtros["facturas"])
     query, _ = _consulta_de_la_bandeja(db, usuario, **filtros)
     total = query.count()
     base = _fecha_base()
@@ -1058,13 +1151,22 @@ def _llave_del_resumen(db: Session, usuario, alcance: str, entidad: str) -> tupl
 
 
 def resumen(
-    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    entidad: str = "",
+    facturas: str = "",
 ) -> dict:
     """Las cifras de Inicio y de la bandeja, guardadas 30 segundos (T4.3). Las
-    cuenta `_resumen_sin_cache`."""
+    cuenta `_resumen_sin_cache`. Con una lista de facturas pegada (E1 del lote), son
+    las de esas facturas y no se guardan: cada lista es distinta."""
     import copy
     import time
 
+    pegadas = facturas_de_la_lista(facturas)
+    if pegadas:
+        return _resumen_sin_cache(db, usuario, alcance=alcance, entidad=entidad, facturas=pegadas)
     llave = _llave_del_resumen(db, usuario, alcance, entidad)
     ahora = time.monotonic()
     with _resumen_candado:
@@ -1082,7 +1184,12 @@ def resumen(
 
 
 def _resumen_sin_cache(
-    db: Session, usuario: UsuarioRecord, *, alcance: str = "mias", entidad: str = ""
+    db: Session,
+    usuario: UsuarioRecord,
+    *,
+    alcance: str = "mias",
+    entidad: str = "",
+    facturas: Optional[list[str]] = None,
 ) -> dict:
     """Las cifras de Inicio (maqueta de Stitch del 29-10-2026), con la MISMA
     regla de la bandeja: lo abierto es lo de «Mi día», y el gestor ve lo suyo.
@@ -1107,7 +1214,7 @@ def _resumen_sin_cache(
 
     todas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     todas, alcance = _de_quien(db, usuario, todas, alcance)
-    todas = _de_la_entidad(todas, entidad)
+    todas = _de_las_facturas(_de_la_entidad(todas, entidad), facturas)
     base = todas.filter(~_cerrada())
 
     plazos = abiertas_y_plazos(todas)
@@ -1159,7 +1266,7 @@ def _resumen_sin_cache(
     ratificadas = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     ratificadas, _ = _de_quien(db, usuario, ratificadas, alcance)
     n_ratif, valor_ratif = (
-        _de_la_entidad(ratificadas, entidad)
+        _de_las_facturas(_de_la_entidad(ratificadas, entidad), facturas)
         .filter(func.upper(GlosaRecord.estado) == "RATIFICADA")
         .with_entities(
             func.count(GlosaRecord.id), func.coalesce(func.sum(GlosaRecord.valor_objetado), 0)
@@ -1167,7 +1274,7 @@ def _resumen_sin_cache(
         .one()
     )
 
-    barras = por_entidad(db, usuario, alcance=alcance, entidad=entidad)
+    barras = por_entidad(db, usuario, alcance=alcance, entidad=entidad, facturas=facturas)
     return {
         "alcance": alcance,
         "abiertas": {"glosas": n_abiertas, "valor": valor_abiertas},

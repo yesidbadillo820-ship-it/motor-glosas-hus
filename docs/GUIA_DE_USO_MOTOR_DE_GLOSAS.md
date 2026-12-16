@@ -500,6 +500,7 @@ y la barra de arriba siguen igual.
 
 | Botón o elemento | Qué hace |
 |---|---|
+| **Pegar facturas** | Desde el 16-12-2026. Se pega la columna de facturas de un Excel, tal cual (HUS0000585496, HUS585496 o 585496; una por renglón o separadas por coma o espacio; hasta 300), y la bandeja muestra solo esas, con las pestañas y los filtros de siempre. Una franja arriba dice cuántas salen en esa pestaña, cuántas están en otra pestaña o con otro filtro (con **Ver en «Todas»**) y cuáles no están en la bandeja (con **Copiar las que no están**). **Quitar la lista** vuelve a mostrar todas. La lista queda en la dirección de la página: al volver de «Analizar», sigue puesta. |
 | **Bajar la lista** | Baja la lista que se está viendo, con los filtros puestos, para abrirla en Excel. |
 | **Analizar una glosa nueva** | Abre «Analizar glosa» en blanco. |
 | **Las pestañas** | Cada una es un filtro, con su número al lado: **Abiertas**, **Vencidas**, **Vencen en ≤ 3 días**, **Listas para radicar**, **No listas**, **Sin calificar**, **Para aprobar** (desde el 23-11-2026: los escritos que dejó listos el piloto automático, ver abajo), **Ratificadas** (la entidad sostuvo la glosa: sigue la mesa de conciliación), **Cerradas** y **Todas**. Desde el 20-11-2026 se ven las cinco que más se usan (Abiertas, Vencidas, Vencen pronto, Listas y Sin calificar) y las demás salen con **Más (5) ▾**; la que está escogida se ve siempre, y «Para aprobar» también, cuando tiene algo. |
