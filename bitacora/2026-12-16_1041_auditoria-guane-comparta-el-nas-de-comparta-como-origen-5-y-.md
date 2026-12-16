@@ -54,6 +54,13 @@ NAS de Comparta con el script del 11-12 y el 14-12.
 - Esa prueba nueva encontró un error, ya arreglado: el número de una lectura fonética contaba
   como factura.
 - **No probado:** con el NAS de verdad.
+- **La batería completa (`bash scripts/verificar.sh`) salió VERDE:** 40.490 pruebas y la
+  cobertura de `glosa_service.py` en 88,63 % (el piso es 88,30 %).
+  - La primera corrida salió ROJO por 16 pruebas de COOSALUD
+    (`test_radicar_coosalud_portal.py`, `test_informe_otra_factura_coosalud.py`). El 15-12
+    otra sesión fijó `pypdf==7.3.1` en `requirements-dev.txt`, y este contenedor no la tenía.
+  - Con `pypdf` instalada pasaron las 208 de esos archivos, y la batería completa, VERDE. No
+    era del cambio.
 
 #### PENDIENTE
 
