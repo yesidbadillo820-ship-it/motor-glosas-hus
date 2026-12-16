@@ -1020,6 +1020,17 @@ def test_la_segunda_corrida_no_vuelve_a_leer_los_pde(radicacion, tmp_path, monke
     assert leidos == []  # la segunda los toma de lo ya leído
 
 
+def test_el_cruce_lee_el_rips_en_txt(radicacion, tmp_path):
+    """NE-18 (16-12-2026): el RIPS de la muestra venía en .txt con el JSON adentro."""
+    mod = _cargar()
+    env = next(radicacion.rglob("ENV-240002"))
+    json_ = env / "Rips_HUS0000562297.json"
+    json_.rename(json_.with_suffix(".txt"))
+    salida = mod.correr(["HUS562297"], radicacion, tmp_path / "salida", trabajadores=1)
+    estado = {fila[0]: fila[1] for fila in _leer_excel(salida)["RESUMEN"][1:]}
+    assert estado == {"HUS562297": mod.OK}
+
+
 def test_main_sin_facturas_o_sin_carpeta(tmp_path, capsys):
     mod = _cargar()
     assert mod.main(["--base", str(tmp_path)]) == 2
