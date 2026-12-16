@@ -80,6 +80,6 @@ class TestYaNoFrena:
 
     def test_el_campo_dice_que_pasa_si_queda_vacio(self):
         assert (
-            '<input type="date" id="f-rec" onchange="paPintarPastillas()" title="Si la deja '
+            '<input type="date" id="f-rec" title="Si la deja '
             'vacía, el motor la toma del libro de recepción de esa factura (PN-60)."/>'
         ) in HTML

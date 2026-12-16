@@ -70,6 +70,9 @@ LA VERSIÓN 2026-12-10 (el archivo de facturación de la Clínica, origen 4, 09-
 `--demas`, los PDF de ese archivo que llevan solo el número de una factura con la 8.1
 («139632.pdf», «CGU183478.pdf») se leen primero. Siguen sin ser el PDF de la factura en el
 Excel por factura: lo que traen lo dice el informe de las glosadas (`glosadas_soportes.py`).
+LA VERSIÓN 2026-12-16 (el NAS de Comparta, origen 5): lo que se bajó del NAS no se cuenta como
+archivo de la Clínica. Sus PDF con solo el número de una factura con la 8.1 también van
+primero, con su propio aviso. Lo que traen lo dice `que_trae_el_origen.py`.
 SE PUEDE CORTAR (Ctrl+C) Y SEGUIR: cada PDF se guarda de una sola vez.
 VARIOS A LA VEZ: el OCR corre en varios procesos (`--procesos`; por defecto, los
 núcleos del PC menos uno, hasta 4).
@@ -108,7 +111,7 @@ import reconocimiento as rc  # noqa: E402
 rc.recordar_este_programa(__file__)
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-12-10"
+VERSION = "2026-12-16"
 METODO_OCR = "OCR"
 METODO_DIGITAL = "TEXTO_DIGITAL"  # el de la etapa 2
 SIN_LEER = "SIN_LEER"
@@ -1781,6 +1784,11 @@ def _seccion_de_esta_corrida(corrida: dict) -> list[str]:
                     "    de ellos, del archivo de la Clínica y de facturas con la 8.1:"
                     f" {rc._miles(corrida['pdf_clinica_81'])}"
                 )
+            if corrida.get("pdf_nas_81"):
+                L.append(
+                    "    de ellos, del NAS de Comparta y de facturas con la 8.1:"
+                    f" {rc._miles(corrida['pdf_nas_81'])}"
+                )
     if corrida.get("con_ocr"):
         L.append(
             f"  páginas con OCR: {rc._miles(corrida['con_ocr'])} en"
@@ -2347,15 +2355,23 @@ def main(argv: list[str] | None = None) -> int:
         otros = otros_escaneados(con, rel) if a.demas else []
         # Del archivo de facturación de la Clínica (09-12), primero los PDF de las facturas
         # con la 8.1: si la corrida se corta, lo que más importa ya quedó leído.
+        # Lo mismo con lo que se bajó del NAS de Comparta (16-12), que no es de la Clínica.
         origenes = {n: (r, rl.pista_del_origen(con, n)) for n, r in raices.items()}
+        acreencia = frozenset(rl.origenes_de_la_acreencia(origenes))
+        del_nas = frozenset(rl.origenes_del_nas(origenes))
         de_la_clinica, _donde = documentos_de(
-            con,
-            rl.pdfs_con_solo_el_numero(
-                docs, primero, frozenset(rl.origenes_de_la_acreencia(origenes))
-            ),
+            con, rl.pdfs_con_solo_el_numero(docs, primero, acreencia | del_nas)
         )
         clinica_81 = {d for ds in de_la_clinica.values() for d in ds} & set(otros)
-        otros = [d for d in otros if d in clinica_81] + [d for d in otros if d not in clinica_81]
+        de_comparta, _donde = documentos_de(
+            con, rl.pdfs_con_solo_el_numero(docs, primero, frozenset(raices) - del_nas)
+        )
+        nas_81 = {d for ds in de_comparta.values() for d in ds} & set(otros) - clinica_81
+        otros = (
+            [d for d in otros if d in clinica_81]
+            + [d for d in otros if d in nas_81]
+            + [d for d in otros if d not in clinica_81 and d not in nas_81]
+        )
         pendientes = [d for d in lista_docs + otros if d not in bien]
         faltan_todos = paginas_sin_texto(con, pendientes)
         if a.piloto:
@@ -2374,6 +2390,11 @@ def main(argv: list[str] | None = None) -> int:
                 avance.decir(
                     f"  De ellos, {rc._miles(len(clinica_81))} del archivo de la Clínica son de"
                     " facturas con la 8.1: van primero."
+                )
+            if nas_81:
+                avance.decir(
+                    f"  De ellos, {rc._miles(len(nas_81))} del NAS de Comparta llevan por nombre"
+                    " el número de una factura con la 8.1: van primero."
                 )
         avance.decir(
             f"  En esta corrida: {rc._miles(len(pendientes))} PDF, con ≈ {rc._miles(por_ocr)} páginas"
@@ -2418,6 +2439,7 @@ def main(argv: list[str] | None = None) -> int:
         corrida["pdf_otros"] = sum(1 for d in pendientes if d in de_otros and d not in de_la_81)
         corrida["pdf_resto"] = len(pendientes) - corrida["pdf_81"] - corrida["pdf_otros"]
         corrida["pdf_clinica_81"] = sum(1 for d in pendientes if d in clinica_81)
+        corrida["pdf_nas_81"] = sum(1 for d in pendientes if d in nas_81)
         corrida["todas"], corrida["demas"] = a.todas, a.demas
         todos = sorted({d for docs in por_factura.values() for d in docs} | de_otros)
         corrida["reclasificadas"] = reclasificar(con, todos)

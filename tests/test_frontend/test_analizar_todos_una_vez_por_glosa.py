@@ -87,6 +87,7 @@ var AVISOS = [], CONFIRMAR = [];
 function toast(titulo){ AVISOS.push(titulo); }
 function confirm(texto){ CONFIRMAR.push(texto); return true; }
 function fmtCOP(v){ return '$ ' + v; }
+function escHtml(v){ if(v===null||v===undefined) return ''; return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function authH(){ return { Authorization: 'Bearer x' }; }
 var MODOS = {};
 function paModoDeLaFila(clave){ return MODOS[clave] || 'defender'; }

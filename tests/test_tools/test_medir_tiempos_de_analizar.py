@@ -2647,7 +2647,9 @@ class TestPorDondeLlego:
             encoding="utf-8"
         )
         botones = set(
-            re.findall(r'class="etapa-btn[^"]*" data-v="([A-Z]+)"[^>]*onclick="setEtapa', pagina)
+            re.findall(
+                r'class="etapa-btn[^"]*" data-pa-accion="etapa" data-v="([A-Z]+)"', pagina
+            )
         )
         assert botones == medir.ETAPAS_DE_LA_PAGINA
 

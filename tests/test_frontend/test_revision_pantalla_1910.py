@@ -324,7 +324,7 @@ class TestElReanalisisQueFalla:
             tmp_path,
         )
         err = r["errores"][0]
-        assert err["reintento"] == "paReintentarReanalisis(1)"
+        assert err["reintento"] == "reintentar-reanalisis"
         assert r["ultima"] is None
         assert ".." not in err["motivo"] and r["abierta"] == 1
 
@@ -448,8 +448,8 @@ class TestBorrarLaCifraEsCero:
             + "function paEnviar(){} PA_SALTADOS = {};"
             + "PA_GUIA = {i: 0, datos: {}, arrancada: true, modo: 'faltan', cola: ['valor'], paso: 'valor'};"
             + "var _html = paGuiaControl(paGuiaPaso('valor'));"
-            + 'var _clic = /onclick="(paGuiaResponder\\(document\\.getElementById\\(\'pg-val\'\\)[^"]*)">Continuar/.exec(_html)[1];'
-            + "eval(_clic);"
+            + 'if(_html.indexOf(\'data-pa-accion="guia-responder-valor-campo"\') === -1) throw new Error("sin botón Continuar");'
+            + "paGuiaResponder(document.getElementById('pg-val').value || '0');"
         )
         r = _json(
             "{valor: _el['f-valacp'].value, contestado: !!PA_SALTADOS.valor}", tmp_path, antes
