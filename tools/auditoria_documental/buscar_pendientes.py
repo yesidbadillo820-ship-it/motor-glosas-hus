@@ -35,6 +35,10 @@ la etapa 5 no ha leído no tiene texto, y el resumen dice cuántas páginas son 
 Sin_texto). Que un archivo lleve el número de una factura no prueba que sea su
 soporte, ni que se haya entregado con la acreencia (GC-06, GC-07): se abre y se revisa.
 
+EL NÚMERO QUE PONE CHROME (16-12-2026). Lo que Chrome baja y nadie confirma queda como
+«Sin confirmar 123456.crdownload». Ese número lo pone Chrome al azar: no es una factura, y
+no se busca. Del NAS de Comparta llegaron 281 con un nombre de esa forma.
+
 PERMISOS: sesión normal, sin administrador.
 """
 
@@ -57,7 +61,7 @@ rc.recordar_este_programa(__file__)
 import leer_soportes as ls  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-11-20"
+VERSION = "2026-12-16"
 # Un documento que nombra tantas facturas reclamadas, o más, es una lista (la resolución,
 # un listado de radicación, una relación de cuentas), no el soporte de una factura.
 LISTA_DESDE = 20
@@ -68,6 +72,9 @@ LARGO_PARA_PARECIDOS = (5, 7)  # números de factura de 5 a 7 cifras
 MIN_CIFRAS = 5
 _CIFRAS = re.compile(r"\d+")
 _FACTURA_CERCA = re.compile(r"FACTURA|\bFACT\b|\bFE\b|\bFEV\b|\bFV\b")
+# Lo que Chrome bajó y nadie confirmó: «Sin confirmar 123456.crdownload» (en inglés,
+# «Unconfirmed 123456.crdownload»). El número es de Chrome, no de una factura.
+_NOMBRE_DE_CHROME = re.compile(r"(?:sin confirmar|unconfirmed)\s+\d+\.crdownload", re.I)
 
 # Las palabras de los nombres de Comparta que se pueden mostrar en el chat, además de
 # las del cruce. Cualquier otra sale enmascarada (GC-03).
@@ -210,7 +217,8 @@ def por_el_nombre(docs: list[dict], zips: list[dict], buscados: set[str], nit: s
         base = rc._base_del_nombre(ruta)
         carpeta = ruta[: len(ruta) - len(base)]
         vistos: set[str] = set()
-        for donde, texto in (("nombre", base), ("carpeta", carpeta)):
+        de_chrome = bool(_NOMBRE_DE_CHROME.fullmatch(base))
+        for donde, texto in (("nombre", "" if de_chrome else base), ("carpeta", carpeta)):
             for numero, _i, _f in numeros_en(texto):
                 if numero not in buscados or numero in vistos or numero == nit:
                     continue

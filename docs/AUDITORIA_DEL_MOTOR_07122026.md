@@ -201,6 +201,20 @@ manejadores de `index.html` a archivos (o darles nonce): es trabajo de semanas, 
 pantalla, y los avisos de una sesión de prueba dicen por dónde empezar. Y la renovación
 silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minutos.
 
+**16-12-2026: la primera pantalla sin manejadores en línea, «Analizar glosa» (PR #1533).**
+Sus botones pasaron de `onclick` a `data-pa-accion`, que atiende `static/csp-analizar.js`.
+La batería de ese día encontró tres daños, que ya se arreglaron:
+- el menú del gestor dejó de plegarse, y el buscador rápido no abría «Analizar glosa»;
+- «Detener» y «Seguir» del lote quedaron a medio cambiar;
+- al imprimir salían los botones.
+
+Para las pantallas que siguen:
+- el botón del menú se busca con `snBotonDe(<pantalla>)` y su pantalla se lee con
+  `snPantallaDe(botón)`, nunca por el texto de su `onclick`;
+- `tests/test_frontend/test_la_csp_no_cambia_lo_que_hace_cada_boton.py` comprueba que
+  cada `data-pa-accion` de la página tenga quién lo atienda y que los botones de plata
+  llamen a lo mismo de antes.
+
 **3.4, lo que faltó: las exportaciones (11-12-2026, rama
 `opencode/auditoria-fase-3-4-exportaciones`).** El plan pedía «límites por costo en rutas de
 IA y exportación», y la señal de la sección 7, «todas las de IA y exportación». El 07-12 solo

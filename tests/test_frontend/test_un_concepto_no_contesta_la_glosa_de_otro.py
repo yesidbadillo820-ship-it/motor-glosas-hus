@@ -285,7 +285,9 @@ def _tarjeta(tmp_path: Path, fallan: str, motivo_js: str = "'IA no disponible'")
         .replace("setTimeout(r, 300)", "setTimeout(r, 0)")
     )
     guion = tmp_path / "tarjeta.mjs"
-    guion.write_text(banco + bucle + SALIDA_TARJETA, encoding="utf-8")
+    # 16-12-2026 (PR #1533): el botón de marcar respondida pasa la factura por escHtml.
+    escapar = _funcion("function escHtml(") + "\n"
+    guion.write_text(banco + escapar + bucle + SALIDA_TARJETA, encoding="utf-8")
     # node escribe UTF-8; sin decirlo, Python en un Windows en español lo lee
     # como cp1252 y «—» llega como «â€”»: el gate del PC saldría ROJO sin defecto.
     r = subprocess.run(
@@ -327,11 +329,14 @@ class TestLaTarjetaDiceLoQueFalto:
         """Revisión 24-09: un clic la sacaba de pendientes con un concepto sin contestar."""
         html = _tarjeta(tmp_path, "[2]")
         assert "marcarFacturaRespondida(" not in html
+        assert 'data-pa-accion="lote-marcar-respondida"' not in html
         assert "No se puede marcar como RESPONDIDA: faltan 1 concepto(s)." in html
 
     def test_sin_faltantes_si_la_ofrece(self, tmp_path):
         html = _tarjeta(tmp_path, "[]")
-        assert "marcarFacturaRespondida(4400" in html
+        # Desde el 16-12-2026 (PR #1533) el clic pasa por static/csp-analizar.js, que
+        # llama a confirmarDatosLoteYMarcar(4400, …): sin datos que faltan, marca.
+        assert 'data-pa-accion="lote-marcar-respondida" data-pa-dato="4400"' in html
 
     def test_la_lista_roja_no_va_dentro_del_encabezado_fijo(self, tmp_path):
         """Revisión 24-09: dentro del encabezado fijo, con muchas fallas, tapaba

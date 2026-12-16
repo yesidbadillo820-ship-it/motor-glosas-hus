@@ -10166,6 +10166,11 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - Lo del NAS es de Comparta: no cuenta como archivo de la Clínica. Lo que trae lo dice
     `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`. El detalle está en
     `docs/AUDITORIA_GUANE_COMPARTA.md`, en «El NAS de Comparta como origen 5».
+  - *Corregido el 16-12 en la tarde (lo propuso Claude):* los 301 `.crdownload` del NAS no
+    quedaron a medias. Abren completos y son Excel, así que se leen como cualquier otro, y
+    solo se vuelven a bajar los que no se dejen leer. El número que Chrome pone en «Sin
+    confirmar 123456.crdownload» no es una factura y no se busca. Detalle en
+    `docs/AUDITORIA_GUANE_COMPARTA.md`, en «Las descargas sin confirmar».
 - **Cómo quedó aplicado el 19-11, en la tarde (lo propuso Claude):**
   - Claude leyó el paquete `RAR_012.zip` que subió Yesid: la RRR0827 en PDF y en
     Word, las sábanas D07 y R07, el CSV de la acreencia, los formularios, la

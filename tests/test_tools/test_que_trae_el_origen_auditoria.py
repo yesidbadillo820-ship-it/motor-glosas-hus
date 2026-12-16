@@ -13,16 +13,23 @@ Lo que se comprueba aquí, con carpetas inventadas (ninguna factura ni paciente 
 - lo leído de las hojas queda anotado: al volver a correrlo no las lee otra vez, y con
   `--minutos` saca el informe con lo que lleve;
 - (16-12) lo del NAS de Comparta no cuenta como archivo de la Clínica en el informe de las
-  glosadas, y en la lectura sus PDF de la 8.1 van primero.
+  glosadas, y en la lectura sus PDF de la 8.1 van primero;
+- (16-12, con lo que trajo el NAS de verdad) la descarga que Chrome dejó «Sin confirmar
+  123456.crdownload» y abre completa se lee como un solo Excel, no por partes, y el número
+  de su nombre no es una factura; la que no abre se dice para volver a bajarla; lo muy
+  grande de adentro de un ZIP se lee por partes, sin llenar la memoria.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import io
 import json
 import sqlite3
 import sys
+import tempfile
+import zipfile
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -75,6 +82,20 @@ def _excel_de_comparta() -> bytes:
                 [804006936, 150000, dt.date(2021, 9, 24), 30000, "RADICADA CON SOPORTES"],
                 [804006936, "CGU183132", dt.date(2021, 9, 24), 139632, "RADICADA"],
                 [804006936, 139700, dt.date(2021, 9, 24), 20000, "RADICADA"],
+            ]
+        }
+    )
+
+
+def _excel_sin_confirmar() -> bytes:
+    """Un Excel completo, como los que Chrome dejó «sin confirmar» en el NAS: el número de su
+    nombre lo pone Chrome; adentro trae la 150000 en la columna de facturas."""
+    return _libro_como_excel(
+        {
+            "CUENTAS": [
+                ["No. FACTURA", "ESTADO"],
+                [150000, "AUDITADA"],
+                [139700, "PAGADA"],
             ]
         }
     )
@@ -192,9 +213,18 @@ def test_el_correo_y_las_descargas_a_medias(tmp_path, ocr):
     assert correo[0]["asunto"] == "Acuse de recibo de la acreencia"
     assert correo[0]["adjuntos"] == "acuse.pdf (18 bytes)"
     assert correo[0]["de ellas, con la 8.1"] == 1
-    a_medias = hojas["Descargas_a_medias"]
+    a_medias = hojas["Descargas_sin_confirmar"]
     assert [f["nombre sin la terminación de la descarga"] for f in a_medias] == ["grande.xlsx"]
-    assert "DESCARGAS A MEDIAS: 1" in texto
+    assert (a_medias[0]["qué es por dentro"], a_medias[0]["qué hacer"]) == (
+        "no abre",
+        "volver a bajarla del NAS",
+    )
+    lineas = texto.splitlines()
+    assert "  DESCARGAS QUE CHROME NO TERMINÓ DE GUARDAR (.crdownload): 1 (0,00 GB)" in lineas
+    assert "    no abren: 1" in lineas
+    assert (
+        "    HAY QUE VOLVER A BAJAR DEL NAS: 1 (0,00 GB; hoja Descargas_sin_confirmar)." in lineas
+    )
     assert "correos: 1, con 1 adjuntos; nombran facturas reclamadas: 1 (hoja Correos)" in texto
     assert ".xls 1" in texto, "el .xls viejo se dice para abrirlo a mano"
 
@@ -325,3 +355,151 @@ def test_en_la_lectura_lo_del_nas_de_la_81_va_primero(tmp_path, ocr, monkeypatch
     salida = capsys.readouterr().out
     assert "del NAS de Comparta llevan por nombre el número de una factura con la 8.1" in salida
     assert "del archivo de la Clínica" not in salida
+
+
+# ── Lo que trajo el NAS de verdad (16-12-2026) ────────────────────────────
+
+
+def test_la_descarga_sin_confirmar_que_abre_completa_se_lee_como_un_excel(
+    tmp_path, ocr, monkeypatch
+):
+    """Del NAS llegaron 301 «.crdownload», 281 con el nombre que pone Chrome a lo que nadie
+    confirmó. Abren completas y son Excel: la etapa 2 las tomó por ZIP y contó cada parte de
+    adentro como un documento. Se leen enteras, como un libro, y el número de su nombre (que
+    aquí es el de una glosada, la 139632) no cuenta como factura."""
+    chrome = "Sin confirmar 139632.crdownload"
+    destino, tessdata, _nas = _con_el_nas(tmp_path, {chrome: _excel_sin_confirmar()})
+    assert _correr(destino, tessdata, "--demas") == 0
+    leidos: list[tuple[str, str]] = []
+    original = qo.leer_un_archivo
+
+    def contar(tarea):
+        leidos.append((Path(tarea[1]).name, tarea[2]))
+        return original(tarea)
+
+    monkeypatch.setattr(qo, "leer_un_archivo", contar)
+    texto, hojas = _que_trae(destino)
+    assert (chrome, "") in leidos, "se lee entera, como un libro"
+    assert [x for x in leidos if x[0] == chrome and x[1]] == [], "sus partes no se leen sueltas"
+    docs = [d for d in hojas["Documentos_del_origen"] if d["archivo"] == chrome]
+    assert [(d["tipo"], d["ruta adentro del ZIP"]) for d in docs] == [("xlsx", None)]
+    d = _glosada(hojas, "150000")
+    assert (
+        f"{chrome} › CUENTAS › renglón 2 › No. FACTURA (de facturas)"
+        in (d["hojas de cálculo, textos o correos que la traen"])
+    )
+    assert "ESTADO: AUDITADA" in d["qué dicen esos renglones (los 3 primeros)"]
+    a = _glosada(hojas, "139632")
+    assert "Sin confirmar" not in (a["otros archivos con su número en el nombre"] or "")
+    fila = next(f for f in hojas["Descargas_sin_confirmar"] if f["archivo"] == chrome)
+    assert (fila["qué es por dentro"], fila["qué pasó"]) == ("un Excel completo", "se leyó entera")
+    assert not fila["nombre sin la terminación de la descarga"], "Chrome no guardó el nombre"
+    lineas = texto.splitlines()
+    assert "  DESCARGAS QUE CHROME NO TERMINÓ DE GUARDAR (.crdownload): 2 (0,00 GB)" in lineas
+    assert any(
+        x.startswith("    abren completas como Excel o Word: 1 · se leyeron enteras: 1")
+        for x in lineas
+    )
+    assert "    1 de las que abren se llaman «Sin confirmar …»: su nombre real se perdió," in lineas
+    assert (
+        "    HAY QUE VOLVER A BAJAR DEL NAS: 1 (0,00 GB; hoja Descargas_sin_confirmar)." in lineas
+    )
+    assert [x for x in lineas if len(x) > 100 and not x.startswith("ORIGEN 3: ")] == []
+    assert "139632" not in texto
+
+
+def test_la_que_abre_pero_le_falta_un_pedazo_se_dice_para_volver_a_bajarla(tmp_path, ocr):
+    """Si Chrome bajaba por pedazos, el final puede estar y faltar uno del medio: el índice
+    abre, pero la hoja no se deja leer. Esa se dice para volver a bajarla."""
+    libro = bytearray(_excel_sin_confirmar())
+    with zipfile.ZipFile(io.BytesIO(bytes(libro))) as z:
+        hoja = z.getinfo("xl/worksheets/sheet1.xml")
+    inicio = hoja.header_offset + 30 + len(hoja.filename.encode()) + len(hoja.extra)
+    libro[inicio : inicio + hoja.compress_size] = b"\x00" * hoja.compress_size
+    chrome = "Sin confirmar 482113.crdownload"
+    destino, tessdata, _nas = _con_el_nas(tmp_path, {chrome: bytes(libro)})
+    assert _correr(destino, tessdata, "--demas") == 0
+    texto, hojas = _que_trae(destino)
+    fila = next(f for f in hojas["Descargas_sin_confirmar"] if f["archivo"] == chrome)
+    assert fila["qué es por dentro"] == "un Excel completo"
+    assert fila["qué pasó"].startswith("no se dejó leer: ")
+    assert fila["qué hacer"] == "volver a bajarla del NAS"
+    assert "    HAY QUE VOLVER A BAJAR DEL NAS: 2 (0,00 GB; hoja Descargas_sin_confirmar)." in (
+        texto.splitlines()
+    )
+
+
+def test_lo_muy_grande_de_adentro_de_un_zip_se_lee_por_partes(tmp_path, ocr, monkeypatch):
+    """Lo de adentro de un ZIP que pasa del tope de la memoria no se carga entero: se lee por
+    partes. En el PC hay 15,8 GB de memoria y varios procesos leyendo a la vez."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("ANEXOS/relacion_grande.csv", "FACTURA;ESTADO\r\n150000;RECIBIDA\r\n")
+    destino, tessdata, _nas = _con_el_nas(tmp_path, {"anexos.zip": b.getvalue()})
+    assert _correr(destino, tessdata, "--demas") == 0
+    monkeypatch.setattr(qo.rc, "TOPE_EN_MEMORIA", 10)
+    fuentes: list[str] = []
+    original = qo.lh.leer
+
+    def anotar(fuente, extension, *mas):
+        fuentes.append(type(fuente).__name__)
+        return original(fuente, extension, *mas)
+
+    monkeypatch.setattr(qo.lh, "leer", anotar)
+    _texto, hojas = _que_trae(destino)
+    assert "ZipExtFile" in fuentes, "se leyó por partes, sin cargarlo entero"
+    d = _glosada(hojas, "150000")
+    assert (
+        "anexos.zip → ANEXOS/relacion_grande.csv"
+        in (d["hojas de cálculo, textos o correos que la traen"])
+    )
+
+
+def test_la_descarga_sin_confirmar_igual_a_otro_excel_es_copia_y_se_lee_una_vez(
+    tmp_path, ocr, monkeypatch
+):
+    """En el NAS, de 4.218 Excel solo 1.860 son distintos. Una descarga sin confirmar que es
+    el mismo libro que otro Excel lleva la huella del archivo entero: es copia de él y se lee
+    una sola vez."""
+    chrome = "Sin confirmar 139632.crdownload"
+    libro = _excel_sin_confirmar()
+    destino, tessdata, _nas = _con_el_nas(tmp_path, {chrome: libro, "CUENTAS.xlsx": libro})
+    assert _correr(destino, tessdata, "--demas") == 0
+    leidos: list[str] = []
+    original = qo.leer_un_archivo
+
+    def contar(tarea):
+        leidos.append(Path(tarea[1]).name)
+        return original(tarea)
+
+    monkeypatch.setattr(qo, "leer_un_archivo", contar)
+    _texto, hojas = _que_trae(destino)
+    assert len([x for x in leidos if x in (chrome, "CUENTAS.xlsx")]) == 1, "se lee una vez"
+    filas = {
+        d["archivo"]: d["¿nuevo o copia?"]
+        for d in hojas["Documentos_del_origen"]
+        if d["archivo"] in (chrome, "CUENTAS.xlsx")
+    }
+    assert sorted(filas.values()) == ["copia de otro del mismo origen", "nuevo"]
+    fila = next(f for f in hojas["Descargas_sin_confirmar"] if f["archivo"] == chrome)
+    assert fila["qué pasó"] == "se leyó entera", "la copia se da por leída con su original"
+
+
+def test_los_temporales_del_excel_van_al_disco_del_destino(tmp_path, ocr, monkeypatch):
+    """En el PC de cartera, C: tenía 5,7 GB libres: los temporales del Excel van a D:, con la
+    auditoría, y al terminar se borran."""
+    destino, tessdata, _nas = _con_el_nas(tmp_path)
+    assert _correr(destino, tessdata, "--demas") == 0
+    donde: list[str] = []
+    original = qo.exportar
+
+    def anotar(*args, **kw):
+        donde.append(tempfile.gettempdir())
+        return original(*args, **kw)
+
+    monkeypatch.setattr(qo, "exportar", anotar)
+    antes = tempfile.gettempdir()
+    _que_trae(destino)
+    assert Path(donde[0]).is_relative_to(destino)
+    assert tempfile.gettempdir() == antes, "al terminar vuelve a ser el de siempre"
+    assert not (destino / "14_BASE_DE_DATOS" / "TEMPORALES_DEL_EXCEL").exists()

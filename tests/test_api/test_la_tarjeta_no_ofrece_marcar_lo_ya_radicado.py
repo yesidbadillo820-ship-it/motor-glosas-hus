@@ -264,5 +264,6 @@ def test_la_tarjeta_usa_esa_funcion_y_no_su_propia_lista():
     tarjeta = HTML[i : HTML.index("\nasync function ", i + 10)]
     assert "var enVezDelBoton = _avisoEnVezDeMarcarRespondida(g);" in tarjeta
     assert "'RATIFICADA','ACEPTADA'].indexOf(estadoUp)" not in tarjeta
-    # El botón sigue ahí para lo que sí se puede marcar.
-    assert "marcarFacturaRespondida(' + g.id" in tarjeta
+    # El botón sigue ahí para lo que sí se puede marcar. Desde el 16-12-2026 (PR
+    # #1533) lo llama static/csp-analizar.js con el número que trae data-pa-dato.
+    assert 'data-pa-accion="marcar-respondida" data-pa-dato="\' + g.id' in tarjeta

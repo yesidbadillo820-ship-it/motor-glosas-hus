@@ -396,7 +396,7 @@ async function medirLote(page) {
   await espera(600);
   const con_falla = await tablero();
   await page.unroute('**/analizar/async', falla);
-  await page.click('#lote-progreso button[onclick="seguirLote()"]');
+  await page.click('#lote-progreso button[data-pa-accion="seguir-lote"]');
   await espera(800);
   await terminado();
   await espera(600);
