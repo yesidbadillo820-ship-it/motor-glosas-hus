@@ -394,6 +394,32 @@ def test_revisar_deja_los_excel_y_no_abre_el_portal(tmp_path, sin_portal):
     assert filas["HUS700003"][6] == "RETENIDA" and "CUV" in filas["HUS700003"][8]
 
 
+def test_revisar_con_los_excel_abiertos_no_se_cae(tmp_path, sin_portal, monkeypatch, caplog):
+    """16-12-2026: Yesid miraba el Excel de la primera corrida. Si sigue abierto en
+    la segunda, la corrida termina igual y deja los Excel al lado, con la hora."""
+    env = _envio(tmp_path, "ENV-240001-OK", ["HUS700001"])
+    salida = tmp_path / "salida"
+    orden = ["--modo", "revisar", "--carpeta", str(env.parent), "--salida", str(salida)]
+    orden.append("--sin-ocr")
+    assert robot.main(orden) == 0
+    abiertos = {p.name: p.read_bytes() for p in salida.glob("*.xlsx")}
+    assert len(abiertos) == 2
+    real = Path.replace
+
+    def abierto(self, destino):
+        if Path(destino).name in abiertos:
+            raise PermissionError(13, "El archivo está abierto en Excel")
+        return real(self, destino)
+
+    monkeypatch.setattr(Path, "replace", abierto)
+    with caplog.at_level("WARNING"):
+        assert robot.main(orden) == 0
+    quedan = {p.name: p.read_bytes() for p in salida.glob("*.xlsx") if p.name in abiertos}
+    assert quedan == abiertos
+    assert len(list(salida.glob("*.xlsx"))) == 4
+    assert caplog.text.count("está abierto en Excel") == 2
+
+
 def test_el_masivo_sin_piloto_de_hoy_no_arranca(tmp_path, sin_portal):
     env = _envio(tmp_path, "ENV-240001-OK", ["HUS700001"])
     salida = tmp_path / "salida"
