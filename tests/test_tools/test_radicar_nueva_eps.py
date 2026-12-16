@@ -14,6 +14,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -647,6 +649,52 @@ def _modulos_que_necesita(nombre: str = "radicar_nueva_eps") -> set[str]:
     return vistos
 
 
+# El catálogo CUPS viaja en el ZIP al lado de los .py (en el PC de NUEVA EPS no hay
+# app/data). Sin él, HUS601528 salió en rojo el 16-12-2026 sin serlo.
+CATALOGOS = [archivo for archivo, _raiz, _campo in rp.cae._CATALOGOS]
+
+
+def _carpeta_del_zip(destino: Path, con_catalogo: bool = True) -> Path:
+    """La carpeta del robot como queda al descomprimir el ZIP: sin app/ ni tools/."""
+    destino.mkdir(parents=True)
+    for modulo in _modulos_que_necesita():
+        shutil.copy2(RAIZ / "tools" / f"{modulo}.py", destino)
+    if con_catalogo:
+        for archivo in CATALOGOS:
+            shutil.copy2(RAIZ / "app" / "data" / archivo, destino)
+    return destino
+
+
+@pytest.mark.parametrize("con_catalogo", [True, False])
+def test_en_la_carpeta_del_zip_el_robot_halla_el_catalogo(tmp_path, con_catalogo):
+    carpeta = _carpeta_del_zip(tmp_path / "robot", con_catalogo)
+    codigo = (
+        "import json, sys; sys.path.insert(0, sys.argv[1]); "
+        "import cruzar_autorizaciones_eps as c; "
+        "print(json.dumps([c.__file__, c.catalogos_que_faltan(), len(c._catalogo())]))"
+    )
+    entorno = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    hecho = subprocess.run(
+        [sys.executable, "-c", codigo, str(carpeta)],
+        capture_output=True, text=True, timeout=300, cwd=tmp_path, env=entorno,
+    )  # fmt: skip
+    assert hecho.returncode == 0, hecho.stderr
+    archivo, faltan, codigos = json.loads(hecho.stdout.strip().splitlines()[-1])
+    assert Path(archivo).parent == carpeta
+    if con_catalogo:
+        assert faltan == [] and codigos > 10000
+    else:
+        assert faltan == CATALOGOS and codigos == 0
+
+
+def test_revisar_avisa_si_falta_el_catalogo(tmp_path, sin_portal, monkeypatch, caplog):
+    monkeypatch.setattr(rp.cae, "catalogos_que_faltan", lambda: list(CATALOGOS))
+    env = _envio(tmp_path / "Z", "ENV-240001-OK", ["HUS700001"])
+    with caplog.at_level("WARNING"):
+        robot.revisar(env, tmp_path / "salida", set(), False)
+    assert "falta el catálogo CUPS" in caplog.text and CATALOGOS[0] in caplog.text
+
+
 def test_el_lanzador_va_en_crlf_sin_administrador_y_con_todos_los_archivos():
     crudo = LANZADOR.read_bytes()
     assert b"\r\n" in crudo and b"\n" not in crudo.replace(b"\r\n", b"")
@@ -660,6 +708,9 @@ def test_el_lanzador_va_en_crlf_sin_administrador_y_con_todos_los_archivos():
             modulo == "radicar_nueva_eps" and 'if not exist "%ROBOT%" goto sinrobot' in texto
         ), modulo
         assert f"{modulo}.py" in texto.split("\r\n:sinrobot\r\n")[1], modulo
+    for archivo in CATALOGOS:
+        assert f'if not exist "%~dp0{archivo}" goto sinrobot' in texto, archivo
+        assert archivo in texto.split("\r\n:sinrobot\r\n")[1], archivo
     for paquete in ("playwright", "openpyxl", "pdfplumber", "pymupdf", "pytesseract", "pillow"):
         assert paquete in texto
     assert "-m playwright install chromium" in texto
@@ -701,6 +752,8 @@ def test_la_guia_dice_los_pasos_y_coincide_con_el_robot():
     assert f"Versión del robot: {robot.VERSION}." in texto
     for modulo in _modulos_que_necesita():
         assert f"{modulo}.py" in texto, modulo
+    for archivo in CATALOGOS:
+        assert archivo in texto, archivo
     for frase in (
         "RADICAR_NUEVA_EPS.cmd",
         "LEEME_radicar_nueva_eps.txt",

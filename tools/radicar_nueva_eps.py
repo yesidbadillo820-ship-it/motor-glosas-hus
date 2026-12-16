@@ -102,7 +102,7 @@ import responder_glosas_nueva_eps as nep  # noqa: E402
 import revision_previa_nueva_eps as rp  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "16-12-2026"
+VERSION = "16-12-2026 (2)"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -1461,6 +1461,13 @@ def revisar(base: Path, salida: Path, pedidos: set[str], ocr: bool) -> list[rp.E
     if ocr and not rp.ade._lang_ocr():
         logger.warning(
             "   OJO: no hay OCR (Tesseract): lo escaneado queda sin leer y sale en amarillo."
+        )
+    faltan = rp.cae.catalogos_que_faltan()
+    if faltan:
+        logger.warning(
+            f"   OJO: falta el catálogo CUPS ({', '.join(faltan)}) en la carpeta del robot: "
+            "un código mal leído por el OCR no se reconoce por su descripción y puede salir "
+            "en rojo. Vuelva a descomprimir el ZIP completo."
         )
     lector = rp.Lector(salida, ocr=ocr)
     envios = []

@@ -53,6 +53,8 @@ if not exist "%~dp0consolidar_certificados_nueva_eps.py" goto sinrobot
 if not exist "%~dp0resumen_certificados_nueva_eps.py" goto sinrobot
 if not exist "%~dp0responder_glosas_nueva_eps.py" goto sinrobot
 if not exist "%~dp0_dinero.py" goto sinrobot
+if not exist "%~dp0cups_soat_homologacion.json.gz" goto sinrobot
+if not exist "%~dp0tarifas_propias_hus.json.gz" goto sinrobot
 
 REM --- 1) Buscar Python, validando que de verdad corra ---------------
 set "PYEXE="
@@ -239,8 +241,10 @@ echo         estar juntos: radicar_nueva_eps.py, revision_previa_nueva_eps.py,
 echo         cruzar_autorizaciones_eps.py, auditar_devoluciones_eps.py,
 echo         descargar_certificados_nueva_eps.py,
 echo         consolidar_certificados_nueva_eps.py,
-echo         resumen_certificados_nueva_eps.py, responder_glosas_nueva_eps.py
-echo         y _dinero.py. Descomprima el ZIP completo en una carpeta propia.
+echo         resumen_certificados_nueva_eps.py, responder_glosas_nueva_eps.py,
+echo         _dinero.py y el catalogo CUPS: cups_soat_homologacion.json.gz y
+echo         tarifas_propias_hus.json.gz. Descomprima el ZIP completo en una
+echo         carpeta propia.
 goto finerror
 
 :sinnavegador

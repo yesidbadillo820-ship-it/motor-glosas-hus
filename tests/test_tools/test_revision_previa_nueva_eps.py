@@ -374,6 +374,27 @@ def test_la_autorizacion_de_otro_servicio_se_retiene(mod, tmp_path):
     assert "LA AUTORIZACIÓN ES DE OTRO SERVICIO" in _tipos(f, mod.ROJO)
 
 
+def test_el_codigo_tapado_por_una_palomita_no_retiene_la_factura(mod, tmp_path):
+    """HUS601528 (16-12-2026, ENV-241710), con otros números: una palomita a mano
+    sobre el «89» de 891509 hizo leer «1509». La descripción del catálogo lo
+    reconoce y la factura queda lista."""
+    rips = _rips(
+        procedimientos=[
+            ("891509", "331960519", 81700),
+            ("891509", "331960519", 81700),
+            ("930860", "331960519", 98900),
+            ("930860", "331960519", 98900),
+        ]
+    )
+    filas = [
+        ("1509", 2, "NEUROCONDUCCION (CADA NERVIO)"),
+        ("930860", 2, "ELECTROMIOGRAFIA EN CADA EXTREMIDAD (UNO O MAS MUSCULOS)"),
+    ]
+    pdfs = {"FEV": [_fev(total="361.200")], "PDE": [_autorizacion("331960519", filas)]}
+    f = _revisar(mod, _envio(tmp_path, rips=rips, pdfs=pdfs), tmp_path).facturas[FAC]
+    assert _tipos(f, mod.ROJO) == [] and f.veredicto == mod.LISTA
+
+
 def test_la_autorizacion_del_pde_que_el_rips_no_usa_es_amarillo(mod, tmp_path):
     """Aprobado el 16-12-2026: servicios autorizados que no se cobran quedan para decidir."""
     pdfs = {

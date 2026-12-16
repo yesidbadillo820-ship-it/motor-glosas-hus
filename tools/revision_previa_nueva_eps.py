@@ -288,7 +288,7 @@ def _factura_del_nombre(nombre: str) -> str:
     m = RE_SOPORTE.match(nombre)
     if m:
         return norm_factura(m.group("fac"))
-    tokens = [t for t in RE_FACTURA.findall(Path(nombre).stem.replace("_", " "))]
+    tokens = RE_FACTURA.findall(Path(nombre).stem.replace("_", " "))
     return norm_factura(tokens[0]) if tokens else ""
 
 
@@ -1107,6 +1107,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Los Excel quedan en:  {salida}")
     if not args.sin_ocr and not ade._lang_ocr():
         print("  [OJO] No hay OCR (Tesseract): lo escaneado queda sin leer y sale en amarillo.")
+    faltan = cae.catalogos_que_faltan()
+    if faltan:
+        print(
+            f"  [OJO] Falta el catálogo CUPS ({', '.join(faltan)}): un código mal leído por el "
+            "OCR no se reconoce por su descripción y puede salir en rojo."
+        )
     envios = buscar_envios(base)
     pedidos = {nombre_envio(e) for e in args.envio}
     if pedidos:

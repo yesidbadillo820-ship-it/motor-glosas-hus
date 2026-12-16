@@ -1,5 +1,5 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 16-12-2026.
+Versión del robot: 16-12-2026 (2).
 Guía armada el 16-12-2026.
 
 =====================================================================
@@ -61,6 +61,14 @@ LO QUE VA EN LA CARPETA DEL ROBOT (todos juntos)
                                            y las esperas
   _dinero.py                               el lector de pesos del motor: el
                                            mismo para todos los robots
+  cups_soat_homologacion.json.gz           el catálogo CUPS del motor, y
+  tarifas_propias_hus.json.gz              los códigos propios del HUS:
+                                           con ellos el robot reconoce por
+                                           su descripción un código que el
+                                           OCR leyó mal (una palomita a mano
+                                           sobre el «89» de 891509 lo hizo
+                                           leer «1509»). Sin ellos, esa
+                                           factura sale en rojo sin serlo
   LEEME_radicar_nueva_eps.txt              esta guía
 
 Están en el repositorio, carpeta tools\, y en el ZIP que se entregó en el

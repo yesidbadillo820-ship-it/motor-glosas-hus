@@ -706,15 +706,37 @@ def _plano(texto: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", sin_tildes.upper())
 
 
+def _ruta_catalogo(archivo: str) -> Path | None:
+    """Dónde está ese archivo del catálogo: en app/data del repositorio o, en la
+    carpeta del robot de radicación (el ZIP no lleva app/), al lado de este
+    archivo. Antes solo se buscaba en app/data, y en el PC de NUEVA EPS el
+    catálogo quedaba vacío sin avisar: el 16-12-2026 la palomita a mano sobre el
+    «89» de 891509 hizo leer «1509», y HUS601528 salió en rojo por «autorización
+    de otro servicio» aunque la autorización sí lo cubría."""
+    aqui = Path(__file__).resolve().parent
+    for carpeta in (aqui.parent / "app" / "data", aqui):
+        if (carpeta / archivo).is_file():
+            return carpeta / archivo
+    return None
+
+
+def catalogos_que_faltan() -> list[str]:
+    """Los archivos del catálogo que este PC no tiene. Sin ellos, un código mal
+    leído por el OCR no se reconoce por su descripción y sale en rojo."""
+    return [archivo for archivo, _r, _c in _CATALOGOS if _ruta_catalogo(archivo) is None]
+
+
 @lru_cache(maxsize=1)
 def _catalogo() -> dict[str, tuple[str, ...]]:
-    """código → sus nombres en el catálogo, planos. Vacío si el PC no tiene la
-    carpeta app/data: entonces solo se compara por código."""
-    datos = Path(__file__).resolve().parent.parent / "app" / "data"
+    """código → sus nombres en el catálogo, planos. Vacío si el PC no tiene los
+    archivos (ver `catalogos_que_faltan`): entonces solo se compara por código."""
     nombres: dict[str, set[str]] = defaultdict(set)
     for archivo, raiz, campo in _CATALOGOS:
+        ruta = _ruta_catalogo(archivo)
+        if ruta is None:
+            continue
         try:
-            with gzip.open(datos / archivo, "rt", encoding="utf-8") as f:
+            with gzip.open(ruta, "rt", encoding="utf-8") as f:
                 tabla = json.load(f)[raiz]
         except Exception:
             continue  # adorno: sin ese catálogo, solo se compara por código

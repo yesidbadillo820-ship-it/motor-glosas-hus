@@ -741,6 +741,50 @@ def test_el_codigo_mal_leido_se_reconoce_por_la_descripcion():
     assert regs[0]["servicios"][0]["reconocido"] == "890344"
 
 
+# El caso de HUS601528 (16-12-2026, primer envío real del robot de radicación,
+# ENV-241710), con otro número de autorización: una palomita a mano sobre el «89»
+# de 891509 hizo que el OCR leyera «1509». El RIPS cobra el 891509 dos veces y el
+# 930860 dos veces, y la autorización da 2 de cada uno.
+_PALOMITA = [
+    "1509 | 2 | NEUROCONDUCCION (CADA NERVIO)",
+    "930860 | 2 | ELECTROMIOGRAFIA EN CADA EXTREMIDAD (UNO O MAS MUSCULOS)",
+]
+_COBRADOS = ["891509", "891509", "930860", "930860"]
+
+
+def test_la_palomita_sobre_el_codigo_no_lo_vuelve_otro_servicio():
+    mod = _cargar()
+    assert mod.catalogos_que_faltan() == []
+    regs = _registros(mod, _hoja("700000001", _PALOMITA))
+    filas, hallazgos = mod.cruzar([_servicio(c, "700000001") for c in _COBRADOS], regs, True)
+    assert [f["estado"] for f in filas] == [mod.OK] * 4 and hallazgos == []
+    assert regs[0]["servicios"][0]["reconocido"] == "891509"
+
+
+def test_sin_el_catalogo_la_palomita_sale_de_otro_servicio(monkeypatch):
+    """Lo que pasó en el PC de NUEVA EPS: el ZIP del robot no llevaba el catálogo.
+    Por eso el robot avisa si falta, y el lanzador no arranca sin él."""
+    mod = _cargar()
+    monkeypatch.setattr(mod, "_catalogo", lambda: {})
+    monkeypatch.setattr(mod, "_hermanos", lambda: {})
+    regs = _registros(mod, _hoja("700000001", _PALOMITA))
+    filas, _h = mod.cruzar([_servicio(c, "700000001") for c in _COBRADOS], regs, True)
+    assert [f["estado"] for f in filas][:2] == [mod.OTRO_SERVICIO] * 2
+
+
+def test_el_catalogo_se_busca_tambien_al_lado_del_modulo(tmp_path, monkeypatch):
+    """En la carpeta del robot (el ZIP) no hay app/data: los .gz van junto a los .py."""
+    mod = _cargar()
+    monkeypatch.setattr(mod, "__file__", str(tmp_path / "robot" / "cruzar_autorizaciones_eps.py"))
+    faltan = [archivo for archivo, _r, _c in mod._CATALOGOS]
+    assert mod.catalogos_que_faltan() == faltan
+    (tmp_path / "robot").mkdir()
+    for archivo in faltan:
+        (tmp_path / "robot" / archivo).write_bytes((_RAIZ / "app" / "data" / archivo).read_bytes())
+    assert mod.catalogos_que_faltan() == []
+    assert mod._catalogo()["891509"] == ("NEUROCONDUCCIONCADANERVIO",)
+
+
 def test_no_confunde_endocrinologia_con_la_pediatrica():
     mod = _cargar()
     hoja = _hoja(

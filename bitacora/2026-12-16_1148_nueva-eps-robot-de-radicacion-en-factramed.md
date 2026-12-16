@@ -52,15 +52,40 @@ aprobó las propuestas: «de acuerdo con sus propuestas, arranque el robot rapid
   - son nuevas P-330 (cómo se reparte ENV-241710 entre el piloto y el masivo) y P-331
     (el certificado en la carpeta del envío).
 
+**16-12-2026, primera corrida real.** Yesid corrió la opción 1 (revisar) con
+ENV-241710 en el PC de cartera, de 12:31 a 12:34: 18 facturas, 16 LISTAS y 2
+RETENIDAS (HUS600046 y HUS601528). Mandó las imágenes de HUS601528, y ahí se vio un
+error del robot:
+
+- El robot la retuvo por «la autorización es de otro servicio: 891509». Según su
+  lectura, la autorización 325923283 autorizaba el «1509» x 2.
+- En la autorización escaneada se ve que sí autoriza el 891509 x 2 y el 930860 x 2, que
+  es lo mismo que cobra el RIPS. Una palomita hecha a mano sobre el «89» hizo que el
+  lector de escaneados leyera «1509».
+- El robot ya sabe reconocer un código mal leído por su descripción. Para eso usa el
+  catálogo CUPS del motor, pero ese catálogo vive en `app\data\` y el ZIP del robot no
+  lo llevaba. Sin él, el robot comparaba solo por código, y no avisaba que le faltaba.
+- Arreglo: el ZIP lleva ahora el catálogo (13 archivos), el robot lo busca también en
+  su propia carpeta y avisa si falta, y el lanzador no arranca sin él. Es la versión
+  «16-12-2026 (2)».
+- Con el ZIP nuevo descomprimido aparte, un caso igual con números inventados salió
+  LISTA, y RETENIDA cuando se le quitó el catálogo. Falta lo que confirma de verdad:
+  la nueva corrida de Yesid con ENV-241710. Su lectura de los PDF queda guardada, así
+  que esta vez no los vuelve a leer y debería tardar menos.
+- Lo que no se sabe todavía: qué son el otro rojo y el amarillo de HUS601528, el rojo
+  de HUS600046 y los 2 o 3 amarillos de cada factura LISTA. Eso lo dice el Excel
+  `REVISION_PREVIA_NUEVA_EPS_ENV-241710_16122026.xlsx`.
+
 #### PENDIENTE
 
-- Yesid: correr la opción 1 (revisar) con ENV-241710 en el PC de NUEVA EPS y mandar
-  los dos Excel.
-- [En qué PC está ENV-241710]. El robot corre en el PC de NUEVA EPS (NE-05): si la
-  carpeta solo está en el de cartera, hay que copiarla.
-- [Si ENV-241710 trae las carpetas RIPS\ y SOPORTES\]. Lo dice la opción 1.
-- [Si el lector de escaneados (Tesseract) se instala en ese PC]. Sin él, los
-  escaneados salen en amarillo.
+- Yesid: volver a correr la opción 1 con el ZIP nuevo (versión «16-12-2026 (2)») y
+  mandar `REVISION_PREVIA_NUEVA_EPS_ENV-241710_16122026.xlsx`.
+- [Qué son el otro rojo y el amarillo de HUS601528, el rojo de HUS600046 y los
+  amarillos de las LISTAS]. Lo dice ese Excel.
+- ENV-241710 está en el PC de cartera (trae RIPS\ y SOPORTES\). El piloto va en el PC
+  de NUEVA EPS (NE-05): para ese día hay que copiar la carpeta allá.
+- [Si el lector de escaneados (Tesseract) se instala en el PC de NUEVA EPS]. Sin él,
+  los escaneados salen en amarillo.
 - [Si el portal acepta el RIPS en .txt tal cual] (NE-18). No se prueba: se sube la
   copia en .json.
 - Decide Yesid: P-330 y P-331.
@@ -69,8 +94,8 @@ aprobó las propuestas: «de acuerdo con sus propuestas, arranque el robot rapid
 
 #### LO QUE SIGUE
 
-1. Con el Excel de la opción 1, mirar las RETENIDAS de ENV-241710 y lo que vio el
-   robot.
+1. Con el Excel de la nueva corrida de la opción 1, mirar las RETENIDAS de
+   ENV-241710 y los amarillos, y arreglar lo que sea error del robot.
 2. El piloto de una factura (opción 2), con Yesid. Con sus pantallazos, el robot se
    ajusta a lo que el portal muestra de verdad.
 3. El masivo (opción 3), con el resto de ENV-241710 en un segundo lote.
@@ -97,3 +122,13 @@ aprobó las propuestas: «de acuerdo con sus propuestas, arranque el robot rapid
   cargado. Pasaron 40.740 pruebas. Esas dos pasan solas: su archivo dio 75 de 75. No
   tocan el robot, que va en un ZIP al PC de NUEVA EPS. Antes de fusionar hace falta una
   corrida VERDE.
+- Arreglo del catálogo (primera corrida real):
+  - `tools/cruzar_autorizaciones_eps.py`: el catálogo se busca en `app\data\` y, si no
+    está, al lado del archivo (`_ruta_catalogo`). La función nueva
+    `catalogos_que_faltan()` dice qué archivo falta.
+  - `tools/radicar_nueva_eps.py` (versión «16-12-2026 (2)») y
+    `tools/revision_previa_nueva_eps.py`: avisan «OJO: falta el catálogo CUPS».
+  - `tools/RADICAR_NUEVA_EPS.cmd` no arranca sin `cups_soat_homologacion.json.gz` y
+    `tarifas_propias_hus.json.gz`, y la guía los nombra.
+  - 7 pruebas nuevas con el caso de HUS601528, con otros números: el cruce con y sin
+    catálogo, la revisión previa, la carpeta del ZIP con y sin catálogo y el aviso.
