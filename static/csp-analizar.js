@@ -273,6 +273,12 @@
     'imprimir-lote': function () {
       imprimirLoteConsolidado();
     },
+    'detener-lote': function () {
+      detenerLote();
+    },
+    'seguir-lote': function () {
+      seguirLote();
+    },
     'toggle-chat-glosa': function (el) {
       toggleChatGlosa(Number(arg(el, 'data-pa-dato')), el);
     },

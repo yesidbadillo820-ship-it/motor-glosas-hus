@@ -557,7 +557,9 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         assert "Glosa #7 abierta" in html and "valor aceptado que se ve aquí" in html
         for paso in ("factura", "fechas", "etapa"):
             assert 'data-pa-accion="editar" data-pa-dato="' + paso + '"' not in html, paso
-        assert 'data-pa-accion="editar" data-pa-dato="valor"' in html, "El valor viaja en el re-análisis (MP-08)."
+        assert 'data-pa-accion="editar" data-pa-dato="valor"' in html, (
+            "El valor viaja en el re-análisis (MP-08)."
+        )
         assert 'data-pa-accion="editar" data-pa-dato="tono"' in html, "El tono también."
 
     def test_el_reanalisis_manda_lo_que_se_ve(self):
@@ -882,7 +884,10 @@ class TestLoPegadoConUnaGlosaAbierta:
             },
             tmp_path,
         )
-        assert 'data-pa-accion="usar-entidad"' not in html and 'data-pa-accion="usar-factura"' not in html
+        assert (
+            'data-pa-accion="usar-entidad"' not in html
+            and 'data-pa-accion="usar-factura"' not in html
+        )
 
     def test_el_correo_pegado_tampoco_hereda(self):
         cuerpo = HTML.split("async function paPegarCorreoEPS(){", 1)[1].split("\n}\n", 1)[0]
