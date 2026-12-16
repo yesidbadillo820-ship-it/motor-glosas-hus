@@ -47,10 +47,10 @@ HUS600029 y el PDE de HUS600053, de ENV-241710, que se le habían pedido.
   tipos.
 - La primera corrida con la (5) vuelve a leer los PDF, porque lo que guardó la (4) no
   dice cómo se leyó cada hoja. Tarda como la primera vez. Las siguientes, no.
-- **Arreglo de paso, de la página del motor.** La prueba `test_una_sola_pagina.py`
-  contaba 4 enlaces en la página principal. Desde el arreglo de la CSP (#1538) quedan 2.
-  La página funciona bien, porque los dos que se quitaron ya no hacían falta. La
-  prueba quedó al día. Era la que dejaba la batería en ROJO en la rama principal.
+- **La prueba que dejaba la batería en ROJO.** `test_una_sola_pagina.py` contaba 4
+  enlaces en la página principal. Desde el arreglo de la CSP (#1538) quedan 2, y la
+  página funciona bien. Este chat la puso al día, y OpenCode hizo lo mismo a la misma
+  hora, en el #1540, que se fusionó primero. Al juntar las ramas quedó la de OpenCode.
 
 #### PENDIENTE
 
@@ -89,8 +89,8 @@ HUS600029 y el PDE de HUS600053, de ENV-241710, que se le habían pedido.
   (5) y lo que revisa.
 - `tests/test_tools/test_revision_previa_nueva_eps.py`: 5 pruebas nuevas, con datos
   inventados, y 3 al día. Pasaron las 67 de la revisión y las 40 del robot.
-- `tests/test_frontend/test_una_sola_pagina.py`: la cuenta de enlaces, al día con el
-  #1538.
+- `tests/test_frontend/test_una_sola_pagina.py`: queda la del #1540 (OpenCode), que
+  pone al día la misma cuenta. La de este chat se dejó al juntar las ramas.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-332 con lo de la (5).
 - `bitacora/2026-12-16_1338_…`: el resultado de VERIFICAR de la (4).
 - VERIFICAR: [resultado].

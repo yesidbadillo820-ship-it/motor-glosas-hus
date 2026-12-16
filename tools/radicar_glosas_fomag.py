@@ -74,6 +74,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
+from urllib.parse import urlsplit
 
 _AQUI = Path(__file__).resolve().parent
 if str(_AQUI) not in sys.path:
@@ -811,20 +812,178 @@ def _escoger_escribiendo(page, celda, codigo: str) -> tuple[bool, list[str]]:
     return codigo.upper() in _valor_del_desplegable(celda).upper(), []
 
 
+#: Lo que se espera a que Horus llene la lista «Cod. rta1» después de abrirla (la
+#: mitad, después de escribir). Las pruebas la bajan.
+ESPERA_DE_LA_LISTA_S = 16
+
+#: 16-12-2026, HUS0000585876, el ensayo de las 14:22: ni el clic ni lo escrito
+#: hicieron que la lista «Cod. rta1» mostrara una opción. Esa lista es un componente
+#: de Vuetify 2, y Vue deja el componente en `__vue__` de su elemento. De ahí se lee
+#: qué códigos trae, sin depender de que el menú se pinte, y se escoge con
+#: `selectItem`, que es lo mismo que hace el clic en una opción. Si Horus envuelve
+#: la lista en un componente suyo, `__vue__` es el de afuera: se busca hacia adentro
+#: el que tiene la lista.
+_JS_LISTA_VUE = r"""(c, [cod, escoger]) => {
+  const raiz = c.querySelector('.v-autocomplete, .v-select');
+  if (!raiz) return {vue: false, razon: 'la casilla no tiene una lista de Vuetify'};
+  const cola = raiz.__vue__ ? [raiz.__vue__] : [];
+  let vm = null;
+  for (let n = 0; cola.length && n < 300; n++) {
+    const v = cola.shift();
+    if (v && typeof v.selectItem === 'function' && v.$el === raiz) { vm = v; break; }
+    if (v && v.$children) cola.push(...v.$children);
+  }
+  if (!vm) return {vue: false, razon: raiz.__vue__
+    ? 'el componente de la casilla no es una lista de Vuetify'
+    : 'la casilla no trae su componente de Vue'};
+  const leer = (f) => { try { const x = f(); return x == null ? '' : String(x); } catch (e) { return ''; } };
+  const texto = (it) => (it !== null && typeof it === 'object')
+    ? (leer(() => vm.getText(it)) + ' ' + leer(() => vm.getValue(it))).replace(/\s+/g, ' ').trim()
+    : String(it);
+  const lista = (vm.computedItems && vm.computedItems.length ? vm.computedItems : vm.items) || [];
+  const textos = lista.map(texto);
+  const patron = new RegExp('\\b' + cod.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+  const i = textos.findIndex((t) => patron.test(t));
+  if (escoger && i >= 0) vm.selectItem(lista[i]);
+  return {
+    vue: true, n: lista.length, esta: i >= 0,
+    muestra: textos.slice(0, 8).map((t) => t.slice(0, 60)),
+    cargando: !!vm.loading, apagada: !!vm.isDisabled, solo_lectura: !!vm.isReadonly,
+    escogido: (vm.selectedItems || []).some((it) => patron.test(texto(it))),
+  };
+}"""
+
+
+def _lista_vue(celda, codigo: str, escoger: bool = False) -> dict:
+    """Lo que trae la lista de Vuetify de la casilla, leído de su componente de Vue."""
+    try:
+        estado = celda.evaluate(_JS_LISTA_VUE, [codigo, escoger])
+    except Exception as e:  # noqa: BLE001  # la casilla se redibujó o la página cambió: cuenta como «sin componente», y lo dice
+        return {"vue": False, "razon": f"no se pudo leer la lista ({type(e).__name__})"}
+    return estado if isinstance(estado, dict) else {"vue": False, "razon": "la lista no contestó"}
+
+
+def _como_esta_la_lista(estado: dict) -> str:
+    """La lista en pocas palabras: cuántos códigos trae y si está cargando o apagada."""
+    if not estado.get("vue"):
+        return str(estado.get("razon") or "sin componente de Vue")
+    partes = [f"{estado.get('n', 0)} códigos"]
+    for clave, dicho in (
+        ("cargando", "cargando"),
+        ("apagada", "apagada"),
+        ("solo_lectura", "solo de lectura"),
+    ):
+        if estado.get(clave):
+            partes.append(dicho)
+    return ", ".join(partes)
+
+
+class _LoQuePideHorus:
+    """Las llamadas de Horus a su servidor mientras el robot abre la lista.
+
+    Solo el método, la ruta (sin lo que va después del «?» y sin números largos) y la
+    respuesta: dicen si la lista de códigos no llegó porque Horus falló al pedirla."""
+
+    def __init__(self, page):
+        self.page = page
+        self.vistas: list[str] = []
+
+    def __enter__(self):
+        try:
+            self.page.on("response", self._anotar)
+        except Exception:  # noqa: BLE001  # adorno: sin esto el error solo no dice las llamadas
+            pass
+        return self
+
+    def __exit__(self, *_):
+        try:
+            self.page.remove_listener("response", self._anotar)
+        except Exception:  # noqa: BLE001  # adorno: la página pudo cerrarse
+            pass
+
+    def _anotar(self, respuesta) -> None:
+        try:
+            if respuesta.request.resource_type not in ("xhr", "fetch"):
+                return
+            ruta = re.sub(r"\d{5,}", "…", urlsplit(respuesta.url).path)[-70:]
+            self.vistas.append(f"{respuesta.request.method} {ruta} → {respuesta.status}")
+        except Exception:  # noqa: BLE001  # adorno: una respuesta rara no detiene el robot
+            pass
+
+
+def _escoger_en_la_lista_vue(page, celda, codigo: str) -> tuple[bool, dict, list[str]]:
+    """Escoge el código leyendo la lista «Cod. rta1» desde su componente de Vue.
+
+    Hace lo de una persona, en orden, y después de cada paso lee la lista:
+    1. abre la lista (si Horus la pide a su servidor al abrirla, ahí la pide) y espera;
+    2. si no trae el código, lo escribe (por si Horus busca en su servidor lo escrito);
+    3. si tampoco, escribe solo sus números (por si la lista los trae sin «RE»).
+    Con el código en la lista, lo escoge como el clic en la opción. No oprime Escape:
+    con la lista cerrada, en un cuadro de Vuetify Escape puede cerrar el formulario.
+    Devuelve si quedó escogido, lo último que se leyó de la lista y las llamadas de
+    Horus a su servidor."""
+    from responder_glosas_fomag import _primer_visible
+
+    estado = _lista_vue(celda, codigo)
+    if not estado.get("vue"):
+        return False, estado, []
+    activador = _primer_visible(celda.locator("[role=combobox], .v-input__slot")) or celda
+    caja = _primer_visible(celda.locator("input:not([type=hidden]):not([type=checkbox])"))
+    numeros = re.sub(r"\D", "", codigo)
+    pasos: list[tuple[str, str, float]] = [("abrir", "", ESPERA_DE_LA_LISTA_S)]
+    if caja is not None:
+        pasos.append(("escribir", codigo, ESPERA_DE_LA_LISTA_S / 2))
+        if numeros and numeros != codigo:
+            pasos.append(("escribir", numeros, ESPERA_DE_LA_LISTA_S / 2))
+    with _LoQuePideHorus(page) as horus:
+        for paso, texto, espera in pasos:
+            try:
+                if paso == "abrir":
+                    activador.click(timeout=3000)
+                else:
+                    caja.fill("")
+                    caja.type(texto, delay=40)
+            except Exception:  # noqa: BLE001  # adorno: si el clic o lo escrito no entra, igual se lee la lista
+                pass
+            fin = time.time() + espera
+            while True:
+                estado = _lista_vue(celda, codigo)
+                lista_llena = estado.get("n") and not estado.get("cargando")
+                if estado.get("esta") or lista_llena or not estado.get("vue"):
+                    break
+                if time.time() >= fin:
+                    break
+                page.wait_for_timeout(400)
+            if estado.get("esta") or not estado.get("vue"):
+                break
+        if estado.get("esta"):
+            estado = _lista_vue(celda, codigo, escoger=True)
+            page.wait_for_timeout(500)
+        elif caja is not None:
+            try:
+                caja.fill("")  # que no quede lo escrito en la casilla
+            except Exception:  # noqa: BLE001  # adorno: el formulario no se guarda sin el código
+                pass
+        return bool(estado.get("escogido")), estado, list(horus.vistas)
+
+
 def _elegir_codigo(page, celda, codigo: str) -> None:
     """El código en «Cod. rta1», y que se vea escogido.
 
     Con una lista normal (`<select>`) se escoge su opción. Con la de Horus (un
-    autocompletar) se escribe el código para que la lista lo traiga y se escoge;
-    si así no sale, se usa la del robot de RATIFICADAS, que abre la lista y hace
-    clic. Esa da por escogido el código si lo ve en el texto de la casilla, y en
-    una lista normal ese texto trae todas las opciones: por eso la normal va
-    aparte, y al final siempre se mira lo escogido."""
+    autocompletar de Vuetify) se lee la lista desde su componente y se escoge ahí
+    (`_escoger_en_la_lista_vue`). Si la casilla no trae componente de Vue, se
+    escribe el código para que la lista lo traiga y se escoge; si así no sale, se
+    usa la del robot de RATIFICADAS, que abre la lista y hace clic. Esa da por
+    escogido el código si lo ve en el texto de la casilla, y en una lista normal
+    ese texto trae todas las opciones: por eso la normal va aparte, y al final
+    siempre se mira lo escogido."""
     from responder_glosas_fomag import _elegir_codigo_en_celda
 
     if celda is None:
         raise RuntimeError("El renglón no tiene la casilla «Cod. rta1».")
     vistas: list[str] = []
+    escogido_en_vue = False
     lista = celda.locator("select")
     if lista.count() > 0:
         opciones = lista.first.locator("option")
@@ -840,9 +999,39 @@ def _elegir_codigo(page, celda, codigo: str) -> None:
             raise RequierePersona(f"La lista «Cod. rta1» de Horus no tiene el código {codigo}.")
         lista.first.select_option(value=valor)
     else:
-        escogido, vistas = _escoger_escribiendo(page, celda, codigo)
-        if not escogido and not vistas:
-            _elegir_codigo_en_celda(page, celda, codigo, nombre="Cod. rta1")
+        escogido_en_vue, estado, llamadas = _escoger_en_la_lista_vue(page, celda, codigo)
+        if estado.get("vue"):
+            logger.info(
+                f"    lista «Cod. rta1» de Horus: {_como_esta_la_lista(estado)}"
+                + (f"; quedó {codigo}" if escogido_en_vue else "")
+            )
+            if not escogido_en_vue and estado.get("esta"):
+                raise RuntimeError(
+                    f"La lista «Cod. rta1» de Horus trae {codigo}, pero al escogerlo no "
+                    f"quedó escogido ({_como_esta_la_lista(estado)})."
+                )
+            if not escogido_en_vue and estado.get("n"):
+                raise RequierePersona(
+                    f"La lista «Cod. rta1» de Horus no trae el código {codigo} para este "
+                    f"renglón. Muestra: {'; '.join(estado.get('muestra') or [])}."
+                )
+            if not escogido_en_vue:
+                pedidas = "; ".join(llamadas[-8:]) if llamadas else "ninguna"
+                raise RuntimeError(
+                    f"No pude dejar {codigo} en «Cod. rta1»: Horus no trajo ningún código en "
+                    f"esa lista ({_como_esta_la_lista(estado)}). El robot abrió la lista, "
+                    f"esperó y escribió el código. Lo que Horus le pidió a su servidor "
+                    f"mientras tanto: {pedidas}."
+                )
+        else:
+            escogido, vistas = _escoger_escribiendo(page, celda, codigo)
+            if not escogido and not vistas:
+                _elegir_codigo_en_celda(page, celda, codigo, nombre="Cod. rta1")
+    if escogido_en_vue:
+        if codigo.upper() not in _valor_del_desplegable(celda).upper():
+            # Lo escogido lo guarda Horus en su componente; la casilla lo pinta aparte.
+            logger.info(f"    «Cod. rta1»: la lista dice {codigo} y la casilla todavía no lo pinta")
+        return
     if codigo.upper() not in _valor_del_desplegable(celda).upper():
         if any(_CODIGO_RE.search(v) for v in vistas):
             # La lista cargó y no trae el código: qué responder lo decide una persona.

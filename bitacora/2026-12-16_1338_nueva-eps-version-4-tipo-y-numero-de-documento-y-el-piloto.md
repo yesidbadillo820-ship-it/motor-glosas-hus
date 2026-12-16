@@ -157,5 +157,5 @@ SEA EL MISMO EN TODOS LOS SOPORTES EN SUS PDF Y EN LOS JSON» (NE-19).
     CSP) y arregló el #1538, y 5 archivos de otros chats sin formato.
   - Sobre la rama principal, ya con el #1539 (fd1ab25a): fallaron 5 de 40.894 pruebas,
     todas de la página. Corridas solas, 4 pasaron: fallan cuando la máquina va cargada.
-    La quinta contaba 4 enlaces en la página principal, y desde el #1538 quedan 2. Se
-    puso al día con la versión (5) (ver su nota).
+    La quinta contaba 4 enlaces en la página principal, y desde el #1538 quedan 2. La
+    puso al día el #1540 (OpenCode).
