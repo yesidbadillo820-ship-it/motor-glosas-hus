@@ -2322,6 +2322,23 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
 
   *(15-12-2026 · chat; `bitacora/2026-12-15_1315_coosalud-v9-la-sede-en-la-lista-…`)*
 
+- **CO-45 · LORENA no es una gestora: es una carpeta del disco duro externo.** Yesid,
+  16-12-2026. Había visto el Excel de usuarios de diciembre, que ponía LORENA en 185
+  facturas, y una vuelta de acuses que no encontró `E:\LORENA\ENV-241598-OK`: «esas de
+  lorena no es una gestora es que se trabajaron en el disco duro que venia con una
+  carpeta con ese nombre».
+  → *Sin preguntar:* LORENA nunca va como usuario ni como gestora de una factura COOSALUD.
+  - *Lo propuso Claude (que Yesid lo confirme):*
+    - tampoco van los demás nombres de carpeta del disco E: (MILDRED, LUDY, VALENTINA…);
+    - el usuario de una factura que se trabajó en el disco es la gestora que tiene la
+      carpeta de la factura en Z:. Si en Z: no está la de la factura, es la que tiene en
+      Z: la carpeta del mismo ENV. Si tampoco está, va entre corchetes: «[solo en el disco
+      E]» (16-12: 127, 21 y 37 de las 185);
+    - el acuse de una factura que se trabajó en el disco va a la carpeta de su ENV en Z:
+      (CO-43), no a la del disco.
+
+  *(16-12-2026 · chat; `bitacora/2026-12-16_0900_coosalud-usuario-y-observacion-…`)*
+
 ### Ya no se hace (cambiado después)
 
 - Copiar el acuse a su ENV y dejar el de `DESCARGAS DE ACUSE` (lo propuso Claude en CO-35,
