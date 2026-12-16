@@ -2744,6 +2744,7 @@ def _neutralizar_art_168_fuera_de_contexto(
     dictamen: str,
     texto_glosa: str | None = None,
     eps: str | None = None,
+    urgencia_del_rips: bool = False,
 ) -> str:
     """Bug D (ronda 13): si el dictamen cita Art. 168 Ley 100 pero el texto
     de la glosa NO tiene marcadores de urgencia (o sí los tiene PERO también
@@ -2773,7 +2774,11 @@ def _neutralizar_art_168_fuera_de_contexto(
         return dictamen
     # 09-12-2026 (P-141): la ARL, como los regímenes del art. 279 (`_regimen_sin_el_168`).
     regimen_279 = _regimen_sin_el_168(eps, texto_glosa) if eps else ""
-    if not regimen_279 and el_art_168_viene_al_caso(texto_glosa):
+    # 16-12-2026 (MG-05 ampliada por Yesid): con la urgencia que trae el RIPS de la
+    # factura también viene al caso; la misma regla con que se le ofrece a la IA.
+    if not regimen_279 and el_art_168_viene_al_caso(
+        texto_glosa, urgencia_del_rips=urgencia_del_rips
+    ):
         return dictamen  # cita es aplicable, no tocar
 
     if regimen_279:
@@ -15435,6 +15440,40 @@ def _es_eps_del_regimen_de_salud(eps: str, texto_glosa: str) -> bool:
     )
 
 
+def _escrito_sin_contrato(
+    data, texto_base, eps_key, valor_raw, rips, *, modo, es_ratificacion, es_extemporanea
+):
+    """El escrito de la prestación «no contratada» atendida por urgencias, o None.
+
+    16-12-2026 (HUS0000585496, SANITAS): `sin_contrato_por_urgencias`. Solo al
+    defender, sin ratificación, sin extemporaneidad y sin aceptación pedida, como el
+    escrito de cobertura (G-60). Sin el escrito, escribe la IA, como antes.
+    """
+    if modo != "defender" or es_ratificacion or es_extemporanea:
+        return None
+    if aceptacion_parcial_pedida(
+        modo,
+        getattr(data, "valor_aceptado", None),
+        getattr(data, "valor_aceptado_parcial", None),
+        valor_raw,
+    ):
+        return None
+    try:
+        from app.services import sin_contrato_por_urgencias as _scu
+
+        if not _scu.le_toca(texto_base):
+            return None
+        return _scu.escrito(
+            texto_base,
+            entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+            valor_objetado=str(valor_raw or ""),
+            rips=rips,
+        )
+    except Exception as e:  # noqa: BLE001 — sin el escrito, escribe la IA
+        logger.warning(f"[SIN-CONTRATO] el motor no armó el escrito: {e}")
+        return None
+
+
 def _extraer_nombre_entidad_real(texto: str) -> str:
     """Extrae el nombre de entidad de un texto que venga en formato
     "CÓDIGO - NOMBRE" (típico del Excel de recepción o de la hoja I/R).
@@ -17570,6 +17609,9 @@ _ENTRADAS_DE_LA_ETAPA_9 = _Entradas(
         "_fecha_limite",
         "_fecha_servicio",
         "_fecha_servicio_cierta",
+        # 16-12-2026: lo que dice el RIPS (la urgencia), para el escrito de la
+        # prestación «no contratada» (`sin_contrato_por_urgencias`).
+        "_rips_servicio",
         "_soat_de_la_entidad",
         "_texto_del_cups",
         "codigo_det",
@@ -17614,6 +17656,8 @@ _ENTRADAS_DE_LA_ETAPA_10 = _Entradas(
         "_primera_del_rips",
         "_quemados_fijo",
         "_radicados",
+        # 16-12-2026 (MG-05 ampliada): la urgencia del RIPS, para el art. 168.
+        "_rips_servicio",
         "_sin_soporte_alguno",
         "_soat_de_la_entidad",
         "_texto_del_cups",
@@ -18078,6 +18122,8 @@ _ENTRADAS_DE_LA_IA_6 = _Entradas(
         "_primera_del_rips",
         "_ref_no_pactada",
         "_regla_auditor",
+        # 16-12-2026 (MG-05 ampliada): la urgencia del RIPS, para el art. 168.
+        "_rips_servicio",
         "_sin_soporte_alguno",
         "_soat_de_la_entidad",
         "_val_fact_str",
@@ -18841,6 +18887,8 @@ _ENTRADAS_DE_LAS_CITAS_11 = _Entradas(
         "_primer_dia",
         "_recibidos",
         "_revisiones_fallidas",
+        # 16-12-2026 (MG-05 ampliada): la urgencia del RIPS, para el art. 168.
+        "_rips_servicio",
         "_texto_revisado",
         "_vc",
         "codigo_det",
@@ -21508,6 +21556,8 @@ class GlosaService:
             "COBRO_DOBLE_O_CANTIDADES": "REVISAR",
             # G-60 (24-11-2026): la cobertura del plan se defiende entera (MG-25).
             "CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL",
+            # 16-12-2026: la prestación «no contratada» atendida por urgencias, también.
+            "CO_SIN_CONTRATO_URGENCIAS": "DEFENDER_TOTAL",
         }
         accion_ia = _mapa_accion.get(tipo_glosa, "")
         # 24-11-2026: el escrito de la Unidad de Quemados defiende todo (MG-25).
@@ -21552,6 +21602,8 @@ class GlosaService:
             "COBRO_DOBLE_O_CANTIDADES",
             # G-60: cita los artículos de la Res. 2765 de 2025 entre comillas.
             "CO_PLAN_DE_BENEFICIOS",
+            # 16-12-2026: cita el art. 168 de la Ley 100 entre comillas.
+            "CO_SIN_CONTRATO_URGENCIAS",
         )
         # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
         _saltar_suavizar = _saltar_suavizar or _usa_quemados or _usa_fomag
@@ -21582,7 +21634,9 @@ class GlosaService:
             contrato_ia = _quemados_fijo["contrato"]
             tarifa_ia = _quemados_fijo["tarifa"]
             normas_clave = _quemados_fijo["normas"]
-        elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
+        elif (
+            tipo_glosa in ("CO_PLAN_DE_BENEFICIOS", "CO_SIN_CONTRATO_URGENCIAS") and _fijo_cobertura
+        ):
             servicio_ia = _fijo_cobertura["servicio"]
             normas_clave = _fijo_cobertura["normas"]
         elif _usa_fomag:
@@ -21616,6 +21670,7 @@ class GlosaService:
         _primera_del_rips,
         _quemados_fijo,
         _radicados,
+        _rips_servicio,
         _sin_soporte_alguno,
         _soat_de_la_entidad,
         _texto_del_cups,
@@ -21763,6 +21818,7 @@ class GlosaService:
                 _pidio_la_cifra=_pidio_la_cifra,
                 _primera_del_rips=_primera_del_rips,
                 _radicados=_radicados,
+                _rips_servicio=_rips_servicio,
                 _sin_soporte_alguno=_sin_soporte_alguno,
                 _soat_de_la_entidad=_soat_de_la_entidad,
                 _texto_del_cups=_texto_del_cups,
@@ -21977,6 +22033,7 @@ class GlosaService:
         _fecha_limite,
         _fecha_servicio,
         _fecha_servicio_cierta,
+        _rips_servicio,
         codigo_det,
         codigos_detectados,
         eps_key,
@@ -22147,6 +22204,20 @@ class GlosaService:
             except Exception as _e_cob:  # noqa: BLE001 — sin el escrito, escribe la IA
                 logger.warning(f"[COBERTURA-PBS] el motor no armó el escrito: {_e_cob}")
                 _fijo_cobertura = None
+        # 16-12-2026 (HUS0000585496, SANITAS) — LA PRESTACIÓN «NO CONTRATADA» QUE SE
+        # ATENDIÓ POR URGENCIAS: el escrito lo arma el motor, sin la IA, solo si el RIPS
+        # de la factura trae la urgencia (`sin_contrato_por_urgencias`). Si no, la IA.
+        if _fijo_cobertura is None:
+            _fijo_cobertura = _escrito_sin_contrato(
+                data,
+                texto_base,
+                eps_key,
+                valor_raw,
+                _rips_servicio,
+                modo=_modo_pre,
+                es_ratificacion=es_ratificacion,
+                es_extemporanea=es_extemporanea,
+            )
         # 24-11-2026 (HUS0000574344, PROTEGER) — LA UNIDAD DE QUEMADOS, SIN
         # CONTRATO, CUANDO LA ENTIDAD YA PAGA EL SOAT PLENO: el escrito lo arma el
         # motor con las cifras de la glosa y la tarifa del Acuerdo 03 de 2018
@@ -22316,15 +22387,21 @@ class GlosaService:
             logger.info(f"[MG-21] {codigo_det}: escrito armado por el motor, sin la IA")
         elif _fijo_cobertura and _fijo_cobertura.get("argumento") and not _forzado:
             # G-60 (24-11-2026): la cobertura del plan de beneficios, con la norma.
+            # 16-12-2026: o la prestación «no contratada» atendida por urgencias, que
+            # trae su tipo y su nota (`sin_contrato_por_urgencias`).
             argumento_fijo = _fijo_cobertura["argumento"]
-            tipo_glosa = "CO_PLAN_DE_BENEFICIOS"
+            tipo_glosa = _fijo_cobertura.get("tipo") or "CO_PLAN_DE_BENEFICIOS"
             _correcciones_previas.append(
-                "El escrito de cobertura lo armó el motor, sin la IA (G-60): cada "
+                _fijo_cobertura.get("correccion")
+                or "El escrito de cobertura lo armó el motor, sin la IA (G-60): cada "
                 "medicamento con su fila del Anexo 1 de la Resolución 2765 de 2025 "
                 f"({_fijo_cobertura.get('filas_del_anexo') or 'sin medicamentos'}) y cada "
                 "insumo con el artículo 53. Las filas se pueden comprobar en la página del PDF."
             )
-            logger.info(f"[COBERTURA-PBS] {codigo_det}: escrito armado por el motor, sin la IA")
+            logger.info(
+                f"[{'COBERTURA-PBS' if tipo_glosa == 'CO_PLAN_DE_BENEFICIOS' else 'SIN-CONTRATO'}] "
+                f"{codigo_det}: escrito armado por el motor, sin la IA"
+            )
         elif (
             es_tarifa
             and _es_dispensario_medico(eps_key)
@@ -22784,6 +22861,7 @@ class GlosaService:
         _fecha_limite,
         _fecha_servicio,
         _fecha_servicio_cierta,
+        _rips_servicio,
         _soat_de_la_entidad,
         _texto_del_cups,
         codigo_det,
@@ -22829,6 +22907,7 @@ class GlosaService:
             _fecha_limite=_fecha_limite,
             _fecha_servicio=_fecha_servicio,
             _fecha_servicio_cierta=_fecha_servicio_cierta,
+            _rips_servicio=_rips_servicio,
             codigo_det=codigo_det,
             codigos_detectados=codigos_detectados,
             eps_key=eps_key,
@@ -23918,6 +23997,7 @@ class GlosaService:
         _primera_del_rips,
         _ref_no_pactada,
         _regla_auditor,
+        _rips_servicio,
         _sin_soporte_alguno,
         _soat_de_la_entidad,
         _val_fact_str,
@@ -23978,6 +24058,8 @@ class GlosaService:
             # 25-11-2026 (tarea 52): el primer día de la atención, el mismo con
             # que el revisor de citas mira las normas derogadas.
             primer_dia_del_servicio=_primera_del_rips,
+            # 16-12-2026 (MG-05 ampliada por Yesid): la urgencia que trae el RIPS.
+            urgencia_del_rips=bool(getattr(_rips_servicio, "urgencias", False)),
         )
         # 09-10-2026: la instrucción multi-código del principal (vacía si lee
         # la glosa entera; ver `texto_ia`).
@@ -27047,6 +27129,7 @@ class GlosaService:
         _pidio_la_cifra,
         _primera_del_rips,
         _radicados,
+        _rips_servicio,
         _sin_soporte_alguno,
         _soat_de_la_entidad,
         _texto_del_cups,
@@ -27150,6 +27233,7 @@ class GlosaService:
                 "_pidio_la_cifra": _pidio_la_cifra,
                 "_primera_del_rips": _primera_del_rips,
                 "_radicados": _radicados,
+                "_rips_servicio": _rips_servicio,
                 "_sin_soporte_alguno": _sin_soporte_alguno,
                 "_soat_de_la_entidad": _soat_de_la_entidad,
                 "_texto_del_cups": _texto_del_cups,
@@ -29452,6 +29536,7 @@ class GlosaService:
         _primer_dia,
         _recibidos,
         _revisiones_fallidas,
+        _rips_servicio,
         _texto_revisado,
         _vc,
         codigo_det,
@@ -29492,8 +29577,13 @@ class GlosaService:
                 # 14-10-2026 (decisión de Yesid, H09): con la entidad, para que en
                 # un régimen del art. 279 la red no reescriba el art. 168 (lo marca
                 # el freno `_el_168_a_un_regimen_del_279`).
+                # 16-12-2026 (MG-05 ampliada por Yesid): también con la urgencia que
+                # trae el RIPS de la factura, la misma que recibió el prompt.
                 _dict_d = _neutralizar_art_168_fuera_de_contexto(
-                    dictamen, texto_glosa=_texto_glosa_input_md, eps=str(data.eps or "")
+                    dictamen,
+                    texto_glosa=_texto_glosa_input_md,
+                    eps=str(data.eps or ""),
+                    urgencia_del_rips=bool(getattr(_rips_servicio, "urgencias", False)),
                 )
                 _dict_f = _refutar_evento_adverso_prevenible(
                     _dict_d, texto_glosa=_texto_glosa_input_md

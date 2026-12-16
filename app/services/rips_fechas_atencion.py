@@ -72,6 +72,13 @@ class FechasAtencion:
     # radicación, que es donde se buscó siempre; `DE_FACTURACION_ELECTRONICA`,
     # el servidor de facturación electrónica. Lo dice la nota de «Revisado».
     origen: str = ""
+    # El RIPS trae una atención de urgencias, y cuándo empezó (16-12-2026,
+    # HUS0000585496). `tipo_atencion` dice HOSPITALIZACION aunque el paciente haya
+    # entrado por urgencias: la hospitalización manda para la fecha de ingreso. Con
+    # esto, el escrito de la prestación «no contratada» se apoya en un dato del RIPS
+    # y no en una suposición (`sin_contrato_por_urgencias`).
+    urgencias: bool = False
+    inicio_urgencias: Optional[datetime] = None
 
     @property
     def completas(self) -> bool:
@@ -160,6 +167,7 @@ def fechas_de_datos(datos: dict, archivo: str = "") -> FechasAtencion:
     # dato, y quien lo use tiene que saberlo.
     deducido = bool(atencion.fecha_egreso) and (atencion.tipo or "") == "AMBULATORIO"
 
+    urgencias = _las_urgencias(rips)
     return FechasAtencion(
         factura=payload.factura or "",
         fecha_ingreso=atencion.fecha_ingreso,
@@ -169,7 +177,20 @@ def fechas_de_datos(datos: dict, archivo: str = "") -> FechasAtencion:
         problema=("el RIPS no trae " + " ni ".join(faltantes)) if faltantes else "",
         egreso_deducido=deducido,
         primera_fecha=_la_primera_fecha(rips),
+        urgencias=bool(urgencias),
+        inicio_urgencias=min((u for u in urgencias if u is not None), default=None),
     )
+
+
+def _las_urgencias(rips) -> list[Optional[datetime]]:
+    """Las atenciones de urgencias del RIPS, con su fecha de inicio (o None)."""
+    inicios: list[Optional[datetime]] = []
+    for usuario in getattr(rips, "usuarios", None) or []:
+        servicios = getattr(usuario, "servicios", None)
+        for u in getattr(servicios, "urgencias", None) or []:
+            valor = getattr(u, "fechaInicioAtencion", None)
+            inicios.append(valor if isinstance(valor, datetime) else None)
+    return inicios
 
 
 # Las fechas de comienzo de cada servicio del RIPS. No entra `fechaNacimiento`
