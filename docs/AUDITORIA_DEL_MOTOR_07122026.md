@@ -213,7 +213,12 @@ Para las pantallas que siguen:
   `snPantallaDe(botón)`, nunca por el texto de su `onclick`;
 - `tests/test_frontend/test_la_csp_no_cambia_lo_que_hace_cada_boton.py` comprueba que
   cada `data-pa-accion` de la página tenga quién lo atienda y que los botones de plata
-  llamen a lo mismo de antes.
+  llamen a lo mismo de antes;
+- antes de subir el cambio se corre toda la carpeta `tests/test_frontend`, no solo las
+  pruebas que fallaban. Muchas pruebas copian una función de la página y la corren con una
+  pantalla de mentira: si la función empieza a llamar a otra, esa pantalla también la
+  necesita. El arreglo del 16-12 se fusionó sin eso, y la batería de la rama principal
+  salió ROJO con 3 de esas pruebas.
 
 **3.4, lo que faltó: las exportaciones (11-12-2026, rama
 `opencode/auditoria-fase-3-4-exportaciones`).** El plan pedía «límites por costo en rutas de

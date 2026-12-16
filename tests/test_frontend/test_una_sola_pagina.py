@@ -119,10 +119,14 @@ def test_los_botones_de_adentro_que_llevan_a_otra_pagina_pasan_por_afuera():
         "EMBEBIDA.ir(\\'/importar-recepcion\\')",
     ):
         assert llamada in CLASICA, llamada
-    # Solo quedan los dos del menú lateral, que adentro no se ve, y los dos
-    # textos con que aplicarRestriccionesRol() los reconoce.
+    # Solo quedan los dos del menú lateral, que adentro no se ve. Hasta el
+    # 16-12-2026 aplicarRestriccionesRol() los reconocía por ese mismo texto;
+    # ahora los salta porque no tienen pantalla aquí (snPantallaDe devuelve '').
     sueltos = re.findall(r"location\.href\s*=\s*\\?'/(?:importar|preauditoria)", CLASICA)
-    assert len(sueltos) == 4, sueltos
+    assert len(sueltos) == 2, sueltos
+    for linea in CLASICA.splitlines():
+        if re.search(r"location\.href\s*=\s*\\?'/(?:importar|preauditoria)", linea):
+            assert '<button class="sn-item' in linea, linea
 
 
 # ── El menú de la nueva ya no sale ───────────────────────────────────────

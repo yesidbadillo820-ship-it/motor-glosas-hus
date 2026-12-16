@@ -56,6 +56,39 @@ no le daban a la función la `escHtml` de la página.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md` dice, para las pantallas que siguen, cómo buscar el
   botón del menú y qué prueba lo vigila.
 
+**Lo que faltó (16-12, por la tarde).** Yesid fusionó el PR #1538 a la 1:50 de la tarde,
+cuando la batería completa iba en el 54 %, sin fallas. Antes de subirlo, Claude había corrido
+las pruebas que fallaban y la de la pantalla de verdad, pero no toda la carpeta de pruebas de
+la pantalla. Después se corrió la batería sobre la rama principal como quedó, que trae también
+los PR #1536 (SANITAS) y #1539 (NUEVA EPS). Salió **ROJO, con 3 fallas en 40.672 pruebas**,
+y las tres eran de este arreglo.
+
+Ninguna de las tres era un daño en la pantalla: eran pruebas que quedaron viejas.
+- `test_consultar_los_arreglos_en_la_pantalla.py` y `test_contratos_y_tarifas_una_pantalla.py`
+  copian `irAPanel` y la corren con una pantalla de mentira, que no traía `snBotonDe`. Las dos
+  las arregló el chat de OpenCode en el PR #1537, que Yesid fusionó a las 2:16 de la tarde.
+  Este chat las había arreglado igual, y se quedaron las de OpenCode.
+- `test_una_sola_pagina.py` contaba 4 `location.href` hacia «Importar» y «Pre-auditoría». Ahora
+  quedan 2, los del menú, porque los permisos ya no los reconocen por ese texto. Esa seguía en
+  ROJO después del #1537 y se arregla en un PR aparte: la prueba pide 2 y mira que los dos sean
+  botones del menú.
+
+Se probó con daños a propósito en la página, y las pruebas atraparon los 5. Estos fueron los
+daños:
+- buscar el botón de una sola forma;
+- leer la pantalla de una sola forma;
+- olvidar que «Tarifas» vive en «Contratos y tarifas»;
+- un `location.href` suelto fuera del menú;
+- no abrir «Normas», que no tiene botón.
+
+Un número que no cuadra: la nota de OpenCode
+(`bitacora/2026-12-16_1225_1534-el-menu-del-gestor-y-el-enter-de-la-clave.md`) llama «#1534» al
+PR de la CSP. Ese es el #1533. El #1534 es el de Comparta (origen 5).
+
+**La lección**, que quedó también en la auditoría del motor: después de tocar
+`static/index.html`, antes de subir se corre toda la carpeta `tests/test_frontend`, no solo las
+pruebas que fallaban.
+
 #### PENDIENTE
 
 - **Probarlo en el PC después de fusionar:** entrar como gestor y ver que salen sus 6 tareas
@@ -86,3 +119,9 @@ no le daban a la función la `escHtml` de la página.
 - Formato: `test_analizar_abre_el_escrito_de_la_bandeja.py`, `test_analizar_como_claude.py`,
   `test_corregir_a_mano_en_pantalla.py`, `test_respuesta_de_dgh_en_pantalla.py` y
   `test_medir_tiempos_de_analizar.py`.
+- La que seguía en ROJO después del #1537 (PR aparte): `test_una_sola_pagina.py` pide 2
+  `location.href`, y que los dos sean del menú. Las otras dos
+  (`test_consultar_los_arreglos_en_la_pantalla.py` y
+  `test_contratos_y_tarifas_una_pantalla.py`) las arregló el #1537.
+- `docs/AUDITORIA_DEL_MOTOR_07122026.md`: correr toda la carpeta `tests/test_frontend` antes
+  de subir un cambio de `index.html`.
