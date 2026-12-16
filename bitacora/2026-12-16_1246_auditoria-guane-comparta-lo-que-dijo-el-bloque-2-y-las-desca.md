@@ -67,6 +67,18 @@ dijo el bloque 2 con el NAS de verdad»):
 - Primero se hicieron 6 daños a propósito, y las pruebas notaron 5: faltaba la prueba del Excel
   repetido. Se agregó, y con ella notaron los 6.
 - **No probado:** con el NAS de verdad.
+- **La batería completa (`bash scripts/verificar.sh`) salió ROJO, pero no por este cambio.**
+  - Pasaron 40.502 pruebas; la cobertura de `glosa_service.py` quedó en 88,62 % (piso
+    88,30 %).
+  - Fallaron 16 pruebas de la pantalla de Analizar glosa, en 7 archivos, y 5 archivos de pruebas
+    quedaron sin formato. Vienen del PR #1533 («Analizar glosa: quitar manejadores en línea
+    para la CSP»), fusionado hoy a las 11:58.
+  - En una copia limpia de `motor-glosas` (c4babb52) falla igual: 16 pruebas en esos mismos 7
+    archivos, y los mismos 5 archivos sin formato.
+  - Varias fallas son de las pruebas, que no conocen `escHtml`. Pero la que abre la pantalla de
+    verdad dice que el gestor ve todo el menú, no sus 6 tareas, y que mientras corre un lote
+    falta «Detener». Eso puede ser un daño real en el PC. Se le avisó a Yesid.
+- PR #1538, en borrador.
 
 #### PENDIENTE
 
@@ -77,6 +89,8 @@ dijo el bloque 2 con el NAS de verdad»):
   - Se puede cortar con Ctrl+C y vuelve donde iba.
 - **Volver a bajar del NAS** solo las que la hoja `Descargas_sin_confirmar` diga. Los 301 ya no
   se vuelven a bajar todos.
+- **La rama principal está en ROJO por el PR #1533** (la pantalla de Analizar glosa). Yesid
+  decide si se arregla ahora: es otro frente.
 - **Lo que se mira a mano**, sin cambios: los 20 .XLS viejos, las imágenes y los adjuntos de los
   correos.
 
