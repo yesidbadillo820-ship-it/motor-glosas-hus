@@ -225,7 +225,7 @@ class TestLaPastilla:
     def test_en_modo_pregunta_se_ve_y_se_vuelve_a_glosa(self, tmp_path):
         h = correr("paPastillaPreguntaHTML('', {activa:true, apagada:false})", tmp_path)
         assert "Pregunta a los soportes" in h and "es una glosa" in h
-        assert 'onclick="paModoPregunta(false)"' in h
+        assert 'data-pa-accion="modo-pregunta-no"' in h
         assert 'class="pa-pastilla' in h
 
     def test_cuando_lo_detecta_solo_lo_dice(self, tmp_path):
@@ -234,7 +234,7 @@ class TestLaPastilla:
             tmp_path,
         )
         assert "Esto parece una pregunta a los soportes" in h and "es una glosa" in h
-        assert 'onclick="paModoPregunta(false)"' in h
+        assert 'data-pa-accion="modo-pregunta-no"' in h
 
     def test_con_una_glosa_no_hay_pastilla(self, tmp_path):
         assert (
@@ -319,7 +319,7 @@ class TestLaTarjeta:
         assert "«Se realiza colecistectomía laparoscópica sin complicaciones»" in h
         assert "Comprobado en el texto del PDF" in h
         # «Ver la página» abre el PDF subido (el segundo) en la página 6.
-        assert 'onclick="paVerPaginaSubida(1,6)"' in h
+        assert 'data-pa-accion="ver-pagina-subida" data-pa-dato="1" data-pa-dato2="6"' in h
 
     def test_lo_del_servidor_no_ofrece_abrir_un_archivo_que_no_esta(self, tmp_path):
         h = _tarjeta(
@@ -591,7 +591,7 @@ class TestLaRespuestaNuevaDelServidor:
         assert "Para revisar a ojo:" in h
         assert "La página dice «no se realiza» justo antes." in h
         assert "DR. JUAN CARLOS PEREZ GOMEZ" in h
-        assert 'onclick="paVerPaginaSubida(1,6)"' in h
+        assert 'data-pa-accion="ver-pagina-subida" data-pa-dato="1" data-pa-dato2="6"' in h
 
     def test_lo_sin_comprobar_se_ve_marcado(self, tmp_path):
         h = _tarjeta(
@@ -632,7 +632,7 @@ class TestLaRespuestaNuevaDelServidor:
         # Se muestran, así que la nota vieja («no se muestran») no sale.
         assert "no se muestran" not in h
         # Se puede ir a mirar la página del PDF subido.
-        assert 'onclick="paVerPaginaSubida(0,3)"' in h
+        assert 'data-pa-accion="ver-pagina-subida" data-pa-dato="0" data-pa-dato2="3"' in h
 
     def test_el_puesto_del_subido_manda_sobre_el_nombre(self, tmp_path):
         """Dos PDF subidos que se llaman igual: «Ver la página» abría siempre el
@@ -642,7 +642,7 @@ class TestLaRespuestaNuevaDelServidor:
             tmp_path,
             {"subidos": ["HC.pdf", "HC.pdf"]},
         )
-        assert 'onclick="paVerPaginaSubida(1,6)"' in h
+        assert 'data-pa-accion="ver-pagina-subida" data-pa-dato="1" data-pa-dato2="6"' in h
         sin_puesto = _tarjeta(
             {"estado": "encontrado", "hallazgos": [dict(self.SITIO, posicion_subido=None)]},
             tmp_path,
@@ -1081,7 +1081,7 @@ class TestElModoDelMasSeApaga:
         h = correr(
             "paPastillaPreguntaHTML('TA0201 tarifa', {activa:true, apagada:false})", tmp_path
         )
-        assert "escriba la pregunta" in h and "paModoPregunta(false)" in h
+        assert "escriba la pregunta" in h and 'data-pa-accion="modo-pregunta-no"' in h
 
 
 class TestLaPreguntaVaALaFacturaQueNombra:
@@ -1129,7 +1129,7 @@ class TestLaPreguntaVaALaFacturaQueNombra:
             + " _pegar('¿Qué médico operó al paciente de la factura HUS0000999999?');",
         )
         assert "HUS0000999999" in h and "HUS0000541440" not in h
-        assert "paEditar(&#39;factura&#39;)" not in h and "paEditar('factura')" not in h
+        assert 'data-pa-accion="editar" data-pa-dato="factura"' not in h
 
 
 class TestLaEsperaSeCancela:
@@ -1338,7 +1338,7 @@ class TestLaPreguntaNoSeVeComoGlosa:
             + ")",
             tmp_path,
         )
-        assert "paUsarEntidad(" not in h
+        assert 'data-pa-accion="usar-entidad"' not in h
 
     def test_con_la_glosa_abierta_no_promete_rehacer_el_dictamen(self, tmp_path):
         h = correr(
@@ -1401,7 +1401,7 @@ class TestEnElCodigo:
     def test_el_mas_trae_preguntarle_a_los_pdf(self):
         menu = HTML.split('id="pa-menu-mas"', 1)[1].split('id="pa-menu-modelo"', 1)[0]
         assert "Preguntarle a los PDF" in menu
-        assert "paModoPregunta(true);" in menu
+        assert 'data-pa-accion="preguntar-pdf"' in menu
 
     def test_la_pastilla_tiene_su_lugar_junto_a_las_demas(self):
         panel = HTML.split('id="pa-caja"', 1)[1]

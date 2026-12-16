@@ -104,6 +104,7 @@ var AVISOS = [];
 function toast(titulo){ AVISOS.push(titulo); }
 function confirm(){ return true; }
 function fmtCOP(v){ return '$' + v; }
+function escHtml(v){ if(v===null||v===undefined) return ''; return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function cargarConceptoDeFactura(k){ _textarea.value = 'TEXTO DE LA GLOSA DEL CONCEPTO ' + k; }
 // 01-12-2026: «Analizar todos» pregunta primero qué está respondido (aquí, nada).
 function authH(){ return { Authorization: 'Bearer x' }; }

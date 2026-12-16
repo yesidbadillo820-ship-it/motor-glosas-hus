@@ -142,9 +142,10 @@ class TestLoAceptadoDeMasEnUnAnalisisNuevo:
         cuerpo = (
             "await analizar();"
             "var tarjeta = _el['result-area'].innerHTML;"
-            'var b = /onclick="([^"]*)">(↻ Volver a intentar[^<]*)</.exec(tarjeta);'
+            'var b = /data-pa-accion="([^"]+)"[^>]*>(↻ Volver a intentar[^<]*)</.exec(tarjeta);'
             "var clic = b ? b[1] : ''; var boton = b ? b[2] : '';"
-            "if(clic) await eval(clic);"
+            "if(clic === 'reintentar-analizar') await analizar();"
+            "if(clic === 'error-otro-valor') paPedirOtroValor();"
             + luego
             + "return {clic: clic, boton: boton, tarjeta: tarjeta,"
             " envios: _fds.length, guia: PA_GUIA, oculta: _el['pa-guia'].hidden, pintadas: _pintadas,"
@@ -156,7 +157,7 @@ class TestLoAceptadoDeMasEnUnAnalisisNuevo:
     def test_volver_a_intentar_no_repite_lo_mismo(self, tmp_path):
         r = self._analizar_con(tmp_path, 422, NIEGA)
         assert r["envios"] == 1, "«Volver a intentar» volvió a mandar $900.000 (y a pagar la IA)"
-        assert r["clic"] != "analizar()"
+        assert r["clic"] != "reintentar-analizar"
 
     def test_volver_a_intentar_abre_la_pregunta_del_valor(self, tmp_path):
         r = self._analizar_con(tmp_path, 422, NIEGA)
@@ -210,7 +211,7 @@ class TestLoAceptadoDeMasEnUnAnalisisNuevo:
 
     def test_los_demas_errores_siguen_reintentando(self, tmp_path):
         r = self._analizar_con(tmp_path, 500, "La IA no contestó.")
-        assert r["clic"] == "analizar()" and r["envios"] == 2
+        assert r["clic"] == "reintentar-analizar" and r["envios"] == 2
 
 
 class TestReanalizarSaleBienConElGestorEnOtraCosa:
@@ -270,7 +271,7 @@ class TestReanalizarSaleBienConElGestorEnOtraCosa:
         r = self._rehacer(tmp_path, "window._glosa_id_actual = null;")
         assert r["quitada"] is True
         assert "El dictamen de la glosa #1 se regeneró y quedó guardado" in r["puesta"]
-        assert 'onclick="responderGlosa(1)"' in r["puesta"]
+        assert 'data-pa-accion="responder-glosa" data-pa-dato="1"' in r["puesta"]
 
     def test_la_tarjeta_de_otra_glosa_no_se_toca(self, tmp_path):
         """Abrir otra glosa ya cambia la tarjeta (responderGlosa la reemplaza)."""
