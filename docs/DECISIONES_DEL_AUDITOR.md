@@ -11474,6 +11474,61 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
   *(03-12-2026 · chat de ese día ·
   `bitacora/2026-12-03_1705_nueva-eps-el-resumen-de-cinco-hojas-con-tabla-dinamica.md`)*
 
+### 5.20 NUEVA EPS: radicación de facturas en FACTRAMED (desde el 16-12-2026)
+
+Yesid lo pidió el 16-12-2026: un robot de radicación «igual que coosalud pero en este
+caso la plataforma es nueva eps», porque el portal «no revisa los soportes y eso hace
+que se radique con demasiados errores». Mandó la guía del portal
+(`RADICACION_NUEVA_EPS.docx`, 15 pantallazos) y una muestra de un envío con una factura
+(`ENV-241772-OK.zip`, HUS605398). La revisión de la muestra y el plan están en
+`bitacora/2026-12-16_1025_nueva-eps-radicacion-revision-previa-de-la-muestra-y-plan-de.md`.
+
+- **NE-12 · Se radica por envío, y antes se dice qué trae el envío.** Yesid, 16-12-2026:
+  «en la pagina de nueva primero se suben los rips y los cuv y se pueden subir varias de
+  un solo envio que deberiamos hacer cargue por envio, que se identifique el contenido
+  del envio la cantidad de facturas». → *Sin preguntar:* un cargue por cada carpeta
+  `ENV-…`, con los RIPS y los CUV de sus facturas a la vez, como lo deja el portal. Antes
+  de subir, el robot dice cuántas facturas trae el envío y qué archivos tiene cada una.
+- **NE-13 · Antes de radicar se revisa lo que dicen los soportes, no solo cómo se
+  llaman.** Yesid, 16-12-2026: «la idea principal es que el robot revise la informacion
+  contenida en sus pdf tener en cuenta que pueden venir en OCR y los rips y json».
+  → *Sin preguntar:* el robot lee cada PDF (las hojas escaneadas, con OCR), el RIPS y el
+  CUV de cada factura.
+- **NE-14 · Cada servicio con su autorización, y que la autorización sea de ese
+  servicio.** Yesid, 16-12-2026: «se compruebe los rips que efectivamente todos vayan con
+  su respectiva autorizacion que concuerde con el servicio porque aveces colocan una
+  autorizacion de un servicio con otro, o autorizacion una internacion con xxxxx numero
+  de autorizacion y autorizacion la misma internacion pero con otro numero pero autorizan
+  las otras pendientes». → *Sin preguntar:* se usa el cruce de la sección 5.15
+  (`tools/cruzar_autorizaciones_eps.py`, con CA-01 y CA-02). Lo que la muestra mostró que
+  le falta está en P-328 y P-329.
+- **NE-15 · Primero el informe y después la radicación.** Yesid, 16-12-2026: «la idea es
+  analizar todo bien antes de radicar sacar el informe de los errores o de lo que se
+  envia y enviar a radicar». → *Sin preguntar:* por cada envío sale un Excel (CO-40) con
+  lo que se envía y lo que se retiene. Cada error lleva su archivo y su página. Después se
+  radica.
+- *Cómo dejan las carpetas* (pantallazo de Yesid del 16-12-2026, «las carpetas las
+  colocan asi», y la muestra):
+  - la ruta es `Z:\12. DICIEMBRE  2026 - SOPORTES RADICACION\…\ENV-<número>-OK\`;
+  - en `RIPS\` van el RIPS y el `ResultadosDoker_<factura>_<fecha>.json` del Ministerio;
+  - en `SOPORTES\` va un PDF por tipo: `<TIPO>_900006037_<factura>.pdf`.
+- *Lo que dice la guía del portal.* Lo leyó Claude de los pantallazos, porque el Word no
+  trae texto. Radicación → «Radicar JSON»:
+  1. Se suben los RIPS (.json) y los CUV (.json o .txt), varios a la vez.
+  2. Se oprime «Validar RIPS y FE».
+  3. Se abre el lote, que queda «PENDIENTE».
+  4. En «Subir soportes» se escoge la carpeta. El portal dice cuántos archivos quedaron
+     correctos y cuántos con errores.
+  5. «Cerrar radicación» → «¡Cerrar lote!». El lote queda en firme y no admite más
+     cargues.
+
+  Solo recibe facturas con atención desde el 01-09-2025; las más viejas van por otro
+  aplicativo. Tiene mantenimiento de 12:00 a 12:30 y de 5:00 a 5:30 p. m. El usuario y la
+  clave no se escriben aquí (regla 6). Cada persona entra a mano (NE-05).
+
+  *(16-12-2026 · chat de ese día ·
+  `bitacora/2026-12-16_1025_nueva-eps-radicacion-revision-previa-de-la-muestra-y-plan-de.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -13133,6 +13188,47 @@ aquí y pasa a su frente.
   se revisó». Con el diccionario oficial del ADRES (o el del prevalidador), se
   agregan esas reglas. *(09-12-2026 · lo vio Claude al armar la revisión · lo
   consigue Yesid)*
+- **P-327 · NUEVA EPS, radicación: ¿qué se hace con un envío que trae facturas en
+  rojo?** El portal radica por lote y, una vez cerrado, no admite más cargues (NE-12).
+  - *Lo propuso Claude:* en ese envío se suben solo las facturas listas. Se suben sus
+    RIPS y CUV, y una carpeta temporal solo con sus soportes, sin tocar Z:. Las que
+    salen en rojo se quedan por fuera, con su error en el Excel, para un lote posterior.
+  - La otra opción es retener el envío completo.
+  - *Decide Yesid.*
+
+  *(16-12-2026 · lo propuso Claude con la muestra ENV-241772)*
+- **P-328 · NUEVA EPS, radicación: la estancia sin autorización.** En la muestra
+  (HUS605398):
+  - se cobran 6 días de estancia y el PDE solo trae autorización para 1;
+  - los Anexo 3 sí se mandaron por correo, y en el PDE no hay respuesta con número para
+    los otros días;
+  - además, se pidió UCI intensiva (110A01) y se cobra UCI intermedio (107M01).
+
+  Con CA-01, el renglón sin autorización que el PDE tampoco trae no es hallazgo. Por
+  eso la UCI intermedio (2 días, $2.497.000) no salía en rojo.
+
+  *Lo propuso Claude:*
+  1. los códigos de estancia sin autorización van en rojo siempre, aunque el PDE no
+     traiga ninguna; lo de adentro de la hospitalización sigue con CA-01;
+  2. la autorización de estancia cuenta días: la que dice «Estancia de 1 día» cubre un
+     día, y los demás quedan sin autorizar;
+  3. las solicitudes (Anexo 3) y los correos con que se mandaron se leen aparte, como
+     prueba de que se pidió, no como autorización.
+
+  *Decide Yesid:* si la factura con estancia sin autorizar se retiene (rojo) o se radica
+  y se defiende con los Anexo 3 enviados (amarillo).
+  *(16-12-2026 · lo propuso Claude con la muestra ENV-241772)*
+- **P-329 · NUEVA EPS, radicación: el RIPS en .txt.** En la muestra, el RIPS venía como
+  `Rips_<factura>.txt`, aunque adentro es JSON. El portal pide «RIPS (.json)». El cruce de
+  autorizaciones no lo encuentra y dice «el paquete no trae el RIPS».
+  - *Lo propuso Claude:*
+    - el robot sube una copia con la extensión .json, sin cambiar nada en Z:, como con
+      el .PDF en COOSALUD;
+    - el cruce aprende a leer el .txt.
+  - *Falta saber:* [si el portal acepta el .txt tal cual].
+  - *Decide Yesid.*
+
+  *(16-12-2026 · lo propuso Claude con la muestra ENV-241772)*
 
 ### Motor de Glosas
 
