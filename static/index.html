@@ -14632,7 +14632,10 @@ function cargarConceptoDeFactura(keyOrId){
     }
     editor.value = textoFinal;
   }
-  // Auto-seleccionar la EPS si la conocemos
+  // Auto-seleccionar la EPS si la conocemos. La del concepto en pantalla queda
+  // guardada: si la lista de entidades todavía carga, `loadContratos` la pone al
+  // terminar (16-12-2026, HUS0000582761).
+  window._entidadDelConcepto = {plan: g.eps || '', corto: g.tercero_nombre || ''};
   seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
 }
 
@@ -15140,6 +15143,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var g = conceptos[i];
     var n = g._lote_n || (i + 1);
     var key = g.concepto_id != null ? ('c'+g.concepto_id) : ('g'+g.id);
+    // 16-12-2026 (HUS0000582761): sin la lista de entidades, el concepto se analizaba
+    // como «OTRA / SIN DEFINIR» (ver `loadContratos`).
+    if(window._contratosCargando){ try{ await window._contratosCargando; }catch(_){} }
     cargarConceptoDeFactura(key);
     var editor = document.getElementById('f-glosa');
     var gemelos = g._gemelos || [];
@@ -20336,6 +20342,7 @@ async function responderGlosa(id){
     var epsSel = document.getElementById('eps-sel');
     if(epsSel && g.eps){
       epsSel.value = 'OTRA / SIN DEFINIR';
+      window._entidadDelConcepto = {plan: g.eps || '', corto: g.tercero_nombre || ''};
       seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
     }
 
@@ -21667,6 +21674,17 @@ function etiquetaEntidad(nombre){
   return NOMBRE_VISIBLE_ENTIDAD[String(nombre || '').toUpperCase().trim()] || nombre;
 }
 async function loadContratos(){
+  // 16-12-2026 (HUS0000582761, glosa #10113). El CL0101, primer concepto de «Analizar
+  // todos», salió con «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA» y los otros 22 con la
+  // entidad. Al abrir la factura desde la Bandeja (/?responder=<id>) el concepto se
+  // carga mientras esto todavía arma la lista: el desplegable solo tiene «OTRA / SIN
+  // DEFINIR», `seleccionarEntidadEnDesplegable` no encuentra con qué y el primer
+  // análisis se va sin entidad. Ahora quien va a leer la entidad («Analizar todos» y
+  // «Analizar») espera esta carga, y al terminar se vuelve a poner la entidad del
+  // concepto en pantalla (`window._entidadDelConcepto`). Si hay dos cargas a la vez,
+  // manda la última.
+  var _listo, _esta = new Promise(function(r){ _listo = r; });
+  window._contratosCargando = _esta;
   try{
     var r=await fetch('/contratos/',{headers:authH()});
     var data=await r.json();
@@ -21719,11 +21737,21 @@ async function loadContratos(){
       var s = par[0], v = par[1];
       if(v && Array.prototype.some.call(s.options, function(o){ return o.value === v; })) s.value = v;
     });
+    // 16-12-2026: el concepto que se cargó mientras se armaba la lista se queda con
+    // su entidad. Lo que ya estaba escogido no se toca.
+    var _pendiente = window._entidadDelConcepto;
+    if(_pendiente && (!sel.value || sel.value === 'OTRA / SIN DEFINIR')){
+      seleccionarEntidadEnDesplegable(_pendiente.plan, _pendiente.corto);
+    }
     // La guía conversacional copia este desplegable en su primer paso. Si
     // ya está pintada y todavía va en ese paso, se repinta para que las
     // entidades aparezcan sin que el gestor tenga que recargar.
     try{ if(PA_GUIA && PA_GUIA.arrancada && PA_GUIA.i === 0) paGuiaRender(); }catch(e){}
   }catch(e){ avisarNoCargo('los contratos', e); }
+  finally{
+    if(window._contratosCargando === _esta) window._contratosCargando = null;
+    _listo();
+  }
 }
 
 // ─── ANALIZAR AL ESTILO CLAUDE (19-10-2026) ──────────────────────────────
@@ -21898,6 +21926,7 @@ function paOlvidarLaGlosaAnterior(){
   var fp = document.getElementById('f-pdf');
   if(fp && fp.files && fp.files.length){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
   window._conceptoEnCurso = null;
+  window._entidadDelConcepto = null;
   window._conceptoClaveActual = null;
   window._concepto_modo_actual = null;
   window._concepto_valor_parcial = 0;
@@ -24347,6 +24376,9 @@ async function analizar(modoOverride){
       return reanalizarConIA(idActivo, true, plataAbierta);
     }
   }
+  // 16-12-2026: con la lista de entidades a medio cargar, el desplegable dice
+  // «OTRA / SIN DEFINIR» aunque el concepto tenga la suya (ver `loadContratos`).
+  if(window._contratosCargando){ try{ await window._contratosCargando; }catch(_){} }
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
   if(!eps){
