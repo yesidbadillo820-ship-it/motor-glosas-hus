@@ -67,11 +67,14 @@ Ninguna de las tres era un daño en la pantalla: eran pruebas que quedaron vieja
 - `test_consultar_los_arreglos_en_la_pantalla.py` y `test_contratos_y_tarifas_una_pantalla.py`
   copian `irAPanel` y la corren con una pantalla de mentira, que no traía `snBotonDe`. Las dos
   las arregló el chat de OpenCode en el PR #1537, que Yesid fusionó a las 2:16 de la tarde.
-  Este chat las había arreglado igual, y se quedaron las de OpenCode.
 - `test_una_sola_pagina.py` contaba 4 `location.href` hacia «Importar» y «Pre-auditoría». Ahora
-  quedan 2, los del menú, porque los permisos ya no los reconocen por ese texto. Esa seguía en
-  ROJO después del #1537 y se arregla en un PR aparte: la prueba pide 2 y mira que los dos sean
-  botones del menú.
+  quedan 2, los del menú, porque los permisos ya no los reconocen por ese texto. Esa la arregló
+  también OpenCode, en el PR #1540, que Yesid fusionó a las 2:55 de la tarde.
+
+Este chat había arreglado las tres de la misma manera. Con ese arreglo, la batería completa dio
+**VERDE: 40.800 pruebas pasan y ninguna falla** (`7178cc43`, sobre la principal `29bfbf0c`).
+Como las tres ya estaban arregladas en la rama principal, se quedaron las versiones de OpenCode
+y no se abrió PR.
 
 Se probó con daños a propósito en la página, y las pruebas atraparon los 5. Estos fueron los
 daños:
@@ -119,9 +122,8 @@ pruebas que fallaban.
 - Formato: `test_analizar_abre_el_escrito_de_la_bandeja.py`, `test_analizar_como_claude.py`,
   `test_corregir_a_mano_en_pantalla.py`, `test_respuesta_de_dgh_en_pantalla.py` y
   `test_medir_tiempos_de_analizar.py`.
-- La que seguía en ROJO después del #1537 (PR aparte): `test_una_sola_pagina.py` pide 2
-  `location.href`, y que los dos sean del menú. Las otras dos
-  (`test_consultar_los_arreglos_en_la_pantalla.py` y
-  `test_contratos_y_tarifas_una_pantalla.py`) las arregló el #1537.
+- Las 3 pruebas que quedaron en ROJO después de fusionar el #1538 las arregló OpenCode:
+  `test_consultar_los_arreglos_en_la_pantalla.py` y `test_contratos_y_tarifas_una_pantalla.py`
+  en el #1537, y `test_una_sola_pagina.py` en el #1540.
 - `docs/AUDITORIA_DEL_MOTOR_07122026.md`: correr toda la carpeta `tests/test_frontend` antes
   de subir un cambio de `index.html`.
