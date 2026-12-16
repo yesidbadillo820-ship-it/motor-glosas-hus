@@ -349,8 +349,10 @@ async function medirLote(page) {
       estados: Array.from(document.querySelectorAll('#f-factura-conceptos .concepto-row')).map(
         (f) => (f.querySelector('.lote-estado') || {}).textContent || ''
       ),
-      detener: !!document.querySelector('#lote-progreso button[data-pa-accion="detener-lote"]'),
-      seguir: (document.querySelector('#lote-progreso button[data-pa-accion="seguir-lote"]') || {}).textContent || null,
+      // 16-12-2026: «Detener» y «Seguir» todavía llevan onclick (el #1534 no
+      // los pasó a data-pa-accion); se buscan de las dos formas.
+      detener: !!document.querySelector('#lote-progreso button[onclick="detenerLote()"], #lote-progreso button[data-pa-accion="detener-lote"]'),
+      seguir: (document.querySelector('#lote-progreso button[onclick="seguirLote()"], #lote-progreso button[data-pa-accion="seguir-lote"]') || {}).textContent || null,
       analizar_todos_deshabilitado: !!(document.querySelector('#f-factura-conceptos button[data-pa-accion="responder-todos-conceptos"]') || {}).disabled,
       espera_lote: (document.querySelector('#result-area .res-espera-lote') || {}).textContent || null,
     }));

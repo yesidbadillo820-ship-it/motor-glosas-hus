@@ -430,6 +430,10 @@
     document.addEventListener('change', alCambiar);
     document.addEventListener('keydown', alPulsarTecla);
 
+    // 16-12-2026: Enter en la contraseña también entra, como antes del #1534.
+    conectar('login-pass', 'keydown', function (ev) {
+      if (ev.key === 'Enter') doLogin();
+    });
     conectar('login-totp', 'keydown', function (ev) {
       if (ev.key === 'Enter') doLogin();
     });

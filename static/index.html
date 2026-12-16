@@ -15366,7 +15366,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     out += '<div style="margin-top:.8rem;padding-top:.8rem;border-top:1px solid #bae6fd;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">';
     out += '<button type="button" data-pa-accion="imprimir-lote" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
     if(glosaPadreId && !faltaron.length && !_noListos){
-      out += '<button type="button" id="btn-marcar-respondida" data-pa-accion="lote-marcar-respondida" data-pa-dato="'+glosaPadreId+'" data-pa-dato2="'+escHtml(String(facturaActual || '')).replace(/"/g,'&quot;')+'" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
+      out += '<button type="button" id="btn-marcar-respondida" data-pa-accion="lote-marcar-respondida" data-pa-dato="'+glosaPadreId+'" data-pa-dato2="'+escHtml(String(facturaActual || ''))+'" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
     } else if(glosaPadreId){
       // Un clic la sacaría de pendientes con conceptos sin contestar. Y, desde
       // el 06-10-2026 (decisión de Yesid), tampoco con conceptos «NO LISTO
@@ -16522,7 +16522,7 @@ function ejecutarCpItemCombinado(i){
   if(!a) return;
   if(a.tab){
     cerrarCommandPalette();
-    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]');
+    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]') || _snBotonDe(a.tab);
     if(btn) btn.click();
   } else if(a.accion){
     a.accion();
@@ -16534,7 +16534,7 @@ function ejecutarCpItem(i){
   if(a.tab){
     cerrarCommandPalette();
     // Buscar y clickear el botón correspondiente en sidebar
-    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]');
+    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]') || _snBotonDe(a.tab);
     if(btn) btn.click();
   } else if(a.accion){
     a.accion();
@@ -18004,7 +18004,7 @@ function aplicarPermisosDelMenu(){
 var PANEL_ALIAS = {tarifas: 'contratos'};
 function irAPanel(id){
   var destino = PANEL_ALIAS[id] || id;
-  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]');
+  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]') || _snBotonDe(destino);
   if(!btn){
     // 11-11-2026: un panel sin botón en el menú de esta página («Normas», que es
     // pestaña de «Tarifas y normas» en la página nueva) se abre igual.
@@ -18053,6 +18053,7 @@ function navReporte(id){
     var oc = b.getAttribute('onclick') || '';
     if(oc.indexOf("'" + id + "'") >= 0) target = b;
   });
+  if(!target) target = _snBotonDe(id);
   sidebarTab(target, id);
 }
 function pintarRepTabbars(){
@@ -35687,9 +35688,10 @@ function aplicarRestriccionesRol(){
     // Ignorar botones externos (importar recepción, pre-auditoría) — van a URLs
     if(onclickStr.indexOf("window.location.href='/importar") >= 0) return;
     if(onclickStr.indexOf("window.location.href='/preauditoria") >= 0) return;
-    var match = onclickStr.match(/sidebarTab\(this,'([^']+)'\)/);
-    if(!match) return;
-    var tab = match[1];
+    // 16-12-2026: con _snPantallaDe, un botón sin onclick (CSP, #1534) que no
+    // es del gestor también se esconde.
+    var tab = _snPantallaDe(btn);
+    if(!tab) return;
     if(!AUDITOR_TABS_PERMITIDAS[tab]){
       btn.style.display = 'none';
     }
@@ -35730,10 +35732,25 @@ function aplicarRestriccionesRol(){
 // ═══════════════════════════════════════════════════════════════════════
 var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', 'historial', 'consulta-normativa', 'mi-dia'];
 
+// 16-12-2026: desde el #1534 (CSP en modo aviso) un botón del menú puede abrir
+// su pantalla sin onclick, con data-pa-accion="sidebar-tab" y la pantalla en
+// data-pa-dato (hoy, «Analizar»). Lo que reconoce un botón del menú por su
+// pantalla entiende las dos formas. Antes de esto, «Analizar» se le iba al
+// gestor a «Más herramientas», la dejaba abierta, y Ctrl+K no la encontraba.
 function _snPantallaDe(btn){
+  if(btn.getAttribute('data-pa-accion') === 'sidebar-tab') return btn.getAttribute('data-pa-dato') || '';
   var oc = btn.getAttribute('onclick') || '';
   var m = oc.match(/sidebarTab\(this,'([^']+)'\)/);
   return m ? m[1] : '';
+}
+
+// El botón del menú que abre esa pantalla, tenga onclick o no.
+function _snBotonDe(pantalla){
+  var botones = document.querySelectorAll('.sn-item');
+  for(var i = 0; i < botones.length; i++){
+    if(_snPantallaDe(botones[i]) === pantalla) return botones[i];
+  }
+  return null;
 }
 
 function _snMasGuardado(){
@@ -39818,7 +39835,7 @@ function _spotComandos(query){
       icon:'🆕', label:'Nueva glosa (panel Analizar)',
       sub:'Limpia el formulario y abre Analizar',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'analizar\'"]');
+        var btn = _snBotonDe('analizar');
         if(btn){
           cerrarSpotlight();
           btn.click();
