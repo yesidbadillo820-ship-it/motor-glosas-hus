@@ -53,14 +53,15 @@ def _pdf(ruta: Path, hojas: list[str]) -> Path:
     return ruta
 
 
-def _rips(factura=FAC, procedimientos=(), otros=(), fecha="2026-11-24 13:44", nit=NIT, doc=DOC):
+def _rips(factura=FAC, procedimientos=(), otros=(), fecha="2026-11-24 13:44", nit=NIT, doc=DOC,
+          tipo="CC"):  # fmt: skip
     return {
         "numDocumentoIdObligado": nit,
         "numFactura": factura,
         "tipoNota": None,
         "numNota": None,
         "usuarios": [
-            {"tipoDocumentoIdentificacion": "CC", "numDocumentoIdentificacion": doc,
+            {"tipoDocumentoIdentificacion": tipo, "numDocumentoIdentificacion": doc,
              "servicios": {
                  "procedimientos": [
                      {"codProcedimiento": c, "numAutorizacion": a, "vrServicio": v,
@@ -594,3 +595,214 @@ def test_si_el_excel_esta_abierto_lo_deja_al_lado_y_lo_dice(mod, tmp_path, monke
     assert openpyxl.load_workbook(otra).sheetnames
     assert not list(tmp_path.glob("*.tmp.xlsx"))
     assert len(avisos) == 1 and ruta.name in avisos[0] and otra.name in avisos[0]
+
+
+# --------------------------- el tipo y el número de documento ----------------
+# Yesid, 16-12-2026: «QUE EL TIPO DE DOCUMENTO Y EL DOCUMENTO SEA EL MISMO EN TODOS LOS
+# SOPORTES EN SUS PDF Y EN LOS JSON». Las formas de escribirlo son las de los soportes
+# de la muestra real ENV-241772; los números son inventados.
+
+_CRC_SIN_DOCUMENTO = "COMPROBANTE DE RECIBIDO DEL USUARIO\nIdentificado con:"
+
+
+def _pdf_escaneado(ruta: Path) -> Path:
+    """Una hoja escaneada: una imagen y ninguna letra."""
+    fitz = pytest.importorskip("fitz")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    doc = fitz.open()
+    pix = fitz.Pixmap(fitz.csGRAY, fitz.IRect(0, 0, 40, 40), False)
+    pix.clear_with(200)
+    doc.new_page().insert_image(fitz.Rect(50, 50, 250, 250), pixmap=pix)
+    doc.save(str(ruta))
+    doc.close()
+    return ruta
+
+
+def _ocr_falso(monkeypatch, mod, texto, llamadas=None):
+    """Tesseract de mentiras: lee `texto` en cualquier hoja y anota qué PDF leyó."""
+    monkeypatch.setattr(mod.ade, "_lang_ocr", lambda: "spa")
+
+    def ocr(pg, dpi=200, config=""):
+        if llamadas is not None:
+            llamadas.append((Path(pg.parent.name).name, dpi))
+        return texto
+
+    monkeypatch.setattr(mod.ade, "_ocr_pagina", ocr)
+
+
+@pytest.mark.parametrize(
+    "texto, tipos",
+    [
+        (f"Tipo Documento:\nCédulaCiudadanía\nNúmero: {DOC}\nEdad:", {"CC"}),  # EPI
+        # HEV: «No. Historia: TI…» es el número de la historia; el documento va abajo.
+        (f"No. Historia: TI{DOC}\nIdentificacion: Cédula_Ciudadanía\n{DOC}\nFecha", {"CC"}),
+        (f"Nº Historia Clínica:\n{DOC}\nTipo documento\nCédula_Ciudadanía", {"CC"}),  # OPF
+        (f"Afiliado:\nCC {DOC}    PEREZ JUAN", {"CC"}),  # PDE
+        (f"Identificado con: CC No. {DOC}", {"CC"}),  # CRC, leído con OCR
+        (f"Identificación: {DOC}\nSexo: Femenino", set()),  # HAM: no escribe el tipo
+        (f"PACIENTE: ({DOC} JUAN PEREZ)", set()),  # RAN
+        (f"T.I. {DOC}", {"TI"}),
+        ("R.C. No 1.000.222.333", {"RC"}),
+        ("TARJETA DE IDENTIDAD No. 1.000.222.333", {"TI"}),
+        (f"CEDULA DE EXTRANJERIA {DOC}", {"CE"}),
+        (f"PPT {DOC}", {"PT"}),
+        (f"PEP: {DOC}", {"PE"}),
+        (f"Documento:\n{DOC}\nTipo: TI", {"TI"}),
+        (f"Paciente: CC {DOC} acompañante TI 99887766", {"CC"}),  # el TI es de otro número
+        (f"VIA SC\nJUAN PEREZ {DOC}", set()),  # «SC» suelto no es el tipo
+        (f"PA 120/80 FC 80\n{DOC}", set()),  # ni la presión arterial
+        (f"Documento de identidad {DOC}", set()),
+        (f"{DOC}5", set()),  # otro número que empieza igual
+    ],
+)
+def test_el_tipo_que_el_pdf_escribe_junto_al_numero(mod, texto, tipos):
+    assert mod.tipos_junto_al_documento(texto, DOC) == tipos
+
+
+def test_el_tipo_distinto_al_del_rips_retiene_la_factura(mod, tmp_path):
+    """El RIPS dice TI y la FEV, la historia y la autorización dicen CC."""
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)], tipo="TI")
+    f = _revisar(mod, _envio(tmp_path, rips=rips), tmp_path).facturas[FAC]
+    distintos = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert sorted(h.archivo[:3] for h in distintos) == ["FEV", "HEV", "PDE"]
+    assert {h.nivel for h in distintos} == {mod.ROJO}
+    assert f"junto al documento {DOC} dice CC; el RIPS dice TI." in distintos[0].detalle
+    assert distintos[0].pagina == "1 a 1" and distintos[0].que_hacer
+    assert f.veredicto == mod.RETENIDA
+    assert {s.tipo_doc for s in f.soportes} == {"CC"}
+
+
+def test_el_mismo_tipo_no_es_hallazgo_y_el_excel_lo_muestra(mod, tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    pdfs = {
+        "FEV": [_fev()],
+        "HEV": [f"HISTORIA CLINICA\nIdentificación: {DOC}\nSexo"],  # no escribe el tipo
+        "PDE": [_autorizacion("331960519", [("890701", 1, "CONSULTA DE URGENCIAS")])],
+    }
+    e = _revisar(mod, _envio(tmp_path, pdfs=pdfs), tmp_path)
+    f = e.facturas[FAC]
+    assert mod.TIPO_DOC_DISTINTO not in _tipos(f) and f.veredicto == mod.LISTA
+    wb = openpyxl.load_workbook(mod.escribir_excel(e, tmp_path / "salida"))
+    filas = [[c.value for c in fila] for fila in wb["SOPORTES"].iter_rows()]
+    junto = filas[0].index("Tipo de documento junto al número")
+    del_rips = filas[0].index("Tipo de documento en el RIPS")
+    assert {fila[1][:3]: fila[junto] for fila in filas[1:]} == {
+        "FEV": "CC",
+        "HEV": "no lo escribe",
+        "PDE": "CC",
+    }
+    assert {fila[del_rips] for fila in filas[1:]} == {"CC"}
+    assert wb["RESUMEN"]["G1"].value == "Documento del paciente"
+    assert wb["RESUMEN"]["G2"].value == f"CC {DOC}"
+
+
+def test_el_tipo_leido_con_ocr_o_mezclado_va_en_amarillo(mod, tmp_path, monkeypatch):
+    """Lo propuso Claude (P-332): el OCR puede leer mal, y el PDF que trae los dos tipos
+    también trae el del RIPS. Se mira; no se retiene."""
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+         [f"EPICRISIS\nPaciente: TI {DOC}\nIdentificacion: CC {DOC}"])  # fmt: skip
+    _pdf_escaneado(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf")
+    _ocr_falso(monkeypatch, mod, f"Identificado con: TI No. {DOC}")
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    distintos = {h.archivo[:3]: h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO}
+    assert set(distintos) == {"EPI", "CRC"}
+    assert {h.nivel for h in distintos.values()} == {mod.AMARILLO}
+    assert "dice TI (y también CC); el RIPS dice CC." in distintos["EPI"].detalle
+    assert "Se leyó con OCR" in distintos["CRC"].detalle
+    assert f.veredicto == mod.LISTA
+
+
+def test_el_rips_con_dos_tipos_para_el_mismo_numero_se_retiene(mod, tmp_path):
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)])
+    rips["usuarios"].append(
+        {"tipoDocumentoIdentificacion": "TI", "numDocumentoIdentificacion": DOC, "servicios": {}}
+    )
+    f = _revisar(mod, _envio(tmp_path, rips=rips), tmp_path).facturas[FAC]
+    assert _tipos(f, mod.ROJO) == [mod.RIPS_DOS_TIPOS]
+    assert f"el documento {DOC} va como CC y como TI" in f.hallazgos[0].detalle
+    # Los PDF dicen CC, que el RIPS también trae: el error es del RIPS, no de ellos.
+    assert mod.TIPO_DOC_DISTINTO not in _tipos(f)
+    assert f.veredicto == mod.RETENIDA
+
+
+def test_el_rips_con_dos_pacientes_va_en_amarillo(mod, tmp_path):
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)])
+    rips["usuarios"].append(
+        {"tipoDocumentoIdentificacion": "CC", "numDocumentoIdentificacion": "99887766",
+         "servicios": {}}
+    )  # fmt: skip
+    f = _revisar(mod, _envio(tmp_path, rips=rips), tmp_path).facturas[FAC]
+    assert _tipos(f, mod.AMARILLO) == [mod.RIPS_VARIOS_PACIENTES]
+    assert f.veredicto == mod.LISTA
+
+
+# --------------------------- la segunda mirada con OCR -----------------------
+
+
+def test_la_segunda_mirada_halla_el_documento_que_las_letras_no_traen(mod, tmp_path, monkeypatch):
+    """ENV-241710 (16-12-2026): 14 de 18 CRC traían letras pero no el documento. Antes de
+    decir «no se halló», la hoja se vuelve a mirar con OCR, y lo leído queda guardado."""
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf", [_CRC_SIN_DOCUMENTO])
+    llamadas = []
+    _ocr_falso(monkeypatch, mod, f"{_CRC_SIN_DOCUMENTO} CC No. {DOC}", llamadas)
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    crc = next(s for s in f.soportes if s.tipo == "CRC")
+    assert (crc.paciente, crc.tipo_doc, crc.hojas_ocr) == ("sí, con OCR", "CC", 1)
+    assert mod.PACIENTE_NO_HALLADO not in _tipos(f) and f.veredicto == mod.LISTA
+    assert llamadas == [(f"CRC_{NIT}_{FAC}.pdf", 300)]
+    llamadas.clear()
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]  # la segunda corrida
+    assert llamadas == []
+    assert next(s for s in f.soportes if s.tipo == "CRC").paciente == "sí, con OCR"
+
+
+def test_si_la_segunda_mirada_no_lo_halla_sigue_en_amarillo(mod, tmp_path, monkeypatch):
+    """La segunda mirada solo puede hallar el documento. Si el OCR lee otro número (puede
+    leer mal un dígito), la hoja no pasa a rojo: queda en «no se halló», como antes."""
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf", [_CRC_SIN_DOCUMENTO])
+    _ocr_falso(monkeypatch, mod, "Identificado con: CC No. 1000222833")
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    assert _tipos(f, mod.ROJO) == []
+    assert _tipos(f, mod.AMARILLO) == [mod.PACIENTE_NO_HALLADO]
+    assert next(s for s in f.soportes if s.tipo == "CRC").paciente == "no"
+
+
+def test_sin_tesseract_no_hay_segunda_mirada(mod, tmp_path, monkeypatch):
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf", [_CRC_SIN_DOCUMENTO])
+    monkeypatch.setattr(mod.ade, "_lang_ocr", lambda: "")
+
+    def no_relee(*_a, **_k):
+        raise AssertionError("sin Tesseract no hay nada que releer")
+
+    monkeypatch.setattr(mod.Lector, "con_ocr", no_relee)
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    assert _tipos(f, mod.AMARILLO) == [mod.PACIENTE_NO_HALLADO]
+
+
+def test_la_segunda_mirada_con_tesseract_lee_el_numero_pegado_como_imagen(mod, tmp_path):
+    """Con Tesseract de verdad: la hoja trae letras y el documento va en una imagen pegada
+    encima. Las letras no traen el número; el OCR de la segunda mirada sí."""
+    fitz = pytest.importorskip("fitz")
+    if not mod.ade._lang_ocr():
+        pytest.skip("este equipo no tiene Tesseract")
+    env = _envio(tmp_path)
+    tira = fitz.open()
+    hoja = tira.new_page(width=300, height=40)
+    hoja.insert_text((5, 25), f"CC No. {DOC}", fontsize=16)
+    imagen = hoja.get_pixmap(matrix=fitz.Matrix(3, 3))
+    tira.close()
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((40, 60), "COMPROBANTE DE RECIBIDO DEL USUARIO", fontsize=11)
+    page.insert_text((40, 90), "Identificado con:", fontsize=11)
+    page.insert_image(fitz.Rect(150, 75, 450, 115), pixmap=imagen)
+    doc.save(str(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf"))
+    doc.close()
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    crc = next(s for s in f.soportes if s.tipo == "CRC")
+    assert (crc.paciente, crc.tipo_doc) == ("sí, con OCR", "CC")
+    assert mod.PACIENTE_NO_HALLADO not in _tipos(f)

@@ -1,5 +1,5 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 16-12-2026 (3).
+Versión del robot: 16-12-2026 (4).
 Guía armada el 16-12-2026.
 
 =====================================================================
@@ -10,6 +10,10 @@ radicar_nueva_eps.py radica facturas en FACTRAMED
 nada, revisa cada factura:
   - el RIPS y el CUV;
   - los PDF de los soportes, también los escaneados (con OCR);
+  - que el tipo (CC, TI, RC...) y el número de documento del paciente
+    sean los mismos en el RIPS y en cada PDF. Lo pidió Yesid el
+    16-12-2026. El PDF que escribe otro tipo sale en rojo; si se leyó
+    con OCR, en amarillo (P-332, mientras Yesid decide);
   - que cada servicio del RIPS lleve su autorización, y que la autorización
     sea de ese servicio y no de otro;
   - en una internación, que no haya dos números de autorización para la
