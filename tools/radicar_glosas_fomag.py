@@ -284,11 +284,14 @@ def emparejar(horus: list[RenglonDeHorus], motor: list[dict]) -> list[tuple[Reng
             )
     # 16-12-2026, HUS0000585876: el ✓ guardó el renglón y el PDF no entró. Un renglón que
     # ya trae el código del motor puede ser ese, y el robot sigue desde ahí si lo guardado
-    # es lo del motor (`_ya_guardado_con_lo_del_motor`). Con otro código, no se toca.
+    # es lo del motor (`_ya_guardado_con_lo_del_motor`). Con otro código, no se toca. Si la
+    # casilla no deja leer ningún código (un número de Horus, o nada), aquí no se decide:
+    # `_ya_guardado_con_lo_del_motor` compara el renglón completo.
     otros = [
         (h, m)
         for h, m in pares
-        if h.contestado and str(m.get("codigo_respuesta") or "").upper() not in h.contestado.upper()
+        if _codigos_de_respuesta(h.contestado)
+        and str(m.get("codigo_respuesta") or "").upper() not in _codigos_de_respuesta(h.contestado)
     ]
     if otros:
         h, m = otros[0]
@@ -1288,6 +1291,21 @@ def _sin_tildes_ni_espacios(texto: Any) -> str:
     return " ".join(_sin_tildes(str(texto or "")).upper().split())
 
 
+_RE_CODIGO_DE_RESPUESTA = re.compile(r"\bRE\d{4}\b", re.IGNORECASE)
+
+
+def _codigos_de_respuesta(texto: Any) -> set[str]:
+    """Los códigos de respuesta (RE9901, RE9602…) que trae un texto."""
+    return {c.upper() for c in _RE_CODIGO_DE_RESPUESTA.findall(str(texto or ""))}
+
+
+def el_escrito_dice_el_codigo(texto: Any, codigo: str) -> bool:
+    """¿El cuadro del escrito dice «CÓDIGO RESPUESTA: <codigo>»? Se lee solo esa celda del
+    cuadro, nunca las frases del argumento (como `codigo_de_respuesta.del_cuadro_del_escrito`)."""
+    patron = r"\bCODIGO (?:DE )?RESPUESTA ?:? ?" + re.escape(str(codigo or "").upper()) + r"\b"
+    return bool(codigo) and re.search(patron, _sin_tildes_ni_espacios(texto)) is not None
+
+
 def mismo_escrito_guardado(leido: Any, esperado: Any) -> bool:
     """El escrito que muestra el renglón guardado es el del motor.
 
@@ -1308,10 +1326,31 @@ def _pesos_de_la_casilla(celda) -> Optional[int]:
     try:
         campo = celda.locator("input")
         if campo.count() > 0:
-            return pesos(campo.first.input_value())
+            del_campo = pesos(campo.first.input_value())
+            if del_campo is not None:
+                return del_campo
         return pesos(celda.inner_text())
     except Exception:  # noqa: BLE001  # sin leerla, no se da por buena: quien llama lo dice
         return None
+
+
+#: El escrito que muestra la casilla del renglón guardado. Se mira su texto sin el lápiz ni
+#: otros botones o íconos, lo que tenga un campo (si Horus lo muestra en un cuadro de
+#: texto apagado) y el letrero que sale al pasar el ratón (si lo muestra cortado).
+_JS_ESCRITO_DE_LA_CASILLA = r"""(c) => {
+  const k = c.cloneNode(true);
+  k.querySelectorAll('button, i, svg, mat-icon, .v-icon, textarea, input, script, style')
+    .forEach((e) => e.remove());
+  const vistos = [k.textContent || ''];
+  for (const e of c.querySelectorAll('textarea, input')) {
+    if (e.type !== 'hidden' && e.type !== 'file' && e.value) vistos.push(e.value);
+  }
+  for (const e of [c, ...c.querySelectorAll('[title]')]) {
+    const t = e.getAttribute && e.getAttribute('title');
+    if (t) vistos.push(t);
+  }
+  return vistos;
+}"""
 
 
 def _ya_guardado_con_lo_del_motor(page, form: Formulario, h: RenglonDeHorus, m: dict) -> bool:
@@ -1330,10 +1369,17 @@ def _ya_guardado_con_lo_del_motor(page, form: Formulario, h: RenglonDeHorus, m: 
     codigo = str(m["codigo_respuesta"])
     distinto: list[str] = []
     celda_codigo = _celda(fila, form.idx["cod_rta1"])
-    if codigo.upper() not in _valor_del_desplegable(celda_codigo).upper() and not _lista_vue(
-        celda_codigo, codigo
-    ).get("escogido"):
-        distinto.append(f"el código no es {codigo}")
+    leido = _valor_del_desplegable(celda_codigo)
+    codigos = _codigos_de_respuesta(leido)
+    sin_leer_el_codigo = False
+    if codigo.upper() in codigos or _lista_vue(celda_codigo, codigo).get("escogido"):
+        pass
+    elif codigos:
+        distinto.append(f"el código es {', '.join(sorted(codigos))} y no {codigo}")
+    else:
+        # 16-12-2026: en el pantallazo de Yesid (4:01 p. m.), la casilla «Cod. rta1» del
+        # renglón guardado casi no se ve. Si no deja leer ningún código, se decide abajo.
+        sin_leer_el_codigo = True
     for clave, valor, nombre in (
         ("acepta", aceptado, "lo aceptado"),
         ("no_acepta", no_acepta, "lo no aceptado"),
@@ -1342,24 +1388,25 @@ def _ya_guardado_con_lo_del_motor(page, form: Formulario, h: RenglonDeHorus, m: 
             distinto.append(f"{nombre} no es {a_texto(valor)}")
     celda_detalle = _celda(fila, form.idx["detalle"])
     try:
-        # El texto de la casilla sin el lápiz ni otros botones o íconos.
-        escrito = (
-            str(
-                celda_detalle.evaluate(
-                    "(c) => { const k = c.cloneNode(true);"
-                    " k.querySelectorAll('button, i, svg, mat-icon, .v-icon')"
-                    ".forEach((e) => e.remove());"
-                    " return k.textContent || ''; }"
-                )
-                or ""
-            )
-            if celda_detalle is not None
-            else ""
+        vistos = (
+            celda_detalle.evaluate(_JS_ESCRITO_DE_LA_CASILLA) if celda_detalle is not None else []
         )
     except Exception:  # noqa: BLE001  # sin leerlo, no se da por bueno
-        escrito = ""
-    if not mismo_escrito_guardado(escrito, m["texto"]):
+        vistos = []
+    if not any(mismo_escrito_guardado(v, m["texto"]) for v in (vistos or [])):
         distinto.append("el escrito no es el del motor")
+    if sin_leer_el_codigo:
+        # Horus no guarda un renglón sin «Cod. rta1», y el robot solo oprime el ✓ con el
+        # código del motor escogido. Si lo guardado es el escrito del motor, con su plata, y
+        # el cuadro del escrito dice el código, ese renglón lo guardó el robot con ese código.
+        if not distinto and el_escrito_dice_el_codigo(m["texto"], codigo):
+            logger.warning(
+                f"    no pude leer el código de «Cod. rta1» del renglón {_que(h)} (la casilla "
+                f"dice «{leido or 'nada'}»). Lo guardado es el escrito del motor, con su plata, "
+                f"y el escrito dice CÓDIGO RESPUESTA: {codigo}."
+            )
+        else:
+            distinto.append(f"no pude leer el código de «Cod. rta1» (dice «{leido or 'nada'}»)")
     if distinto:
         raise RequierePersona(
             f"El renglón {_que(h)} ya está guardado en Horus con otra respuesta "

@@ -73,6 +73,12 @@ lee del registro de Windows.
    escrito. Si todo es lo del motor, sigue desde ahí: sube el PDF y oprime GUARDAR
    RESPUESTA, sin reiniciar el renglón ni escribir encima. Si algo es distinto, para
    sin tocar nada.
+
+   Si la casilla «Cod. rta1» del renglón guardado no deja leer el código (la columna
+   es angosta), el robot sigue solo si lo guardado es el escrito del motor, con su
+   plata, y el cuadro del escrito dice «CÓDIGO RESPUESTA: RE9901». Horus no guarda un
+   renglón sin código, y el robot solo oprime el ✓ con el del motor. Lo deja dicho en
+   la consola.
 5. Toma el pantallazo del formulario lleno y oprime **GUARDAR RESPUESTA**. Tiene que
    salir «Respuesta guardada con éxito.», y Horus vuelve a la lista. Después el robot
    vuelve a buscar la factura en PENDIENTES. Solo si ya no está, la da por radicada.
@@ -151,6 +157,7 @@ administrador) y una persona para el captcha.
 | «Horus no recibió el PDF del renglón después del ✓, y no se oprimió GUARDAR RESPUESTA» | El renglón quedó guardado, pero Horus dijo que no al PDF. La respuesta no salió. | Mirar Horus y resolverla en «Radicar respuestas». |
 | «El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa»» | El robot llegó a un renglón ya guardado. No lo toca: oprimir «Reiniciar glosa» borraría la respuesta. | Mirar la factura en Horus. |
 | En la consola: «el renglón … ya está guardado en Horus con la respuesta del motor: sigo con el PDF» | Una corrida anterior guardó el renglón y no alcanzó a subir el PDF (así quedó la HUS0000585876 el 16-12-2026). | Nada: el robot sube el PDF y oprime GUARDAR RESPUESTA. |
+| En la consola: «no pude leer el código de «Cod. rta1» del renglón … Lo guardado es el escrito del motor, con su plata, y el escrito dice CÓDIGO RESPUESTA: RE9901» | La casilla del código no dejó leerlo, pero todo lo demás es lo del motor. | Nada: el robot sigue. Si se quiere, mirar en Horus que el renglón diga RE9901. |
 | «El renglón … ya está guardado en Horus con otra respuesta (…). El robot no escribe encima ni lo reinicia» | Lo guardado en Horus no es lo del motor: otro código, otra plata u otro escrito. Entre paréntesis dice qué no coincide. | Mirar la factura en Horus. |
 | «Horus ya tiene N renglón(es) contestado(s) con otra respuesta» | Horus muestra el renglón contestado con un código distinto del que tiene el motor. | Mirar la factura en Horus. |
 | «Horus dijo que guardó el renglón, pero el ✓ no pasó a «Reiniciar glosa» en 30 segundos» | Horus se quedó guardando. No se subió el PDF ni se oprimió GUARDAR RESPUESTA. | Mirar Horus y resolverla en «Radicar respuestas»: «Sí quedó» o «No quedó». |

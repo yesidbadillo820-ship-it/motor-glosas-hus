@@ -38,6 +38,11 @@ TEXTO_TA = (
     "El servicio se prestó y la entidad no dice qué valor reconoce ni cómo lo calculó."
 )
 TEXTO_FA = "ESE HUS NO ACEPTA LA GLOSA FA0105 por $ 4.700. La glucometría se ordenó."
+#: Como el escrito de la HUS0000585876 en Horus (16-12-2026): empieza con el cuadro.
+TEXTO_CON_CUADRO = (
+    "CÓDIGO GLOSA: TA0201 | VALOR OBJETADO: $ 117.300 | CÓDIGO RESPUESTA: RE9901 GLOSA NO "
+    "ACEPTADA - SUBSANADA EN SU TOTALIDAD\n\n" + TEXTO_TA
+)
 
 
 def _del_motor(
@@ -208,6 +213,28 @@ class TestElEmparejamiento:
         horus = [_de_horus(0, "TA0201", "890282", 117300, contestado="RE9901 - El prestador")]
         motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
         assert rgf.emparejar(horus, motor) == [(horus[0], motor[0])]
+
+    def test_el_contestado_sin_codigo_legible_se_compara_despues(self):
+        """Si «Cod. rta1» no deja leer ningún código (un número de Horus), no se decide
+        aquí: el robot compara después el renglón guardado completo."""
+        horus = [_de_horus(0, "TA0201", "890282", 117300, contestado="3")]
+        motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
+        assert rgf.emparejar(horus, motor) == [(horus[0], motor[0])]
+
+    @pytest.mark.parametrize(
+        ("texto", "codigo", "dice"),
+        [
+            (TEXTO_CON_CUADRO, "RE9901", True),
+            (TEXTO_CON_CUADRO, "RE9602", False),
+            ("codigo respuesta re9901 glosa no aceptada", "RE9901", True),
+            ("CÓDIGO DE RESPUESTA\nRE9901", "RE9901", True),
+            (TEXTO_TA, "RE9901", False),
+            ("La entidad dice que el código RE9901 no aplica.", "RE9901", False),
+            (TEXTO_CON_CUADRO, "", False),
+        ],
+    )
+    def test_el_escrito_dice_el_codigo_solo_en_su_cuadro(self, texto, codigo, dice):
+        assert rgf.el_escrito_dice_el_codigo(texto, codigo) is dice
 
     def test_dos_candidatos_con_escritos_distintos_no_se_adivina(self):
         horus = [_de_horus(0, "TA0201", "", 58650)]
@@ -1019,6 +1046,66 @@ class TestEnElHorusDeMentira:
             rgf.radicar(
                 page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
             )
+
+    def _guardado(self, **renglon):
+        return {**self._GUARDADO_POR_EL_MOTOR, "guardados": {"0": renglon}}
+
+    def test_sigue_aunque_no_se_lea_el_codigo_si_el_escrito_es_el_del_motor(
+        self, horus, con_el_motor, caplog
+    ):
+        """En el pantallazo de Yesid (16-12-2026, 4:01 p. m.), «Cod. rta1» del renglón
+        guardado casi no se ve. Si el robot no lee ningún código ahí, pero lo guardado es el
+        escrito del motor con su plata, y el cuadro del escrito dice RE9901, sigue y lo dice."""
+        guardado = self._guardado(
+            codigo="", detalle=TEXTO_CON_CUADRO, acepta="0", noAcepta="117300"
+        )
+        page = horus(facturas={"HUS580849": guardado})
+        caplog.set_level("INFO", logger="radicador.fomag")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_CON_CUADRO)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert page.evaluate("window.__log") == ["📎", "GUARDAR RESPUESTA"]
+        assert "no pude leer el código de «Cod. rta1»" in caplog.text
+        assert "el escrito dice CÓDIGO RESPUESTA: RE9901" in caplog.text
+
+    @pytest.mark.parametrize(
+        ("renglon", "motivo"),
+        [
+            (
+                {"codigo": "", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "117300"},
+                "no pude leer el código de «Cod. rta1»",
+            ),
+            (
+                {"codigo": "RE9901", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "1000"},
+                "lo no aceptado no es $117.300",
+            ),
+            (
+                {"codigo": "RE9901", "detalle": TEXTO_TA, "acepta": "117300", "noAcepta": "117300"},
+                "lo aceptado no es $0",
+            ),
+            (
+                {"codigo": "RE9602", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "117300"},
+                "con otra respuesta",
+            ),
+        ],
+        ids=[
+            "sin_codigo_ni_cuadro",
+            "otra_plata_no_aceptada",
+            "otra_plata_aceptada",
+            "otro_codigo",
+        ],
+    )
+    def test_el_renglon_guardado_con_otra_cosa_no_se_toca(
+        self, horus, con_el_motor, renglon, motivo
+    ):
+        page = horus(facturas={"HUS580849": self._guardado(**renglon)})
+        with pytest.raises(radicador_comun.RequierePersona, match="no escribe encima") as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert motivo in str(e.value)
+        assert page.evaluate("window.__log") == []
 
     def test_el_ensayo_con_el_renglon_ya_guardado_no_lo_toca(
         self, horus, con_el_motor, tmp_path, caplog

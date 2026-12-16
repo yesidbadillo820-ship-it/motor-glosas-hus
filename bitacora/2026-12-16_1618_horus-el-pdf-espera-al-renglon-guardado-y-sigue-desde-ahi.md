@@ -23,6 +23,17 @@ NO SUBE EL ARCHIVO… ASI NO GUARDO NADA Y DIJO QUE SI».
    del motor, no lo reinicia ni escribe encima: sube el PDF y oprime GUARDAR RESPUESTA.
    Si algo es distinto, para sin tocar nada y dice qué no coincide, para que alguien lo
    mire en Horus. Un renglón contestado con otro código también para, como antes.
+
+   En el pantallazo de las 4:01, la casilla «Cod. rta1» del renglón guardado casi no se
+   ve (la columna es angosta), y puede que el robot no alcance a leer el código. En ese
+   caso sigue solo si se cumplen las tres cosas:
+
+   - lo guardado es el escrito del motor;
+   - la plata es la del motor;
+   - el cuadro del escrito dice «CÓDIGO RESPUESTA: RE9901».
+
+   La razón: Horus no guarda un renglón sin código, y el robot solo oprime el ✓ con el
+   código del motor escogido. Lo deja escrito en la consola. Si se lee otro código, para.
 3. **Solo queda radicada con la prueba de Horus.** Que el formulario se cierre ya no
    basta. Después de GUARDAR RESPUESTA tiene que salir el aviso nuevo «Respuesta guardada
    con éxito.», y la factura tiene que salir de PENDIENTES. Si falta una de las dos, queda
@@ -39,13 +50,16 @@ NO SUBE EL ARCHIVO… ASI NO GUARDO NADA Y DIJO QUE SI».
 Hay pruebas nuevas para cada caso:
 
 - el PDF espera al renglón guardado;
-- el robot sigue desde el renglón guardado con lo del motor;
+- el robot sigue desde el renglón guardado con lo del motor, también cuando no se lee el
+  código pero el escrito y la plata son los del motor;
+- el robot para si lo guardado tiene otro código, otra plata u otro escrito;
 - sin el aviso de GUARDAR RESPUESTA no queda radicada;
 - si la factura sigue en PENDIENTES no queda radicada;
 - el ensayo no toca el renglón ya guardado.
 
-Las 81 pruebas del robot pasan. Antes del arreglo, las pruebas nuevas fallaban con el
-robot anterior por el mismo motivo que hoy en Horus («Aun no existe una respuesta!»).
+Las 94 pruebas del robot pasan. Antes del arreglo, las 6 primeras pruebas nuevas fallaban
+con el robot anterior: la del PDF, por el mismo motivo que hoy en Horus («Aun no existe
+una respuesta!»).
 
 #### PENDIENTE
 
@@ -71,8 +85,13 @@ robot anterior por el mismo motivo que hoy en Horus («Aun no existe una respues
   - Nuevos `ESPERA_DEL_RENGLON_S` (30), `ESPERA_DE_GUARDAR_RESPUESTA_S` (45) y
     `VECES_DEL_PDF` (3).
   - Nuevas funciones: `_renglon_guardado`, `_esperar_que_quede_guardado`,
-    `mismo_escrito_guardado`, `_pesos_de_la_casilla`, `_ya_guardado_con_lo_del_motor`,
-    `_subir_el_pdf_del_renglon` y `_sigue_en_pendientes`.
+    `mismo_escrito_guardado`, `_codigos_de_respuesta`, `el_escrito_dice_el_codigo`,
+    `_pesos_de_la_casilla`, `_ya_guardado_con_lo_del_motor`, `_subir_el_pdf_del_renglon`
+    y `_sigue_en_pendientes`.
+  - `emparejar` solo para por un código RE distinto; si la casilla no deja leer ningún
+    código, lo decide `_ya_guardado_con_lo_del_motor`.
+  - El escrito guardado se lee del texto de la casilla, de un campo apagado o del letrero
+    del ratón (`_JS_ESCRITO_DE_LA_CASILLA`).
   - `_guardar_la_respuesta` exige el formulario cerrado y el aviso nuevo «Respuesta
     guardada con éxito.».
   - `radicar()` sigue desde el renglón ya guardado y, al final, mira que la factura salga
@@ -82,4 +101,4 @@ robot anterior por el mismo motivo que hoy en Horus («Aun no existe una respues
   - en el Horus de mentira, nuevas opciones: `tardaEnGuardar`, `sinAvisoAlGuardar` y
     `sigueEnPendientes`;
   - el renglón guardado muestra su contenido, y la factura contestada sale de PENDIENTES;
-  - 6 pruebas nuevas.
+  - 19 pruebas nuevas (contando cada caso).
