@@ -1,5 +1,5 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 16-12-2026 (5).
+Versión del robot: 16-12-2026 (6).
 Guía armada el 16-12-2026.
 
 =====================================================================
@@ -16,7 +16,9 @@ nada, revisa cada factura:
     escribe otro tipo está en la letra del PDF, sale en rojo; si es
     escaneada y se leyó con OCR (el del robot o el que trae el
     escáner), en amarillo. El hallazgo dice la hoja (P-332, mientras
-    Yesid decide);
+    Yesid decide). La lista de chequeo de la factura del HUS
+    (GFI-FAC-FO-04) es interna: si dice otro tipo, sale en amarillo y no
+    frena la radicación (NE-20, versión 6);
   - la hoja escaneada donde la máquina no leyó el documento del
     paciente va al Excel, a la hoja MIRAR A OJO, con su imagen al lado
     del documento del RIPS (versión 5). La CRC del hospital se llena a

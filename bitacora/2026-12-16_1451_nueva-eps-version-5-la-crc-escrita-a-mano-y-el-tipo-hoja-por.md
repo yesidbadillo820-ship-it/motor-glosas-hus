@@ -57,7 +57,9 @@ HUS600029 y el PDE de HUS600053, de ENV-241710, que se le habían pedido.
 - Yesid: instalar la (5) con el ZIP y volver a correr la opción 1 de ENV-241710. En la
   hoja MIRAR A OJO se ven las 17 CRC.
 - Yesid: decidir HUS600053. Con la (5) sale RETENIDA. Puede corregir la lista de chequeo
-  y volver a correr la opción 1, o radicarla así.
+  y volver a correr la opción 1, o radicarla así. *Lo decidió el mismo 16-12 (NE-20):* la
+  lista de chequeo es interna y no frena la radicación. Va en la versión (6), que tiene
+  su propia bitácora.
 - Yesid: el masivo (opción 3) de ENV-241710, antes de las 5:00 p. m.
 - HUS600046: revisar el PDE (autorización 326948645 en el RIPS y 320943845 en el PDE).
 - Decide Yesid: P-330, P-331 y P-332. P-332 ya trae lo de la (5).
@@ -93,4 +95,5 @@ HUS600029 y el PDE de HUS600053, de ENV-241710, que se le habían pedido.
   pone al día la misma cuenta. La de este chat se dejó al juntar las ramas.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-332 con lo de la (5).
 - `bitacora/2026-12-16_1338_…`: el resultado de VERIFICAR de la (4).
-- VERIFICAR: [resultado].
+- VERIFICAR: se paró al juntar las ramas y al llegar la (6). Se corre una sola vez con la
+  (6), y el resultado queda en su bitácora.

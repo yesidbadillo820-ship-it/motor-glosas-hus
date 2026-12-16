@@ -875,12 +875,13 @@ def test_el_tipo_distinto_en_la_letra_es_rojo_aunque_otra_hoja_tenga_ocr(
 ):
     """Como el PDE de HUS600053: la hoja 1 escaneada (el escáner pegó «TI.» al número), la
     2 en letra con otro tipo y la 3 escaneada sin letras. La (4) decía «se leyó con OCR»
-    por la hoja 3, y lo dejaba en amarillo. Va en rojo, y dice la hoja."""
+    por la hoja 3, y lo dejaba en amarillo. Va en rojo, y dice la hoja. (En el PDE real,
+    la hoja 2 era la lista de chequeo del HUS, que desde la (6) no retiene: NE-20, abajo.)"""
     env = _envio(tmp_path)
     ruta = _pdf_del_escaner(
         env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
         [(80, "AUTORIZACION DE SERVICIOS"), (100, f"Afiliado: 71{DOC} PEREZ JUAN")],
-        [f"LISTA DE CHEQUEO\nTipo Documento:\nTarjetaIdentidad\nNúmero Documento:\n{DOC}", None],
+        [f"HISTORIA CLINICA\nTipo Documento:\nTarjetaIdentidad\nNúmero Documento:\n{DOC}", None],
     )
     llamadas = []
     _ocr_falso(monkeypatch, mod, "SELLO DE RECIBIDO", llamadas)
@@ -940,3 +941,49 @@ def test_la_hoja_en_letra_sin_el_numero_no_va_a_mirar_a_ojo(mod, tmp_path):
     f = _revisar(mod, env, tmp_path).facturas[FAC]
     assert _tipos(f, mod.AMARILLO) == [mod.PACIENTE_NO_HALLADO]
     assert next(s for s in f.soportes if s.tipo == "CRC").mirar == 0
+
+
+# --------------------------- versión (6): la lista de chequeo del HUS (NE-20) --------
+# Yesid, 16-12-2026, con la del PDE de HUS600053: «me salio mal pero ese archivo es algo
+# interno del hus asi que no deberia afectar la radicacion».
+
+_LISTA_CHEQUEO = (
+    "LISTA DE CHEQUEO DE FACTURA\nGFI-FAC-FO-04, Version 3\nGESTIÓN FINANCIERA\n"
+    "Tipo Documento:\nTarjetaIdentidad\nNúmero Documento:\n{doc}"
+)
+
+
+def test_la_lista_de_chequeo_del_hus_con_otro_tipo_no_retiene(mod, tmp_path, monkeypatch):
+    """El PDE real de HUS600053, en inventado: la autorización escaneada (el escáner pegó
+    «TI.» al número), la lista de chequeo en letra con otro tipo y una hoja sin letras."""
+    env = _envio(tmp_path)
+    _pdf_del_escaner(
+        env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+        [(80, "AUTORIZACION DE SERVICIOS"), (100, f"Afiliado: 71{DOC} PEREZ JUAN")],
+        [_LISTA_CHEQUEO.format(doc=DOC), None],
+    )
+    _ocr_falso(monkeypatch, mod, "SELLO DE RECIBIDO")
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert h.nivel == mod.AMARILLO and h.pagina == "2"
+    assert h.detalle.endswith(
+        "dice TI (hoja 2); el RIPS dice CC. La hoja 2 es la lista de chequeo del HUS"
+        " (GFI-FAC-FO-04): es interna y no frena la radicación (NE-20). Conviene corregirla."
+    )
+    assert f.veredicto == mod.LISTA
+
+
+def test_si_otra_hoja_en_letra_tambien_dice_otro_tipo_sigue_en_rojo(mod, tmp_path):
+    env = _envio(tmp_path)
+    _pdf(
+        env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+        [f"EPICRISIS\nPaciente: TI {DOC}", _LISTA_CHEQUEO.format(doc=DOC)],
+    )
+    f = _revisar(mod, env, tmp_path).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert h.nivel == mod.ROJO and h.pagina == "1, 2"
+    assert (
+        "dice TI (hojas 1, 2); el RIPS dice CC. Está en la letra del PDF, no en OCR." in h.detalle
+    )
+    assert "La hoja 2 es la lista de chequeo del HUS" in h.detalle
+    assert f.veredicto == mod.RETENIDA

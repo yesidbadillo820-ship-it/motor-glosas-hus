@@ -63,7 +63,7 @@ import auditar_devoluciones_eps as ade  # noqa: E402
 import cruzar_autorizaciones_eps as cae  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "16-12-2026 (5)"  # la misma del robot que radica (radicar_nueva_eps.py)
+VERSION = "16-12-2026 (6)"  # la misma del robot que radica (radicar_nueva_eps.py)
 NIT_HUS = "900006037"
 # Pantallazo 3 de la guía del portal (16-12-2026): «FACTRAMED solo recibirá facturas con
 # fecha de inicio de prestación igual o posterior al 1 de septiembre de 2025».
@@ -774,6 +774,12 @@ def _tipos_en_hojas(tipos: set[str], donde: dict[str, list[int]]) -> str:
     )
 
 
+# La lista de chequeo de la factura (GFI-FAC-FO-04, «GESTIÓN FINANCIERA») es un formato
+# interno del HUS. Yesid, 16-12-2026 (NE-20), con la del PDE de HUS600053: «me salio mal
+# pero ese archivo es algo interno del hus asi que no deberia afectar la radicacion».
+_RE_LISTA_CHEQUEO = re.compile(r"GFI-FAC-FO-04|LISTA DE CHEQUEO DE FACTURA")
+
+
 def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
     """¿El PDF escribe junto al número del paciente el mismo tipo que el RIPS? Yesid,
     16-12-2026: «QUE EL TIPO DE DOCUMENTO Y EL DOCUMENTO SEA EL MISMO EN TODOS LOS SOPORTES
@@ -783,10 +789,14 @@ def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
 
     Se mira hoja por hoja desde la versión (5). En la (4) bastaba una hoja con OCR para
     decir «se leyó con OCR» de todo el PDF: en el PDE de HUS600053 (ENV-241710) la CC estaba
-    en la letra de la hoja 2 y la hoja con OCR era la 3, que no trae letras."""
+    en la letra de la hoja 2 y la hoja con OCR era la 3, que no trae letras.
+
+    Desde la (6), la hoja que es la lista de chequeo de la factura del HUS no retiene: su
+    tipo distinto sale en amarillo, para que se corrija (NE-20)."""
     documentos = f.datos.get("documentos") or []
     hojas = leido.get("hojas") or [leido.get("texto") or ""]
     comos = leido.get("como") or [LETRA] * len(hojas)
+    chequeo = {i for i, texto in enumerate(hojas, 1) if _RE_LISTA_CHEQUEO.search(_plano(texto))}
     vistos: set[str] = set()
     for num in sorted({n for _t, n in documentos}):
         del_rips = {t for t, n in documentos if n == num and t}
@@ -803,7 +813,9 @@ def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
             continue
         tambien = set(donde) & del_rips
         hojas_otros = sorted({h for t in otros for h in donde[t]})
-        con_ocr = all(h <= len(comos) and comos[h - 1] in DE_OCR for h in hojas_otros)
+        internas = [h for h in hojas_otros if h in chequeo]  # NE-20: no retienen
+        fuera = [h for h in hojas_otros if h not in chequeo]
+        con_ocr = bool(fuera) and all(h <= len(comos) and comos[h - 1] in DE_OCR for h in fuera)
         nombre = s.ruta.name
         detalle = (
             f"{nombre}: junto al documento {num} dice {_tipos_en_hojas(otros, donde)}"
@@ -813,12 +825,22 @@ def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
         if con_ocr:
             detalle += (
                 " Esa hoja es escaneada y se leyó con OCR: puede ser un error de lectura."
-                if len(hojas_otros) == 1
+                if len(fuera) == 1
                 else " Esas hojas son escaneadas y se leyeron con OCR: puede ser un error de lectura."
             )
-        else:
+        elif fuera:
             detalle += " Está en la letra del PDF, no en OCR."
-        f.anotar(AMARILLO if con_ocr or tambien else ROJO, TIPO_DOC_DISTINTO, detalle, nombre,
+        if internas:
+            detalle += (
+                f" La hoja {internas[0]} es"
+                if len(internas) == 1
+                else f" Las hojas {', '.join(map(str, internas))} son"
+            ) + (
+                " la lista de chequeo del HUS (GFI-FAC-FO-04): es interna y no frena la"
+                " radicación (NE-20). Conviene corregirla."
+            )
+        rojo = fuera and not con_ocr and not tambien
+        f.anotar(ROJO if rojo else AMARILLO, TIPO_DOC_DISTINTO, detalle, nombre,
                  ", ".join(map(str, hojas_otros)))  # fmt: skip
     s.tipo_doc = ", ".join(sorted(vistos)) if vistos else "no lo escribe"
 
@@ -1358,6 +1380,8 @@ LEEME = [
     "  número va en rojo; si la hoja que lo dice se leyó con OCR (el del robot o el que trae",
     "  el escáner) o el PDF trae también el del RIPS, en amarillo. El hallazgo dice la hoja.",
     "  Lo propuso Claude (P-332) mientras Yesid decide.",
+    "- La lista de chequeo de la factura del HUS (GFI-FAC-FO-04) es interna: si escribe otro",
+    "  tipo, va en amarillo y no frena la radicación (Yesid, 16-12-2026, NE-20).",
     "- El RIPS con dos tipos para el mismo número va en rojo; con más de un paciente, en",
     "  amarillo (P-332).",
     "- Si el documento no aparece en las letras del PDF, se vuelve a mirar la hoja con OCR",

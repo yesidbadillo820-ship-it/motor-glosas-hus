@@ -11597,6 +11597,18 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   *(16-12-2026 · chat de ese día ·
   `bitacora/2026-12-16_1338_nueva-eps-version-4-tipo-y-numero-de-documento-y-el-piloto.md`)*
 
+- **NE-20 · La lista de chequeo de la factura del HUS no frena la radicación.** Yesid,
+  16-12-2026, con la del PDE de HUS600053, que decía CC cuando el paciente es TI: «me
+  salio mal pero ese archivo es algo interno del hus asi que no deberia afectar la
+  radicacion». → *Sin preguntar:* la hoja que es la lista de chequeo de la factura
+  (GFI-FAC-FO-04, «LISTA DE CHEQUEO DE FACTURA») no retiene la factura por el tipo de
+  documento. *Lo propuso Claude:* que siga saliendo en amarillo, con la hoja, para que
+  se corrija. Si otra hoja del mismo PDF dice el otro tipo en la letra del PDF, sigue en
+  rojo (P-332). Desde la versión «16-12-2026 (6)».
+
+  *(16-12-2026 · chat de ese día ·
+  `bitacora/2026-12-16_1531_nueva-eps-version-6-la-lista-de-chequeo-del-hus-no-frena-la-.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -13346,7 +13358,9 @@ aquí y pasa a su frente.
       leyó pegada al número («71…»), y la máquina no la ve. Por eso no cuenta como
       «trae los dos tipos». Si se leyera, saldría en amarillo.
     - Con la (5) sale en rojo, y dice la hoja 2.
-  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (5)».
+    - Yesid lo resolvió con NE-20: la lista de chequeo es interna. Con la (6) sale en
+      amarillo y la factura queda LISTA.
+  - *Decide Yesid* lo demás. *Mientras tanto:* así lo hace la versión «16-12-2026 (6)».
 
   *(16-12-2026 · lo propuso Claude al armar la versión (4); la (5) lo mira hoja por
   hoja, con la CRC y el PDE reales que mandó Yesid)*
