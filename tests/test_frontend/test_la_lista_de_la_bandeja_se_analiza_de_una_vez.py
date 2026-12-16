@@ -157,7 +157,8 @@ class TestAnalizarTodosSinPreguntar:
         assert "return _correrLote(partes.analizar, previos).then(function(){ return true; });" in f
 
     def test_el_boton_de_siempre_sigue_preguntando(self):
-        assert 'onclick="responderTodosLosConceptos()"' in INDEX
+        # Desde el #1534 (CSP) el botón va por data-pa-accion, sin onclick.
+        assert 'data-pa-accion="responder-todos-conceptos"' in INDEX
 
 
 class TestLaPaginaNuevaLaEntrega:
