@@ -47,7 +47,8 @@ Quedó como NE-20 en `docs/DECISIONES_DEL_AUDITOR.md`.
   dicen TI. No frena la radicación.
 - Decide Yesid: P-330, P-331 y P-332. P-332 ya trae lo de NE-20.
 - [En qué PC corrió el piloto].
-- VERIFICAR en VERDE antes de fusionar.
+- Yesid fusionó el PR #1541 a las 15:46 del 16-12, antes de que terminara VERIFICAR.
+  El resultado quedó abajo, en el CHANGELOG.
 
 #### LO QUE SIGUE
 
@@ -72,4 +73,13 @@ Quedó como NE-20 en `docs/DECISIONES_DEL_AUDITOR.md`.
   - También pasaron 78 más: las del robot, la de la bitácora y la de los errores
     callados.
 - `docs/DECISIONES_DEL_AUDITOR.md`: NE-20, y P-332 al día.
-- VERIFICAR: [resultado].
+- VERIFICAR (`bash scripts/verificar.sh`, sobre 71425fc1, en 28 minutos): ROJO por 2
+  pruebas del navegador de la página del dictamen. Pasaron 41.035.
+  - Las 2 que fallaron son de `tests/test_frontend/test_la_pagina_se_recarga_sola.py`,
+    en `dictamen_escritorio`: el aviso no tapa botones, y la glosa ya analizada no
+    vuelve a la caja.
+  - Corridas solas, pasan las 2 (150 segundos).
+  - Son las pruebas inestables del aviso de versión nueva, que Yesid mandó dejar
+    quietas («Solo enfócate en el excel y coosalud el resto déjalo»).
+  - Este cambio no las toca: no cambia nada de `app/` ni de `static/`.
+  - La cobertura de `glosa_service.py` quedó en 88,59 %, con un piso de 88,30 %.

@@ -378,6 +378,18 @@ def _clase_primeras() -> str:
     return f"NEPS-PRIMERAS-{HOJAS_PACIENTE}-HOJAS@{ade._lang_ocr() or 'sin-ocr'}"
 
 
+DPI_SEGUNDA_MIRADA = 300  # el OCR más fino de `Lector.con_ocr`
+
+
+def _clase_con_ocr() -> str:
+    lang = ade._lang_ocr() or "sin-ocr"
+    return f"NEPS-OCR-{HOJAS_PACIENTE}-{DPI_SEGUNDA_MIRADA}-HOJAS@{lang}"
+
+
+def _clase_completo(max_ocr: int) -> str:
+    return f"NEPS-COMPLETO-{max_ocr}@{ade._lang_ocr() or 'sin-ocr'}"
+
+
 # Cómo se leyó cada hoja del comienzo del PDF. OCR_ESCANER son las letras invisibles que el
 # escáner deja encima de la imagen (modo de pintura 3): el PDF las trae como texto, pero son
 # OCR y pueden estar mal leídas. Así venían, en ENV-241710 (16-12-2026), la CRC de HUS600029
@@ -448,6 +460,35 @@ def leer_primeras_hojas(ruta: Path, ocr: bool = True, forzar: bool = False, dpi:
             "ocr": sum(c in DE_OCR for c in comos), "error": "", "fallo_ocr": fallo}  # fmt: skip
 
 
+def leer_para_cache(trabajo: tuple) -> tuple[str, object, list[str]]:
+    """(llave, clase, rutas) -> (llave, lo leído, lo que falló). Lee lo mismo que el método
+    del Lector de esa clase, y va en un proceso aparte (ver `Lector.precargar`). Lo que
+    falló no se guarda: el método lo vuelve a leer cuando lo pida."""
+    llave, clase, rutas = trabajo
+    pdfs = [Path(r) for r in rutas]
+    sin_ocr = clase.endswith("-SIN-OCR")
+    try:
+        if clase.startswith("TEXTO-PDE-HOJAS-"):
+            if sin_ocr:
+                return llave, Lector._sin_ocr(pdfs), []
+            return cae._leer_hojas_trabajo((llave, clase, rutas))
+        if clase.startswith("NEPS-COMPLETO-"):
+            fallas: list[str] = []
+            max_ocr = int(re.match(r"NEPS-COMPLETO-(\d+)", clase).group(1))
+            texto = ade._texto_pdf(pdfs[0], ocr=not sin_ocr, max_ocr_pag=max_ocr, fallas=fallas)
+            return llave, texto, fallas
+        if clase.startswith("NEPS-OCR-"):
+            dato = leer_primeras_hojas(pdfs[0], ocr=True, forzar=True, dpi=DPI_SEGUNDA_MIRADA)
+            falla = dato["error"] or ("falló el OCR" if dato.get("fallo_ocr") else "")
+            return llave, dato, [falla] if falla else []
+        if clase.startswith("NEPS-PRIMERAS-"):
+            dato = leer_primeras_hojas(pdfs[0], ocr=not sin_ocr)
+            return llave, dato, [dato["error"]] if dato["error"] else []
+    except Exception as exc:  # noqa: BLE001 — un PDF raro no tumba la corrida: se lee después
+        return llave, None, [f"{type(exc).__name__} al leer {', '.join(p.name for p in pdfs)}"]
+    return llave, None, [f"no sé leer «{clase}»"]
+
+
 class Lector:
     """Lee los PDF una sola vez: lo leído queda en el caché, al lado del Excel."""
 
@@ -460,8 +501,35 @@ class Lector:
         self.trabajadores = trabajadores or 1
         self._sucio = 0
 
+    # ── Las llaves del caché, en un solo lugar ──
+    # Las usan los métodos de abajo y la lectura en paralelo (`precargar`), que llena el
+    # mismo caché: así lo que se leyó en paralelo lo encuentra el método que lo pide.
+    @property
+    def _sufijo(self) -> str:
+        return "" if self.ocr else "-SIN-OCR"
+
+    def _trabajo(self, clase: str, pdfs: list[Path]) -> tuple[str, str, tuple[str, ...]]:
+        return self.cache._llave(clase, pdfs), clase, tuple(str(p) for p in pdfs)
+
+    def trabajo_primeras(self, ruta: Path) -> tuple[str, str, tuple[str, ...]]:
+        return self._trabajo(_clase_primeras() + self._sufijo, [ruta])
+
+    def trabajo_con_ocr(self, ruta: Path) -> tuple[str, str, tuple[str, ...]]:
+        return self._trabajo(_clase_con_ocr(), [ruta])
+
+    def trabajo_completo(self, ruta: Path, max_ocr: int = 5) -> tuple[str, str, tuple[str, ...]]:
+        return self._trabajo(_clase_completo(max_ocr) + self._sufijo, [ruta])
+
+    def trabajo_pde(
+        self, pdfs: list[Path], lectura: str = "NORMAL"
+    ) -> tuple[str, str, tuple[str, ...]]:
+        # «-SIN-OCR» desde el 16-12-2026: antes, una corrida sin OCR dejaba el texto del PDE
+        # escaneado (casi vacío) con la misma llave de la lectura con OCR, y la corrida con
+        # OCR de después lo tomaba por leído y no lo leía.
+        return self._trabajo(cae._clase(lectura) + self._sufijo, pdfs)
+
     def primeras(self, ruta: Path) -> dict:
-        llave = self.cache._llave(_clase_primeras() + ("" if self.ocr else "-SIN-OCR"), [ruta])
+        llave = self.trabajo_primeras(ruta)[0]
         dato = self.cache.datos.get(llave)
         if not isinstance(dato, dict):
             dato = leer_primeras_hojas(ruta, self.ocr)
@@ -488,12 +556,10 @@ class Lector:
         día, mostró una tercera causa: el formato del hospital (GFI-FAC-FO-02) se llena a
         mano, y ni el OCR del escáner ni este leen letra a mano. Desde la versión (5) esa
         hoja va a la hoja MIRAR A OJO del Excel (ver `imagen_para_mirar`)."""
-        dpi = 300
-        clase = f"NEPS-OCR-{HOJAS_PACIENTE}-{dpi}-HOJAS@{ade._lang_ocr() or 'sin-ocr'}"
-        llave = self.cache._llave(clase, [ruta])
+        llave = self.trabajo_con_ocr(ruta)[0]
         dato = self.cache.datos.get(llave)
         if not isinstance(dato, dict):
-            dato = leer_primeras_hojas(ruta, ocr=True, forzar=True, dpi=dpi)
+            dato = leer_primeras_hojas(ruta, ocr=True, forzar=True, dpi=DPI_SEGUNDA_MIRADA)
             if not dato["error"] and not dato.get("fallo_ocr"):
                 self.cache.datos[llave] = dato
                 self._anotar()
@@ -501,8 +567,7 @@ class Lector:
 
     def completo(self, ruta: Path, max_ocr: int = 5) -> str:
         """El texto de todo el PDF (la FEV), con OCR en las primeras hojas escaneadas."""
-        llave = self.cache._llave(f"NEPS-COMPLETO-{max_ocr}@{ade._lang_ocr() or 'sin-ocr'}"
-                                  + ("" if self.ocr else "-SIN-OCR"), [ruta])  # fmt: skip
+        llave = self.trabajo_completo(ruta, max_ocr)[0]
         texto = self.cache.datos.get(llave)
         if isinstance(texto, str):
             return texto
@@ -517,8 +582,7 @@ class Lector:
         """El texto del PDE hoja por hoja, como lo lee el cruce de autorizaciones."""
         if not pdfs:
             return ""
-        clase = cae._clase(lectura)
-        llave = self.cache._llave(clase, pdfs)
+        llave = self.trabajo_pde(pdfs, lectura)[0]
         texto = self.cache.datos.get(llave)
         if isinstance(texto, str) and texto.strip():
             return texto
@@ -546,6 +610,53 @@ class Lector:
         if self._sucio:
             self.cache.guardar()
             self._sucio = 0
+
+    def ya_leido(self, llave: str) -> bool:
+        """¿El caché ya trae esa lectura, como la toma el método que la pide?"""
+        dato = self.cache.datos.get(llave)
+        if isinstance(dato, dict):
+            return True
+        # El texto del PDE vacío se vuelve a leer (ver `pde`); el de la FEV, no.
+        return isinstance(dato, str) and (bool(dato.strip()) or not llave.startswith("TEXTO-PDE"))
+
+    def precargar(self, trabajos: list[tuple], avisar=print, etiqueta: str = "Lectura",
+                  leer=None) -> int:  # fmt: skip
+        """Lee varios PDF a la vez (`self.trabajadores` procesos) y deja lo leído en el
+        caché, con la llave del método que lo va a pedir (`trabajo_primeras`…). Lo que ya
+        está en el caché no se vuelve a leer. Avisa cómo va y guarda cada minuto: si se
+        corta, la próxima corrida sigue donde iba. Devuelve cuántas lecturas hizo.
+
+        `leer`: la función que lee un trabajo (por defecto `leer_para_cache`); quien sume
+        lecturas propias pasa la suya, que delega en esta lo demás."""
+        pendientes, vistas = [], set()
+        for tr in trabajos:
+            if tr[0] in vistas or self.ya_leido(tr[0]):
+                continue
+            vistas.add(tr[0])
+            pendientes.append(tr)
+        n = len(pendientes)
+        if not n:
+            return 0
+        avisar(f"  {etiqueta}: {n} por leer, {self.trabajadores} a la vez...")
+        inicio = guardado = avisado = time.time()
+        lecturas = ade._leer_en_paralelo(
+            pendientes, self.trabajadores, lector=leer or leer_para_cache
+        )
+        for i, (llave, dato, fallas) in enumerate(lecturas, 1):
+            if dato is not None and not fallas:
+                self.cache.datos[llave] = dato
+            ahora = time.time()
+            if ahora - guardado > 60:
+                self.cache.guardar()
+                guardado = ahora
+            if i == n or ahora - avisado > 15:
+                avisado = ahora
+                pasado = ahora - inicio
+                avisar(f"    {i}/{n} leídos ({pasado / 60:.1f} min; faltan unos "
+                       f"{pasado / i * (n - i) / 60:.1f} min)")  # fmt: skip
+        self.cache.guardar()
+        self._sucio = 0
+        return n
 
 
 # ─── Lo que se revisa de cada factura ────────────────────────────────────────
@@ -1219,7 +1330,7 @@ _COLOR = {ROJO: "F8CBAD", AMARILLO: "FFF2CC", INFO: "D9D9D9", LISTA: "E2EFDA", R
 
 
 def _hoja(wb, nombre: str, cabecera: list[str], anchos: list[int], filas: list[list],
-          color_col: int | None = None):  # fmt: skip
+          color_col: int | None = None, colores: dict | None = None):  # fmt: skip
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.worksheet.properties import PageSetupProperties
 
@@ -1234,7 +1345,7 @@ def _hoja(wb, nombre: str, cabecera: list[str], anchos: list[int], filas: list[l
     for fila in filas:
         ws.append(fila)
         actual = ws[ws.max_row]
-        color = _COLOR.get(str(fila[color_col])) if color_col is not None else None
+        color = (colores or _COLOR).get(str(fila[color_col])) if color_col is not None else None
         for c in actual:
             c.alignment = Alignment(wrap_text=True, vertical="top")
             c.border = borde
@@ -1303,9 +1414,11 @@ def imagen_para_mirar(ruta: Path, hoja: int) -> tuple[bytes, str]:
         doc.close()
 
 
-def _hoja_mirar(wb, facturas: list[Factura]):
+def _hoja_mirar(wb, facturas: list[Factura], max_imagenes: int | None = None):
     """La hoja MIRAR A OJO: una fila por hoja escaneada donde la máquina no leyó el
-    documento del paciente, con su imagen al lado del documento del RIPS."""
+    documento del paciente, con su imagen al lado del documento del RIPS. Con
+    `max_imagenes`, solo las primeras llevan la imagen (cientos harían el Excel muy
+    pesado); las demás dicen qué hoja abrir en el PDF."""
     filas = [(f, s) for f in facturas for s in f.soportes if s.mirar]
     datos = []
     for f, s in filas:
@@ -1326,6 +1439,10 @@ def _hoja_mirar(wb, facturas: list[Factura]):
     except ImportError:
         ImagenExcel = None
     for fila, (_f, s) in enumerate(filas, 2):
+        if max_imagenes is not None and fila - 1 > max_imagenes:
+            ws.cell(fila, 6, f"(sin imagen: el Excel trae las primeras {max_imagenes}; abra el PDF"
+                             f" en la hoja {s.mirar})")  # fmt: skip
+            continue
         try:
             if ImagenExcel is None:
                 raise ImportError("falta Pillow")
@@ -1453,12 +1570,30 @@ def escribir_excel(env: Envio, salida: Path, hoy: date | None = None, avisar=pri
     ws.append(["Retenidas", len(env.retenidas), "", "", "Valor de las listas", total_listas])
     ws.cell(ws.max_row, 6).number_format = "#,##0"
     ws.append(["Revisado", datetime.now().strftime("%d-%m-%Y %H:%M"), "", "", "Versión", VERSION])
+    hojas_de_detalle(wb, facturas)
+    _hoja(
+        wb,
+        "SIN FACTURA",
+        ["Archivo", "Por qué no se sube"],
+        [60, 50],
+        [[str(p.relative_to(env.carpeta)), por_que] for p, por_que in env.sueltos],
+    )
+    hoja = wb.create_sheet("LEEME")
+    for renglon in LEEME:
+        hoja.append([renglon])
+    hoja.column_dimensions["A"].width = 110
+    return guardar_libro(wb, ruta, avisar)
+
+
+def hojas_de_detalle(wb, facturas: list[Factura], max_imagenes: int | None = None) -> None:
+    """Las hojas del detalle, de HALLAZGOS a AVISOS CUV. Las usa también
+    verificar_glosas_nueva_eps.py, con las facturas de su Excel."""
     _hoja(wb, "HALLAZGOS",
           ["Factura", "Nivel", "Tipo", "Detalle", "Archivo", "Hoja", "Qué hacer"],
           [14, 10, 30, 80, 34, 8, 45],
           [[h.factura, h.nivel, h.tipo, h.detalle, h.archivo, h.pagina, h.que_hacer]
            for f in facturas for h in f.hallazgos], color_col=1)  # fmt: skip
-    _hoja_mirar(wb, facturas)
+    _hoja_mirar(wb, facturas, max_imagenes)
     _hoja(wb, "ESTANCIA",
           ["Factura", "Código", "Días cobrados", "Días con autorización", "Autorizados en el PDE",
            "Días sin autorizar", "Valor sin autorizar", "Autorizaciones del PDE",
@@ -1505,18 +1640,6 @@ def escribir_excel(env: Envio, salida: Path, hoy: date | None = None, avisar=pri
           [14, 14, 9, 60, 16, 7, 80],
           [[f.numero, a["clase"], a["codigo"], a["descripcion"], a["fuente"], a["veces"],
             a["observaciones"]] for f in facturas for a in f.avisos_cuv])  # fmt: skip
-    _hoja(
-        wb,
-        "SIN FACTURA",
-        ["Archivo", "Por qué no se sube"],
-        [60, 50],
-        [[str(p.relative_to(env.carpeta)), por_que] for p, por_que in env.sueltos],
-    )
-    hoja = wb.create_sheet("LEEME")
-    for renglon in LEEME:
-        hoja.append([renglon])
-    hoja.column_dimensions["A"].width = 110
-    return guardar_libro(wb, ruta, avisar)
 
 
 def _tamano(ruta: Path) -> int:

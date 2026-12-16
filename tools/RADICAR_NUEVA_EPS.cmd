@@ -18,6 +18,8 @@ REM    3 masivo: radica las facturas listas, un lote por envio. Pide el
 REM      piloto cerrado HOY.
 REM    4 reconocer: guarda como son las pantallas del portal. No sube nada.
 REM    5 despues de un corte al guardar: solo si el robot lo pide.
+REM    6 verificar glosas: las facturas del Excel NUEVA_EPS_GLOSAS, con
+REM      los 8 puntos de su Hoja2, en \\Prime. Solo lee. No abre el portal.
 REM  El robot no escribe, no lee y no guarda usuarios ni claves: usted
 REM  entra a mano en la ventana del robot. En la carpeta del envio solo lee.
 REM
@@ -25,8 +27,8 @@ REM  Tienen que estar en la misma carpeta que este archivo:
 REM    radicar_nueva_eps.py, revision_previa_nueva_eps.py,
 REM    cruzar_autorizaciones_eps.py, auditar_devoluciones_eps.py,
 REM    descargar_certificados_nueva_eps.py, consolidar_certificados_nueva_eps.py,
-REM    resumen_certificados_nueva_eps.py, responder_glosas_nueva_eps.py
-REM    y _dinero.py.
+REM    resumen_certificados_nueva_eps.py, responder_glosas_nueva_eps.py,
+REM    verificar_glosas_nueva_eps.py y _dinero.py.
 REM  El paso a paso esta en LEEME_radicar_nueva_eps.txt.
 REM ====================================================================
 chcp 65001 >nul 2>&1
@@ -52,6 +54,7 @@ if not exist "%~dp0descargar_certificados_nueva_eps.py" goto sinrobot
 if not exist "%~dp0consolidar_certificados_nueva_eps.py" goto sinrobot
 if not exist "%~dp0resumen_certificados_nueva_eps.py" goto sinrobot
 if not exist "%~dp0responder_glosas_nueva_eps.py" goto sinrobot
+if not exist "%~dp0verificar_glosas_nueva_eps.py" goto sinrobot
 if not exist "%~dp0_dinero.py" goto sinrobot
 if not exist "%~dp0cups_soat_homologacion.json.gz" goto sinrobot
 if not exist "%~dp0tarifas_propias_hus.json.gz" goto sinrobot
@@ -124,7 +127,10 @@ echo         Pide el piloto cerrado HOY. Si se corta, sigue donde iba.
 echo     [4] RECONOCER - guarda como son las pantallas del portal, sin
 echo         subir nada.
 echo     [5] DESPUES DE UN CORTE AL GUARDAR - solo si el robot se lo pide.
-echo     [6] Salir
+echo     [6] VERIFICAR GLOSAS - las facturas del Excel NUEVA_EPS_GLOSAS,
+echo         con los 8 puntos de su Hoja2, en las carpetas de \\Prime.
+echo         Deja un Excel. Solo lee: NO abre el portal ni radica.
+echo     [7] Salir
 echo.
 set "OPC="
 set /p "OPC=  Numero: "
@@ -134,7 +140,8 @@ if "%OPC%"=="2" goto piloto
 if "%OPC%"=="3" goto masivo
 if "%OPC%"=="4" goto reconocer
 if "%OPC%"=="5" goto corte
-if "%OPC%"=="6" goto fin
+if "%OPC%"=="6" goto verificar
+if "%OPC%"=="7" goto fin
 goto menu
 
 :revisar
@@ -189,6 +196,65 @@ goto despues
 set "RC=%ERRORLEVEL%"
 goto despues
 
+:verificar
+echo.
+echo   Verifica las facturas de la hoja FACTURAS del Excel NUEVA_EPS_GLOSAS
+echo   con los 8 puntos de su Hoja2, buscandolas en las carpetas de
+echo   radicacion de \\Prime. Solo lee: no cambia nada en \\Prime ni en el
+echo   Excel, y no abre el portal.
+echo   Escriba o arrastre aqui el Excel y oprima Enter. Enter sin nada: lo
+echo   busca solo - NUEVA_EPS_GLOSAS*.xlsx - en Documentos, Descargas y
+echo   el Escritorio.
+set "EXCEL="
+set /p "EXCEL=  Excel: "
+if defined EXCEL set "EXCEL=%EXCEL:"=%"
+if not defined EXCEL goto verif_cuantas
+if exist "%EXCEL%" goto verif_cuantas
+echo [!] No encuentro ese Excel. Revise la ruta y vuelva a escoger.
+goto menu
+:verif_cuantas_mal
+echo [!] Escriba un numero, por ejemplo 3, o solo Enter para todas.
+:verif_cuantas
+echo.
+echo   Cuantas facturas? Para probar primero, escriba 3: revisa las 3
+echo   primeras del Excel. Enter sin nada: todas.
+echo   Todas, la primera vez, pueden tardar de 1 a 3 horas: lee cada PDF
+echo   por la red. Si se corta, lo ya leido queda guardado y la siguiente
+echo   vez sigue donde iba.
+set "LIMITE="
+set /p "LIMITE=  Cuantas: "
+set "LIMITE_N=0"
+if defined LIMITE set "LIMITE=%LIMITE:"=%"
+if defined LIMITE set /a "LIMITE_N=LIMITE" >nul 2>&1
+if defined LIMITE if %LIMITE_N% LEQ 0 goto verif_cuantas_mal
+set "VERIF=%~dp0verificar_glosas_nueva_eps.py"
+if defined EXCEL goto verif_con_excel
+if %LIMITE_N% GTR 0 goto verif_limite
+%PYEXE% "%VERIF%"
+goto verif_fin
+:verif_limite
+%PYEXE% "%VERIF%" --limite %LIMITE_N%
+goto verif_fin
+:verif_con_excel
+if %LIMITE_N% GTR 0 goto verif_excel_limite
+%PYEXE% "%VERIF%" --excel "%EXCEL%"
+goto verif_fin
+:verif_excel_limite
+%PYEXE% "%VERIF%" --excel "%EXCEL%" --limite %LIMITE_N%
+:verif_fin
+set "RC=%ERRORLEVEL%"
+echo.
+if "%RC%"=="0" goto verif_bien
+echo [!] La verificacion paro antes de terminar. Lea lo de arriba: ahi
+echo     dice que paso. Lo ya leido quedo guardado: si la vuelve a correr,
+echo     sigue donde iba.
+goto despues_pausa
+:verif_bien
+echo [OK] Termino. El Excel quedo donde dice arriba, en el renglon
+echo     "Excel de la verificacion". Su primera hoja trae una fila por
+echo     factura, en el orden del Excel, con una columna por punto.
+goto despues_pausa
+
 :despues
 echo.
 if "%RC%"=="0" goto despues_bien
@@ -242,9 +308,9 @@ echo         cruzar_autorizaciones_eps.py, auditar_devoluciones_eps.py,
 echo         descargar_certificados_nueva_eps.py,
 echo         consolidar_certificados_nueva_eps.py,
 echo         resumen_certificados_nueva_eps.py, responder_glosas_nueva_eps.py,
-echo         _dinero.py y el catalogo CUPS: cups_soat_homologacion.json.gz y
-echo         tarifas_propias_hus.json.gz. Descomprima el ZIP completo en una
-echo         carpeta propia.
+echo         verificar_glosas_nueva_eps.py, _dinero.py y el catalogo CUPS:
+echo         cups_soat_homologacion.json.gz y tarifas_propias_hus.json.gz.
+echo         Descomprima el ZIP completo en una carpeta propia.
 goto finerror
 
 :sinnavegador

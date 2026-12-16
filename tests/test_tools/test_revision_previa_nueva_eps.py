@@ -987,3 +987,92 @@ def test_si_otra_hoja_en_letra_tambien_dice_otro_tipo_sigue_en_rojo(mod, tmp_pat
     )
     assert "La hoja 2 es la lista de chequeo del HUS" in h.detalle
     assert f.veredicto == mod.RETENIDA
+
+
+# --------------------------- leer varios a la vez (16-12-2026) ---------------
+# Lo usa también verificar_glosas_nueva_eps.py: lee de una vez, en varios procesos, lo que
+# la revisión de cada factura va a pedir, y lo deja en el caché con la llave del método.
+
+
+def test_las_llaves_sin_ocr_no_pisan_las_de_ocr(mod, tmp_path):
+    """Con OCR, las llaves son las de siempre: lo leído en corridas viejas sirve. Sin OCR
+    llevan «-SIN-OCR»: el PDE escaneado leído sin OCR (casi vacío) ya no se toma por leído
+    en la corrida con OCR de después."""
+    env = _envio(tmp_path)
+    pde = env / "SOPORTES" / f"PDE_{NIT}_{FAC}.pdf"
+    con = mod.Lector(tmp_path / "salida", ocr=True)
+    sin = mod.Lector(tmp_path / "salida", ocr=False)
+    llave = con.cache._llave
+    lang = mod.ade._lang_ocr() or "sin-ocr"
+    assert con.trabajo_pde([pde])[0] == llave(mod.cae._clase("NORMAL"), [pde])
+    assert con.trabajo_pde([pde], "FINA")[0] == llave(mod.cae._clase("FINA"), [pde])
+    assert con.trabajo_primeras(pde)[0] == llave(mod._clase_primeras(), [pde])
+    assert con.trabajo_completo(pde)[0] == llave(f"NEPS-COMPLETO-5@{lang}", [pde])
+    assert con.trabajo_con_ocr(pde)[0] == llave(f"NEPS-OCR-3-300-HOJAS@{lang}", [pde])
+    for de_con, de_sin in (
+        (con.trabajo_pde([pde]), sin.trabajo_pde([pde])),
+        (con.trabajo_primeras(pde), sin.trabajo_primeras(pde)),
+        (con.trabajo_completo(pde), sin.trabajo_completo(pde)),
+    ):
+        assert de_sin[1] == de_con[1] + "-SIN-OCR" and de_sin[0] != de_con[0]
+    assert sin.trabajo_con_ocr(pde) == con.trabajo_con_ocr(pde)  # esa siempre es con OCR
+    sin.pde([pde])
+    sin.guardar()
+    despues = mod.Lector(tmp_path / "salida", ocr=True)
+    assert despues.ya_leido(sin.trabajo_pde([pde])[0])
+    assert not despues.ya_leido(despues.trabajo_pde([pde])[0])
+
+
+def test_precargar_deja_lo_leido_donde_lo_buscan_los_metodos(mod, tmp_path, monkeypatch):
+    env = _envio(tmp_path)
+    fev = env / "SOPORTES" / f"FEV_{NIT}_{FAC}.pdf"
+    pde = env / "SOPORTES" / f"PDE_{NIT}_{FAC}.pdf"
+    roto = env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf"
+    roto.write_bytes(b"%PDF-1.4 roto")
+    lector = mod.Lector(tmp_path / "salida", ocr=False)
+    trabajos = [lector.trabajo_primeras(fev), lector.trabajo_completo(fev),
+                lector.trabajo_pde([pde]), lector.trabajo_primeras(fev),
+                lector.trabajo_primeras(roto)]  # fmt: skip
+    avisos: list[str] = []
+    assert lector.precargar(trabajos, avisos.append, "Prueba") == 4  # el repetido, una vez
+    assert avisos[0] == "  Prueba: 4 por leer, 1 a la vez..."
+    assert not lector.ya_leido(lector.trabajo_primeras(roto)[0])  # lo que falló no se guarda
+
+    def no_vuelvas(*_a, **_k):
+        raise AssertionError("volvió a leer lo que precargar ya dejó en el caché")
+
+    monkeypatch.setattr(mod, "leer_primeras_hojas", no_vuelvas)
+    monkeypatch.setattr(mod.ade, "_texto_pdf", no_vuelvas)
+    assert FAC in lector.primeras(fev)["texto"]
+    assert "VALOR TOTAL ORDEN DE SERVICIO" in lector.completo(fev)
+    assert "331960519" in lector.pde([pde])
+    assert lector.precargar(trabajos[:3]) == 0  # ya está todo
+    assert mod.Lector(tmp_path / "salida", ocr=False).ya_leido(trabajos[0][0])  # en el disco
+
+
+def test_leer_para_cache_con_una_clase_que_no_conoce(mod, tmp_path):
+    trabajo = ("llave", "OTRA-COSA", (str(tmp_path / "a.pdf"),))
+    assert mod.leer_para_cache(trabajo) == ("llave", None, ["no sé leer «OTRA-COSA»"])
+
+
+def test_las_hojas_del_detalle_y_el_tope_de_imagenes(mod, tmp_path):
+    """MIRAR A OJO con tope: cientos de imágenes harían el Excel muy pesado. Las que pasan
+    del tope dicen qué hoja abrir en el PDF."""
+    openpyxl = pytest.importorskip("openpyxl")
+    pytest.importorskip("PIL.Image")
+    facturas = []
+    for n in ("HUS700001", "HUS700002"):
+        f = mod.Factura(numero=n)
+        ruta = _pdf_escaneado(tmp_path / f"CRC_{NIT}_{n}.pdf")
+        f.soportes.append(mod.Soporte(ruta=ruta, tipo="CRC", mirar=1))
+        f.datos["documentos"] = [("CC", DOC)]
+        facturas.append(f)
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    mod.hojas_de_detalle(wb, facturas, max_imagenes=1)
+    assert wb.sheetnames == ["HALLAZGOS", "MIRAR A OJO", "ESTANCIA", "AUTORIZACIONES PDE",
+                             "SOLICITUDES ANEXO 3", "SERVICIOS RIPS", "SOPORTES", "AVISOS CUV"]  # fmt: skip
+    ws = wb["MIRAR A OJO"]
+    assert [ws["A2"].value, ws["A3"].value] == ["HUS700001", "HUS700002"]
+    assert len(ws._images) == 1
+    assert ws["F3"].value == "(sin imagen: el Excel trae las primeras 1; abra el PDF en la hoja 1)"
