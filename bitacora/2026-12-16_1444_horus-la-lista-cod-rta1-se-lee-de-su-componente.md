@@ -50,6 +50,17 @@ de Vue con sus códigos y un menú que nunca se pinta. Hay 6 pruebas nuevas:
 Con el robot de antes, las 6 fallan con el mismo mensaje del PC. Con el arreglo, pasan.
 Pasan también las 33 pruebas del robot con el Horus de mentira.
 
+**Además: una prueba que `motor-glosas` tenía en ROJO desde el #1538.** La batería completa
+sobre lo fusionado (`894c36317`, el mismo árbol del #1537) dio 40.972 que pasan y 1 que falla:
+`test_los_botones_de_adentro_que_llevan_a_otra_pagina_pasan_por_afuera`.
+- La prueba contaba cuatro «location.href» a otra página: los dos botones del menú lateral
+  y dos textos con que las restricciones del cargo los reconocían.
+- El #1538 cambió esas restricciones para que lean la pantalla de cada botón con
+  `snPantallaDe()`, que a esos dos botones no les encuentra ninguna. Por eso quitó los dos
+  textos, pero no actualizó la prueba.
+- Ahora la prueba pide los dos del menú y comprueba que las restricciones usen
+  `snPantallaDe()` y dejen pasar el botón sin pantalla.
+
 #### PENDIENTE
 - Correr el ensayo de la HUS0000585876 con este arreglo y, si sale bien, «🤖 Radicar en
   Horus» con el GI-33-5883-2026.
@@ -70,3 +81,5 @@ Pasan también las 33 pruebas del robot con el Horus de mentira.
 - `tests/test_tools/test_radicar_glosas_fomag.py`:
   - `listaVue` en el Horus de mentira;
   - 6 pruebas nuevas en `TestEnElHorusDeMentira`.
+- `tests/test_frontend/test_una_sola_pagina.py`: dos «location.href» sueltos, no cuatro, y
+  las restricciones del cargo con `snPantallaDe()` (lo que cambió el #1538).
