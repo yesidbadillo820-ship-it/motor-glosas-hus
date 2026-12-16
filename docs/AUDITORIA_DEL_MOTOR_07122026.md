@@ -1589,6 +1589,26 @@ reintento), porque su `try` se traga el error y devuelve lo que alcanzó a queda
    10-12 la incluyen. Se le avisó el costo antes de empezar (sección 3u). Si prefiere que
    espere, los PR de la Fase 2b se quedan en borrador y no se sigue con la parte siguiente.
 
+**Cómo quedó cada punto (15-12-2026).** El 09-12 Yesid contestó el 2, el 3, el 4 y el 5
+(G-73: «(3) deje 480; (2) y (5) confirmadas; (4) con los números del PC»). Las fusiones del
+09-12 al 14-12 cerraron el 7 y el 8: la Fase 2 y la 2b están en `motor-glosas`. El 15-12 le
+pasó a Claude lo que quedaba: «TODOS ESTOS CAMBIOS USTED MISMA LOS PUEDE DECIDIR E INCLUSO
+TOMAR UNA MEJOR OPCION DE LA QUE YO TOMARIA ENTONCES CONTINUA CON LOS TRABAJOS» (G-75). Lo
+que sigue lo decidió Claude, por G-75:
+
+- **El 1:** a la par de F14. Lo que se podía hacer sin el PC está hecho, y lo que falta medir
+  (4.2) se mide en el PC en la misma visita que F14.
+- **El 4, cómo se leen los números:** se queda SQLite, salvo que con los datos de verdad la
+  Bandeja, el tablero o la búsqueda tarden más de 2 segundos, o que el registro del motor
+  muestre «database is locked». Si pasa algo de eso, se pasa a PostgreSQL.
+- **El 6:** lo decide el mapa de uso de 30 días (F8, `MAPA_DE_USO.cmd`). Se retira una
+  pantalla vieja solo si en esos 30 días nadie la usó y la página nueva tiene la suya. Va una
+  por PR, en borrador, y mientras tanto no se borra nada.
+- **La CSP de verdad (lo que falta de la Fase 3, sección 3c):** sin un cambio grande de una
+  vez. Cada pantalla de `index.html` que se toque por otra razón sale sin manejadores en
+  línea. La CSP bloquea cuando una sesión de prueba en el PC con `CSP_SOLO_AVISAR=1` dé cero
+  avisos de la página.
+
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 
 > Esta no es una lista de opiniones. Cada hallazgo dice en qué archivo y en qué línea

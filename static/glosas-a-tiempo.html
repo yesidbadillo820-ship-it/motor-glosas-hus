@@ -709,7 +709,7 @@ input:focus-visible{outline:3px solid var(--green);outline-offset:3px}
       <div class="sim-campo">
         <label for="fechaGlosa">Fecha de la glosa o de la notificación</label>
         <input type="date" id="fechaGlosa">
-        <p class="ayuda">Se cuentan días hábiles de lunes a viernes. No descuenta festivos: si su fecha cae cerca de uno, súmele un día.</p>
+        <p class="ayuda">Se cuentan días hábiles: de lunes a viernes, sin los festivos de Colombia.</p>
         <div class="sim-rapidos">
           <button type="button" class="chip" data-dias="0">Hoy</button>
           <button type="button" class="chip" data-dias="-7">Hace una semana</button>
@@ -1409,7 +1409,51 @@ var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'shor
     var dia = String(d.getDate()).padStart(2, '0');
     return d.getFullYear() + '-' + m + '-' + dia;
   }
-  function esHabil(d) { var w = d.getDay(); return w !== 0 && w !== 6; }
+  /* Los festivos de Colombia, calculados con la misma fórmula del motor
+     (app/services/festivos_colombia.py): los fijos, los de la Ley 51 de 1983
+     corridos al lunes siguiente y los que dependen de la Pascua. Hasta el
+     15-12-2026 la página contaba de lunes a viernes y le pedía al visitante
+     sumar el festivo a mano: el 4-12-2026 daba el 25 de diciembre, que es
+     Navidad, y el plazo de verdad vence el 29. La prueba compara esta cuenta
+     con la del motor (test_la_landing_glosas_a_tiempo.py). */
+  var festivosDelAnio = {};
+  function pascua(anio) {
+    var a = anio % 19, b = Math.floor(anio / 100), c = anio % 100;
+    var d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    var g = Math.floor((b - f + 1) / 3);
+    var h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4;
+    var l = (32 + 2 * e + 2 * i - h - k) % 7;
+    var m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var n = h + l - 7 * m + 114;
+    return new Date(anio, Math.floor(n / 31) - 1, (n % 31) + 1);
+  }
+  function alLunes(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (8 - d.getDay()) % 7); }
+  function festivos(anio) {
+    if (festivosDelAnio[anio]) return festivosDelAnio[anio];
+    var s = {};
+    // Antes de 1984 no regía la Ley 51 de 1983: como el motor, no se inventa ese calendario.
+    if (anio >= 1984 && anio <= 2200) {
+      var p = pascua(anio);
+      [[1, 1], [5, 1], [7, 20], [8, 7], [12, 8], [12, 25]].forEach(function (f) {
+        s[aISO(new Date(anio, f[0] - 1, f[1]))] = true;
+      });
+      [[1, 6], [3, 19], [6, 29], [8, 15], [10, 12], [11, 1], [11, 11]].forEach(function (f) {
+        s[aISO(alLunes(new Date(anio, f[0] - 1, f[1])))] = true;
+      });
+      // Jueves y Viernes Santo se quedan; Ascensión, Corpus y Sagrado Corazón van al lunes.
+      [[-3, false], [-2, false], [39, true], [60, true], [68, true]].forEach(function (f) {
+        var dia = new Date(p.getFullYear(), p.getMonth(), p.getDate() + f[0]);
+        s[aISO(f[1] ? alLunes(dia) : dia)] = true;
+      });
+    }
+    festivosDelAnio[anio] = s;
+    return s;
+  }
+  function esHabil(d) {
+    var w = d.getDay();
+    return w !== 0 && w !== 6 && !festivos(d.getFullYear())[aISO(d)];
+  }
   function sumarHabiles(base, n) {
     var d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
     var c = 0;
@@ -1447,8 +1491,11 @@ var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'shor
     fechaEPS.textContent = fechaCorta.format(sumarHabiles(base, 20));
     ultimaFecha = resp;
 
+    // Lo que le queda se cuenta desde hoy (o desde la notificación, si es
+    // posterior). Hasta el 15-12-2026 se contaba desde la notificación, y una
+    // glosa de hace una semana también decía «Le quedan 15 días hábiles».
     var dias = 0;
-    var cursor = new Date(base);
+    var cursor = new Date(base > hoy ? base : hoy);
     while (cursor < resp) {
       cursor.setDate(cursor.getDate() + 1);
       if (esHabil(cursor)) dias++;
@@ -1464,7 +1511,10 @@ var fechaCorta = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'shor
       alerta.style.borderLeftColor = '#F5B841';
       alerta.style.background = 'rgba(245,184,65,.1)';
       alerta.style.color = '#F0E2C6';
-      alerta.innerHTML = 'Le quedan <b>' + dias + ' días hábiles</b> para responder. Después de esa fecha, la glosa empieza a quedar en firme.';
+      var queda = dias === 0 ? '<b>Hoy vence el plazo</b> para responder.'
+        : (dias === 1 ? 'Le queda <b>1 día hábil</b> para responder.'
+          : 'Le quedan <b>' + dias + ' días hábiles</b> para responder.');
+      alerta.innerHTML = queda + ' Después de esa fecha, la glosa empieza a quedar en firme.';
     }
   }
 
