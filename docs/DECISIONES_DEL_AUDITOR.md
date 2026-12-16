@@ -10128,6 +10128,16 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - *Lo propone Claude, sin confirmar:* que los informes siguientes de esta auditoría
     salgan igual, con la fecha del día en el nombre.
   *(10-12-2026 · chat de ese día)*
+- **Cómo quedó aplicado el 16-12 (lo propuso Claude): el NAS de Comparta es el origen 5.**
+  - Yesid lo pidió así: «aca tengo una carpeta y dentro de ella informacion que nos ayude a
+    verificar lo que sea un docuemnto lo que sea que nos ayude como prueba para lo que
+    teniamos en la resolucion de la demanda "E:\NAS_COMPARTA\ENLACE_01"».
+  - La carpeta (6.515 archivos, 99 GB) se copia con `robocopy` a
+    `D:\download_2026-12-16_NAS_COMPARTA_ENLACE_01` y va de quinto `--origen`, después de
+    `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`. E: se queda como estaba.
+  - Lo del NAS es de Comparta: no cuenta como archivo de la Clínica. Lo que trae lo dice
+    `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`. El detalle está en
+    `docs/AUDITORIA_GUANE_COMPARTA.md`, en «El NAS de Comparta como origen 5».
 - **Cómo quedó aplicado el 19-11, en la tarde (lo propuso Claude):**
   - Claude leyó el paquete `RAR_012.zip` que subió Yesid: la RRR0827 en PDF y en
     Word, las sábanas D07 y R07, el CSV de la acreencia, los formularios, la

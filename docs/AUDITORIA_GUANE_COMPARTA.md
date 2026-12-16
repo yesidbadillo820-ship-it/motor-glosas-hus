@@ -42,6 +42,7 @@ antes de calificar, no de memoria.
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
+| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. Abajo, en «El NAS de Comparta como origen 5». |
 | 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -1610,6 +1611,115 @@ cd C:\motor-glosas\repo
 ```
 
 Sesión normal, sin administrador. Un par de minutos.
+
+## El NAS de Comparta como origen 5 (16-12)
+
+Yesid bajó del enlace compartido del NAS de Comparta la carpeta `E:\NAS_COMPARTA\ENLACE_01`
+(cómo se bajó: `bitacora/2026-12-11_1639_nas-de-comparta-descargar-uno-a-uno-script-y-guia.md`).
+Lo pidió así: «informacion que nos ayude a verificar lo que sea un docuemnto lo que sea que nos
+ayude como prueba para lo que teniamos en la resolucion de la demanda».
+
+**Lo que trae, según el conteo de PowerShell del 16-12:** 6.515 archivos y 99,36 GB.
+
+| Tipo | Archivos | MB |
+|---|---:|---:|
+| .xlsx | 4.183 | 61.059,9 |
+| .pdf | 1.451 | 3.230,9 |
+| .txt | 376 | 7.125,8 |
+| .crdownload | 301 | 29.847,4 |
+| .docx | 57 | 53,3 |
+| .PNG | 52 | 1,4 |
+| .eml (correos) | 49 | 61,4 |
+| .XLS (Excel viejo) | 20 | 28,5 |
+| .zip | 13 | 321,6 |
+| .xlsm | 9 | 17,9 |
+| .JPG | 4 | 0,2 |
+
+- **Los 301 `.crdownload` son descargas de Chrome que quedaron a medias**: hay que volver a
+  bajarlos del NAS. La herramienta de abajo los lista en la hoja `Descargas_a_medias`.
+- **Hasta el 16-12 ninguna herramienta abría los Excel por dentro.** Las etapas 2 y 5 leen
+  PDF; de un Excel solo sacaban la huella.
+
+**Cómo entra.** Se copia con `robocopy`, sin mover nada de E:, a
+`D:\download_2026-12-16_NAS_COMPARTA_ENLACE_01`. Así la base guarda una ruta que no cambia si E:
+es un disco que se desconecta. Va de quinto `--origen`, como la Clínica fue el cuarto el 09-12.
+Copiarla no choca con GC-01 («No dupliques los 250 GB»): es otra carpeta, de 99 GB, y D: tenía
+291 GB libres.
+
+**Lo del NAS no es de la Clínica (versión 2026-12-16).** `glosadas_soportes.py` tomaba como
+«archivo de la Clínica» los PDF con solo el número de una factura de cualquier origen fuera de
+la descarga de la acreencia, así que habría mezclado los del NAS. Ahora `relacionar.es_del_nas`
+reconoce el origen por su carpeta («NAS» como palabra en ella, o en la de arriba si la carpeta
+es `ENLACE_<n>`), y:
+- el informe de las glosadas deja el NAS fuera del archivo de la Clínica;
+- la lectura (`leer_soportes.py --demas`) lo dice aparte, y sus PDF con el número de una
+  glosada van primero.
+
+**La herramienta nueva: `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`**, que corre
+`tools/auditoria_documental/que_trae_el_origen.py`. Mira UN origen aparte de los demás (por
+defecto, el último que se sumó):
+1. qué trae: archivos, tipos, GB y las descargas a medias;
+2. cuánto es copia de lo que ya estaba, por la huella SHA-256 de la etapa 2, y de cuál origen;
+3. de cada glosada, el grupo que tenía **sin** ese origen (el mismo de `GLOSADAS_SOPORTES`) y
+   lo que hay de ella en el origen, en este orden: su PDF y lo que trae; otro archivo con su
+   número en el nombre; el texto de una página que la nombra (las listas de 20 o más
+   reclamadas van aparte); una celda de un Excel, un TXT, un CSV, un correo o un Word;
+4. las clases de hoja de sus Excel, por los títulos de sus columnas, y sus correos: asunto,
+   de quién, a quién, la fecha y los adjuntos.
+
+Una columna de plata no cuenta: un valor de $150.000 se escribe igual que la factura 150000. La
+clase de cada columna sale de su título (VALOR, SALDO, PAGO… es plata; FACTURA, CUENTA… es de
+facturas) o, sin título, de qué parte de ella son facturas reclamadas (desde el 30 %). De una
+columna que no es de facturas quedan 50 coincidencias de muestra, y las demás se cuentan. En
+una base de afiliados, una cédula vieja de 6 cifras puede ser igual al número de una factura;
+en miles de archivos, guardarlas todas llenaría la memoria.
+
+**Por qué los Excel no se abren con openpyxl** (`tools/auditoria_documental/leer_hojas.py`).
+Medido el 16-12 en el contenedor con un Excel inventado de 12 MB y 2,4 millones de celdas,
+parecido al promedio del NAS (14,6 MB): openpyxl tardó 30 segundos; la lectura nueva, de 1 a 1,4.
+Un TXT de 99 MB tarda 0,5 segundos. La lectura nueva saca el XML de cada hoja por bloques y no
+mira celda por celda. Los números de las facturas van armados como un árbol de cifras: el
+buscador salta directo a ellos, y lo demás (cédulas, valores, fechas) no lo toca. Con los 4.183
+Excel, openpyxl habría tardado unas 36 horas; la lectura nueva, una o dos con un proceso, y
+menos con varios a la vez (`--procesos`). En el PC puede ir más lento por el antivirus y el
+disco: la herramienta dice al arrancar cuánto le falta y avisa cada 30 segundos.
+
+**Se puede cortar.** Lo leído de cada hoja queda en
+`14_BASE_DE_DATOS\QUE_TRAE_EL_ORIGEN_HOJAS_LEIDAS.jsonl` y no se vuelve a leer. Con
+`--minutos 30` lee Excel media hora y saca el informe con lo que lleve, diciendo cuántos faltan.
+
+**Lo que no hace.** No cambia los grupos ni los demás informes. No abre los .XLS viejos, las
+imágenes ni los adjuntos de los correos: los cuenta, para mirarlos a mano. Que algo lleve el
+número de una factura no prueba que sea su soporte ni que se haya enviado con la acreencia
+(GC-06, GC-07).
+
+**Qué entrega:**
+
+| Carpeta | Archivo |
+|---|---|
+| `08_CRUCE_DEMANDA_FACTURAS_SOPORTES` | `QUE_TRAE_EL_ORIGEN_<n>_<fecha>.xlsx`, con las hojas Resumen, Glosadas, Sin_la_81_con_algo, Documentos_del_origen, Descargas_a_medias, Hojas_de_calculo, En_las_hojas, Correos y En_el_texto |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_ORIGEN_<n>_<fecha>.txt`, con solo cifras, los títulos de las columnas y los nombres enmascarados |
+
+**Cómo se probó.** 36 pruebas, con archivos inventados: Excel armados como los guarda Excel y
+como los guarda openpyxl, CSV, TXT, correos, Word y JSON, y un NAS inventado como tercer origen.
+De 12 daños hechos a propósito, las pruebas notaron los 12. La primera tanda, de 10, notó 8:
+- faltaba un PDF con la forma de la acreencia en el NAS inventado, sin el cual el grupo «sin el
+  origen» no se ponía a prueba;
+- openpyxl no escribe la lista de textos compartidos que usa Excel, así que ese camino no se
+  probaba.
+
+La prueba de ese camino encontró un error, que se arregló: el número de una lectura fonética
+contaba como factura. **No probado:** con el NAS de verdad.
+
+**Cómo se corre, en el PC** (PowerShell, sesión normal, sin administrador), después del
+reconocimiento y la etapa 2 con el origen 5:
+
+```powershell
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --demas
+.\tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
 
 ## Qué sale del PC y qué no (GC-03)
 

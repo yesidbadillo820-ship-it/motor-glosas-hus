@@ -110,11 +110,14 @@ contrato en el share (`7. CONTRATOS Y MINUTAS\FAMISANAR`).
 
 #### PENDIENTE
 - **Yesid (margen de Cartera: 11-12):**
-  - TA0701 ($ 900): decidir si lo acepta («✓ Aceptar 100%»). Según el anexo, FAMISANAR
-    tiene razón;
-  - para aceptar el TA0701, «✓ Aceptar 100%» y volver a analizar ese renglón con la
-    flecha: el botón solo no cambia el escrito;
-  - decidir el SO5801;
+  - TA0701 y SO5801: los decidió el 10-12, con sus palabras: «todo se defiende». Se le
+    entregó un solo bloque de PowerShell (`escritos_580254_ta0701_so5801.json`, ensayo y
+    después guardar) con las dos defensas, que aquí pasaron los frenos sin avisos:
+    - TA0701: no dice que $ 4.200 sea lo pactado. Dice que el hospital verificará la
+      liquidación contra el anexo 3.1 y lo lleva a la mesa de conciliación;
+    - SO5801: el texto de la IA sin la frase de la epicrisis, y con «la entidad no
+      señala la norma, la cláusula ni el manual».
+  - Falta que lo corra y que confirme que los dos quedaron en LISTO;
   - si está de acuerdo, cambiar «13Y 14 DE OCTUBRE» por «13 Y 14 DE SEPTIEMBRE» en el
     texto de la médica: en los 3 CL0101 y en los 2 SO0101. El resto del texto y la
     glosa dicen septiembre. Los 2 SO0101 se guardaron con el texto tal cual;
