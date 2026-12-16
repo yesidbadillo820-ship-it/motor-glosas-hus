@@ -14925,6 +14925,108 @@ function seguirLote(){
   _correrLote(faltan, (window._lote_resultados || []).slice());
 }
 
+// ═══ La lista de la Bandeja, una glosa tras otra (E2 del lote, 16-12-2026) ═══
+// Yesid, 16-12-2026: que el motor «lea el excel, identifique el problema de cada glosa,
+// encuentre la solución y radique por lote». En la Bandeja se pega la lista de facturas
+// (E1) y «Analizar estas N» manda aquí sus glosas: cada una se abre como con «Responder»
+// (`responderGlosa`) y corre su «Analizar todos», el de siempre, sin preguntar en cada
+// una: ya se preguntó una vez en la Bandeja. Lo que ya está respondido se trae como
+// está, sin IA. La que no abre o no trae conceptos se salta, y el letrero lo dice.
+// «Detener» para al terminar la glosa que va: ninguna queda a medias. Lo propuso Claude.
+var _COLA_ESPERA_MS = 30000;
+function _colaEsperarConceptos(ms){
+  var hasta = Date.now() + (ms || _COLA_ESPERA_MS);
+  return new Promise(function(listo){
+    (function mirar(){
+      var lista = window._factura_conceptos || [];
+      if(lista.length || Date.now() > hasta) listo(lista);
+      else setTimeout(mirar, 200);
+    })();
+  });
+}
+function _colaPintar(){
+  var C = window._cola;
+  var caja = document.getElementById('cola-letrero');
+  if(!C){ if(caja && caja.remove) caja.remove(); return; }
+  if(!caja){
+    caja = document.createElement('div');
+    caja.id = 'cola-letrero';
+    caja.setAttribute('role', 'status');
+    caja.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;max-width:380px;padding:10px 14px;'
+      + 'border-radius:10px;background:#0f172a;color:#fff;font-size:.85rem;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+    document.body.appendChild(caja);
+  }
+  var n = C.ids.length;
+  var fallas = C.fallas.map(function(f){ return escHtml((f.factura || ('glosa #' + f.id)) + ': ' + f.motivo); });
+  caja.innerHTML = C.activa
+    ? '<b>Lista de la Bandeja:</b> glosa ' + Math.min(C.i + 1, n) + ' de ' + n
+      + (C.factura ? ' (' + escHtml(C.factura) + ')' : '') + '. '
+      + (C.detener ? 'Se detiene al terminar esta.'
+        : '<button type="button" onclick="detenerLaCola()" style="margin-left:6px">Detener</button>')
+    : '<b>Terminó la lista:</b> ' + C.hechas.length + ' de ' + n + ' analizadas'
+      + (C.detener && C.hechas.length + C.fallas.length < n ? ' (se detuvo)' : '') + '.'
+      + (fallas.length ? '<br>Sin analizar: ' + fallas.join('; ') + '.' : '')
+      + ' <button type="button" onclick="cerrarLaCola()" style="margin-left:6px">Cerrar</button>';
+}
+function detenerLaCola(){
+  var C = window._cola;
+  if(!C || !C.activa) return;
+  C.detener = true;
+  _colaPintar();
+}
+function cerrarLaCola(){
+  if(window._cola && window._cola.activa) return;
+  window._cola = null;
+  _colaPintar();
+}
+async function analizarLaCola(ids){
+  if((window._cola && window._cola.activa) || (window._lote && window._lote.activo)){
+    toast('Ya hay un análisis corriendo', 'Espere a que termine o deténgalo para analizar la lista.', 'warning');
+    return false;
+  }
+  var C = window._cola = { ids: (ids || []).slice(0, 300), i: 0, activa: true, detener: false,
+                           hechas: [], fallas: [], factura: '' };
+  try{
+    for(; C.i < C.ids.length && !C.detener; C.i++){
+      var id = C.ids[C.i];
+      C.factura = '';
+      _colaPintar();
+      try{
+        window._factura_conceptos = [];
+        window._glosa_id_actual = null;
+        // Si la glosa no abre, responderGlosa avisa con un alert(), que
+        // dejaría la lista parada hasta un clic: aquí el aviso va a la lista.
+        var _alertaDeSiempre = window.alert, _loQueDijo = '';
+        window.alert = function(m){ _loQueDijo = String(m == null ? '' : m); };
+        try{ await responderGlosa(id); } finally { window.alert = _alertaDeSiempre; }
+        if(window._glosa_id_actual !== id){
+          C.fallas.push({ id: id, factura: '',
+                          motivo: 'no se pudo abrir' + (_loQueDijo ? ' (' + _loQueDijo + ')' : '') });
+          continue;
+        }
+        C.factura = (document.getElementById('f-factura') || {}).value || '';
+        _colaPintar();
+        var lista = await _colaEsperarConceptos();
+        if(!lista.length){
+          C.fallas.push({ id: id, factura: C.factura, motivo: 'no trae conceptos; analícela sola' });
+          continue;
+        }
+        if(await responderTodosLosConceptos({ sinPreguntar: true })) C.hechas.push(id);
+        else C.fallas.push({ id: id, factura: C.factura, motivo: '«Analizar todos» no corrió' });
+      }catch(e){
+        C.fallas.push({ id: id, factura: C.factura, motivo: (e && e.message) || String(e) });
+      }
+    }
+  } finally {
+    C.activa = false;
+    _colaPintar();
+    if(window.EMBEBIDA && EMBEBIDA.activa){
+      EMBEBIDA.avisar('cola', { total: C.ids.length, hechas: C.hechas.length, fallas: C.fallas.length });
+    }
+  }
+  return true;
+}
+
 // ═══ «Analizar todos» trae lo que ya está respondido (01-12-2026) ═══
 // Yesid: «que analizar todos se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA
 // TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A
@@ -15011,12 +15113,16 @@ function _loteItemGuardado(g, x){
   };
 }
 
-async function responderTodosLosConceptos(){
+// 16-12-2026 (E2 del lote): `opciones.sinPreguntar` lo usa la lista de la Bandeja
+// (`analizarLaCola`), que ya preguntó una vez por todas las facturas. Devuelve true si
+// el lote corrió y false si no se analizó nada.
+async function responderTodosLosConceptos(opciones){
+  opciones = opciones || {};
   var conceptos = window._factura_conceptos || [];
-  if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
+  if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return false; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
+    return false;
   }
   // Sin saber qué está guardado no se analiza nada: la IA cambiaría la respuesta de
   // la médica por la suya.
@@ -15026,12 +15132,12 @@ async function responderTodosLosConceptos(){
   }catch(e){
     toast('No se analizó nada', 'No se pudo leer lo que ya está respondido en la factura ('
       + ((e && e.message) || e) + '). Sin eso, la IA podría cambiar la respuesta de la médica. Intente de nuevo.', 'error');
-    return;
+    return false;
   }
   // Otro clic mientras se leía: el primero ya arrancó.
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
+    return false;
   }
   var partes = _lotePartir(conceptos, guardadas);
   var _analisis = _loteAgrupar(partes.analizar.slice()).length;
@@ -15050,7 +15156,7 @@ async function responderTodosLosConceptos(){
     aviso += 'No se analiza ninguno con IA.';
   }
   if(partes.traer.length) aviso += '\n\nPara volver a analizar uno con IA, ábralo en la lista y use «Analizar».';
-  if(!confirm(aviso)) return;
+  if(!opciones.sinPreguntar && !confirm(aviso)) return false;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -15074,7 +15180,7 @@ async function responderTodosLosConceptos(){
     return _loteItemGuardado(g, x);
   });
   // Arrancamos secuencialmente (evita saturar IA)
-  _correrLote(partes.analizar, previos);
+  return _correrLote(partes.analizar, previos).then(function(){ return true; });
 }
 
 async function procesarConceptosSecuencial(conceptos, idx, total, previos){
@@ -41567,6 +41673,11 @@ function preAudModal(titulo, cuerpo){
   EMBEBIDA.alRecibir('responder', function(d){
     var id = parseInt(d.id, 10);
     if(id && typeof responderGlosa === 'function') responderGlosa(id);
+  });
+  // E2 del lote (16-12-2026): «Analizar estas N» de la lista pegada en la Bandeja.
+  EMBEBIDA.alRecibir('cola', function(d){
+    var ids = (d.ids || []).map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x > 0; });
+    if(ids.length && typeof analizarLaCola === 'function') analizarLaCola(ids);
   });
   // El tema de temporada sigue al de afuera (si allá se quita, aquí también).
   EMBEBIDA.alCambiarTemporada = function(clave){

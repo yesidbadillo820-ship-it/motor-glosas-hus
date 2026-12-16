@@ -635,12 +635,21 @@ def lo_de_la_lista(db: Session, usuario: UsuarioRecord, facturas: list[str], en_
         .with_entities(GlosaRecord.factura)
         .order_by(None)
     }
+    # E2 del lote (16-12-2026): las glosas de esta pestaña, en el orden de la bandeja,
+    # para «Analizar estas N» (la página de siempre las analiza una tras otra).
+    glosas = [
+        gid
+        for (gid,) in en_esta_vista.with_entities(GlosaRecord.id)
+        .order_by(*_orden_de_la_bandeja())
+        .limit(MAX_FACTURAS_PEGADAS)
+    ]
     return {
         "pedidas": len(facturas),
         "en_esta_vista": sum(1 for f in facturas if f in aqui),
         "en_otra_vista": sum(1 for f in facturas if f in en_la_bandeja and f not in aqui),
         "no_estan": [f for f in facturas if f not in en_la_bandeja],
         "tope": MAX_FACTURAS_PEGADAS,
+        "glosas": glosas,
     }
 
 

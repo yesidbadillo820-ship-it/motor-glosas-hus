@@ -595,6 +595,27 @@
     cargarCifras(cont);
     cargarLista(cont);
   }
+  // E2 del lote (16-12-2026): «Analizar estas N». Se pregunta una vez, aquí; después la
+  // página de siempre abre cada glosa y corre su «Analizar todos» (`analizarLaCola` en
+  // static/index.html), y abajo a la derecha dice cómo va, con «Detener».
+  function analizarLaLista(ids) {
+    var v = V2.ventana(
+      'Analizar la lista',
+      '<p>Se abren en «Analizar», una tras otra, las <b>' + V2.num(ids.length) + (ids.length === 1 ? ' glosa' : ' glosas') +
+        '</b> de esta pestaña, y en cada una corre «Analizar todos», el de siempre:</p><ul>' +
+        '<li>lo que ya tiene su respuesta guardada se trae como está, sin la IA;</li>' +
+        '<li>los renglones con la misma glosa se analizan una sola vez;</li>' +
+        '<li>no pregunta en cada glosa; abajo a la derecha dice cómo va, con «Detener».</li></ul>' +
+        '<p class="v2-tenue">Puede tardar varios minutos por glosa, y lo que no tiene respuesta usa la IA. Deje esta pestaña abierta mientras termina.</p>' +
+        '<div class="v2-acciones"><button type="button" class="btn-primary" id="bj-cola-si">' + icono('analizar') + 'Empezar</button>' +
+        '<button type="button" class="btn-secondary" id="bj-cola-no">Cancelar</button></div>'
+    );
+    v.cuerpo.querySelector('#bj-cola-no').onclick = v.cerrar;
+    v.cuerpo.querySelector('#bj-cola-si').onclick = function () {
+      v.cerrar();
+      V2.ir('#/analizar?cola=' + ids.join(','));
+    };
+  }
   // Lo que pasó con cada factura pegada: cuántas salen aquí, cuántas en otra
   // pestaña o con otro filtro, y cuáles no están en la bandeja.
   function pintarListaPegada(cont, lote) {
@@ -614,6 +635,11 @@
       (lote.no_estan.length ? '<br/><small class="v2-tenue">No están: ' + esc(lote.no_estan.join(', ')) + '</small>' : '') +
       '</span></div>' +
       '<span class="v2-acciones">' +
+      // E2 del lote (16-12-2026): las glosas de esta pestaña, una tras otra, en «Analizar».
+      (lote.glosas && lote.glosas.length && V2.puedeEditar()
+        ? '<button type="button" class="btn-primary btn-sm" id="bj-lote-analizar">' + icono('analizar') + 'Analizar estas ' +
+          V2.num(lote.glosas.length) + '</button>'
+        : '') +
       (lote.en_otra_vista && filtros.pestana !== 'todas' ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-todas">Ver en «Todas»</button>' : '') +
       (lote.no_estan.length ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-copiar">' + icono('copiar') + 'Copiar las que no están</button>' : '') +
       '<button type="button" class="btn-secondary btn-sm" id="bj-lote-cambiar">Cambiar la lista</button>' +
@@ -638,6 +664,11 @@
             V2.aviso('El navegador no dejó copiar.', 'error');
           }
         );
+      };
+    var analizarlas = caja.querySelector('#bj-lote-analizar');
+    if (analizarlas)
+      analizarlas.onclick = function () {
+        analizarLaLista(lote.glosas);
       };
     caja.querySelector('#bj-lote-cambiar').onclick = function () {
       pegarFacturas(cont);

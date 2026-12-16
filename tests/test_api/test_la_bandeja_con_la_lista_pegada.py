@@ -122,7 +122,10 @@ class TestLaBandejaConLaLista:
         assert r.status_code == 200, r.text
         d = r.json()
         assert sorted(i["id"] for i in d["items"]) == sorted([a.id, b.id])
-        assert d["lista_pegada"] == {
+        lote = dict(d["lista_pegada"])
+        # E2: las glosas de esta pestaña, para «Analizar estas N».
+        assert sorted(lote.pop("glosas")) == sorted([a.id, b.id])
+        assert lote == {
             "pedidas": 4,
             "en_esta_vista": 2,
             "en_otra_vista": 1,
@@ -187,3 +190,27 @@ class TestLaBandejaConLaLista:
     def test_una_lista_demasiado_larga_se_rechaza(self, como, db_session):
         r = como(GESTOR).get("/bandeja-glosas", params={"facturas": "1" * 5000})
         assert r.status_code == 422
+
+
+class TestLasGlosasParaAnalizar:
+    """E2 del lote: «Analizar estas N» lleva las glosas de la pestaña, en el orden de la
+    bandeja (las que la página de siempre analiza una tras otra)."""
+
+    def test_en_el_orden_de_la_lista_y_solo_las_de_la_pestana(self, como, db_session):
+        a = _glosa(db_session, "HUS0000585496")
+        b = _glosa(db_session, "HUS0000582761")
+        _glosa(db_session, "HUS0000583503", estado="LEVANTADA")  # cerrada: no va en «Abiertas»
+        d = (
+            como(GESTOR)
+            .get(
+                "/bandeja-glosas",
+                params={"facturas": "HUS0000585496 HUS0000582761 HUS0000583503"},
+            )
+            .json()
+        )
+        assert d["lista_pegada"]["glosas"] == [i["id"] for i in d["items"]]
+        assert sorted(d["lista_pegada"]["glosas"]) == sorted([a.id, b.id])
+
+    def test_sin_lista_no_hay_glosas_que_ofrecer(self, como, db_session):
+        _glosa(db_session, "HUS0000585496")
+        assert como(GESTOR).get("/bandeja-glosas").json()["lista_pegada"] is None

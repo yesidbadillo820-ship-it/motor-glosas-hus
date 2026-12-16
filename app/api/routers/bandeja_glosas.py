@@ -76,6 +76,8 @@ class ListaPegadaOut(BaseModel):
     en_otra_vista: int
     no_estan: list[str]
     tope: int
+    # E2 del lote: las glosas de esta pestaña, en el orden de la bandeja (hasta 300).
+    glosas: list[int] = []
 
 
 class BandejaOut(BaseModel):
