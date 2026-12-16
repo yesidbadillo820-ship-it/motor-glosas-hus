@@ -11570,6 +11570,17 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
 
   *(16-12-2026 · chat de ese día · `bitacora/2026-12-16_1148_nueva-eps-robot-de-radicacion-en-factramed.md`)*
 
+- **NE-19 · El tipo y el número de documento del paciente, los mismos en el RIPS y en
+  cada PDF.** Yesid, 16-12-2026: «OJO TAMBIEN ES IMPORTANTE QUE EL ROBOT REVISE QUE EL
+  TIPO DE DOCUMENTO Y EL DOCUMENTO SEA EL MISMO EN TODOS LOS SOPORTES EN SUS PDF Y EN
+  LOS JSON». → *Sin preguntar:* la revisión previa compara el tipo (CC, TI, RC…) y el
+  número que cada PDF escribe junto al documento del paciente con los del RIPS. También
+  revisa el RIPS consigo mismo. El CUV no trae el documento del paciente, así que ahí
+  no hay nada que comparar. Lo que va en rojo y lo que va en amarillo está en P-332.
+
+  *(16-12-2026 · chat de ese día ·
+  `bitacora/2026-12-16_1338_nueva-eps-version-4-tipo-y-numero-de-documento-y-el-piloto.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -13291,6 +13302,25 @@ aquí y pasa a su frente.
     certificado queda en `RADICACION NUEVA EPS\CERTIFICADOS\<lote>\`.
 
   *(16-12-2026 · lo propuso Claude al armar el robot)*
+
+- **P-332 · NUEVA EPS, radicación: qué tan grave es un tipo de documento distinto
+  (NE-19).**
+  - *Lo propuso Claude:*
+    - el PDF que escribe junto al número del paciente otro tipo que el del RIPS (por
+      ejemplo CC donde el RIPS dice TI) va en rojo, y la factura se retiene;
+    - si ese PDF se leyó con OCR, o trae los dos tipos, va en amarillo, porque puede ser
+      un error de lectura;
+    - el RIPS con dos tipos para el mismo número va en rojo, y el RIPS con más de un
+      paciente va en amarillo;
+    - el PDF que escribe el número sin tipo no se compara, y la hoja SOPORTES dice «no
+      lo escribe»;
+    - la hoja donde las letras no traen el documento se vuelve a leer con OCR. Esa
+      segunda lectura solo rescata: no pone rojos.
+  - En ENV-241710 salió un solo caso, en amarillo: el PDE de HUS600053 dice CC y el RIPS
+    dice TI.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (4)».
+
+  *(16-12-2026 · lo propuso Claude al armar la versión (4))*
 
 ### Motor de Glosas
 
