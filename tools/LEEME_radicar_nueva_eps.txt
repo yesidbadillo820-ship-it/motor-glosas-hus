@@ -1,0 +1,206 @@
+LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
+Versión del robot: 16-12-2026 (2).
+Guía armada el 16-12-2026.
+
+=====================================================================
+QUÉ ES
+=====================================================================
+radicar_nueva_eps.py radica facturas en FACTRAMED
+(https://neps.auditoriavco.com/cuentas/), envío por envío. Antes de subir
+nada, revisa cada factura:
+  - el RIPS y el CUV;
+  - los PDF de los soportes, también los escaneados (con OCR);
+  - que cada servicio del RIPS lleve su autorización, y que la autorización
+    sea de ese servicio y no de otro;
+  - en una internación, que no haya dos números de autorización para la
+    misma estancia y que los días estén autorizados.
+
+Lo pidió Yesid el 16-12-2026, porque el portal no revisa los soportes y se
+radicaba con muchos errores: «la idea es analizar todo bien antes de
+radicar sacar el informe de los errores o de lo que se envia y enviar a
+radicar». Ese mismo día aprobó las propuestas: «de acuerdo con sus
+propuestas, arranque el robot rapido». Las reglas quedaron en la sección
+5.20 de docs\DECISIONES_DEL_AUDITOR.md (NE-12 a NE-18):
+  - un lote por envío (NE-12);
+  - se suben las facturas LISTAS y las RETENIDAS se quedan por fuera, con
+    su «Qué hacer» en el Excel (NE-16);
+  - una estancia sin autorización siempre sale en rojo y se retiene
+    (NE-17);
+  - si el RIPS viene en .txt, se sube una copia en .json (NE-18).
+
+En el portal hace lo mismo que una persona, según la guía del 16-12-2026
+(RADICACION_NUEVA_EPS.docx): Radicar JSON → sube los RIPS y los CUV →
+«Validar RIPS y FE» → «Guardar» → «Subir soportes» → «Cerrar radicación»
+→ «Descargar certificado».
+
+El robot no escribe, no lee y no guarda usuarios ni claves: cada persona
+entra a mano en la ventana del robot (NE-05).
+En la carpeta del envío solo lee: lo que sube es una copia.
+Si algo no cuadra después de «Guardar», para y deja el lote ABIERTO en el
+portal: nunca cierra un lote que no cuadra.
+
+=====================================================================
+LO QUE VA EN LA CARPETA DEL ROBOT (todos juntos)
+=====================================================================
+  RADICAR_NUEVA_EPS.cmd                    el lanzador de doble clic:
+                                           instala lo que falte y muestra
+                                           el menú
+  radicar_nueva_eps.py                     el robot
+  revision_previa_nueva_eps.py             la revisión previa de cada
+                                           envío y su Excel
+  cruzar_autorizaciones_eps.py             el cruce de servicios contra
+                                           autorizaciones
+  auditar_devoluciones_eps.py              el lector de PDF, con OCR
+  descargar_certificados_nueva_eps.py      del robot de certificados: la
+                                           lectura de los lotes y la
+                                           descarga del certificado
+  consolidar_certificados_nueva_eps.py     lo usa el anterior
+  resumen_certificados_nueva_eps.py        lo usa el anterior
+  responder_glosas_nueva_eps.py            del robot de respuestas de
+                                           NUEVA EPS: la entrada al portal
+                                           y las esperas
+  _dinero.py                               el lector de pesos del motor: el
+                                           mismo para todos los robots
+  cups_soat_homologacion.json.gz           el catálogo CUPS del motor, y
+  tarifas_propias_hus.json.gz              los códigos propios del HUS:
+                                           con ellos el robot reconoce por
+                                           su descripción un código que el
+                                           OCR leyó mal (una palomita a mano
+                                           sobre el «89» de 891509 lo hizo
+                                           leer «1509»). Sin ellos, esa
+                                           factura sale en rojo sin serlo
+  LEEME_radicar_nueva_eps.txt              esta guía
+
+Están en el repositorio, carpeta tools\, y en el ZIP que se entregó en el
+chat.
+
+=====================================================================
+CÓMO TIENE QUE ESTAR LA CARPETA DEL ENVÍO
+=====================================================================
+Como las dejan las gestoras, por ejemplo ENV-241710 o ENV-241772-OK:
+  ENV-241710\
+    RIPS\       los RIPS (.json o .txt) y los CUV (ResultadosDoker_...)
+    SOPORTES\   los PDF de cada factura (FEV, HEV, PDE, autorizaciones...)
+
+Al robot se le puede dar la carpeta de un envío o una carpeta que tenga
+varios envíos adentro: busca solo las que tienen RIPS\ o SOPORTES\. Si no
+encuentra ninguna, lo dice así: «No hallé carpetas ENV-… con RIPS\ o
+SOPORTES\».
+
+=====================================================================
+PASO A PASO
+=====================================================================
+Todo se hace con la sesión normal de Windows. Nada pide «Ejecutar como
+administrador».
+Se corre en el PC donde abre el portal de NUEVA EPS (NE-05). La carpeta
+del envío tiene que estar en ese PC o verse desde él.
+
+Paso 1. Descomprima el ZIP en una carpeta propia, por ejemplo
+        C:\ROBOT NUEVA EPS RADICACION\
+
+Paso 2. Doble clic en RADICAR_NUEVA_EPS.cmd. La primera vez instala lo
+        que falte (Python, los paquetes, el lector de escaneados
+        Tesseract y el navegador del robot); puede tardar de 5 a 15
+        minutos. No cierre la ventana.
+
+Paso 3. Opción 1, REVISAR. Escriba o pegue la carpeta del envío. No abre
+        el portal. Al terminar quedan dos Excel en la carpeta de salida:
+          REVISION_PREVIA_NUEVA_EPS_<ENV>_<DDMMAAAA>.xlsx
+            cada factura en verde (LISTA), amarillo o rojo (RETENIDA),
+            con lo que se encontró y «Qué hacer»;
+          RADICACION_NUEVA_EPS_<DDMMAAAA>.xlsx
+            lo que se subiría y lo que no.
+        Mírelos antes de seguir. Lo que salga en rojo se corrige en la
+        carpeta del envío y se vuelve a correr la opción 1.
+
+Paso 4. Opción 2, PILOTO (G-31). Radica UNA sola factura lista, en su
+        propio lote. Se abre una ventana del navegador en la página de
+        entrada del portal: escriba ahí el usuario y la clave de la
+        cuenta de radicación y oprima Ingresar. El robot lo espera hasta
+        5 minutos y después sigue solo. No toque la ventana mientras
+        trabaja.
+        Antes de «Guardar» y antes de cerrar el lote, el robot pregunta
+        en la ventana negra: escriba S y Enter para seguir, o N para
+        parar. Revise el certificado del piloto en CERTIFICADOS\<lote>\.
+
+Paso 5. Opción 3, MASIVO. Solo funciona si el piloto quedó cerrado HOY.
+        Radica las demás facturas listas, un lote por envío. Las del
+        piloto no se vuelven a subir.
+
+Opción 4, RECONOCER: abre el portal y guarda cómo son las pantallas, sin
+subir nada. Sirve si el portal cambió y el robot no encuentra algo.
+
+Opción 5: solo cuando el robot lo pide (ver SI SE CORTA).
+
+=====================================================================
+DÓNDE QUEDA TODO
+=====================================================================
+En D:\USUARIO CARTERA\Documents\RADICACION NUEVA EPS\
+(en un PC sin esa carpeta, en Documentos\RADICACION NUEVA EPS\):
+  REVISION_PREVIA_NUEVA_EPS_<ENV>_<DDMMAAAA>.xlsx
+                         la revisión de cada envío
+  RADICACION_NUEVA_EPS_<DDMMAAAA>.xlsx
+                         cada factura con su lote, o por qué no se subió
+                         (hojas FACTURAS, LOTES y LEEME)
+  CERTIFICADOS\<lote>\   el certificado de radicación de cada lote
+  ESTADO_RADICACION_NUEVA_EPS.json
+                         la memoria del robot: lo ya radicado. No lo
+                         borre ni lo cambie.
+  _robot\                el registro de cada corrida, los pantallazos de
+                         cada paso y la copia de lo que se subió
+
+Esa carpeta no cambia de un día a otro. Corra siempre en el mismo PC.
+
+=====================================================================
+SI SE CORTA
+=====================================================================
+Vuelva a escoger la misma opción con la misma carpeta: el robot sigue
+donde iba. Primero termina los lotes que quedaron abiertos (sube los
+soportes o los cierra). Una factura que ya está en un lote no se vuelve a
+subir.
+
+Si se cortó justo después de «Guardar», sin alcanzar a leer el número del
+lote, el robot no sigue a ciegas: lo dice y para. Entonces:
+  1. Mire en el portal: Radicación → Mis Radicaciones. Busque un lote
+     abierto (PENDIENTE) con esas facturas.
+  2. Opción 5 del menú. Escriba el número del lote si quedó, o NO si no
+     quedó.
+  3. Si el piloto ya estaba cerrado hoy, siga con la opción 3.
+
+El portal tiene mantenimiento de 12:00 a 12:30 y de 5:00 a 5:30 de la
+tarde. El robot no empieza un envío 10 minutos antes de esas horas:
+espera solo y avisa.
+
+=====================================================================
+SI ALGO FALLA
+=====================================================================
+- «Faltan archivos del robot»: descomprima el ZIP completo; todos los
+  archivos de la lista de arriba van juntos.
+- No instala los paquetes o el navegador: revise el internet del equipo.
+- No se pudo instalar Tesseract: el robot trabaja igual. Los PDF con
+  texto se leen; los escaneados salen en amarillo para mirarlos a mano.
+- El navegador del robot no abre el portal: córralo con el Chrome del
+  equipo. PowerShell normal, sin administrador:
+
+    cd "C:\ROBOT NUEVA EPS RADICACION"
+    py radicar_nueva_eps.py --modo piloto --carpeta "D:\...\ENV-..." --canal chrome
+
+  Si así tampoco, que el robot trabaje en un Chrome donde usted ya entró
+  (igual que en LEEME_robot_nueva_eps.txt):
+    a) En PowerShell (sesión normal) abra un Chrome aparte para el robot:
+
+    & "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="$env:LOCALAPPDATA\RobotNuevaEPS\chrome"
+
+       Ese Chrome usa su propia carpeta de perfil, sin sus marcadores ni
+       sus claves. Si Chrome está en otra carpeta, cambie la ruta:
+       [ruta de chrome.exe en ese PC].
+    b) En esa ventana, entre al portal con su usuario y su clave.
+    c) En otra ventana de PowerShell:
+
+    cd "C:\ROBOT NUEVA EPS RADICACION"
+    py radicar_nueva_eps.py --modo piloto --carpeta "D:\...\ENV-..." --cdp http://127.0.0.1:9222
+
+       Mientras el robot trabaja no toque esa ventana. Al terminar, el
+       robot no cierra ese Chrome.
+- El robot paró con un mensaje: léalo, dice qué pasó y qué hacer. El
+  pantallazo de ese momento queda en _robot\pantallas\.
