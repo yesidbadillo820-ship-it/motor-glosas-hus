@@ -102,7 +102,7 @@ class TestElReanalisisQueFallaNoReabreLaGlosa:
         err = r["errores"][0]
         assert err["titulo"] == "No se pudo regenerar el dictamen de la glosa #1"
         assert "El dictamen anterior sigue vigente" in err["motivo"]
-        assert err["reintento"] == "paReintentarReanalisis(1)"
+        assert err["reintento"] == "reintentar-reanalisis"
 
     @pytest.mark.parametrize("estado", [504, 524])
     def test_si_la_corto_el_tunel_no_dice_que_el_escrito_sigue(self, tmp_path, estado):
@@ -327,7 +327,7 @@ class TestVolverAIntentarMandaLoQueSeVe:
         r = _abierta(
             tmp_path,
             "",
-            self.PRIMERO + "_el['f-valacp'].value = '0'; await eval(_errores[0].reintento);",
+            self.PRIMERO + "_el['f-valacp'].value = '0'; await paReintentarReanalisis(1);",
         )
         cuerpos = [p["cuerpo"] for p in _reanalisis(r)]
         assert [c["valor_aceptado"] for c in cuerpos] == ["300000", "0"]
@@ -336,7 +336,7 @@ class TestVolverAIntentarMandaLoQueSeVe:
         r = _abierta(
             tmp_path,
             "",
-            self.PRIMERO + "window._glosa_id_actual = 2; await eval(_errores[0].reintento);",
+            self.PRIMERO + "window._glosa_id_actual = 2; await paReintentarReanalisis(1);",
         )
         assert len(_reanalisis(r)) == 1, "rehízo la #1 con lo que había en pantalla"
         assert "La glosa #1 ya no está abierta" in r["avisos"]
@@ -358,8 +358,9 @@ class TestElAvisoDelPdfConLaGlosaAbierta:
     def _clic(self, tmp_path, caja: str):
         cuerpo = (
             "await reanalizarConIA(1);"
-            'var b = /onclick="([^"]*)">Re-analizar sin leer el PDF/.exec(_el[\'pa-guia-paso\'].innerHTML);'
-            "var clic = b ? b[1] : ''; await eval(clic);"
+            'var b = /data-pa-accion="([^"]+)" data-pa-dato="([^"]*)" data-pa-dato2="([^"]*)">Re-analizar sin leer el PDF/.exec(_el[\'pa-guia-paso\'].innerHTML);'
+            "var clic = b ? b[1] + ':' + b[2] + ':' + b[3] : '';"
+            "if(b){ PA_SALTADOS._pdfNoSeLee = true; paGuiaCerrar(); reanalizarConIA(parseInt(b[2],10), b[3] === '1'); }"
             "_avisos.push('AVISOS=' + _nAvisos, 'PREGUNTAS=' + _preguntas, 'CLIC=' + clic);"
         )
         return _abierta(
@@ -380,7 +381,7 @@ class TestElAvisoDelPdfConLaGlosaAbierta:
     def test_desde_la_flecha_sigue_con_la_flecha(self, tmp_path):
         antes = _PAGINA + _MAS + "_el2('pa-guia'); _el2('pa-guia-hilo'); _el2('pa-guia-paso');"
         html = _json("(paAvisarPdfDeLaAbierta(), _el['pa-guia-paso'].innerHTML)", tmp_path, antes)
-        assert "paGuiaCerrar(); paEnviar();" in html
+        assert 'data-pa-accion="avisar-pdf-reanalizar" data-pa-dato="0" data-pa-dato2="0"' in html
 
 
 class TestPensarAFondoHastaQueSalga:
