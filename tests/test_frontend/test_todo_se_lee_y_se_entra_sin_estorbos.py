@@ -586,7 +586,8 @@ class TestEnElCodigo:
         assert "toast('Analizando '" not in lote
         assert "if(_L.detener){" in lote
         assert "previos.concat(resultadosHtml)" in lote
-        arranque = html.split("function responderTodosLosConceptos(){", 1)[1].split("\n}\n", 1)[0]
+        # 16-12-2026 (E2 del lote): la función recibe `opciones` (la lista de la Bandeja).
+        arranque = html.split("function responderTodosLosConceptos(", 1)[1].split("\n}\n", 1)[0]
         assert "Ya hay un lote analizándose" in arranque
         analizar = html.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
         for aviso in (

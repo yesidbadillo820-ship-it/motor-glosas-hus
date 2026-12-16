@@ -64,6 +64,22 @@ class GlosaDeLaBandejaOut(BaseModel):
     confianza: Optional[float] = None
 
 
+#: Lo más largo que puede llegar la lista pegada: 300 facturas de «HUS0000585496,».
+_LARGO_DE_LA_LISTA = 300 * 15
+
+
+class ListaPegadaOut(BaseModel):
+    """Qué pasó con cada factura de una lista pegada (E1 del lote, 16-12-2026)."""
+
+    pedidas: int
+    en_esta_vista: int
+    en_otra_vista: int
+    no_estan: list[str]
+    tope: int
+    # E2 del lote: las glosas de esta pestaña, en el orden de la bandeja (hasta 300).
+    glosas: list[int] = []
+
+
 class BandejaOut(BaseModel):
     items: list[GlosaDeLaBandejaOut]
     total: int
@@ -73,6 +89,7 @@ class BandejaOut(BaseModel):
     alcance: str
     vista: str
     puede_ver_todas: bool
+    lista_pegada: Optional[ListaPegadaOut] = None
 
 
 class EntidadGlosadaOut(BaseModel):
@@ -404,9 +421,12 @@ def lista(
     vence: bool = False,
     vencidas: bool = False,
     para_aprobar: bool = False,
+    facturas: str = Query("", max_length=_LARGO_DE_LA_LISTA),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
+    """`facturas`: una lista pegada (E1 del lote, 16-12-2026), separadas por coma,
+    espacio o renglón; la respuesta dice en `lista_pegada` qué pasó con cada una."""
     return svc.lista(
         db,
         current_user,
@@ -422,6 +442,7 @@ def lista(
         vence=vence,
         vencidas=vencidas,
         para_aprobar=para_aprobar,
+        facturas=facturas,
     )
 
 
@@ -447,6 +468,7 @@ def ubicacion(
     vence: bool = False,
     vencidas: bool = False,
     para_aprobar: bool = False,
+    facturas: str = Query("", max_length=_LARGO_DE_LA_LISTA),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -467,6 +489,7 @@ def ubicacion(
         vence=vence,
         vencidas=vencidas,
         para_aprobar=para_aprobar,
+        facturas=facturas,
     )
 
 
@@ -474,13 +497,15 @@ def ubicacion(
 def resumen(
     alcance: str = Query("mias", pattern="^(mias|todas)$"),
     entidad: str = Query("", max_length=80),
+    facturas: str = Query("", max_length=_LARGO_DE_LA_LISTA),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Las cifras de Inicio con la regla de la bandeja: abiertas, por vencer,
     listas y no listas, y lo glosado por entidad (objetado, recuperado,
-    aceptado, en disputa y sin anotar). Sin datos de pacientes."""
-    return svc.resumen(db, current_user, alcance=alcance, entidad=entidad)
+    aceptado, en disputa y sin anotar). Sin datos de pacientes. Con `facturas`, las
+    de esa lista pegada (sin guardarlas)."""
+    return svc.resumen(db, current_user, alcance=alcance, entidad=entidad, facturas=facturas)
 
 
 class CalificarOut(BaseModel):

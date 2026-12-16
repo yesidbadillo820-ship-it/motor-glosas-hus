@@ -87,6 +87,14 @@
     e.el.contentWindow.postMessage({ motor: 'nueva', tipo: tipo, datos: datos || {} }, location.origin);
   }
 
+  // E2 del lote (16-12-2026): «Analizar estas N» de la Bandeja llega con ?cola=1,2,3
+  // (los números de las glosas). La de adentro las analiza una tras otra.
+  function colaDe(params) {
+    var c = params && params.get('cola');
+    if (!c || !/^\d+(,\d+)*$/.test(c)) return null;
+    return c.split(',').map(Number).slice(0, 300);
+  }
+
   function crear(marco, id, params) {
     var c = caja();
     var url = MARCOS[marco].base;
@@ -114,15 +122,23 @@
     // PN-48 (19-11-2026): desde la ficha de una glosa, Conciliaciones llega con
     // la entidad puesta en el calendario.
     var entidad = (params && params.get('entidad')) || '';
+    var cola = marco === 'clasica' ? colaDe(params) : null;
     if (!e || !e.el) {
       crear(marco, id, params);
       if (entidad && marco === 'clasica') estado[marco].pendiente = ['ir', { id: id, entidad: entidad }];
+      if (cola) estado[marco].pendiente = ['cola', { ids: cola }];
     } else if (marco === 'clasica') {
       var responder = params && params.get('responder');
-      var orden = responder && /^\d+$/.test(responder) ? ['responder', { id: responder }] : ['ir', { id: id, entidad: entidad }];
+      var orden = cola
+        ? ['cola', { ids: cola }]
+        : responder && /^\d+$/.test(responder)
+          ? ['responder', { id: responder }]
+          : ['ir', { id: id, entidad: entidad }];
       if (e.listo) avisar(marco, orden[0], orden[1]);
       else e.pendiente = orden; // se manda cuando la de adentro diga «lista»
     }
+    // La cola se entrega una vez: sin ella en la dirección, recargar no la repite.
+    if (cola) history.replaceState(null, '', location.pathname + location.search + '#/' + id);
     Array.prototype.forEach.call(c.querySelectorAll('.v2-marco'), function (f) {
       f.classList.toggle('oculto', f.getAttribute('data-marco') !== marco);
     });
@@ -175,6 +191,15 @@
       V2.marcarEnElMenu(datos.id);
       V2.contarUso(datos.id);
       document.title = DE_SIEMPRE[datos.id] + ' — Motor de Glosas';
+    } else if (m.tipo === 'cola') {
+      // E2 del lote: terminó la lista de la Bandeja. El detalle lo dice el letrero de adentro.
+      var n = Number(datos.total) || 0;
+      V2.aviso(
+        'Terminó la lista de la Bandeja: ' + (Number(datos.hechas) || 0) + ' de ' + n + ' glosas analizadas' +
+          (datos.fallas ? '; ' + datos.fallas + ' sin analizar (el letrero de «Analizar» dice cuáles).' : '.'),
+        datos.fallas ? 'aviso' : 'ok',
+        12000
+      );
     } else if (m.tipo === 'sin-sesion') {
       V2.salir('Su sesión terminó. Vuelva a entrar.');
     } else if (m.tipo === 'abrir') {

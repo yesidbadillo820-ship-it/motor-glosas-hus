@@ -200,29 +200,37 @@ def asistente(
     return radicacion_asistente.armar(db, current_user, _estado_agentes(db))
 
 
+#: Lo más largo que puede llegar la lista pegada en la Bandeja (E3 del lote): 300
+#: facturas de «HUS0000585496,», como en /bandeja-glosas.
+_LARGO_DE_LA_LISTA = 300 * 15
+
+
 @router.get("/entidades", summary="Por entidad: qué está listo y por dónde se radica")
 def por_entidad(
     alcance: str = Query("todas", pattern="^(todas|mias)$"),
+    facturas: str = Query("", max_length=_LARGO_DE_LA_LISTA),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """R1 de la radicación ante entidades (03-11-2026): no envía nada. Ver
-    `app/services/radicacion_entidades.py`."""
+    `app/services/radicacion_entidades.py`. `facturas`: la lista pegada en la
+    Bandeja (E3 del lote, 16-12-2026); con ella, solo lo de esas facturas."""
     from app.services import radicacion_entidades
 
-    return {"entidades": radicacion_entidades.resumen(db, current_user, alcance)}
+    return {"entidades": radicacion_entidades.resumen(db, current_user, alcance, facturas)}
 
 
 @router.get("/entidades/lote", summary="Las glosas abiertas de una entidad")
 def lote_de_la_entidad(
     entidad: str = Query(..., min_length=2, max_length=200),
     alcance: str = Query("todas", pattern="^(todas|mias)$"),
+    facturas: str = Query("", max_length=_LARGO_DE_LA_LISTA),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     from app.services import radicacion_entidades
 
-    return radicacion_entidades.lote(db, current_user, entidad, alcance)
+    return radicacion_entidades.lote(db, current_user, entidad, alcance, facturas)
 
 
 @router.post("/entidades/enviar-correo", summary="Un solo correo con las facturas del GI")
