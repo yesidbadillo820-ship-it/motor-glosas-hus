@@ -52,6 +52,11 @@ en el mismo ZIP del robot de radicación.
   los 8 puntos. Ejemplo, la estancia: «129A02: cobra 4 día(s), el PDE autoriza 1 →
   DIFERENCIA de 3».
 - Las 205 facturas no se han corrido: \\Prime solo se ve desde el PC del hospital.
+- La verificación completa (`bash scripts/verificar.sh`) sobre el commit 47dcae5e salió
+  **VERDE**: 41.078 pruebas pasaron y 95 se saltaron, en 28 minutos. La cobertura de
+  `glosa_service.py` quedó en 88,59 %, sobre el piso de 88,30 %.
+- Las revisiones de GitHub del PR #1544 no corrieron: la cuenta de GitHub Actions no
+  tiene minutos, y la rama base sale igual. Quedó dicho en un comentario del PR.
 
 #### PENDIENTE
 
