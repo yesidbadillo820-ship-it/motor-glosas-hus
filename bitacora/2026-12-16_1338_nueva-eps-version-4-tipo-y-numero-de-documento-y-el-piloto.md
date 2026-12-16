@@ -151,4 +151,11 @@ SEA EL MISMO EN TODOS LOS SOPORTES EN SUS PDF Y EN LOS JSON» (NE-19).
   - Una corre con el Tesseract de verdad, sobre un número pegado como imagen.
   - Pasaron las 192 pruebas del robot.
 - `docs/DECISIONES_DEL_AUDITOR.md`: NE-19 en la sección 5.20 y P-332 en la sección 7.
-- VERIFICAR: [resultado].
+- VERIFICAR: dos corridas, las dos en ROJO por pruebas que no son del robot. Las del
+  robot pasaron en las dos.
+  - Sobre la rama del #1539: 16 pruebas de la página y del API, que rompió el #1533 (la
+    CSP) y arregló el #1538, y 5 archivos de otros chats sin formato.
+  - Sobre la rama principal, ya con el #1539 (fd1ab25a): fallaron 5 de 40.894 pruebas,
+    todas de la página. Corridas solas, 4 pasaron: fallan cuando la máquina va cargada.
+    La quinta contaba 4 enlaces en la página principal, y desde el #1538 quedan 2. La
+    puso al día el #1540 (OpenCode).

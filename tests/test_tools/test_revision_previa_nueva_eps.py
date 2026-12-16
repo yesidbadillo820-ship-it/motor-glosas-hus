@@ -494,9 +494,10 @@ def test_el_excel_trae_las_hojas_y_cada_hallazgo(mod, tmp_path):
     ruta = mod.escribir_excel(e, tmp_path / "salida", hoy=date(2026, 12, 16))
     assert ruta.name == "REVISION_PREVIA_NUEVA_EPS_ENV-240001_16122026.xlsx"
     wb = openpyxl.load_workbook(ruta)
-    assert wb.sheetnames == ["RESUMEN", "HALLAZGOS", "ESTANCIA", "AUTORIZACIONES PDE",
-                             "SOLICITUDES ANEXO 3", "SERVICIOS RIPS", "SOPORTES", "AVISOS CUV",
-                             "SIN FACTURA", "LEEME"]  # fmt: skip
+    assert wb.sheetnames == ["RESUMEN", "HALLAZGOS", "MIRAR A OJO", "ESTANCIA",
+                             "AUTORIZACIONES PDE", "SOLICITUDES ANEXO 3", "SERVICIOS RIPS",
+                             "SOPORTES", "AVISOS CUV", "SIN FACTURA", "LEEME"]  # fmt: skip
+    assert wb["MIRAR A OJO"].max_row == 1  # sin hojas escaneadas, solo el encabezado
     resumen = wb["RESUMEN"]
     assert [c.value for c in resumen[2]][:4] == [FAC, "RETENIDA", 1, 0]
     assert resumen["B2"].fill.fgColor.rgb.endswith("F8CBAD")  # rojo
@@ -666,8 +667,11 @@ def test_el_tipo_distinto_al_del_rips_retiene_la_factura(mod, tmp_path):
     distintos = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
     assert sorted(h.archivo[:3] for h in distintos) == ["FEV", "HEV", "PDE"]
     assert {h.nivel for h in distintos} == {mod.ROJO}
-    assert f"junto al documento {DOC} dice CC; el RIPS dice TI." in distintos[0].detalle
-    assert distintos[0].pagina == "1 a 1" and distintos[0].que_hacer
+    assert (
+        f"junto al documento {DOC} dice CC (hoja 1); el RIPS dice TI. Está en la letra del PDF,"
+        " no en OCR." in distintos[0].detalle
+    )
+    assert distintos[0].pagina == "1" and distintos[0].que_hacer
     assert f.veredicto == mod.RETENIDA
     assert {s.tipo_doc for s in f.soportes} == {"CC"}
 
@@ -708,8 +712,8 @@ def test_el_tipo_leido_con_ocr_o_mezclado_va_en_amarillo(mod, tmp_path, monkeypa
     distintos = {h.archivo[:3]: h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO}
     assert set(distintos) == {"EPI", "CRC"}
     assert {h.nivel for h in distintos.values()} == {mod.AMARILLO}
-    assert "dice TI (y también CC); el RIPS dice CC." in distintos["EPI"].detalle
-    assert "Se leyó con OCR" in distintos["CRC"].detalle
+    assert "dice TI (hoja 1) y también CC (hoja 1); el RIPS dice CC." in distintos["EPI"].detalle
+    assert "Esa hoja es escaneada y se leyó con OCR" in distintos["CRC"].detalle
     assert f.veredicto == mod.LISTA
 
 
@@ -806,3 +810,180 @@ def test_la_segunda_mirada_con_tesseract_lee_el_numero_pegado_como_imagen(mod, t
     crc = next(s for s in f.soportes if s.tipo == "CRC")
     assert (crc.paciente, crc.tipo_doc) == ("sí, con OCR", "CC")
     assert mod.PACIENTE_NO_HALLADO not in _tipos(f)
+
+
+# --------------------------- versión (5): hoja por hoja y MIRAR A OJO --------
+# Lo que mostraron los dos PDF reales que mandó Yesid el 16-12-2026 (ENV-241710). La CRC
+# de HUS600029 es el formato del hospital llenado a mano y escaneado: el escáner le dejó
+# encima letras invisibles (su OCR) y leyó el número como «10c1SGL/S Zo». En el PDE de
+# HUS600053, la hoja 1 (autorización escaneada) dice TI, la hoja 2 (lista de chequeo, en
+# letra del PDF) dice CC, y el OCR del robot fue en la hoja 3. Aquí todo es inventado.
+
+
+def _pdf_del_escaner(ruta: Path, renglones, hojas_despues=()) -> Path:
+    """Una hoja escaneada con el OCR del escáner: la imagen tapa toda la hoja y encima van
+    letras invisibles (modo de pintura 3). `hojas_despues` agrega hojas después: un texto
+    es una hoja con letra visible; None es otra hoja escaneada sin letras."""
+    fitz = pytest.importorskip("fitz")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    doc = fitz.open()
+    page = doc.new_page()
+    pix = fitz.Pixmap(fitz.csGRAY, fitz.IRect(0, 0, 60, 80), False)
+    pix.clear_with(235)
+    page.insert_image(page.rect, pixmap=pix)
+    for y, texto in renglones:
+        page.insert_text((40, y), texto, fontsize=11, render_mode=3)
+    for texto in hojas_despues:
+        hoja = doc.new_page()
+        if texto is None:
+            hoja.insert_image(fitz.Rect(50, 50, 250, 250), pixmap=pix)
+        else:
+            hoja.insert_text((30, 40), texto, fontsize=7)
+    doc.save(str(ruta))
+    doc.close()
+    return ruta
+
+
+_CRC_A_MANO = [
+    (60, "CERTIFICACIÓN DEL PACIENTE POR SERVICIOS PRESTADOS EN LA ESE HUS"),
+    (75, "GFI-FAC-FO-02, Versión 3"),
+    (200, "Yo Juan Perez Identificado con T.I C.C"),
+    (225, "Otro Cual? No. 10c1SGL/S Zo de Bucaramanga"),
+    (250, "con dirección de residencia Calle 1 y teléfono"),
+    (320, "DATOS DEL SERVICIO PRESTADO"),
+]
+
+
+def test_las_letras_invisibles_del_escaner_son_ocr(mod, tmp_path):
+    """La (4) las tomaba como letra del PDF: un tipo mal leído por el escáner salía en rojo."""
+    ruta = _pdf_del_escaner(tmp_path / "EPI.pdf", [(80, "EPICRISIS"), (100, f"Paciente: TI {DOC}")])
+    leido = mod.leer_primeras_hojas(ruta, ocr=False)
+    assert leido["como"] == [mod.OCR_ESCANER] and leido["ocr"] == 1
+    assert DOC in leido["hojas"][0]
+    env = _envio(tmp_path)
+    _pdf_del_escaner(env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+                     [(80, "EPICRISIS"), (100, f"Paciente: TI {DOC}")])  # fmt: skip
+    f = _revisar(mod, env, tmp_path).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert h.nivel == mod.AMARILLO and h.pagina == "1"
+    assert "dice TI (hoja 1); el RIPS dice CC. Esa hoja es escaneada y se leyó con OCR" in h.detalle
+    assert f.veredicto == mod.LISTA
+
+
+def test_el_tipo_distinto_en_la_letra_es_rojo_aunque_otra_hoja_tenga_ocr(
+    mod, tmp_path, monkeypatch
+):
+    """Como el PDE de HUS600053: la hoja 1 escaneada (el escáner pegó «TI.» al número), la
+    2 en letra con otro tipo y la 3 escaneada sin letras. La (4) decía «se leyó con OCR»
+    por la hoja 3, y lo dejaba en amarillo. Va en rojo, y dice la hoja. (En el PDE real,
+    la hoja 2 era la lista de chequeo del HUS, que desde la (6) no retiene: NE-20, abajo.)"""
+    env = _envio(tmp_path)
+    ruta = _pdf_del_escaner(
+        env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+        [(80, "AUTORIZACION DE SERVICIOS"), (100, f"Afiliado: 71{DOC} PEREZ JUAN")],
+        [f"HISTORIA CLINICA\nTipo Documento:\nTarjetaIdentidad\nNúmero Documento:\n{DOC}", None],
+    )
+    llamadas = []
+    _ocr_falso(monkeypatch, mod, "SELLO DE RECIBIDO", llamadas)
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert h.nivel == mod.ROJO and h.pagina == "2"
+    assert "dice TI (hoja 2); el RIPS dice CC. Está en la letra del PDF, no en OCR." in h.detalle
+    epi = next(s for s in f.soportes if s.tipo == "EPI")
+    assert (epi.paciente, epi.hojas_ocr, epi.mirar) == ("sí", 2, 0)
+    assert llamadas == [(ruta.name, 200)]  # el robot solo le hizo OCR a la hoja 3
+    assert f.veredicto == mod.RETENIDA
+
+
+def test_la_crc_escrita_a_mano_va_a_mirar_a_ojo_con_su_recorte(mod, tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    pil = pytest.importorskip("PIL.Image")
+    import io
+
+    env = _envio(tmp_path)
+    ruta = _pdf_del_escaner(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf", _CRC_A_MANO)
+    _ocr_falso(monkeypatch, mod, "Identificado con T.I C.C Otro Cual? No. lO9S8 de")
+    e = _revisar(mod, env, tmp_path, ocr=True)
+    f = e.facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.archivo == ruta.name]
+    assert (h.nivel, h.tipo, h.pagina) == (mod.AMARILLO, mod.PACIENTE_A_OJO, "1")
+    assert f"no se leyó el documento del RIPS (CC {DOC}), y la hoja 1 es escaneada" in h.detalle
+    assert "La CRC del hospital se llena a mano" in h.detalle and h.que_hacer
+    crc = next(s for s in f.soportes if s.tipo == "CRC")
+    assert (crc.paciente, crc.mirar) == ("no", 1)
+    assert f.veredicto == mod.LISTA
+    png, que = mod.imagen_para_mirar(ruta, 1)
+    ancho, alto = pil.open(io.BytesIO(png)).size
+    assert que == "el renglón del paciente" and alto * 4 < ancho  # una franja, no la hoja
+    wb = openpyxl.load_workbook(mod.escribir_excel(e, tmp_path / "salida"))
+    ws = wb["MIRAR A OJO"]
+    filas = [[c.value for c in fila] for fila in ws.iter_rows(min_row=2)]
+    assert [fila[:4] for fila in filas] == [[FAC, ruta.name, 1, f"CC {DOC}"]]
+    assert "Marcaron el tipo" in filas[0][4] and "el renglón del paciente" in filas[0][4]
+    assert len(ws._images) == 1 and ws.row_dimensions[2].height > 20
+
+
+def test_la_hoja_escaneada_sin_rotulos_va_entera_y_sin_ocr_tambien_se_mira(mod, tmp_path):
+    """Sin OCR, la hoja que es solo imagen no se pudo leer: igual va a MIRAR A OJO."""
+    env = _envio(tmp_path)
+    ruta = _pdf_escaneado(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf")
+    f = _revisar(mod, env, tmp_path, ocr=False).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.archivo == ruta.name]
+    assert h.tipo == mod.PACIENTE_NO_HALLADO and "La hoja 1 va en MIRAR A OJO." in h.detalle
+    assert next(s for s in f.soportes if s.tipo == "CRC").mirar == 1
+    _png, que = mod.imagen_para_mirar(ruta, 1)
+    assert que == "la hoja entera"
+
+
+def test_la_hoja_en_letra_sin_el_numero_no_va_a_mirar_a_ojo(mod, tmp_path):
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf", [_CRC_SIN_DOCUMENTO])
+    f = _revisar(mod, env, tmp_path).facturas[FAC]
+    assert _tipos(f, mod.AMARILLO) == [mod.PACIENTE_NO_HALLADO]
+    assert next(s for s in f.soportes if s.tipo == "CRC").mirar == 0
+
+
+# --------------------------- versión (6): la lista de chequeo del HUS (NE-20) --------
+# Yesid, 16-12-2026, con la del PDE de HUS600053: «me salio mal pero ese archivo es algo
+# interno del hus asi que no deberia afectar la radicacion».
+
+_LISTA_CHEQUEO = (
+    "LISTA DE CHEQUEO DE FACTURA\nGFI-FAC-FO-04, Version 3\nGESTIÓN FINANCIERA\n"
+    "Tipo Documento:\nTarjetaIdentidad\nNúmero Documento:\n{doc}"
+)
+
+
+def test_la_lista_de_chequeo_del_hus_con_otro_tipo_no_retiene(mod, tmp_path, monkeypatch):
+    """El PDE real de HUS600053, en inventado: la autorización escaneada (el escáner pegó
+    «TI.» al número), la lista de chequeo en letra con otro tipo y una hoja sin letras."""
+    env = _envio(tmp_path)
+    _pdf_del_escaner(
+        env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+        [(80, "AUTORIZACION DE SERVICIOS"), (100, f"Afiliado: 71{DOC} PEREZ JUAN")],
+        [_LISTA_CHEQUEO.format(doc=DOC), None],
+    )
+    _ocr_falso(monkeypatch, mod, "SELLO DE RECIBIDO")
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert h.nivel == mod.AMARILLO and h.pagina == "2"
+    assert h.detalle.endswith(
+        "dice TI (hoja 2); el RIPS dice CC. La hoja 2 es la lista de chequeo del HUS"
+        " (GFI-FAC-FO-04): es interna y no frena la radicación (NE-20). Conviene corregirla."
+    )
+    assert f.veredicto == mod.LISTA
+
+
+def test_si_otra_hoja_en_letra_tambien_dice_otro_tipo_sigue_en_rojo(mod, tmp_path):
+    env = _envio(tmp_path)
+    _pdf(
+        env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+        [f"EPICRISIS\nPaciente: TI {DOC}", _LISTA_CHEQUEO.format(doc=DOC)],
+    )
+    f = _revisar(mod, env, tmp_path).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert h.nivel == mod.ROJO and h.pagina == "1, 2"
+    assert (
+        "dice TI (hojas 1, 2); el RIPS dice CC. Está en la letra del PDF, no en OCR." in h.detalle
+    )
+    assert "La hoja 2 es la lista de chequeo del HUS" in h.detalle
+    assert f.veredicto == mod.RETENIDA
