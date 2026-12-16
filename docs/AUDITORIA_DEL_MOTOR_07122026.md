@@ -295,6 +295,10 @@ verdad: se arregla con una migración antes de escribir la siguiente.
 
 - **4.2, medir con datos reales.** La bandeja ya tiene su medidor
   (`tools/medir_bandeja.py --copiar-de`, sobre una copia). Faltan el tablero y la búsqueda.
+  *15-12-2026:* el mismo medidor ya los mide (rama `opencode/medir-4-2-tablero-y-busqueda`):
+  el tablero de Inicio, el tablero en vivo, el historial y la búsqueda sobre todas las
+  glosas, y cuántas filas tiene cada tabla. Falta correrlo en el PC, con la copia de la base
+  real.
 - **4.3, los N+1 de los listados más pesados.** Lo que se puede medir sin el PC ya está
   medido: un N+1 es un listado que hace una consulta más por cada fila, y eso se ve
   contando consultas con 10 glosas inventadas y con 40. Se contaron los diez listados que

@@ -75,6 +75,25 @@ def test_mide_el_motor_y_la_lista_sola_con_y_sin_el_indice(inventada):
     assert "El plan de la lista, con el índice" in inventada["texto"]
 
 
+def test_mide_tambien_el_tablero_la_busqueda_y_las_filas(inventada):
+    """4.2 de la auditoría de Yesid: «filas, tiempos de bandeja, dashboard y búsqueda»."""
+    d = json.loads(inventada["salida"].read_text(encoding="utf-8"))
+    assert set(d["tablero_y_busqueda"]) == {
+        "Inicio: cifras del mes",
+        "tablero en vivo",
+        "historial, 200 glosas",
+        "búsqueda en todas, q=HUS",
+    }
+    for nombre, c in d["tablero_y_busqueda"].items():
+        assert c["estado"] == 200, (nombre, c)
+        assert c["mediana_ms"] > 0 and c["en_frio_ms"] > 0
+    assert d["filas"]["historial"] == 120
+    assert d["filas"]["usuarios"] == 7, "la coordinación y los seis gestores inventados"
+    assert list(d["filas"].values()) == sorted(d["filas"].values(), reverse=True)
+    assert "El tablero y la búsqueda" in inventada["texto"]
+    assert "Las tablas con más filas" in inventada["texto"]
+
+
 def test_no_trae_ningun_dato_de_paciente(inventada):
     """Las glosas inventadas dicen «PACIENTE DE PRUEBA»: si eso sale, saldría un nombre
     de verdad con la copia real."""
