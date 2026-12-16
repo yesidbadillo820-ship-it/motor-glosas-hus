@@ -267,6 +267,19 @@ def _bloque_que_la_contiene(renglones: list[str], i: int) -> str:
     return ""
 
 
+def _fila_del_tablero(renglones: list[str], nombre: str) -> tuple[int, int]:
+    """El renglón de código con la fila del tablero «Ahora» que empieza con ese nombre, y su número de fila.
+
+    El número no se fija en las pruebas: el 09-12 la frase y la noticia corrieron las filas, y lo que importa es
+    que la fila exista y que su ayuda vaya en ella."""
+    patron = re.compile(r"fila\(ahora, (\d+), " + re.escape(nombre))
+    for i, r in enumerate(renglones):
+        m = patron.search(r)
+        if m:
+            return i, int(m.group(1))
+    raise AssertionError(f"el tablero «Ahora» no tiene la fila {nombre}")
+
+
 def test_los_numeros_del_cono_no_quedan_debajo_del_tablero_ahora():
     """14:19 del 02-12: «68 %: ±5,74» se veía borrosa detrás del tablero «Ahora», encima de «Filtros ahora».
 
@@ -281,9 +294,9 @@ def test_los_numeros_del_cono_no_quedan_debajo_del_tablero_ahora():
     for rotulo in ('"En 1 h, 95 %: ±"', '"68 %: ±"'):
         i = next(n for n, r in enumerate(renglones) if rotulo in r)
         assert _bloque_que_la_contiene(renglones, i) == "if not verAhora", rotulo
-    i = next(n for n, r in enumerate(renglones) if 'fila(ahora, 9, "Próxima hora", "±"' in r)
+    i, n = _fila_del_tablero(renglones, '"Próxima hora", "±"')
     ayuda = renglones[i + 1]
-    assert "table.cell_set_tooltip(ahora, 1, 9, " in ayuda
+    assert f"table.cell_set_tooltip(ahora, 1, {n}, " in ayuda  # en la misma fila
     assert "70 %" in ayuda and "93 %" in ayuda and "no hacia dónde" in ayuda
     # El ajuste del tablero lo dice, para que nadie busque las etiquetas en la punta.
     renglon = next(r for r in texto.splitlines() if r.startswith("verAhora = input.bool("))
@@ -638,9 +651,9 @@ def test_la_ruptura_tocada_en_la_hora_que_corre_se_marca_al_momento():
         'string rupTexto = rupTocada ? "compró " + numero(rupEntHora, 2) + " a las " + rupHoraToque + '
         '(rupFueraHora ? " y salió en el stop" : " · stop " + numero(rupStopHora, 2))'
     )
-    assert (
-        'fila(ahora, 6, "Ruptura (1 h)", rupTexto, not na(rupNivel) and not rupTocada ? #38bdf8 : C_GRIS)'
-        in renglones
+    i, _ = _fila_del_tablero(renglones, '"Ruptura (1 h)", ')
+    assert renglones[i].endswith(
+        '"Ruptura (1 h)", rupTexto, not na(rupNivel) and not rupTocada ? #38bdf8 : C_GRIS)'
     )
 
     # En un camino al azar de 20 días: si la orden de la hora anterior se toca en esta hora, al cierre la
@@ -834,7 +847,7 @@ def test_con_el_tablero_a_la_vista_las_etiquetas_de_la_columna_van_cortas():
     )
     assert "nuevaEtiqueta(xEtq, ent, textoPlan, cPlan, tip)" in renglones
     assert '" ATR): " + numero(onzas / onzasPorLote, 2) + " lote, arriesga "' in mapa
-    assert 'fila(ahora, 4, "Lote al "' in mapa  # el lote, en el tablero
+    _fila_del_tablero(renglones, '"Lote al "')  # el lote, en el tablero
     # La contraria, sin «(EMA)» con el tablero: el renglón «Próxima señal» dice «(la EMA; a …)».
     assert '(emaPide and not verAhora ? " (EMA)" : "")' in mapa
     assert '(emaPide ? " (la EMA; a " : " (a ")' in mapa
@@ -930,6 +943,8 @@ def test_el_tablero_dice_que_las_horas_de_tradingview_no_son_las_del_robot():
     # Las dos partes de la regla usan las mismas horas de TradingView.
     assert 'request.security(syminfo.tickerid, "60", rupturaH1()' in mapa
     assert 'horaRup = time("60")' in mapa
-    ayuda = next(r for r in mapa.splitlines() if "table.cell_set_tooltip(ahora, 1, 6, " in r)
+    renglones = mapa.splitlines()
+    i, n = _fila_del_tablero(renglones, '"Ruptura (1 h)", ')
+    ayuda = next(r for r in renglones[i:] if f"table.cell_set_tooltip(ahora, 1, {n}, " in r)
     for pedazo in ("minuto 2", "18:02", "en punto", "Lo que vale es lo que haga el robot"):
         assert pedazo in ayuda, pedazo

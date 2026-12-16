@@ -809,7 +809,9 @@ def _regimen_especial_texto(eps: str, contrato_md: dict) -> str:
         #   empieza por el nombre de una norma.
         # - PP-4: la orden de no afirmar qué incluye el plan va solo a la Policía, que
         #   es lo que decidió Yesid (`glosa_ia_prompts._CLAVES_DEL_PLAN_SIN_SU_TEXTO`).
-        _es_policia = any(k in eu for k in ("POLICIA", "POLICÍA"))
+        # - 09-12-2026, P-70 (G-73): y al Dispensario y las Fuerzas Militares. Yesid:
+        #   «Aplicarlo también al Dispensario: el plan es el mismo y el motor no tiene su
+        #   texto». La orden va a todo este régimen.
         return (
             "Régimen especial Subsistema de Salud de las Fuerzas Militares y de la Policía Nacional:\n"
             "  • Decreto 1795 de 2000 (régimen especial SSMP)\n"
@@ -818,8 +820,6 @@ def _regimen_especial_texto(eps: str, contrato_md: dict) -> str:
             + (
                 "  • No tienes el texto de ese plan: no afirmes qué incluye. La exclusión la "
                 "debe probar la entidad con el texto del plan.\n"
-                if _es_policia
-                else ""
             )
             + "  • NO cites Ley 100/1993 como fuente principal; tampoco T-760/2008 (no aplica)."
             + (

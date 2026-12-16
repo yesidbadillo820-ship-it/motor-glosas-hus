@@ -33,7 +33,6 @@ Las glosas son inventadas, con la forma de la de SALUD MIA, sin pacientes.
 
 from __future__ import annotations
 
-import inspect
 
 from app.services.glosa_service import (
     GlosaService,
@@ -44,6 +43,7 @@ from app.services.glosa_service import (
 )
 from app.services.multi_codigo import renglones_de_la_glosa
 from tests.test_services.test_bateria_9c39ebc3_cobrodoble import _motor
+from tests.el_analisis import fuente_del_analisis
 
 AVISO = "LA GLOSA SUPERA EL VALOR FACTURADO"
 DATO_EN_CERO = "LA GLOSA OBJETA PLATA DE UN SERVICIO QUE ELLA MISMA TRAE FACTURADO EN $ 0"
@@ -258,7 +258,7 @@ class TestElDictamen:
 
 
 def test_el_dictamen_usa_la_regla_de_cada_renglon():
-    src = inspect.getsource(GlosaService.analizar)
+    src = fuente_del_analisis()
     assert "renglon_que_supera_lo_facturado(texto_base" in src
     assert "dato_del_servicio_facturado_en_cero(" in src
     i = src.index("dato_del_servicio_facturado_en_cero(")

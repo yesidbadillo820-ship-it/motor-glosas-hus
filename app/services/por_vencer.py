@@ -270,7 +270,8 @@ def como_sale(canal: Optional[dict], correo: Optional[dict]) -> tuple[str, bool]
     if modo == "PERSONA":
         return f"a mano en {portal}: pide captcha o token", False
     if modo == "PORTAL" and portal == "GENESIS":
-        return "GENESIS: su robot todavía corre aparte, no desde la ventana", False
+        # P-263: con «PROTEGER» en el nombre, el robot de GENESIS sí la toma (arriba).
+        return "a mano en GENESIS: el nombre de la entidad no dice PROTEGER", False
     if modo == "PORTAL":
         return "a mano en su portal", False
     if modo == "CORREO":

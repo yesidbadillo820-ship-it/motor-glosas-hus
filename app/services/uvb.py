@@ -21,8 +21,10 @@ Marco normativo completo:
    - Resolución 124 de marzo 25 de 2026 (ESE HUS): crea nuevos códigos
      institucionales (lab clínico, quirúrgicos, electrofisiología, etc.) y
      modifica algunas tarifas de la Res. 054.
-   - SMDLV 2026 ≈ $58.375 (derivado del SMLMV 2026, ajustable por Res. Junta
-     Directiva HUS). Ejemplos oficiales de la Res. 124/2026:
+   - SMDLV 2026 = $58.364: el SMLMV 2026 ($1.750.905, Decreto 1469 de 2025)
+     entre 30, al peso (P-100, 09-12-2026). Ejemplos oficiales de la Res. 124/2026
+     (los valores de la resolución están redondeados: el escrito los cita, sin la
+     multiplicación, P-104):
        · 3,94 SMDLV = $230.000 (Potenciales evocados miogénicos)
        · 14,32 SMDLV = $836.200 (Cardioversión eléctrica a tórax cerrado)
        · 44,56 SMDLV = $2.601.000 (Estudio electrofisiológico cardíaco)
@@ -35,6 +37,8 @@ contratos pactan "TARIFAS PROPIAS" que aluden a la Res. 054/2026 HUS).
 """
 
 from __future__ import annotations
+
+from datetime import date
 
 
 # ─── UVB (Manual SOAT 2026) ─────────────────────────────────────────────────
@@ -61,11 +65,40 @@ FUENTE_UVB_POR_VIGENCIA: dict[int, str] = {
 }
 
 
-# ─── SMDLV (tarifas propias HUS) ────────────────────────────────────────────
-# Valor aproximado derivado de los ejemplos oficiales de la Res. 124/2026:
-#  3.94 × X = 230.000 → X ≈ 58.376; 14.32 × X = 836.200 → X ≈ 58.394;
-#  44.56 × X = 2.601.000 → X ≈ 58.371. Promedio ≈ 58.380.
-SMDLV_2026: int = 58_375
+# ─── Salario mínimo (SMLMV) y SMDLV ─────────────────────────────────────────
+# 09-12-2026 — P-100 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Claude coteja el
+# SMLV 2026 con el decreto que lo fijó y deja una sola cifra en todo el motor, con su
+# fuente; las de $47.450 y $1.423.500 quedan como de 2025».
+# Antes el motor tenía dos cifras «2026»: el SMDLV $58.375 de aquí (sacado de los
+# ejemplos de la Res. 124/2026 del HUS, que están redondeados) y los $47.450 /
+# $1.423.500 de la lista de `glosa_service`, que son de 2025. Cotejado el 09-12-2026 en
+# el normograma oficial de la Supersalud:
+#   · 2025: $1.423.500, Decreto 1572 de 2024;
+#   · 2026: $1.750.905, Decreto 1469 de 2025 (el Consejo de Estado suspendió sus efectos
+#     y el Decreto 0159 de 2026 lo fijó transitoriamente en el mismo valor).
+# El decreto fija el mensual. El diario es el mensual entre 30: 1.750.905 / 30 =
+# 58.363,50, que al peso es $58.364 (en 2025, 1.423.500 / 30 = 47.450 exacto).
+SMLMV_POR_VIGENCIA: dict[int, int] = {2025: 1_423_500, 2026: 1_750_905}
+FUENTE_SMLMV_POR_VIGENCIA: dict[int, str] = {
+    2025: "Decreto 1572 de 2024",
+    2026: (
+        "Decreto 1469 de 2025 (el Decreto 0159 de 2026 lo fijó transitoriamente en el mismo "
+        "valor mientras se decide su demanda)"
+    ),
+}
+
+
+def _smdlv_del_mensual(smlmv: int) -> int:
+    """El mensual entre 30, al peso, con el medio hacia arriba (58.363,50 → 58.364)."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return int((Decimal(smlmv) / 30).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+SMDLV_2025: int = _smdlv_del_mensual(SMLMV_POR_VIGENCIA[2025])  # 47.450
+SMDLV_2026: int = _smdlv_del_mensual(SMLMV_POR_VIGENCIA[2026])  # 58.364
+# Las tarifas propias del HUS que tiene el motor son las de 2026 (Res. 054 y 124 de
+# 2026): por eso aquí solo va 2026. El de 2025 queda arriba, como dato con su fuente.
 SMDLV_POR_VIGENCIA: dict[int, int] = {2026: SMDLV_2026}
 
 
@@ -83,8 +116,9 @@ MARCO_TARIFAS_PROPIAS_HUS = (
     "Tarifas propias de la ESE Hospital Universitario de Santander — "
     "Resolución 054 de enero 30 de 2026 (listado unificado) y Resolución "
     "124 de marzo 25 de 2026 (nuevos códigos institucionales y "
-    f"modificaciones). Expresadas en FACTOR SMDLV (SMDLV 2026 ≈ ${SMDLV_2026:,}); "
-    "valor_pesos = FACTOR × SMDLV vigente."
+    "modificaciones). Cada código trae su valor en pesos: el escrito dice que sale de "
+    "la resolución, sin escribir la multiplicación del factor por el SMDLV (P-104: los "
+    "valores de la resolución están redondeados y la cuenta no da exacta)."
 )
 
 
@@ -128,6 +162,50 @@ def anio_con_unidad_propia(anio: int) -> bool:
     Quien consulte por un año sin dato tiene que enterarse.
     """
     return anio_con_uvb_propia(anio) and anio_con_smdlv_propio(anio)
+
+
+def cifras_que_faltan(anio: int) -> list[str]:
+    """Lo que el motor no tiene de ese año para liquidar: el salario mínimo y la UVB.
+
+    15-12-2026 (P-326). El SMLMV lo fija un decreto a fin de año y la UVB una
+    resolución del Ministerio de Hacienda: ninguno se puede cargar antes de que salga,
+    y no se inventa. Mientras falten, lo que el motor liquide de ese año sale con las
+    cifras del año anterior o sin cifra, según la pantalla (lo dice cada una:
+    `ficha_liquidador.advertencia_del_anio`, `soat_pleno_reconocido.anio_para_la_vista_previa`).
+    """
+    faltan = []
+    if anio not in SMLMV_POR_VIGENCIA:
+        faltan.append("el salario mínimo (SMLMV)")
+    if anio not in UVB_POR_VIGENCIA:
+        faltan.append("la UVB")
+    return faltan
+
+
+def aviso_de_las_cifras_del_anio(hoy: date | None = None) -> str:
+    """El aviso para la pantalla cuando al año en curso le faltan sus cifras; si no, vacío.
+
+    Lo muestran la franja de arriba de la página (GET /health, `banner`) e Inicio en la
+    página nueva (GET /health/detail, `cifras_del_anio`). Se quita solo el día que las dos
+    cifras quedan cargadas, con su fuente, en `SMLMV_POR_VIGENCIA` y `UVB_POR_VIGENCIA`.
+    """
+    anio = (hoy or date.today()).year
+    faltan = cifras_que_faltan(anio)
+    if not faltan:
+        return ""
+    return (
+        f"Falta cargar en el motor {' y '.join(faltan)} de {anio}. Mientras tanto, revise a "
+        f"mano toda liquidación de servicios de {anio}."
+    )
+
+
+def cifras_del_anio(hoy: date | None = None) -> dict:
+    """Si el año en curso tiene su salario mínimo y su UVB, para Inicio (GET /health/detail)."""
+    hoy = hoy or date.today()
+    return {
+        "anio": hoy.year,
+        "faltan": cifras_que_faltan(hoy.year),
+        "aviso": aviso_de_las_cifras_del_anio(hoy),
+    }
 
 
 def _redondear_a_centena(v: float) -> int:
@@ -188,8 +266,8 @@ def calcular_soat_con_factor(tarifa_uvb: float, factor_pct: float = 0.0, anio: i
 def calcular_propia_hus(factor_smdlv: float, anio: int = 2026) -> int:
     """Tarifa propia HUS: FACTOR × SMDLV vigente → centena.
     Ejemplos (Res. 124/2026):
-      3.94 × 58.375 = 229.997 → 230.000
-      14.32 × 58.375 = 835.930 → 835.900 (cercano al $836.200 oficial)
+      3.94 × 58.364 = 229.954 → 230.000
+      14.32 × 58.364 = 835.772 → 835.800 (el oficial es $836.200)
     Nota: el SMDLV que usa HUS puede variar levemente por redondeos internos;
     la fórmula oficial está en la Res. 124/2026 y el Acuerdo Junta No. 003/2018."""
     if factor_smdlv is None or factor_smdlv <= 0:

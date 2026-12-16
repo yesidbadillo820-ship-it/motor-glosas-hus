@@ -281,13 +281,38 @@ class TestLasDosQueConfirmoCartera:
         assert c["nota"] == (
             "PROTEGER es el nombre de hoy de «CAJACOPI EPS S.A.S.»: es la misma entidad."
         )
-        # La ficha dice «por correo», pero desde el 24-11-2026 (P-252, G-59) se contesta
-        # en GENESIS: lo muestran las fotos de Yesid. Al correo no se le manda nada.
-        assert c["medio"] == "CORREO"
+        # Se contesta en GENESIS (P-252, G-59): lo muestran las fotos de Yesid del 24-11.
+        # Desde el 09-12-2026 (G-73) la ficha ya lo dice, así que no hay aviso. Al correo
+        # no se le manda nada. Y desde ese día tiene su robot (P-263): modo ROBOT, con la
+        # dirección del portal y no la de la ficha.
+        assert c["medio"] == "PLATAFORMA"
+        assert c["modo"] == "ROBOT" and c["portal_rpa"] == "GENESIS"
+        assert c["direccion"] == "https://genesis.protegereps.com"
+        assert c["aviso"] == ""
+        assert c["correo_de_respuesta"] is None
+
+    def test_si_una_ficha_dijera_correo_el_aviso_vuelve(self, monkeypatch):
+        """El aviso de P-252 sigue para una ficha que diga otro medio."""
+        original = re_.buscar_ficha
+
+        def con_correo(*a, **k):
+            hallada = original(*a, **k)
+            if hallada["fila"]:
+                hallada = {**hallada, "fila": {**hallada["fila"], "medio": "CORREO"}}
+            return hallada
+
+        monkeypatch.setattr(re_, "buscar_ficha", con_correo)
+        plan, tercero, nit = PROTEGER
+        c = re_.canal_de(_normalizar_eps_canonica(plan), nit, [plan, tercero])
+        assert c["modo"] == "ROBOT" and "GENESIS" in c["aviso"] and "P-252" in c["aviso"]
+        assert c["direccion"] == "https://genesis.protegereps.com"
+
+    def test_con_un_nombre_que_no_dice_proteger_se_contesta_en_genesis_a_mano(self):
+        """Por el NIT sale la ficha de PROTEGER, pero el robot toma las glosas por el
+        nombre («PROTEGER», `radicacion_eps.portal_de`): esta va a GENESIS a mano."""
+        c = re_.canal_de("CAJACOPI EPS S.A.S.", "901543211")
         assert c["modo"] == "PORTAL" and c["portal_rpa"] == "GENESIS"
         assert c["direccion"] == "https://genesis.protegereps.com"
-        assert "GENESIS" in c["aviso"] and "P-252" in c["aviso"]
-        assert c["correo_de_respuesta"] is None
 
     def test_la_caja_de_compensacion_cajacopi_es_otra_y_no_toma_esa_nota(self):
         """Hay dos fichas que se llaman CAJACOPI, con NIT distinto: la EPS (hoy
@@ -778,3 +803,25 @@ class TestLaArlDeSuraNoEsSuraEps:
             ("U220231 - SALUD TOTAL EPS CONTRIBUTIVO", "SALUD TOTAL EPS"),
         ):
             assert _normalizar_eps_canonica(plan) == canonica
+
+
+class TestUisalud:
+    """P-160 (G-73, 09-12-2026): «Así, y se completa la ficha». UISALUD se contesta por
+    correo a las dos direcciones de los envíos de verdad (GI-33-4728-2026 y
+    GI-30-5502-2026). La ficha se llama «UIS», y las glosas llegan como «UNIVERSIDAD
+    INDUSTRIAL DE SANTANDER UISALUD»: antes quedaban por confirmar entre tres fichas de
+    Santander."""
+
+    @pytest.mark.parametrize(
+        "nombre", ["UNIVERSIDAD INDUSTRIAL DE SANTANDER UISALUD", "UISALUD", "UIS"]
+    )
+    def test_la_ficha_de_uisalud_se_encuentra_y_dice_correo(self, nombre):
+        c = re_.canal_de(nombre)
+        assert c["ficha"] == "UIS" and c["modo"] == "CORREO"
+        assert c["por_confirmar"] is False and c["candidatas"] == []
+        assert "salud@uis.edu.co" in c["direccion"]
+        assert "facturacion.uisalud@uis.edu.co" in c["direccion"]
+
+    def test_las_otras_de_santander_siguen_en_la_suya(self):
+        c = re_.canal_de("CRUZ ROJA COLOMBIANA SECCIONAL SANTANDER")
+        assert c["ficha"] == "CRUZ ROJA COLOMBIANA SECCIONAL SANTANDER"

@@ -31,6 +31,7 @@ from app.services.glosa_service import (
     _cifra_del_escrito_no_es_la_de_la_glosa,
     _contradice_la_ficha_contractual,
 )
+from tests.el_analisis import fuente_del_analisis
 
 COOSALUD = {
     "numero": "68001C00060340-24 / 68001S00060339-24",
@@ -198,10 +199,7 @@ class TestElValorParaLaTelemetria:
         assert parse_valor_cop(crudo) == esperado
 
     def test_el_analisis_ya_no_usa_el_parseo_ingenuo(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert 'float(_re.sub(r"[^\\d.]", "", valor_raw or "") or 0)' not in src
         assert "parse_valor_cop as _pvc_tel" in src

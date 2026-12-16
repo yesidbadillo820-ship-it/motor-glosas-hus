@@ -823,7 +823,8 @@ def test_el_excel_del_motor_le_sirve_al_robot_del_gi_y_el_control_vuelve(
         ]
     )
     assert codigo == 0
-    assert (tmp_path / "PC" / GI / "SOPORTES" / "HUS0000560001_cierre.png").is_file()
+    # P-242 (G-73): en SOPORTES, con el prefijo y el número de la factura.
+    assert (tmp_path / "PC" / GI / "SOPORTES" / "HUS560001.png").is_file()
     control = excel.with_name(f"{excel.stem}_GI_CONTROL.xlsx")
     con_gi = excel.with_name(f"{excel.stem}_GI.xlsx")
     filas, _enc = _hoja(con_gi.read_bytes())

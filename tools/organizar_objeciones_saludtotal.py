@@ -24,7 +24,8 @@ Particularidades de SALUD TOTAL:
 
 MAPEO (SALUD TOTAL → 16 columnas):
     CRNCXC       ← NumeroFac_           (464306 → HUS0000464306)
-    CRNCONOBJ    ← CodMotvGlosaEspc     (ya viene de 6: CL0801, TA0601…)
+    CRNCONOBJ    ← CodMotvGlosaEspc     (casi siempre de 6: CL0801, TA0601…; el de 4,
+                                         como TA02 del 13-10, se completa con «01»: P-81)
     SLNSERPRO    ← vacío | homologado por nombre con --maestro
     CROVALOBJ    ← ValorGlosaTotalxServ (lector único tools/_dinero.py)
     CRDOBSERV    ← "<CRNCONOBJ> <Observaciones>$<valor>" (regla del formato)
@@ -64,6 +65,7 @@ from _cruce_dgh import (  # noqa: E402
     avisar_a_la_pantalla,
     OMITIDO_TOTAL,
     anotar_omitido,
+    completar_codigo_de_cuatro,
     avisos_de_omitidos,
     es_renglon_de_total,
     escribir_reporte_cruce,
@@ -458,7 +460,10 @@ def construir_registros(
             anotar_omitido(omitidos, n, OMITIDO_TOTAL, _num(_cell(r, idx, "valor")), factura_raw)
             continue
         observacion = str(_cell(r, idx, "observacion") or "").strip()
-        motivo = str(_cell(r, idx, "motivo") or "").strip().upper()
+        # P-81 (Yesid, 09-12-2026, G-73): el código de 4 caracteres (TA02, SO34, CO07,
+        # como en el lote del 13-10) se completa con «01», como SAVIA (P-22). Yesid
+        # los completaba a mano y DGH los aceptó.
+        motivo = completar_codigo_de_cuatro(_cell(r, idx, "motivo"))
         if not factura_raw and not observacion and not motivo:
             continue
 

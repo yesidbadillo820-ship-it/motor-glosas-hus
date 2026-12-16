@@ -28,6 +28,7 @@ from app.services.marcas_de_bloqueo import (
     MOTIVOS_QUE_SON_DATOS,
 )
 from app.services.soat_pleno_reconocido import la_entidad_reconoce_el_soat_pleno, recuadro
+from tests.el_analisis import fuente_del_analisis
 
 # La observación del DGH tal como viene en el libro del 17-11, con sus saltos.
 OBS_PROTEGER = (
@@ -109,11 +110,8 @@ class TestElTextoFijoNoSirveAhi:
         assert "CONFORME AL MANUAL TARIFARIO SOAT" in t
 
     def test_la_condicion_del_texto_fijo_lleva_la_guarda(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index('tipo_glosa = "TA_TARIFA"')
         bloque = src[max(0, i - 1500) : i]
         assert "not la_entidad_reconoce_el_soat_pleno(texto_base)" in bloque

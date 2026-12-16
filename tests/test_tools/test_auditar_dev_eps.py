@@ -1,9 +1,13 @@
 """Pruebas del motor tools/auditar_devoluciones_eps.py (bot AUDITAR_DEV_EPS.cmd).
 
 Audita devoluciones de Nueva EPS cruzando la factura del DGH (soportes), el
-RIPS (JSON) y los soportes de autorización (PDF). El caso real HUS532392 (bebé
-"Madre Canguro" con documento provisional en el JSON) debe reproducir la
+RIPS (JSON) y los soportes de autorización (PDF). El caso de prueba (un bebé del
+programa Madre Canguro con documento provisional en el JSON) debe reproducir la
 observación del ejemplo de la guía.
+
+P-39 (Yesid, 09-12-2026, G-73: «Cambie ya por inventados los datos del caso en la
+prueba. El historial no se reescribe»): el nombre, los documentos, el teléfono, la
+autorización y la factura son inventados. Lo que se prueba es la forma del caso.
 """
 
 from __future__ import annotations
@@ -16,11 +20,11 @@ import pytest
 _RAIZ = Path(__file__).resolve().parents[2]
 _MOTOR = _RAIZ / "tools" / "auditar_devoluciones_eps.py"
 
-# RIPS real de HUS532392 (recién nacido, documento provisional en el JSON).
+# RIPS de prueba (recién nacido, documento provisional en el JSON). Datos inventados (P-39).
 _RIPS_JSON = (
-    '{"numDocumentoIdObligado":"900006037","numFactura":"HUS532392",'
-    '"usuarios":[{"tipoDocumentoIdentificacion":"RC","numDocumentoIdentificacion":"26066910192188",'
-    '"servicios":{"procedimientos":[{"numAutorizacion":"316003877","codProcedimiento":"890315",'
+    '{"numDocumentoIdObligado":"900006037","numFactura":"HUS999392",'
+    '"usuarios":[{"tipoDocumentoIdentificacion":"RC","numDocumentoIdentificacion":"99000011122233",'
+    '"servicios":{"procedimientos":[{"numAutorizacion":"900111222","codProcedimiento":"890315",'
     '"codServicio":371,"vrServicio":3397900,"codDiagnosticoPrincipal":"P073"}]}}]}'
 )
 
@@ -28,16 +32,16 @@ _RIPS_JSON = (
 _TEXTO_SOPORTE = """MINISTERIO DE SALUD SOLICITUD DE AUTORIZACION
 Hospital Universitario de Santander NIT 900006037-4 CODIGO: 680010079201
 ENTIDAD A LA QUE SE SOLICITA (PAGADOR ): NUEVA EPS SUBSIDIADO
-ASHLEY VALENTINA COLINA ROJAS tz
+LUCIA FERNANDA PEREZ TORRES tz
 NUMERO DE IDENTIFICACION
-1244781967 t---''
-N Autorizacion: (POS) 5251-316003877
-Afiliado: RC 1244781967 ROJAS ASHLEY VALENTINA A.
-Factura N: HUS532392  Valor 3.397.900
-Nombre del usuario: ASHLEY VALENTINA COLINA ROJAS
-LIQUIDADOR KAROL AFANADOR
+1099000123 t---''
+N Autorizacion: (POS) 5251-900111222
+Afiliado: RC 1099000123 TORRES LUCIA FERNANDA P.
+Factura N: HUS999392  Valor 3.397.900
+Nombre del usuario: LUCIA FERNANDA PEREZ TORRES
+LIQUIDADOR NOMBRE DE PRUEBA
 PAQUETE MENSUAL PROGRAMA MADRE CANGURO ETAPA II
-Telefono Afiliado: 3002132174
+Telefono Afiliado: 3000000001
 """
 
 
@@ -97,7 +101,7 @@ def _excel_dev(ruta: Path, facturas: list[tuple]) -> None:
 
 def test_extraer_documento_ignora_institucionales():
     mod = _cargar()
-    assert mod.extraer_documento(_TEXTO_SOPORTE) == ("RC", "1244781967")
+    assert mod.extraer_documento(_TEXTO_SOPORTE) == ("RC", "1099000123")
     # el NIT y el codigo de prestador no son el documento del paciente
     assert mod.extraer_documento("NIT 900006037 CODIGO 680010079201")[1] == ""
 
@@ -113,14 +117,14 @@ def test_extraer_autorizaciones_todas_ultimos_9_digitos():
     assert mod.extraer_autorizaciones(texto) == ["313608762", "313608676", "314624922"]
     # ultimos 9 aunque el prefijo tenga letras (P071 -> 071...)
     assert mod._ultimos9("P071-314624922") == "314624922"
-    assert mod._ultimos9("5251-316003877") == "316003877"
+    assert mod._ultimos9("5251-900111222") == "900111222"
 
 
 def test_extraer_autorizaciones_del_soporte_simple():
     mod = _cargar()
-    assert mod.extraer_autorizaciones(_TEXTO_SOPORTE) == ["316003877"]
+    assert mod.extraer_autorizaciones(_TEXTO_SOPORTE) == ["900111222"]
     # etiqueta en mayusculas y salto de linea
-    assert mod.extraer_autorizaciones("NUMERO DE AUTORIZACION\n5251-316003877") == ["316003877"]
+    assert mod.extraer_autorizaciones("NUMERO DE AUTORIZACION\n5251-900111222") == ["900111222"]
 
 
 def test_json_autorizacion_null_se_reporta_tal_cual(tmp_path):
@@ -140,7 +144,7 @@ def test_json_autorizacion_null_se_reporta_tal_cual(tmp_path):
 
 def test_extraer_nombre_no_cruza_lineas():
     mod = _cargar()
-    assert mod.extraer_nombre(_TEXTO_SOPORTE) == "ASHLEY VALENTINA COLINA ROJAS"
+    assert mod.extraer_nombre(_TEXTO_SOPORTE) == "LUCIA FERNANDA PEREZ TORRES"
 
 
 def test_extraer_servicio():
@@ -176,13 +180,13 @@ def test_extraer_documento_ignora_telefono():
 
 def test_leer_rips_estructura(tmp_path):
     mod = _cargar()
-    j = tmp_path / "Rips_HUS532392.json"
+    j = tmp_path / "Rips_HUS999392.json"
     j.write_text(_RIPS_JSON, encoding="utf-8")
     rips = mod.leer_rips(j)
-    assert rips["factura"] == "HUS532392"
-    assert rips["usuarios"][0]["doc"] == "26066910192188"
-    assert rips["usuarios"][0]["servicios"][0]["autoriz"] == "316003877"
-    assert mod.autorizaciones_del_json(rips) == ["316003877"]
+    assert rips["factura"] == "HUS999392"
+    assert rips["usuarios"][0]["doc"] == "99000011122233"
+    assert rips["usuarios"][0]["servicios"][0]["autoriz"] == "900111222"
+    assert mod.autorizaciones_del_json(rips) == ["900111222"]
 
 
 # --------------------------- observación ----------------------------------
@@ -190,22 +194,22 @@ def test_leer_rips_estructura(tmp_path):
 
 def test_observacion_recien_nacido_reproduce_el_ejemplo():
     mod = _cargar()
-    sop = {"doc": "1244781967", "autorizaciones": ["316003877"]}
-    obs = mod.observacion("26066910192188", ["316003877"], sop)
+    sop = {"doc": "1099000123", "autorizaciones": ["900111222"]}
+    obs = mod.observacion("99000011122233", ["900111222"], sop)
     assert obs == "OK - DIFERENCIA DEL NUMERO DE DOCUMENTO DGH VS JSON"
 
 
 def test_observacion_todo_coincide_es_ok():
     mod = _cargar()
-    sop = {"doc": "1244781967", "autorizaciones": ["316003877"]}
-    obs = mod.observacion("1244781967", ["316003877"], sop)
+    sop = {"doc": "1099000123", "autorizaciones": ["900111222"]}
+    obs = mod.observacion("1099000123", ["900111222"], sop)
     assert obs == "OK"
 
 
 def test_observacion_autorizacion_diferente():
     mod = _cargar()
     sop = {"doc": "111", "autorizaciones": ["999999999"]}
-    obs = mod.observacion("111", ["316003877"], sop)
+    obs = mod.observacion("111", ["900111222"], sop)
     assert "AUTORIZACION DIFERENTE" in obs
 
 
@@ -227,8 +231,8 @@ def test_observacion_avisa_json_null():
 def test_observacion_no_dice_ok_si_soporte_sin_documento():
     mod = _cargar()
     # autorización coincide pero el OCR no sacó documento: no debe quedar "OK" a secas
-    sop = {"doc": "", "autorizaciones": ["316003877"]}
-    obs = mod.observacion("1122334455", ["316003877"], sop)
+    sop = {"doc": "", "autorizaciones": ["900111222"]}
+    obs = mod.observacion("1122334455", ["900111222"], sop)
     assert obs == "OK - SIN DOCUMENTO EN EL SOPORTE (no verificado)"
 
 
@@ -247,16 +251,16 @@ def test_procesar_end_to_end(tmp_path):
     mod = _cargar()
     fbase = tmp_path / "facturas"
     sbase = tmp_path / "soportes"
-    jdir = fbase / "202606" / "FACTURAS_SALUD" / "HUS532392" / "RIPS"
+    jdir = fbase / "202606" / "FACTURAS_SALUD" / "HUS999392" / "RIPS"
     jdir.mkdir(parents=True)
-    (jdir / "Rips_HUS532392.json").write_text(_RIPS_JSON, encoding="utf-8")
-    sdir = sbase / "NUEVA EPS" / "KARIN" / "ENV-230601" / "SOPORTES" / "HUS532392"
+    (jdir / "Rips_HUS999392.json").write_text(_RIPS_JSON, encoding="utf-8")
+    sdir = sbase / "NUEVA EPS" / "KARIN" / "ENV-230601" / "SOPORTES" / "HUS999392"
     sdir.mkdir(parents=True)
-    _pdf(sdir / "OPF_900006037_HUS532392.pdf", _TEXTO_SOPORTE)
-    _pdf(sdir / "PDE_900006037_HUS532392.pdf", _TEXTO_SOPORTE)
+    _pdf(sdir / "OPF_900006037_HUS999392.pdf", _TEXTO_SOPORTE)
+    _pdf(sdir / "PDE_900006037_HUS999392.pdf", _TEXTO_SOPORTE)
 
     excel = tmp_path / "DEV.xlsx"
-    _excel_dev(excel, [("HUS532392", "2026-06-30", 3397900, "230601")])
+    _excel_dev(excel, [("HUS999392", "2026-06-30", 3397900, "230601")])
     salida = tmp_path / "DEV_AUDITADO.xlsx"
     assert mod.procesar(excel, fbase, sbase, salida) == 0
 
@@ -266,18 +270,18 @@ def test_procesar_end_to_end(tmp_path):
     ws = wb.active
     fila = [c.value for c in ws[3]]  # primera factura
     # bloque RIPS-JSON
-    assert fila[10] == "RC" and fila[11] == "26066910192188" and fila[12] == "316003877"
+    assert fila[10] == "RC" and fila[11] == "99000011122233" and fila[12] == "900111222"
     # bloque soportes
-    assert fila[13] == "316003877" and fila[14] == "RC" and fila[15] == "1244781967"
+    assert fila[13] == "900111222" and fila[14] == "RC" and fila[15] == "1099000123"
     # bloque DGH
-    assert fila[7] == "1244781967"
-    assert fila[8] == "ASHLEY VALENTINA COLINA ROJAS"
+    assert fila[7] == "1099000123"
+    assert fila[8] == "LUCIA FERNANDA PEREZ TORRES"
     # observación
     assert "DIFERENCIA DEL NUMERO DE DOCUMENTO DGH VS JSON" in fila[16]
     # hoja DETALLE con el servicio
     ws2 = wb["DETALLE"]
     filas = list(ws2.values)
-    assert filas[1][0] == "HUS532392" and filas[1][5] == "316003877"
+    assert filas[1][0] == "HUS999392" and filas[1][5] == "900111222"
 
 
 def test_factura_sin_datos_no_revienta(tmp_path):
@@ -295,14 +299,14 @@ def test_factura_sin_datos_no_revienta(tmp_path):
 
 def test_indexar_no_confunde_facturas_por_substring(tmp_path):
     mod = _cargar()
-    (tmp_path / "HUS532392").mkdir()
-    (tmp_path / "HUS532392" / "Rips_HUS532392.json").write_text(_RIPS_JSON, encoding="utf-8")
-    (tmp_path / "HUS5323921").mkdir()
-    (tmp_path / "HUS5323921" / "Rips_HUS5323921.json").write_text(_RIPS_JSON, encoding="utf-8")
-    idx = mod.indexar_arbol(tmp_path, {mod.normalizar_factura("HUS532392")})
-    # solo la 532392 debe indexarse, no la 5323921
-    assert idx[mod.normalizar_factura("HUS532392")]["json"] is not None
-    assert mod.normalizar_factura("HUS5323921") not in idx
+    (tmp_path / "HUS999392").mkdir()
+    (tmp_path / "HUS999392" / "Rips_HUS999392.json").write_text(_RIPS_JSON, encoding="utf-8")
+    (tmp_path / "HUS9993921").mkdir()
+    (tmp_path / "HUS9993921" / "Rips_HUS9993921.json").write_text(_RIPS_JSON, encoding="utf-8")
+    idx = mod.indexar_arbol(tmp_path, {mod.normalizar_factura("HUS999392")})
+    # solo la 999392 debe indexarse, no la 9993921
+    assert idx[mod.normalizar_factura("HUS999392")]["json"] is not None
+    assert mod.normalizar_factura("HUS9993921") not in idx
 
 
 def test_indexar_estructura_plana_real_con_nit_en_el_nombre(tmp_path):
@@ -311,10 +315,10 @@ def test_indexar_estructura_plana_real_con_nit_en_el_nombre(tmp_path):
     mod = _cargar()
     env = tmp_path / "ENV-230601-OK-C-DGH" / "SOPORTES"
     env.mkdir(parents=True)
-    (env / "OPF_900006037_HUS532392.pdf").write_bytes(b"%PDF")
-    (env / "PDE_900006037_HUS532392.pdf").write_bytes(b"%PDF")
-    (env / "Rips_HUS532392.json").write_text(_RIPS_JSON, encoding="utf-8")
-    norm = mod.normalizar_factura("HUS532392")
+    (env / "OPF_900006037_HUS999392.pdf").write_bytes(b"%PDF")
+    (env / "PDE_900006037_HUS999392.pdf").write_bytes(b"%PDF")
+    (env / "Rips_HUS999392.json").write_text(_RIPS_JSON, encoding="utf-8")
+    norm = mod.normalizar_factura("HUS999392")
     idx = mod.indexar_arbol(tmp_path, {norm})
     assert len(idx[norm]["opf"]) == 1
     assert len(idx[norm]["pde"]) == 1
@@ -322,13 +326,13 @@ def test_indexar_estructura_plana_real_con_nit_en_el_nombre(tmp_path):
 
 
 def test_indexar_no_roba_soportes_de_otra_factura_en_carpeta_mal_rotulada(tmp_path):
-    """Una carpeta rotulada HUS532392 con un OPF de HUS777888 NO debe asignar
-    ese soporte a 532392 (el nombre del archivo manda)."""
+    """Una carpeta rotulada HUS999392 con un OPF de HUS777888 NO debe asignar
+    ese soporte a 999392 (el nombre del archivo manda)."""
     mod = _cargar()
-    carpeta = tmp_path / "HUS532392"
+    carpeta = tmp_path / "HUS999392"
     carpeta.mkdir()
     (carpeta / "OPF_900006037_HUS777888.pdf").write_bytes(b"%PDF")
-    norm = mod.normalizar_factura("HUS532392")
+    norm = mod.normalizar_factura("HUS999392")
     idx = mod.indexar_arbol(tmp_path, {norm})
     assert idx[norm]["opf"] == []  # no se lo roba
 
@@ -357,7 +361,7 @@ def test_filas_total_no_se_procesan(tmp_path):
     from openpyxl import load_workbook
 
     excel = tmp_path / "DEV.xlsx"
-    _excel_dev(excel, [("HUS532392", "2026-06-30", 3397900, "230601")])
+    _excel_dev(excel, [("HUS999392", "2026-06-30", 3397900, "230601")])
     # agregar una fila TOTAL al final
     wb = load_workbook(excel)
     ws = wb.active
@@ -386,11 +390,11 @@ def test_soportes_se_hallan_aunque_el_envio_no_coincida(tmp_path):
     el del Excel, no hallaba NINGUN soporte. Ahora debe hallarlos igual."""
     mod = _cargar()
     # el Excel dice envio 230601, pero el soporte esta archivado en ENV-999888
-    sd = tmp_path / "NUEVA EPS" / "GESTOR" / "ENV-999888-XX" / "SOPORTES" / "HUS532392"
+    sd = tmp_path / "NUEVA EPS" / "GESTOR" / "ENV-999888-XX" / "SOPORTES" / "HUS999392"
     sd.mkdir(parents=True)
-    (sd / "OPF_900006037_HUS532392.pdf").write_bytes(b"%PDF")
-    (sd / "PDE_900006037_HUS532392.pdf").write_bytes(b"%PDF")
-    norm = mod.normalizar_factura("HUS532392")
+    (sd / "OPF_900006037_HUS999392.pdf").write_bytes(b"%PDF")
+    (sd / "PDE_900006037_HUS999392.pdf").write_bytes(b"%PDF")
+    norm = mod.normalizar_factura("HUS999392")
     idx = mod.indexar_arbol(tmp_path, {norm})
     assert len(idx[norm]["opf"]) == 1
     assert len(idx[norm]["pde"]) == 1
@@ -401,15 +405,15 @@ def test_excel_incluye_rutas_de_los_archivos(tmp_path):
     mod = _cargar()
     fbase = tmp_path / "facturas"
     sbase = tmp_path / "soportes"
-    jd = fbase / "202606" / "FACTURAS_SALUD" / "HUS532392" / "RIPS"
+    jd = fbase / "202606" / "FACTURAS_SALUD" / "HUS999392" / "RIPS"
     jd.mkdir(parents=True)
-    (jd / "Rips_HUS532392.json").write_text(_RIPS_JSON, encoding="utf-8")
-    sd = sbase / "NUEVA EPS" / "ENV-230601" / "SOPORTES" / "HUS532392"
+    (jd / "Rips_HUS999392.json").write_text(_RIPS_JSON, encoding="utf-8")
+    sd = sbase / "NUEVA EPS" / "ENV-230601" / "SOPORTES" / "HUS999392"
     sd.mkdir(parents=True)
-    _pdf(sd / "OPF_900006037_HUS532392.pdf", _TEXTO_SOPORTE)
+    _pdf(sd / "OPF_900006037_HUS999392.pdf", _TEXTO_SOPORTE)
 
     excel = tmp_path / "DEV.xlsx"
-    _excel_dev(excel, [("HUS532392", "2026-06-30", 3397900, "230601")])
+    _excel_dev(excel, [("HUS999392", "2026-06-30", 3397900, "230601")])
     salida = tmp_path / "OUT.xlsx"
     assert mod.procesar(excel, fbase, sbase, salida) == 0
 
@@ -419,8 +423,8 @@ def test_excel_incluye_rutas_de_los_archivos(tmp_path):
     assert ws.cell(2, 18).value == "VALIDACION SAT (PDE)"
     assert ws.cell(2, 19).value == "RUTA DEL JSON"
     assert ws.cell(2, 20).value == "RUTA DE LOS SOPORTES"
-    assert ws.cell(3, 19).value.endswith("Rips_HUS532392.json")
-    assert "OPF_900006037_HUS532392.pdf" in ws.cell(3, 20).value
+    assert ws.cell(3, 19).value.endswith("Rips_HUS999392.json")
+    assert "OPF_900006037_HUS999392.pdf" in ws.cell(3, 20).value
 
 
 def test_validacion_sat_detecta_proceso_exitoso():
@@ -436,7 +440,7 @@ def test_validacion_sat_detecta_proceso_exitoso():
     assert sat["numero"] == "074CC13514092080620260856000001"
     assert "PROCESO EXITOSO" in mod.texto_validacion_sat(sat)
     # un soporte que NO es de SAT no reporta nada
-    assert mod.validacion_sat("Autorizacion Nueva EPS 316003877")["es_sat"] is False
+    assert mod.validacion_sat("Autorizacion Nueva EPS 900111222")["es_sat"] is False
     assert mod.texto_validacion_sat({"es_sat": False}) == ""
 
 
@@ -683,19 +687,19 @@ def radicacion_2026(tmp_path):
         env / "FEV_900006037_HUS0000562784.pdf",
         _FEV_DGH_OCR.format(
             fac="HUS562784",
-            nombre="ASHLEY VALENTINA COLINA ROJAS",
+            nombre="LUCIA FERNANDA PEREZ TORRES",
             tipo="RegistroCivil",
-            doc="1244781967",
+            doc="1099000123",
         ),
     )
     _pdf_en(
         env / "PDE_900006037_HUS0000562784.pdf",
-        _PDE_OCR.format(tipo="RC", doc="1244781967", a1="316003877"),
+        _PDE_OCR.format(tipo="RC", doc="1099000123", a1="900111222"),
     )
     _rips_2026(
         env / "Rips_HUS0000562784.json",
         "HUS0000562784",
-        [("RC", "26066910192188", ["316003877", None])],
+        [("RC", "99000011122233", ["900111222", None])],
     )
     # 3) solo está en septiembre, en otro envío, y sin PDE (y su FEV, de otra
     #    forma: el documento con su tipo, «CC 63111222»)
@@ -783,11 +787,11 @@ class TestFormato2026:
         _excel, wb = _correr_2026(tmp_path, radicacion_2026)
         ws = wb["Hoja1"]
         f = _fila(ws, 4)
-        assert (f["K"], f["L"]) == ("RC", "1244781967")  # FEV escaneado, con OCR
-        assert f["M"] == "ASHLEY VALENTINA COLINA ROJAS"
-        assert f["P"] == "316003877"  # del PDE escaneado: «N° Autorizacién»
-        assert f["R"] == "26066910192188"
-        assert f["S"] == "316003877||null"
+        assert (f["K"], f["L"]) == ("RC", "1099000123")  # FEV escaneado, con OCR
+        assert f["M"] == "LUCIA FERNANDA PEREZ TORRES"
+        assert f["P"] == "900111222"  # del PDE escaneado: «N° Autorizacién»
+        assert f["R"] == "99000011122233"
+        assert f["S"] == "900111222||null"
         assert ws["L4"].fill.fgColor.rgb.endswith("F8CBAD")
         assert ws["R4"].fill.fgColor.rgb.endswith("F8CBAD")
         assert ws["S4"].fill.fgColor.rgb.endswith("FFF2CC")
@@ -844,13 +848,13 @@ class TestElPacienteDeLaFactura:
         mod = _cargar()
         texto = (
             "Senor(es): NUEVA EPS S.A. NIT 900156264-2\n"
-            "PACIENTE: BEBE COLINA ROJAS Identificacion: RC 1244781967\n"
-            "Certificado nacido vivo: CN 26066910192188\n"
+            "PACIENTE: BEBE PEREZ TORRES Identificacion: RC 1099000123\n"
+            "Certificado nacido vivo: CN 99000011122233\n"
             "Medico tratante CC 79111222\nElaboro: MARIA LOPEZ CC 63555111"
         )
         assert mod.extraer_documentos_fev(texto) == [
-            ("RC", "1244781967"),
-            ("CN", "26066910192188"),
+            ("RC", "1099000123"),
+            ("CN", "99000011122233"),
         ]
 
     def test_el_nombre_no_es_la_eps_ni_el_hospital(self):
@@ -1133,7 +1137,7 @@ class TestElCacheGuardaElTexto:
                 viejo["PDE\n" + rutas] = {
                     "autorizaciones": [],
                     "tipo": "RC",
-                    "doc": "1244781967",
+                    "doc": "1099000123",
                     "sin_texto": False,
                     "sat": {"es_sat": False, "exitoso": False, "numero": ""},
                 }
@@ -1150,8 +1154,8 @@ class TestElCacheGuardaElTexto:
 
         ws = load_workbook(salida).active
         assert ws["P3"].value == "313608762||314624922"  # el PDE de antes, aprovechado
-        assert ws["P4"].value == "316003877"  # el que se volvió a leer
-        assert ws["L3"].value == "1098765432" and ws["L4"].value == "1244781967"
+        assert ws["P4"].value == "900111222"  # el que se volvió a leer
+        assert ws["L3"].value == "1098765432" and ws["L4"].value == "1099000123"
 
     def test_un_cache_danado_no_tumba_el_bot(self, tmp_path, radicacion_2026):
         cache = tmp_path / "OUT_cache_lectura.json"

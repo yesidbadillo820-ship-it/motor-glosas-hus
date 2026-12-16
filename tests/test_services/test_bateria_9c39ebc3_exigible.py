@@ -233,8 +233,16 @@ class TestElArgumentoDelSoporteAdicional:
         """La hoja de urgencias no está en la lista de internación."""
         assert CLAUSULA_DEL_EMPUJE in self._user(GLOSA_N13, DOC_N13)
 
-    def test_sin_documento_queda_como_hoy(self):
-        assert CLAUSULA_DEL_EMPUJE in self._user(GLOSA_N08, "")
+    def test_sin_documento_ya_no_se_ofrece(self):
+        """09-12-2026 (P-54, G-73): «Darlo solo cuando el motor sabe que el documento no
+        está». Sin el documento que pide la entidad, el motor no lo sabe. Antes esta
+        prueba fijaba que sí se ofrecía («queda como hoy»)."""
+        assert CLAUSULA_DEL_EMPUJE not in self._user(GLOSA_N08, "")
+
+    def test_n21_tampoco(self):
+        """P-54: la N21 no dice el servicio de forma que el motor lo reconozca, y el
+        «registro de la consulta» no es un documento que el motor empareje."""
+        assert CLAUSULA_DEL_EMPUJE not in self._user(GLOSA_N21, "REGISTRO DE LA CONSULTA")
 
     def test_la_lista_del_agente_clinico_no_se_presenta_como_la_de_la_norma(self):
         """Para el hemograma, el agente clínico lista historia clínica, RIPS y factura:

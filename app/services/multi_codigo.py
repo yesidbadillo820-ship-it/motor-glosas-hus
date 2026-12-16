@@ -41,6 +41,7 @@ from app.services.quality_gate_adapter import (
     registrar_estadistica_qg,
 )
 from app.services.routing_complejidad import detectar_complejidad_critica
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger("motor_glosas.multi_codigo")
 
@@ -827,362 +828,64 @@ def cups_del_tramo(tramo: str) -> str:
     return ""
 
 
-async def _generar_seccion_codigo(
+#: Lo que `_seccion_la_regla_y_el_cierre` le devuelve a `_generar_seccion_codigo`.
+_SALIDAS_DE_SECCION_3 = (
+    "nota_qg",
+    "texto",
+)
+
+
+async def _seccion_la_regla_y_el_cierre(
     *,
+    _hechos,
+    _limpio,
+    _modelo_forzado,
+    _regla,
+    _sin_soporte_alguno,
+    _tramo,
+    _valor_sec,
+    clausulas,
+    codigo,
+    contexto_pdf,
+    correcciones,
+    eps,
+    es_extemporanea,
+    es_ratificacion,
+    proveedores_disponibles,
+    resultado,
     servicio,
-    codigo: str,
-    codigo_principal: str,
-    todos_los_codigos: list[str],
-    texto_glosa: str,
-    eps: str,
-    valor_objetado: str,
-    contexto_pdf: str,
-    numero_factura: str | None,
-    numero_radicado: str | None,
-    dias_habiles: int | None,
-    es_extemporanea: bool,
-    es_ratificacion: bool,
-    tono: str,
-    proveedores_disponibles: set[str],
-    con_regla_del_auditor: bool = False,
-    fecha_hecho=None,
-    correcciones: list[str] | None = None,
-    primer_dia_del_servicio=None,
-) -> str | None:
-    """Genera el HTML de la sección de UN código adicional.
+    system_prompt,
+    texto_glosa,
+    user_prompt,
+    afirma_soportes=_NO_EXISTE,
+    construir_instruccion_retry=_NO_EXISTE,
+    correccion=_NO_EXISTE,
+    e=_NO_EXISTE,
+    segundo=_NO_EXISTE,
+    texto=_NO_EXISTE,
+) -> dict:
+    """La sección de un código adicional, 3 de 3: el segundo intento por la regla de la
+    causal, el texto saneado y la nota del control de calidad.
 
-    `primer_dia_del_servicio` (25-11-2026, tarea 52): el del RIPS, el mismo del
-    código principal. Con él la sección no recibe para citar la cláusula que nombra
-    una norma que ya no regía (`glosa_ia_prompts.clausulas_que_se_pueden_citar`).
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_generar_seccion_codigo`, con sus comentarios y en el
+    mismo orden.
 
-    `correcciones` (12-11-2026): la lista de «lo que el motor corrigió» del
-    escrito. Aquí se le anotan las palabras mal escritas que se arreglaron en
-    esta sección.
-
-    `fecha_hecho` (13-10-2026, batería 9c39ebc3): la fecha del servicio con que
-    se armó el código principal. Decide qué contrato regía (`get_contrato`); sin
-    ella la sección tomaba la de hoy y podía decir «FALTA LA FECHA» o nombrar un
-    contrato distinto del de la sección principal, en el mismo escrito.
-
-    Devuelve None si el bloque no pudo producirse (QG sin dictamen) —
-    el caller lo anota como fallido. Las excepciones suben al caller,
-    que también las trata como fallo del bloque (nunca del principal).
+    Devuelve, con los mismos nombres, lo que `_generar_seccion_codigo` lee después.
     """
-    # Mismo seam del flujo principal: si existe plantilla curada para el
-    # código, se usa directa (0 tokens) en vez de llamar a la IA.
-    from app.services.glosa_service import _suavizar_tono, obtener_plantilla_por_codigo
-
-    plantilla = obtener_plantilla_por_codigo(codigo)
-    if plantilla:
-        texto = _suavizar_tono(plantilla["plantilla"])
-        texto = texto.replace("\n", "<br/>").replace("*", "")
-        logger.info(f"[MULTI-CODIGO] {codigo}: plantilla curada usada (0 tokens)")
-        return _wrap_seccion_html(codigo, texto)
-
-    from app.services.glosa_ia_prompts import (
-        build_user_prompt,
-        como_ofrecer_el_soporte,
-        get_system_prompt,
-    )
-
-    # El valor de ESTE código, si el texto lo dice sin ambigüedad. Si no, se
-    # queda el de siempre (el de toda la glosa): no se inventa un reparto.
-    _reparto = valores_por_codigo(texto_glosa, todos_los_codigos)
-    _valor_sec = _reparto.get(codigo) or valor_objetado
-    if _reparto.get(codigo) and _reparto[codigo] != valor_objetado:
-        logger.info(
-            f"[MULTI-CODIGO] {codigo}: el texto le atribuye {_reparto[codigo]} "
-            f"(el valor global de la glosa es {valor_objetado})"
-        )
-
-    # El pedazo de la glosa que le toca a ESTE código ("" si no se sabe dónde
-    # termina): de ahí salen su regla, su documento y su CUPS.
-    _tramo = ""
-    try:
-        _tramo = tramo_del_codigo(texto_glosa, codigo, todos_los_codigos)
-    except Exception as e:  # noqa: BLE001 — sin pedazo, la glosa entera, como antes
-        logger.debug(f"[MULTI-CODIGO] {codigo}: pedazo de la glosa no leído: {e}")
-
-    # 09-10-2026 (revisión de la batería 1775d4c6): el cobro doble o la
-    # diferencia de cantidades que precisa la entidad en ESTA causal va en su
-    # sección, con la misma regla que recibe el código principal. 13-10-2026
-    # (batería 9c39ebc3, EF-5): se calcula antes del system prompt, que con ella
-    # deja de pedir que se le cargue la prueba a la entidad.
-    _regla = ""
-    if con_regla_del_auditor:
-        try:
-            from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
-
-            # 12-11-2026: sin su pedazo, la diferencia de cantidades dicha de otra
-            # forma puede ser de otra causal; ahí la regla va solo a la de cantidades.
-            _regla = regla_del_caso_que_decide_el_auditor(
-                _tramo or texto_glosa, codigo, la_glosa_entera_de_varias_causales=not _tramo
-            )
-        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
-            logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no calculada: {e}")
-    # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
-    # hecho que la entidad afirma en ESTA causal y que no se puede desmentir sin
-    # la historia clínica, con la misma regla del código principal. Esta sección
-    # solo lee el texto de los soportes. Revisión en contra del 14-10 (R-04):
-    # con solo la factura o el RIPS leídos, tampoco tiene la historia clínica.
-    _hechos: list[str] = []
-    _regla_hecho = ""
-    if con_regla_del_auditor:
-        try:
-            from app.services.hecho_sin_historia_clinica import (
-                hechos_del_caso,
-                historia_a_la_vista,
-                regla_para_la_ia,
-            )
-
-            if not historia_a_la_vista(contexto_pdf or ""):
-                _hechos = hechos_del_caso(_tramo or texto_glosa, [codigo], eps)
-            _regla_hecho = regla_para_la_ia(_tramo or texto_glosa, _hechos, eps) if _hechos else ""
-        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
-            logger.debug(f"[MULTI-CODIGO] {codigo}: hecho sin historia clínica no leído: {e}")
-    # 13-10-2026 (batería 9c39ebc3, BB-4, N24-1): el documento que la entidad ya
-    # nombró en ESTA causal. Solo de su pedazo: el de otra causal es otro.
-    _documento = ""
-    if _tramo:
-        try:
-            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
-
-            _documento = documento_que_ya_preciso(_tramo)
-        except Exception as e:  # noqa: BLE001 — sin el documento, como antes
-            logger.debug(f"[MULTI-CODIGO] {codigo}: documento no leído: {e}")
-    _cups_sec = cups_del_tramo(_tramo)
-
-    prefijo = codigo[:2].upper()
-    system_prompt = get_system_prompt(
-        prefijo=prefijo,
-        eps=eps,
-        fecha_hecho=fecha_hecho,
-        regla_del_caso=bool(_regla),
-        documento_que_precisa=_documento,
-    )
-    # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
-    # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).
-    # Esta sección no lleva PDF para lectura directa: solo cuenta el texto.
-    _aviso_vacio = ""
-    try:
-        from app.services.anexos_soportes import aviso_de_expediente_vacio
-
-        _aviso_vacio = aviso_de_expediente_vacio(
-            str(numero_factura or ""),
-            hay_documentos=bool((contexto_pdf or "").strip()),
-            regla_del_caso=bool(_regla),
-            documento_que_precisa=_documento,
-        )
-        if _aviso_vacio:
-            system_prompt = system_prompt + "\n\n" + _aviso_vacio
-    except Exception as e:  # noqa: BLE001 — sin el aviso la sección sale como antes
-        logger.debug(f"[MULTI-CODIGO] {codigo}: aviso de expediente vacío no inyectado: {e}")
-
-    # 09-10-2026 (revisión de la batería 1775d4c6): el mismo «sin soportes» del
-    # código principal: ni texto leído ni archivo conocido en el servidor.
-    _en_el_servidor = False
-    if not (contexto_pdf or "").strip():
-        try:
-            from app.services.anexos_soportes import el_servidor_tiene_soportes
-
-            _en_el_servidor = el_servidor_tiene_soportes(numero_factura)
-        except Exception as e:  # noqa: BLE001 — sin índice no se sabe de ninguno
-            logger.debug(f"[MULTI-CODIGO] {codigo}: servidor no consultado: {e}")
-    _sin_soporte_alguno = not (contexto_pdf or "").strip() and not _en_el_servidor
-
-    # La regla del caso (calculada arriba), en el mismo lugar de siempre.
-    if _regla:
-        system_prompt = system_prompt + "\n\n" + _regla
-    if _regla_hecho:
-        # R-08: y sin el «pago del 100 %» de la ARL que empuja a negarlo.
-        from app.services.hecho_sin_historia_clinica import con_la_regla
-
-        system_prompt = con_la_regla(system_prompt, _tramo or texto_glosa, _hechos, eps)
-
-    # Cláusulas literales del contrato filtradas por la familia del código
-    # ADICIONAL (no la del principal) — el QG también las necesita para no
-    # marcar como "fabricado" un contrato real citado.
-    clausulas: list[dict] = []
-    try:
-        from app.services.glosa_ia_prompts import get_clausulas_para_glosa
-
-        clausulas = get_clausulas_para_glosa(eps=eps, codigo_glosa=codigo, max_clausulas=5)
-    except Exception as e:
-        logger.debug(f"[MULTI-CODIGO] clausulas no disponibles para {codigo}: {e}")
-
-    # contexto_pdf recortado a presupuesto "simple" (2000 chars, mismo tope
-    # de build_user_prompt para casos de baja complejidad): la sección
-    # adicional es complementaria — mandarle 40K chars de PDF a cada código
-    # extra triplicaría el costo del análisis sin mejorar el bloque.
-    user_prompt = build_user_prompt(
-        texto_glosa=texto_glosa,
-        contexto_pdf=(contexto_pdf or "")[:2000],
-        codigo=codigo,
-        eps=eps,
-        numero_factura=numero_factura,
-        numero_radicado=numero_radicado,
-        dias_habiles=dias_habiles,
-        es_extemporanea=es_extemporanea,
-        valor_objetado=_valor_sec,
-        tono=tono,
-        clausulas_contrato=clausulas,
-        sin_soportes=bool(_aviso_vacio),
-        soportes_en_el_servidor=_en_el_servidor,
-        cups_verificado=_cups_sec or None,
-        regla_del_caso=bool(_regla),
-        documento_que_precisa=_documento,
-        hecho_sin_historia=bool(_regla_hecho),
-        # La misma fecha del servicio del código principal: con ella, el mismo
-        # contrato (o la misma nota de que no regía) en las dos secciones.
-        fecha_hecho=fecha_hecho,
-        primer_dia_del_servicio=primer_dia_del_servicio,
-    ) + construir_bloque_instruccion_adicional(
-        codigo=codigo,
-        codigo_principal=codigo_principal,
-        todos_los_codigos=todos_los_codigos,
-        valor_objetado=_valor_sec,
-        valor_es_del_codigo=bool(_reparto.get(codigo)),
-    )
-
-    # SIEMPRE vía Quality Gate (no gateado por QUALITY_GATE_ENABLED): cada
-    # bloque adicional es una llamada IA nueva sin el resto de guard-rails
-    # del flujo principal (R-CEREBRO, auto-crítica), así que el pre/post-
-    # validator es su única defensa contra valores/contratos fabricados.
-    #
-    # Ronda 17 (26-jun-2026): re-evaluar complejidad para cada código
-    # adicional. Antes el R-CEREBRO #5 corría solo sobre el código
-    # principal, así que un caso Cart-T multi-código tenía el principal
-    # en Claude y los adicionales en Llama (= alucina justo en estos
-    # casos). Ahora cada sección detecta complejidad y propaga override.
-    num_pdfs_route = (contexto_pdf or "").count("═══ DOCUMENTO:")
-    try:
-        from app.services.auto_pilot_decision import _parse_valor as _pval
-
-        valor_num = int(_pval(valor_objetado)) if valor_objetado else 0
-    except Exception:
-        valor_num = 0
-    _complejidad = detectar_complejidad_critica(
-        valor=valor_num,
-        num_pdfs=num_pdfs_route,
-        num_codigos=len(todos_los_codigos),
-        texto_glosa=texto_glosa,
-        contexto_pdf=contexto_pdf or "",
-    )
-    _modelo_forzado = None
-    if _complejidad.es_complejo and getattr(servicio, "anthropic_key", None):
-        _modelo_forzado = getattr(servicio, "anthropic_model", None) or "claude-sonnet-5"
-        logger.warning(
-            f"[MULTI-CODIGO] {codigo}: FORZANDO ANTHROPIC en sección adicional "
-            f"({', '.join(_complejidad.motivos)}) — modelo={_modelo_forzado}"
-        )
-
-    resultado = await ejecutar_con_quality_gate(
-        servicio=servicio,
-        eps=eps,
-        codigo_glosa=codigo,
-        valor_objetado=_valor_sec,
-        texto_glosa=texto_glosa,
-        es_ratificacion=es_ratificacion,
-        es_extemporanea=es_extemporanea,
-        system_prompt=system_prompt,
-        user_prompt=user_prompt,
-        glosa_id=None,
-        proveedores_disponibles=proveedores_disponibles,
-        clausulas_contrato=clausulas,
-        modelo_override_forzado=_modelo_forzado,
-        contexto_pdf=contexto_pdf or "",
-        origen="varios códigos",
-    )
-    try:
-        registrar_estadistica_qg(resultado)
-    except Exception:
-        pass  # adorno: la estadística del control de calidad es para el tablero; el dictamen sigue
-
-    if resultado.estado == "RECHAZADO_PRE" or not (resultado.dictamen_final or "").strip():
-        logger.warning(
-            f"[MULTI-CODIGO] {codigo}: QG sin dictamen utilizable "
-            f"(estado={resultado.estado}) — bloque marcado para respuesta manual."
-        )
-        return None
-
-    # 09-10-2026 (batería 1775d4c6, N24-1 y N24-2) — EL SEGUNDO INTENTO, TAMBIÉN
-    # AQUÍ. Sin ningún soporte leído, la sección que dice que un documento está en
-    # el expediente deja todo el escrito NO LISTO (decisión de Yesid del 09-10), y
-    # el código principal se lo pide corregir a la IA pero las secciones no: en
-    # N24 la radiografía «INTEGRADA EN EL EXPEDIENTE INSTITUCIONAL» salió así en
-    # las tres vueltas con «Segundo intento: no se pidió». Se pide una vez, y solo
-    # se cambia si la nueva ya no lo afirma. Se mira el texto ya limpio, el que
-    # va al papel (revisión del 09-10): un «SE ANEXAN…» que la limpieza corta
-    # después de la petición no vale otra llamada a la IA.
-    def _limpio(dictamen_final: str) -> str:
-        return _sanitizar_argumento(
-            dictamen_final,
-            eps=eps,
-            es_ratificacion=es_ratificacion,
-            es_extemporanea=es_extemporanea,
-            codigo=codigo,
-            valor_objetado=_valor_sec,
-        )
-
-    if _sin_soporte_alguno:
-        from app.services.few_shot_gold import afirma_soportes
-        from app.services.validador_dictamen import construir_instruccion_retry
-
-        if afirma_soportes(_limpio(resultado.dictamen_final)):
-            logger.warning(
-                f"[MULTI-CODIGO] {codigo}: la sección afirma soportes sin ninguno a la "
-                "vista — se le pide corregirlo"
-            )
-            correccion = construir_instruccion_retry(
-                [
-                    {
-                        "regla": "afirma_soportes_sin_soportes",
-                        "mensaje": (
-                            "El escrito dice que un soporte está en el expediente o que se "
-                            "adjuntó, y a este análisis no se le adjuntó ningún soporte."
-                        ),
-                        "sugerencia": (
-                            "No digas que un documento está, reposa, consta o se adjuntó: "
-                            "nadie lo ha visto. Contesta con lo que sí está en el caso y "
-                            + como_ofrecer_el_soporte(bool(_regla), _documento)
-                            + "."
-                        ),
-                    }
-                ]
-            )
-            try:
-                segundo = await ejecutar_con_quality_gate(
-                    servicio=servicio,
-                    eps=eps,
-                    codigo_glosa=codigo,
-                    valor_objetado=_valor_sec,
-                    texto_glosa=texto_glosa,
-                    es_ratificacion=es_ratificacion,
-                    es_extemporanea=es_extemporanea,
-                    system_prompt=system_prompt,
-                    user_prompt=user_prompt + correccion,
-                    glosa_id=None,
-                    proveedores_disponibles=proveedores_disponibles,
-                    clausulas_contrato=clausulas,
-                    modelo_override_forzado=_modelo_forzado,
-                    contexto_pdf=contexto_pdf or "",
-                    origen="varios códigos",
-                )
-                if (
-                    segundo.estado != "RECHAZADO_PRE"
-                    and (segundo.dictamen_final or "").strip()
-                    and not afirma_soportes(_limpio(segundo.dictamen_final))
-                ):
-                    resultado = segundo
-                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento quitó la afirmación")
-                else:
-                    logger.warning(
-                        f"[MULTI-CODIGO] {codigo}: el segundo intento no la quitó; se queda "
-                        "el primero"
-                    )
-            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
-                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
-
+    # Lo que no existía en `_generar_seccion_codigo` tampoco existe aquí.
+    if afirma_soportes is _NO_EXISTE:
+        del afirma_soportes
+    if construir_instruccion_retry is _NO_EXISTE:
+        del construir_instruccion_retry
+    if correccion is _NO_EXISTE:
+        del correccion
+    if e is _NO_EXISTE:
+        del e
+    if segundo is _NO_EXISTE:
+        del segundo
+    if texto is _NO_EXISTE:
+        del texto
     # 14-10-2026 (decisión de Yesid del 14-10, «Si lo niega, segundo intento y NO
     # LISTO»; revisión en contra, R-07). La sección que niega el hecho de SU
     # causal quedaba NO LISTO de una vez, sin el segundo intento que sí recibe el
@@ -1373,6 +1076,568 @@ async def _generar_seccion_codigo(
         f"(estado={resultado.estado}, score={resultado.score_final}, "
         f"modelo={resultado.modelo_final})"
     )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_SECCION_3}
+
+
+#: Lo que `_seccion_sin_soporte_y_los_hechos` le devuelve a `_generar_seccion_codigo`.
+_SALIDAS_DE_SECCION_2 = (
+    "_limpio",
+    "resultado",
+    "afirma_soportes",
+    "construir_instruccion_retry",
+    "correccion",
+    "e",
+    "segundo",
+)
+
+
+async def _seccion_sin_soporte_y_los_hechos(
+    *,
+    _documento,
+    _modelo_forzado,
+    _regla,
+    _sin_soporte_alguno,
+    _valor_sec,
+    clausulas,
+    codigo,
+    como_ofrecer_el_soporte,
+    contexto_pdf,
+    eps,
+    es_extemporanea,
+    es_ratificacion,
+    proveedores_disponibles,
+    resultado,
+    servicio,
+    system_prompt,
+    texto_glosa,
+    user_prompt,
+    e=_NO_EXISTE,
+) -> dict:
+    """La sección de un código adicional, 2 de 3: el segundo intento cuando no hay soporte
+    alguno y cuando se afirman hechos sin respaldo.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_generar_seccion_codigo`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_generar_seccion_codigo` lee después.
+    """
+    # Lo que no existía en `_generar_seccion_codigo` tampoco existe aquí.
+    if e is _NO_EXISTE:
+        del e
+
+    # 09-10-2026 (batería 1775d4c6, N24-1 y N24-2) — EL SEGUNDO INTENTO, TAMBIÉN
+    # AQUÍ. Sin ningún soporte leído, la sección que dice que un documento está en
+    # el expediente deja todo el escrito NO LISTO (decisión de Yesid del 09-10), y
+    # el código principal se lo pide corregir a la IA pero las secciones no: en
+    # N24 la radiografía «INTEGRADA EN EL EXPEDIENTE INSTITUCIONAL» salió así en
+    # las tres vueltas con «Segundo intento: no se pidió». Se pide una vez, y solo
+    # se cambia si la nueva ya no lo afirma. Se mira el texto ya limpio, el que
+    # va al papel (revisión del 09-10): un «SE ANEXAN…» que la limpieza corta
+    # después de la petición no vale otra llamada a la IA.
+    def _limpio(dictamen_final: str) -> str:
+        return _sanitizar_argumento(
+            dictamen_final,
+            eps=eps,
+            es_ratificacion=es_ratificacion,
+            es_extemporanea=es_extemporanea,
+            codigo=codigo,
+            valor_objetado=_valor_sec,
+        )
+
+    if _sin_soporte_alguno:
+        from app.services.few_shot_gold import afirma_soportes
+        from app.services.validador_dictamen import construir_instruccion_retry
+
+        if afirma_soportes(_limpio(resultado.dictamen_final)):
+            logger.warning(
+                f"[MULTI-CODIGO] {codigo}: la sección afirma soportes sin ninguno a la "
+                "vista — se le pide corregirlo"
+            )
+            correccion = construir_instruccion_retry(
+                [
+                    {
+                        "regla": "afirma_soportes_sin_soportes",
+                        "mensaje": (
+                            "El escrito dice que un soporte está en el expediente o que se "
+                            "adjuntó, y a este análisis no se le adjuntó ningún soporte."
+                        ),
+                        "sugerencia": (
+                            "No digas que un documento está, reposa, consta o se adjuntó: "
+                            "nadie lo ha visto. Contesta con lo que sí está en el caso y "
+                            + como_ofrecer_el_soporte(bool(_regla), _documento)
+                            + "."
+                        ),
+                    }
+                ]
+            )
+            try:
+                segundo = await ejecutar_con_quality_gate(
+                    servicio=servicio,
+                    eps=eps,
+                    codigo_glosa=codigo,
+                    valor_objetado=_valor_sec,
+                    texto_glosa=texto_glosa,
+                    es_ratificacion=es_ratificacion,
+                    es_extemporanea=es_extemporanea,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt + correccion,
+                    glosa_id=None,
+                    proveedores_disponibles=proveedores_disponibles,
+                    clausulas_contrato=clausulas,
+                    modelo_override_forzado=_modelo_forzado,
+                    contexto_pdf=contexto_pdf or "",
+                    origen="varios códigos",
+                )
+                if (
+                    segundo.estado != "RECHAZADO_PRE"
+                    and (segundo.dictamen_final or "").strip()
+                    and not afirma_soportes(_limpio(segundo.dictamen_final))
+                ):
+                    resultado = segundo
+                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento quitó la afirmación")
+                else:
+                    logger.warning(
+                        f"[MULTI-CODIGO] {codigo}: el segundo intento no la quitó; se queda "
+                        "el primero"
+                    )
+            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
+                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_SECCION_2}
+
+
+#: Lo que `_seccion_el_pedido_a_la_ia` le devuelve a `_generar_seccion_codigo`.
+_SALIDAS_DE_SECCION_1 = (
+    "_documento",
+    "_hechos",
+    "_modelo_forzado",
+    "_regla",
+    "_sin_soporte_alguno",
+    "_tramo",
+    "_valor_sec",
+    "clausulas",
+    "como_ofrecer_el_soporte",
+    "system_prompt",
+    "user_prompt",
+    "e",
+)
+
+
+def _seccion_el_pedido_a_la_ia(
+    *,
+    codigo,
+    codigo_principal,
+    con_regla_del_auditor,
+    contexto_pdf,
+    dias_habiles,
+    eps,
+    es_extemporanea,
+    fecha_hecho,
+    numero_factura,
+    numero_radicado,
+    primer_dia_del_servicio,
+    servicio,
+    texto_glosa,
+    todos_los_codigos,
+    tono,
+    valor_objetado,
+) -> dict:
+    """La sección de un código adicional, 1 de 3: el reparto de la glosa, la regla del
+    auditor, el pedido a la IA (system y user) y la complejidad.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_generar_seccion_codigo`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_generar_seccion_codigo` lee después.
+    """
+    from app.services.glosa_ia_prompts import (
+        build_user_prompt,
+        como_ofrecer_el_soporte,  # noqa: F401 (sale del tramo por _SALIDAS_DE_SECCION_1)
+        get_system_prompt,
+    )
+
+    # El valor de ESTE código, si el texto lo dice sin ambigüedad. Si no, se
+    # queda el de siempre (el de toda la glosa): no se inventa un reparto.
+    _reparto = valores_por_codigo(texto_glosa, todos_los_codigos)
+    _valor_sec = _reparto.get(codigo) or valor_objetado
+    if _reparto.get(codigo) and _reparto[codigo] != valor_objetado:
+        logger.info(
+            f"[MULTI-CODIGO] {codigo}: el texto le atribuye {_reparto[codigo]} "
+            f"(el valor global de la glosa es {valor_objetado})"
+        )
+
+    # El pedazo de la glosa que le toca a ESTE código ("" si no se sabe dónde
+    # termina): de ahí salen su regla, su documento y su CUPS.
+    _tramo = ""
+    try:
+        _tramo = tramo_del_codigo(texto_glosa, codigo, todos_los_codigos)
+    except Exception as e:  # noqa: BLE001 — sin pedazo, la glosa entera, como antes
+        logger.debug(f"[MULTI-CODIGO] {codigo}: pedazo de la glosa no leído: {e}")
+
+    # 09-10-2026 (revisión de la batería 1775d4c6): el cobro doble o la
+    # diferencia de cantidades que precisa la entidad en ESTA causal va en su
+    # sección, con la misma regla que recibe el código principal. 13-10-2026
+    # (batería 9c39ebc3, EF-5): se calcula antes del system prompt, que con ella
+    # deja de pedir que se le cargue la prueba a la entidad.
+    _regla = ""
+    if con_regla_del_auditor:
+        try:
+            from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
+
+            # 12-11-2026: sin su pedazo, la diferencia de cantidades dicha de otra
+            # forma puede ser de otra causal; ahí la regla va solo a la de cantidades.
+            _regla = regla_del_caso_que_decide_el_auditor(
+                _tramo or texto_glosa, codigo, la_glosa_entera_de_varias_causales=not _tramo
+            )
+        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no calculada: {e}")
+    # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
+    # hecho que la entidad afirma en ESTA causal y que no se puede desmentir sin
+    # la historia clínica, con la misma regla del código principal. Esta sección
+    # solo lee el texto de los soportes. Revisión en contra del 14-10 (R-04):
+    # con solo la factura o el RIPS leídos, tampoco tiene la historia clínica.
+    _hechos: list[str] = []
+    _regla_hecho = ""
+    if con_regla_del_auditor:
+        try:
+            from app.services.hecho_sin_historia_clinica import (
+                hechos_del_caso,
+                historia_a_la_vista,
+                regla_para_la_ia,
+            )
+
+            if not historia_a_la_vista(contexto_pdf or ""):
+                _hechos = hechos_del_caso(_tramo or texto_glosa, [codigo], eps)
+            _regla_hecho = regla_para_la_ia(_tramo or texto_glosa, _hechos, eps) if _hechos else ""
+        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: hecho sin historia clínica no leído: {e}")
+    # 13-10-2026 (batería 9c39ebc3, BB-4, N24-1): el documento que la entidad ya
+    # nombró en ESTA causal. Solo de su pedazo: el de otra causal es otro.
+    _documento = ""
+    if _tramo:
+        try:
+            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+            _documento = documento_que_ya_preciso(_tramo)
+        except Exception as e:  # noqa: BLE001 — sin el documento, como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: documento no leído: {e}")
+    _cups_sec = cups_del_tramo(_tramo)
+
+    prefijo = codigo[:2].upper()
+    system_prompt = get_system_prompt(
+        prefijo=prefijo,
+        eps=eps,
+        fecha_hecho=fecha_hecho,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
+        # P-61 (09-12-2026): el mismo texto que recibe el user prompt.
+        texto_glosa=texto_glosa,
+    )
+    # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
+    # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).
+    # Esta sección no lleva PDF para lectura directa: solo cuenta el texto.
+    _aviso_vacio = ""
+    try:
+        from app.services.anexos_soportes import aviso_de_expediente_vacio
+
+        _aviso_vacio = aviso_de_expediente_vacio(
+            str(numero_factura or ""),
+            hay_documentos=bool((contexto_pdf or "").strip()),
+            regla_del_caso=bool(_regla),
+            documento_que_precisa=_documento,
+        )
+        if _aviso_vacio:
+            system_prompt = system_prompt + "\n\n" + _aviso_vacio
+    except Exception as e:  # noqa: BLE001 — sin el aviso la sección sale como antes
+        logger.debug(f"[MULTI-CODIGO] {codigo}: aviso de expediente vacío no inyectado: {e}")
+
+    # 09-10-2026 (revisión de la batería 1775d4c6): el mismo «sin soportes» del
+    # código principal: ni texto leído ni archivo conocido en el servidor.
+    _en_el_servidor = False
+    if not (contexto_pdf or "").strip():
+        try:
+            from app.services.anexos_soportes import el_servidor_tiene_soportes
+
+            _en_el_servidor = el_servidor_tiene_soportes(numero_factura)
+        except Exception as e:  # noqa: BLE001 — sin índice no se sabe de ninguno
+            logger.debug(f"[MULTI-CODIGO] {codigo}: servidor no consultado: {e}")
+    _sin_soporte_alguno = not (contexto_pdf or "").strip() and not _en_el_servidor
+
+    # La regla del caso (calculada arriba), en el mismo lugar de siempre.
+    if _regla:
+        system_prompt = system_prompt + "\n\n" + _regla
+    if _regla_hecho:
+        # R-08: y sin el «pago del 100 %» de la ARL que empuja a negarlo.
+        from app.services.hecho_sin_historia_clinica import con_la_regla
+
+        system_prompt = con_la_regla(system_prompt, _tramo or texto_glosa, _hechos, eps)
+
+    # Cláusulas literales del contrato filtradas por la familia del código
+    # ADICIONAL (no la del principal) — el QG también las necesita para no
+    # marcar como "fabricado" un contrato real citado.
+    clausulas: list[dict] = []
+    try:
+        from app.services.glosa_ia_prompts import get_clausulas_para_glosa
+
+        clausulas = get_clausulas_para_glosa(eps=eps, codigo_glosa=codigo, max_clausulas=5)
+    except Exception as e:
+        logger.debug(f"[MULTI-CODIGO] clausulas no disponibles para {codigo}: {e}")
+
+    # contexto_pdf recortado a presupuesto "simple" (2000 chars, mismo tope
+    # de build_user_prompt para casos de baja complejidad): la sección
+    # adicional es complementaria — mandarle 40K chars de PDF a cada código
+    # extra triplicaría el costo del análisis sin mejorar el bloque.
+    user_prompt = build_user_prompt(
+        texto_glosa=texto_glosa,
+        contexto_pdf=(contexto_pdf or "")[:2000],
+        codigo=codigo,
+        eps=eps,
+        numero_factura=numero_factura,
+        numero_radicado=numero_radicado,
+        dias_habiles=dias_habiles,
+        es_extemporanea=es_extemporanea,
+        valor_objetado=_valor_sec,
+        tono=tono,
+        clausulas_contrato=clausulas,
+        sin_soportes=bool(_aviso_vacio),
+        soportes_en_el_servidor=_en_el_servidor,
+        cups_verificado=_cups_sec or None,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
+        hecho_sin_historia=bool(_regla_hecho),
+        # La misma fecha del servicio del código principal: con ella, el mismo
+        # contrato (o la misma nota de que no regía) en las dos secciones.
+        fecha_hecho=fecha_hecho,
+        primer_dia_del_servicio=primer_dia_del_servicio,
+    ) + construir_bloque_instruccion_adicional(
+        codigo=codigo,
+        codigo_principal=codigo_principal,
+        todos_los_codigos=todos_los_codigos,
+        valor_objetado=_valor_sec,
+        valor_es_del_codigo=bool(_reparto.get(codigo)),
+    )
+
+    # SIEMPRE vía Quality Gate (no gateado por QUALITY_GATE_ENABLED): cada
+    # bloque adicional es una llamada IA nueva sin el resto de guard-rails
+    # del flujo principal (R-CEREBRO, auto-crítica), así que el pre/post-
+    # validator es su única defensa contra valores/contratos fabricados.
+    #
+    # Ronda 17 (26-jun-2026): re-evaluar complejidad para cada código
+    # adicional. Antes el R-CEREBRO #5 corría solo sobre el código
+    # principal, así que un caso Cart-T multi-código tenía el principal
+    # en Claude y los adicionales en Llama (= alucina justo en estos
+    # casos). Ahora cada sección detecta complejidad y propaga override.
+    num_pdfs_route = (contexto_pdf or "").count("═══ DOCUMENTO:")
+    try:
+        from app.services.auto_pilot_decision import _parse_valor as _pval
+
+        valor_num = int(_pval(valor_objetado)) if valor_objetado else 0
+    except Exception:
+        valor_num = 0
+    _complejidad = detectar_complejidad_critica(
+        valor=valor_num,
+        num_pdfs=num_pdfs_route,
+        num_codigos=len(todos_los_codigos),
+        texto_glosa=texto_glosa,
+        contexto_pdf=contexto_pdf or "",
+    )
+    _modelo_forzado = None
+    if _complejidad.es_complejo and getattr(servicio, "anthropic_key", None):
+        _modelo_forzado = getattr(servicio, "anthropic_model", None) or "claude-sonnet-5"
+        logger.warning(
+            f"[MULTI-CODIGO] {codigo}: FORZANDO ANTHROPIC en sección adicional "
+            f"({', '.join(_complejidad.motivos)}) — modelo={_modelo_forzado}"
+        )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_SECCION_1}
+
+
+async def _generar_seccion_codigo(
+    *,
+    servicio,
+    codigo: str,
+    codigo_principal: str,
+    todos_los_codigos: list[str],
+    texto_glosa: str,
+    eps: str,
+    valor_objetado: str,
+    contexto_pdf: str,
+    numero_factura: str | None,
+    numero_radicado: str | None,
+    dias_habiles: int | None,
+    es_extemporanea: bool,
+    es_ratificacion: bool,
+    tono: str,
+    proveedores_disponibles: set[str],
+    con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
+    correcciones: list[str] | None = None,
+    primer_dia_del_servicio=None,
+) -> str | None:
+    """Genera el HTML de la sección de UN código adicional.
+
+    `primer_dia_del_servicio` (25-11-2026, tarea 52): el del RIPS, el mismo del
+    código principal. Con él la sección no recibe para citar la cláusula que nombra
+    una norma que ya no regía (`glosa_ia_prompts.clausulas_que_se_pueden_citar`).
+
+    `correcciones` (12-11-2026): la lista de «lo que el motor corrigió» del
+    escrito. Aquí se le anotan las palabras mal escritas que se arreglaron en
+    esta sección.
+
+    `fecha_hecho` (13-10-2026, batería 9c39ebc3): la fecha del servicio con que
+    se armó el código principal. Decide qué contrato regía (`get_contrato`); sin
+    ella la sección tomaba la de hoy y podía decir «FALTA LA FECHA» o nombrar un
+    contrato distinto del de la sección principal, en el mismo escrito.
+
+    Devuelve None si el bloque no pudo producirse (QG sin dictamen) —
+    el caller lo anota como fallido. Las excepciones suben al caller,
+    que también las trata como fallo del bloque (nunca del principal).
+    """
+    # Mismo seam del flujo principal: si existe plantilla curada para el
+    # código, se usa directa (0 tokens) en vez de llamar a la IA.
+    from app.services.glosa_service import _suavizar_tono, obtener_plantilla_por_codigo
+
+    plantilla = obtener_plantilla_por_codigo(codigo)
+    if plantilla:
+        texto = _suavizar_tono(plantilla["plantilla"])
+        texto = texto.replace("\n", "<br/>").replace("*", "")
+        logger.info(f"[MULTI-CODIGO] {codigo}: plantilla curada usada (0 tokens)")
+        return _wrap_seccion_html(codigo, texto)
+
+    # Fase 2b: movido tal cual a `_seccion_el_pedido_a_la_ia`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _seccion_1 = _seccion_el_pedido_a_la_ia(
+        codigo=codigo,
+        codigo_principal=codigo_principal,
+        con_regla_del_auditor=con_regla_del_auditor,
+        contexto_pdf=contexto_pdf,
+        dias_habiles=dias_habiles,
+        eps=eps,
+        es_extemporanea=es_extemporanea,
+        fecha_hecho=fecha_hecho,
+        numero_factura=numero_factura,
+        numero_radicado=numero_radicado,
+        primer_dia_del_servicio=primer_dia_del_servicio,
+        servicio=servicio,
+        texto_glosa=texto_glosa,
+        todos_los_codigos=todos_los_codigos,
+        tono=tono,
+        valor_objetado=valor_objetado,
+    )
+    _documento = _seccion_1["_documento"]
+    _hechos = _seccion_1["_hechos"]
+    _modelo_forzado = _seccion_1["_modelo_forzado"]
+    _regla = _seccion_1["_regla"]
+    _sin_soporte_alguno = _seccion_1["_sin_soporte_alguno"]
+    _tramo = _seccion_1["_tramo"]
+    _valor_sec = _seccion_1["_valor_sec"]
+    clausulas = _seccion_1["clausulas"]
+    como_ofrecer_el_soporte = _seccion_1["como_ofrecer_el_soporte"]
+    system_prompt = _seccion_1["system_prompt"]
+    user_prompt = _seccion_1["user_prompt"]
+    if _seccion_1["e"] is not _NO_EXISTE:
+        e = _seccion_1["e"]
+
+    resultado = await ejecutar_con_quality_gate(
+        servicio=servicio,
+        eps=eps,
+        codigo_glosa=codigo,
+        valor_objetado=_valor_sec,
+        texto_glosa=texto_glosa,
+        es_ratificacion=es_ratificacion,
+        es_extemporanea=es_extemporanea,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        glosa_id=None,
+        proveedores_disponibles=proveedores_disponibles,
+        clausulas_contrato=clausulas,
+        modelo_override_forzado=_modelo_forzado,
+        contexto_pdf=contexto_pdf or "",
+        origen="varios códigos",
+    )
+    try:
+        registrar_estadistica_qg(resultado)
+    except Exception:
+        pass  # adorno: la estadística del control de calidad es para el tablero; el dictamen sigue
+
+    if resultado.estado == "RECHAZADO_PRE" or not (resultado.dictamen_final or "").strip():
+        logger.warning(
+            f"[MULTI-CODIGO] {codigo}: QG sin dictamen utilizable "
+            f"(estado={resultado.estado}) — bloque marcado para respuesta manual."
+        )
+        return None
+
+    # Fase 2b: movido tal cual a `_seccion_sin_soporte_y_los_hechos`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _seccion_2 = await _seccion_sin_soporte_y_los_hechos(
+        _documento=_documento,
+        _modelo_forzado=_modelo_forzado,
+        _regla=_regla,
+        _sin_soporte_alguno=_sin_soporte_alguno,
+        _valor_sec=_valor_sec,
+        clausulas=clausulas,
+        codigo=codigo,
+        como_ofrecer_el_soporte=como_ofrecer_el_soporte,
+        contexto_pdf=contexto_pdf,
+        eps=eps,
+        es_extemporanea=es_extemporanea,
+        es_ratificacion=es_ratificacion,
+        proveedores_disponibles=proveedores_disponibles,
+        resultado=resultado,
+        servicio=servicio,
+        system_prompt=system_prompt,
+        texto_glosa=texto_glosa,
+        user_prompt=user_prompt,
+        e=locals().get("e", _NO_EXISTE),
+    )
+    _limpio = _seccion_2["_limpio"]
+    resultado = _seccion_2["resultado"]
+    if _seccion_2["afirma_soportes"] is not _NO_EXISTE:
+        afirma_soportes = _seccion_2["afirma_soportes"]
+    if _seccion_2["construir_instruccion_retry"] is not _NO_EXISTE:
+        construir_instruccion_retry = _seccion_2["construir_instruccion_retry"]
+    if _seccion_2["correccion"] is not _NO_EXISTE:
+        correccion = _seccion_2["correccion"]
+    if _seccion_2["e"] is not _NO_EXISTE:
+        e = _seccion_2["e"]
+    if _seccion_2["segundo"] is not _NO_EXISTE:
+        segundo = _seccion_2["segundo"]
+
+    # Fase 2b: movido tal cual a `_seccion_la_regla_y_el_cierre`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _seccion_3 = await _seccion_la_regla_y_el_cierre(
+        _hechos=_hechos,
+        _limpio=_limpio,
+        _modelo_forzado=_modelo_forzado,
+        _regla=_regla,
+        _sin_soporte_alguno=_sin_soporte_alguno,
+        _tramo=_tramo,
+        _valor_sec=_valor_sec,
+        clausulas=clausulas,
+        codigo=codigo,
+        contexto_pdf=contexto_pdf,
+        correcciones=correcciones,
+        eps=eps,
+        es_extemporanea=es_extemporanea,
+        es_ratificacion=es_ratificacion,
+        proveedores_disponibles=proveedores_disponibles,
+        resultado=resultado,
+        servicio=servicio,
+        system_prompt=system_prompt,
+        texto_glosa=texto_glosa,
+        user_prompt=user_prompt,
+        afirma_soportes=locals().get("afirma_soportes", _NO_EXISTE),
+        construir_instruccion_retry=locals().get("construir_instruccion_retry", _NO_EXISTE),
+        correccion=locals().get("correccion", _NO_EXISTE),
+        e=locals().get("e", _NO_EXISTE),
+        segundo=locals().get("segundo", _NO_EXISTE),
+        texto=locals().get("texto", _NO_EXISTE),
+    )
+    nota_qg = _seccion_3["nota_qg"]
+    texto = _seccion_3["texto"]
     return _wrap_seccion_html(codigo, texto, nota_qg)
 
 

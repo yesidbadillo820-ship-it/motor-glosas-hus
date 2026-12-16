@@ -834,3 +834,49 @@ def test_el_bot_de_windows_busca_el_python_del_motor_y_conserva_crlf():
     assert "tools\\auditoria_documental\\relacionar.py %*" in texto
     assert "sesion normal" in texto.lower()
     assert "pause" in texto
+
+
+# ── El archivo de facturación de la Clínica (09-12-2026) ─────────────────────
+
+
+@pytest.mark.parametrize(
+    "nombre,numero",
+    [
+        ("139632.pdf", "139632"),
+        ("CGU183478.pdf", "183478"),
+        ("cgu-183478_2.pdf", "183478"),
+        ("CGU 183478.PDF", "183478"),
+        ("CONSOLIDADO FACTURACION/FACTURAS/139632.pdf", "139632"),
+        ("139632.pdf.pdf", "139632"),
+        # La forma de la acreencia no es del archivo de la Clínica: la cuenta `relacionar`.
+        ("D07_804006936_139632.pdf", None),
+        ("D07_804006936_CGU_183132_1.pdf", None),
+        # Ni otros nombres que traen un número.
+        ("RADICACION CUENTAS_1.pdf", None),
+        ("HISTORIA 150000.pdf", None),
+        ("1396321.pdf", None),
+        ("13963.pdf", None),
+        ("139632.zip", None),
+    ],
+)
+def test_reconoce_el_pdf_con_solo_el_numero_de_la_factura(nombre, numero):
+    assert rl.factura_con_solo_el_numero(nombre) == numero
+
+
+def test_los_pdf_con_solo_el_numero_son_los_de_fuera_de_la_acreencia():
+    def doc(nombre, origen, tamano=10, extension="pdf"):
+        return {"nombre": nombre, "origen": origen, "tamano": tamano, "extension": extension}
+
+    docs = [
+        doc("139632.pdf", 4),
+        doc("CGU183478.pdf", 4),
+        doc("150000.pdf", 2),  # en la descarga de la acreencia: no es de la Clínica
+        doc("139700.pdf", 4),  # no está entre las buscadas
+        doc("183479.pdf", 4, tamano=0),  # vacío
+        doc("D07_804006936_139632.pdf", 4),  # la forma de la acreencia
+    ]
+    hallados = rl.pdfs_con_solo_el_numero(docs, {"139632", "183478", "150000", "183479"}, {2})
+    assert {n: [d["nombre"] for d in v] for n, v in hallados.items()} == {
+        "139632": ["139632.pdf"],
+        "183478": ["CGU183478.pdf"],
+    }

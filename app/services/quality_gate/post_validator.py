@@ -26,10 +26,25 @@ from typing import Literal
 # AFIRMACIÓN…" o "EL ART. EN ESTE SENTIDO"). Sólo cuenta como problema si
 # tras el "Art." NO viene un dígito (con tolerancia de hasta 3 caracteres
 # de puntuación/espacio).
+#
+# 10-12-2026 (HUS0000580254, FAMISANAR). Entre el nombre de la norma y su número
+# puede ir otra palabra sin que la cita quede colgando: «LEY ESTATUTARIA 1751»,
+# «DECRETO LEY 1281», «DECRETO ÚNICO REGLAMENTARIO 780», «CIRCULAR EXTERNA 047»,
+# «CIRCULAR EXTERNA CONJUNTA 34», y el «NÚMERO», «No.» o «N.°» de los textos
+# oficiales («DECRETO NÚMERO 780 DE 2016»). Y «el acuerdo de voluntades» o «el
+# acuerdo contractual» es el contrato, no una norma sin número. Hasta ese día «DE LA
+# LEY ESTATUTARIA 1751 DE 2015» contaba como colgante: el gate pedía el escrito tres
+# veces, ninguna versión pasaba y el CL0101 de esa factura quedó NO LISTO.
+_ANTES_DEL_NUMERO = (
+    r"(?:(?:estatutaria|org[áa]nica|ley|[úu]nico|reglamentario|legislativo"
+    r"|externa|conjunta)\s+){0,3}"
+    r"(?:(?:n[úu]mero|nro\.?|no\.|n\.?\s?[°º])\s*)?"
+)
 _PAT_REFERENCIA_COLGANTE = re.compile(
     r"\b(?:el|la|del|de\s+la)\s+"
-    r"(?:Art(?:[íi]culo)?\.?|Ley|Decreto|Resoluci[óo]n|Acuerdo|Circular)"
-    r"[\.\,\;:\s]{1,3}(?![0-9])(?:[A-ZÁÉÍÓÚÑa-záéíóúñ]|$)",
+    r"(?:Art(?:[íi]culo)?\.?|Ley|Decreto|Resoluci[óo]n"
+    r"|Acuerdo(?!\s+(?:de\s+voluntades|contractual)\b)|Circular)"
+    r"[\.\,\;:\s]{1,3}(?!" + _ANTES_DEL_NUMERO + r"[0-9])(?:[A-ZÁÉÍÓÚÑa-záéíóúñ]|$)",
     re.IGNORECASE,
 )
 
@@ -85,8 +100,43 @@ class PostValidationResult:
         return not self.aprobado or self.score < 70
 
 
+# 27-08-2026 — UNA NORMA QUE NO SE PUDO COMPROBAR NO SE APRUEBA SOLA.
+# Ese día se bajó de ALTA a MEDIA el aviso de «no está en el corpus»,
+# porque decirle al auditor que la Resolución 839 de 2017 «no existe»
+# —cuando existe y es pertinente— le quita credibilidad al sello. Pero el
+# mensaje es una cosa y la puerta es otra: el prompt le dice al modelo qué
+# normas usar, y todas están en el corpus. Citar una de fuera es salirse
+# del guion, y eso merece ojos humanos antes de radicar. Si se dejara pasar
+# como simple aviso, un dictamen con derecho que nadie pudo comprobar
+# saldría aprobado solo — que es exactamente lo que pasó en agosto.
+_SIN_COMPROBAR = frozenset({"NORMA_SIN_VERIFICAR"})
+
+
+def es_cita_grave(issue: dict) -> bool:
+    """Si un hallazgo del revisor de citas frena el escrito en el gate.
+
+    Lo grave es la severidad ALTA y la norma que no se pudo comprobar. Es la regla de
+    `check_citas_verificadas`, y la misma con que el freno se vuelve a mirar sobre el
+    texto final (`quality_gate_adapter.frenos_sobre_el_texto_final`, 10-12-2026).
+    """
+    return issue.get("severidad") == "ALTA" or issue.get("tipo") in _SIN_COMPROBAR
+
+
+def citas_graves(texto: str, eps: str | None = None, texto_glosa: str | None = None) -> list[str]:
+    """Las citas que frenarían este texto en el gate, como las nombra el revisor."""
+    from app.services.citation_verifier import verificar_citas
+
+    reporte = verificar_citas(texto or "", eps=eps, texto_glosa=texto_glosa)
+    return [str(i.get("cita") or "") for i in reporte.get("issues", []) if es_cita_grave(i)]
+
+
+def razon_de_citas_graves(citas: list[str]) -> str:
+    """El motivo de la revisión de citas cuando frena: cuántas y hasta tres de ejemplo."""
+    return f"{len(citas)} cita(s) GRAVE(s) inválida(s): {', '.join(citas[:3])}"
+
+
 def check_citas_verificadas(
-    texto: str, eps: str | None = None
+    texto: str, eps: str | None = None, texto_glosa: str | None = None
 ) -> tuple[PostCheckResult, list[dict]]:
     """Verifica que TODAS las citas existan en el corpus normativo cargado.
 
@@ -104,37 +154,26 @@ def check_citas_verificadas(
             [],
         )
 
-    reporte = verificar_citas(texto or "", eps=eps)
-    # 27-08-2026 — UNA NORMA QUE NO SE PUDO COMPROBAR NO SE APRUEBA SOLA.
-    # Ese día se bajó de ALTA a MEDIA el aviso de «no está en el corpus»,
-    # porque decirle al auditor que la Resolución 839 de 2017 «no existe»
-    # —cuando existe y es pertinente— le quita credibilidad al sello. Pero el
-    # mensaje es una cosa y la puerta es otra: el prompt le dice al modelo qué
-    # normas usar, y todas están en el corpus. Citar una de fuera es salirse
-    # del guion, y eso merece ojos humanos antes de radicar. Si se dejara pasar
-    # como simple aviso, un dictamen con derecho que nadie pudo comprobar
-    # saldría aprobado solo — que es exactamente lo que pasó en agosto.
-    _sin_comprobar = {"NORMA_SIN_VERIFICAR"}
-    issues_graves = [
-        i
-        for i in reporte.get("issues", [])
-        if i.get("severidad") == "ALTA" or i.get("tipo") in _sin_comprobar
-    ]
+    # 10-12-2026: con el texto de la glosa, como el resto del motor desde P-66 (Yesid,
+    # 09-12-2026: «citarla tal cual no es inventar»). Sin él, el gate frenaba como cita
+    # falsa el escrito que copiaba la glosa entre comillas. Solo suma lo que se puede
+    # citar; no es la evidencia (ver `test_no_opinar_cuando_no_se_sabe`).
+    reporte = verificar_citas(texto or "", eps=eps, texto_glosa=texto_glosa)
+    issues_graves = [i for i in reporte.get("issues", []) if es_cita_grave(i)]
     issues_medias = [
         i
         for i in reporte.get("issues", [])
-        if i.get("severidad") == "MEDIA" and i.get("tipo") not in _sin_comprobar
+        if i.get("severidad") == "MEDIA" and not es_cita_grave(i)
     ]
 
     total_problematicas = issues_graves + issues_medias
 
     if issues_graves:
-        ejemplos = ", ".join(i.get("cita", "") for i in issues_graves[:3])
         return (
             PostCheckResult(
                 ok=False,
                 severidad="ERROR",
-                razon=f"{len(issues_graves)} cita(s) GRAVE(s) inválida(s): {ejemplos}",
+                razon=razon_de_citas_graves([i.get("cita", "") for i in issues_graves]),
             ),
             total_problematicas,
         )
@@ -215,17 +254,38 @@ def check_longitud_razonable(texto: str) -> PostCheckResult:
     return PostCheckResult(ok=True, severidad="INFO", razon=f"Longitud OK ({n} chars)")
 
 
+# 10-12-2026 (HUS0000580254, FAMISANAR). Lo que va entre comillas es el texto de la
+# norma copiado tal cual, no una cita que la IA dejó a medias. El art. 871 del Código
+# de Comercio termina «… SEGÚN LA LEY, LA COSTUMBRE O LA EQUIDAD NATURAL», y ese
+# «LA LEY,» contaba como colgante: el TA0601 de esa factura sacó 10 de 100 y quedó NO
+# LISTO. Se vacía lo de adentro y se dejan las comillas, así lo de afuera se lee igual
+# que antes. La que sí colgaba en esa factura, «EN EL ART. EN CUANTO A…», iba afuera.
+_PAT_ENTRE_COMILLAS = (
+    re.compile(r"«[^«»]*»"),
+    re.compile(r"“[^“”]*”"),
+    re.compile(r'"[^"\n]*"'),
+)
+
+
+def _sin_lo_citado(texto: str) -> str:
+    """`texto` con las comillas vacías: «…» → «», “…” → “”, "…" → ""."""
+    for pat in _PAT_ENTRE_COMILLAS:
+        texto = pat.sub(lambda m: m.group(0)[0] + m.group(0)[-1], texto)
+    return texto
+
+
 def check_referencias_colgantes(texto: str) -> PostCheckResult:
     """Detecta frases tipo "el Art. EN ESTE SENTIDO..." sin número de norma.
 
     Aparece cuando la IA empieza a citar ("el Art.") y pierde el hilo,
     dejando una referencia abierta que la EPS usa para ratificar por
     "argumento incompleto". Era el defecto visible en el último dictamen
-    real reportado por el usuario.
+    real reportado por el usuario. No mira lo que va entre comillas
+    (`_sin_lo_citado`).
     """
     if not texto:
         return PostCheckResult(ok=True, severidad="INFO", razon="texto vacío")
-    encontrados = _PAT_REFERENCIA_COLGANTE.findall(texto)
+    encontrados = _PAT_REFERENCIA_COLGANTE.findall(_sin_lo_citado(texto))
     if encontrados:
         muestra = ", ".join(f"«{e.strip()}…»" for e in encontrados[:3])
         return PostCheckResult(
@@ -373,6 +433,7 @@ def check_contratos_no_fabricados(
     texto_dictamen: str,
     texto_glosa_input: str | None,
     clausulas_contrato: list[dict] | None = None,
+    eps: str | None = None,
 ) -> PostCheckResult:
     """Detecta números de contrato citados en el dictamen que NO existen
     en el input del gestor ni en las cláusulas reales inyectadas al prompt.
@@ -380,6 +441,13 @@ def check_contratos_no_fabricados(
     Bug visible: el LLM citó "CONTRATO S-13-1-03-1-04958" sin que el gestor
     lo hubiera mencionado. Esos números son verificables de inmediato por
     la EPS y delatan al dictamen como fabricado.
+
+    10-12-2026 (HUS0000580254, FAMISANAR). Con `eps`, el contrato que el catálogo del
+    motor le da a esa misma entidad tampoco es inventado, escrito con guiones o sin
+    ellos («S-13-1-03-1-04958», «S13103104958»). Ese día los cuatro renglones de tarifa
+    de la factura salieron NO LISTO con «Probable fabricación» del contrato de
+    FAMISANAR. La IA lo toma del prompt y el gate solo miraba el texto de la glosa. El
+    de otra entidad lo sigue frenando `check_contrato_de_otra_eps`.
     """
     if not texto_dictamen:
         return PostCheckResult(ok=True, severidad="INFO", razon="texto vacío")
@@ -406,6 +474,17 @@ def check_contratos_no_fabricados(
             contratos_dictamen.add(num)
 
     fabricados = [c for c in contratos_dictamen if c not in fuente]
+    if fabricados and eps:
+        try:
+            from app.services.glosa_ia_prompts import (
+                contratos_de_la_entidad,
+                numero_sin_signos,
+            )
+
+            propios = contratos_de_la_entidad(eps)
+        except Exception:  # noqa: BLE001 — sin catálogo, decide el texto de la glosa
+            propios = set()
+        fabricados = [c for c in fabricados if numero_sin_signos(c) not in propios]
     if fabricados:
         return PostCheckResult(
             ok=False,
@@ -840,7 +919,9 @@ def post_validar_dictamen(
     razones: list[str] = []
 
     # 1. Citas verificadas (crítico)
-    chk_citas, citas_problematicas = check_citas_verificadas(texto, eps=eps)
+    chk_citas, citas_problematicas = check_citas_verificadas(
+        texto, eps=eps, texto_glosa=texto_glosa_input
+    )
     checks["citas"] = chk_citas
 
     # 2. Cierre canónico (crítico)
@@ -874,6 +955,7 @@ def post_validar_dictamen(
             texto,
             texto_glosa_input=texto_glosa_input,
             clausulas_contrato=clausulas_contrato,
+            eps=eps,
         )
 
         # 9-11. Checks nuevos de la ronda 2 (12-jun-2026). Van dentro del

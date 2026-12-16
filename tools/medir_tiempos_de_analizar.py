@@ -784,15 +784,19 @@ POR_SALUD_TOTAL = "el robot de Salud Total"
 #: De dónde debía salir la factura en cada camino.
 DE_DONDE_SALE_LA_FACTURA: dict[str, str] = {
     POR_LA_LISTA: "del campo «N° Factura», que se llena al buscar la factura",
-    # El número del concepto también da la factura (PN-61). Hasta el 07-12-2026 el motor
-    # lo miraba solo al guardar el escrito (`_persistir_y_responder`); desde esa versión,
-    # también antes de buscar los soportes y el RIPS (`_factura_del_concepto_del_libro`).
+    # El número del concepto también da la factura (PN-61). Antes del arreglo del
+    # 07-12-2026 el motor lo miraba solo al guardar el escrito (`_persistir_y_responder`);
+    # con él, también antes de buscar los soportes y el RIPS
+    # (`_factura_del_concepto_del_libro`). El arreglo se fusionó el 09-12-2026 (#1444):
+    # lo analizado antes de que el motor del PC se reiniciara con esa versión va sin él
+    # (09-12-2026, el informe decía «desde el 07-12» y los 52 de ese día no lo tenían).
     POR_UNA_FILA_DEL_DGH: (
-        "del campo «N° Factura» o del concepto guardado con ese número. Hasta el "
-        "07-12-2026 el motor miraba ese número solo al guardar el escrito; desde la "
-        "versión de ese día, también antes de buscar los soportes y el RIPS. Si uno de "
-        "después llegó sin factura, el concepto no estaba en el motor, era de varias "
-        "facturas o de otro código"
+        "del campo «N° Factura» o del concepto guardado con ese número. Antes del "
+        "arreglo del 07-12-2026, que se fusionó el 09-12-2026 (#1444), el motor miraba "
+        "ese número solo al guardar el escrito; con él, también antes de buscar los "
+        "soportes y el RIPS. Lo analizado antes de que el motor se reiniciara con esa "
+        "versión va sin el arreglo. Si uno de después llegó sin factura, el concepto no "
+        "estaba en el motor, era de varias facturas o de otro código"
     ),
     POR_UNA_FILA: "del campo «N° Factura» o de la fila pegada",
     POR_UN_TEXTO: "del campo «N° Factura» o del texto pegado",
@@ -1106,9 +1110,10 @@ def _los_sin_numero(sin_fecha: list[Grabado]) -> list[str]:
     return salida
 
 
-#: Las entidades que el quality gate manda siempre a Claude, por ser de una «familia
-#: crítica» (`ia_router.enrutar`). Una prueba comprueba que el motor lo siga haciendo.
-ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE = (
+#: Las entidades que el quality gate mandaba siempre a Claude, por ser de una «familia
+#: crítica» (`ia_router.enrutar`), hasta el arreglo de P-295 (09-12-2026). Una prueba
+#: comprueba que el gate ya no las manda.
+ENTIDADES_QUE_EL_GATE_MANDABA_A_CLAUDE = (
     "FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las "
     "demás de las Fuerzas Militares"
 )
@@ -1121,8 +1126,8 @@ def _escribio_claude(g: Grabado) -> bool:
 
 def _con_el_gate(grabados: list[Grabado]) -> list[str]:
     """Cuántos análisis pasaron con la bandera del quality gate encendida y quién los
-    escribió (07-12-2026). Con el gate, la glosa «compleja» va primero a Claude, que es
-    la IA de pago, y eso lo mide `MEDIR_QUALITY_GATE.cmd`."""
+    escribió (07-12-2026). Hasta el arreglo de P-295 (09-12-2026), con el gate la glosa
+    «compleja» iba primero a Claude, que es la IA de pago; lo mide `MEDIR_QUALITY_GATE.cmd`."""
     con = [g for g in grabados if g.con_gate]
     if not con:
         return []
@@ -1145,10 +1150,12 @@ def _con_el_gate(grabados: list[Grabado]) -> list[str]:
         renglon += f"; sin ella, {sin_claude} de {sin_con_ia}." if sin_con_ia else "."
     return [
         renglon,
-        "     Con el gate, la glosa «compleja» va primero a Claude: toda la de "
-        f"{ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE}, y la de las demás desde $ 1 millón, "
-        "ratificada o extemporánea, con dos códigos o más, sin código o de más de 800 "
-        "letras. Cuánto cuesta lo dice MEDIR_QUALITY_GATE.cmd.",
+        "     Hasta el arreglo de P-295 (09-12-2026), con el gate la glosa «compleja» iba "
+        f"primero a Claude: toda la de {ENTIDADES_QUE_EL_GATE_MANDABA_A_CLAUDE}, y la de "
+        "las demás desde $ 1 millón, ratificada o extemporánea, con dos códigos o más, sin "
+        "código o de más de 800 letras. Desde ese arreglo, a Claude va solo lo que iba sin "
+        "el gate: el caso que el análisis marca como difícil y lo que el administrador pide "
+        "con «IA de pago». Cuánto cuesta lo dice MEDIR_QUALITY_GATE.cmd.",
     ]
 
 

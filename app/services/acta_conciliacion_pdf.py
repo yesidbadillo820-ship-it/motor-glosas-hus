@@ -34,6 +34,7 @@ from app.services.acta_conciliacion_excel import (
     numero_de_acta_limpio,
 )
 from app.services.tabla_pdf_entre_hojas import alto_de_la_hoja, tabla_entre_hojas
+from app.services.tramos import _NO_EXISTE
 
 AZUL = "#033783"  # el azul de las franjas del modelo 2026
 TITULO = (
@@ -196,85 +197,169 @@ def _celdas(ln: LineaActa, n: int) -> list[Any]:
 _DINERO = {8, 9, 10, 11, 12, 13, 17, 20}
 
 
-def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
-    """El acta en PDF, hoja horizontal, como el acta N° 868."""
-    from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
-    from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.platypus import (
-        Image,
-        KeepTogether,
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
+#: Lo que `_pdf_acta_observaciones_y_firmas` le devuelve a `pdf_acta`.
+_SALIDAS_DE_PDF_ACTA_2 = (
+    "cuadro_firmas",
+    "pie",
+)
+
+
+def _pdf_acta_observaciones_y_firmas(
+    *,
+    Spacer,
+    Table,
+    TableStyle,
+    acta,
+    ancho,
+    e_firma_correo,
+    e_firma_dato,
+    e_firma_ent,
+    e_firma_nombre,
+    e_firma_rot,
+    e_merito,
+    e_obs,
+    linea,
+    p,
+    i=_NO_EXISTE,
+) -> dict:
+    """El acta en PDF, 2 de 2: las observaciones, el mérito ejecutivo y las firmas, de a dos por
+    renglón.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `pdf_acta`, con sus comentarios y en el mismo
+    orden.
+
+    Devuelve, con los mismos nombres, lo que `pdf_acta` lee después.
+    """
+    # Lo que no existía en `pdf_acta` tampoco existe aquí.
+    if i is _NO_EXISTE:
+        del i
+    # ── 5. Observaciones y mérito ejecutivo ──
+    propias = [o for o in acta.observaciones if "MERITO EJECUTIVO" not in o.upper()]
+    merito = next(
+        (o for o in acta.observaciones if "MERITO EJECUTIVO" in o.upper()), MERITO_EJECUTIVO
     )
-
-    azul = colors.HexColor(AZUL)
-    blanco = colors.white
-    linea = colors.HexColor("#000000")
-
-    def estilo(nombre: str, tam: float, negrita: bool = False, **extra) -> ParagraphStyle:
-        return ParagraphStyle(
-            nombre,
-            fontName="Times-Bold" if negrita else "Times-Roman",
-            fontSize=tam,
-            leading=tam * 1.18,
-            **extra,
+    pie = Table(
+        [
+            [p("Observaciones:", e_obs)],
+            [p("<br/>".join(_esc(o) for o in propias), e_firma_dato)],
+            [p(_esc(merito), e_merito)],
+        ],
+        colWidths=[ancho],
+    )
+    pie.setStyle(
+        TableStyle(
+            [
+                ("BOX", (0, 0), (-1, -1), 0.6, linea),
+                ("LINEABOVE", (0, 2), (-1, 2), 0.6, linea),
+                ("LINEBELOW", (0, 2), (-1, 2), 0.6, linea),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
         )
-
-    e_titulo = estilo("titulo", 11, True, alignment=TA_CENTER, textColor=blanco)
-    e_rot = estilo("rotulo", 5.6, True, alignment=TA_CENTER, textColor=blanco)
-    e_dato = estilo("dato", 7, True, alignment=TA_CENTER)
-    e_dato_der = estilo("dato_der", 6.4, True, alignment=TA_RIGHT)
-    e_cab = estilo("cabecera", 4.6, True, alignment=TA_CENTER, textColor=blanco)
-    e_celda = estilo("celda", 4.8, False, alignment=TA_LEFT)
-    e_celda_c = estilo("celda_c", 4.8, False, alignment=TA_CENTER)
-    e_celda_d = estilo("celda_d", 4.8, False, alignment=TA_RIGHT)
-    e_total = estilo("total", 5.2, True, alignment=TA_RIGHT, textColor=blanco)
-    e_total_c = estilo("total_c", 5.6, True, alignment=TA_CENTER, textColor=blanco)
-    e_obs = estilo("obs", 6, True, alignment=TA_LEFT)
-    e_merito = estilo("merito", 8.5, True, alignment=TA_LEFT)
-    e_firma_ent = estilo("firma_ent", 5.6, True, alignment=TA_CENTER)
-    e_firma_rot = estilo("firma_rot", 5.4, True, alignment=TA_LEFT)
-    e_firma_dato = estilo("firma_dato", 5.6, False, alignment=TA_LEFT)
-    e_firma_nombre = estilo("firma_nombre", 5.6, True, alignment=TA_LEFT)
-    e_firma_correo = estilo(
-        "firma_correo", 5.4, False, alignment=TA_LEFT, textColor=colors.HexColor("#1D4ED8")
     )
 
-    pagina = landscape(A4)
-    margen = 22
-    ancho = pagina[0] - 2 * margen
-    total = totales(acta)
+    # ── 6. Las firmas, de a dos por renglón ──
+    def bloque(firma: dict[str, str]) -> Table:
+        entidad = firma.get("entidad") or ENTIDAD_HOSPITAL
+        datos = Table(
+            [
+                [p("NOMBRE:", e_firma_rot), p(_esc(firma.get("nombre")), e_firma_nombre)],
+                [p("CARGO:", e_firma_rot), p(_esc(firma.get("cargo")), e_firma_dato)],
+                [p("CORREO", e_firma_rot), p(_esc(firma.get("correo")), e_firma_correo)],
+            ],
+            colWidths=[38, ancho / 2 - 90],
+        )
+        datos.setStyle(
+            TableStyle(
+                [
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0.5),
+                ]
+            )
+        )
+        caja = Table(
+            [[Spacer(1, 34)], [p(_esc(entidad), e_firma_ent)], [datos]],
+            colWidths=[ancho / 2 - 40],
+        )
+        caja.setStyle(
+            TableStyle(
+                [
+                    ("LINEABOVE", (0, 1), (-1, 1), 0.6, linea),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ]
+            )
+        )
+        return caja
 
-    class _ParrafoQueRecuerda(Paragraph):
-        """Un párrafo que no vuelve a medirse si el ancho no cambió.
+    firmas = [f for f in acta.firmas if (f or {}).get("nombre")]
+    filas_firma = []
+    for i in range(0, len(firmas), 2):
+        par = firmas[i : i + 2]
+        filas_firma.append([bloque(f) for f in par] + ([""] if len(par) == 1 else []))
+    if not filas_firma:
+        # Sin firmas escritas: dos espacios para firmar a mano.
+        filas_firma = [[bloque({"nombre": ""}), bloque({"nombre": ""})]]
+    cuadro_firmas = Table(filas_firma, colWidths=[ancho / 2, ancho / 2])
+    cuadro_firmas.setStyle(
+        TableStyle(
+            [
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PDF_ACTA_2}
 
-        23-10-2026: al partir la tabla en páginas, reportlab mide cada celda
-        unas 13 veces, y con las descripciones de la hoja del 22-10 (1.239 de
-        más de 5.000 letras) era lo que más tardaba. La medida solo depende
-        del ancho (`Paragraph.wrap` no usa el alto): con el mismo ancho, la
-        misma respuesta. Con 200 renglones reales: de 13,0 s a 6,3 s, con el
-        mismo PDF.
-        """
 
-        def wrap(self, availWidth, availHeight):
-            medida = self.__dict__.get("_medida")
-            if medida is not None and medida[0] == availWidth:
-                _, self.width, self._wrapWidths, self.blPara, self.height = medida
-                return self.width, self.height
-            resultado = Paragraph.wrap(self, availWidth, availHeight)
-            # Con ancho casi cero Paragraph contesta «no cabe» sin medir: no
-            # hay medida nueva que guardar.
-            if availWidth > 0.001 and hasattr(self, "blPara"):
-                self._medida = (availWidth, self.width, self._wrapWidths, self.blPara, self.height)
-            return resultado
+#: Lo que `_pdf_acta_el_encabezado_y_la_tabla` le devuelve a `pdf_acta`.
+_SALIDAS_DE_PDF_ACTA_1 = (
+    "fila1",
+    "fila2",
+    "tabla",
+    "titulo",
+    "i",
+)
 
-    p = _ParrafoQueRecuerda
 
+def _pdf_acta_el_encabezado_y_la_tabla(
+    *,
+    Image,
+    ParagraphStyle,
+    Table,
+    TableStyle,
+    acta,
+    ancho,
+    azul,
+    e_cab,
+    e_celda,
+    e_celda_c,
+    e_celda_d,
+    e_dato,
+    e_dato_der,
+    e_rot,
+    e_titulo,
+    e_total,
+    e_total_c,
+    linea,
+    margen,
+    modelo,
+    p,
+    pagina,
+    total,
+) -> dict:
+    """El acta en PDF, 1 de 2: los logos y el título, el NIT y la razón social, el periodo con
+    los cinco valores y la tabla de las glosas, que puede seguir en la hoja siguiente.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `pdf_acta`, con sus comentarios y en el mismo
+    orden.
+
+    Devuelve, con los mismos nombres, lo que `pdf_acta` lee después.
+    """
     # ── 1. Logos y título ──
     izq, der = logos_del_modelo(modelo)
 
@@ -468,84 +553,144 @@ def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
             + altos
         )
     )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_PDF_ACTA_1}
 
-    # ── 5. Observaciones y mérito ejecutivo ──
-    propias = [o for o in acta.observaciones if "MERITO EJECUTIVO" not in o.upper()]
-    merito = next(
-        (o for o in acta.observaciones if "MERITO EJECUTIVO" in o.upper()), MERITO_EJECUTIVO
-    )
-    pie = Table(
-        [
-            [p("Observaciones:", e_obs)],
-            [p("<br/>".join(_esc(o) for o in propias), e_firma_dato)],
-            [p(_esc(merito), e_merito)],
-        ],
-        colWidths=[ancho],
-    )
-    pie.setStyle(
-        TableStyle(
-            [
-                ("BOX", (0, 0), (-1, -1), 0.6, linea),
-                ("LINEABOVE", (0, 2), (-1, 2), 0.6, linea),
-                ("LINEBELOW", (0, 2), (-1, 2), 0.6, linea),
-                ("TOPPADDING", (0, 0), (-1, -1), 2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-            ]
-        )
+
+def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
+    """El acta en PDF, hoja horizontal, como el acta N° 868."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import (
+        Image,
+        KeepTogether,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
     )
 
-    # ── 6. Las firmas, de a dos por renglón ──
-    def bloque(firma: dict[str, str]) -> Table:
-        entidad = firma.get("entidad") or ENTIDAD_HOSPITAL
-        datos = Table(
-            [
-                [p("NOMBRE:", e_firma_rot), p(_esc(firma.get("nombre")), e_firma_nombre)],
-                [p("CARGO:", e_firma_rot), p(_esc(firma.get("cargo")), e_firma_dato)],
-                [p("CORREO", e_firma_rot), p(_esc(firma.get("correo")), e_firma_correo)],
-            ],
-            colWidths=[38, ancho / 2 - 90],
-        )
-        datos.setStyle(
-            TableStyle(
-                [
-                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                    ("TOPPADDING", (0, 0), (-1, -1), 0.5),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0.5),
-                ]
-            )
-        )
-        caja = Table(
-            [[Spacer(1, 34)], [p(_esc(entidad), e_firma_ent)], [datos]],
-            colWidths=[ancho / 2 - 40],
-        )
-        caja.setStyle(
-            TableStyle(
-                [
-                    ("LINEABOVE", (0, 1), (-1, 1), 0.6, linea),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ]
-            )
-        )
-        return caja
+    azul = colors.HexColor(AZUL)
+    blanco = colors.white
+    linea = colors.HexColor("#000000")
 
-    firmas = [f for f in acta.firmas if (f or {}).get("nombre")]
-    filas_firma = []
-    for i in range(0, len(firmas), 2):
-        par = firmas[i : i + 2]
-        filas_firma.append([bloque(f) for f in par] + ([""] if len(par) == 1 else []))
-    if not filas_firma:
-        # Sin firmas escritas: dos espacios para firmar a mano.
-        filas_firma = [[bloque({"nombre": ""}), bloque({"nombre": ""})]]
-    cuadro_firmas = Table(filas_firma, colWidths=[ancho / 2, ancho / 2])
-    cuadro_firmas.setStyle(
-        TableStyle(
-            [
-                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-            ]
+    def estilo(nombre: str, tam: float, negrita: bool = False, **extra) -> ParagraphStyle:
+        return ParagraphStyle(
+            nombre,
+            fontName="Times-Bold" if negrita else "Times-Roman",
+            fontSize=tam,
+            leading=tam * 1.18,
+            **extra,
         )
+
+    e_titulo = estilo("titulo", 11, True, alignment=TA_CENTER, textColor=blanco)
+    e_rot = estilo("rotulo", 5.6, True, alignment=TA_CENTER, textColor=blanco)
+    e_dato = estilo("dato", 7, True, alignment=TA_CENTER)
+    e_dato_der = estilo("dato_der", 6.4, True, alignment=TA_RIGHT)
+    e_cab = estilo("cabecera", 4.6, True, alignment=TA_CENTER, textColor=blanco)
+    e_celda = estilo("celda", 4.8, False, alignment=TA_LEFT)
+    e_celda_c = estilo("celda_c", 4.8, False, alignment=TA_CENTER)
+    e_celda_d = estilo("celda_d", 4.8, False, alignment=TA_RIGHT)
+    e_total = estilo("total", 5.2, True, alignment=TA_RIGHT, textColor=blanco)
+    e_total_c = estilo("total_c", 5.6, True, alignment=TA_CENTER, textColor=blanco)
+    e_obs = estilo("obs", 6, True, alignment=TA_LEFT)
+    e_merito = estilo("merito", 8.5, True, alignment=TA_LEFT)
+    e_firma_ent = estilo("firma_ent", 5.6, True, alignment=TA_CENTER)
+    e_firma_rot = estilo("firma_rot", 5.4, True, alignment=TA_LEFT)
+    e_firma_dato = estilo("firma_dato", 5.6, False, alignment=TA_LEFT)
+    e_firma_nombre = estilo("firma_nombre", 5.6, True, alignment=TA_LEFT)
+    e_firma_correo = estilo(
+        "firma_correo", 5.4, False, alignment=TA_LEFT, textColor=colors.HexColor("#1D4ED8")
     )
+
+    pagina = landscape(A4)
+    margen = 22
+    ancho = pagina[0] - 2 * margen
+    total = totales(acta)
+
+    class _ParrafoQueRecuerda(Paragraph):
+        """Un párrafo que no vuelve a medirse si el ancho no cambió.
+
+        23-10-2026: al partir la tabla en páginas, reportlab mide cada celda
+        unas 13 veces, y con las descripciones de la hoja del 22-10 (1.239 de
+        más de 5.000 letras) era lo que más tardaba. La medida solo depende
+        del ancho (`Paragraph.wrap` no usa el alto): con el mismo ancho, la
+        misma respuesta. Con 200 renglones reales: de 13,0 s a 6,3 s, con el
+        mismo PDF.
+        """
+
+        def wrap(self, availWidth, availHeight):
+            medida = self.__dict__.get("_medida")
+            if medida is not None and medida[0] == availWidth:
+                _, self.width, self._wrapWidths, self.blPara, self.height = medida
+                return self.width, self.height
+            resultado = Paragraph.wrap(self, availWidth, availHeight)
+            # Con ancho casi cero Paragraph contesta «no cabe» sin medir: no
+            # hay medida nueva que guardar.
+            if availWidth > 0.001 and hasattr(self, "blPara"):
+                self._medida = (availWidth, self.width, self._wrapWidths, self.blPara, self.height)
+            return resultado
+
+    p = _ParrafoQueRecuerda
+
+    # Fase 2b: movido tal cual a `_pdf_acta_el_encabezado_y_la_tabla`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _pdf_acta_1 = _pdf_acta_el_encabezado_y_la_tabla(
+        Image=Image,
+        ParagraphStyle=ParagraphStyle,
+        Table=Table,
+        TableStyle=TableStyle,
+        acta=acta,
+        ancho=ancho,
+        azul=azul,
+        e_cab=e_cab,
+        e_celda=e_celda,
+        e_celda_c=e_celda_c,
+        e_celda_d=e_celda_d,
+        e_dato=e_dato,
+        e_dato_der=e_dato_der,
+        e_rot=e_rot,
+        e_titulo=e_titulo,
+        e_total=e_total,
+        e_total_c=e_total_c,
+        linea=linea,
+        margen=margen,
+        modelo=modelo,
+        p=p,
+        pagina=pagina,
+        total=total,
+    )
+    fila1 = _pdf_acta_1["fila1"]
+    fila2 = _pdf_acta_1["fila2"]
+    tabla = _pdf_acta_1["tabla"]
+    titulo = _pdf_acta_1["titulo"]
+    if _pdf_acta_1["i"] is not _NO_EXISTE:
+        i = _pdf_acta_1["i"]
+
+    # Fase 2b: movido tal cual a `_pdf_acta_observaciones_y_firmas`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _pdf_acta_2 = _pdf_acta_observaciones_y_firmas(
+        Spacer=Spacer,
+        Table=Table,
+        TableStyle=TableStyle,
+        acta=acta,
+        ancho=ancho,
+        e_firma_correo=e_firma_correo,
+        e_firma_dato=e_firma_dato,
+        e_firma_ent=e_firma_ent,
+        e_firma_nombre=e_firma_nombre,
+        e_firma_rot=e_firma_rot,
+        e_merito=e_merito,
+        e_obs=e_obs,
+        linea=linea,
+        p=p,
+        i=locals().get("i", _NO_EXISTE),
+    )
+    cuadro_firmas = _pdf_acta_2["cuadro_firmas"]
+    pie = _pdf_acta_2["pie"]
 
     # ── El marco de la hoja y el pie de página ──
     # «Nº» lo pone el pie: un «N° 899» escrito en la mesa no sale doble.

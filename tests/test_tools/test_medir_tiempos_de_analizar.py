@@ -844,10 +844,20 @@ class TestPorQueSePidioEscribirOtraVez:
         assert "escribir otra vez" not in texto
 
     def test_el_motor_sigue_escribiendo_ese_renglon(self):
-        """Si alguien cambia ese mensaje, la cuenta dejaría de salir sin que nada falle."""
+        """Si alguien cambia ese mensaje, la cuenta dejaría de salir sin que nada falle.
+
+        Se mira el árbol, no el texto: desde la Fase 2b (11-12-2026) el formateador escribe en
+        un solo texto las dos partes del mensaje, y lo que sale en el registro es lo mismo."""
+        import ast
+
         servicio = (RAIZ / "app" / "services" / "glosa_service.py").read_text(encoding="utf-8")
-        assert 'f"[VALIDACION-IA] Defectos detectados en primera "' in servicio
-        assert 'f"respuesta: {resumen_defectos(_defectos)}"' in servicio
+        mensajes = [
+            ast.unparse(n)
+            for n in ast.walk(ast.parse(servicio))
+            if isinstance(n, ast.JoinedStr)
+            and "[VALIDACION-IA] Defectos detectados en primera respuesta: " in ast.unparse(n)
+        ]
+        assert any("{resumen_defectos(_defectos)}" in m for m in mensajes), mensajes
 
 
 class TestLosDeReanalizar:
@@ -2409,9 +2419,11 @@ class TestElRenglonDeLosSinNumero:
         )
         assert (
             f"       1 por {medir.POR_UNA_FILA_DEL_DGH}: ahí la factura sale del campo «N° "
-            "Factura» o del concepto guardado con ese número. Hasta el 07-12-2026 el motor "
-            "miraba ese número solo al guardar el escrito; desde la versión de ese día, "
-            "también antes de buscar los soportes y el RIPS." in texto
+            "Factura» o del concepto guardado con ese número. Antes del arreglo del "
+            "07-12-2026, que se fusionó el 09-12-2026 (#1444), el motor miraba ese número "
+            "solo al guardar el escrito; con él, también antes de buscar los soportes y el "
+            "RIPS. Lo analizado antes de que el motor se reiniciara con esa versión va sin "
+            "el arreglo." in texto
         )
         assert (
             f"       2 por {medir.POR_LA_LISTA}: ahí la factura sale del campo «N° Factura», "
@@ -2602,11 +2614,17 @@ class TestPorDondeLlego:
 
         from app.api.routers import analizar
 
-        assert "concepto_que_nombra_el_texto" in inspect.getsource(analizar._persistir_y_responder)
+        from tests.el_analisis import fuente_con_sus_tramos
+
+        # Desde la Fase 2b (11-12-2026) `_persistir_y_responder` está partida en tramos.
+        assert "concepto_que_nombra_el_texto" in fuente_con_sus_tramos(
+            "app.api.routers.analizar._persistir_y_responder"
+        )
         assert "concepto_que_nombra_el_texto" in inspect.getsource(
             analizar._factura_del_concepto_del_libro
         )
-        impl = inspect.getsource(analizar._analizar_impl)
+        # Desde la Fase 2b (parte 4, 11-12-2026) `_analizar_impl` está partida en tramos.
+        impl = fuente_con_sus_tramos("app.api.routers.analizar._analizar_impl")
         assert impl.index("_factura_del_concepto_del_libro(") < impl.index(
             "_sumar_los_soportes_del_servidor("
         )
@@ -2672,7 +2690,8 @@ class TestConElGate:
             "análisis. De los que escribió la IA con ella, Claude (la IA de pago) escribió 2 "
             "de 3." in texto
         )
-        assert medir.ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE in texto
+        assert medir.ENTIDADES_QUE_EL_GATE_MANDABA_A_CLAUDE in texto
+        assert "Desde ese arreglo, a Claude va solo lo que iba sin el gate" in texto
         assert "MEDIR_QUALITY_GATE.cmd" in texto
 
     def test_con_y_sin_el_gate(self, tmp_path):
@@ -2712,10 +2731,13 @@ class TestConElGate:
             "FUERZA AEREA",
         ],
     )
-    def test_el_motor_manda_esas_entidades_a_claude(self, eps):
-        """Lo que dice el informe del gate es lo que hace el motor: si el motor cambia
-        las entidades, esta prueba avisa para cambiar la frase."""
+    def test_el_gate_ya_no_manda_esas_entidades_a_claude(self, eps):
+        """Lo que dice el informe del gate es lo que hace el motor. Hasta el 09-12-2026 el
+        enrutador mandaba esas entidades a Claude, y el gate le hacía caso; desde P-295 c
+        el enrutador sigue opinando igual, pero el gate escribe con la cadena de siempre si
+        nadie pidió a Claude. Si alguien lo cambia, esta prueba avisa para cambiar la frase."""
         from app.services.ia_router import enrutar
+        from app.services.quality_gate_adapter import CADENA_DE_SIEMPRE, modelos_del_gate
 
         decision = enrutar(
             eps=eps,
@@ -2725,6 +2747,8 @@ class TestConElGate:
             proveedores_disponibles={"groq", "anthropic"},
         )
         assert (decision.complejidad, decision.modelo_recomendado) == ("COMPLEJA", "anthropic")
+        router = [decision.modelo_recomendado] + decision.modelos_fallback
+        assert modelos_del_gate(None, router) == [CADENA_DE_SIEMPRE]
 
     def test_y_las_demas_por_el_valor_el_texto_y_los_codigos(self):
         from app.services.ia_router import enrutar

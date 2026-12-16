@@ -111,6 +111,8 @@ try:
         fmt_valor,
         generar_respuestas_glosas,
         leer_hoja_control,
+        lineas_de_la_recepcion_del_paquete,
+        recepciones_de_la_hoja,
         resumen_hoja_control,
         norm_codigo,
         norm_factura,
@@ -342,14 +344,33 @@ def respuestas_por_factura(
     glosas: list[list],
     radicacion: dict[str, object],
     control: dict[str, tuple[object, int | None]] | None = None,
+    recepciones: dict[str, object] | None = None,
+    recepcion_paquete=None,
+    resumen: dict | None = None,
 ) -> dict[str, list[dict]]:
     """factura_norm -> la respuesta de cada glosa, calculada con la MISMA función
     que arma las respuestas del portal VCO (`generar_respuestas_glosas`): días
     hábiles entre la radicación y la fecha de ESA glosa, o la cuenta de la hoja
-    de Cartera si la factura está en `control` (CO-04, 13-10-2026)."""
+    de Cartera si la factura está en `control` (CO-04, 13-10-2026).
+
+    P-172 (09-12-2026): la que no tiene la cuenta de la hoja se cuenta hasta la
+    recepción del paquete (`recepcion_paquete`, o la que más se repite en
+    `recepciones`), igual que en la planilla de VCO. `resumen`, si se da, recibe el
+    resumen de la cuenta, para decirlo en pantalla."""
     h_fact = ["numero_factura", "fecha_radicacion"]
     f_fact = [[f, r] for f, r in radicacion.items()]
-    headers, filas, _ = generar_respuestas_glosas(COLS_GLOSA, glosas, h_fact, f_fact, None, control)
+    headers, filas, res = generar_respuestas_glosas(
+        COLS_GLOSA,
+        glosas,
+        h_fact,
+        f_fact,
+        None,
+        control,
+        recepciones=recepciones,
+        recepcion_paquete=recepcion_paquete,
+    )
+    if resumen is not None:
+        resumen.update(res)
     ix = {h: i for i, h in enumerate(headers)}
     out: dict[str, list[dict]] = {}
     for r in filas:
@@ -726,6 +747,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--fecha-cargue", default=None, help="Fecha del cargue DD/MM/AAAA (def: hoy).")
     p.add_argument(
+        "--recepcion-paquete",
+        default=None,
+        metavar="DD/MM/AAAA",
+        help="Fecha en que se recibió el paquete de glosas: las facturas sin la cuenta de la "
+        "hoja de Cartera se cuentan hasta ella, como en la planilla de VCO (P-172). Sin esta "
+        "opción, la FECHA RECEPCION que más se repite en la hoja para las del paquete.",
+    )
+    p.add_argument(
         "--salida", default=None, help="Ruta del archivo final (def: MASIVO COOSALUD <fecha>.xlsx)."
     )
     p.add_argument(
@@ -825,6 +854,17 @@ def main(argv: list[str] | None = None) -> int:
         print("\nLeyendo fechas de radicación:")
         radicacion = cargar_radicaciones_fuentes(carpetas, extras)
         control: dict[str, tuple[object, int | None]] = {}
+        recepciones: dict[str, object] = {}
+        recepcion_paquete = None
+        if args.recepcion_paquete:
+            try:
+                recepcion_paquete = datetime.strptime(args.recepcion_paquete, "%d/%m/%Y").date()
+            except ValueError:
+                print(
+                    "  ERROR: --recepcion-paquete debe ser DD/MM/AAAA (ej: 09/11/2026). "
+                    f"Recibido: {args.recepcion_paquete}"
+                )
+                return 1
         if args.glosas_y_devoluciones:
             p_ctl = Path(args.glosas_y_devoluciones)
             if not p_ctl.is_file():
@@ -834,6 +874,7 @@ def main(argv: list[str] | None = None) -> int:
             if not control:
                 print(f"  ERROR: {p_ctl.name} no trae FACTURA y FECHA RADICACION.")
                 return 1
+            recepciones = recepciones_de_la_hoja(p_ctl)
             distintas = sorted(
                 f for f, (v, _) in control.items() if f in radicacion and radicacion[f] != v
             )
@@ -856,9 +897,17 @@ def main(argv: list[str] | None = None) -> int:
             print("  Sin radicaciones no se puede calcular la extemporaneidad.")
             return 1
         print("\nLeyendo las glosas del portal (la fecha de cada una):")
+        cuenta: dict = {}
         glosas = respuestas_por_factura(
-            cargar_glosas_fuentes(carpetas, extras), radicacion, control
+            cargar_glosas_fuentes(carpetas, extras),
+            radicacion,
+            control,
+            recepciones=recepciones,
+            recepcion_paquete=recepcion_paquete,
+            resumen=cuenta,
         )
+        for linea in lineas_de_la_recepcion_del_paquete(cuenta):
+            print(f"  {linea}")
         print(f"  TOTAL: {len(glosas)} facturas con sus glosas.")
         if not glosas:
             print(

@@ -195,9 +195,11 @@ class TestLaLista:
 
     def test_las_listas_de_la_pantalla(self, entrar, registro):
         d = entrar().get("/audit/filtros").json()
+        # P-198 (G-73): las entradas al motor van en su propia clase.
         assert [c["valor"] for c in d["clases"]] == [
             "cambios",
             "consultas",
+            "entradas",
             "constancias",
             "robots",
             "todo",

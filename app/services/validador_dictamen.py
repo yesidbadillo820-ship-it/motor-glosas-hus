@@ -16,6 +16,7 @@ import logging
 import re
 from html import unescape
 from typing import Optional
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger("motor_glosas")
 
@@ -629,261 +630,229 @@ def _nombra_la_entidad(argumento: str, eps: str) -> bool:
     return bool(distintivas) and any(re.search(rf"\b{w}\b", texto) for w in distintivas)
 
 
-def detectar_defectos_criticos(
-    dictamen_xml: str,
+#: Lo que `_defectos_la_longitud_y_lo_que_no_esta` le devuelve a `detectar_defectos_criticos`.
+_SALIDAS_DE_DEFECTOS_3 = ()
+
+
+def _defectos_la_longitud_y_lo_que_no_esta(
     *,
-    codigo_glosa: str = "",
-    valor_objetado: Optional[str] = None,
-    tiene_contrato: bool = False,
-    valor_facturado: Optional[str] = None,
-    es_ratificacion: bool = False,
-    es_extemporanea: bool = False,
-    codigo_respuesta: str = "",
-    texto_glosa: str = "",
-    codigos_validos_extra: Optional[list] = None,
-    evidencia: Optional[str] = None,
-    documento_que_precisa: str = "",
-    regla_del_caso: bool = False,
-    eps: str = "",
-) -> list[dict]:
-    """Detecta defectos CRÍTICOS que justifican retry de la IA.
+    arg,
+    defectos,
+    documento_que_precisa,
+    evidencia,
+    regla_del_caso,
+) -> dict:
+    """Los defectos críticos, 3 de 3: la respuesta demasiado larga, los folios que no
+    existen y las afirmaciones documentales sin respaldo (10 a 12).
 
-    `documento_que_precisa` y `regla_del_caso` (revisión en contra del 13-10):
-    lo que la entidad ya precisó. Con eso, el pedido de los soportes no
-    afirmados dice lo mismo que el system prompt del caso
-    (`glosa_ia_prompts.como_ofrecer_el_soporte`).
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `detectar_defectos_criticos`, con sus comentarios y en el
+    mismo orden.
 
-    Cada defecto retorna un dict con:
-      regla: id corto
-      mensaje: descripción legible
-      sugerencia: cómo arreglarlo en el reintento
-
-    Filosofía:
-      - solo defectos que el LLM PUEDE corregir si se le indica
-      - no incluye warnings "soft" (longitud, mayúsculas) que no
-        afectan utilidad legal
-      - resultado vacío [] significa que el dictamen es usable
-      - email_contacto NO se exige en defensas normales (directiva
-        Yesid mayo 2026): solo para RATIFICADAS / EXTEMPORÁNEAS.
-
-    `evidencia` (20-08-2026) es el texto que la IA tuvo a la vista para
-    redactar: contexto de los PDF más el texto de la glosa. Sirve para el
-    check 11 (folios inventados). Si no se pasa, ese check no corre — sin
-    saber qué leyó la IA no se puede afirmar que inventó nada.
+    Devuelve, con los mismos nombres, lo que `detectar_defectos_criticos` lee después.
     """
-    defectos: list[dict] = []
-    if not dictamen_xml or not dictamen_xml.strip():
-        return [
-            {
-                "regla": "vacio",
-                "mensaje": "La respuesta de la IA está vacía.",
-                "sugerencia": "Genera el dictamen completo en el formato XML del contrato.",
-            }
-        ]
-
-    # 1. Tag <argumento> obligatorio
-    arg = _extraer_argumento_xml(dictamen_xml)
-    if arg is None:
+    # 10. Anti-divagación: la respuesta excesivamente larga oculta el
+    #     argumento central. Más de 340 palabras = retry. Subido de
+    #     290 a 340 (27-abr-2026) porque retries solo por longitud
+    #     casi nunca mejoraban y desperdiciaban ~$0.05 por llamada.
+    n_palabras = _contar_palabras(arg)
+    if n_palabras > 340:
         defectos.append(
             {
-                "regla": "sin_argumento",
-                "mensaje": "Falta el tag <argumento>...</argumento>.",
-                "sugerencia": (
-                    "Incluye obligatoriamente <argumento>...</argumento> "
-                    "con el dictamen completo en MAYÚSCULAS."
+                "regla": "demasiado_largo",
+                "mensaje": (
+                    f"El argumento tiene {n_palabras} palabras: divaga "
+                    "y diluye el alegato. Máximo 320."
                 ),
-            }
-        )
-        return defectos  # sin argumento, los demás checks no aplican
-
-    if len(arg) < 80:
-        defectos.append(
-            {
-                "regla": "argumento_vacio",
-                "mensaje": "El tag <argumento> tiene menos de 80 caracteres.",
-                "sugerencia": "Redacta el dictamen completo según las reglas del system prompt.",
-            }
-        )
-        return defectos
-
-    arg_up = arg.upper()
-
-    # 2. Inicio obligatorio: el system prompt exige "ESE HUS NO ACEPTA"
-    # como PRIMERAS palabras, sin antefijos como "RESPETUOSAMENTE".
-    primeras = arg.strip()[:50].upper()
-    if not primeras.startswith("ESE HUS NO ACEPTA"):
-        defectos.append(
-            {
-                "regla": "inicio_invalido",
-                "mensaje": 'El dictamen no inicia con "ESE HUS NO ACEPTA".',
                 "sugerencia": (
-                    "Comienza el primer párrafo: "
-                    '"ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE..."'
+                    "Compacta: una idea por oración, sin repetir código/EPS/"
+                    "servicio. Elimina conectores redundantes y suprime la "
+                    "segunda cita literal si hay dos. Objetivo: 190-240 "
+                    "palabras (caso complejo) o 130-180 (caso simple)."
                 ),
             }
         )
 
-    # 3. Email institucional de contacto: solo en RATIFICADAS / EXTEMPORÁNEAS,
-    # como dice el encabezado de esta función (directiva de Yesid, mayo 2026).
-    # 08-10-2026 (batería 55f35501): aquí decía `True` para todo escrito, y el
-    # prompt prohíbe los correos y `limpiar_cierre_extemporanea_indebido` los
-    # borra en una defensa normal. El reintento le pedía a la IA un correo que
-    # el motor tiraba después: al repetir esa batería sin IA, salió en 43 de las
-    # 58 primeras respuestas con defectos, y en 24 era el único que hacía pedir
-    # otra llamada.
-    # Por las banderas y no por el código de respuesta: el RE9602 lo lleva
-    # también la defensa de tarifa sin contrato, que no es ratificada
-    # (revisión del 08-10).
-    requiere_email = es_ratificacion or es_extemporanea
-    # Ronda 29: si el dictamen usa el cierre del BANCO HUS ("...PAGO ÍNTEGRO
-    # DE LO FACTURADO."), la plantilla jurídica manda — no exigir email.
-    _cierre_banco_hus = "PAGO ÍNTEGRO DE LO FACTURADO" in arg_up[-140:]
-    if requiere_email and not _cierre_banco_hus and not any(e in arg_up for e in _EMAILS_CONTACTO):
-        defectos.append(
-            {
-                "regla": "sin_email_contacto",
-                "mensaje": "El dictamen no incluye el email institucional de contacto.",
-                "sugerencia": (
-                    "Cierra el último párrafo con: "
-                    "COMUNICACIONES: CARTERA@HUS.GOV.CO, "
-                    "GLOSASYDEVOLUCIONES@HUS.GOV.CO."
-                ),
-            }
-        )
-
-    # 4. Frases prohibidas (registro hostil)
-    for frase in _FRASES_PROHIBIDAS_CRITICAS:
-        if frase in arg_up:
-            defectos.append(
-                {
-                    "regla": f"frase_prohibida_{frase.lower().replace(' ', '_')[:30]}",
-                    "mensaje": f'Detectada frase prohibida: "{frase}".',
-                    "sugerencia": (
-                        f'Reemplaza "{frase}" por una expresión institucional '
-                        "conciliadora (ver system prompt §USA SIEMPRE)."
-                    ),
-                }
-            )
-
-    # 4-ter. CUPS fantasma (Ronda 26, 2-jul-2026): el modelo etiquetó como
-    # "código CUPS 27535" un número que no existe en la glosa ni en ningún
-    # dato del caso (alucinación verificable por la EPS en segundos). Solo
-    # se validan números explícitamente rotulados "CUPS" — los SOAT
-    # homólogos, valores y CUM no se tocan.
-    if texto_glosa:
-        # Los códigos pueden venir con separadores de miles ("27.535") en la
-        # glosa: se indexan ambas formas. Además, códigos verificados por el
-        # motor (CUPS de factura, homólogos tarifarios) cuentan como válidos.
-        _sin_sep = re.sub(r"(?<=\d)[.,\s](?=\d)", "", texto_glosa)
-        _digitos_glosa = set(re.findall(r"\d{4,7}", texto_glosa)) | set(
-            re.findall(r"\d{4,7}", _sin_sep)
-        )
-        for _cv in codigos_validos_extra or ():
-            _cv_dig = re.sub(r"\D", "", str(_cv))
-            if _cv_dig:
-                _digitos_glosa.add(_cv_dig)
-        for _m_cups in re.finditer(r"CUPS\s*[:#]?\s*(\d{4,7})\b", arg_up):
-            _num = _m_cups.group(1)
-            if _num not in _digitos_glosa:
-                defectos.append(
-                    {
-                        "regla": "cups_fantasma",
-                        "mensaje": (
-                            f'El dictamen cita "CUPS {_num}", código que NO aparece '
-                            "en la glosa ni en los datos del caso."
-                        ),
-                        "sugerencia": (
-                            "Usa ÚNICAMENTE el CUPS del BLOQUE 1. Si te refieres al "
-                            "homólogo SOAT, rotúlalo 'código SOAT', nunca 'CUPS'."
-                        ),
-                    }
-                )
-                break
-
-    # 4-quater. Sub-concepto sin refutar (Ronda 27, 2-jul-2026): la glosa
-    # trae 2+ conceptos y el argumento ignora alguno — la prótesis de $3.9M
-    # quedó MUDA en producción. Anclas = palabras DISTINTIVAS del fragmento
-    # (las que no aparecen en los otros conceptos) + sus montos; si ninguna
-    # aparece en el argumento, el concepto no fue respondido.
-    if texto_glosa:
+    # 11. Folios inventados (20-08-2026). El dictamen no puede afirmar
+    #     «SEGÚN CONSTA EN EL FOLIO 25» si en el expediente que se leyó no
+    #     hay ningún folio 25 — y menos aún si no se leyó ningún soporte.
+    #     Es la afirmación que la EPS verifica primero y la que tumba la
+    #     defensa entera. La revisión es confiable porque la IA y este
+    #     validador leen EL MISMO texto: lo que no esté ahí, la IA no lo
+    #     leyó. Se corrige por reintento —no reescribiendo el dictamen a
+    #     mano— para que la redacción jurídica la rehaga la IA.
+    if evidencia is not None:
         try:
-            from app.services.subconceptos_glosa import detectar_subconceptos
+            from app.services.extractor_folios import folios_inventados
 
-            _subs = detectar_subconceptos(texto_glosa)
-            if len(_subs) >= 2:
-                _palabras_por_sub = [
-                    set(re.findall(r"[A-ZÁÉÍÓÚÑ]{6,}", (s.get("texto") or "").upper()))
-                    for s in _subs
-                ]
-                # Solo los conceptos ADICIONALES (2º en adelante): el primero
-                # siempre se responde (aunque parafraseado); el bug real de
-                # producción fue el ADICIONAL mudo. Orden determinista.
-                for _i, _sc in list(enumerate(_subs))[1:]:
-                    _otras = set().union(*(p for _j, p in enumerate(_palabras_por_sub) if _j != _i))
-                    _distintivas = sorted(
-                        _palabras_por_sub[_i] - _otras, key=lambda w: (-len(w), w)
-                    )[:8]
-                    _montos = re.findall(r"\$\s*[\d\.,]{5,}", (_sc.get("texto") or ""))
-                    _anclas = _distintivas + [m.replace(" ", "") for m in _montos]
-                    if not _anclas:
-                        continue
-                    _arg_compacto = arg_up.replace(" ", "")
-                    if not any(
-                        (a in arg_up) or (a.replace(" ", "") in _arg_compacto) for a in _anclas
-                    ):
-                        defectos.append(
-                            {
-                                "regla": "subconcepto_sin_respuesta",
-                                "mensaje": (
-                                    f"La glosa trae {len(_subs)} conceptos y el argumento "
-                                    f"NO responde el concepto '{_sc.get('id', '?')}' "
-                                    f"(esperaba mención de: {', '.join(_anclas[:4])})."
-                                ),
-                                "sugerencia": (
-                                    "Refuta CADA concepto de la glosa por separado. El "
-                                    f"concepto omitido dice: «{(_sc.get('texto') or '')[:180]}»"
-                                ),
-                            }
-                        )
-                        break
-        except Exception:
-            logger.warning(
-                "[SUBCONCEPTO-VALIDADOR] chequeo subconcepto_sin_respuesta no evaluado",
-                exc_info=True,
-            )
-
-    # 4-quinquies. Placeholder dentro de una fórmula (Ronda 27): Groq produjo
-    # "(el valor objetado consignado en el expediente - 10% = el valor
-    # objetado consignado en el expediente)" — la frase neutra anti-invención
-    # usada como operando de una ecuación sin sentido.
-    _FRASES_NEUTRAS_FORMULA = (
-        "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
-        "EL VALOR INDICADO EN EL EXPEDIENTE",
-        "EL CUPS DE LA FACTURA",
-    )
-    for _fn in _FRASES_NEUTRAS_FORMULA:
-        _fn_re = re.escape(_fn)
-        if (
-            re.search(_fn_re + r"\s*[-−+*/=]\s*[\d$%(]", arg_up)
-            or re.search(r"[\d$%)]\s*[-−+*/=]\s*" + _fn_re, arg_up)
-            or re.search(_fn_re + r"\s*[-−+*/=]\s*" + _fn_re, arg_up)
-        ):
+            _inventados = folios_inventados(arg, evidencia)
+        except Exception:  # pragma: no cover - sin extractor no se inventa un fallo
+            _inventados = []
+        if _inventados:
+            _lista = ", ".join(str(f) for f in _inventados[:8])
+            _plural = "s" if len(_inventados) > 1 else ""
             defectos.append(
                 {
-                    "regla": "placeholder_en_formula",
+                    "regla": "folio_inventado",
                     "mensaje": (
-                        f'La frase neutra "{_fn.title()}" aparece como operando de una '
-                        "fórmula/ecuación — texto sin sentido para la EPS."
+                        f"El dictamen cita el{'os' if _plural else ''} folio{_plural} "
+                        f"{_lista}, que no aparece{'n' if _plural else ''} en los "
+                        "soportes leídos."
+                        if (evidencia or "").strip()
+                        else (
+                            f"El dictamen cita el{'os' if _plural else ''} folio{_plural} "
+                            f"{_lista} y en este caso NO se leyó ningún soporte."
+                        )
                     ),
                     "sugerencia": (
-                        "Si no tienes las cifras exactas, describe la operación en prosa "
-                        "('aplicando el descuento pactado del 10% sobre la tarifa SOAT') "
-                        "sin ecuaciones con frases genéricas."
+                        (
+                            "NO cites números de folio. Refiérete al documento por su "
+                            "nombre ('LA HISTORIA CLÍNICA ACREDITA...', 'LA EPICRISIS "
+                            "REGISTRA...') sin inventar en qué folio consta. Un folio "
+                            "que la EPS busca y no encuentra ratifica la glosa completa."
+                        )
+                        if (evidencia or "").strip()
+                        # 20-08-2026: sin un solo soporte leído, mandar a escribir
+                        # «LA HISTORIA CLÍNICA ACREDITA…» es cambiar una afirmación
+                        # sin respaldo por otra. Acá la salida es no afirmar.
+                        else (
+                            "NO cites números de folio NI afirmes qué dice la "
+                            "historia clínica: en este caso no se leyó ningún "
+                            "soporte. "
+                            + _fundamenta_y_ofrece(
+                                regla_del_caso,
+                                documento_que_precisa,
+                                "exige a la EPS que precise qué documento echa de menos",
+                            )
+                        )
                     ),
                 }
             )
-            break
 
+    # 12. Afirmaciones documentales sin respaldo (20-08-2026). Hermano del
+    #     check 11, para la mentira que va SIN número. Caso real de Yesid
+    #     (CL0801, AXA COLPATRIA), analizada sin adjuntar un solo soporte:
+    #
+    #         «…CUMPLE CON LOS CRITERIOS CLÍNICOS DEL MÉDICO TRATANTE, QUIEN
+    #          DOCUMENTÓ LA INDICACIÓN EN LA HISTORIA CLÍNICA INTEGRAL.»
+    #
+    #     Sin folio que verificar, el check 11 la deja pasar. Pero el hospital
+    #     está certificando el contenido de una historia clínica que nadie
+    #     abrió, y en una glosa de pertinencia eso ES el punto en disputa.
+    #     Solo se mira cuando no se leyó expediente: con soportes a la vista
+    #     haría falta leerlos para saber si la frase es fiel.
+    if evidencia is not None:
+        try:
+            from app.services.extractor_folios import (
+                afirmaciones_documentales_sin_respaldo,
+                listas_de_soportes_sin_respaldo,
+            )
+
+            _sin_respaldo = afirmaciones_documentales_sin_respaldo(arg, evidencia)
+            _listas = listas_de_soportes_sin_respaldo(arg, evidencia)
+        except Exception:  # pragma: no cover - sin extractor no se inventa un fallo
+            _sin_respaldo, _listas = [], []
+        # 01-10-2026: la lista de documentos que la factura «incorpora», sin
+        # ningún soporte leído (la plantilla SO-G02). Antes la marcaba la regla
+        # de abajo solo de casualidad, por la palabra «REGISTRO».
+        if _listas:
+            defectos.append(
+                {
+                    "regla": "lista_de_soportes_sin_respaldo",
+                    "mensaje": (
+                        "El dictamen dice que la factura trae una lista de documentos, "
+                        "pero en este caso NO se leyó ningún soporte. Frase: "
+                        f"«{_listas[0][:160]}»"
+                    ),
+                    "sugerencia": (
+                        "NO enumeres los documentos que trae la factura ni digas que se "
+                        "radicó con la totalidad de los soportes: no se leyó ninguno. Di "
+                        "lo que el hospital sí puede probar (la validación del CUV) y "
+                        + _como_ofrecer(
+                            regla_del_caso,
+                            documento_que_precisa,
+                            "exige a la EPS que precise qué documento y qué folio echa de menos",
+                        )
+                        + "."
+                    ),
+                }
+            )
+        # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+        # RIPS»). Si lo afirmado es lo que dice el RIPS, se le pide a la IA la
+        # salida aprobada el 30-09: ofrecer el RIPS sin decir qué contiene.
+        _del_rips = False
+        if _sin_respaldo:
+            try:
+                from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+                _del_rips = solo_afirma_lo_que_dice_el_rips(arg, evidencia)
+            except Exception:  # noqa: BLE001 — sin saberlo, el pedido de siempre
+                _del_rips = False
+        if _del_rips:
+            defectos.append(
+                {
+                    "regla": "afirmacion_sin_soporte",
+                    "mensaje": (
+                        "El dictamen afirma qué dice el RIPS, pero en este caso NO se leyó "
+                        f"ningún soporte. Frase: «{_sin_respaldo[0][:160]}»"
+                    ),
+                    "sugerencia": _NO_AFIRMAR_EL_RIPS,
+                }
+            )
+        elif _sin_respaldo:
+            defectos.append(
+                {
+                    "regla": "afirmacion_sin_soporte",
+                    "mensaje": (
+                        "El dictamen afirma qué dice un documento clínico, pero en "
+                        "este caso NO se leyó ningún soporte. Frase: "
+                        f"«{_sin_respaldo[0][:160]}»"
+                    ),
+                    "sugerencia": (
+                        "NO afirmes qué dice la historia clínica, la epicrisis ni "
+                        "ningún otro documento: no se leyó ninguno. "
+                        + _fundamenta_y_ofrece(
+                            regla_del_caso,
+                            documento_que_precisa,
+                            "ofrece el soporte y exige a la EPS que precise qué echa de menos",
+                        )[:-1]
+                        + ", pero sin decir qué contiene."
+                    ),
+                }
+            )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DEFECTOS_3}
+
+
+#: Lo que `_defectos_la_fuga_las_citas_y_la_plata` le devuelve a `detectar_defectos_criticos`.
+_SALIDAS_DE_DEFECTOS_2 = ()
+
+
+def _defectos_la_fuga_las_citas_y_la_plata(
+    *,
+    arg,
+    arg_up,
+    codigo_glosa,
+    defectos,
+    eps,
+    tiene_contrato,
+    valor_facturado,
+    valor_objetado,
+    frase=_NO_EXISTE,
+) -> dict:
+    """Los defectos críticos, 2 de 3: la fuga del andamiaje del prompt, las citas mal
+    escritas, los marcadores entre corchetes, el código de la glosa, el nombre de la entidad,
+    el valor y la tarifa (4-bis a 9c).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `detectar_defectos_criticos`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `detectar_defectos_criticos` lee después.
+    """
+    # Lo que no existía en `detectar_defectos_criticos` tampoco existe aquí.
+    if frase is _NO_EXISTE:
+        del frase
     # 4-bis. Fuga del andamiaje del prompt de soportes (Fase 2, jul-2026)
     for frase in _FRASES_FUGA_PROMPT_SOPORTES:
         if frase in arg_up:
@@ -1085,176 +1054,331 @@ def detectar_defectos_criticos(
                         ),
                     }
                 )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DEFECTOS_2}
 
-    # 10. Anti-divagación: la respuesta excesivamente larga oculta el
-    #     argumento central. Más de 340 palabras = retry. Subido de
-    #     290 a 340 (27-abr-2026) porque retries solo por longitud
-    #     casi nunca mejoraban y desperdiciaban ~$0.05 por llamada.
-    n_palabras = _contar_palabras(arg)
-    if n_palabras > 340:
+
+#: Lo que `_defectos_el_inicio_el_correo_y_las_frases` le devuelve a `detectar_defectos_criticos`.
+_SALIDAS_DE_DEFECTOS_1 = (
+    "arg_up",
+    "frase",
+)
+
+
+def _defectos_el_inicio_el_correo_y_las_frases(
+    *,
+    arg,
+    codigos_validos_extra,
+    defectos,
+    es_extemporanea,
+    es_ratificacion,
+    texto_glosa,
+) -> dict:
+    """Los defectos críticos, 1 de 3: el inicio obligatorio, el correo institucional, las
+    frases prohibidas, el CUPS fantasma, el sub-concepto sin refutar y el marcador dentro de
+    una fórmula (2 a 4-quinquies).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `detectar_defectos_criticos`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `detectar_defectos_criticos` lee después.
+    """
+    arg_up = arg.upper()
+
+    # 2. Inicio obligatorio: el system prompt exige "ESE HUS NO ACEPTA"
+    # como PRIMERAS palabras, sin antefijos como "RESPETUOSAMENTE".
+    primeras = arg.strip()[:50].upper()
+    if not primeras.startswith("ESE HUS NO ACEPTA"):
         defectos.append(
             {
-                "regla": "demasiado_largo",
-                "mensaje": (
-                    f"El argumento tiene {n_palabras} palabras: divaga "
-                    "y diluye el alegato. Máximo 320."
-                ),
+                "regla": "inicio_invalido",
+                "mensaje": 'El dictamen no inicia con "ESE HUS NO ACEPTA".',
                 "sugerencia": (
-                    "Compacta: una idea por oración, sin repetir código/EPS/"
-                    "servicio. Elimina conectores redundantes y suprime la "
-                    "segunda cita literal si hay dos. Objetivo: 190-240 "
-                    "palabras (caso complejo) o 130-180 (caso simple)."
+                    "Comienza el primer párrafo: "
+                    '"ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE..."'
                 ),
             }
         )
 
-    # 11. Folios inventados (20-08-2026). El dictamen no puede afirmar
-    #     «SEGÚN CONSTA EN EL FOLIO 25» si en el expediente que se leyó no
-    #     hay ningún folio 25 — y menos aún si no se leyó ningún soporte.
-    #     Es la afirmación que la EPS verifica primero y la que tumba la
-    #     defensa entera. La revisión es confiable porque la IA y este
-    #     validador leen EL MISMO texto: lo que no esté ahí, la IA no lo
-    #     leyó. Se corrige por reintento —no reescribiendo el dictamen a
-    #     mano— para que la redacción jurídica la rehaga la IA.
-    if evidencia is not None:
+    # 3. Email institucional de contacto: solo en RATIFICADAS / EXTEMPORÁNEAS,
+    # como dice el encabezado de esta función (directiva de Yesid, mayo 2026).
+    # 08-10-2026 (batería 55f35501): aquí decía `True` para todo escrito, y el
+    # prompt prohíbe los correos y `limpiar_cierre_extemporanea_indebido` los
+    # borra en una defensa normal. El reintento le pedía a la IA un correo que
+    # el motor tiraba después: al repetir esa batería sin IA, salió en 43 de las
+    # 58 primeras respuestas con defectos, y en 24 era el único que hacía pedir
+    # otra llamada.
+    # Por las banderas y no por el código de respuesta: el RE9602 lo lleva
+    # también la defensa de tarifa sin contrato, que no es ratificada
+    # (revisión del 08-10).
+    requiere_email = es_ratificacion or es_extemporanea
+    # Ronda 29: si el dictamen usa el cierre del BANCO HUS ("...PAGO ÍNTEGRO
+    # DE LO FACTURADO."), la plantilla jurídica manda — no exigir email.
+    _cierre_banco_hus = "PAGO ÍNTEGRO DE LO FACTURADO" in arg_up[-140:]
+    if requiere_email and not _cierre_banco_hus and not any(e in arg_up for e in _EMAILS_CONTACTO):
+        defectos.append(
+            {
+                "regla": "sin_email_contacto",
+                "mensaje": "El dictamen no incluye el email institucional de contacto.",
+                "sugerencia": (
+                    "Cierra el último párrafo con: "
+                    "COMUNICACIONES: CARTERA@HUS.GOV.CO, "
+                    "GLOSASYDEVOLUCIONES@HUS.GOV.CO."
+                ),
+            }
+        )
+
+    # 4. Frases prohibidas (registro hostil)
+    for frase in _FRASES_PROHIBIDAS_CRITICAS:
+        if frase in arg_up:
+            defectos.append(
+                {
+                    "regla": f"frase_prohibida_{frase.lower().replace(' ', '_')[:30]}",
+                    "mensaje": f'Detectada frase prohibida: "{frase}".',
+                    "sugerencia": (
+                        f'Reemplaza "{frase}" por una expresión institucional '
+                        "conciliadora (ver system prompt §USA SIEMPRE)."
+                    ),
+                }
+            )
+
+    # 4-ter. CUPS fantasma (Ronda 26, 2-jul-2026): el modelo etiquetó como
+    # "código CUPS 27535" un número que no existe en la glosa ni en ningún
+    # dato del caso (alucinación verificable por la EPS en segundos). Solo
+    # se validan números explícitamente rotulados "CUPS" — los SOAT
+    # homólogos, valores y CUM no se tocan.
+    if texto_glosa:
+        # Los códigos pueden venir con separadores de miles ("27.535") en la
+        # glosa: se indexan ambas formas. Además, códigos verificados por el
+        # motor (CUPS de factura, homólogos tarifarios) cuentan como válidos.
+        _sin_sep = re.sub(r"(?<=\d)[.,\s](?=\d)", "", texto_glosa)
+        _digitos_glosa = set(re.findall(r"\d{4,7}", texto_glosa)) | set(
+            re.findall(r"\d{4,7}", _sin_sep)
+        )
+        for _cv in codigos_validos_extra or ():
+            _cv_dig = re.sub(r"\D", "", str(_cv))
+            if _cv_dig:
+                _digitos_glosa.add(_cv_dig)
+        for _m_cups in re.finditer(r"CUPS\s*[:#]?\s*(\d{4,7})\b", arg_up):
+            _num = _m_cups.group(1)
+            if _num not in _digitos_glosa:
+                defectos.append(
+                    {
+                        "regla": "cups_fantasma",
+                        "mensaje": (
+                            f'El dictamen cita "CUPS {_num}", código que NO aparece '
+                            "en la glosa ni en los datos del caso."
+                        ),
+                        "sugerencia": (
+                            "Usa ÚNICAMENTE el CUPS del BLOQUE 1. Si te refieres al "
+                            "homólogo SOAT, rotúlalo 'código SOAT', nunca 'CUPS'."
+                        ),
+                    }
+                )
+                break
+
+    # 4-quater. Sub-concepto sin refutar (Ronda 27, 2-jul-2026): la glosa
+    # trae 2+ conceptos y el argumento ignora alguno — la prótesis de $3.9M
+    # quedó MUDA en producción. Anclas = palabras DISTINTIVAS del fragmento
+    # (las que no aparecen en los otros conceptos) + sus montos; si ninguna
+    # aparece en el argumento, el concepto no fue respondido.
+    if texto_glosa:
         try:
-            from app.services.extractor_folios import folios_inventados
+            from app.services.subconceptos_glosa import detectar_subconceptos
 
-            _inventados = folios_inventados(arg, evidencia)
-        except Exception:  # pragma: no cover - sin extractor no se inventa un fallo
-            _inventados = []
-        if _inventados:
-            _lista = ", ".join(str(f) for f in _inventados[:8])
-            _plural = "s" if len(_inventados) > 1 else ""
+            _subs = detectar_subconceptos(texto_glosa)
+            if len(_subs) >= 2:
+                _palabras_por_sub = [
+                    set(re.findall(r"[A-ZÁÉÍÓÚÑ]{6,}", (s.get("texto") or "").upper()))
+                    for s in _subs
+                ]
+                # Solo los conceptos ADICIONALES (2º en adelante): el primero
+                # siempre se responde (aunque parafraseado); el bug real de
+                # producción fue el ADICIONAL mudo. Orden determinista.
+                for _i, _sc in list(enumerate(_subs))[1:]:
+                    _otras = set().union(*(p for _j, p in enumerate(_palabras_por_sub) if _j != _i))
+                    _distintivas = sorted(
+                        _palabras_por_sub[_i] - _otras, key=lambda w: (-len(w), w)
+                    )[:8]
+                    _montos = re.findall(r"\$\s*[\d\.,]{5,}", (_sc.get("texto") or ""))
+                    _anclas = _distintivas + [m.replace(" ", "") for m in _montos]
+                    if not _anclas:
+                        continue
+                    _arg_compacto = arg_up.replace(" ", "")
+                    if not any(
+                        (a in arg_up) or (a.replace(" ", "") in _arg_compacto) for a in _anclas
+                    ):
+                        defectos.append(
+                            {
+                                "regla": "subconcepto_sin_respuesta",
+                                "mensaje": (
+                                    f"La glosa trae {len(_subs)} conceptos y el argumento "
+                                    f"NO responde el concepto '{_sc.get('id', '?')}' "
+                                    f"(esperaba mención de: {', '.join(_anclas[:4])})."
+                                ),
+                                "sugerencia": (
+                                    "Refuta CADA concepto de la glosa por separado. El "
+                                    f"concepto omitido dice: «{(_sc.get('texto') or '')[:180]}»"
+                                ),
+                            }
+                        )
+                        break
+        except Exception:
+            logger.warning(
+                "[SUBCONCEPTO-VALIDADOR] chequeo subconcepto_sin_respuesta no evaluado",
+                exc_info=True,
+            )
+
+    # 4-quinquies. Placeholder dentro de una fórmula (Ronda 27): Groq produjo
+    # "(el valor objetado consignado en el expediente - 10% = el valor
+    # objetado consignado en el expediente)" — la frase neutra anti-invención
+    # usada como operando de una ecuación sin sentido.
+    _FRASES_NEUTRAS_FORMULA = (
+        "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
+        "EL VALOR INDICADO EN EL EXPEDIENTE",
+        "EL CUPS DE LA FACTURA",
+    )
+    for _fn in _FRASES_NEUTRAS_FORMULA:
+        _fn_re = re.escape(_fn)
+        if (
+            re.search(_fn_re + r"\s*[-−+*/=]\s*[\d$%(]", arg_up)
+            or re.search(r"[\d$%)]\s*[-−+*/=]\s*" + _fn_re, arg_up)
+            or re.search(_fn_re + r"\s*[-−+*/=]\s*" + _fn_re, arg_up)
+        ):
             defectos.append(
                 {
-                    "regla": "folio_inventado",
+                    "regla": "placeholder_en_formula",
                     "mensaje": (
-                        f"El dictamen cita el{'os' if _plural else ''} folio{_plural} "
-                        f"{_lista}, que no aparece{'n' if _plural else ''} en los "
-                        "soportes leídos."
-                        if (evidencia or "").strip()
-                        else (
-                            f"El dictamen cita el{'os' if _plural else ''} folio{_plural} "
-                            f"{_lista} y en este caso NO se leyó ningún soporte."
-                        )
+                        f'La frase neutra "{_fn.title()}" aparece como operando de una '
+                        "fórmula/ecuación — texto sin sentido para la EPS."
                     ),
                     "sugerencia": (
-                        (
-                            "NO cites números de folio. Refiérete al documento por su "
-                            "nombre ('LA HISTORIA CLÍNICA ACREDITA...', 'LA EPICRISIS "
-                            "REGISTRA...') sin inventar en qué folio consta. Un folio "
-                            "que la EPS busca y no encuentra ratifica la glosa completa."
-                        )
-                        if (evidencia or "").strip()
-                        # 20-08-2026: sin un solo soporte leído, mandar a escribir
-                        # «LA HISTORIA CLÍNICA ACREDITA…» es cambiar una afirmación
-                        # sin respaldo por otra. Acá la salida es no afirmar.
-                        else (
-                            "NO cites números de folio NI afirmes qué dice la "
-                            "historia clínica: en este caso no se leyó ningún "
-                            "soporte. "
-                            + _fundamenta_y_ofrece(
-                                regla_del_caso,
-                                documento_que_precisa,
-                                "exige a la EPS que precise qué documento echa de menos",
-                            )
-                        )
+                        "Si no tienes las cifras exactas, describe la operación en prosa "
+                        "('aplicando el descuento pactado del 10% sobre la tarifa SOAT') "
+                        "sin ecuaciones con frases genéricas."
                     ),
                 }
             )
+            break
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_DEFECTOS_1}
 
-    # 12. Afirmaciones documentales sin respaldo (20-08-2026). Hermano del
-    #     check 11, para la mentira que va SIN número. Caso real de Yesid
-    #     (CL0801, AXA COLPATRIA), analizada sin adjuntar un solo soporte:
-    #
-    #         «…CUMPLE CON LOS CRITERIOS CLÍNICOS DEL MÉDICO TRATANTE, QUIEN
-    #          DOCUMENTÓ LA INDICACIÓN EN LA HISTORIA CLÍNICA INTEGRAL.»
-    #
-    #     Sin folio que verificar, el check 11 la deja pasar. Pero el hospital
-    #     está certificando el contenido de una historia clínica que nadie
-    #     abrió, y en una glosa de pertinencia eso ES el punto en disputa.
-    #     Solo se mira cuando no se leyó expediente: con soportes a la vista
-    #     haría falta leerlos para saber si la frase es fiel.
-    if evidencia is not None:
-        try:
-            from app.services.extractor_folios import (
-                afirmaciones_documentales_sin_respaldo,
-                listas_de_soportes_sin_respaldo,
-            )
 
-            _sin_respaldo = afirmaciones_documentales_sin_respaldo(arg, evidencia)
-            _listas = listas_de_soportes_sin_respaldo(arg, evidencia)
-        except Exception:  # pragma: no cover - sin extractor no se inventa un fallo
-            _sin_respaldo, _listas = [], []
-        # 01-10-2026: la lista de documentos que la factura «incorpora», sin
-        # ningún soporte leído (la plantilla SO-G02). Antes la marcaba la regla
-        # de abajo solo de casualidad, por la palabra «REGISTRO».
-        if _listas:
-            defectos.append(
-                {
-                    "regla": "lista_de_soportes_sin_respaldo",
-                    "mensaje": (
-                        "El dictamen dice que la factura trae una lista de documentos, "
-                        "pero en este caso NO se leyó ningún soporte. Frase: "
-                        f"«{_listas[0][:160]}»"
-                    ),
-                    "sugerencia": (
-                        "NO enumeres los documentos que trae la factura ni digas que se "
-                        "radicó con la totalidad de los soportes: no se leyó ninguno. Di "
-                        "lo que el hospital sí puede probar (la validación del CUV) y "
-                        + _como_ofrecer(
-                            regla_del_caso,
-                            documento_que_precisa,
-                            "exige a la EPS que precise qué documento y qué folio echa de menos",
-                        )
-                        + "."
-                    ),
-                }
-            )
-        # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
-        # RIPS»). Si lo afirmado es lo que dice el RIPS, se le pide a la IA la
-        # salida aprobada el 30-09: ofrecer el RIPS sin decir qué contiene.
-        _del_rips = False
-        if _sin_respaldo:
-            try:
-                from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+def detectar_defectos_criticos(
+    dictamen_xml: str,
+    *,
+    codigo_glosa: str = "",
+    valor_objetado: Optional[str] = None,
+    tiene_contrato: bool = False,
+    valor_facturado: Optional[str] = None,
+    es_ratificacion: bool = False,
+    es_extemporanea: bool = False,
+    codigo_respuesta: str = "",
+    texto_glosa: str = "",
+    codigos_validos_extra: Optional[list] = None,
+    evidencia: Optional[str] = None,
+    documento_que_precisa: str = "",
+    regla_del_caso: bool = False,
+    eps: str = "",
+) -> list[dict]:
+    """Detecta defectos CRÍTICOS que justifican retry de la IA.
 
-                _del_rips = solo_afirma_lo_que_dice_el_rips(arg, evidencia)
-            except Exception:  # noqa: BLE001 — sin saberlo, el pedido de siempre
-                _del_rips = False
-        if _del_rips:
-            defectos.append(
-                {
-                    "regla": "afirmacion_sin_soporte",
-                    "mensaje": (
-                        "El dictamen afirma qué dice el RIPS, pero en este caso NO se leyó "
-                        f"ningún soporte. Frase: «{_sin_respaldo[0][:160]}»"
-                    ),
-                    "sugerencia": _NO_AFIRMAR_EL_RIPS,
-                }
-            )
-        elif _sin_respaldo:
-            defectos.append(
-                {
-                    "regla": "afirmacion_sin_soporte",
-                    "mensaje": (
-                        "El dictamen afirma qué dice un documento clínico, pero en "
-                        "este caso NO se leyó ningún soporte. Frase: "
-                        f"«{_sin_respaldo[0][:160]}»"
-                    ),
-                    "sugerencia": (
-                        "NO afirmes qué dice la historia clínica, la epicrisis ni "
-                        "ningún otro documento: no se leyó ninguno. "
-                        + _fundamenta_y_ofrece(
-                            regla_del_caso,
-                            documento_que_precisa,
-                            "ofrece el soporte y exige a la EPS que precise qué echa de menos",
-                        )[:-1]
-                        + ", pero sin decir qué contiene."
-                    ),
-                }
-            )
+    `documento_que_precisa` y `regla_del_caso` (revisión en contra del 13-10):
+    lo que la entidad ya precisó. Con eso, el pedido de los soportes no
+    afirmados dice lo mismo que el system prompt del caso
+    (`glosa_ia_prompts.como_ofrecer_el_soporte`).
+
+    Cada defecto retorna un dict con:
+      regla: id corto
+      mensaje: descripción legible
+      sugerencia: cómo arreglarlo en el reintento
+
+    Filosofía:
+      - solo defectos que el LLM PUEDE corregir si se le indica
+      - no incluye warnings "soft" (longitud, mayúsculas) que no
+        afectan utilidad legal
+      - resultado vacío [] significa que el dictamen es usable
+      - email_contacto NO se exige en defensas normales (directiva
+        Yesid mayo 2026): solo para RATIFICADAS / EXTEMPORÁNEAS.
+
+    `evidencia` (20-08-2026) es el texto que la IA tuvo a la vista para
+    redactar: contexto de los PDF más el texto de la glosa. Sirve para el
+    check 11 (folios inventados). Si no se pasa, ese check no corre — sin
+    saber qué leyó la IA no se puede afirmar que inventó nada.
+    """
+    defectos: list[dict] = []
+    if not dictamen_xml or not dictamen_xml.strip():
+        return [
+            {
+                "regla": "vacio",
+                "mensaje": "La respuesta de la IA está vacía.",
+                "sugerencia": "Genera el dictamen completo en el formato XML del contrato.",
+            }
+        ]
+
+    # 1. Tag <argumento> obligatorio
+    arg = _extraer_argumento_xml(dictamen_xml)
+    if arg is None:
+        defectos.append(
+            {
+                "regla": "sin_argumento",
+                "mensaje": "Falta el tag <argumento>...</argumento>.",
+                "sugerencia": (
+                    "Incluye obligatoriamente <argumento>...</argumento> "
+                    "con el dictamen completo en MAYÚSCULAS."
+                ),
+            }
+        )
+        return defectos  # sin argumento, los demás checks no aplican
+
+    if len(arg) < 80:
+        defectos.append(
+            {
+                "regla": "argumento_vacio",
+                "mensaje": "El tag <argumento> tiene menos de 80 caracteres.",
+                "sugerencia": "Redacta el dictamen completo según las reglas del system prompt.",
+            }
+        )
+        return defectos
+
+    # Fase 2b: movido tal cual a `_defectos_el_inicio_el_correo_y_las_frases`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _defectos_1 = _defectos_el_inicio_el_correo_y_las_frases(
+        arg=arg,
+        codigos_validos_extra=codigos_validos_extra,
+        defectos=defectos,
+        es_extemporanea=es_extemporanea,
+        es_ratificacion=es_ratificacion,
+        texto_glosa=texto_glosa,
+    )
+    arg_up = _defectos_1["arg_up"]
+    if _defectos_1["frase"] is not _NO_EXISTE:
+        frase = _defectos_1["frase"]
+
+    # Fase 2b: movido tal cual a `_defectos_la_fuga_las_citas_y_la_plata`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _defectos_2 = _defectos_la_fuga_las_citas_y_la_plata(
+        arg=arg,
+        arg_up=arg_up,
+        codigo_glosa=codigo_glosa,
+        defectos=defectos,
+        eps=eps,
+        tiene_contrato=tiene_contrato,
+        valor_facturado=valor_facturado,
+        valor_objetado=valor_objetado,
+        frase=locals().get("frase", _NO_EXISTE),
+    )
+
+    # Fase 2b: movido tal cual a `_defectos_la_longitud_y_lo_que_no_esta`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _defectos_3 = _defectos_la_longitud_y_lo_que_no_esta(
+        arg=arg,
+        defectos=defectos,
+        documento_que_precisa=documento_que_precisa,
+        evidencia=evidencia,
+        regla_del_caso=regla_del_caso,
+    )
 
     return defectos
 
@@ -1337,6 +1461,7 @@ def defectos_de_la_revision_de_citas(
     documentos_recibidos: Optional[set[str]] = None,
     documento_que_precisa: str = "",
     regla_del_caso: bool = False,
+    texto_glosa: Optional[str] = None,
 ) -> list[dict]:
     """Los hallazgos graves (ALTA) del revisor de citas, como defectos del reintento.
 
@@ -1359,6 +1484,8 @@ def defectos_de_la_revision_de_citas(
             eps=eps,
             evidencia=evidencia,
             documentos_recibidos=documentos_recibidos,
+            # P-66 (09-12-2026): lo que copia de la glosa no es cita falsa.
+            texto_glosa=texto_glosa,
         )
     except Exception as e:  # noqa: BLE001 — sin revisión, el reintento sigue como antes
         logger.debug(f"[REINTENTO-CITAS] revisión de citas no disponible: {e}")

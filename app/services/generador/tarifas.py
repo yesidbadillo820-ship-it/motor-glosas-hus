@@ -98,11 +98,21 @@ class CuentaDeTarifa:
             "EN ESE CONTRATO" if mismo else f"EN EL CONTRATO {self.contrato.upper()}{self.vigencia}"
         )
         ajuste = "EL DESCUENTO" if factor < 0 else "EL AJUSTE"
+        if s.get("codigo_region"):
+            # P-121 (09-12-2026): la radiografía comparativa es su región más el 21106,
+            # que dice «al valor de la región agregar»; la cuenta va a la vista.
+            codigo = (
+                f"A LOS CÓDIGOS SOAT {s['codigo_region']} Y 21106, QUE SE SUMAN PORQUE EL "
+                "21106 DICE «AL VALOR DE LA REGIÓN AGREGAR»: "
+                f"{_uvb(s.get('uvb_region'))} + {_uvb(s.get('uvb_comparativa'))} = "
+                f"{_uvb(s.get('uvb'))} UVB"
+            )
+        else:
+            codigo = f"AL CÓDIGO SOAT {s.get('codigo_soat')}, DE {_uvb(s.get('uvb'))} UVB"
         return (
             f"LA TARIFA {self.servicio} SE PACTÓ {donde} COMO {como}. EN EL MANUAL "
             "TARIFARIO SOAT 2026 (CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE SALUD) "
-            f"ESE SERVICIO CORRESPONDE AL CÓDIGO SOAT {s.get('codigo_soat')}, DE "
-            f"{_uvb(s.get('uvb'))} UVB: CON LA UVB DE $ 12.110 SON "
+            f"ESE SERVICIO CORRESPONDE {codigo}: CON LA UVB DE $ 12.110 SON "
             f"{_pesos(float(s.get('valor_pleno') or 0))}, AJUSTADO A LA CENTENA MÁS PRÓXIMA, "
             f"Y CON {ajuste} PACTADO, TAMBIÉN A LA CENTENA, {_pesos(self.pactado)}."
         )

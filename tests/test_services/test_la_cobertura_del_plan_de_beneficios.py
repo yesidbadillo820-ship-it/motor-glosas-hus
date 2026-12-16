@@ -29,6 +29,7 @@ import pytest
 
 from app.services import cobertura_pbs as C
 from app.services.citation_verifier import verificar_citas
+from tests.el_analisis import fuente_del_analisis
 
 OBS_MED = (
     "CO0701 Los medicamentos o APME relacionados en los soportes de cobro no están incluidos "
@@ -448,11 +449,8 @@ class TestElMotorCompleto:
         assert "SECCIÓN A2, N.° 1134" not in r.dictamen
 
     def test_el_bloque_vive_en_la_cadena_de_textos_fijos(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        fuente = inspect.getsource(GlosaService.analizar)
+        fuente = fuente_del_analisis()
         assert '"CO_PLAN_DE_BENEFICIOS": "DEFENDER_TOTAL"' in fuente
         assert "_anio_del_plan == 2026" in fuente
 

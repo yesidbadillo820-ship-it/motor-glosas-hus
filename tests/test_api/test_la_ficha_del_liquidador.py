@@ -260,7 +260,9 @@ class TestElSmdlvDelAnio:
 
     def test_2026_tiene_smdlv_propio(self, client):
         d = _buscar(client, q="39145", modalidad="SOAT", anio=2026)
-        assert d["smdlv_propio"] is True and d["smdlv_vigente"] == 58_375
+        assert (
+            d["smdlv_propio"] is True and d["smdlv_vigente"] == 58_364
+        )  # P-100: Decreto 1469 de 2025 / 30
 
     def test_2025_no_tiene_smdlv_propio(self, client):
         d = _buscar(client, q="39145", modalidad="SOAT", anio=2025)
@@ -290,7 +292,7 @@ class TestLasPropiasDeUnAnioSinSmdlv:
         assert fila["valor_pesos"] == 1_252_500  # Res. 124 de 2026
         assert fila["anio_del_valor"] == 2026
         assert "referencia" in fila["formula"] and "2026" in fila["formula"]
-        assert "$58.375" not in fila["formula"] and "58.375" not in fila["formula"]
+        assert "58.375" not in fila["formula"] and "58.364" not in fila["formula"]
 
     def test_2026_sigue_igual(self, client):
         d = _buscar(client, q="908859H2", modalidad="PROPIA", anio=2026)

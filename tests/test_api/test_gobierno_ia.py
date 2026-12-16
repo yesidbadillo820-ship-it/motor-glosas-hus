@@ -91,12 +91,14 @@ class TestResumen:
         from app.main import app
 
         _sembrar(db_session)
-        with _cliente(db_session, "COORDINADOR") as c:
+        # P-208: el desglose por modelo lo ve administración (regla del 06-10).
+        with _cliente(db_session, "SUPER_ADMIN") as c:
             r = c.get("/gobierno-ia/resumen")
         app.dependency_overrides.clear()
 
         assert r.status_code == 200, r.text
         d = r.json()
+        assert d["ve_los_modelos"] is True
         assert d["gasto"]["mes"]["llamadas"] == 3
         assert d["gasto"]["mes"]["costo_usd"] == pytest.approx(0.053, abs=0.001)
 
@@ -113,6 +115,25 @@ class TestResumen:
         assert d["glosas_mas_caras"][0]["glosa_id"] == 87
         assert d["glosas_mas_caras"][0]["llamadas"] == 2
 
+    def test_coordinacion_ve_el_gasto_sin_el_nombre_del_modelo(self, db_session):
+        """P-208 (Yesid, 09-12-2026, G-73): coordinación ve el gasto, el caché y
+        las glosas más caras; el proveedor y el modelo, solo administración."""
+        from app.main import app
+
+        _sembrar(db_session)
+        with _cliente(db_session, "COORDINADOR") as c:
+            r = c.get("/gobierno-ia/resumen")
+        app.dependency_overrides.clear()
+
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["gasto"]["mes"]["llamadas"] == 3
+        assert d["gasto"]["mes"]["costo_usd"] == pytest.approx(0.053, abs=0.001)
+        assert d["glosas_mas_caras"][0]["glosa_id"] == 87
+        assert d["por_modelo"] == []
+        assert d["ve_los_modelos"] is False
+        assert "llama-3.3" not in r.text and "claude-sonnet" not in r.text
+
     def test_auditor_no_ve_el_gasto(self, db_session):
         from app.main import app
 
@@ -127,10 +148,34 @@ class TestIAConoceSuGasto:
 
         assert any(t["name"] == "gobierno_ia" for t in am.TOOLS_ASISTENTE)
         _sembrar(db_session)
+        admin = UsuarioRecord(id=1, email="a@hus.gov.co", nombre="A", rol="SUPER_ADMIN", activo=1)
         d = json.loads(
-            await am.execute_tool_asistente("gobierno_ia", {}, db=db_session, current_user=None)
+            await am.execute_tool_asistente("gobierno_ia", {}, db=db_session, current_user=admin)
         )
         assert d["gasto"]["mes"]["llamadas"] == 3
+        assert d["por_modelo"]
+
+    async def test_la_tool_cumple_la_regla_de_la_pantalla(self, db_session):
+        """P-208 (G-73): la herramienta lo pedía sin usuario. Coordinación ve el
+        gasto sin el modelo; el gestor (y quien llegue sin usuario) no lo ve."""
+        from app.services import asistente_maestro as am
+
+        _sembrar(db_session)
+        coord = UsuarioRecord(id=2, email="c@hus.gov.co", nombre="C", rol="COORDINADOR", activo=1)
+        d = json.loads(
+            await am.execute_tool_asistente("gobierno_ia", {}, db=db_session, current_user=coord)
+        )
+        assert d["gasto"]["mes"]["llamadas"] == 3
+        assert d["por_modelo"] == [] and d["ve_los_modelos"] is False
+
+        gestor = UsuarioRecord(id=3, email="g@hus.gov.co", nombre="G", rol="AUDITOR", activo=1)
+        for quien in (gestor, None):
+            d = json.loads(
+                await am.execute_tool_asistente(
+                    "gobierno_ia", {}, db=db_session, current_user=quien
+                )
+            )
+            assert d == {"error": "El gasto de la IA lo ven coordinación y administración."}
 
 
 class TestPantalla:

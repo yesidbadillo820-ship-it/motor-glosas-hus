@@ -21,6 +21,7 @@ registrado de ese pagador.
 from __future__ import annotations
 
 from app.services.glosa_service import _neutralizar_contratos_inventados as _limpiar
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_CON_CONTRATO = (
     "TA0801 - La tarifa facturada no corresponde a lo pactado en el contrato "
@@ -103,21 +104,15 @@ class TestLaRedEstaEnchufada:
     def test_corre_despues_de_la_de_contratos_ajenos(self):
         """El orden importa: la de ajenos es más específica —sabe de quién
         es el número— y debe tener la primera palabra."""
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_neutralizar_contratos_inventados(" in src
         assert src.index("_neutralizar_contratos_ajenos(") < src.index(
             "_neutralizar_contratos_inventados("
         )
 
     def test_un_fallo_no_tumba_el_dictamen(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("_neutralizar_contratos_inventados(")
         assert "CONTRATO-INVENTADO" in src[i : i + 700]

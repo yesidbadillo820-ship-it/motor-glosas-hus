@@ -71,6 +71,20 @@ logger = logging.getLogger(__name__)
 ENCABEZADO_CON_INSTRUCCIONES = "X-Glosas-Con-Instrucciones"
 ENCABEZADO_FACTURAS_CON_INSTRUCCIONES = "X-Facturas-Con-Instrucciones"
 
+# 09-12-2026 — P-50 (G-73; Yesid: «E: de acuerdo con la propuesta de cada una»).
+# Queda: «Cada concepto con su propio aceptado. Es lo que pide el DGH por renglón».
+# Cuando los conceptos de una glosa no tienen respuesta propia, cada renglón repetía
+# lo aceptado de TODA la glosa, y el DGH lo sumaba tantas veces como renglones.
+# Ahora: si no se aceptó nada, cada renglón va en $ 0; si se aceptó todo, cada uno
+# con su valor objetado. Si se aceptó una parte de la glosa entera, no hay de dónde
+# saber cuánto le toca a cada concepto, y repartirlo sería inventar (y es plata):
+# esa glosa no va en el archivo, y la descarga dice de qué facturas son, para
+# contestar cada concepto con su aceptado en «Analizar» (PN-82). Van en `fuera`
+# con este motivo, para que no se cuenten como «instrucciones del motor».
+MOTIVO_ACEPTADO_SIN_REPARTIR = "aceptado_sin_repartir"
+ENCABEZADO_ACEPTADO_SIN_REPARTIR = "X-Glosas-Aceptado-Sin-Repartir"
+ENCABEZADO_FACTURAS_ACEPTADO_SIN_REPARTIR = "X-Facturas-Aceptado-Sin-Repartir"
+
 
 def instrucciones_del_motor(observacion: str, textos_del_caso: str = "") -> list[str]:
     """Las instrucciones del motor que quedaron en el texto que va al DGH.
@@ -532,6 +546,18 @@ def respondidas_entre(desde: date, hasta: date):
     )
 
 
+def motivos_de_no_listo(glosa) -> list[str]:
+    """Por qué el motor dejó NO LISTO el escrito de hoy de la glosa, o [] si no lo
+    está (P-98). Va en `fuera`, como las instrucciones del motor."""
+    from app.services import veredicto_guardado
+
+    leido = veredicto_guardado.leer(glosa)
+    if leido.get("estado") != veredicto_guardado.NO_LISTO:
+        return []
+    motivos = [str(m).strip() for m in (leido.get("motivos") or []) if str(m).strip()]
+    return [f"El motor la dejó NO LISTO: {m}" for m in motivos] or ["El motor la dejó NO LISTO."]
+
+
 def generar_filas_dgh(
     db: Session,
     glosas: list[GlosaRecord],
@@ -647,6 +673,13 @@ def generar_filas_dgh(
             for m in instrucciones_del_motor(obs, textos_del_caso):
                 if m not in marcas:
                     marcas.append(m)
+        # P-98 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»): la glosa que el
+        # motor dejó NO LISTO tampoco va, con el motivo que sea, como en el radicable
+        # (PN-74). Antes salía con su código y su plata tal como estaba, por ejemplo
+        # una partición por dosis sin confirmar. El veredicto de un escrito que cambió
+        # después de calificarlo no cuenta: ese ya no es el escrito de hoy.
+        if not marcas:
+            marcas = motivos_de_no_listo(g)
         if marcas:
             logger.warning(
                 f"[DGH] {factura or g.id}: el escrito trae instrucciones del motor "
@@ -655,6 +688,39 @@ def generar_filas_dgh(
             if fuera is not None:
                 fuera.append({"factura": factura, "glosa_id": g.id, "marcas": marcas})
             continue
+
+        # P-50 (09-12-2026): lo aceptado de la glosa entera, en los renglones que no
+        # tienen respuesta propia, va repartido solo cuando no hay nada que adivinar.
+        if len(conceptos) > 1 and valor_aceptado > 0:
+
+            def _usa_lo_de_la_glosa(c: ConceptoGlosaRecord) -> bool:
+                e = escrito_de.get(c.id)
+                return not (e is not None and not e.de_la_factura)
+
+            de_la_glosa = [i for i, c in enumerate(conceptos) if _usa_lo_de_la_glosa(c)]
+            objetado_de_esos = sum(float(conceptos[i].valor_objetado or 0.0) for i in de_la_glosa)
+            if de_la_glosa and abs(valor_aceptado - objetado_de_esos) <= 1.0:
+                # Se aceptó todo lo de esos conceptos: cada uno con su objetado.
+                for i in de_la_glosa:
+                    obs_i, codigo_i, _ = renglones[i]
+                    renglones[i] = (obs_i, codigo_i, float(conceptos[i].valor_objetado or 0.0))
+            elif de_la_glosa:
+                logger.warning(
+                    f"[DGH] {factura or g.id}: aceptó $ {valor_aceptado:,.0f} de la glosa "
+                    f"entera en {len(de_la_glosa)} conceptos sin respuesta propia; no va "
+                    "(P-50: no hay de dónde repartirlo)."
+                )
+                if fuera is not None:
+                    fuera.append(
+                        {
+                            "factura": factura,
+                            "glosa_id": g.id,
+                            "marcas": [],
+                            "motivo": MOTIVO_ACEPTADO_SIN_REPARTIR,
+                        }
+                    )
+                continue
+
         if sin_oid is not None and (
             not conceptos or any(not str(c.oid_dgh or "").strip() for c in conceptos)
         ):
@@ -751,12 +817,17 @@ def generar_excel_dgh(
     fecha_cargue: Optional[datetime] = None,
     fuera: Optional[list[dict]] = None,
     sin_oid: Optional[list[dict]] = None,
+    aceptadas: Optional[list[GlosaRecord]] = None,
 ) -> BytesIO:
     """Construye el Excel con exactamente las 26 columnas DGH.
 
     `fuera` recibe las glosas que no van porque su texto trae instrucciones del
     motor, y `sin_oid` las que van con un renglón sin el Oid de DGH (ver
     `generar_filas_dgh`).
+
+    `aceptadas` (P-83, 09-12-2026): las ACEPTADAS y PARCIALMENTE_ACEPTADAS van en
+    la hoja «ACEPTADAS», con las mismas columnas, su código y su valor aceptado,
+    para que no se pierdan y no se mezclen con lo defendido.
     """
     if not EXCEL_OK:
         raise ImportError("openpyxl no instalado")
@@ -764,7 +835,33 @@ def generar_excel_dgh(
     wb = Workbook()
     ws = wb.active
     ws.title = "Glosas_DGH"
+    _llenar_hoja_dgh(
+        ws, generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera, sin_oid=sin_oid)
+    )
+    if aceptadas:
+        # Lo que se queda por fuera de esta hoja también se avisa, marcado con su
+        # hoja: la cuenta de las glosas de la hoja principal no lo incluye.
+        fuera_ac: list[dict] = []
+        sin_oid_ac: list[dict] = []
+        _llenar_hoja_dgh(
+            wb.create_sheet("ACEPTADAS"),
+            generar_filas_dgh(
+                db, aceptadas, fecha_cargue=fecha_cargue, fuera=fuera_ac, sin_oid=sin_oid_ac
+            ),
+        )
+        if fuera is not None:
+            fuera.extend({**f, "hoja": "ACEPTADAS"} for f in fuera_ac)
+        if sin_oid is not None:
+            sin_oid.extend({**f, "hoja": "ACEPTADAS"} for f in sin_oid_ac)
 
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output
+
+
+def _llenar_hoja_dgh(ws, filas: list[dict]) -> None:
+    """Encabezado, renglones y anchos de una hoja con las 26 columnas DGH."""
     # Encabezado
     header_fill = PatternFill("solid", fgColor="1e40af")
     header_font = Font(size=10, bold=True, color="FFFFFF")
@@ -774,7 +871,6 @@ def generar_excel_dgh(
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    filas = generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera, sin_oid=sin_oid)
     for i, fila in enumerate(filas, start=2):
         for col_idx, col in enumerate(COLUMNAS_DGH, start=1):
             # Ronda 30: sanear — un carácter de control en cualquier
@@ -815,8 +911,3 @@ def generar_excel_dgh(
         ws.column_dimensions[letra].width = ANCHOS.get(col, 20)
 
     ws.freeze_panes = "A2"
-
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
-    return output

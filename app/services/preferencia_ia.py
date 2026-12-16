@@ -13,10 +13,10 @@ proveedor y el modelo solo los ve el administrador):
 
 «Pensar a fondo» le pide a gpt-oss que razone más (`reasoning_effort: high`)
 en la llamada principal y en su reintento. No escala el caso a Claude: si Groq
-falla, el respaldo es el mismo de «Automático» (con clave de Anthropic, Claude
-entra de respaldo en los dos; quitarlo en «a fondo» es una decisión de plata
-que no se tomó). En un caso complejo, que escribe Claude primero, no cambia
-nada ni la clave de la caché.
+falla, el respaldo es el mismo de «Automático». Desde el 09-12-2026 (P-85, G-73:
+«No entra de respaldo: la IA de pago solo en el caso complejo») Claude no entra
+de respaldo en ninguno de los dos (`GlosaService._llamar_ia`). En un caso
+complejo, que escribe Claude primero, no cambia nada ni la clave de la caché.
 
 «IA de pago» (17-11-2026). Yesid, con 15 facturas reales del libro del día: «PASA
 ESTAS 15 POR LA IA DE PAGO PARA QUE SU RESPUESTA SEA MAS CERTERA». El motor ya

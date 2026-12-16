@@ -787,6 +787,7 @@ async def evidencia_para_dictamen(
     contexto_pdf_texto: str = "",
     api_key: str = None,
     modelo: str = None,
+    solo_gratis: bool = False,
 ) -> dict:
     """Corre el Auditor Forense como PRE-PASS y devuelve un MAPA DE FOLIOS
     (folios + fechas + hallazgos) en TEXTO PLANO para inyectar al prompt del
@@ -795,6 +796,10 @@ async def evidencia_para_dictamen(
 
     Reutiliza la caché de 14 días de `auditar_forense` (misma factura +
     mismos PDFs → sin costo). Ante cualquier fallo devuelve evidencia="".
+
+    `solo_gratis` (P-87, 09-12-2026): no se manda nada a Anthropic ni a Gemini,
+    que leen el PDF y se pagan; el mapa lo arma Groq con el texto ya extraído,
+    el mismo respaldo de cuando esos dos no contestan.
     """
     pregunta = (
         f"Para defender la factura {factura} frente a esta objeción de la EPS:\n"
@@ -804,19 +809,22 @@ async def evidencia_para_dictamen(
         "citando SOLO lo que aparezca literalmente. Al final enumera los "
         "documentos esperables que NO se encuentran (folios faltantes)."
     )
-    try:
-        res = await auditar_forense(
-            factura=factura or "s/n",
-            pregunta_gestor=pregunta,
-            pdfs_raw=pdfs_raw,
-            contexto_pdf_texto=contexto_pdf_texto,
-            api_key=api_key,
-            modelo=modelo,
-            saltar_caidos=True,
-        )
-    except Exception as e:  # pragma: no cover - defensivo
-        logger.warning(f"[AUDITOR-FORENSE] pre-pass excepción: {e}")
-        return {"evidencia": "", "error": str(e), "cache_hit": False}
+    if solo_gratis:
+        res: dict = {"error": "la lectura de pago es solo para el caso difícil (P-87)"}
+    else:
+        try:
+            res = await auditar_forense(
+                factura=factura or "s/n",
+                pregunta_gestor=pregunta,
+                pdfs_raw=pdfs_raw,
+                contexto_pdf_texto=contexto_pdf_texto,
+                api_key=api_key,
+                modelo=modelo,
+                saltar_caidos=True,
+            )
+        except Exception as e:  # pragma: no cover - defensivo
+            logger.warning(f"[AUDITOR-FORENSE] pre-pass excepción: {e}")
+            return {"evidencia": "", "error": str(e), "cache_hit": False}
 
     if res.get("error") or not res.get("html"):
         # 28-09-2026 — decisión de Yesid: si fallan Anthropic y Gemini, el

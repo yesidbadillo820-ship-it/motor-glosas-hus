@@ -838,6 +838,53 @@ reemplazarlos. Trae lo de abajo: 599 solo en listas, 10 con pista, la lectura de
 que no son de ninguna factura, y que 1.599 de las 1.615 facturas sin la 8.1 con PDF traen
 solo la factura.
 
+**La versión 5 (10-12).** Yesid preguntó qué cambió desde la vez pasada y pidió el informe
+«mas completo pero mas corto y que se entienda super bien». Se le entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v5.docx`, con las mismas reglas que los
+anteriores:
+- sin membrete (GC-09) y en Bookman;
+- para guardarlo junto a los anteriores, sin reemplazarlos;
+- fuera del repositorio, igual que su programa.
+
+En la vista previa son 6 páginas; la versión 4 pasaba de 11. Se entregó dos veces el 10-12: a la
+primera le faltaban dos hechos en contra que traían las versiones anteriores, el de los 262
+PDF del formulario y el de la carpeta del CD «Facturas 2021 sin anexos». Vale la segunda. Lo
+nuevo:
+- el archivo de la Clínica: soportes de la atención en 127 de las 1.344 por buscar
+  ($20.509.607);
+- los sellos de recibido: 336 de las 1.741, con fechas que casi nunca coinciden con la hoja
+  ESCANER (62 de 830);
+- los errores del libro de conciliación;
+- un plan que empieza por las 127 y por aclarar la fecha de radicación.
+
+Detalle y correcciones: `bitacora/2026-12-10_1210_auditoria-guane-comparta-el-informe-ejecutivo-version-5.md`.
+
+**La versión 6 (10-12, tarde).** Sale con lo que mostraron el diagnóstico de las 12:43 y la
+revisión del Excel de los sellos (abajo, en «Lo que mostró el diagnóstico…»). Es
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210_v6.docx`, con las mismas reglas, para guardarlo
+junto al v5 sin reemplazarlo. Se entregó dos veces. La primera decía que la fecha leída era
+la del sello y que iba de 4 a 27 días antes que el escáner; el Excel mostró que no. Vale la
+segunda, que cambia la parte 5.4, la caja de lo esencial, un riesgo, el paso 2 del plan y el
+anexo:
+- la fecha que tomó el detector casi nunca es la del sello, sino una fecha impresa;
+- donde se lee la fecha propia del sello, coincide con el escáner en 165 de 203 (81 %);
+- por su forma, lo más probable es que el sello sea de Comparta.
+
+**El informe único (10-12, noche).** Yesid pidió juntar el v5, el v6 y lo de noviembre «como
+si fuera de hoy», sin decir qué es nuevo y qué es viejo (GC-10). Se le entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261210.docx`: 7 páginas en la vista previa, sin
+membrete y en Bookman, sin número de versión. Además de lo del v5 y el v6, trae de las notas
+de noviembre:
+- el cuadro de la RCG2964: lo glosado supera lo reclamado en $75.373.036, sin explicación;
+- lo que más dice la 8.1 (RIPS, contrato, afiliación, autorización y detalle de cargos), y
+  que en las carpetas originales no hay RIPS ni XML;
+- lo que dijo Comparta, por factura y con la plata, y el año de las facturas sin PDF;
+- los 3.026 PDF de la descarga y los 262 del FTP;
+- las retenciones levantadas en el recurso;
+- lo que no cuadra en los papeles: 4.394 contra 4.395, el apoderado, el FUPRR
+  «EXTEMPORÁNEA», las dos RRR0827 y la fecha que cita la demanda;
+- las unas 180 páginas con tinta y sin texto legible, para mirar a mano.
+
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
 Fuentes: `RESUMEN_PARA_EL_CHAT_FOLIOS_20261120_105205.txt` y
@@ -1176,6 +1223,393 @@ preliminar.
   El 70 % de lo que está en juego por la 8.1 es de facturas sin PDF con su número en
   la descarga de la acreencia. Que no lo haya no prueba que no se envió: puede tener
   otro nombre o haber ido en papel (GC-06). Lo aclara la P-230, la copia del CD.
+
+## El libro CONCILIACION_GUANE.xlsx y el ZIP de facturación (09-12)
+
+Yesid subió `CONCILIACION_GUANE.xlsx`. Tiene además
+`D:\USUARIO CARTERA\Downloads\CONSOLIDADO FACTURACION.zip` (117 MB), que no subió. Lo
+de abajo dice lo que dicen las hojas del libro, no lo que muestran los documentos
+(GC-06).
+
+| Hoja | Qué trae |
+|---|---|
+| ACREENCIA | Las 4.395 facturas de la RCG2964 y una columna COINCIDENCIA contra las otras dos hojas. |
+| RECURSO REPOSICION | 64 facturas de cápita, con anticipo, facturado, glosa inicial, pendiente por legalizar y legalizado. |
+| EXPEDIENTE EJECUTIVO | 54 facturas con las mismas columnas. Todas están también en el recurso. |
+| ESCANER | 4.248 renglones: factura, paciente, valor, emisión, radicación, si tiene anexos y la observación. Parece el índice de lo escaneado, quizá del ZIP; está sin comprobar. |
+
+- **Las mismas facturas no dicen lo mismo en el recurso y en el expediente:** 36
+  diferencias en las 54. Son fechas de servicio corridas un mes, el contrato con «ICS01»,
+  valores con un dígito cambiado o con los dígitos en otro orden, y otros valores.
+- **36 facturas del expediente no están en la lista de la acreencia**, por $1.283.921.657
+  facturados y $186.108.608 de anticipo pendiente por legalizar. Hay que confirmar si se
+  reclamaron en otra acreencia: no lo decide Claude.
+- **La COINCIDENCIA falla en 4 facturas,** porque en el recurso tienen «CGU» delante.
+- **El ESCANER tiene 121 cosas para corregir** antes de usarlo como prueba, entre ellas 88
+  números repetidos y la 169742 por $386.608.015, cuando el recurso y el expediente dicen
+  $38.608.015.
+- **Solo 183 renglones del ESCANER están marcados con anexos.** Son los primeros que hay
+  que abrir en el ZIP.
+
+El detalle, con la fila de origen de cada dato y sin nombres de pacientes, está en
+`REVISION_CONCILIACION_GUANE_09122026.xlsx`. Va a `09_HALLAZGOS_E_INCONSISTENCIAS`. No
+está en el repositorio.
+
+**El ZIP se lee como origen 4,** solo para leer, como se dijo el 20-11:
+- se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
+- va de cuarto `--origen`, para que los otros tres conserven su número en la base;
+- el reconocimiento no repite lo que ya está en la base;
+- si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
+  GLOSADAS_SOPORTES. Con eso se rehacen las 1.344 por buscar.
+
+**Lo que mostró el reconocimiento (09-12, 17:25, en 1:19):**
+- el ZIP trae unos 4.194 PDF y un Excel: los archivos de adentro de los ZIP pasaron de
+  26.401 a 30.596;
+- 4.188 PDF llevan por nombre el número de la factura: 2.456 «999999.pdf» y 1.732 con
+  «CGU» delante. Por las cifras, la hoja ESCANER parece ser su índice (2.521 y 1.726);
+- el origen 2 cuenta ahora 3.051 archivos, por las copias descomprimidas el 20-11.
+
+`relacionar.py` solo reconoce como PDF de factura la forma `D07_<NIT>_número.pdf`. Por eso
+el ZIP de la Clínica todavía no entra en los grupos A a C. Para el grupo D,
+`GLOSADAS_SOPORTES` ya lo busca por el nombre en todos los orígenes.
+
+**Lo que mostraron la etapa 2 (09-12, 17:42, en 12:31) y las glosadas (10-12, 08:13):**
+- Los PDF distintos pasaron de 2.890 a 7.080: los 4.190 del ZIP son todos nuevos. Traen
+  unas 6.800 páginas (de 15.534 a 22.334), todas escaneadas: sin el OCR no se sabe qué
+  traen.
+- La etapa 2 les puso la clase «factura» por la carpeta, a los 4.190.
+- **Se metieron al ZIP en mayo (4.143) y junio de 2026 (47).** Es la fecha que guarda
+  cada archivo dentro del ZIP. Son el archivo actual de la Clínica: no son lo que se
+  envió en 2021.
+- Las copias que se descomprimieron en el origen 2 el 20-11 son 3.030, todas iguales a
+  documentos que ya estaban. No agregan nada.
+- **Las glosadas siguen en los mismos grupos:** A 397, B 98, C 639 y D 607. Pero de las
+  609 sin PDF en la descarga de la acreencia, **544 tienen ya algo con su número**. El
+  20-11 eran 10. Solo en listas quedan 63.
+
+**La versión 2026-12-10 de las herramientas** dice qué trae el PDF de la Clínica sin
+cambiar los grupos (GC-07):
+- `relacionar.py` reconoce el PDF con solo el número de la factura (`139632.pdf`,
+  `CGU183478.pdf`) fuera de la descarga de la acreencia (`pdfs_con_solo_el_numero`).
+- `LEER_SOPORTES_AUDITORIA.cmd --demas` lee primero los de las facturas con la 8.1. Si
+  se corta con Ctrl+C, sigue donde quedó.
+- `GLOSADAS_SOPORTES_AUDITORIA.cmd` agrega cuatro columnas: si hay PDF en el archivo de
+  la Clínica, qué trae, de qué tipo es y dónde está. Suma también la hoja
+  `Archivo_de_la_Clinica` y, en el resumen, la plata por tipo, en todas y en las que hay
+  que buscar (B, C y D).
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\LEER_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --demas
+.\tools\GLOSADAS_SOPORTES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+El OCR de las 6.800 páginas tarda cerca de una hora al ritmo del 19-11: 6.062 páginas en
+49 minutos. Al arrancar, la lectura dice su propio cálculo.
+
+**Lo que mostraron (10-12):**
+- La lectura (09:16) pasó por el OCR las 6.800 páginas en 46:52.
+- Las glosadas (09:18) tienen un PDF en el archivo de la Clínica en 1.650 de los 1.741
+  casos. Fuente: `RESUMEN_PARA_EL_CHAT_GLOSADAS_20261210_091844.txt`.
+
+| Lo que trae el PDF de la Clínica | Glosadas | En juego | Por buscar (B, C y D) | En juego |
+|---|---:|---:|---:|---:|
+| con soportes de la atención | 176 | $23.426.308 | 127 | $20.509.607 |
+| solo papeles administrativos | 56 | $4.065.175 | 53 | $3.887.675 |
+| solo la factura | 1.377 | $238.480.990 | 1.038 | $216.834.790 |
+| nada que se reconozca | 41 | $531.725 | 41 | $531.725 |
+| sin PDF en el archivo | 91 | $58.800.641 | 85 | $56.532.551 |
+
+Las cifras suman al peso: 1.741 glosadas y $325.304.839 en juego; 1.344 por buscar y
+$298.296.348. La clase sale de palabras: se revisa a mano.
+- El archivo de la Clínica es casi todo facturas sueltas, que no traen los soportes de
+  la atención.
+- Lo nuevo que sirve son 127 facturas por buscar, con $20.509.607 en juego, que sí los
+  traen.
+- Que estén ahí no prueba que se enviaran con la acreencia (GC-07).
+- Cómo se usan lo decide la apoderada (GC-06).
+
+## El sello de recibido de Comparta en el PDF de cada factura (10-12)
+
+Claude propuso buscar en las facturas escaneadas el sello de recibido de Comparta, para
+saber factura por factura cuáles quedaron radicadas. Yesid contestó: «si hazlo». La
+herramienta es `tools\SELLOS_RADICACION_AUDITORIA.cmd` (`sellos_radicacion.py`, versión
+2026-12-10; la 2026-12-10.2 suma el cruce con la hoja ESCANER, abajo).
+
+- **Solo lee la base.** Usa el texto que ya guardaron las etapas 2 y 5: no abre los ZIP
+  ni repite el OCR.
+- **Dónde busca:** en cada página de los dos PDF de cada factura reclamada, el de la
+  descarga de la acreencia y el del archivo de la Clínica.
+- **Qué busca:** una palabra de recibido (RECIBIDO, RADICADO, RADICACIÓN, RECEPCIÓN,
+  VENTANILLA) con una fecha a no más de 150 letras.
+  - Si el nombre de Comparta también está cerca, es «SELLO DE COMPARTA».
+  - Si no está, es «POSIBLE SELLO», para mirarlo a mano. También queda como posible el
+    que dice «NO» justo antes, como «NO RADICADO».
+  - No cuentan el recibido del paciente («RECIBÍ A SATISFACCIÓN», «COMPROBANTE DE
+    RECIBIDO», la firma del usuario) ni el texto clínico («PACIENTE RECIBIDO EN
+    URGENCIAS», «MUESTRA RECIBIDA»).
+  - Lee la fecha como 15/02/2019, 15-02-19, 2019-02-15, 15 FEB 2019, FEB 15 2019, 15 DE
+    FEBRERO DE 2019, FEBRERO 15 DE 2019 y 2019 FEB 15. Una fecha con su propio rótulo
+    (vencimiento, emisión, impresión, ingreso, egreso, fecha de atención, fecha del
+    servicio…) no es la del sello.
+  - Acepta los cambios del OCR: el cero y el uno en vez de la O y la I en la palabra, y la O
+    y la I en vez del cero y el uno dentro de la fecha («15/O2/2O19»). Solo cuentan fechas
+    de 2018 a 2024.
+- **Qué dice de cada factura:**
+  - el sello y su fecha;
+  - en qué PDF y en qué página está, y qué es esa página;
+  - la palabra que lo marcó y la frase donde se vio;
+  - dónde está ese PDF;
+  - lo que hay en cada uno de los dos PDF, con su página y su fecha.
+
+  Avisa en la columna «alerta», y el resumen cuenta cada aviso:
+  - si la fecha del sello es anterior a la factura, que casi siempre es el OCR, o si es
+    la misma, que puede ser la fecha impresa de la factura;
+  - si dice «NO» antes de la palabra;
+  - si cerca dice devolución, rechazo o anulación;
+  - si la página es un soporte de la atención (historia, epicrisis, resultados…), donde
+    la palabra puede ser texto clínico.
+- **Separa la factura sin PDF de la que tiene el PDF sin leer.** Esa se lee con
+  `LEER_SOPORTES_AUDITORIA.cmd --todas --demas`.
+- **Entrega:**
+  - `SELLOS_DE_RADICACION_<fecha>.xlsx` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`, con las
+    hojas `Todas`, `Con_sello` y `Posible_sello`;
+  - `RESUMEN_PARA_EL_CHAT_SELLOS_<fecha>.txt`, solo con cifras: lo que hay en cada caso,
+    con su plata, en todas y en las de la 8.1, y de los sellos el año, el PDF, qué es la
+    página y la palabra.
+
+Lo que no dice (GC-06 y GC-07):
+- Un sello que el OCR no leyó no aparece. «Sin sello en el texto» no prueba que la factura
+  no se radicó.
+- Las palabras son preliminares hasta la primera corrida con el caso real. Se revisa a mano
+  una muestra, con la frase y la página que trae el Excel.
+- Un sello puede ser de otro trámite, como la acreencia o el recurso: se mira el año. En
+  una página «listado de radicación» puede ser el oficio de la Clínica y no el sello de
+  Comparta: se mira la frase.
+- No dice qué se envió con la acreencia.
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
+
+Sesión normal, sin administrador. Tarda un par de minutos.
+
+### Lo que mostró la primera corrida con el caso real (10-12, 10:54)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_105407.txt`. Las cifras suman al peso, y la
+plata de la 8.1 es la misma de las glosadas: 1.741 facturas y $325.304.839 en juego.
+
+| Lo que muestra el texto | Reclamadas | Reclamado | Con la 8.1 | En juego |
+|---|---:|---:|---:|---:|
+| sello de Comparta | 617 | $58.363.004 | 173 | $28.878.561 |
+| posible sello | 341 | $67.148.954 | 163 | $54.956.444 |
+| sin sello en el texto | 3.299 | $367.879.032 | 1.340 | $187.417.933 |
+| PDF sin leer | 0 | $0 | 0 | $0 |
+| sin PDF | 138 | $92.437.611 | 65 | $54.051.901 |
+| total | 4.395 | $585.828.601 | 1.741 | $325.304.839 |
+
+- **De los 958 con sello o posible sello:**
+  - las fechas son de 2019 (41), 2020 (588) y 2021 (329): ninguna de 2022 en adelante,
+    así que no salieron sellos de la acreencia ni del recurso;
+  - 559 están en el archivo de la Clínica y 399 en la acreencia;
+  - 817 están en la página de la factura;
+  - casi todos los marcó la palabra RADICADO (917).
+- **Los avisos, para revisar a mano primero:**
+  - 36 con la fecha antes de la factura y 38 con la misma fecha de la factura;
+  - 23 con devolución o rechazo cerca;
+  - 58 en una página de la atención;
+  - 1 con «NO» antes de la palabra.
+- «Sin sello en el texto» no prueba que no se radicó (GC-06): el OCR no siempre lee un
+  sello.
+
+**La hoja ESCANER trae su propia fecha de radicación.** En el libro que subió Yesid el
+09-12 hay fecha en 3.606 de sus 4.248 renglones, y son solo 29 fechas distintas: la Clínica
+radicó por lotes. Por ejemplo, 759 facturas el 13-05-2021 y 385 el 22-01-2020. Por eso la
+versión 2026-12-10.2 trae el cruce con esa hoja.
+
+### El cruce con la hoja ESCANER (versión 2026-12-10.2)
+
+Con `--conciliacion "<ruta de CONCILIACION_GUANE.xlsx>"`, la herramienta lee la hoja
+ESCANER del libro. Solo toma las columnas NRO FACTURA, FECHA RADICACION y OBSERVACION; la
+del paciente no se toca (GC-03). El libro no se cambia (GC-02).
+
+- **De cada factura dice la fecha de radicación del escáner** y si coincide con la del
+  sello. Si no coincide, dice cuántos días antes o después. Lo que dice la celda cuando no
+  hay fecha («NO REPORTA», «10-03-202») también se muestra. Con dos renglones del mismo
+  número vale la fecha más cercana al sello.
+- **En el resumen:**
+  - una tabla de lo que muestra el texto contra lo que dice el escáner: con fecha,
+    coincide, otra fecha, sin fecha y no está;
+  - de los sellos con otra fecha, cuántos están a 3 días o menos, cuántos caen en la fecha
+    de otro lote y cuántos no;
+  - cuántas dicen «DEVOLUCION» en el escáner, y cuántas de ellas tienen sello;
+  - **una fila por cada lote** (cada fecha de radicación): cuántas facturas, en cuántas el
+    sello coincide, cuántas dicen otra fecha, cuántas no muestran sello, y su plata.
+- **En el Excel:** tres columnas más en cada fila y la hoja `Por_lote_del_escaner`.
+
+Para qué sirve:
+- donde coinciden, el sello de Comparta y el registro de la Clínica dicen lo mismo;
+- un lote con al menos un sello que coincide tiene su fecha confirmada por Comparta;
+- para las facturas sin sello en el texto, el lote dice qué oficio de radicación hay que
+  buscar.
+
+La fecha del escáner la anotó la Clínica: es su registro, no el recibido de Comparta.
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+$libro = Get-ChildItem "D:\USUARIO CARTERA\Downloads","D:\USUARIO CARTERA\Desktop","D:\AUDITORIA_GUANE_COMPARTA_2026" -Recurse -Filter "CONCILIACION_GUANE*.xlsx" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+if ($libro) { "Libro: $libro"; .\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "$libro" } else { "No encontré CONCILIACION_GUANE.xlsx: hay que dar su ruta a mano." }
+```
+
+Sesión normal, sin administrador. La búsqueda mira Descargas, el Escritorio y la carpeta
+de la auditoría. Si no lo encuentra, lo dice y no corre: se le da la ruta del libro a mano
+con `--conciliacion`.
+
+### Lo que mostró el cruce con el escáner (10-12, 11:45)
+
+Fuente: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_114534.txt`. En el PC, el libro se llama
+`D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx`, con espacio. La hoja ESCANER dio
+4.159 números de factura, 3.527 con fecha de radicación.
+
+| Lo que muestra el texto | Facturas | Con fecha en el escáner | Coincide | Otra fecha | Sin fecha | No está |
+|---|---:|---:|---:|---:|---:|---:|
+| sello de Comparta | 617 | 567 | 46 | 521 | 30 | 20 |
+| posible sello | 341 | 263 | 16 | 247 | 63 | 15 |
+| sin sello en el texto | 3.299 | 2.660 | - | - | 538 | 101 |
+| sin PDF | 138 | 4 | - | - | 0 | 134 |
+| total | 4.395 | 3.494 | 62 | 768 | 631 | 270 |
+
+- **Solo 62 de los 830 sellos con fecha en el escáner coinciden (7,5 %).** De los 768 que
+  no, 8 están a 3 días o menos, 4 caen en la fecha de otro lote y 756 no se acercan a
+  ninguna.
+- Si fueran recibidos de Comparta por lote, sus fechas se repetirían cerca de las 29
+  fechas del escáner, y no pasa. Puede ser que la fecha que toma el detector no sea la del
+  sello, que «RADICADO» no sea el sello de Comparta, o que el escáner no anote la fecha de
+  radicación. Está sin resolver. Ni los sellos ni el escáner se usan como prueba de la
+  fecha hasta aclararlo (GC-06).
+- **Los 29 lotes suman 3.501 facturas** (7 cuentan en dos lotes). En 13 hay al menos un sello
+  que coincide. El del 22/01/2020 (378 facturas) no tiene ningún sello en el texto.
+- Los lotes con más plata de la 8.1 son:
+  - 09/07/2020: las 164 facturas tienen la 8.1, con $55.721.003 en juego;
+  - 13/05/2021: 749 facturas, 180 con la 8.1, $28.008.275;
+  - 15/07/2021: las 261 tienen la 8.1, con $16.711.400.
+- 270 facturas reclamadas no están en el escáner, y 631 están sin fecha. 85 dicen
+  «DEVOLUCION», y 37 de ellas tienen sello.
+
+### El diagnóstico de las fechas (versión 2026-12-10.3)
+
+Para saber por qué no coinciden, sin mirar nombres, el resumen trae tres cosas más:
+- **cuántos días separan las fechas, por tramos:** el sello frente a la factura y frente al
+  escáner, de «más de un año antes» a «más de un año después»;
+- **la fecha de sello que más se repite en cada lote**, cuántas veces y a cuántos días del
+  lote. Un recibido por lote se vería como una fecha repetida; una fecha distinta en cada
+  factura apunta a otra cosa, como una fecha impresa;
+- **lo que rodea al sello:** las formas más comunes de lo que hay justo antes de la fecha
+  y justo después de la palabra. Solo se ven los rótulos de una lista fija (FECHA,
+  RADICADO, No, HORA, los meses…). Lo demás sale como «…», un nombre por ejemplo, y cada
+  número como «#».
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+```
+
+Sesión normal, sin administrador. Un par de minutos.
+
+### Lo que mostró el diagnóstico (10-12, 12:43) y la revisión del Excel
+
+Fuentes: `RESUMEN_PARA_EL_CHAT_SELLOS_20261210_124314.txt` y el Excel
+`SELLOS_DE_RADICACION_20261210_124314.xlsx`, que Yesid subió al chat. El Excel se revisó
+con un filtro que deja ver solo las palabras de sello o de entidad, las fechas y los
+números cortos. Lo demás sale como «…», nombres de pacientes incluidos. Todo es preliminar.
+
+- **Primero se leyó mal.** Con el resumen solo, parecía que la fecha leída era la del sello
+  y que el sello iba de 4 a 27 días antes que el escáner, lote por lote. Así lo dijo la
+  primera v6 del informe. Las frases del Excel mostraron que no.
+- **La fecha que tomó el detector casi nunca es la del sello.** Cerca del sello hay otras
+  fechas impresas:
+  - el encabezado de impresión del sistema, «USUARIO: … FECHA: dd/mm/aaaa HORA: … PAGINA:
+    #»: 393 de los 958;
+  - la factura electrónica, «DOCUMENTO GENERADO EL dd/mm/aaaa … POR EL PROVEEDOR
+    TECNOLOGICO … SAS CON NIT …»: 281;
+  - otra «FECHA:», casi siempre del mismo encabezado: 99.
+
+  Eso explica el desfase ordenado: la Clínica imprimía o generaba las facturas de un lote
+  unos días antes de radicarlo.
+- **La fecha del sello va con el mes en letras**, como la pone un fechador («10 MAR 2020»,
+  «09 JUL 2020»).
+  - Muchas veces el OCR lee el año como «2070»; el detector la descarta por imposible y
+    toma la fecha impresa más cercana.
+  - A veces el día pierde el «1» («4 ABR» por «14 ABR»).
+- **Por su forma, lo más probable es que el sello sea de Comparta** (lo dedujo Claude;
+  falta verlo en la imagen): «COMPARTA … 10 MAR 2020 … RADICADO … CUENTAS MEDICAS».
+  - En 148 de los 153 casos en que se leen los dos, «COMPARTA» va a 40 letras o menos
+    antes de la fecha del sello.
+  - En 200 de 232, «RADICADO» va justo después.
+- **Con la fecha propia del sello, el escáner cuadra.** En 232 de los 958 se lee la fecha
+  del sello con el mes en letras. De las 203 que tienen fecha en el escáner:
+  - 141 son la misma;
+  - otras 24 también, si se le devuelve el «1» al día;
+  - en total 165 de 203 (81 %), en 16 de los 18 lotes donde se pudo comparar. Las otras 38
+    se miran a mano.
+- **Lo que sigue:** corregir el detector (versión 2026-12-10.4) para que no tome la fecha
+  del encabezado de impresión ni la de la factura electrónica, y lea como «202x» el año
+  «207x» del fechador. Después, correrlo otra vez en el PC.
+- Con esto se corrigió la versión 6 del informe ejecutivo.
+
+### La fecha del sello, corregida (versión 2026-12-10.4)
+
+Lo que cambia, por lo que mostró el Excel de las 12:43:
+- **No toma las fechas que imprime el sistema de la Clínica:**
+  - la del encabezado de impresión, con «FECHA:» delante y «USUARIO» antes o «PAGINA»
+    después;
+  - la de la factura electrónica, con «GENERADO EL» delante o «PROVEEDOR TECNOLOGICO»
+    después.
+
+  Un sello con sus propios campos «FECHA: … HORA: …» sí se toma.
+- **Lee como «202x» el año «207x» de una fecha con el mes en letras**, la del fechador
+  («10 MAR 2070» es el 10 de marzo de 2020). Una fecha con números («10/03/2070») no se
+  arregla.
+- **El sello cuya fecha no se lee sigue siendo sello** si la palabra va junto a «CUENTAS
+  MÉDICAS» o pegada (a 40 letras o menos) a «COMPARTA». Queda sin fecha y con el aviso «sin
+  fecha legible». En el cruce y en los lotes va en la columna «ilegible». Antes se llevaba
+  la fecha impresa más cercana, o no contaba.
+- **Entre dos sellos del mismo nivel gana el que trae fecha:** en la página, entre las
+  páginas y entre los dos lugares.
+
+**Lo que dio con las frases reales del Excel.** Se probó aquí, sin el PC: el detector nuevo
+leyó la frase de cada uno de los 958 sellos y posibles sellos. En el PC puede dar un poco
+distinto, porque allá lee la página entera y no solo la frase.
+
+| La fecha del sello frente a la hoja ESCANER | 2026-12-10.3 | 2026-12-10.4 |
+|---|---:|---:|
+| la misma fecha | 62 | 142 |
+| otra fecha | 766 | 65 |
+| con fecha, pero sin fecha en el escáner | 128 | 95 |
+| sello sin fecha legible | 0 | 613 |
+| ya no cuenta como sello | 2 | 43 |
+
+Las 43 que dejan de contar tenían solo una fecha impresa cerca, y ni «CUENTAS MÉDICAS» ni
+«COMPARTA» junto a la palabra. Entre las 65 con otra fecha están las del «1» del día que
+perdió el OCR («4 ABR» por «14 ABR»): el detector no lo adivina.
+
+Pruebas: 138 en su archivo, con textos inventados. De 20 daños hechos a propósito a la
+versión nueva, las pruebas notaron los 20.
+
+Cuando se fusione, en el PC:
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\SELLOS_RADICACION_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+```
+
+Sesión normal, sin administrador. Un par de minutos.
 
 ## Qué sale del PC y qué no (GC-03)
 

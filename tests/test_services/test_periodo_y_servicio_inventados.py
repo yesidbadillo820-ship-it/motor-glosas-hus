@@ -23,6 +23,7 @@ from app.services.glosa_service import (
     _neutralizar_periodo_inventado,
     _servicio_con_respaldo,
 )
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_COMPENSAR = (
     "AU0401 - Se glosa por cuanto el procedimiento 895201 no corresponde con la "
@@ -124,21 +125,15 @@ class TestElServicioInventado:
 
 class TestLasGuardasEstanEnchufadas:
     def test_el_periodo_pasa_por_la_cadena_de_redes_finales(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_neutralizar_periodo_inventado(" in src
         i = src.index("_neutralizar_periodo_inventado(")
         assert "PERIODO-INVENTADO" in src[i : i + 1200]
 
     def test_el_servicio_se_verifica_antes_de_armar_el_dictamen(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_servicio_con_respaldo(" in src
         i = src.index("_servicio_con_respaldo(")
         bloque = src[i : i + 500]
@@ -184,11 +179,8 @@ class TestElAñoPuedeVenirDeOtraParteDelExpediente:
         assert "2023" not in out
 
     def test_el_dictamen_recibe_las_tres_fuentes(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("_neutralizar_periodo_inventado(")
         bloque = src[i : i + 700]
         assert "contexto_pdf=contexto_pdf" in bloque

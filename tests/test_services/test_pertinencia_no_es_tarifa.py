@@ -20,6 +20,7 @@ canónico sigue, pero solo cuando el tema calce.
 from __future__ import annotations
 
 from app.services.glosa_service import _glosa_es_de_pertinencia
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_PPL = "TA0601 — TAC DE ABDOMEN NO PERTINENTE PARA EL DIAGNÓSTICO REGISTRADO."
 
@@ -61,28 +62,32 @@ class TestUnaGlosaDeTarifaSigueSiendoDeTarifa:
         assert _glosa_es_de_pertinencia(None) is False
 
 
+def _condicion_del_texto_fijo() -> str:
+    """El `elif` que arma el texto fijo de tarifas, con su llamada: desde el
+    `elif (` que va antes de `generar_texto_injustificada(` hasta
+    `tipo_glosa = "TA_TARIFA"`.
+
+    09-12-2026 (P-71, G-73): antes era una ventana fija de 1.500 letras antes de
+    `tipo_glosa`. La condición estaba a 1.371, y cada argumento nuevo de la
+    llamada la corría: con el de P-60 quedaba a 1.462, y con el de P-71 se salía
+    de la ventana aunque la condición siguiera igual."""
+
+    src = fuente_del_analisis()
+    i = src.index('tipo_glosa = "TA_TARIFA"')
+    j = src.rindex("argumento_fijo = generar_texto_injustificada(", 0, i)
+    return src[src.rindex("elif (", 0, j) : i]
+
+
 class TestElTextoFijoDeTarifasSeApartaX:
     def test_la_condicion_incluye_la_guarda(self):
-        import inspect
-
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
-        i = src.index('tipo_glosa = "TA_TARIFA"')
-        bloque = src[max(0, i - 1500) : i]
+        bloque = _condicion_del_texto_fijo()
         assert "_glosa_es_de_pertinencia(texto_base)" in bloque
         assert "not _glosa_es_de_pertinencia" in bloque
 
     def test_las_demas_condiciones_siguen_intactas(self):
         """No se cerró de más: el texto fijo sigue exigiendo lo mismo que
         antes, solo se le sumó la guarda."""
-        import inspect
-
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
-        i = src.index('tipo_glosa = "TA_TARIFA"')
-        bloque = src[max(0, i - 1500) : i]
+        bloque = _condicion_del_texto_fijo()
         assert "es_tarifa" in bloque
         assert "not tiene_contrato" in bloque
         assert "not _es_dispensario_medico(eps_key)" in bloque

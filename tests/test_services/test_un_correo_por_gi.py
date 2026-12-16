@@ -249,7 +249,8 @@ def test_dos_glosas_de_la_misma_factura_llevan_cada_una_su_pdf(client, db, corre
     assert _paquete(client, [a, b], prueba=True).status_code == 200
     datos = correo.recibidos[0]["datos"]
     assert [n for n, _ in _adjuntos(datos)] == ["HUS0000990001.pdf", "HUS0000990001 (2).pdf"]
-    assert f"de las facturas HUS0000990001 ({GI})" in _texto(datos)
+    # Una sola factura, aunque lleve dos PDF: en singular (P-269, G-73).
+    assert f"de la factura HUS0000990001 ({GI}), con su trámite de objeción." in _texto(datos)
 
 
 def test_la_misma_factura_dos_veces_en_el_pedido_va_una_vez(client, db, correo):  # noqa: F811

@@ -274,6 +274,85 @@ def _numero(valor: Any) -> float:
         return 0.0
 
 
+#: El estado de la factura que deja radicadas sus glosas (P-192): enviada completa.
+#: «Enviada parcialmente» no: alguna glosa quedó sin su respuesta en el portal.
+ENVIADA_COMPLETA = "ENVIADA"
+
+#: Cuántas facturas se buscan en una sola consulta (las mismas que en POR_VENCER).
+FACTURAS_POR_CONSULTA = 100
+
+
+def _dejar_radicadas_sus_glosas(
+    db: Session, enviadas: dict[str, list[str]], cuando: datetime, donde: str, email: str
+) -> int:
+    """P-192 (Yesid, 09-12-2026, G-73: «Sí, cuando quedó enviada completa»).
+
+    El envío de MUTUAL por «Subir Excel» avisa por factura. Si la factura quedó
+    «Enviada» completa, con la foto del aviso del portal, sus glosas quedan
+    radicadas ante la entidad con esa fecha, como cuando el robot de «Radicar
+    respuestas en portales» confirma una. Así salen del reloj de los plazos y la
+    cifra de las contestadas a tiempo las cuenta.
+
+    `enviadas` es {factura: fotos del aviso}. Las glosas se buscan de una vez, por
+    tandas, y no una consulta por factura. No toca la que ya estaba radicada (su
+    fecha vale, como en `confirmar_radicada`), ni la cerrada o la copia oculta. No
+    hace commit. Devuelve cuántas dejó."""
+    from sqlalchemy import or_
+
+    from app.models.db import GlosaRecord
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services.bandeja_glosas import en_juego
+    from app.services.radicacion_eps import ESTADO_GLOSA_RADICADA, esta_radicada_ante_la_entidad
+
+    # Se busca por el número sin los ceros de adelante: así termina la factura guardada.
+    finales = sorted({n for n in (re.sub(r"\D", "", f).lstrip("0") for f in enviadas) if n})
+    candidatas: list[GlosaRecord] = []
+    for desde in range(0, len(finales), FACTURAS_POR_CONSULTA):
+        tanda = finales[desde : desde + FACTURAS_POR_CONSULTA]
+        candidatas += (
+            db.query(GlosaRecord)
+            .filter(or_(*[GlosaRecord.factura.like(f"%{n}") for n in tanda]))
+            .filter(_NO_OCULTA_POR_DUPLICADA)
+            .filter(en_juego())
+            .order_by(GlosaRecord.id.asc())
+            .all()
+        )
+    dejadas = 0
+    for g in candidatas:
+        # «…1570942» también termina en «570942»: se compara la factura entera.
+        factura = factura_canonica(g.factura or "")
+        if factura not in enviadas or esta_radicada_ante_la_entidad(g):
+            continue
+        foto = (
+            ", ".join(Path(e.replace("\\", "/")).name for e in enviadas[factura]) or "la del aviso"
+        )
+        antes = g.workflow_state or ""
+        g.workflow_state = ESTADO_GLOSA_RADICADA
+        if g.radicado_en is None:
+            g.radicado_en = cuando
+        g.nota_workflow = (
+            f"Radicada: la factura quedó enviada completa en el portal ({donde}); foto: {foto}"
+        )[:500]
+        db.add(
+            AuditLogRecord(
+                usuario_email=email[:200],
+                usuario_rol="AGENTE_PC",
+                accion="MARCAR_RADICADA",
+                tabla="historial",
+                registro_id=g.id,
+                campo="workflow_state",
+                valor_anterior=antes[:500] or None,
+                valor_nuevo=ESTADO_GLOSA_RADICADA,
+                detalle=(
+                    f"La factura {factura} quedó enviada completa en el portal: la glosa queda "
+                    f"radicada ante {g.eps or 'la entidad'} con la foto del aviso ({foto}). P-192."
+                )[:1000],
+            )
+        )
+        dejadas += 1
+    return dejadas
+
+
 def aplicar_resultado(
     db: Session,
     payload: dict[str, Any],
@@ -299,6 +378,7 @@ def aplicar_resultado(
     email = (trabajo.pedido_por if trabajo else "") or "robot"
     ahora = ahora_utc()
     cuenta: Counter[str] = Counter()
+    enviadas_completas: dict[str, list[str]] = {}
     por_proceso: dict[int, list[str]] = {}
     reglas_por_factura: dict[str, list[str]] = {}
     for item in items:
@@ -345,6 +425,8 @@ def aplicar_resultado(
                 fila.evidencia_json = json.dumps(evidencia, ensure_ascii=False)
             if estado in ENVIADAS:
                 fila.enviada_en = ahora
+            if estado == ENVIADA_COMPLETA and evidencia:
+                enviadas_completas[factura] = evidencia
             if isinstance(item.get("sin_nota_de_ajuste"), dict):
                 fila.sin_nota_json = json.dumps(item["sin_nota_de_ajuste"], ensure_ascii=False)
             detalle = f"{donde}: {_nombre(antes)} → {_nombre(estado)}. {explicacion}"
@@ -370,6 +452,9 @@ def aplicar_resultado(
         cuenta[estado] += 1
         if fila.proceso_id:
             por_proceso.setdefault(fila.proceso_id, []).append(f"{factura} → {_nombre(estado)}")
+
+    # P-192: las glosas de las facturas que quedaron enviadas completas, todas de una vez.
+    radicadas = _dejar_radicadas_sus_glosas(db, enviadas_completas, ahora, donde, email)
 
     incidencias = []
     for i in payload.get("incidencias") or []:
@@ -424,6 +509,7 @@ def aplicar_resultado(
     return {
         "facturas": len(items),
         "estados": dict(cuenta),
+        "glosas_radicadas": radicadas,
         "buzon": {k: v for k, v in en_el_buzon.items() if k != "ids"},
     }
 

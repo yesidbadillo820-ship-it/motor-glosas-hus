@@ -23,10 +23,13 @@ Que hace, en este orden:
      de las facturas pedidas; si no hay como saber, no escoge y lo dice.
   2. Con --copiar, la DEJA en Z: (la ruta que dio Yesid el 11-11):
        ...\\RESPUESTA GLOSAS (GI-GR-DEV)\\<mes>\\<entidad>\\[subcarpeta]\\<consecutivo>
-     A esa carpeta llega por su nombre de red, \\\\Prime\\servidor_cartera_glosas,
-     que no depende de la letra con que cada PC conecta la carpeta compartida
-     (G-10); si el nombre no responde, por la Z:. Con --raiz-z se le dice donde
-     esta en este PC.
+     A esa carpeta llega por la letra Z:, y si este PC no la tiene, por el nombre
+     de red en su forma larga, \\\\?\\UNC\\Prime\\servidor_cartera_glosas (P-12,
+     G-73): escrita \\\\Prime\\..., la ruta de un pantallazo dentro de SOPORTES llega
+     a 261 letras, Windows no pasa de 259 y el bot no lo ve. Con --raiz-z se le
+     dice donde esta en este PC (una ruta \\\\Prime\\... tambien se lee larga).
+     En COOSALUD la regla es la del GI-33-5595-2026: el mes del cierre en VCO,
+     COOSALUD, RESPUESTA GLOSA INICIAL y el GI con su SOPORTES (--mes del cierre).
      La subcarpeta «RESPUESTA GLOSA INICIAL» o «GLOSA RESPUESTA RATIFICADA» se
      usa solo si esa entidad ya la usa. En Z: solo se agrega: lo que ya esta no
      se reemplaza ni se borra. Al final vuelve a leer lo copiado y dice si quedo
@@ -63,24 +66,37 @@ from pathlib import Path
 import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from armar_gi_notificacion import SALTAR, normal, numero, numeros_exactos, vacia  # noqa: E402
+from armar_gi_notificacion import (  # noqa: E402
+    SALTAR,
+    forma_larga,
+    normal,
+    numero,
+    numeros_exactos,
+    vacia,
+)
 
 # Las carpetas del PC de cartera (G-10). En otro PC no existen, y se usan las de
 # quien corre el bot (13-11-2026, Yesid: «la ruta Z: es mi ruta pero capaz en
 # otro pc sea diferente»).
 LOCAL_DEFECTO = Path(r"D:\USUARIO CARTERA\Documents")
 BUSCAR_DEFECTO = (Path(r"D:\USUARIO CARTERA\Downloads"), Path(r"D:\USUARIO CARTERA\Documents"))
-# La carpeta de las respuestas: primero por el nombre de red, que es igual en
-# todos los PC (G-10), y si no responde, por la Z: del PC de cartera. Es la misma
-# que lee el motor (app/services/respuestas_glosa_enviadas.py, BASE_POR_DEFECTO):
-# una prueba cuida que no se separen.
+# La carpeta de las respuestas: primero por la letra Z:, y si no está, por el nombre
+# de red en su forma larga (P-12, Yesid el 09-12-2026, G-73: «los bots entran por
+# Z:\ (o por \\?\UNC\ si no está la letra)»). Antes iba primero por \\Prime\..., y
+# con esa forma los pantallazos de SOPORTES de un GI de octubre pasaban las 259
+# letras de Windows. Es la carpeta que lee el motor
+# (app/services/respuestas_glosa_enviadas.py, BASE_POR_DEFECTO, que también la abre
+# en su forma larga): una prueba cuida que no se separen.
 _RESPUESTAS = (
     r"\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION"
     r"\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\{anio}\RESPUESTA GLOSAS (GI-GR-DEV)"
 )
 RAICES_Z = (
-    ("por el nombre de red, que sirve en cualquier PC", r"\\Prime\servidor_cartera_glosas"),
     ("por la letra Z: de este PC", "Z:"),
+    (
+        "por el nombre de red en su forma larga, que sirve en cualquier PC",
+        r"\\?\UNC\Prime\servidor_cartera_glosas",
+    ),
 )
 MESES = (
     "ENERO",
@@ -509,6 +525,10 @@ def _columna(cols: dict[str, int], *nombres: str, empieza: str = "", menos: str 
     return None
 
 
+# Cuántas facturas se nombran en el informe del control, una por renglón.
+_DETALLE_MAXIMO = 30
+
+
 def llenar_control(
     control: Path,
     tipo: str,
@@ -549,30 +569,40 @@ def llenar_control(
         )
     pedidas = set(nums)
     vistas: set[str] = set()
-    llenadas = ya_tenian = de_otro = 0
+    llenadas = 0
+    # P-197 (Yesid, 09-12-2026, G-73): lo que otro ya llenó se queda como está (las
+    # tres de MUTUAL con el GI-19-5650-2026), y las de otro gestor no se tocan (OT-10).
+    # El informe dice cuáles son y qué traen, no solo cuántas.
+    ya_tenian: list[tuple[str, str]] = []
+    de_otro: list[tuple[str, str, str]] = []
     for r in range(2, ws.max_row + 1):
         num = numero(ws.cell(r, c_fac).value)
         if num not in pedidas:
             continue
         vistas.add(num)
-        if (
-            c_resp
-            and responsable
-            and responsable.upper() not in str(ws.cell(r, c_resp).value or "").upper()
-        ):
-            de_otro += 1
+        dueno = str(ws.cell(r, c_resp).value or "").strip() if c_resp else ""
+        if c_resp and responsable and responsable.upper() not in dueno.upper():
+            actual = ws.cell(r, c_cons).value
+            de_otro.append(
+                (num, dueno or "sin responsable", "" if vacia(actual) else str(actual).strip())
+            )
             continue
         celda = ws.cell(r, c_cons)
         if vacia(celda.value):
             celda.value = consecutivo
             llenadas += 1
         else:
-            ya_tenian += 1
+            ya_tenian.append((num, str(celda.value).strip()))
     inf.decir(f"   {llenadas} fila(s) llenadas con {consecutivo}")
     if ya_tenian:
-        inf.decir(f"   {ya_tenian} ya tenian algo en el consecutivo: se dejaron como estaban")
+        inf.decir(f"   {len(ya_tenian)} ya tenian algo en el consecutivo: se dejaron como estaban")
+        for num, valor in ya_tenian[:_DETALLE_MAXIMO]:
+            inf.decir(f"     HUS{num}: ya trae {valor}")
     if de_otro:
-        inf.decir(f"   {de_otro} son de otro responsable: no se tocaron")
+        inf.decir(f"   {len(de_otro)} son de otro responsable: no se tocaron")
+        for num, dueno, actual in de_otro[:_DETALLE_MAXIMO]:
+            trae = f" (ya trae {actual})" if actual else ""
+            inf.decir(f"     HUS{num}: a nombre de {dueno}{trae}")
     no_estan = [n for n in nums if n not in vistas]
     if no_estan:
         inf.decir("   No estan en esa hoja: " + ", ".join(f"HUS{n}" for n in no_estan))
@@ -660,7 +690,8 @@ def main(argv: list[str] | None = None) -> int:
         inf.decir("2. EN Z:")
         try:
             if a.raiz_z:
-                raiz_z, como = a.raiz_z, "la que se escribio en «Carpeta de respuestas en este PC»"
+                raiz_z = forma_larga(a.raiz_z)
+                como = "la que se escribio en «Carpeta de respuestas en este PC»"
             else:
                 raiz_z, como = raiz_de_respuestas(anio)
             inf.decir(f"   Carpeta de respuestas: {raiz_z} ({como})")

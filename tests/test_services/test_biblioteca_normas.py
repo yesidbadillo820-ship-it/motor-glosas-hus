@@ -219,12 +219,15 @@ class TestLasSentenciasNoMuestranElAmbitoViejo:
         assert not any("T-385" in n for n in normas)
 
     def test_ninguna_sentencia_muestra_su_ambito(self):
+        """Cambió a propósito el 09-12-2026 (P-189): el ámbito de las once que lo
+        tenían viejo se corrigió con el título verificado, y en varias es el mismo
+        texto. La ficha sigue sin poner el ámbito en «de qué trata» (de una sentencia
+        ahí va el magistrado ponente)."""
         for clave, norma in nc.JURISPRUDENCIA.items():
             ambito = str(norma.get("ambito") or "").strip()
             if not ambito:
                 continue
-            ficha = b._ficha(clave, norma)
-            assert ambito not in " ".join(str(v) for v in ficha.values()), clave
+            assert ambito not in b._ficha(clave, norma)["de_que_trata"], clave
 
 
 # ─── Cómo se comparan las palabras ───────────────────────────────────────────

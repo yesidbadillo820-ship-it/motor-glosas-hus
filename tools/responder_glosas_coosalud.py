@@ -993,6 +993,32 @@ def _esperar_responder_masivamente_habilitado(page: Page, timeout_s: int = 90) -
     return False
 
 
+#: Cuántos códigos de los que ofrece el portal se escriben en el reporte.
+_OFRECIDOS_EN_EL_REPORTE = 25
+
+
+def motivo_sin_el_codigo(cod: str, ofrecidos: list[str]) -> str:
+    """Lo que dice el reporte cuando el desplegable de VCO no trae el código de respuesta.
+
+    P-09 (Yesid, 09-12-2026, G-73): no se escoge otro código, se reporta (como hasta
+    hoy), y el reporte dice los códigos que sí ofrece el portal, para escoger con la
+    lista a la vista. Antes esa lista salía solo en la consola y en el `--log` (la
+    HUS570220 del 11-11, con RE9502, y la HUS555848 del 15-09, con RE9901).
+    """
+    motivo = f"El dropdown no ofrece el código {cod}."
+    vistos: list[str] = []
+    for o in ofrecidos:
+        o = " ".join(str(o or "").split())
+        if o and o not in vistos:
+            vistos.append(o)
+    if not vistos:
+        return motivo + " No se pudo leer la lista de lo que sí ofrece: mírela en el portal."
+    lista = " | ".join(vistos[:_OFRECIDOS_EN_EL_REPORTE])
+    if len(vistos) > _OFRECIDOS_EN_EL_REPORTE:
+        lista += f" | … y {len(vistos) - _OFRECIDOS_EN_EL_REPORTE} más"
+    return f"{motivo} No se escogió otro. El portal ofrece ({len(vistos)}): {lista}"
+
+
 def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
     """Abre el modal 'Responder Masivamente' y carga código + justificación
     (+ PDF si aplica). Lanza excepción si el portal no confirma."""
@@ -1113,7 +1139,8 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
                         f"  Códigos que SÍ ofrece el dropdown ({len(ofrecidos)}): "
                         + " | ".join(ofrecidos[:25])
                     )
-                raise RuntimeError(f"El dropdown no ofrece el código {cod}.")
+                # P-09 (G-73): lo que sí ofrece va en el reporte, no solo en la consola.
+                raise RuntimeError(motivo_sin_el_codigo(cod, ofrecidos))
             logger.info(f"  ↻ filtro select2 fallo con '{cod}'; lo eligi de la lista completa")
         opcion.click()
         seleccionado = True

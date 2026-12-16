@@ -39,6 +39,7 @@ import pytest
 
 from test_la_bandeja_recuerda_donde_estaba import motor_de_la_bandeja  # noqa: F401 — la fixture
 from test_la_pagina_se_recarga_sola import _guion_en_el_navegador
+from una_vez_por_corrida import una_vez_por_corrida
 
 RAIZ = Path(__file__).resolve().parents[2]
 GLOSIN = (RAIZ / "static" / "glosin.js").read_text(encoding="utf-8")
@@ -486,6 +487,7 @@ let nav;
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def salida(motor_de_la_bandeja):  # noqa: F811
     datos = _guion_en_el_navegador(motor_de_la_bandeja, _GUION, "glosin.js")
     assert not datos.get("fallo"), datos.get("fallo")
@@ -533,9 +535,11 @@ def test_tocarlo_da_corazones_y_lo_de_hoy(salida):
     # El globo empieza con su nombre (el 23-11 todavía decía «GLOSÍN»).
     assert salida["globo"].startswith("D.A.N.Y¡") and "glosín" not in salida["globo"].lower()
     assert "Esconder a D.A.N.Y" in salida["globo"]
-    # El saludo depende de la hora: «¡Buenos días», «¡Buenas tardes» o «¡Buenas
-    # noches» (23-11: antes solo aceptaba «¡Buenas» y en la mañana fallaba).
-    assert re.search(r"¡Buen(os días|as tardes|as noches), ", salida["globo"])
+    # El saludo depende de la hora de Bogotá (`copy_calido.saludo_por_hora`):
+    # «¡Buenos días», «¡Buenas tardes», «¡Buenas noches» o, de 0 a 5 de la
+    # mañana, «¡Trabajando temprano» (23-11: antes solo aceptaba «¡Buenas» y en la
+    # mañana fallaba; 09-12: sin la madrugada, la batería salía ROJA de 0 a 5).
+    assert re.search(r"¡(Buen(os días|as tardes|as noches)|Trabajando temprano), ", salida["globo"])
     assert "Tiene 70 vencidas" in salida["globo"]
     assert salida["boton_ir"] == {"texto": "Ver las vencidas", "ir": "#/bandeja?pestana=vencidas"}
     assert salida["otra"].startswith("Un truquito: en la Bandeja, la tecla J")

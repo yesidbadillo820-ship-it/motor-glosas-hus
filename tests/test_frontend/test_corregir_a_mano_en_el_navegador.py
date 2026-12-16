@@ -19,6 +19,7 @@ from __future__ import annotations
 import pytest
 
 from test_la_pagina_se_recarga_sola import _guion_en_el_navegador, motor_de_prueba  # noqa: F401
+from una_vez_por_corrida import una_vez_por_corrida
 
 _GUION = r"""
 const fs = require('fs');
@@ -118,6 +119,7 @@ LIMPIO = "LA ENTIDAD NO SEÑALA CON QUÉ TARIFA CALCULA LA DIFERENCIA NI CUÁL E
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def en_el_navegador(motor_de_prueba):  # noqa: F811
     import os
 

@@ -158,11 +158,10 @@ class TestElIndexadorYaNoParalizaNada:
 
     def test_el_candado_no_esta_en_el_codigo(self):
         """Guardia de texto: que nadie lo reponga sin darse cuenta."""
-        import inspect
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        from app.api.routers import analizar as mod
-
-        fuente = inspect.getsource(mod._analizar_impl)
+        # Desde la Fase 2b (parte 4, 11-12-2026) `_analizar_impl` está partida en tramos.
+        fuente = fuente_con_sus_tramos("app.api.routers.analizar._analizar_impl")
         assert "status_code=423" not in fuente, "volvió el HTTP 423 al endpoint"
 
 

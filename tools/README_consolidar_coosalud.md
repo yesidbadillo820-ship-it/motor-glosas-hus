@@ -35,6 +35,7 @@ py consolidar_coosalud.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO CO
 | `--fecha`     | Día de la carpeta que se revisa, `DD/MM/AAAA` (**obligatorio**). Va en CDFECDOC y CROFECOBJ. **No** decide la extemporaneidad: esa se cuenta con la fecha de cada glosa (ver el punto 6) | — |
 | `--servicios` | Base DGH de servicios facturados (xlsx/csv/txt), tal cual se descarga | (sin cruce) |
 | `--glosas-y-devoluciones` | La hoja de control de Cartera del día (`GLOSAS_Y_DEVOLUCIONES_<fecha>.xlsx`). Su FECHA RADICACION y sus DIAS RADICACION VS RECEPCION **mandan** en la extemporaneidad (CO-04, 13-10-2026) | (radicación de VCO, con aviso) |
+| `--recepcion-paquete` | Fecha en que se recibió el paquete, `DD/MM/AAAA`. Las facturas sin la cuenta de la hoja de Cartera se cuentan hasta ella (P-172, 09-12-2026) | la FECHA RECEPCION que más se repite en la hoja para las facturas del paquete |
 | `--salida`    | Dónde dejar los resultados                                    | `<carpeta>\CONSOLIDADOS` |
 
 Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
@@ -101,12 +102,16 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
        renglones donde el número solo sale en «Valor Factura», ni los de las
        series viejas «EHUS…» o «HUSE…»: son de otras facturas. Esto lo propuso
        Claude (P-172).
-     - **Los días:** el 09-11-2026 Yesid escogió contar «Fecha de cada glosa».
-       Así que la hoja que se arma lleva solo FACTURA y FECHA RADICACION, y el
-       bot cuenta desde esa radicación hasta cada glosa. El resumen lo dice:
-       «N sin días ni FECHA RECEPCION en esa hoja». El MASIVO del LOTE 03
-       (19-10) se había hecho con FECHA RECEPCION 09-10-2026, que fue
-       propuesta de Claude (P-172).
+     - **Los días:** el 09-11-2026 Yesid escogió contar «Fecha de cada glosa», y el
+       11-11 lo cambió a la recepción del paquete. **Desde el 09-12-2026 (P-172, G-73):
+       «Siempre hasta la recepción del paquete»**, para los paquetes que siguen. La
+       factura sin la cuenta de la hoja (no está, o está sin días ni FECHA RECEPCION,
+       como la de la BD) se cuenta desde su radicación hasta `--recepcion-paquete`;
+       sin esa opción, hasta la FECHA RECEPCION que más se repite en la hoja para las
+       demás facturas del paquete. El consolidado dice cuál fecha tomó y de dónde. Si
+       no hay ninguna, cuenta como antes, hasta cada glosa, y pide la fecha. El MASIVO
+       del LOTE 03 (19-10) se había hecho con FECHA RECEPCION 09-10-2026, y se deja
+       como salió.
    - **Sin la hoja, la fecha que cuenta es la de cada glosa, no la `--fecha`**
      (el consolidado avisa que falta la hoja). Por eso:
      - si el archivo **no trae** la columna `fecha_glosa`, se cuenta hasta la

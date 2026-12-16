@@ -105,6 +105,12 @@
   // 26-11-2026 (P-160): el correo de respuesta de glosa con sus datos puestos
   // (`app/data/correo_de_respuesta_de_glosas.json`). Lo usan «Radicar respuestas
   // por entidad» y «Marcar radicada» de la Bandeja: un solo molde para los dos.
+  // 09-12-2026 (P-269, G-73): con una sola factura, el texto que la nombra en singular,
+  // si la plantilla lo trae. Es el mismo de `envio_de_la_respuesta.el_texto`.
+  V2.textoDelCorreo = function (cr, cuantas) {
+    if (cuantas === 1 && cr && cr.texto_una_factura) return cr.texto_una_factura;
+    return (cr && cr.texto) || '';
+  };
   V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado) {
     return String(plantilla || '')
       .split('{gi}').join(gi || 'GI-__-____-2026')
@@ -1080,7 +1086,7 @@
     // 12-11-2026 (PN-34): solo coordinación y administración, que son los que
     // el motor deja leer el registro. A consulta le salía en el menú y adentro
     // solo había errores.
-    { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo', quien: 'coord' },
+    { id: 'audit', g: 'admin', t: 'Registro de actividad', ico: 'ojo', quien: 'coord' },
     // 12-11-2026 (PN-35): el gestor la mira (31-08: «que los gestores tengan
     // permisos para mirar»). Consulta no: el motor no lo deja, y adentro solo
     // le salía «no tiene permiso».

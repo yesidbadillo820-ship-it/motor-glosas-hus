@@ -9,7 +9,9 @@ Prueba y error de «Configuración», puntos 2, 4, 5 y 6
 - «Enviar alertas vencimiento» escogía por un color guardado y no por el reloj
   de Vencimientos;
 - la llave de larga duración se generó para otro administrador y en el
-  registro de actividad no quedó nada.
+  registro de actividad no quedó nada. Se le puso rastro el 12-11 y se quitó del todo
+  el 09-12-2026 (P-199, punto 4; G-73): «quite el escritorio remoto y la llave de larga
+  duración».
 
 Yesid, 12-11-2026: «dale, arregle todos y siga con el siguiente botón».
 """
@@ -136,44 +138,12 @@ class TestElEnvioViejoDeAlertasEstaApagado:
         assert "Vencimientos" in r.json()["detail"]
 
 
-class TestLaLlaveDeLargaDuracion:
-    def _pedir(self, entrar, admin, correo: str, dias):
-        return entrar(admin).post("/auth/token-integracion", data={"email": correo, "dias": dias})
-
-    def test_no_se_genera_para_una_cuenta_de_administracion(self, entrar, admin, db):
-        otra = _cuenta(db, "otra.admin@ejemplo.test", "SUPER_ADMIN")
-        r = self._pedir(entrar, admin, otra.email, 30)
-        assert r.status_code == 400, r.text
-        assert "cuenta de administración" in r.json()["detail"]
+class TestLaLlaveDeLargaDuracionYaNoEsta:
+    def test_no_se_genera_ni_para_una_cuenta_de_gestor(self, entrar, admin, db):
+        servicio = _cuenta(db, "programa.soportes@ejemplo.test", "AUDITOR")
+        r = entrar(admin).post(
+            "/auth/token-integracion", data={"email": servicio.email, "dias": 90}
+        )
+        assert r.status_code in (404, 405), r.text
+        assert "access_token" not in r.text
         assert db.query(AuditLogRecord).filter_by(accion="LLAVE_DE_INTEGRACION").count() == 0
-
-    def test_queda_anotado_quien_para_quien_y_por_cuanto(self, entrar, admin, db):
-        servicio = _cuenta(db, "programa.soportes@ejemplo.test", "AUDITOR")
-        r = self._pedir(entrar, admin, servicio.email, 90)
-        assert r.status_code == 200, r.text
-        rastro = db.query(AuditLogRecord).filter_by(accion="LLAVE_DE_INTEGRACION").one()
-        assert rastro.usuario_email == admin.email and rastro.registro_id == servicio.id
-        assert rastro.detalle == f"Llave de 90 días para {servicio.email} (rol AUDITOR)"
-        # La llave no queda guardada en el registro.
-        assert r.json()["access_token"] not in (rastro.detalle or "")
-
-    def test_si_se_piden_mas_dias_del_tope_lo_dice(self, entrar, admin, db):
-        servicio = _cuenta(db, "programa.soportes@ejemplo.test", "AUDITOR")
-        d = self._pedir(entrar, admin, servicio.email, 5000).json()
-        assert (d["expira_en_dias"], d["dias_pedidos"]) == (730, 5000)
-        assert d["aviso"] == "Pidió 5000 días y el tope es 730: la llave quedó de 730 días."
-
-    def test_dentro_del_tope_no_hay_aviso(self, entrar, admin, db):
-        servicio = _cuenta(db, "programa.soportes@ejemplo.test", "AUDITOR")
-        assert self._pedir(entrar, admin, servicio.email, 365).json()["aviso"] == ""
-
-    @pytest.mark.parametrize("dias", [0, -5])
-    def test_cero_dias_ya_no_son_365(self, entrar, admin, db, dias):
-        servicio = _cuenta(db, "programa.soportes@ejemplo.test", "AUDITOR")
-        r = self._pedir(entrar, admin, servicio.email, dias)
-        assert r.status_code == 400 and "de 1 a 730" in r.json()["detail"]
-
-    def test_los_textos_van_en_claro(self, entrar, admin, db):
-        servicio = _cuenta(db, "programa.soportes@ejemplo.test", "AUDITOR")
-        uso = self._pedir(entrar, admin, servicio.email, 30).json()["uso"]
-        assert "Para anularla, desactive esa cuenta" in uso and "Pega este token" not in uso

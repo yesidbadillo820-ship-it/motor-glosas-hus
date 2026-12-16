@@ -28,6 +28,11 @@ Lo que NO hace:
 
 Lo que entrega, en pantalla y en `medicion_bandeja_<AAAAMMDD_HHMMSS>.json`:
 - cada consulta, pedida al motor una vez en frío y N veces más, con la mediana;
+- desde el 15-12-2026 (4.2 de la auditoría de Yesid: «filas, tiempos de bandeja,
+  dashboard y búsqueda»), también el tablero de Inicio, el tablero en vivo, el historial
+  y la búsqueda sobre todas las glosas, y cuántas filas tiene cada tabla (solo el
+  número). Con esos números se aplica la regla de SQLite o PostgreSQL (G-75): más de
+  2 segundos en la bandeja, el tablero o la búsqueda, o «database is locked», y se pasa;
 - la consulta de la lista sola, 50 veces sin el índice y 50 con él, con su EXPLAIN. El
   índice se quita y se vuelve a poner solo en la copia.
 """
@@ -75,6 +80,17 @@ CONSULTAS = {
     "lista, página 1": "/bandeja-glosas?alcance=todas&vista=abiertas&pagina=1&por_pagina=30",
     "lista con q=HUS": "/bandeja-glosas?alcance=todas&vista=abiertas&pagina=1&por_pagina=30&q=HUS",
     "lista, página 20": "/bandeja-glosas?alcance=todas&vista=abiertas&pagina=20&por_pagina=30",
+}
+# 15-12-2026 (4.2 de la auditoría de Yesid: «medir con datos reales: filas, tiempos de
+# bandeja, dashboard y búsqueda»). Lo que más se abre fuera de la bandeja: el tablero de
+# Inicio (página nueva), el tablero en vivo y el historial (página vieja), y la búsqueda
+# de la bandeja sobre todas las glosas, también las cerradas. Si una contesta con error,
+# se anota y se sigue: la medición de las demás no se pierde.
+TABLERO_Y_BUSQUEDA = {
+    "Inicio: cifras del mes": "/inicio/cifras-del-mes",
+    "tablero en vivo": "/dashboard-ejecutivo/vivo",
+    "historial, 200 glosas": "/glosas/historial?limit=200",
+    "búsqueda en todas, q=HUS": "/bandeja-glosas?alcance=todas&vista=todas&pagina=1&por_pagina=30&q=HUS",
 }
 LISTAS_SOLAS = {
     "abiertas, página 1": dict(vista="abiertas", pagina=1),
@@ -195,6 +211,22 @@ def armar_base(url: str, n: int, semilla: int = 23112026) -> None:
     eng.dispose()
 
 
+def contar_filas(conexion) -> dict[str, int]:
+    """Cuántas filas tiene cada tabla de la copia, de la más grande a la más chica.
+
+    Es la «filas» de la 4.2: solo el número, nunca lo que hay adentro. Los nombres de las
+    tablas salen de la misma base (`sqlite_master`), y se citan para leerlos tal cual.
+    """
+    tablas = [
+        fila[0]
+        for fila in conexion.exec_driver_sql(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        )
+    ]
+    filas = {t: conexion.exec_driver_sql(f'SELECT count(*) FROM "{t}"').scalar() for t in tablas}
+    return dict(sorted(filas.items(), key=lambda par: (-par[1], par[0])))
+
+
 def _quien_mide(sesion):
     """Una cuenta que ve todas las glosas: la de coordinación inventada o, en una copia
     real, la primera de coordinación o superadministración activa. No se muestra."""
@@ -240,27 +272,38 @@ def medir(url: str, repeticiones: int = 5, veces_sola: int = 50) -> dict:
     quien = _quien_mide(s0)
     s0.close()
 
-    resultado: dict = {"consultas": {}, "lista_sola": {}}
+    resultado: dict = {"consultas": {}, "tablero_y_busqueda": {}, "lista_sola": {}}
     app.dependency_overrides[get_db] = db_de_la_copia
     app.dependency_overrides[get_usuario_actual] = lambda: quien
     try:
         cliente = TestClient(app)
-        for nombre, ruta in CONSULTAS.items():
+
+        def tiempos_de(ruta: str) -> dict:
             t0 = time.perf_counter()
             r = cliente.get(ruta)  # en frío: no entra en la mediana, pero se anota
             frio = (time.perf_counter() - t0) * 1000
             if r.status_code != 200:
-                raise SystemExit(f"{ruta} contestó {r.status_code}")
+                return {"estado": r.status_code}
             tiempos = []
             for _ in range(repeticiones):
                 t0 = time.perf_counter()
-                r = cliente.get(ruta)
+                cliente.get(ruta)
                 tiempos.append((time.perf_counter() - t0) * 1000)
-            resultado["consultas"][nombre] = {
+            return {
+                "estado": 200,
                 "mediana_ms": round(statistics.median(tiempos), 1),
                 "en_frio_ms": round(frio, 1),
                 "ms": [round(t, 1) for t in tiempos],
             }
+
+        for nombre, ruta in CONSULTAS.items():
+            medido = tiempos_de(ruta)
+            if medido["estado"] != 200:
+                raise SystemExit(f"{ruta} contestó {medido['estado']}")
+            del medido["estado"]
+            resultado["consultas"][nombre] = medido
+        for nombre, ruta in TABLERO_Y_BUSQUEDA.items():
+            resultado["tablero_y_busqueda"][nombre] = tiempos_de(ruta)
     finally:
         app.dependency_overrides.clear()
 
@@ -314,6 +357,7 @@ def medir(url: str, repeticiones: int = 5, veces_sola: int = 50) -> dict:
         resultado["glosas_en_la_base"] = c.exec_driver_sql(
             "SELECT count(*) FROM historial"
         ).scalar()
+        resultado["filas"] = contar_filas(c)
     resultado["la_base_ya_tenia_el_indice"] = tenia_indice
     eng.dispose()
     return resultado
@@ -348,9 +392,20 @@ def _borrar(ruta: Path) -> list[Path]:
 
 def imprimir(r: dict) -> None:
     print(f"\n{r['glosas_en_la_base']} glosas · {r['datos']} · {r['cuando']} · {r['equipo']}")
-    print(f"\n{'Consulta al motor':<22}{'Mediana':>12}{'En frío':>12}")
+    print(f"\n{'Consulta al motor':<26}{'Mediana':>12}{'En frío':>12}")
     for nombre, c in r["consultas"].items():
-        print(f"{nombre:<22}{c['mediana_ms']:>9.1f} ms{c['en_frio_ms']:>9.1f} ms")
+        print(f"{nombre:<26}{c['mediana_ms']:>9.1f} ms{c['en_frio_ms']:>9.1f} ms")
+    print(f"\n{'El tablero y la búsqueda':<26}{'Mediana':>12}{'En frío':>12}")
+    for nombre, c in r.get("tablero_y_busqueda", {}).items():
+        if c["estado"] != 200:
+            print(f"{nombre:<26}  contestó {c['estado']}: no se midió")
+        else:
+            print(f"{nombre:<26}{c['mediana_ms']:>9.1f} ms{c['en_frio_ms']:>9.1f} ms")
+    filas = r.get("filas", {})
+    if filas:
+        print(f"\nLas tablas con más filas ({len(filas)} tablas en total):")
+        for tabla, n in list(filas.items())[:10]:
+            print(f"  {tabla:<40}{n:>12,}".replace(",", "."))
     print(f"\n{'La lista sola':<22}{'Sin índice':>14}{'Con índice':>14}")
     for nombre, c in r["lista_sola"].items():
         print(

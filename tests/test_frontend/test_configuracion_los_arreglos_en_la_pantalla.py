@@ -147,23 +147,25 @@ class TestLoPeligrosoYaNoEstaEnLaPantalla:
 
     def test_lo_de_administracion_esta_en_diagnostico_y_nace_oculto(self):
         diagnostico = _panel("p-diagnostico")
-        for tarjeta in ("admin-diagnostico-card", "admin-reset-card", "admin-token-card"):
+        for tarjeta in ("admin-diagnostico-card", "admin-reset-card"):
             m = re.search(rf'id="{tarjeta}"[^>]*style="([^"]*)"', diagnostico)
             assert m and "display:none" in m.group(1).replace(" ", ""), tarjeta
             assert f'id="{tarjeta}"' not in _panel("p-usuarios")
         destapa = _funcion("diagMostrarLoDeAdministracion")
         assert "var esAdmin = USER_ROL === 'SUPER_ADMIN';" in destapa
-        assert destapa.count("esAdmin ? 'block' : 'none'") == 3
+        assert destapa.count("esAdmin ? 'block' : 'none'") == 2
 
-    def test_la_llave_dice_en_claro_que_es(self):
-        tarjeta = _lo_que_se_lee(_panel("p-diagnostico"))
-        assert "Entra al motor como la cuenta que usted escoja y sin clave" in re.sub(
-            r"\s+", " ", tarjeta
-        )
-        for tecnico in ("Jump-box", "MOTOR_TOKEN", "24/7", "cópialo"):
-            assert tecnico not in tarjeta, tecnico
-        genera = _funcion("generarTokenIntegracion")
-        assert "d.aviso" in genera and "confirm(" in genera
+    def test_la_llave_de_larga_duracion_ya_no_esta(self):
+        """09-12-2026 (P-199, punto 4; G-73). Yesid: «quite el escritorio remoto y la
+        llave de larga duración». La tarjeta y lo que la generaba se fueron con la ruta."""
+        for pieza in (
+            'id="admin-token-card"',
+            "generarTokenIntegracion",
+            "copiarTokenIntegracion",
+            "/auth/token-integracion",
+            'id="tok-email"',
+        ):
+            assert pieza not in HTML, pieza
 
 
 # ─── 7 y 11 · La lista de cuentas ─────────────────────────────────────────
@@ -244,6 +246,19 @@ class TestLaListaDeCuentas:
         assert "prompt(" not in _funcion("cambiarRol") + _funcion("editarUsuario") + _funcion(
             "cambiarPass"
         )
+
+    def test_el_escritorio_remoto_ya_no_esta_en_la_pagina(self):
+        """09-12-2026 (P-199, punto 4; G-73): ni el botón «Conectar» de la fila, ni
+        «Configurar RustDesk» en la paleta de comandos, ni lo que los atendía."""
+        assert "remoto" not in _funcion("cuentaAccion")
+        assert "rustdesk" not in _funcion("cuentaFila").lower()
+        for pieza in (
+            "conectarRustdesk",
+            "configurarMiRustdesk",
+            "Configurar RustDesk",
+            "/rustdesk",
+        ):
+            assert pieza not in HTML, pieza
 
     def test_el_rol_se_escoge_de_una_lista_con_los_nombres_del_menu(self):
         usuarios = _panel("p-usuarios")

@@ -771,8 +771,8 @@
     "ciudad": "BARRANQUILLA"
    },
    "glosas": {
-    "medio": "CORREO",
-    "link_direccion": "luz.agudelo@cajacopieps.com\nheber.silva@cajacopieps.com; ana.molina@cajacopieps.com; nacional.auditor5@cajacopieps.com; rosa.rojano@cajacopieps.com; nacional.auditor13@cajacopieps.com;",
+    "medio": "PLATAFORMA",
+    "link_direccion": "https://genesis.protegereps.com",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "",
@@ -3735,8 +3735,8 @@
     "ciudad": ""
    },
    "glosas": {
-    "medio": "",
-    "link_direccion": "",
+    "medio": "PLATAFORMA",
+    "link_direccion": "https://genesis.protegereps.com",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "",
@@ -5529,8 +5529,8 @@
     "ciudad": ""
    },
    "glosas": {
-    "medio": "",
-    "link_direccion": "",
+    "medio": "CORREO",
+    "link_direccion": "salud@uis.edu.co\nfacturacion.uisalud@uis.edu.co",
     "credenciales": "",
     "manual": "",
     "medio_contacto": "",

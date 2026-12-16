@@ -364,7 +364,12 @@ def calificar_sin_ia(glosa) -> Optional[str]:
     from app.services.marcas_de_bloqueo import separar_datos_y_defectos
 
     try:
-        revision = verificar_citas(dictamen, eps=getattr(glosa, "eps", None))
+        revision = verificar_citas(
+            dictamen,
+            eps=getattr(glosa, "eps", None),
+            # P-66 (09-12-2026): lo que copia de la glosa no es cita falsa.
+            texto_glosa=getattr(glosa, "texto_glosa_original", None),
+        )
     except Exception:  # noqa: BLE001 — sin revisión de citas no se califica
         return None
     if not isinstance(revision, dict) or not revision.get("verificado"):

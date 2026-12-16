@@ -285,6 +285,50 @@ def test_el_control_se_llena_en_una_copia_y_solo_lo_suyo(pc, capsys):
     assert "1 son de otro responsable" in salida
 
 
+def test_lo_que_otro_ya_lleno_se_queda_y_el_informe_dice_cual(pc, capsys):
+    """P-197 (Yesid, 09-12-2026, G-73): «Se quedan con el GI-19-5650-2026. No se
+    sobrescribe lo que otro ya llenó». Como las tres de MUTUAL del control de octubre:
+    a nombre de KAREN ORTIZ y ya con el GI-19-5650-2026. Ni esas ni una suya que ya
+    trae otro consecutivo se tocan, y el informe dice cuáles son y qué traen."""
+    ruta = pc["documentos"] / "10 OCTUBRE.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "INICIAL"
+    ws.append(
+        ["RESPONSABLE", "EMPRESA", "NUMERO DE FACTURA"]
+        + [f"C{i}" for i in range(4, 20)]
+        + ["CONSECUTIVO GI"]
+    )
+    for resp, fac, cons in [
+        ("YESID", "HUS0000554729", None),
+        ("KAREN ORTIZ", "HUS0000572027", "GI-19-5650-2026"),
+        ("KAREN ORTIZ", "HUS0000569939", None),
+        ("YESID", "HUS0000555612", "GI-33-5000-2026"),
+    ]:
+        ws.append([resp, "MUTUAL SER", fac] + [None] * 16 + [cons])
+    wb.save(ruta)
+    for fac in ("572027", "569939"):
+        _pdf(pc["descargas"] / f"HUS0000{fac}.pdf", f"tramite {fac}")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000572027", "HUS0000569939", "HUS0000555612",
+        "--control", str(ruta),
+    )  # fmt: skip
+    salida = capsys.readouterr().out
+    assert codigo == 0
+    copia = openpyxl.load_workbook(pc["documentos"] / f"10 OCTUBRE_{GI}.xlsx")["INICIAL"]
+    gi = {copia.cell(r, 3).value: copia.cell(r, 20).value for r in range(2, 6)}
+    assert gi == {
+        "HUS0000554729": GI,
+        "HUS0000572027": "GI-19-5650-2026",
+        "HUS0000569939": None,
+        "HUS0000555612": "GI-33-5000-2026",
+    }
+    assert "HUS555612: ya trae GI-33-5000-2026" in salida
+    assert "HUS572027: a nombre de KAREN ORTIZ (ya trae GI-19-5650-2026)" in salida
+    assert "HUS569939: a nombre de KAREN ORTIZ\n" in salida
+
+
 def test_el_gr_va_en_la_hoja_ratificada(pc):
     control = _control(pc["documentos"] / "10 OCTUBRE.xlsx")
     _pdf(pc["descargas"] / "HUS0000552338.pdf", "tramite 552338")
@@ -329,8 +373,8 @@ def red_y_z(tmp_path, monkeypatch):
         bot,
         "RAICES_Z",
         (
-            ("por el nombre de red, que sirve en cualquier PC", str(red)),
             ("por la letra Z: de este PC", str(z)),
+            ("por el nombre de red en su forma larga, que sirve en cualquier PC", str(red)),
         ),
     )
     return red / "RESP2026", z / "RESP2026"
@@ -348,33 +392,54 @@ def _correr_sin_ruta(pc, *extra: str) -> int:
 
 
 def test_la_ruta_de_red_es_la_misma_que_lee_el_motor():
-    from app.services.respuestas_glosa_enviadas import BASE_POR_DEFECTO, FORMAS
+    from app.services.respuestas_glosa_enviadas import BASE_POR_DEFECTO, FORMAS, ruta_larga
 
-    (_, red), (_, z) = bot.RAICES_Z
-    assert red + bot._RESPUESTAS.format(anio=2026) == (
-        BASE_POR_DEFECTO + "\\2026\\" + "\\".join(FORMAS[0])
-    )
-    assert red == "\\\\Prime\\servidor_cartera_glosas"
+    (_, z), (_, red) = bot.RAICES_Z
     assert z == "Z:"
+    # P-12 (G-73): la de red va en su forma larga, como la abre el motor.
+    assert red == "\\\\?\\UNC\\Prime\\servidor_cartera_glosas"
+    assert red + bot._RESPUESTAS.format(anio=2026) == ruta_larga(
+        BASE_POR_DEFECTO + "\\2026\\" + "\\".join(FORMAS[0]), es_windows=True
+    )
 
 
-def test_va_primero_por_el_nombre_de_red(pc, red_y_z, capsys):
+def test_va_primero_por_la_z(pc, red_y_z, capsys):
+    """P-12 (Yesid, 09-12-2026, G-73): «los bots entran por Z:\\ (o por \\\\?\\UNC\\ si
+    no está la letra)». Con la Z:, la ruta del pantallazo más hondo de un GI de
+    octubre queda en 232 letras; con \\\\Prime\\... llegaba a 261 y Windows no la ve."""
     red, z = red_y_z
     for raiz in (red, z):
         (raiz / "11. NOVIEMBRE" / "MUTUAL SER").mkdir(parents=True)
     assert _correr_sin_ruta(pc, "--copiar") == 0
-    assert (red / "11. NOVIEMBRE" / "MUTUAL SER" / GI / "SOPORTES" / "HUS554729.pdf").is_file()
-    assert not (z / "11. NOVIEMBRE" / "MUTUAL SER" / GI).exists()
-    assert "por el nombre de red, que sirve en cualquier PC" in capsys.readouterr().out
-
-
-def test_si_el_nombre_de_red_no_responde_usa_la_z(pc, red_y_z, capsys):
-    red, z = red_y_z
-    (z / "11. NOVIEMBRE" / "MUTUAL SER").mkdir(parents=True)
-    assert _correr_sin_ruta(pc, "--copiar") == 0
     assert (z / "11. NOVIEMBRE" / "MUTUAL SER" / GI / "SOPORTES" / "HUS554729.pdf").is_file()
-    assert not red.exists()
+    assert not (red / "11. NOVIEMBRE" / "MUTUAL SER" / GI).exists()
     assert "por la letra Z: de este PC" in capsys.readouterr().out
+
+
+def test_sin_la_z_va_por_el_nombre_de_red_en_su_forma_larga(pc, red_y_z, capsys):
+    red, z = red_y_z
+    (red / "11. NOVIEMBRE" / "MUTUAL SER").mkdir(parents=True)
+    assert _correr_sin_ruta(pc, "--copiar") == 0
+    assert (red / "11. NOVIEMBRE" / "MUTUAL SER" / GI / "SOPORTES" / "HUS554729.pdf").is_file()
+    assert not z.exists()
+    assert "por el nombre de red en su forma larga" in capsys.readouterr().out
+
+
+def test_la_carpeta_escrita_por_el_nombre_de_red_se_lee_larga(pc, monkeypatch):
+    """--raiz-z «\\\\Prime\\...» también va larga: si no, se vuelve a cortar en las 259
+    letras (P-12). Aquí no es Windows: se le pide al bot que haga como si lo fuera."""
+    import armar_gi_notificacion as gi
+
+    vistas = []
+
+    def ruta_en_z(raiz_z, *a, **k):
+        vistas.append(str(raiz_z))
+        raise bot.Problema("solo se mira por dónde entró")
+
+    monkeypatch.setattr(bot, "forma_larga", lambda r: gi.forma_larga(r, es_windows=True))
+    monkeypatch.setattr(bot, "ruta_en_z", ruta_en_z)
+    _correr_sin_ruta(pc, "--copiar", "--raiz-z", "\\\\Prime\\servidor_cartera_glosas\\R")
+    assert vistas == ["\\\\?\\UNC\\Prime\\servidor_cartera_glosas\\R"]
 
 
 def test_sin_ninguna_de_las_dos_lo_dice_y_no_crea_nada(pc, red_y_z, capsys):

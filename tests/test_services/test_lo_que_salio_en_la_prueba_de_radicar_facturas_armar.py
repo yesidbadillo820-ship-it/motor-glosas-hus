@@ -325,8 +325,9 @@ class TestLaListaParaElRadicador:
         filas = {f[1]: f for f in hojas["LISTA"][3:]}
         # Antes: tres renglones de «no se copió…» en TODAS, y el aviso en la mitad.
         assert filas["HUS571114"][que_mirar] in (None, "")
-        assert filas["HUS571114"][2] == "ARMADA"
-        assert filas["HUS571117"][2] == "REVISAR"
+        estado = cabeza.index("Estado")
+        assert filas["HUS571114"][estado] == "ARMADA"
+        assert filas["HUS571117"][estado] == "REVISAR"
         assert filas["HUS571117"][que_mirar] == (
             "HUS571117.pdf viene en el ZIP de net22 y en Y: con distinto contenido; "
             "el de Y: quedó como HUS571117__de_Y.pdf"
@@ -374,7 +375,9 @@ class TestLaListaParaElRadicador:
         contenido["filas"].append(_fila("571114", []))
         r = _armar(entorno, contenido)
         assert (r["armadas"], r["ya_estaban"], r["revisar"]) == (1, 1, 1)
-        estados = {f[1]: f[2] for f in _hojas(r["lista"])["LISTA"][3:]}
+        lista = _hojas(r["lista"])["LISTA"]
+        estado = lista[2].index("Estado")
+        estados = {f[1]: f[estado] for f in lista[3:]}
         assert estados == {"HUS571114": "ARMADA", "HUS571117": "REVISAR"}
 
     def test_un_paquete_de_antes_lleva_sus_notas_a_la_hoja_de_archivos(self, entorno):
@@ -388,7 +391,10 @@ class TestLaListaParaElRadicador:
         )
         lista = ap.escribir_lista(dia, "COOSALUD", "", ap.paquetes_del_dia(dia))
         hojas = _hojas(lista)
-        assert hojas["LISTA"][3][2] == "ARMADA" and hojas["LISTA"][3][8] in (None, "")
+        cabeza = hojas["LISTA"][2]
+        fila = hojas["LISTA"][3]
+        assert fila[cabeza.index("Estado")] == "ARMADA"
+        assert fila[cabeza.index("Qué mirar")] in (None, "")
         assert hojas["ARCHIVOS"][-1][4] == (
             "No va en la carpeta: HUS571114.json (Y:): no se copió; el ZIP de net22 ya trae "
             "lo de la DIAN"

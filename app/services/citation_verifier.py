@@ -26,6 +26,7 @@ from functools import lru_cache
 from typing import Any, NamedTuple, Optional
 
 from app.core.tz import ahora_utc
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger("motor_glosas")
 
@@ -4222,285 +4223,157 @@ def normas_que_ya_no_regian(texto: str, primer_dia) -> list[tuple[int, int, str]
     return sorted(halladas)
 
 
-def verificar_citas(
-    dictamen_html: str,
-    eps: Optional[str] = None,
-    evidencia: Optional[str] = None,
-    documentos_recibidos: Optional[set[str]] = None,
-    primer_dia_del_servicio=None,
+#: Lo que `_citas_las_vacias_y_lo_leido` le devuelve a `verificar_citas`.
+_SALIDAS_DE_CITAS_3 = (
+    "_leido",
+    "citas_literales",
+    "formas",
+    "total_citas",
+    "_antes",
+    "c",
+)
+
+
+def _citas_las_vacias_y_lo_leido(
+    *,
+    evidencia,
+    issues,
+    texto,
+    total_citas,
+    _leido=_NO_EXISTE,
+    clave=_NO_EXISTE,
 ) -> dict:
-    """Escanea el dictamen y devuelve un reporte de validación.
+    """La revisión de las citas, 3 de 5: las citas vacías y, de las literales, cuáles están
+    en lo que se leyó (4 y el comienzo del 5).
 
-    Estructura:
-        {
-          "total_citas": int,
-          "ok": int,
-          "issues": [
-            {
-              "tipo": "NORMA_INEXISTENTE" | "ARTICULO_FUERA_DE_NORMA"
-                      | "CITA_LITERAL_FALSA" | "CITA_VACIA"
-                      | "CUPS_INEXISTENTE" | "FOLIO_INVENTADO",
-              "severidad": "ALTA" | "MEDIA" | "BAJA",
-              "cita": str,      # lo que aparece en el dictamen
-              "detalle": str,   # explicación
-              "sugerencia": str | None,
-            }
-          ],
-          "tiene_problemas_graves": bool,  # alguna severidad ALTA
-        }
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `verificar_citas`, con sus comentarios y en el
+    mismo orden.
 
-    `evidencia` es el texto que la IA tuvo a la vista para redactar (contexto
-    de los PDF + texto de la glosa). Si no se pasa, los folios NO se revisan:
-    sin saber qué leyó la IA no se puede decir que inventó nada.
-
-    `primer_dia_del_servicio` es la fecha de la primera atención que consta
-    (la primera del RIPS). Con ella, una norma derogada ANTES de ese día ya
-    no regía para nada de lo atendido: el hallazgo es grave (05-10-2026,
-    decisión de Yesid). No sirve una fecha de radicación: es posterior al
-    servicio y no dice cuándo empezó.
-
-    `documentos_recibidos` son las clases de soporte que de verdad le llegaron
-    a la IA (`extractor_folios.documentos_a_la_vista` sobre el prompt enviado).
-    Con ellas se avisa cuando el escrito afirma lo que dice un documento que
-    no le llegó. Sin ellas (None) ese aviso no se da.
-
-    Si el corpus no se puede importar, devuelve reporte vacío (no rompe nada).
+    Devuelve, con los mismos nombres, lo que `verificar_citas` lee después.
     """
-    issues: list[dict] = []
-    total_citas = 0
-
-    # 19-08-2026. Estos dos caminos devolvían lo MISMO que «revisé y está
-    # limpio»: cero citas, cero problemas. Y con eso el dictamen se llevaba el
-    # sello verde «✓ VALIDADO POR QUALITY GATE» sin que nadie lo hubiera
-    # revisado — un sello de calidad sobre un documento que se radica ante la
-    # EPS, puesto sin haber mirado nada.
-    #
-    # `verificado` distingue las dos cosas. La pantalla solo estampa el sello
-    # cuando es True.
-    try:
-        from app.services.normativa_completa import _TODAS_LAS_NORMAS as normas
-    except Exception as e:  # noqa: BLE001 - se avisa, no se finge
-        logger.warning("[CITAS] no se pudo cargar el corpus de normas: %s", e)
-        return {
-            "total_citas": 0,
-            "ok": 0,
-            "issues": [],
-            "tiene_problemas_graves": False,
-            "verificado": False,
-            "motivo_no_verificado": (
-                "No se pudo cargar el corpus de normas del sistema, así que las "
-                "citas de este dictamen NO se revisaron. Verifíquelas a mano "
-                "antes de radicar."
-            ),
-        }
-
-    if not dictamen_html:
-        return {
-            "total_citas": 0,
-            "ok": 0,
-            "issues": [],
-            "tiene_problemas_graves": False,
-            "verificado": False,
-            "motivo_no_verificado": "El dictamen llegó vacío: no había qué revisar.",
-        }
-
-    texto = _quitar_html(dictamen_html)
-    # La norma derogada se mira en el escrito, sin la tabla de soportes del
-    # motor (13-10-2026, DER-3: ver `_MARCA_DE_LA_TABLA_DE_SOPORTES`). Los
-    # tramos quedan en blanco, así las posiciones siguen siendo las de `texto`.
-    _tabla_de_soportes = _tramos_de_la_tabla_de_soportes(texto)
-    _escrito = _en_blanco(texto, _tabla_de_soportes)
-    _escrito_sin_la_regla = _en_blanco(
-        _escrito, [r.span() for r in _REGLA_DE_LA_FECHA.finditer(_escrito)]
-    )
-
-    # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
-    for pat, tipo_label in _PATRONES_DE_NORMA:
-        for m in pat.finditer(texto):
+    # Lo que no existía en `verificar_citas` tampoco existe aquí.
+    if _leido is _NO_EXISTE:
+        del _leido
+    if clave is _NO_EXISTE:
+        del clave
+    # 4. Citas VACÍAS: comillas abiertas para citar la norma, sin texto adentro.
+    # Van antes de las citas literales porque no hay nada que contrastar contra
+    # el corpus: el defecto es que la cita no dice nada.
+    vacias_vistas: set[str] = set()
+    for pat_vacia in (PAT_CITA_VACIA_CHEVRON, PAT_CITA_VACIA_ATRIBUIDA):
+        for cruda in pat_vacia.findall(texto):
+            if any(c.isalnum() for c in cruda):
+                continue  # tiene contenido: no es una cita vacía
+            clave = cruda.strip()
+            if clave in vacias_vistas:
+                continue
+            vacias_vistas.add(clave)
             total_citas += 1
-            grupos = [g for g in m.groups() if g]
-            if len(grupos) >= 2:
-                numero, anio = grupos[0], grupos[1]
-                if len(anio) == 2:
-                    anio = "20" + anio if int(anio) < 50 else "19" + anio
-                tipo_short = tipo_label[:3].lower()
-                clave = _buscar_clave_norma(tipo_short, numero, anio, normas)
-                if not clave:
-                    issues.append(
-                        {
-                            # 27-08-2026 — «NO LA TENGO» NO ES «NO EXISTE».
-                            # El dictamen GL-135 citó la Resolución 839 de 2017
-                            # y esto la marcó NORMA_INEXISTENTE en severidad
-                            # ALTA. Verificada contra el normograma oficial de
-                            # la Supersalud, esa resolución EXISTE: es conjunta
-                            # de MinSalud y MinCultura y modifica justamente la
-                            # Res. 1995 de 1999 que el mismo dictamen cita.
-                            # O sea que el sello le decía al auditor que una
-                            # norma real y pertinente era inventada — el error
-                            # exactamente contrario al que este revisor existe
-                            # para evitar, y el que más rápido le quita la
-                            # credibilidad al sello.
-                            # El corpus tiene 26 normas de las miles que hay:
-                            # que una no esté cargada no dice nada sobre si
-                            # existe. Se avisa, en severidad media, con lo
-                            # único que este revisor puede afirmar.
-                            **_falta_del_corpus(tipo_label, numero, anio),
-                        }
-                    )
-                elif normas[clave].get("vigente") is False:
-                    # LA NORMA EXISTE PERO YA NO RIGE (24-08-2026).
-                    #
-                    # El corpus tenía desde siempre un campo que dice si la
-                    # norma sigue vigente, y nadie lo miraba: un dictamen podía
-                    # apoyarse en una resolución derogada y salir con cero
-                    # hallazgos. Se descubrió revisando la Resolución 2275 de
-                    # 2023 —la de factura electrónica y RIPS, que el motor cita
-                    # en varios sitios—: la derogó la Resolución 948 del 14 de
-                    # mayo de 2026, y el motor la seguía dando por vigente.
-                    #
-                    # El aviso es MEDIA y no ALTA a propósito: si el servicio
-                    # se prestó mientras la norma regía, citarla puede ser lo
-                    # correcto. Quien sabe la fecha del servicio es el gestor,
-                    # así que se le avisa y él decide.
-                    # 13-10-2026 (DER-3): la que nombra la tabla de soportes la
-                    # escribió el motor, con su regla de fecha al lado.
-                    if any(a <= m.start() < b for a, b in _tabla_de_soportes):
-                        continue
-                    _nota = (normas[clave].get("derogada_por") or "").strip()
-                    # 05-10-2026 (GL-4917 y GL-4918, HUS0000549506; aprobado
-                    # por Yesid: «NO LISTO para radicar»). El escrito fundó la
-                    # cobertura en la Res. 2641 de 2024, derogada desde el
-                    # 1-1-2026, para una atención que el RIPS fecha el
-                    # 31-07-2026. El aviso salió en MEDIA —«si el servicio se
-                    # prestó mientras regía…»— y el dictamen, «ENVIAR». Cuando
-                    # la primera atención es posterior a la derogatoria, ya no
-                    # hay duda que dejarle al gestor.
-                    _desde = _como_fecha(normas[clave].get("derogada_desde"))
-                    _primer_dia = _como_fecha(primer_dia_del_servicio)
-                    _ya_no_regia = bool(_desde and _primer_dia and _primer_dia >= _desde)
-                    # 13-10-2026 (DER-3): con la atención desde la derogatoria,
-                    # el paréntesis «(VIGENTE PARA SERVICIOS ANTERIORES AL …)»
-                    # no explica la cita ni la rebate: dice que la norma no rige
-                    # para este servicio. Sin fecha, o con una anterior, sí la
-                    # explica, como antes.
-                    _leido = _escrito_sin_la_regla if _ya_no_regia else _escrito
-                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
-                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
-                    # recepción del día salieron 21 avisos por la Res. 2275 de
-                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
-                    # ya explica deja de leerlos todos. Se exige que el
-                    # dictamen nombre la sucesora, no solo que hable de fechas.
-                    if _nota and _norma_sucesora_ya_nombrada(_nota, _leido):
-                        continue
-                    _la_rebate = bool(
-                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(_leido, m.start(), m.end()))
-                    )
-                    if _ya_no_regia and not _la_rebate:
-                        issues.append(
-                            {
-                                "tipo": "NORMA_DEROGADA",
-                                "severidad": "ALTA",
-                                "cita": f"{tipo_label} {numero} de {anio}",
-                                "detalle": (
-                                    f"La atención empezó el {_primer_dia.strftime('%d-%m-%Y')} "
-                                    f"y ese día la {tipo_label} {numero} de {anio} ya no "
-                                    f"regía: {_nota or 'está derogada'}. A la entidad le "
-                                    "basta mostrar la derogatoria para ratificar la glosa."
-                                ),
-                                "sugerencia": (
-                                    "Cite la norma que la reemplazó, la que regía en la "
-                                    "fecha del servicio."
-                                ),
-                            }
-                        )
-                        continue
-                    issues.append(
-                        {
-                            "tipo": "NORMA_DEROGADA",
-                            "severidad": "MEDIA",
-                            "cita": f"{tipo_label} {numero} de {anio}",
-                            "detalle": (
-                                f"La {tipo_label} {numero} de {anio} ya no está vigente"
-                                + (f": {_nota}" if _nota else ".")
-                                + " Si el servicio se prestó mientras regía, citarla puede "
-                                "ser correcto; si es posterior, la EPS puede desmontar el "
-                                "argumento mostrando la derogatoria."
-                            ),
-                            "sugerencia": (
-                                "Revise la fecha del servicio. Si es posterior a la "
-                                "derogatoria, cite la norma que la reemplazó."
-                            ),
-                        }
-                    )
-                else:
-                    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): la norma
-                    # SUSPENDIDA. La Circular 030 de 2013 lo está hasta el 28-02-2027
-                    # (Circular Conjunta 34 de 2026) y la Res. 1563 de 2026 hasta el
-                    # 14-02-2027. Se avisa con el mismo hallazgo de la derogada y en
-                    # MEDIA: no deja el escrito NO LISTO (eso, para la derogada, lo
-                    # decidió Yesid el 05-10; para la suspendida no hay decisión) y
-                    # `dictamen_postprocesor` no le borra la oración, como a la
-                    # derogada. Si el escrito ya dice que está suspendida, no se avisa.
-                    from app.services.normativa_completa import estado_de_la_norma
-
-                    _est = estado_de_la_norma(normas[clave])
-                    if (
-                        _est["estado"] == "suspendida"
-                        and not any(a <= m.start() < b for a, b in _tabla_de_soportes)
-                        and not re.search(
-                            r"SUSPENDID|SUSPENSI[ÓO]N",
-                            _oracion_de(_escrito, m.start(), m.end()),
-                            re.IGNORECASE,
-                        )
-                    ):
-                        _hasta = (
-                            f" hasta el {_est['hasta'].strftime('%d-%m-%Y')}"
-                            if _est["hasta"]
-                            else ""
-                        )
-                        issues.append(
-                            {
-                                "tipo": "NORMA_DEROGADA",
-                                "severidad": "MEDIA",
-                                "cita": f"{tipo_label} {numero} de {anio}",
-                                "detalle": (
-                                    f"La {tipo_label} {numero} de {anio} está suspendida"
-                                    f"{_hasta}"
-                                    + (f": la suspendió {_est['por']}" if _est["por"] else ".")
-                                    + " Mientras dure la suspensión, la entidad puede "
-                                    "contestar que no se aplica."
-                                ),
-                                "sugerencia": (
-                                    "Si el escrito la necesita, diga que está suspendida y "
-                                    "hasta cuándo; si no, quítela."
-                                ),
-                            }
-                        )
-
-    # 2. Verificar Sentencias
-    for m in PAT_SENTENCIA.finditer(texto):
-        total_citas += 1
-        sala, num, anio = m.groups()
-        if len(anio) == 2:
-            anio = "20" + anio if int(anio) < 50 else "19" + anio
-        clave = _buscar_clave_norma(sala.lower(), num, anio, normas)
-        if not clave:
             issues.append(
                 {
-                    "tipo": "NORMA_INEXISTENTE",
-                    "severidad": "MEDIA",
-                    "cita": f"Sentencia {sala.upper()}-{num}/{anio}",
-                    "detalle": "Sentencia no incluida en el corpus jurisprudencial.",
-                    # 30-09-2026 (aprobado por Yesid): decía «(ej: T-760/2008)»,
-                    # también en Dispensario, FOMAG, PPL y ARL, donde el motor
-                    # prohíbe esa sentencia.
+                    "tipo": "CITA_VACIA",
+                    "severidad": "ALTA",
+                    "cita": "«" + clave + "»",
+                    "detalle": (
+                        "El dictamen abre comillas para citar la norma y no escribe el "
+                        "texto: la cita queda vacía. Radicado así, la entidad puede "
+                        "alegar que el prestador no sustentó su defensa."
+                    ),
                     "sugerencia": (
-                        "Verifica que la sentencia exista, o reemplázala por una que esté en "
-                        "el corpus del motor y aplique al régimen de la entidad."
+                        "Escribe el texto literal del artículo citado, o quita las "
+                        "comillas y deja solo la referencia a la norma."
                     ),
                 }
             )
 
+    # 5. Verificar citas literales: entre chevrones «» Y entre comillas
+    # dobles/simples cuando van atribuidas a una norma o cláusula
+    # (ESTABLECE/DISPONE/...). Ambas se contrastan contra el mismo
+    # corpus (normas + cláusulas reales del contrato en BD).
+    citas_literales = _citas_entre_chevrones(texto)
+    citas_literales += PAT_CITA_ATRIBUIDA.findall(texto)
+    citas_literales += [
+        c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
+    ]
+    # Las de las formas nuevas se anotan aparte (revisión del 30-09): su aviso
+    # lleva `forma`, y la red que quita comillas no lo usa para reescribir
+    # otras citas que empiecen igual. `formas` dice, por posición, de cuál es.
+    formas: dict[int, str] = {}
+    _leido = _normalizar(evidencia) if evidencia is not None else ""
+    if evidencia is not None:
+        _de_otras = {_normalizar(c) for c in citas_literales}
+        _ya_contadas: set[str] = set()
+        for forma, patron in (
+            ("referencia_detras", PAT_CITA_REFERIDA_DETRAS),
+            # La de la referencia delante (05-10-2026), igual; sin volver a
+            # contar la que ya contó la forma de la referencia detrás.
+            ("referencia_delante", PAT_CITA_REFERIDA_DELANTE),
+            # La cláusula que se nombra sin «LA» y la que «SE LEE» (07-10-2026).
+            ("clausula_sin_articulo", PAT_CITA_CLAUSULA_SIN_ARTICULO),
+            ("se_lee", PAT_CITA_QUE_SE_LEE),
+            # Toda cita que abre en una oración que nombra una cláusula, con
+            # cualquier comilla y de cualquier largo (07-10-2026, revisión
+            # adversarial: «SEGÚN LA CLÁUSULA OCTAVA, “…”», «Y AGREGA “…”»).
+            ("clausula_transcrita", None),
+        ):
+            # Una sola palabra entre comillas («PLAZOS», «IPS») es un término,
+            # no una transcripción (3.ª ronda: ahora se emparejan las cortas).
+            encontradas = (
+                patron.findall(texto)
+                if patron is not None
+                else [
+                    c.contenido
+                    for c, _antes in citas_de_clausula(texto)
+                    if len(_normalizar(c.contenido).split()) >= 2
+                ]
+            )
+            for c in encontradas:
+                c = c.strip()
+                cn = _normalizar(c)
+                # Ya la contó otra red, o es transcripción de la glosa o los soportes.
+                if not cn or cn in _de_otras or cn in _ya_contadas or _esta_en_lo_leido(c, _leido):
+                    continue
+                # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
+                formas[len(citas_literales)] = forma
+                citas_literales.append(c)
+            _ya_contadas |= {
+                _normalizar(citas_literales[i]) for i, f in formas.items() if f == forma
+            }
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CITAS_3}
+
+
+#: Lo que `_citas_los_articulos` le devuelve a `verificar_citas`.
+_SALIDAS_DE_CITAS_2 = (
+    "total_citas",
+    "clave",
+)
+
+
+def _citas_los_articulos(
+    *,
+    evidencia,
+    issues,
+    texto,
+    total_citas,
+    clave=_NO_EXISTE,
+    normas=_NO_EXISTE,
+) -> dict:
+    """La revisión de las citas, 2 de 5: los artículos, lo que se les atribuye y la materia
+    de la norma (3, 3b y 3c).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `verificar_citas`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `verificar_citas` lee después.
+    """
+    # Lo que no existía en `verificar_citas` tampoco existe aquí.
+    if clave is _NO_EXISTE:
+        del clave
+    if normas is _NO_EXISTE:
+        del normas
     # 3. Verificar artículos cuando se citan junto a su norma
     for art_num, norma_tipo, norma_num, norma_anio in _citas_de_articulo(texto):
         if not (norma_tipo and norma_num and norma_anio):
@@ -4698,29 +4571,297 @@ def verificar_citas(
     total_citas += _verificar_atribuciones(texto, issues, normas)
     # 3c. Lo que se le atribuye a la norma entera, contra su texto oficial (28-10-2026).
     total_citas += _verificar_materias_de_la_norma(texto, issues, normas)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CITAS_2}
 
-    # 4. Citas VACÍAS: comillas abiertas para citar la norma, sin texto adentro.
-    # Van antes de las citas literales porque no hay nada que contrastar contra
-    # el corpus: el defecto es que la cita no dice nada.
-    vacias_vistas: set[str] = set()
-    for pat_vacia in (PAT_CITA_VACIA_CHEVRON, PAT_CITA_VACIA_ATRIBUIDA):
-        for cruda in pat_vacia.findall(texto):
-            if any(c.isalnum() for c in cruda):
-                continue  # tiene contenido: no es una cita vacía
-            clave = cruda.strip()
-            if clave in vacias_vistas:
-                continue
-            vacias_vistas.add(clave)
+
+#: Lo que `_citas_las_normas_y_las_sentencias` le devuelve a `verificar_citas`.
+_SALIDAS_DE_CITAS_1 = (
+    "texto",
+    "total_citas",
+    "_leido",
+    "clave",
+)
+
+
+def _citas_las_normas_y_las_sentencias(
+    *,
+    dictamen_html,
+    issues,
+    primer_dia_del_servicio,
+    total_citas,
+    normas=_NO_EXISTE,
+) -> dict:
+    """La revisión de las citas, 1 de 5: el texto sin la tabla de soportes, las
+    resoluciones, decretos y leyes, y las sentencias (1 y 2).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `verificar_citas`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `verificar_citas` lee después.
+    """
+    # Lo que no existía en `verificar_citas` tampoco existe aquí.
+    if normas is _NO_EXISTE:
+        del normas
+    texto = _quitar_html(dictamen_html)
+    # La norma derogada se mira en el escrito, sin la tabla de soportes del
+    # motor (13-10-2026, DER-3: ver `_MARCA_DE_LA_TABLA_DE_SOPORTES`). Los
+    # tramos quedan en blanco, así las posiciones siguen siendo las de `texto`.
+    _tabla_de_soportes = _tramos_de_la_tabla_de_soportes(texto)
+    _escrito = _en_blanco(texto, _tabla_de_soportes)
+    _escrito_sin_la_regla = _en_blanco(
+        _escrito, [r.span() for r in _REGLA_DE_LA_FECHA.finditer(_escrito)]
+    )
+
+    # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
+    for pat, tipo_label in _PATRONES_DE_NORMA:
+        for m in pat.finditer(texto):
             total_citas += 1
+            grupos = [g for g in m.groups() if g]
+            if len(grupos) >= 2:
+                numero, anio = grupos[0], grupos[1]
+                if len(anio) == 2:
+                    anio = "20" + anio if int(anio) < 50 else "19" + anio
+                tipo_short = tipo_label[:3].lower()
+                clave = _buscar_clave_norma(tipo_short, numero, anio, normas)
+                if not clave:
+                    issues.append(
+                        {
+                            # 27-08-2026 — «NO LA TENGO» NO ES «NO EXISTE».
+                            # El dictamen GL-135 citó la Resolución 839 de 2017
+                            # y esto la marcó NORMA_INEXISTENTE en severidad
+                            # ALTA. Verificada contra el normograma oficial de
+                            # la Supersalud, esa resolución EXISTE: es conjunta
+                            # de MinSalud y MinCultura y modifica justamente la
+                            # Res. 1995 de 1999 que el mismo dictamen cita.
+                            # O sea que el sello le decía al auditor que una
+                            # norma real y pertinente era inventada — el error
+                            # exactamente contrario al que este revisor existe
+                            # para evitar, y el que más rápido le quita la
+                            # credibilidad al sello.
+                            # El corpus tiene 26 normas de las miles que hay:
+                            # que una no esté cargada no dice nada sobre si
+                            # existe. Se avisa, en severidad media, con lo
+                            # único que este revisor puede afirmar.
+                            **_falta_del_corpus(tipo_label, numero, anio),
+                        }
+                    )
+                elif normas[clave].get("vigente") is False:
+                    # LA NORMA EXISTE PERO YA NO RIGE (24-08-2026).
+                    #
+                    # El corpus tenía desde siempre un campo que dice si la
+                    # norma sigue vigente, y nadie lo miraba: un dictamen podía
+                    # apoyarse en una resolución derogada y salir con cero
+                    # hallazgos. Se descubrió revisando la Resolución 2275 de
+                    # 2023 —la de factura electrónica y RIPS, que el motor cita
+                    # en varios sitios—: la derogó la Resolución 948 del 14 de
+                    # mayo de 2026, y el motor la seguía dando por vigente.
+                    #
+                    # El aviso es MEDIA y no ALTA a propósito: si el servicio
+                    # se prestó mientras la norma regía, citarla puede ser lo
+                    # correcto. Quien sabe la fecha del servicio es el gestor,
+                    # así que se le avisa y él decide.
+                    # 13-10-2026 (DER-3): la que nombra la tabla de soportes la
+                    # escribió el motor, con su regla de fecha al lado.
+                    if any(a <= m.start() < b for a, b in _tabla_de_soportes):
+                        continue
+                    _nota = (normas[clave].get("derogada_por") or "").strip()
+                    # 05-10-2026 (GL-4917 y GL-4918, HUS0000549506; aprobado
+                    # por Yesid: «NO LISTO para radicar»). El escrito fundó la
+                    # cobertura en la Res. 2641 de 2024, derogada desde el
+                    # 1-1-2026, para una atención que el RIPS fecha el
+                    # 31-07-2026. El aviso salió en MEDIA —«si el servicio se
+                    # prestó mientras regía…»— y el dictamen, «ENVIAR». Cuando
+                    # la primera atención es posterior a la derogatoria, ya no
+                    # hay duda que dejarle al gestor.
+                    _desde = _como_fecha(normas[clave].get("derogada_desde"))
+                    _primer_dia = _como_fecha(primer_dia_del_servicio)
+                    _ya_no_regia = bool(_desde and _primer_dia and _primer_dia >= _desde)
+                    # 13-10-2026 (DER-3): con la atención desde la derogatoria,
+                    # el paréntesis «(VIGENTE PARA SERVICIOS ANTERIORES AL …)»
+                    # no explica la cita ni la rebate: dice que la norma no rige
+                    # para este servicio. Sin fecha, o con una anterior, sí la
+                    # explica, como antes.
+                    _leido = _escrito_sin_la_regla if _ya_no_regia else _escrito
+                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
+                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
+                    # recepción del día salieron 21 avisos por la Res. 2275 de
+                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
+                    # ya explica deja de leerlos todos. Se exige que el
+                    # dictamen nombre la sucesora, no solo que hable de fechas.
+                    if _nota and _norma_sucesora_ya_nombrada(_nota, _leido):
+                        continue
+                    _la_rebate = bool(
+                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(_leido, m.start(), m.end()))
+                    )
+                    if _ya_no_regia and not _la_rebate:
+                        issues.append(
+                            {
+                                "tipo": "NORMA_DEROGADA",
+                                "severidad": "ALTA",
+                                "cita": f"{tipo_label} {numero} de {anio}",
+                                "detalle": (
+                                    f"La atención empezó el {_primer_dia.strftime('%d-%m-%Y')} "
+                                    f"y ese día la {tipo_label} {numero} de {anio} ya no "
+                                    f"regía: {_nota or 'está derogada'}. A la entidad le "
+                                    "basta mostrar la derogatoria para ratificar la glosa."
+                                ),
+                                "sugerencia": (
+                                    "Cite la norma que la reemplazó, la que regía en la "
+                                    "fecha del servicio."
+                                ),
+                            }
+                        )
+                        continue
+                    issues.append(
+                        {
+                            "tipo": "NORMA_DEROGADA",
+                            "severidad": "MEDIA",
+                            "cita": f"{tipo_label} {numero} de {anio}",
+                            "detalle": (
+                                f"La {tipo_label} {numero} de {anio} ya no está vigente"
+                                + (f": {_nota}" if _nota else ".")
+                                + " Si el servicio se prestó mientras regía, citarla puede "
+                                "ser correcto; si es posterior, la EPS puede desmontar el "
+                                "argumento mostrando la derogatoria."
+                            ),
+                            "sugerencia": (
+                                "Revise la fecha del servicio. Si es posterior a la "
+                                "derogatoria, cite la norma que la reemplazó."
+                            ),
+                        }
+                    )
+                else:
+                    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): la norma
+                    # SUSPENDIDA. La Circular 030 de 2013 lo está hasta el 28-02-2027
+                    # (Circular Conjunta 34 de 2026) y la Res. 1563 de 2026 hasta el
+                    # 14-02-2027. Se avisa con el mismo hallazgo de la derogada y en
+                    # MEDIA: no deja el escrito NO LISTO (eso, para la derogada, lo
+                    # decidió Yesid el 05-10; para la suspendida no hay decisión) y
+                    # `dictamen_postprocesor` no le borra la oración, como a la
+                    # derogada. Si el escrito ya dice que está suspendida, no se avisa.
+                    from app.services.normativa_completa import estado_de_la_norma
+
+                    _est = estado_de_la_norma(normas[clave])
+                    if (
+                        _est["estado"] == "suspendida"
+                        and not any(a <= m.start() < b for a, b in _tabla_de_soportes)
+                        and not re.search(
+                            r"SUSPENDID|SUSPENSI[ÓO]N",
+                            _oracion_de(_escrito, m.start(), m.end()),
+                            re.IGNORECASE,
+                        )
+                    ):
+                        _hasta = (
+                            f" hasta el {_est['hasta'].strftime('%d-%m-%Y')}"
+                            if _est["hasta"]
+                            else ""
+                        )
+                        issues.append(
+                            {
+                                "tipo": "NORMA_DEROGADA",
+                                "severidad": "MEDIA",
+                                "cita": f"{tipo_label} {numero} de {anio}",
+                                "detalle": (
+                                    f"La {tipo_label} {numero} de {anio} está suspendida"
+                                    f"{_hasta}"
+                                    + (f": la suspendió {_est['por']}" if _est["por"] else ".")
+                                    + " Mientras dure la suspensión, la entidad puede "
+                                    "contestar que no se aplica."
+                                ),
+                                "sugerencia": (
+                                    "Si el escrito la necesita, diga que está suspendida y "
+                                    "hasta cuándo; si no, quítela."
+                                ),
+                            }
+                        )
+
+    # 2. Verificar Sentencias
+    for m in PAT_SENTENCIA.finditer(texto):
+        total_citas += 1
+        sala, num, anio = m.groups()
+        if len(anio) == 2:
+            anio = "20" + anio if int(anio) < 50 else "19" + anio
+        clave = _buscar_clave_norma(sala.lower(), num, anio, normas)
+        if not clave:
+            issues.append(
+                {
+                    "tipo": "NORMA_INEXISTENTE",
+                    "severidad": "MEDIA",
+                    "cita": f"Sentencia {sala.upper()}-{num}/{anio}",
+                    "detalle": "Sentencia no incluida en el corpus jurisprudencial.",
+                    # 30-09-2026 (aprobado por Yesid): decía «(ej: T-760/2008)»,
+                    # también en Dispensario, FOMAG, PPL y ARL, donde el motor
+                    # prohíbe esa sentencia.
+                    "sugerencia": (
+                        "Verifica que la sentencia exista, o reemplázala por una que esté en "
+                        "el corpus del motor y aplique al régimen de la entidad."
+                    ),
+                }
+            )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CITAS_1}
+
+
+#: Lo que `_citas_las_literales_una_por_una` le devuelve a `verificar_citas`.
+_SALIDAS_DE_CITAS_5 = ("total_citas",)
+
+
+def _citas_las_literales_una_por_una(
+    *,
+    _antes_de_la_cita,
+    _citas_de_clausula,
+    _clausulas_de_la_base,
+    _fuentes,
+    _leido,
+    _textos_por_norma,
+    citas_literales,
+    corpus_normalizado,
+    evidencia,
+    formas,
+    issues,
+    texto,
+    total_citas,
+    normas=_NO_EXISTE,
+) -> dict:
+    """La revisión de las citas, 5 de 5: cada cita literal, contra el texto de la norma
+    o de la cláusula, y contra lo que se leyó (el resto del 5).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `verificar_citas` (dentro de su
+    `if citas_literales:`), con sus comentarios y en el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `verificar_citas` lee después.
+    """
+    # Lo que no existía en `verificar_citas` tampoco existe aquí.
+    if normas is _NO_EXISTE:
+        del normas
+    for _n_cita, cita in enumerate(citas_literales):
+        total_citas += 1
+        cita_norm = _normalizar(cita)
+        # ── Cita VACÍA ────────────────────────────────────────────────
+        # Caso real 18-08-2026 (NUEVA EPS, glosa de tarifa $12.000): el
+        # dictamen decía «EN VIRTUD DE ART. 168 LA LEY 100 DE 1993, QUE
+        # DISPONE «.»». La IA abrió comillas para citar el artículo y
+        # escribió un punto. El corte de abajo —"menos de 30 caracteres
+        # no se alcanza a verificar"— la dejaba pasar SIN revisar y
+        # además la contaba como cita buena: el dictamen salía sellado
+        # con «7 citas verificadas · 0 hallazgos». Una comilla sin texto
+        # atribuida a una norma no es una cita corta: es una cita que no
+        # dice nada, y en un documento radicado le entrega a la EPS el
+        # argumento de que el prestador no sustentó su defensa.
+        contenido = "".join(c for c in cita_norm if c.isalnum())
+        if len(contenido) < 3:
             issues.append(
                 {
                     "tipo": "CITA_VACIA",
                     "severidad": "ALTA",
-                    "cita": "«" + clave + "»",
+                    "cita": "«" + cita.strip() + "»",
                     "detalle": (
-                        "El dictamen abre comillas para citar la norma y no escribe el "
-                        "texto: la cita queda vacía. Radicado así, la entidad puede "
-                        "alegar que el prestador no sustentó su defensa."
+                        "El dictamen abre comillas para citar la norma y no escribe "
+                        "el texto: la cita queda vacía. Así radicado, la entidad puede "
+                        "alegar que la defensa no fue sustentada."
                     ),
                     "sugerencia": (
                         "Escribe el texto literal del artículo citado, o quita las "
@@ -4728,320 +4869,453 @@ def verificar_citas(
                     ),
                 }
             )
-
-    # 5. Verificar citas literales: entre chevrones «» Y entre comillas
-    # dobles/simples cuando van atribuidas a una norma o cláusula
-    # (ESTABLECE/DISPONE/...). Ambas se contrastan contra el mismo
-    # corpus (normas + cláusulas reales del contrato en BD).
-    citas_literales = _citas_entre_chevrones(texto)
-    citas_literales += PAT_CITA_ATRIBUIDA.findall(texto)
-    citas_literales += [
-        c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
-    ]
-    # Las de las formas nuevas se anotan aparte (revisión del 30-09): su aviso
-    # lleva `forma`, y la red que quita comillas no lo usa para reescribir
-    # otras citas que empiecen igual. `formas` dice, por posición, de cuál es.
-    formas: dict[int, str] = {}
-    _leido = _normalizar(evidencia) if evidencia is not None else ""
-    if evidencia is not None:
-        _de_otras = {_normalizar(c) for c in citas_literales}
-        _ya_contadas: set[str] = set()
-        for forma, patron in (
-            ("referencia_detras", PAT_CITA_REFERIDA_DETRAS),
-            # La de la referencia delante (05-10-2026), igual; sin volver a
-            # contar la que ya contó la forma de la referencia detrás.
-            ("referencia_delante", PAT_CITA_REFERIDA_DELANTE),
-            # La cláusula que se nombra sin «LA» y la que «SE LEE» (07-10-2026).
-            ("clausula_sin_articulo", PAT_CITA_CLAUSULA_SIN_ARTICULO),
-            ("se_lee", PAT_CITA_QUE_SE_LEE),
-            # Toda cita que abre en una oración que nombra una cláusula, con
-            # cualquier comilla y de cualquier largo (07-10-2026, revisión
-            # adversarial: «SEGÚN LA CLÁUSULA OCTAVA, “…”», «Y AGREGA “…”»).
-            ("clausula_transcrita", None),
-        ):
-            # Una sola palabra entre comillas («PLAZOS», «IPS») es un término,
-            # no una transcripción (3.ª ronda: ahora se emparejan las cortas).
-            encontradas = (
-                patron.findall(texto)
-                if patron is not None
-                else [
-                    c.contenido
-                    for c, _antes in citas_de_clausula(texto)
-                    if len(_normalizar(c.contenido).split()) >= 2
-                ]
-            )
-            for c in encontradas:
-                c = c.strip()
-                cn = _normalizar(c)
-                # Ya la contó otra red, o es transcripción de la glosa o los soportes.
-                if not cn or cn in _de_otras or cn in _ya_contadas or _esta_en_lo_leido(c, _leido):
-                    continue
-                # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
-                formas[len(citas_literales)] = forma
-                citas_literales.append(c)
-            _ya_contadas |= {
-                _normalizar(citas_literales[i]) for i, f in formas.items() if f == forma
-            }
-    if citas_literales:
-        # Construir corpus completo de TODOS los textos normativos para búsqueda
-        corpus_normas = " ".join(
-            _normalizar(n.get("texto", ""))
-            + " "
-            + _normalizar(n.get("ratio_literal", ""))
-            + " "
-            + _normalizar(n.get("extracto_judicial", ""))
-            + " "
-            + " ".join(_normalizar(a.get("texto", "")) for a in (n.get("articulos") or {}).values())
-            for n in normas.values()
+            continue
+        # 28-09-2026 (revisión de la sexta corrida): la cita que trae su
+        # propia referencia adelante («ARTÍCULO 168 DE LA LEY 100 DE 1993:
+        # LA ATENCIÓN INICIAL…») es una transcripción fiel; el corpus guarda
+        # el texto sin esa referencia. Se busca sin ella. La paráfrasis
+        # («ARTÍCULO 56 DE LA LEY 1438 ESTABLECE QUE LA IPS TIENE…») queda
+        # igual de falsa sin la referencia.
+        #
+        # 07-10-2026 (segunda repetición de las glosas grabadas) — Y LA
+        # HUELLA NO CRUZA LOS PUNTOS SUSPENSIVOS. Se tomaba sobre la cita
+        # entera, y «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SU
+        # PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA» juntaba dos trozos
+        # del art. 168 que en la ley no van seguidos: salía como inventada
+        # (#275 y #285), y desde el #912 eso deja el escrito NO LISTO. Ahora
+        # cada trozo se busca por su lado.
+        #
+        # 07-10-2026 (revisión adversarial): el encabezado de la cláusula
+        # que la IA copia dentro de las comillas («CLÁUSULA OCTAVA, NUMERAL
+        # 3: EL NO CUMPLIMIENTO…») no está en la base cuando la base guarda
+        # el texto sin él. Si es el de una cláusula de esta entidad, se busca
+        # sin él; uno que no corresponde a ninguna se queda y cuenta.
+        cuerpo = cita
+        _es_de_clausula = (
+            formas.get(_n_cita) in ("clausula_transcrita", "clausula_sin_articulo")
+            or bool(_EMPIEZA_CON_CLAUSULA.match(cita))
+            or _normalizar(cita) in _citas_de_clausula
         )
-        # Ampliar corpus con clausulas literales extraidas del PDF del contrato
-        # firmado con la EPS. Una cita textual del contrato debe pasar como
-        # VALIDA (no como CITA_LITERAL_FALSA) — el contrato es texto autoritativo
-        # tan valido como una norma.
-        corpus_clausulas = _corpus_clausulas_contrato(eps=eps)
-        corpus_normalizado = corpus_normas + " " + corpus_clausulas
-        # 29-09-2026 (GL-4675) — y el Anexo Técnico 1 de la Resolución 1885 de
-        # 2024, transcrito del PDF oficial: su texto también es literal, y el
-        # texto del 17-09 cita entre comillas el nombre de una de sus listas.
-        # Cada renglón por separado, con un «|» en medio que ninguna cita
-        # normalizada puede traer: así no se arma una cita con dos pedazos.
-        try:
-            from app.services.anexos_soportes import textos_literales_del_anexo
-
-            corpus_normalizado += " | " + " | ".join(
-                _normalizar(x) for x in textos_literales_del_anexo()
-            )
-        except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
-            pass  # adorno: sin el anexo se verifica como antes: con el corpus del motor
-        # Los textos originales, con su nombre: solo se arman si alguna cita no
-        # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
-        _fuentes_armadas: list[list[tuple[str, str, str]]] = []
-        # El texto de cada norma, normalizado, cuando una cita lo necesita (23-11).
-        _textos_por_norma: dict[str, str] = {}
-
-        def _fuentes() -> list[tuple[str, str, str]]:
-            if not _fuentes_armadas:
-                _fuentes_armadas.append(_fuentes_del_corpus(normas, eps))
-            return _fuentes_armadas[0]
-
-        # Las citas que la oración atribuye a una cláusula («LA CLÁUSULA QUINTA
-        # ESTABLECE: «…»»): si su texto es también el de una ley, el aviso
-        # nombra la cláusula.
-        _antes_de_la_cita: dict[str, str] = {}
-        for c, _antes in citas_de_clausula(texto):
-            if len(_normalizar(c.contenido).split()) >= 2:
-                _antes_de_la_cita.setdefault(_normalizar(c.contenido.strip()), _antes)
-        _citas_de_clausula = set(_antes_de_la_cita)
-        _clausulas_leidas: list[list[Clausula]] = []
-
-        def _clausulas_de_la_base() -> list[Clausula]:
-            if not _clausulas_leidas:
-                _clausulas_leidas.append(textos_de_las_clausulas(eps) if eps else [])
-            return _clausulas_leidas[0]
-
-        for _n_cita, cita in enumerate(citas_literales):
-            total_citas += 1
-            cita_norm = _normalizar(cita)
-            # ── Cita VACÍA ────────────────────────────────────────────────
-            # Caso real 18-08-2026 (NUEVA EPS, glosa de tarifa $12.000): el
-            # dictamen decía «EN VIRTUD DE ART. 168 LA LEY 100 DE 1993, QUE
-            # DISPONE «.»». La IA abrió comillas para citar el artículo y
-            # escribió un punto. El corte de abajo —"menos de 30 caracteres
-            # no se alcanza a verificar"— la dejaba pasar SIN revisar y
-            # además la contaba como cita buena: el dictamen salía sellado
-            # con «7 citas verificadas · 0 hallazgos». Una comilla sin texto
-            # atribuida a una norma no es una cita corta: es una cita que no
-            # dice nada, y en un documento radicado le entrega a la EPS el
-            # argumento de que el prestador no sustentó su defensa.
-            contenido = "".join(c for c in cita_norm if c.isalnum())
-            if len(contenido) < 3:
-                issues.append(
-                    {
-                        "tipo": "CITA_VACIA",
-                        "severidad": "ALTA",
-                        "cita": "«" + cita.strip() + "»",
-                        "detalle": (
-                            "El dictamen abre comillas para citar la norma y no escribe "
-                            "el texto: la cita queda vacía. Así radicado, la entidad puede "
-                            "alegar que la defensa no fue sustentada."
-                        ),
-                        "sugerencia": (
-                            "Escribe el texto literal del artículo citado, o quita las "
-                            "comillas y deja solo la referencia a la norma."
-                        ),
-                    }
-                )
-                continue
-            # 28-09-2026 (revisión de la sexta corrida): la cita que trae su
-            # propia referencia adelante («ARTÍCULO 168 DE LA LEY 100 DE 1993:
-            # LA ATENCIÓN INICIAL…») es una transcripción fiel; el corpus guarda
-            # el texto sin esa referencia. Se busca sin ella. La paráfrasis
-            # («ARTÍCULO 56 DE LA LEY 1438 ESTABLECE QUE LA IPS TIENE…») queda
-            # igual de falsa sin la referencia.
-            #
-            # 07-10-2026 (segunda repetición de las glosas grabadas) — Y LA
-            # HUELLA NO CRUZA LOS PUNTOS SUSPENSIVOS. Se tomaba sobre la cita
-            # entera, y «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SU
-            # PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA» juntaba dos trozos
-            # del art. 168 que en la ley no van seguidos: salía como inventada
-            # (#275 y #285), y desde el #912 eso deja el escrito NO LISTO. Ahora
-            # cada trozo se busca por su lado.
-            #
-            # 07-10-2026 (revisión adversarial): el encabezado de la cláusula
-            # que la IA copia dentro de las comillas («CLÁUSULA OCTAVA, NUMERAL
-            # 3: EL NO CUMPLIMIENTO…») no está en la base cuando la base guarda
-            # el texto sin él. Si es el de una cláusula de esta entidad, se busca
-            # sin él; uno que no corresponde a ninguna se queda y cuenta.
-            cuerpo = cita
-            _es_de_clausula = (
-                formas.get(_n_cita) in ("clausula_transcrita", "clausula_sin_articulo")
-                or bool(_EMPIEZA_CON_CLAUSULA.match(cita))
-                or _normalizar(cita) in _citas_de_clausula
-            )
-            if _EMPIEZA_CON_CLAUSULA.match(cita):
-                try:
-                    for _clausula in _clausulas_de_la_base():
-                        _estado, _sin = _sin_encabezado(cita, _clausula)
-                        if _estado == "esta":
-                            cuerpo = _sin
-                            break
-                except Exception as _e_enc:  # noqa: BLE001 — se compara la cita entera
-                    logger.debug("[CITAS] encabezado de cláusula no leído: %s", _e_enc)
-                    cuerpo = cita
-            # El nombre de una cláusula de la base entre comillas («ACUERDO
-            # TARIFARIO 2025», «OCTAVA, NUMERAL 3»), como lo pide el prompt, no
-            # es una transcripción (3.ª ronda).
-            if _es_de_clausula:
-                try:
-                    if es_identificador_de_clausula(cita, _clausulas_de_la_base()):
-                        continue
-                except Exception as _e_id:  # noqa: BLE001 — se revisa como cita
-                    logger.debug("[CITAS] identificador de cláusula no leído: %s", _e_id)
-            pedazos = _pedazos_de_la_cita(cuerpo)
-            # Tomamos un fragmento mid de 30 chars como "huella" para buscar.
-            # El largo es el de la cita entera, antes de quitarle la referencia
-            # o el encabezado (2.ª ronda de la revisión adversarial: «LEY 1438 DE
-            # 2011, ARTÍCULO 57: LA GLOSA TARDÍA ES NULA» quedaba corta y nadie la
-            # revisaba). La cita de una cláusula se revisa aunque sea corta.
-            if len(cita_norm) < 30 and not (
-                _es_de_clausula and evidencia is not None and len(cita_norm.split()) >= 2
-            ):
-                continue
-            fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, entera=False)
-            if fuera is not None:
-                donde = _donde_se_aparta(
-                    fuera, corpus_normalizado, _fuentes, prefiere_contrato=_es_de_clausula
-                )
-                issues.append(
-                    {
-                        "tipo": "CITA_LITERAL_FALSA",
-                        "severidad": "ALTA",
-                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                        "detalle": donde
-                        or (
-                            "Este texto entrecomillado no se encuentra literalmente en el "
-                            "corpus normativo ni en las cláusulas reales del contrato cargadas"
-                            + (
-                                f": «{' '.join(fuera.split())[:160]}» no está en ellos"
-                                if len(pedazos) > 1
-                                else ""
-                            )
-                            + ". Puede ser una cita inventada por la IA."
-                        ),
-                        "sugerencia": (
-                            "Copie el texto tal como está en la norma o el contrato (puede "
-                            "recortarlo con «…»), o quite las comillas si quería parafrasear."
-                            if donde
-                            else "Reemplaza el texto entre comillas por una cita literal de una "
-                            "norma o cláusula real, o quita las comillas si solo querías parafrasear."
-                        ),
-                        **({"forma": formas[_n_cita]} if _n_cita in formas else {}),
-                    }
-                )
-                continue
-            # 07-10-2026 (batería nueva del 06-10) — LA CITA SE COMPARA ENTERA.
-            # Hasta aquí solo se miraba el comienzo (los primeros 60 caracteres y
-            # un pedazo del medio). N13-1 citaba el art. 5 de la Res. 2284 así:
-            # «DE CONFORMIDAD CON LO ESTABLECIDO EN EL ARTÍCULO 2.5.3.4.3.3 DEL
-            # DECRETO NÚMERO 780 DE 2016, LAS ENTIDADES RESPONSABLES DE PAGO NO
-            # PODRÁN EXIGIR DOCUMENTACIÓN ADICIONAL NO PREVISTA EN EL MANUAL
-            # ÚNICO»: el comienzo es el texto real y el final es inventado. Se
-            # compara cada pedazo entre puntos suspensivos; lo que viene de la
-            # glosa o los soportes no cuenta. Solo en la revisión final, con la
-            # evidencia, y sin que ninguna red la reescriba (ver arriba).
-            # 23-11-2026: está en el corpus, pero ¿en la norma que se nombra?
-            if not _es_de_clausula:
-                ajena = _cita_de_otra_norma(texto, cita, pedazos, normas, _textos_por_norma)
-                if ajena:
-                    nombrada, de_verdad = ajena
-                    issues.append(
-                        {
-                            "tipo": "CITA_LITERAL_FALSA",
-                            "severidad": "ALTA",
-                            "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                            "detalle": (
-                                f"El escrito se la atribuye a {nombrada}, y esa frase no está "
-                                f"en ella: es de {de_verdad}. Así radicada, la entidad abre "
-                                f"{nombrada}, no la encuentra y desestima la defensa."
-                            ),
-                            "sugerencia": (
-                                f"Quítela, o cítela de {de_verdad} si de verdad sirve para este "
-                                f"caso. De {nombrada} deje solo lo que sí dice."
-                            ),
-                            "forma": "de_otra_norma",
-                        }
-                    )
+        if _EMPIEZA_CON_CLAUSULA.match(cita):
+            try:
+                for _clausula in _clausulas_de_la_base():
+                    _estado, _sin = _sin_encabezado(cita, _clausula)
+                    if _estado == "esta":
+                        cuerpo = _sin
+                        break
+            except Exception as _e_enc:  # noqa: BLE001 — se compara la cita entera
+                logger.debug("[CITAS] encabezado de cláusula no leído: %s", _e_enc)
+                cuerpo = cita
+        # El nombre de una cláusula de la base entre comillas («ACUERDO
+        # TARIFARIO 2025», «OCTAVA, NUMERAL 3»), como lo pide el prompt, no
+        # es una transcripción (3.ª ronda).
+        if _es_de_clausula:
+            try:
+                if es_identificador_de_clausula(cita, _clausulas_de_la_base()):
                     continue
-            if evidencia is None:
-                continue
-            fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, _leido, entera=True)
-            if fuera is None:
-                # 3.ª ronda: las palabras están, pero la cifra no es la misma
-                # («SOAT + 3%» donde dice «SOAT – 3%», «$3.235.050» donde dice
-                # «$3.235.050.000»), o los «…» se saltan un «NO» del texto.
-                distinto = _cifras_o_negacion_distintas(pedazos, _fuentes, evidencia)
-                if not distinto and _es_de_clausula:
-                    distinto = _de_otra_clausula(
-                        cita, _antes_de_la_cita.get(cita_norm), _clausulas_de_la_base
-                    )
-                if distinto:
-                    issues.append(
-                        {
-                            "tipo": "CITA_LITERAL_FALSA",
-                            "severidad": "ALTA",
-                            "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                            "detalle": distinto
-                            + ". Así radicada, la entidad compara con el texto real y "
-                            "desestima la defensa.",
-                            "sugerencia": (
-                                "Copie el texto tal como está, con sus cifras y sin saltarse "
-                                "palabras que cambian el sentido, o quite las comillas."
-                            ),
-                            "forma": "final_que_no_esta_en_la_norma",
-                        }
-                    )
-                continue
+            except Exception as _e_id:  # noqa: BLE001 — se revisa como cita
+                logger.debug("[CITAS] identificador de cláusula no leído: %s", _e_id)
+        pedazos = _pedazos_de_la_cita(cuerpo)
+        # Tomamos un fragmento mid de 30 chars como "huella" para buscar.
+        # El largo es el de la cita entera, antes de quitarle la referencia
+        # o el encabezado (2.ª ronda de la revisión adversarial: «LEY 1438 DE
+        # 2011, ARTÍCULO 57: LA GLOSA TARDÍA ES NULA» quedaba corta y nadie la
+        # revisaba). La cita de una cláusula se revisa aunque sea corta.
+        if len(cita_norm) < 30 and not (
+            _es_de_clausula and evidencia is not None and len(cita_norm.split()) >= 2
+        ):
+            continue
+        fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, entera=False)
+        if fuera is not None:
+            donde = _donde_se_aparta(
+                fuera, corpus_normalizado, _fuentes, prefiere_contrato=_es_de_clausula
+            )
             issues.append(
                 {
                     "tipo": "CITA_LITERAL_FALSA",
                     "severidad": "ALTA",
                     "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                    "detalle": _donde_se_aparta(
-                        fuera, corpus_normalizado, _fuentes, prefiere_contrato=_es_de_clausula
-                    )
+                    "detalle": donde
                     or (
-                        "La cita no sigue igual que la norma o el contrato: "
-                        + _desde_donde_no_esta(fuera, corpus_normalizado)
-                        + ". Así radicada, la entidad compara con la norma y desestima la "
-                        "defensa."
+                        "Este texto entrecomillado no se encuentra literalmente en el "
+                        "corpus normativo ni en las cláusulas reales del contrato cargadas"
+                        + (
+                            f": «{' '.join(fuera.split())[:160]}» no está en ellos"
+                            if len(pedazos) > 1
+                            else ""
+                        )
+                        + ". Puede ser una cita inventada por la IA."
                     ),
                     "sugerencia": (
-                        "Cite el texto tal como está en la norma o el contrato (puede "
+                        "Copie el texto tal como está en la norma o el contrato (puede "
                         "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                        if donde
+                        else "Reemplaza el texto entre comillas por una cita literal de una "
+                        "norma o cláusula real, o quita las comillas si solo querías parafrasear."
                     ),
-                    "forma": "final_que_no_esta_en_la_norma",
+                    **({"forma": formas[_n_cita]} if _n_cita in formas else {}),
                 }
             )
+            continue
+        # 07-10-2026 (batería nueva del 06-10) — LA CITA SE COMPARA ENTERA.
+        # Hasta aquí solo se miraba el comienzo (los primeros 60 caracteres y
+        # un pedazo del medio). N13-1 citaba el art. 5 de la Res. 2284 así:
+        # «DE CONFORMIDAD CON LO ESTABLECIDO EN EL ARTÍCULO 2.5.3.4.3.3 DEL
+        # DECRETO NÚMERO 780 DE 2016, LAS ENTIDADES RESPONSABLES DE PAGO NO
+        # PODRÁN EXIGIR DOCUMENTACIÓN ADICIONAL NO PREVISTA EN EL MANUAL
+        # ÚNICO»: el comienzo es el texto real y el final es inventado. Se
+        # compara cada pedazo entre puntos suspensivos; lo que viene de la
+        # glosa o los soportes no cuenta. Solo en la revisión final, con la
+        # evidencia, y sin que ninguna red la reescriba (ver arriba).
+        # 23-11-2026: está en el corpus, pero ¿en la norma que se nombra?
+        if not _es_de_clausula:
+            ajena = _cita_de_otra_norma(texto, cita, pedazos, normas, _textos_por_norma)
+            if ajena:
+                nombrada, de_verdad = ajena
+                issues.append(
+                    {
+                        "tipo": "CITA_LITERAL_FALSA",
+                        "severidad": "ALTA",
+                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                        "detalle": (
+                            f"El escrito se la atribuye a {nombrada}, y esa frase no está "
+                            f"en ella: es de {de_verdad}. Así radicada, la entidad abre "
+                            f"{nombrada}, no la encuentra y desestima la defensa."
+                        ),
+                        "sugerencia": (
+                            f"Quítela, o cítela de {de_verdad} si de verdad sirve para este "
+                            f"caso. De {nombrada} deje solo lo que sí dice."
+                        ),
+                        "forma": "de_otra_norma",
+                    }
+                )
+                continue
+        if evidencia is None:
+            continue
+        fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, _leido, entera=True)
+        if fuera is None:
+            # 3.ª ronda: las palabras están, pero la cifra no es la misma
+            # («SOAT + 3%» donde dice «SOAT – 3%», «$3.235.050» donde dice
+            # «$3.235.050.000»), o los «…» se saltan un «NO» del texto.
+            distinto = _cifras_o_negacion_distintas(pedazos, _fuentes, evidencia)
+            if not distinto and _es_de_clausula:
+                distinto = _de_otra_clausula(
+                    cita, _antes_de_la_cita.get(cita_norm), _clausulas_de_la_base
+                )
+            if distinto:
+                issues.append(
+                    {
+                        "tipo": "CITA_LITERAL_FALSA",
+                        "severidad": "ALTA",
+                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                        "detalle": distinto
+                        + ". Así radicada, la entidad compara con el texto real y "
+                        "desestima la defensa.",
+                        "sugerencia": (
+                            "Copie el texto tal como está, con sus cifras y sin saltarse "
+                            "palabras que cambian el sentido, o quite las comillas."
+                        ),
+                        "forma": "final_que_no_esta_en_la_norma",
+                    }
+                )
+            continue
+        issues.append(
+            {
+                "tipo": "CITA_LITERAL_FALSA",
+                "severidad": "ALTA",
+                "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                "detalle": _donde_se_aparta(
+                    fuera, corpus_normalizado, _fuentes, prefiere_contrato=_es_de_clausula
+                )
+                or (
+                    "La cita no sigue igual que la norma o el contrato: "
+                    + _desde_donde_no_esta(fuera, corpus_normalizado)
+                    + ". Así radicada, la entidad compara con la norma y desestima la "
+                    "defensa."
+                ),
+                "sugerencia": (
+                    "Cite el texto tal como está en la norma o el contrato (puede "
+                    "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                ),
+                "forma": "final_que_no_esta_en_la_norma",
+            }
+        )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CITAS_5}
+
+
+#: Lo que `_citas_literales_lo_que_se_busca` le devuelve a `verificar_citas`.
+_SALIDAS_DE_CITAS_4 = (
+    "_antes_de_la_cita",
+    "_citas_de_clausula",
+    "_clausulas_de_la_base",
+    "_fuentes",
+    "_textos_por_norma",
+    "corpus_normalizado",
+)
+
+
+def _citas_literales_lo_que_se_busca(
+    *,
+    eps,
+    texto,
+    texto_glosa,
+    _antes=_NO_EXISTE,
+    c=_NO_EXISTE,
+    normas=_NO_EXISTE,
+) -> dict:
+    """La revisión de las citas, 4 de 5: el corpus de normas y de cláusulas donde se busca
+    cada cita literal, y lo que ya se leyó de las fuentes.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `verificar_citas` (dentro de su
+    `if citas_literales:`), con sus comentarios y en el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `verificar_citas` lee después.
+    """
+    # Lo que no existía en `verificar_citas` tampoco existe aquí.
+    if _antes is _NO_EXISTE:
+        del _antes
+    if c is _NO_EXISTE:
+        del c
+    if normas is _NO_EXISTE:
+        del normas
+    # Construir corpus completo de TODOS los textos normativos para búsqueda
+    corpus_normas = " ".join(
+        _normalizar(n.get("texto", ""))
+        + " "
+        + _normalizar(n.get("ratio_literal", ""))
+        + " "
+        + _normalizar(n.get("extracto_judicial", ""))
+        + " "
+        + " ".join(_normalizar(a.get("texto", "")) for a in (n.get("articulos") or {}).values())
+        for n in normas.values()
+    )
+    # Ampliar corpus con clausulas literales extraidas del PDF del contrato
+    # firmado con la EPS. Una cita textual del contrato debe pasar como
+    # VALIDA (no como CITA_LITERAL_FALSA) — el contrato es texto autoritativo
+    # tan valido como una norma.
+    corpus_clausulas = _corpus_clausulas_contrato(eps=eps)
+    corpus_normalizado = corpus_normas + " " + corpus_clausulas
+    # 29-09-2026 (GL-4675) — y el Anexo Técnico 1 de la Resolución 1885 de
+    # 2024, transcrito del PDF oficial: su texto también es literal, y el
+    # texto del 17-09 cita entre comillas el nombre de una de sus listas.
+    # Cada renglón por separado, con un «|» en medio que ninguna cita
+    # normalizada puede traer: así no se arma una cita con dos pedazos.
+    try:
+        from app.services.anexos_soportes import textos_literales_del_anexo
+
+        corpus_normalizado += " | " + " | ".join(
+            _normalizar(x) for x in textos_literales_del_anexo()
+        )
+    except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
+        pass  # adorno: sin el anexo se verifica como antes: con el corpus del motor
+    # 09-12-2026 (P-66, G-73): y el texto de la glosa, aparte con su «|».
+    if texto_glosa:
+        corpus_normalizado += " | " + _normalizar(texto_glosa)
+    # Los textos originales, con su nombre: solo se arman si alguna cita no
+    # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
+    _fuentes_armadas: list[list[tuple[str, str, str]]] = []
+    # El texto de cada norma, normalizado, cuando una cita lo necesita (23-11).
+    _textos_por_norma: dict[str, str] = {}
+
+    def _fuentes() -> list[tuple[str, str, str]]:
+        if not _fuentes_armadas:
+            _fuentes_armadas.append(_fuentes_del_corpus(normas, eps))
+        return _fuentes_armadas[0]
+
+    # Las citas que la oración atribuye a una cláusula («LA CLÁUSULA QUINTA
+    # ESTABLECE: «…»»): si su texto es también el de una ley, el aviso
+    # nombra la cláusula.
+    _antes_de_la_cita: dict[str, str] = {}
+    for c, _antes in citas_de_clausula(texto):
+        if len(_normalizar(c.contenido).split()) >= 2:
+            _antes_de_la_cita.setdefault(_normalizar(c.contenido.strip()), _antes)
+    _citas_de_clausula = set(_antes_de_la_cita)
+    _clausulas_leidas: list[list[Clausula]] = []
+
+    def _clausulas_de_la_base() -> list[Clausula]:
+        if not _clausulas_leidas:
+            _clausulas_leidas.append(textos_de_las_clausulas(eps) if eps else [])
+        return _clausulas_leidas[0]
+
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_CITAS_4}
+
+
+def verificar_citas(
+    dictamen_html: str,
+    eps: Optional[str] = None,
+    evidencia: Optional[str] = None,
+    documentos_recibidos: Optional[set[str]] = None,
+    primer_dia_del_servicio=None,
+    texto_glosa: Optional[str] = None,
+) -> dict:
+    """Escanea el dictamen y devuelve un reporte de validación.
+
+    Estructura:
+        {
+          "total_citas": int,
+          "ok": int,
+          "issues": [
+            {
+              "tipo": "NORMA_INEXISTENTE" | "ARTICULO_FUERA_DE_NORMA"
+                      | "CITA_LITERAL_FALSA" | "CITA_VACIA"
+                      | "CUPS_INEXISTENTE" | "FOLIO_INVENTADO",
+              "severidad": "ALTA" | "MEDIA" | "BAJA",
+              "cita": str,      # lo que aparece en el dictamen
+              "detalle": str,   # explicación
+              "sugerencia": str | None,
+            }
+          ],
+          "tiene_problemas_graves": bool,  # alguna severidad ALTA
+        }
+
+    `evidencia` es el texto que la IA tuvo a la vista para redactar (contexto
+    de los PDF + texto de la glosa). Si no se pasa, los folios NO se revisan:
+    sin saber qué leyó la IA no se puede decir que inventó nada.
+
+    `primer_dia_del_servicio` es la fecha de la primera atención que consta
+    (la primera del RIPS). Con ella, una norma derogada ANTES de ese día ya
+    no regía para nada de lo atendido: el hallazgo es grave (05-10-2026,
+    decisión de Yesid). No sirve una fecha de radicación: es posterior al
+    servicio y no dice cuándo empezó.
+
+    `documentos_recibidos` son las clases de soporte que de verdad le llegaron
+    a la IA (`extractor_folios.documentos_a_la_vista` sobre el prompt enviado).
+    Con ellas se avisa cuando el escrito afirma lo que dice un documento que
+    no le llegó. Sin ellas (None) ese aviso no se da.
+
+    `texto_glosa` (09-12-2026, P-66): el texto de la glosa. Lo que el escrito copia de
+    ella entre comillas, tal cual, no es una cita falsa: es lo que el motor le entregó a
+    la IA (MG-08). Yesid: «Que la glosa cuente como lo que el motor le entrega a la IA:
+    citarla tal cual no es inventar». Sin él, como antes.
+
+    Si el corpus no se puede importar, devuelve reporte vacío (no rompe nada).
+    """
+    issues: list[dict] = []
+    total_citas = 0
+
+    # 19-08-2026. Estos dos caminos devolvían lo MISMO que «revisé y está
+    # limpio»: cero citas, cero problemas. Y con eso el dictamen se llevaba el
+    # sello verde «✓ VALIDADO POR QUALITY GATE» sin que nadie lo hubiera
+    # revisado — un sello de calidad sobre un documento que se radica ante la
+    # EPS, puesto sin haber mirado nada.
+    #
+    # `verificado` distingue las dos cosas. La pantalla solo estampa el sello
+    # cuando es True.
+    try:
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS as normas  # noqa: F401 (pasa a un tramo con locals().get)
+    except Exception as e:  # noqa: BLE001 - se avisa, no se finge
+        logger.warning("[CITAS] no se pudo cargar el corpus de normas: %s", e)
+        return {
+            "total_citas": 0,
+            "ok": 0,
+            "issues": [],
+            "tiene_problemas_graves": False,
+            "verificado": False,
+            "motivo_no_verificado": (
+                "No se pudo cargar el corpus de normas del sistema, así que las "
+                "citas de este dictamen NO se revisaron. Verifíquelas a mano "
+                "antes de radicar."
+            ),
+        }
+
+    if not dictamen_html:
+        return {
+            "total_citas": 0,
+            "ok": 0,
+            "issues": [],
+            "tiene_problemas_graves": False,
+            "verificado": False,
+            "motivo_no_verificado": "El dictamen llegó vacío: no había qué revisar.",
+        }
+
+    # Fase 2b: movido tal cual a `_citas_las_normas_y_las_sentencias`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _citas_1 = _citas_las_normas_y_las_sentencias(
+        dictamen_html=dictamen_html,
+        issues=issues,
+        primer_dia_del_servicio=primer_dia_del_servicio,
+        total_citas=total_citas,
+        normas=locals().get("normas", _NO_EXISTE),
+    )
+    texto = _citas_1["texto"]
+    total_citas = _citas_1["total_citas"]
+    if _citas_1["_leido"] is not _NO_EXISTE:
+        _leido = _citas_1["_leido"]
+    if _citas_1["clave"] is not _NO_EXISTE:
+        clave = _citas_1["clave"]
+
+    # Fase 2b: movido tal cual a `_citas_los_articulos`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _citas_2 = _citas_los_articulos(
+        evidencia=evidencia,
+        issues=issues,
+        texto=texto,
+        total_citas=total_citas,
+        clave=locals().get("clave", _NO_EXISTE),
+        normas=locals().get("normas", _NO_EXISTE),
+    )
+    total_citas = _citas_2["total_citas"]
+    if _citas_2["clave"] is not _NO_EXISTE:
+        clave = _citas_2["clave"]
+
+    # Fase 2b: movido tal cual a `_citas_las_vacias_y_lo_leido`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _citas_3 = _citas_las_vacias_y_lo_leido(
+        evidencia=evidencia,
+        issues=issues,
+        texto=texto,
+        total_citas=total_citas,
+        _leido=locals().get("_leido", _NO_EXISTE),
+        clave=locals().get("clave", _NO_EXISTE),
+    )
+    _leido = _citas_3["_leido"]
+    citas_literales = _citas_3["citas_literales"]
+    formas = _citas_3["formas"]
+    total_citas = _citas_3["total_citas"]
+    if _citas_3["_antes"] is not _NO_EXISTE:
+        _antes = _citas_3["_antes"]
+    if _citas_3["c"] is not _NO_EXISTE:
+        c = _citas_3["c"]
+    if citas_literales:
+        # Fase 2b: movido tal cual a `_citas_literales_lo_que_se_busca`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _citas_4 = _citas_literales_lo_que_se_busca(
+            eps=eps,
+            texto=texto,
+            texto_glosa=texto_glosa,
+            _antes=locals().get("_antes", _NO_EXISTE),
+            c=locals().get("c", _NO_EXISTE),
+            normas=locals().get("normas", _NO_EXISTE),
+        )
+        _antes_de_la_cita = _citas_4["_antes_de_la_cita"]
+        _citas_de_clausula = _citas_4["_citas_de_clausula"]
+        _clausulas_de_la_base = _citas_4["_clausulas_de_la_base"]
+        _fuentes = _citas_4["_fuentes"]
+        _textos_por_norma = _citas_4["_textos_por_norma"]
+        corpus_normalizado = _citas_4["corpus_normalizado"]
+
+        # Fase 2b: movido tal cual a `_citas_las_literales_una_por_una`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _citas_5 = _citas_las_literales_una_por_una(
+            _antes_de_la_cita=_antes_de_la_cita,
+            _citas_de_clausula=_citas_de_clausula,
+            _clausulas_de_la_base=_clausulas_de_la_base,
+            _fuentes=_fuentes,
+            _leido=_leido,
+            _textos_por_norma=_textos_por_norma,
+            citas_literales=citas_literales,
+            corpus_normalizado=corpus_normalizado,
+            evidencia=evidencia,
+            formas=formas,
+            issues=issues,
+            texto=texto,
+            total_citas=total_citas,
+            normas=locals().get("normas", _NO_EXISTE),
+        )
+        total_citas = _citas_5["total_citas"]
 
     # 6. Códigos CUPS que no existen en el catálogo oficial.
     _verificar_cups(texto, issues, evidencia)

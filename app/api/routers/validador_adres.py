@@ -10,6 +10,8 @@ está trabajando y donde ya hay sesión, roles y registro de auditoría.
   GET  /validador-adres/estado/{id}          cómo va (el navegador consulta)
   GET  /validador-adres/excel/{id}           descarga el informe
   POST /validador-adres/autorizaciones       RIPS JSON → informe de autorizaciones
+  POST /validador-adres/fur                  el Excel del FUR y del FUR de servicios →
+                                             lo que hay que corregir antes de subirlos
 
 La validación tarda minutos con un paquete grande, así que corre en segundo
 plano y el navegador pregunta por su identificador. La lógica es la MISMA que
@@ -26,15 +28,22 @@ import shutil
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from app.api.deps import get_auditor_o_superior
-from app.models.schemas import ValidacionAdresEstadoOut, ValidacionAdresIniciadaOut
+from app.models.schemas import (
+    RevisionFurOut,
+    ValidacionAdresEstadoOut,
+    ValidacionAdresIniciadaOut,
+)
 from app.models.db import UsuarioRecord
+from app.services import prevalidador_fur as pf
 from app.services import validador_adres_service as vas
+from app.core.rate_limit import tope_por_minuto
 
 logger = logging.getLogger("motor_glosas")
 
@@ -106,10 +115,17 @@ async def validar_soportes(
     if not guardados:
         shutil.rmtree(carpeta, ignore_errors=True)
         vas.descartar_trabajo(trabajo_id)
+        excel = any(Path(d).suffix.lower() == ".xlsx" for d in descartados)
         raise HTTPException(
             400,
             "Ninguno de los archivos sirve para validar. Se aceptan "
-            + ", ".join(sorted(vas.EXT_PERMITIDAS)),
+            + ", ".join(sorted(vas.EXT_PERMITIDAS))
+            + (
+                ". El Excel del FUR y del FUR de servicios se revisa en el cuadro «Revisar "
+                "el FUR y el FUR de servicios», más abajo."
+                if excel
+                else ""
+            ),
         )
 
     logger.info(
@@ -168,7 +184,7 @@ def descargar_informe(
     )
 
 
-@router.post("/autorizaciones")
+@router.post("/autorizaciones", dependencies=[Depends(tope_por_minuto("30/minute"))])
 async def buscar_autorizaciones(
     archivos: list[UploadFile] = File(...),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -244,3 +260,52 @@ async def buscar_autorizaciones(
         shutil.rmtree(carpeta, ignore_errors=True)
         logger.exception("[AUTORIZACIONES-RIPS] falló la búsqueda")
         raise HTTPException(500, f"No se pudo generar el informe: {e}") from e
+
+
+def _leer_excel(archivo: Optional[UploadFile]) -> tuple[Optional[bytes], str]:
+    """El contenido del Excel subido y su nombre, o (None, "") si no se subió."""
+    if archivo is None or not (archivo.filename or ""):
+        return None, ""
+    nombre = Path(archivo.filename or "archivo").name
+    if Path(nombre).suffix.lower() != ".xlsx":
+        raise HTTPException(400, f"«{nombre}» no es un Excel .xlsx.")
+    contenido = archivo.file.read(pf.MAX_MB * 1024 * 1024 + 1)
+    if len(contenido) > pf.MAX_MB * 1024 * 1024:
+        raise HTTPException(
+            413, f"«{nombre}» pasa de {pf.MAX_MB} MB: no parece el FUR de una factura."
+        )
+    return contenido, nombre
+
+
+@router.post("/fur", response_model=RevisionFurOut)
+def revisar_fur(
+    fur: Optional[UploadFile] = File(None),
+    ser: Optional[UploadFile] = File(None),
+    cruzar_rips: bool = Form(True),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Revisa el Excel del FUR (plantilla «Prevalidador») y el del FUR de servicios
+    (plantilla «Hoja») antes de subirlos al ADRES (Yesid, 09-12-2026: «no encontre esa
+    pantalla de prevalidador»). Responde en la misma petición: son archivos pequeños.
+
+    Si `cruzar_rips`, busca el RIPS de la factura en el servidor de facturación
+    electrónica y compara lo facturado. La lógica está en `prevalidador_fur`."""
+    contenido_fur, nombre_fur = _leer_excel(fur)
+    contenido_ser, nombre_ser = _leer_excel(ser)
+    if contenido_fur is None and contenido_ser is None:
+        raise HTTPException(400, "Suba el FUR, el FUR de servicios o los dos, en Excel (.xlsx).")
+    try:
+        r = pf.revisar(
+            contenido_fur,
+            contenido_ser,
+            nombre_fur=nombre_fur or "FUR",
+            nombre_ser=nombre_ser or "FUR de servicios",
+            cruzar_rips=cruzar_rips,
+        )
+    except pf.ArchivoMalo as e:
+        raise HTTPException(400, str(e)) from e
+    logger.info(
+        f"[VALIDADOR-ADRES] FUR revisado por {current_user.email}: factura {r.factura or '—'}, "
+        f"{r.errores} error(es) y {r.avisos} aviso(s)"
+    )
+    return r.a_dict()

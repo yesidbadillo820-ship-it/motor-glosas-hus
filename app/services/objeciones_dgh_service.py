@@ -41,6 +41,10 @@ Entidades que sabe leer hoy:
     COLPATRIA    «Liquidación de reclamación SOAT» en PDF, una por
                  reclamación. Se reconoce por su texto; un PDF que no es de
                  MUNDIAL, de POSITIVA ni de AXA es de EMSSANAR.
+    POLICÍA      la «Certificación de auditoría médica – glosa» en Excel
+    NACIONAL     (desde el 14-12-2026). Arriba va el membrete y no los
+                 encabezados: se reconoce por el membrete cuando los
+                 encabezados no dicen de quién es.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -49,10 +53,10 @@ y las aplica y comprueba el propio bot: acá solo se recoge el veredicto.
 
 from __future__ import annotations
 
-import logging
 import importlib
 import sys
 import tempfile
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from collections.abc import Sequence
 from datetime import date, datetime
@@ -388,6 +392,22 @@ ENTIDADES: tuple[Entidad, ...] = (
             "«DescripcionGlosa»."
         ),
     ),
+    Entidad(
+        id="policia",
+        nombre="POLICÍA NACIONAL",
+        corto="POLICIA",
+        modulo="organizar_objeciones_policia",
+        # No se reconoce por encabezados: el primer renglón es el membrete. Se
+        # reconoce por él («POLICÍA NACIONAL», «CERTIFICACIÓN DE AUDITORÍA
+        # MÉDICA») y por el cuadro de abajo (14-12-2026, radicación 4436).
+        senas=(),
+        columnas=0,
+        ayuda=(
+            "Certificación de auditoría médica – glosa de la POLICÍA NACIONAL (Excel, hoja "
+            "CONTRATOS). Cada glosa del MOTIVO va en su renglón; la hoja de gastos, ítem "
+            "por ítem, con el código del DGH de cada uno, si las piezas suman el VR. GLOSA."
+        ),
+    ),
 )
 
 
@@ -397,7 +417,12 @@ def catalogo_entidades() -> list[dict[str, Any]]:
 
 
 def _encabezados(datos: bytes) -> list[str]:
-    """Los encabezados de la primera hoja con contenido, normalizados."""
+    """Los encabezados de la primera hoja con contenido, normalizados.
+
+    Sin los vínculos a otros libros (`keep_links=False`): la certificación de la
+    Policía del 14-12-2026 trae la copia de uno de 87 MB, y solo abrirla tardaba
+    13 segundos. Los encabezados salen de la propia hoja.
+    """
     from openpyxl import load_workbook
 
     cruce = _cargar("_cruce_dgh")
@@ -405,7 +430,7 @@ def _encabezados(datos: bytes) -> list[str]:
         ruta = Path(carpeta) / "entrada.xlsx"
         ruta.write_bytes(datos)
         try:
-            wb = load_workbook(filename=str(ruta), data_only=True, read_only=True)
+            wb = load_workbook(filename=str(ruta), data_only=True, read_only=True, keep_links=False)
         except Exception as exc:  # archivo corrupto o que no es Excel
             raise ErrorObjeciones(
                 "No pude abrir el archivo: ¿seguro que es un Excel (.xlsx)?"
@@ -442,6 +467,11 @@ def detectar_entidad(datos: bytes) -> Entidad:
     todo PDF se tomaba como de EMSSANAR, y la liquidación de MUNDIAL no pasaba;
     con la notificación de POSITIVA pasaba lo mismo hasta el 10-11-2026, y con
     la liquidación de AXA hasta el 25-11-2026.
+
+    Un Excel que ninguna entidad reconoce por los encabezados puede ser la
+    certificación de glosa de la POLICÍA: su primer renglón es el membrete, y
+    se reconoce por él (14-12-2026). Se mira solo entonces, para no abrir dos
+    veces el Excel de las demás.
     """
     if es_pdf(datos):
         if _cargar("organizar_objeciones_mundial").es_liquidacion_mundial(datos):
@@ -453,12 +483,15 @@ def detectar_entidad(datos: bytes) -> Entidad:
         return entidad_por_id("emssanar")
 
     cabecera = set(_encabezados(datos))
-    if not cabecera:
-        raise ErrorObjeciones("El archivo de la entidad está vacío.")
-
     puntajes = [(sum(1 for s in e.senas if s in cabecera), e) for e in ENTIDADES]
     puntajes.sort(key=lambda p: p[0], reverse=True)
     mejor, entidad = puntajes[0]
+    # Antes de decir que está vacío: `_encabezados` lee solo el primer renglón de
+    # cada hoja, y el de la certificación de la Policía puede venir en blanco.
+    if mejor < 2 and _cargar("organizar_objeciones_policia").es_certificacion_policia(datos):
+        return entidad_por_id("policia")
+    if not cabecera:
+        raise ErrorObjeciones("El archivo de la entidad está vacío.")
     if mejor < 2:
         leidos = ", ".join(sorted(cabecera)[:8])
         raise ErrorObjeciones(
@@ -569,14 +602,24 @@ def _uno(rutas: list[Path]) -> Path:
     return rutas[0]
 
 
+# Lo que el bot leyó como objeción en el archivo de la entidad, antes de juntar
+# dobles glosas o poner topes: con eso se compara el total del archivo (P-04).
+_LO_QUE_TRAE_LA_ENTIDAD: ContextVar[int | None] = ContextVar("lo_que_trae_la_entidad", default=None)
+
+
 def _avisar_omitidos(bot, omitidos: list[dict], valores, avisos: list[str]) -> None:
     """Lo que el archivo de la entidad trae y no es objeción se dice en pantalla.
 
     El renglón TOTAL del pie no entra (entraba como objeción, con «TOTAL» por
     factura, y el total salía más del doble) y se compara con la suma; una fila
     con valor pero sin factura ya no se pierde en silencio (06-10-2026).
+
+    09-12-2026 (P-04): la suma queda guardada para compararla con el total del
+    archivo terminado.
     """
-    avisos.extend(bot.avisos_de_omitidos(omitidos, sum(int(v or 0) for v in valores)))
+    suma = sum(int(v or 0) for v in valores)
+    _LO_QUE_TRAE_LA_ENTIDAD.set(suma)
+    avisos.extend(bot.avisos_de_omitidos(omitidos, suma))
 
 
 def _filas_famisanar(
@@ -732,6 +775,25 @@ def _filas_vco(
     return registros
 
 
+def _aviso_emssanar_no_cuadra(factura: str, res: dict) -> str:
+    """Los renglones del PDF de EMSSANAR no suman lo que dice su encabezado (P-04).
+
+    El bot lo dice en la consola desde siempre («NO CUADRA»); la pantalla no lo
+    mostraba (lo vieron los revisores el 06-10-2026). Solo avisa: los renglones
+    entran como vienen (regla 5).
+    """
+    dinero = _cargar("_dinero")
+    suma = int(res.get("suma") or 0)
+    esperado = int((res.get("encabezado") or {}).get("valor_objetado") or 0)
+    diferencia = esperado - suma
+    return (
+        f"{factura}: los renglones del PDF de EMSSANAR suman {dinero.a_texto(suma)} y el "
+        f"encabezado dice {dinero.a_texto(esperado)}: NO CUADRA por "
+        f"{dinero.a_texto(abs(diferencia))} "
+        f"({'faltan' if diferencia > 0 else 'sobran'} en el archivo). Revise el PDF."
+    )
+
+
 def _filas_emssanar(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
@@ -750,8 +812,16 @@ def _filas_emssanar(
             ruta.stem.split("_")[-1]
         )
         if factura in vistas:  # el mismo PDF subido dos veces
+            # P-19 (G-73): ya no se descarta callado (06-10-2026).
+            avisos.append(
+                f"El PDF número {consec} es otra vez la factura {factura}: no se tomó dos "
+                "veces. Si es otra objeción de la misma factura, revísela a mano."
+            )
             continue
         vistas.add(factura)
+        # P-04 (G-73): la consola decía «NO CUADRA» y la pantalla no.
+        if not res.get("cuadra", True):
+            avisos.append(_aviso_emssanar_no_cuadra(factura, res))
         for renglon in res["renglones"]:
             filas.append(
                 bot.renglon_a_fila(
@@ -959,6 +1029,21 @@ def _filas_positiva(
     return filas
 
 
+def _filas_policia(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    """La certificación de glosa de la POLICÍA NACIONAL (un Excel)."""
+    omitidos: list[dict] = []
+    certificacion = bot.leer_certificacion(_uno(rutas), omitidos=omitidos)
+    objeciones = bot.objeciones_de(certificacion)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    filas = bot.construir_filas(objeciones, fecha, servicios, trazas)
+    # Lo que se partió por ítems, los códigos que quedaron distintos y las
+    # facturas que no están en el export.
+    avisos.extend(bot.avisos_del_lote(certificacion, objeciones, filas, servicios))
+    return filas
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -976,6 +1061,7 @@ _ARMADORES = {
     "axa": _filas_axa,
     "mundial": _filas_mundial,
     "positiva": _filas_positiva,
+    "policia": _filas_policia,
 }
 
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
@@ -1005,17 +1091,24 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
     09-12-2026 (DGH-20). La lista frenaba la descarga hasta marcar «Ya los
     aclaré con la entidad», y Yesid pidió «quitale la prohibicion y que si se
     pueda descargar ese archivo». Desde entonces solo informa.
+
+    09-12-2026 (P-266, G-73: «B: confirmo todas»). El renglón cuyo valor no es un
+    número («abc», un texto pegado) también entra: tampoco se puede subir sin saber
+    qué es. Va con `valor` en `None` y su texto tal cual en `valor_texto`.
     """
     salida: list[dict] = []
     for r in revision:
         try:
             valor = float(r["valor"] or 0)
         except (TypeError, ValueError):
-            # Antes se callaba (28-11-2026). Si también se aclara antes de subir (PN-59),
-            # lo decide Yesid: mientras tanto, se dice.
-            logging.getLogger("motor_glosas.objeciones_dgh").warning(
-                f"[OBJECIONES] Factura {r.get('factura')}: el valor «{r.get('valor')}» no es "
-                "un número; no entra en la lista «por aclarar»."
+            salida.append(
+                {
+                    "factura": str(r["factura"] or ""),
+                    "codigo_glosa": str(r.get("codigo_glosa") or ""),
+                    "servicio": str(r.get("slnserpro") or ""),
+                    "valor": None,
+                    "valor_texto": str(r["valor"])[:60],
+                }
             )
             continue
         if valor > 0:
@@ -1045,13 +1138,19 @@ def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
     if len(facturas) > _FACTURAS_EN_EL_AVISO:
         nombradas += f" y {len(facturas) - _FACTURAS_EN_EL_AVISO} más"
     cuales = "factura" if len(facturas) == 1 else "facturas"
+    # P-266: lo dice solo si hay alguno cuyo valor no es un número.
+    como = (
+        "con valor negativo, en cero o que no es un número"
+        if any(r["valor"] is None for r in por_aclarar)
+        else "con valor negativo o en cero"
+    )
     if renglones == 1:
         return [
-            f"1 renglón con valor negativo o en cero ({cuales} {nombradas}): "
+            f"1 renglón {como} ({cuales} {nombradas}): "
             "aclárelo con la entidad antes de subir el archivo a DGH."
         ]
     return [
-        f"{renglones} renglones con valor negativo o en cero ({cuales} {nombradas}): "
+        f"{renglones} renglones {como} ({cuales} {nombradas}): "
         "aclárelos con la entidad antes de subir el archivo a DGH."
     ]
 
@@ -1108,7 +1207,13 @@ def procesar(
 
     # Todo pasa dentro de una carpeta temporal que se borra sola: los archivos
     # del auditor no quedan tirados en el servidor.
-    with tempfile.TemporaryDirectory(prefix="objeciones-") as carpeta:
+    # 10-12-2026: si Windows no deja borrar un archivo porque quedó abierto, ese
+    # error no puede tapar el de verdad. Ese día tapó el aviso de DGH-13 («no
+    # trae la columna del código») y la pantalla dijo «error inesperado». Con
+    # ignore_cleanup_errors se borra lo que se deja y el aviso llega al auditor.
+    # El archivo que quedó abierto ese día ya se cierra
+    # (`_cruce_dgh.leer_servicios_dgh`).
+    with tempfile.TemporaryDirectory(prefix="objeciones-", ignore_cleanup_errors=True) as carpeta:
         base = Path(carpeta)
         ruta_dgh = base / "servicios_dgh.xlsx"
         salida_obj = base / "objeciones.xlsx"
@@ -1144,10 +1249,18 @@ def procesar(
             extra["errores"] = rutas_errores
         if entidad.id in CON_FUERA:
             extra["fuera"] = fuera
+        # P-19 (G-73): las otras hojas con datos y las celdas combinadas del Excel de
+        # la entidad se avisan; no cambia lo que entra. Del ADRES, solo su Excel de
+        # glosas (el segundo archivo es el homologador).
+        for ruta in rutas_entidad[:1] if entidad.id == "adres" else rutas_entidad:
+            if ruta.suffix.lower() == ".xlsx":
+                avisos.extend(cruce.avisos_del_libro(ruta))
+        lectura = _LO_QUE_TRAE_LA_ENTIDAD.set(None)
         try:
             filas = _ARMADORES[entidad.id](
                 bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos, **extra
             )
+            lo_de_la_entidad = _LO_QUE_TRAE_LA_ENTIDAD.get()
         except ValueError as exc:
             # El aviso nombra el archivo de errores por lo que es, no por el
             # nombre que lleva en la carpeta temporal.
@@ -1176,8 +1289,22 @@ def procesar(
                     ),
                 )
             ) from exc
+        finally:
+            _LO_QUE_TRAE_LA_ENTIDAD.reset(lectura)
         if not filas:
             raise ErrorObjeciones("El archivo de la entidad no trae ninguna objeción.")
+        # P-04 (Yesid, 09-12-2026, G-73): si el archivo no suma lo que trae la entidad,
+        # se dice. Las que no pasan por esa lectura (EMSSANAR, MUNDIAL, POSITIVA, el PDF
+        # de AXA y el ADRES) no tienen esta cuenta; EMSSANAR y el PDF de AXA comparan
+        # con el total de su propio documento.
+        if lo_de_la_entidad is not None:
+            avisos.extend(
+                cruce.aviso_del_total(
+                    lo_de_la_entidad,
+                    sum(int(f["CROVALOBJ"] or 0) for f in filas),
+                    sum(int(t.get("valor") or 0) for t in fuera),
+                )
+            )
 
         # Las reglas fijas se comprueban sobre lo que se va a entregar.
         revision = [
@@ -1247,6 +1374,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "axa",
         "mundial",
         "positiva",
+        "policia",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":

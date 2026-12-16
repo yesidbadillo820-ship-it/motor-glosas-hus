@@ -18,6 +18,7 @@ verdad lo dice el reconocimiento que corra el auditor.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sys
@@ -591,6 +592,13 @@ document.getElementById('buscar').onclick = () => {
     pagina = 0; pintar();
   }, 300);
 };
+// Como el equipo cargado del 14-12-2026: justo cuando oprimen «Buscar», la página se
+// queda ocupada más tiempo del que el robot espera el clic (una sola vez).
+document.getElementById('buscar').addEventListener('mousedown', () => {
+  const hasta = Date.now() + D.ocupado_ms;
+  D.ocupado_ms = 0;
+  while (Date.now() < hasta) {}
+});
 </script>"""
 
 FACTURA = r"""<h5>Respuesta a Glosa</h5><div class="card">N. Factura: __FACTURA__</div>
@@ -768,8 +776,12 @@ class PortalDeMentiras:
         tope: int = 500,
         avisos_sin_repetir: bool = False,
         sesion_se_cierra: bool = False,
+        buscar_ocupado_ms: int = 0,
     ) -> None:
         self.peticiones: list[tuple[str, str]] = []
+        # La primera vez que se abre el buscador, oprimir «Buscar» deja la página ocupada
+        # tantos milisegundos, como con el equipo cargado (0: nunca).
+        self.buscar_ocupado_ms = buscar_ocupado_ms
         self.campo_fijo = campo_fijo
         self.valor_cambiado = valor_cambiado
         self.falla_guardar = falla_guardar
@@ -795,13 +807,18 @@ class PortalDeMentiras:
                 for i, (f, g, items) in enumerate(FACTURAS)
             ],
         }
-        opciones_agr = "".join(
+        self._datos = datos
+        self._opciones_agr = "".join(
             f'<option value="{i}">{a}</option>' for i, a in enumerate(AGRUPADORES, 1)
         )
-        self.buscador = _pagina(
-            BUSCADOR.replace("__AGR__", opciones_agr).replace("__DATOS__", json.dumps(datos))
-        )
         page.route(f"{BASE}/**", self._atender)
+
+    def _buscador(self) -> str:
+        datos = dict(self._datos, ocupado_ms=self.buscar_ocupado_ms)
+        self.buscar_ocupado_ms = 0  # solo la primera vez
+        return _pagina(
+            BUSCADOR.replace("__AGR__", self._opciones_agr).replace("__DATOS__", json.dumps(datos))
+        )
 
     def _atender(self, route) -> None:
         req = route.request
@@ -828,7 +845,7 @@ class PortalDeMentiras:
         elif ruta == "/cuentas/Home/Index":
             cuerpo = _pagina("<h4>Dashboard</h4>", aviso=True)
         elif ruta == "/cuentas/RespuestaIps/RespuestaGlosaIndividual":
-            cuerpo = self.buscador
+            cuerpo = self._buscador()
         elif ruta == "/cuentas/RespuestaIps/RespuestaGlosaMasiva":
             cuerpo = _pagina(MASIVA)
         else:
@@ -1311,6 +1328,77 @@ def test_rapido_reconoce_el_error_aunque_el_portal_no_repita_el_aviso(
     assert "2 ítems seguidos sin guardar" in cifras["detenido"]
     assert "contestó (estado 500)" in cifras["detenido"]
     assert falso.intentos_de_guardar == 2 and falso.respuestas == {}
+
+
+# El 14-12-2026, con el equipo muy cargado, el navegador no confirmó en 10 s el clic en
+# «Buscar»: Playwright se rindió («Timeout 10000ms exceeded … performing click action») y se
+# cayeron el simulacro y el masivo. El clic sí había llegado: la búsqueda corrió apenas el
+# navegador se desocupó. Aquí la página se queda ocupada al oprimir «Buscar» más que los
+# 10 s que estas pruebas esperan un clic. Sin el arreglo, las dos fallan con ese mensaje.
+OCUPADO_MS = 12000
+NO_CONFIRMO = "El navegador no confirmó a tiempo el clic en «Buscar»"
+
+
+def test_simulacro_sigue_aunque_el_navegador_tarde_en_atender_buscar(
+    pagina_real, monkeypatch, tmp_path, caplog
+):
+    falso = _portal_para_guardar(pagina_real, monkeypatch, buscar_ocupado_ms=OCUPADO_MS)
+    lista = bot.facturas_de_texto("HUS0000564579, HUS564087, HUS999999")
+    with caplog.at_level(logging.INFO, logger=bot.logger.name):
+        cifras = bot.simulacro(pagina_real, tmp_path / "SIMULACRO", lista, TEXTOS)
+    assert NO_CONFIRMO in caplog.text  # la demora sí ocurrió
+    assert cifras["leidas"] == 2 and cifras["no_encontradas"] == 1 and cifras["con_error"] == 0
+    assert cifras[bot.POR_CONTESTAR] == 4 and falso.intentos_de_guardar == 0
+
+
+def test_masivo_sigue_aunque_el_navegador_tarde_en_atender_buscar(
+    pagina_real, monkeypatch, tmp_path, caplog
+):
+    falso = _portal_para_guardar(
+        pagina_real, monkeypatch, falla_guardar=True, buscar_ocupado_ms=OCUPADO_MS
+    )
+    monkeypatch.setattr(bot, "MAX_ERRORES_SEGUIDOS", 2)
+    (tmp_path / "piloto_ok.json").write_text("{}", encoding="utf-8")
+    lista = bot.facturas_de_texto("HUS564579, HUS564087")
+    with caplog.at_level(logging.INFO, logger=bot.logger.name):
+        cifras = bot.masivo(
+            pagina_real, tmp_path / "MASIVO", tmp_path, lista, TEXTOS, 0, bot.GUARDAR_RAPIDO
+        )
+    assert NO_CONFIRMO in caplog.text
+    assert "2 ítems seguidos sin guardar" in cifras["detenido"]
+    assert falso.intentos_de_guardar == 2 and cifras[bot.PARCIAL] == 1
+
+
+class _BotonQueNoConfirma:
+    """Un «Buscar» cuyo clic se vence las primeras `veces` veces."""
+
+    def __init__(self, veces: int) -> None:
+        self.veces, self.clics = veces, 0
+
+    def click(self) -> None:
+        self.clics += 1
+        if self.clics <= self.veces:
+            raise bot.PlaywrightTimeout("Locator.click: Timeout 10000ms exceeded.")
+
+
+def test_buscar_sin_confirmar_mira_antes_de_oprimir_otra_vez(monkeypatch):
+    # La búsqueda corrió aunque el clic no se confirmó: no se oprime otra vez.
+    monkeypatch.setattr(bot, "_esperar_cambio", lambda *args: True)
+    boton = _BotonQueNoConfirma(veces=99)
+    bot._oprimir_buscar(None, boton, {}, [], "AUTORIZACIONES")
+    assert boton.clics == 1
+
+    # No corrió: se oprime otra vez, y el segundo clic sí se confirma.
+    monkeypatch.setattr(bot, "_esperar_cambio", lambda *args: False)
+    boton = _BotonQueNoConfirma(veces=1)
+    bot._oprimir_buscar(None, boton, {}, [], "AUTORIZACIONES")
+    assert boton.clics == 2
+
+    # Nunca corre: después de los intentos se detiene y lo dice.
+    boton = _BotonQueNoConfirma(veces=99)
+    with pytest.raises(bot.ErrorPortal, match=r"\(TARIFAS / TA0101\): lo oprimí 3 veces"):
+        bot._oprimir_buscar(None, boton, {}, [], "TARIFAS / TA0101")
+    assert boton.clics == bot.INTENTOS_BUSCAR == 3
 
 
 @pytest.mark.parametrize("forma", FORMAS)

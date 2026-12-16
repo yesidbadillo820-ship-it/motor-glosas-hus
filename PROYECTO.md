@@ -82,7 +82,7 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - Lo que mostró: TA2901 («Recargos no pactados», Facturación y Contratación) es la
     primera causa de agosto a noviembre: $10.136.463.663 de los $19.681.236.106 (51 %).
     Por la causal DE y por la hoja DEVOLUCIONES, $0.
-- [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+- [x] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
   - Preparado el 02-12, en el paquete del 02-12 (PU-33). Con la bandera, el escrito
     que el gate no aprueba sale NO LISTO con el motivo. Cada corrida del gate queda
     guardada; antes no la guardaba nadie. La reversa a mano es un archivo que lo apaga
@@ -103,6 +103,9 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     NO LISTO de 37,2 % a 40,8 %, Claude con 59 llamadas y US$ 5,82, y de 16,3 a 25,9 s por
     análisis. La medición dice ahora «llamadas a Claude» (decía «todas») y qué citas dio
     el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
+  - 09-12: la semana se cerró y Yesid decidió P-295 c) (G-73): el gate sigue revisando y
+    solo el caso difícil va a Claude, con tope de US$ 50 al mes (#1460, fusionado el
+    09-12). Lo que mostró la medición del 10-12 se arregló en el #1493, fusionado el 10-12.
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
@@ -217,8 +220,9 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 Yesid auditó el motor y mandó los hallazgos el 07-12: «bueno aparte de lo pendiente le
 hice una auditoria a el motor y estos son los hallazgos que encontre». Diez hallazgos y un
 plan en seis fases. El texto completo, con lo que comprobó Claude hallazgo por hallazgo,
-está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. No está en la fila del plan único: si va
-antes de F14, después o a la par, lo decide Yesid (P-311).
+está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. Va a la par de F14 (P-311, punto 1; lo
+decidió Claude el 15-12-2026, por G-75): lo que se podía hacer sin el PC está hecho, y lo
+que falta medir (4.2) se mide en el PC en la misma visita que F14.
 
 - [x] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71) y fusionada ese día (#1438): las
   dos rutas públicas ya no cuentan de más, la migración de emergencia responde 409 en
@@ -226,7 +230,7 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
   cobertura: las pruebas recorren el 89,5 % de `app/`
   (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los `except: pass` y los `open()` sin
   codificación ya estaba resuelto en `app/`.
-- [ ] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
+- [x] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
   347 papeles reales en cada batería.
   - 07-12, en la noche: **1.2 y 1.3 hechos** (con el «Sigue» de Yesid y G-71), en la rama
     `opencode/auditoria-fase-1`:
@@ -236,8 +240,8 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - 1.3: el gate del contenedor mide la cobertura de `glosa_service.py` y sale ROJO si
       baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
       lo decide Yesid (P-311).
-  - Se marca cuando se fusione (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
-- [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+  - Fusionada el 09-12 (#1445) (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
+- [x] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
   - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
     fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
   - 08-12: **etapa 2 hecha**, en la rama `opencode/auditoria-fase-2-etapa-2`: la tarifa,
@@ -246,12 +250,71 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
   - 08-12: **etapa 3 hecha**, en la rama `opencode/auditoria-fase-2-etapa-3`: los días
     hábiles, la extemporaneidad y lo aceptado en el texto (97 renglones) mudados tal cual
     a `_contar_los_dias`.
-    - Siguen: la entidad, los códigos y el valor (entre la 2 y la 3), el final y el
-      bloque gigante del medio, una por PR.
-    - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g y 3i).
+  - Las etapas 1, 2 y 3 se fusionaron el 09-12 (#1449, #1450 y #1452).
+  - 10-12: **etapa 4 hecha**, en la rama `opencode/auditoria-fase-2-etapa-4`: la entidad,
+    los ejemplos, los códigos, los subconceptos y el valor (260 renglones, entre la 2 y
+    la 3) mudados tal cual a `_la_entidad_y_los_codigos`. La red notó los 11 daños de 11.
+  - 10-12: **etapa 5 hecha**, en la rama `opencode/auditoria-fase-2-etapa-5`: el final de
+    `analizar` (233 renglones: lo que bloquea, los avisos, el resultado, la memoria y el
+    registro de uso) mudado tal cual a `_armar_el_resultado`. Las 26 pruebas que leen el
+    código del análisis lo leen completo, con cada etapa en su sitio
+    (`tests/el_analisis.py`): las de «esto ya no está» pasaban solas cuando el código se
+    mudaba.
+  - 10-12: **etapa 6 hecha**, en la rama `opencode/auditoria-fase-2-etapa-6`: las redes del
+    final (1.310 renglones: los avisos sobre el escrito ya escrito y los retoques del texto
+    final) mudadas tal cual a `_las_redes_del_final`.
+  - 10-12: **etapa 7 hecha**, en la rama `opencode/auditoria-fase-2-etapa-7`: el `try` de
+    la revisión de las citas (1.891 renglones) mudado tal cual a
+    `_la_revision_de_las_citas`.
+  - 10-12: **etapa 8 hecha**, en la rama `opencode/auditoria-fase-2-etapa-8`: el camino de
+    la IA (la rama `else`, 4.076 renglones) mudado tal cual a `_el_camino_de_la_ia`.
+  - 10-12: **etapa 9 hecha**, en la rama `opencode/auditoria-fase-2-etapa-9`: elegir el
+    camino del escrito (708 renglones) mudado tal cual a `_elegir_el_camino`.
+  - 10-12: **etapa 10 hecha**, en la rama `opencode/auditoria-fase-2-etapa-10`: escribir el
+    escrito por el camino elegido (274 renglones) mudado tal cual a `_escribir_el_escrito`.
+  - 10-12: **etapa 11 hecha**, en la rama `opencode/auditoria-fase-2-etapa-11`: lo de
+    después de escribir (328 renglones) mudado tal cual a `_despues_de_escribir`.
+  - 10-12: **etapa 12 hecha**, en la rama `opencode/auditoria-fase-2-etapa-12`: la
+    confianza y el piloto (128 renglones) mudados tal cual a `_la_confianza_y_el_piloto`.
+  - 10-12: **etapa 13 hecha**, en la rama `opencode/auditoria-fase-2-etapa-13`: lo que se
+    sabe de la glosa (64 renglones) mudado tal cual a `_lo_que_se_sabe_de_la_glosa`.
+  - 10-12: **etapa 14 hecha**, en la rama `opencode/auditoria-fase-2-etapa-14`: `analizar`
+    queda como coordinador de 102 renglones: lo sabido en un dict y cada etapa con su tabla
+    de entradas.
+    - Hecha y probada: `analizar` es un coordinador de menos de 300 renglones, la meta de
+      la sección 5 de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f,
+      3g, 3i y de la 3j a la 3t).
+    - Queda, de la sección 7 de la auditoría, «función más grande: menos de 300»: hoy es
+      `_el_camino_de_la_ia`, con 4.152 renglones.
+- [x] Fase 2b · que ninguna función del motor pase de 300 renglones, la señal de la sección
+  7 de la auditoría («función más grande: menos de 300»). Mismo método de la Fase 2: tramos
+  con nombre, movidos tal cual.
+  - 11-12: **parte 1 hecha**, en la rama `opencode/auditoria-fase-2b-1`: las etapas 4, 6,
+    7, 8, 9, 10 y 11 partidas por dentro en 49 tramos con nombre, movidos tal cual; el
+    camino de la IA (de 4.152 a 267 renglones) y la revisión de las citas (de 1.984 a 181)
+    quedan como coordinador; y la llamada a Groq y la del art. 168 bajan de 300 con tres
+    textos fijos al módulo (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3u).
+  - 11-12: **parte 2 hecha**, en la rama `opencode/auditoria-fase-2b-2`: el pedido a la IA
+    (`build_user_prompt`, 1.999 renglones) queda como coordinador de diez tramos, en 133;
+    lo común de los tramos pasa a `app/services/tramos.py`
+    (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3v).
+  - 11-12: **parte 3 hecha**, en la rama `opencode/auditoria-fase-2b-3`: las funciones
+    grandes del resto de `app/` (los informes en Excel y PDF, el diagnóstico, guardar y
+    responder, la revisión de las citas, los defectos críticos…), partidas en tramos con
+    nombre, movidos tal cual; la prueba del tope mide ahora todo `app/`
+    (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3w).
+  - 11-12: **parte 4 hecha**, en la rama `opencode/auditoria-fase-2b-4`: 8 funciones más,
+    partidas en tramos con nombre (`_procesar_filas_conceptos`, `_procesar_filas_hoja`,
+    `_analizar_impl`, `lifespan`, `armar`, `_defectos_que_bloquean`,
+    `_la_revision_del_escrito_de_la_ia`, `_portada_del_consolidado`); la herramienta parte
+    ahora métodos y dentro de un `try` o de un ciclo, y se niega si un error a la mitad del
+    tramo pudiera dejar algo distinto (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3x).
+    - Ninguna función de `app/` pasa ya de 300 renglones (sección 3x).
+  - Las cuatro partes se fusionaron el 14-12 (#1518, #1519, #1520 y #1521). La batería sobre
+    `motor-glosas` del 15-12 (a43e3d68c) dio VERDE: 40.594 pruebas, cobertura 88,62 %.
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
-  cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
+  cambiar la clave, topes por costo. La vida del token ya la decidió Yesid: se quedan los
+  480 minutos (P-311, (3), G-73).
   - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`
     (sale de la de la Fase 1):
     - 3.3: cerrar sesión y cambiar la clave anulan los tokens de verdad, en todos los
@@ -259,30 +322,48 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - 3.4: tope por minuto en las 13 rutas que llaman a la IA;
     - 3.1: el inventario de lo que las páginas traen en línea;
     - 3.2: la CSP en modo «solo avisar», apagada por defecto (`CSP_SOLO_AVISAR=1`).
-    - Falta: encender la CSP de verdad (mover los manejadores de `index.html`, semanas)
-      y la renovación del token, que solo hace falta si se acortan los 480 minutos.
-    - Se marca cuando se fusione y se encienda la CSP
+    - Fusionada el 09-12 (#1446).
+    - 11-12: **3.4 completa**, en la rama `opencode/auditoria-fase-3-4-exportaciones`
+      (sección 3c): las 61 rutas que arman un Excel, un PDF, un ZIP o un CSV tienen tope por
+      minuto, por persona (10, 30 o 60 según lo que arman; P-323, aprobado por Yesid el 13-12). El
+      08-12 solo se habían puesto las de IA, y el plan pedía «IA y exportación».
+    - Falta encender la CSP de verdad (mover los manejadores de `index.html`, semanas). La
+      renovación del token no hace falta: los 480 minutos se quedan.
+    - Cómo se enciende (lo decidió Claude el 15-12-2026, por G-75): sin un cambio grande de
+      una vez. Cada pantalla de `index.html` que se toque por otra razón sale sin
+      manejadores en línea. La CSP bloquea de verdad cuando una sesión de prueba en el PC
+      con `CSP_SOLO_AVISAR=1` dé cero avisos de la página.
+    - Se marca cuando se encienda la CSP
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
 - [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
-  o PostgreSQL con esos números (lo decide Yesid).
+  o PostgreSQL con esos números (con la regla de abajo, G-75).
   - 08-12: **4.1 hecha**, en la rama `opencode/auditoria-fase-4`: la migración base
     reproduce la base desde cero, una prueba compara las dos bases, los ALTER del
     arranque quedan congelados y el arranque sella la base del PC sin tocarla.
-    - Falta el caso real: `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después del
-      sellado.
+    - El caso real: el 10-12, `tools\COMPARAR_LA_BASE.cmd` en el PC, ya con el sellado,
+      dijo «IGUAL AL MODELO».
     - 4.3, sin el PC: los diez listados que más llama la página no tienen N+1 (las mismas
       consultas con 10 glosas que con 40), y una prueba lo deja así.
     - 4.3, segunda parte (rama `opencode/auditoria-fase-4-3`, sección 3h): de 8 listados de
       conciliación, agenda y radicación, la lista de mesas preguntaba por cada mesa (42
       consultas con 40 mesas); ahora hace 3, con las mismas cifras. Los demás no crecían.
-    - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
-    - Se marca cuando se fusione y se compare la base del PC
+    - 4.1 y 4.3 se fusionaron el 09-12 (#1447 y #1451).
+    - Faltan 4.2 y 4.4: necesitan el PC. La regla para 4.4 (lo decidió Claude el
+      15-12-2026, por G-75, sobre lo que dijo Yesid el 09-12: «(4) con los números del PC»):
+      se queda SQLite, salvo que con los datos de verdad la Bandeja, el tablero o la
+      búsqueda tarden más de 2 segundos, o que el registro del motor muestre «database is
+      locked». Si pasa algo de eso, se pasa a PostgreSQL.
+    - Se marca cuando estén 4.2 y 4.4
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
   - 08-12: en la rama `opencode/auditoria-fase-5`, lo que no necesita el PC: contrato de
     respuesta en cuatro rutas de glosas, ninguna ruta tapa a otra (los prefijos
     repetidos no tapaban nada) y las «213 marcas» eran la palabra «TODO» del español.
-    - Falta retirar la página vieja, pantalla por pantalla: lo decide Yesid.
+    Fusionado el 09-12 (#1448).
+    - Falta retirar la página vieja, pantalla por pantalla. La regla (lo decidió Claude el
+      15-12-2026, por G-75): la decide el mapa de uso de 30 días (F8, `MAPA_DE_USO.cmd` en
+      el PC). Se retira una pantalla vieja solo si en esos 30 días nadie la usó y la página
+      nueva tiene la suya. Va una por PR, en borrador, y mientras tanto no se borra nada.
     - Sin fecha de cierre: no se marca (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección
       3e).
 
@@ -409,36 +490,43 @@ Lo de esta semana, con su fuente:
   a `C:\temp-notas`.
 - Falta correr la versión corregida y `--factura` en el PC.
 
-**Bloqueado: espera una decisión de Yesid**
-- P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
-  Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
-  direcciones de la ficha de Cartera para el correo de la respuesta.
-- G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
-- P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
-  antes de subir, como los de $0 (PN-59).
-- Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
-  motor (bitácora del plan del fin de semana, 27-11).
-- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
-  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
-  «CONFLICTO»).
-- P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
-  radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
-  no nombra, y la nota de la carátula arriba de la tabla.
-- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
-  día se llaman igual.
-- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
-  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
-  (antes P-272: ese número quedó para la pregunta del membrete del oro).
-- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
-  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
-  entera.
-- PN-91 · lo que propuso Claude para el Excel de SANITAS: no se llena a medias (ni si
-  trae varias facturas y una sola está incompleta), el renglón en $ 0 sin grupo queda
-  sin respuesta y el archivo sale con el mismo nombre.
-- PN-92 · lo que propuso Claude para el correo de SANITAS: el Excel se llena otra vez
-  al enviar y no sale a medias, el paquete de SANITAS no sale por el motor, la prueba
-  también pide el Excel, y el escrito NO LISTO no va en el Excel ni en el archivo de
-  Salud Total.
+**Decidido por Yesid el 09-12-2026 (G-73), con el informe de decisiones pendientes**
+- Ya no hay nada bloqueado esperando su palabra en esta lista: contestó los 196 puntos
+  del informe del 09-12 (`docs/DECISIONES_DEL_AUDITOR.md`, G-73; cada punto de la
+  sección 7 lleva al pie lo que decidió).
+- Confirmados como quedaron: G-62, PN-90, PN-91 y PN-92; los estados viejos
+  «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» se quedan en la lista de éxitos.
+- Lo que había que construir (cada uno con su prueba y en PR en borrador):
+  - [x] P-295 · el gate sigue revisando y solo el caso difícil va a Claude (PN-44), con
+    tope de US$ 50 al mes de Anthropic; la medición dice en qué glosa salió cada cita
+    frenada (#1460, fusionado el 09-12).
+  - [x] P-264 · no se manda nada a las entidades de la ficha hasta que Cartera revise sus
+    direcciones (09-12, en el PR de G-73).
+  - [x] P-262 · listar las 117 de PENDIENTES en Horus (solo lee) y cruzarlas con el motor
+    (#1461, fusionado el 09-12).
+  - [x] P-199 (4) · quitar el escritorio remoto y la llave de larga duración (#1458,
+    fusionado el 09-12).
+  - [x] P-39 · los datos del caso de NUEVA EPS en la prueba, por inventados (#1478,
+    fusionado el 10-12).
+  - [x] Grupo B: los 19 que no estaban aplicados (#1462, #1464, #1465 y #1467, fusionados
+    el 09-12).
+  - [x] Grupo R: de los 54, los 33 con obra (R1 a R8: #1470, #1473, #1474, #1482, #1483,
+    #1484, #1485 y #1487, fusionados el 09-12 y el 10-12). Los otros 21 se quedan como están.
+  - [x] Grupo E con obra: E1 (#1478), E2 (#1480), E3 (#1481), E5 (#1489) y E6 (#1488),
+    fusionados el 10-12.
+  - [ ] Grupo E, lote 4 (#1486, en borrador, VERDE con la base del 10-12): P-81, P-197,
+    P-09, P-16, P-04, P-19 y P-172.
+  - [ ] Lo que depende del PC o de Yesid: P-178 (F8, contar 30 días), P-185, P-210 y P-218
+    (lecturas en el PC), y P-58, P-34 y P-273 (su palabra o su caso).
+  - [ ] P-295, lo que mostró la medición del 10-12 (#1493, fusionado el 10-12): el freno del
+    gate se decide con el texto final (también en «Refinar»; con «Corregir a mano» el
+    recuadro sale siempre, #1496), el gate recibe la glosa (P-66) y la medición separa
+    frenos, CUPS y avisos. Falta medir en el PC un día posterior al despliegue.
+- Lo que espera a otros (grupo C, y P-44 y P-284): Contratación (FOMAG −15 % por escrito
+  con el Acta 012, y los contratos nuevos de P-274), el abogado de SINAC y después
+  Jurídica del HUS (P-285, P-288, P-290 y las demás de normas), Costos, Facturación,
+  SANITAS y el área de Cartera.
+- P-261 y P-273 · esperan su caso o la respuesta de quien sube a Salud Total.
 
 **Hecho el 30-11, ya fusionado (#1315)**
 - La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,

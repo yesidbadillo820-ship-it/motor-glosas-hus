@@ -452,8 +452,19 @@ async def execute_tool_asistente(name: str, args: dict, db, current_user) -> str
 
         if name == "gobierno_ia":
             from app.api.routers.gobierno_ia import resumen_gobierno_ia
+            from app.models.db import ROL_COORDINADOR, ROL_SUPER_ADMIN
 
-            return json.dumps(resumen_gobierno_ia(db=db, current_user=None), ensure_ascii=False)
+            # P-208 (G-73): lo mismo que la pantalla. El gasto lo ven coordinación
+            # y administración (la ruta lo exige), y el modelo solo administración.
+            # Antes la herramienta lo pedía sin usuario y se lo contaba a cualquiera.
+            if getattr(current_user, "rol", None) not in (ROL_SUPER_ADMIN, ROL_COORDINADOR):
+                return json.dumps(
+                    {"error": "El gasto de la IA lo ven coordinación y administración."},
+                    ensure_ascii=False,
+                )
+            return json.dumps(
+                resumen_gobierno_ia(db=db, current_user=current_user), ensure_ascii=False
+            )
 
         if name == "diagnostico_operacion":
             from app.services import centro_inteligencia
