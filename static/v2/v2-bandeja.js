@@ -640,6 +640,11 @@
         ? '<button type="button" class="btn-primary btn-sm" id="bj-lote-analizar">' + icono('analizar') + 'Analizar estas ' +
           V2.num(lote.glosas.length) + '</button>'
         : '') +
+      // E3 del lote (16-12-2026): «Radicar respuestas por entidad» con solo las de la lista.
+      ((lote.en_esta_vista || lote.en_otra_vista) && V2.puedeEditar()
+        ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-radicar" title="Abre «Radicar respuestas por entidad» con solo las facturas de esta lista">' +
+          icono('enviar') + 'Radicar estas por entidad</button>'
+        : '') +
       (lote.en_otra_vista && filtros.pestana !== 'todas' ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-todas">Ver en «Todas»</button>' : '') +
       (lote.no_estan.length ? '<button type="button" class="btn-secondary btn-sm" id="bj-lote-copiar">' + icono('copiar') + 'Copiar las que no están</button>' : '') +
       '<button type="button" class="btn-secondary btn-sm" id="bj-lote-cambiar">Cambiar la lista</button>' +
@@ -669,6 +674,11 @@
     if (analizarlas)
       analizarlas.onclick = function () {
         analizarLaLista(lote.glosas);
+      };
+    var radicarlas = caja.querySelector('#bj-lote-radicar');
+    if (radicarlas)
+      radicarlas.onclick = function () {
+        V2.ir('#/radicar-entidades?facturas=' + encodeURIComponent(filtros.facturas));
       };
     caja.querySelector('#bj-lote-cambiar').onclick = function () {
       pegarFacturas(cont);
