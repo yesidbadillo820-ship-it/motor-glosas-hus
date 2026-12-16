@@ -741,6 +741,50 @@ def test_el_codigo_mal_leido_se_reconoce_por_la_descripcion():
     assert regs[0]["servicios"][0]["reconocido"] == "890344"
 
 
+# El caso de HUS601528 (16-12-2026, primer envío real del robot de radicación,
+# ENV-241710), con otro número de autorización: una palomita a mano sobre el «89»
+# de 891509 hizo que el OCR leyera «1509». El RIPS cobra el 891509 dos veces y el
+# 930860 dos veces, y la autorización da 2 de cada uno.
+_PALOMITA = [
+    "1509 | 2 | NEUROCONDUCCION (CADA NERVIO)",
+    "930860 | 2 | ELECTROMIOGRAFIA EN CADA EXTREMIDAD (UNO O MAS MUSCULOS)",
+]
+_COBRADOS = ["891509", "891509", "930860", "930860"]
+
+
+def test_la_palomita_sobre_el_codigo_no_lo_vuelve_otro_servicio():
+    mod = _cargar()
+    assert mod.catalogos_que_faltan() == []
+    regs = _registros(mod, _hoja("700000001", _PALOMITA))
+    filas, hallazgos = mod.cruzar([_servicio(c, "700000001") for c in _COBRADOS], regs, True)
+    assert [f["estado"] for f in filas] == [mod.OK] * 4 and hallazgos == []
+    assert regs[0]["servicios"][0]["reconocido"] == "891509"
+
+
+def test_sin_el_catalogo_la_palomita_sale_de_otro_servicio(monkeypatch):
+    """Lo que pasó en el PC de NUEVA EPS: el ZIP del robot no llevaba el catálogo.
+    Por eso el robot avisa si falta, y el lanzador no arranca sin él."""
+    mod = _cargar()
+    monkeypatch.setattr(mod, "_catalogo", lambda: {})
+    monkeypatch.setattr(mod, "_hermanos", lambda: {})
+    regs = _registros(mod, _hoja("700000001", _PALOMITA))
+    filas, _h = mod.cruzar([_servicio(c, "700000001") for c in _COBRADOS], regs, True)
+    assert [f["estado"] for f in filas][:2] == [mod.OTRO_SERVICIO] * 2
+
+
+def test_el_catalogo_se_busca_tambien_al_lado_del_modulo(tmp_path, monkeypatch):
+    """En la carpeta del robot (el ZIP) no hay app/data: los .gz van junto a los .py."""
+    mod = _cargar()
+    monkeypatch.setattr(mod, "__file__", str(tmp_path / "robot" / "cruzar_autorizaciones_eps.py"))
+    faltan = [archivo for archivo, _r, _c in mod._CATALOGOS]
+    assert mod.catalogos_que_faltan() == faltan
+    (tmp_path / "robot").mkdir()
+    for archivo in faltan:
+        (tmp_path / "robot" / archivo).write_bytes((_RAIZ / "app" / "data" / archivo).read_bytes())
+    assert mod.catalogos_que_faltan() == []
+    assert mod._catalogo()["891509"] == ("NEUROCONDUCCIONCADANERVIO",)
+
+
 def test_no_confunde_endocrinologia_con_la_pediatrica():
     mod = _cargar()
     hoja = _hoja(
@@ -1018,6 +1062,17 @@ def test_la_segunda_corrida_no_vuelve_a_leer_los_pde(radicacion, tmp_path, monke
     leidos.clear()
     mod.correr(["HUS561042", "HUS562297"], radicacion, salida, trabajadores=1)
     assert leidos == []  # la segunda los toma de lo ya leído
+
+
+def test_el_cruce_lee_el_rips_en_txt(radicacion, tmp_path):
+    """NE-18 (16-12-2026): el RIPS de la muestra venía en .txt con el JSON adentro."""
+    mod = _cargar()
+    env = next(radicacion.rglob("ENV-240002"))
+    json_ = env / "Rips_HUS0000562297.json"
+    json_.rename(json_.with_suffix(".txt"))
+    salida = mod.correr(["HUS562297"], radicacion, tmp_path / "salida", trabajadores=1)
+    estado = {fila[0]: fila[1] for fila in _leer_excel(salida)["RESUMEN"][1:]}
+    assert estado == {"HUS562297": mod.OK}
 
 
 def test_main_sin_facturas_o_sin_carpeta(tmp_path, capsys):

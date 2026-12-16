@@ -337,6 +337,44 @@ def test_indexar_no_roba_soportes_de_otra_factura_en_carpeta_mal_rotulada(tmp_pa
     assert idx[norm]["opf"] == []  # no se lo roba
 
 
+def test_indexar_halla_el_rips_en_txt(tmp_path):
+    """NE-18 (16-12-2026): la muestra ENV-241772 traía «Rips_HUS….txt» con el JSON
+    adentro. Se toma como RIPS; un .txt cualquiera de la factura, no."""
+    mod = _cargar()
+    rips = tmp_path / "ENV-241772-OK" / "RIPS"
+    rips.mkdir(parents=True)
+    (rips / "Rips_HUS999392.txt").write_text(_RIPS_JSON, encoding="utf-8")
+    (rips / "notas HUS999392.txt").write_text("no es un rips", encoding="utf-8")
+    norm = mod.normalizar_factura("HUS999392")
+    idx = mod.indexar_arbol(tmp_path, {norm})
+    assert [p.name for p in idx[norm]["jsons"]] == ["Rips_HUS999392.txt"]
+    assert mod.leer_rips(idx[norm]["json"])["factura"] == "HUS999392"
+
+
+def test_con_el_rips_en_json_y_en_txt_manda_el_json(tmp_path):
+    mod = _cargar()
+    rips = tmp_path / "ENV-241772-OK" / "RIPS"
+    rips.mkdir(parents=True)
+    slot = mod._slot_vacio()
+    for nombre in ("Rips_HUS999392.txt", "Rips_HUS999392.json"):  # el .txt primero
+        (rips / nombre).write_text(_RIPS_JSON, encoding="utf-8")
+        mod._clasificar_archivo(slot, rips / nombre)
+    assert slot["json"].suffix == ".json"
+    assert mod.elegir_paquete(slot, "241772", "")["json"].suffix == ".json"
+
+
+def test_recolectar_la_carpeta_de_la_factura_toma_el_rips_en_txt(tmp_path):
+    import re
+
+    mod = _cargar()
+    carpeta = tmp_path / "HUS999392"
+    (carpeta / "RIPS").mkdir(parents=True)
+    (carpeta / "RIPS" / "Rips_HUS999392.txt").write_text(_RIPS_JSON, encoding="utf-8")
+    slot = mod._slot_vacio()
+    mod._recolectar_carpeta(carpeta, re.compile("HUS999392"), slot)
+    assert slot["json"] is not None and slot["json"].name == "Rips_HUS999392.txt"
+
+
 def test_leer_rips_json_no_dict_no_revienta(tmp_path):
     mod = _cargar()
     j = tmp_path / "Rips_x.json"

@@ -2322,6 +2322,23 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
 
   *(15-12-2026 · chat; `bitacora/2026-12-15_1315_coosalud-v9-la-sede-en-la-lista-…`)*
 
+- **CO-45 · LORENA no es una gestora: es una carpeta del disco duro externo.** Yesid,
+  16-12-2026. Había visto el Excel de usuarios de diciembre, que ponía LORENA en 185
+  facturas, y una vuelta de acuses que no encontró `E:\LORENA\ENV-241598-OK`: «esas de
+  lorena no es una gestora es que se trabajaron en el disco duro que venia con una
+  carpeta con ese nombre».
+  → *Sin preguntar:* LORENA nunca va como usuario ni como gestora de una factura COOSALUD.
+  - *Lo propuso Claude (que Yesid lo confirme):*
+    - tampoco van los demás nombres de carpeta del disco E: (MILDRED, LUDY, VALENTINA…);
+    - el usuario de una factura que se trabajó en el disco es la gestora que tiene la
+      carpeta de la factura en Z:. Si en Z: no está la de la factura, es la que tiene en
+      Z: la carpeta del mismo ENV. Si tampoco está, va entre corchetes: «[solo en el disco
+      E]» (16-12: 127, 21 y 37 de las 185);
+    - el acuse de una factura que se trabajó en el disco va a la carpeta de su ENV en Z:
+      (CO-43), no a la del disco.
+
+  *(16-12-2026 · chat; `bitacora/2026-12-16_0900_coosalud-usuario-y-observacion-…`)*
+
 ### Ya no se hace (cambiado después)
 
 - Copiar el acuse a su ENV y dejar el de `DESCARGAS DE ACUSE` (lo propuso Claude en CO-35,
@@ -11478,6 +11495,92 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
   *(03-12-2026 · chat de ese día ·
   `bitacora/2026-12-03_1705_nueva-eps-el-resumen-de-cinco-hojas-con-tabla-dinamica.md`)*
 
+### 5.20 NUEVA EPS: radicación de facturas en FACTRAMED (desde el 16-12-2026)
+
+Yesid lo pidió el 16-12-2026: un robot de radicación «igual que coosalud pero en este
+caso la plataforma es nueva eps», porque el portal «no revisa los soportes y eso hace
+que se radique con demasiados errores». Mandó la guía del portal
+(`RADICACION_NUEVA_EPS.docx`, 15 pantallazos) y una muestra de un envío con una factura
+(`ENV-241772-OK.zip`, HUS605398). La revisión de la muestra y el plan están en
+`bitacora/2026-12-16_1025_nueva-eps-radicacion-revision-previa-de-la-muestra-y-plan-de.md`.
+
+- **NE-12 · Se radica por envío, y antes se dice qué trae el envío.** Yesid, 16-12-2026:
+  «en la pagina de nueva primero se suben los rips y los cuv y se pueden subir varias de
+  un solo envio que deberiamos hacer cargue por envio, que se identifique el contenido
+  del envio la cantidad de facturas». → *Sin preguntar:* un cargue por cada carpeta
+  `ENV-…`, con los RIPS y los CUV de sus facturas a la vez, como lo deja el portal. Antes
+  de subir, el robot dice cuántas facturas trae el envío y qué archivos tiene cada una.
+- **NE-13 · Antes de radicar se revisa lo que dicen los soportes, no solo cómo se
+  llaman.** Yesid, 16-12-2026: «la idea principal es que el robot revise la informacion
+  contenida en sus pdf tener en cuenta que pueden venir en OCR y los rips y json».
+  → *Sin preguntar:* el robot lee cada PDF (las hojas escaneadas, con OCR), el RIPS y el
+  CUV de cada factura.
+- **NE-14 · Cada servicio con su autorización, y que la autorización sea de ese
+  servicio.** Yesid, 16-12-2026: «se compruebe los rips que efectivamente todos vayan con
+  su respectiva autorizacion que concuerde con el servicio porque aveces colocan una
+  autorizacion de un servicio con otro, o autorizacion una internacion con xxxxx numero
+  de autorizacion y autorizacion la misma internacion pero con otro numero pero autorizan
+  las otras pendientes». → *Sin preguntar:* se usa el cruce de la sección 5.15
+  (`tools/cruzar_autorizaciones_eps.py`, con CA-01 y CA-02). Lo que la muestra mostró que
+  le falta está en P-328 y P-329.
+- **NE-15 · Primero el informe y después la radicación.** Yesid, 16-12-2026: «la idea es
+  analizar todo bien antes de radicar sacar el informe de los errores o de lo que se
+  envia y enviar a radicar». → *Sin preguntar:* por cada envío sale un Excel (CO-40) con
+  lo que se envía y lo que se retiene. Cada error lleva su archivo y su página. Después se
+  radica.
+- *Cómo dejan las carpetas* (pantallazo de Yesid del 16-12-2026, «las carpetas las
+  colocan asi», y la muestra):
+  - la ruta es `Z:\12. DICIEMBRE  2026 - SOPORTES RADICACION\…\ENV-<número>-OK\`;
+  - en `RIPS\` van el RIPS y el `ResultadosDoker_<factura>_<fecha>.json` del Ministerio;
+  - en `SOPORTES\` va un PDF por tipo: `<TIPO>_900006037_<factura>.pdf`.
+- *Lo que dice la guía del portal.* Lo leyó Claude de los pantallazos, porque el Word no
+  trae texto. Radicación → «Radicar JSON»:
+  1. Se suben los RIPS (.json) y los CUV (.json o .txt), varios a la vez.
+  2. Se oprime «Validar RIPS y FE».
+  3. Se abre el lote, que queda «PENDIENTE».
+  4. En «Subir soportes» se escoge la carpeta. El portal dice cuántos archivos quedaron
+     correctos y cuántos con errores.
+  5. «Cerrar radicación» → «¡Cerrar lote!». El lote queda en firme y no admite más
+     cargues.
+
+  Solo recibe facturas con atención desde el 01-09-2025; las más viejas van por otro
+  aplicativo. Tiene mantenimiento de 12:00 a 12:30 y de 5:00 a 5:30 p. m. El usuario y la
+  clave no se escriben aquí (regla 6). Cada persona entra a mano (NE-05).
+
+  *(16-12-2026 · chat de ese día ·
+  `bitacora/2026-12-16_1025_nueva-eps-radicacion-revision-previa-de-la-muestra-y-plan-de.md`)*
+
+Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 y P-329):
+«de acuerdo con sus propuestas, arranque el robot rapido». Las cumple
+`tools/radicar_nueva_eps.py`, con su lanzador `tools/RADICAR_NUEVA_EPS.cmd` y su guía
+`tools/LEEME_radicar_nueva_eps.txt`.
+
+- **NE-16 · En un envío con facturas en rojo se suben solo las listas** (era P-327).
+  → *Sin preguntar:* de cada envío se suben los RIPS, los CUV y los soportes de las
+  facturas LISTAS. Lo que se sube es una copia, y Z: no cambia. Las RETENIDAS se quedan
+  por fuera, con su «Qué hacer» en el Excel de la revisión previa, para un lote
+  posterior. No se retiene el envío completo.
+- **NE-17 · La estancia sin autorización se retiene** (era P-328). → *Sin preguntar:*
+  - los códigos de estancia sin autorización salen en rojo siempre, aunque el PDE no
+    traiga ninguna autorización; lo de adentro de la hospitalización sigue con CA-01;
+  - la autorización de estancia cuenta días: la que dice «Estancia de 1 día» cubre uno;
+  - las solicitudes (Anexo 3) y sus correos se leen aparte, como prueba de que se pidió,
+    no como autorización;
+  - la factura con estancia sin autorizar no se radica: sale RETENIDA (rojo), no en
+    amarillo.
+- **NE-18 · El RIPS en .txt se sube como .json** (era P-329). → *Sin preguntar:* el robot
+  sube una copia con la extensión .json, sin cambiar nada en Z:, y el cruce lee el .txt
+  igual que el .json. Un RIPS en .txt no es un error. *Falta saber:* [si el portal acepta
+  el .txt tal cual]. El robot no lo prueba: sube la copia.
+- *El piloto.* Yesid, 16-12-2026: «aca tengo un envio que servira como prueba piloto estas
+  son reales y aun no se han radicado estan en la ruta
+  "D:\USUARIO CARTERA\Documents\ENV-241710" no las paso porque pesa mas de 40 megas toda su
+  informacion». El envío no se sube al chat: el robot lo revisa en el PC (modo revisar) y
+  él manda solo el Excel. Después va el piloto de una factura (G-31) y luego el masivo.
+  Cómo se reparte ese envío entre el piloto y el masivo está en P-330.
+
+  *(16-12-2026 · chat de ese día · `bitacora/2026-12-16_1148_nueva-eps-robot-de-radicacion-en-factramed.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -13137,6 +13240,68 @@ aquí y pasa a su frente.
   se revisó». Con el diccionario oficial del ADRES (o el del prevalidador), se
   agregan esas reglas. *(09-12-2026 · lo vio Claude al armar la revisión · lo
   consigue Yesid)*
+- **P-327 · NUEVA EPS, radicación: ¿qué se hace con un envío que trae facturas en
+  rojo?** El portal radica por lote y, una vez cerrado, no admite más cargues (NE-12).
+  - *Lo propuso Claude:* en ese envío se suben solo las facturas listas. Se suben sus
+    RIPS y CUV, y una carpeta temporal solo con sus soportes, sin tocar Z:. Las que
+    salen en rojo se quedan por fuera, con su error en el Excel, para un lote posterior.
+  - La otra opción es retener el envío completo.
+  - *Decide Yesid.*
+
+  *(16-12-2026 · lo propuso Claude con la muestra ENV-241772)*
+  → *Resuelta el 16-12-2026 (NE-16). Yesid: «de acuerdo con sus propuestas, arranque el
+  robot rapido». Queda: se suben solo las listas; las rojas, para un lote posterior.*
+- **P-328 · NUEVA EPS, radicación: la estancia sin autorización.** En la muestra
+  (HUS605398):
+  - se cobran 6 días de estancia y el PDE solo trae autorización para 1;
+  - los Anexo 3 sí se mandaron por correo, y en el PDE no hay respuesta con número para
+    los otros días;
+  - además, se pidió UCI intensiva (110A01) y se cobra UCI intermedio (107M01).
+
+  Con CA-01, el renglón sin autorización que el PDE tampoco trae no es hallazgo. Por
+  eso la UCI intermedio (2 días, $2.497.000) no salía en rojo.
+
+  *Lo propuso Claude:*
+  1. los códigos de estancia sin autorización van en rojo siempre, aunque el PDE no
+     traiga ninguna; lo de adentro de la hospitalización sigue con CA-01;
+  2. la autorización de estancia cuenta días: la que dice «Estancia de 1 día» cubre un
+     día, y los demás quedan sin autorizar;
+  3. las solicitudes (Anexo 3) y los correos con que se mandaron se leen aparte, como
+     prueba de que se pidió, no como autorización.
+
+  *Decide Yesid:* si la factura con estancia sin autorizar se retiene (rojo) o se radica
+  y se defiende con los Anexo 3 enviados (amarillo).
+  *(16-12-2026 · lo propuso Claude con la muestra ENV-241772)*
+  → *Resuelta el 16-12-2026 (NE-17). Yesid: «de acuerdo con sus propuestas, arranque el
+  robot rapido». Queda: se retiene (rojo), con los tres puntos de la propuesta.*
+- **P-329 · NUEVA EPS, radicación: el RIPS en .txt.** En la muestra, el RIPS venía como
+  `Rips_<factura>.txt`, aunque adentro es JSON. El portal pide «RIPS (.json)». El cruce de
+  autorizaciones no lo encuentra y dice «el paquete no trae el RIPS».
+  - *Lo propuso Claude:*
+    - el robot sube una copia con la extensión .json, sin cambiar nada en Z:, como con
+      el .PDF en COOSALUD;
+    - el cruce aprende a leer el .txt.
+  - *Falta saber:* [si el portal acepta el .txt tal cual].
+  - *Decide Yesid.*
+
+  *(16-12-2026 · lo propuso Claude con la muestra ENV-241772)*
+  → *Resuelta el 16-12-2026 (NE-18). Yesid: «de acuerdo con sus propuestas, arranque el
+  robot rapido». Queda: se sube la copia en .json, y el cruce lee el .txt.*
+- **P-330 · NUEVA EPS, radicación: el piloto de ENV-241710.** El piloto es de una factura
+  (G-31) y el lote es por envío (NE-12). Un lote cerrado no admite más cargues.
+  - *Lo propuso Claude:* la factura del piloto va sola en su lote, y las demás listas de
+    ENV-241710 van en un segundo lote, con el masivo. Así lo hace el robot.
+  - La otra opción es que el piloto sea el envío completo, en un solo lote.
+  - *Decide Yesid.* *Mientras tanto:* como lo propuso Claude.
+
+  *(16-12-2026 · lo propuso Claude al armar el robot)*
+- **P-331 · NUEVA EPS, radicación: ¿el certificado va también a la carpeta del envío?**
+  En COOSALUD, el acuse se mueve a la carpeta del ENV (CO-43).
+  - *Lo propuso Claude:* copiar el certificado de cada lote a la carpeta de su envío.
+  - *Decide Yesid.* *Mientras tanto:* el robot no escribe en la carpeta del envío. El
+    certificado queda en `RADICACION NUEVA EPS\CERTIFICADOS\<lote>\`.
+
+  *(16-12-2026 · lo propuso Claude al armar el robot)*
 
 ### Motor de Glosas
 
