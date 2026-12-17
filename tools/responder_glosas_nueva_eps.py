@@ -1654,6 +1654,30 @@ def esperar_entrada_a_mano(page: Page, segundos: float | None = None) -> bool:
     return bool(adentro)
 
 
+def _oprimir_ingresar(boton: Any, campo_clave: Any) -> bool:
+    """Oprime «Ingresar» (o Enter en la clave, si no hay botón). Devuelve si el navegador
+    confirmó el clic a tiempo.
+
+    Si no lo confirma, no se oprime otra vez: el clic llega apenas el navegador se
+    desocupa, y quien llama espera la sesión como siempre. El 17-12-2026, con el equipo muy
+    cargado, Playwright se rindió esperando el clic («Timeout … performing click action») y
+    el robot se cayó antes de mirar si había entrado, como con «Buscar» el 14-12 (G-74).
+    Volver a oprimir sería un segundo intento con la misma clave, y el robot no reintenta
+    la entrada, para no bloquear la cuenta."""
+    try:
+        if boton is not None:
+            boton.click(no_wait_after=True)
+        else:
+            campo_clave.press("Enter")
+        return True
+    except PlaywrightTimeout:
+        logger.warning(
+            "   El navegador no confirmó a tiempo el clic en «Ingresar». No lo oprimo otra vez: "
+            "miro si el portal me deja entrar …"
+        )
+        return False
+
+
 def iniciar_sesion(
     page: Page,
     usuario: str = "",
@@ -1694,15 +1718,14 @@ def iniciar_sesion(
     boton = _primer_visible(
         page.locator("button:has-text('Ingresar'), input[type='submit'], button[type='submit']")
     )
-    if boton is not None:
-        boton.click(no_wait_after=True)
-    else:
-        campo_clave.press("Enter")
+    confirmado = _oprimir_ingresar(boton, campo_clave)
     if not _esperar(
         page, lambda: hay_sesion(page), ESPERA_LOGIN_S, "esperando que el portal deje entrar"
     ):
         aviso = _aviso_de_la_entrada(page)
         dijo = f" Dijo: «{aviso}»." if aviso else ""
+        if not confirmado:
+            dijo += " Antes, el navegador no había confirmado el clic en «Ingresar»."
         if puede_esperar:
             logger.warning(f"El portal no dejó entrar con ese usuario y clave.{dijo}")
             logger.warning(
