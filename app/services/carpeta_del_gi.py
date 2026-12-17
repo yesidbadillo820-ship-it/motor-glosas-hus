@@ -172,6 +172,16 @@ class FilaDelGI:
     sin_responder: float = 0.0
 
 
+def es_de_otro_gi(numero: str | None, gi: str) -> bool:
+    """¿El número de radicación de la glosa es OTRO GI (o GR)?
+
+    Una glosa radicada con un GI es de ese GI, aunque su observación nombre otro. El
+    número de un portal (SIMED-582761, HORUS-…) no es un GI: esa glosa sí puede ser del
+    GI que nombra su observación («Carpeta del GI» lo anota ahí)."""
+    n = re.sub(r"\s+", "", str(numero or "")).upper()
+    return bool(_CONSECUTIVO.match(n)) and n != re.sub(r"\s+", "", str(gi or "")).upper()
+
+
 def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
     """Las facturas radicadas con este GI, con lo objetado y lo aceptado (MG-27).
 
@@ -193,6 +203,12 @@ def filas_del_gi(db, gi: str, glosa) -> list[FilaDelGI]:
     for g in db.query(GlosaRecord).filter(
         or_(GlosaRecord.radicado_observacion.contains(gi), GlosaRecord.numero_radicado == gi)
     ):
+        if es_de_otro_gi(g.numero_radicado, gi):
+            # 17-12-2026 (GI-33-5881-2026): la HUS0000585876 de FOMAG pasó al GI-33-5883-2026
+            # con `corregir_el_gi.py`, y su observación dice «la ventana tenía el
+            # GI-33-5881-2026». La carátula del 5881 la contaba por esa frase: decía «2
+            # facturas, 77 folios» y su resumen traía 3. Manda el GI de su radicación.
+            continue
         glosas.setdefault(g.id, g)
     filas: list[FilaDelGI] = []
     # Una consulta por glosa: un GI trae las facturas que se radicaron con él, una
