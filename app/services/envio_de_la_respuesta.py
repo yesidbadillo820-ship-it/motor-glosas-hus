@@ -1070,7 +1070,13 @@ def _el_excel_de_la_entidad(
             "para esta factura. No salió nada.",
             motivo="EXCEL_DE_OTRA_FACTURA",
         )
-    otras = sorted(f["factura"] for f in salida["facturas"] if f["numero"] not in del_correo)
+    # La factura del Excel que ya trae todas sus respuestas (la HUS581265, con lo de DGH)
+    # va en el Excel como vino: no tiene que ir en el correo ni estar en la Bandeja.
+    otras = sorted(
+        f["factura"]
+        for f in salida["facturas"]
+        if f["numero"] not in del_correo and f["ya_traian_respuesta"] < f["registros"]
+    )
     if otras:
         raise NoSeEnvia(
             f"Ese Excel trae también {las_facturas(otras)}, que no va(n) en este correo: "
@@ -1102,7 +1108,14 @@ def _con_las_otras_del_excel(db: Session, glosa: Any, excel: Optional[bytes], us
     usted». Yesid no acepta el camino a mano. Ahora las facturas del mismo Excel van en
     UN correo, con el mismo GI, un PDF por factura y el Excel lleno de todas, como el
     paquete de PN-87. Cada una pasa sus propios frenos (`_enviar`). La que no está en la
-    Bandeja, o es de otro gestor, no se agrega: `_el_excel_de_la_entidad` dice cuál falta."""
+    Bandeja, o es de otro gestor, no se agrega: `_el_excel_de_la_entidad` dice cuál falta.
+
+    La que está en la Bandeja se agrega aunque sus renglones ya vengan contestados en el
+    Excel: sale con su PDF y queda radicada con el mismo GI, y sus renglones van como
+    vinieron. Así salieron el 17-12-2026 la HUS0000581265 y la HUS0000585496 (GI-33-5785-
+    2026). La que NO está en la Bandeja solo puede ir si el Excel ya trae todas sus
+    respuestas (la contestada en DGH, `sanitas_con_la_respuesta_de_dgh`): va en el Excel,
+    sin PDF."""
     if not excel:
         return [glosa]
     from app.services import asignacion_de_facturas

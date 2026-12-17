@@ -1953,6 +1953,12 @@
 
   function lineaDeLaFactura(x) {
     var cabeza = '<b>' + esc(x.factura) + '</b> · ' + V2.num(x.registros) + ' registro(s) · ' + V2.cop(x.valor);
+    // 17-12-2026 (HUS0000581265, PN-99): la factura que ya trae todas sus respuestas en el
+    // archivo (la contestada en DGH) va como vino: no lleva nada de la Bandeja.
+    if (x.incluida && x.registros && x.ya_traian_respuesta >= x.registros) {
+      return cabeza + ' — ✅ va en el archivo como vino: sus ' + V2.num(x.registros) +
+        ' registro(s) ya traen su respuesta y no se tocan.';
+    }
     if (x.incluida) {
       return cabeza + ' — ✅ va en el archivo: ' + V2.num(x.de_la_bandeja) + ' con la respuesta de la Bandeja' +
         (x.en_cero_con_plantilla ? ', ' + V2.num(x.en_cero_con_plantilla) + ' en $ 0 con la respuesta de siempre de Salud Total' : '') +

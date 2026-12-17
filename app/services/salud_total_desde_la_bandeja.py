@@ -416,6 +416,9 @@ class Registro:
     grupo: str = ""
     motivo: str = ""
     conceptos: list[int] = field(default_factory=list)
+    # Lo que el gestor tiene que saber aunque el registro tenga respuesta: por ejemplo, que
+    # su renglón en el libro tiene otro código (`_el_del_mismo_servicio_y_valor`).
+    nota: str = ""
 
     @property
     def valor(self) -> float:
@@ -533,15 +536,44 @@ def _uno_solo(
     return None
 
 
+def _el_del_mismo_servicio_y_valor(registro: Registro, renglones: list[Renglon]) -> list[Renglon]:
+    """El renglón del libro que es el de este registro aunque tenga otro código: el mismo
+    servicio y el mismo valor, y uno solo. Vacío si no hay uno solo.
+
+    17-12-2026 (HUS0000581265, SANITAS). La toracostomía cerrada ($ 944.800) llegó en el
+    Excel de SANITAS como SO2103 y en DGH, y por eso en el libro, como SO0801. Por el
+    código no tenía renglón, el Excel no se llenaba y el correo no salía. El servicio y el
+    valor dicen cuál es; si dos renglones los tienen iguales, el motor no escoge."""
+    servicio = _servicio(registro.fila.get("NombreServicio"))
+    if not servicio or registro.valor <= 0.5:
+        return []
+    iguales = [
+        r for r in renglones if r.servicio == servicio and abs(r.valor - registro.valor) <= 0.5
+    ]
+    return iguales if len(iguales) == 1 else []
+
+
 def responder(
-    registro: Registro, renglones: list[Renglon], *, texto: str = "corta", plantilla: bool = True
+    registro: Registro,
+    renglones: list[Renglon],
+    *,
+    texto: str = "corta",
+    plantilla: bool = True,
+    por_el_servicio: bool = False,
 ) -> Registro:
     """Le pone a un registro la respuesta de su grupo en la Bandeja, o el motivo.
 
     `texto`: «corta» (Salud Total, 500 letras) o «entero» (SANITAS, PN-91).
     `plantilla`: el registro en $ 0 sin renglón en el libro va con la respuesta de
-    siempre de Salud Total; si no, queda sin respuesta."""
+    siempre de Salud Total; si no, queda sin respuesta.
+    `por_el_servicio` (SANITAS): si el libro no tiene ningún renglón con el código del
+    registro, se busca el del mismo servicio y el mismo valor
+    (`_el_del_mismo_servicio_y_valor`), y la `nota` dice que el código es otro."""
     candidatos = _los_del_registro(registro.fila, renglones)
+    otro_codigo = ""
+    if not candidatos and por_el_servicio:
+        candidatos = _el_del_mismo_servicio_y_valor(registro, renglones)
+        otro_codigo = candidatos[0].codigo if candidatos else ""
     if not candidatos:
         if registro.valor <= 0.5 and plantilla:
             return _con_la_plantilla(registro)
@@ -585,6 +617,14 @@ def responder(
     registro.observacion = escrito
     registro.conceptos = [r.concepto_id for r in elegidos if r.concepto_id]
     registro.grupo = elegidos[0].codigo
+    if otro_codigo:
+        codigo = registro.fila.get("CodMotvGlosaEspc") or registro.fila.get("CodMotvGlosaGeneral")
+        pesos = f"{registro.valor:,.0f}".replace(",", ".")
+        registro.nota = (
+            f"el renglón {codigo} de la entidad ({registro.fila.get('NombreServicio') or ''}, "
+            f"$ {pesos}) va con la respuesta del {otro_codigo} de la Bandeja: el mismo "
+            "servicio y el mismo valor, con otro código"
+        )
     return registro
 
 
