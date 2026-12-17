@@ -43,7 +43,7 @@ antes de calificar, no de memoria.
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
 | Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`), **corrido a las 09:24, preliminar:** Comparta radicó 1.061 de las 1.741 glosadas ($268.215.412 de $325.304.839), y a esa hora el bloque 3 seguía sin leer las mismas 467 hojas. Abajo, en «El NAS de Comparta como origen 5». |
-| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 17-12 reúne todo hasta ese día y reemplaza a los anteriores.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -885,6 +885,21 @@ de noviembre:
 - lo que no cuadra en los papeles: 4.394 contra 4.395, el apoderado, el FUPRR
   «EXTEMPORÁNEA», las dos RRR0827 y la fecha que cita la demanda;
 - las unas 180 páginas con tinta y sin texto legible, para mirar a mano.
+
+**El informe del 17-12.** Yesid preguntó qué faltaba «para tener ya todo listo el informe con
+todo». Aprobó hacerlo antes de las matrices: «Sí, después del informe». La carpeta
+`11_INFORMES_CONSOLIDADOS` del PC estaba vacía: los informes del 19-11 al 10-12 se entregaron por el
+chat y no se guardaron ahí. Se armó con esta guía y las notas, y se entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261217.docx`:
+- es uno solo, escrito como de hoy (GC-10), sin membrete y en Bookman;
+- tiene 13 páginas en la vista previa;
+- reemplaza a todos los anteriores;
+- suma la radicación de Comparta, el NAS, las fechas de corte, las carpetas de evidencia y los
+  sellos de la versión 2026-12-10.4;
+- trae un anexo B que dice dónde está cada archivo de la auditoría.
+
+Cada número se buscó en sus fuentes antes de entregarlo. Detalle en
+`bitacora/2026-12-17_1621_auditoria-guane-comparta-el-informe-ejecutivo-del-17-12.md`.
 
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
@@ -1907,6 +1922,18 @@ Entonces:
 - con menos de 5 fechas no se decide, porque una radicación de verdad también puede caer el
   día 1.
 
+**Con el NAS de verdad (17-12, 15:23, versión 2026-12-17.2).** Yesid corrió el cruce otra vez y
+pegó la salida en el chat:
+- 9 hojas traen la fecha de radicación como fecha de corte;
+- las 92 glosadas quedaron con una sola fecha de radicación, y aparte su fecha de corte. Por
+  año: 2019, 65; 2020, 489; y 2021, 508. Entre las 10 fechas más comunes ya no están el
+  01/12/2019 ni el 01/01/2020;
+- ninguna glosada quedó «solo con una fecha de corte»;
+- lo demás es igual que a las 13:45: 1.062 radicadas ($269.790.148), 80 solo sin NIT
+  ($13.825.140) y 599 solo con el NIT de otra IPS ($41.689.551). Frente al ESCANER, 965 con la
+  misma fecha de radicación y 41 con otra;
+- faltan las mismas 2 hojas de cálculo del bloque 3, que no se dejan leer.
+
 **Qué entrega:**
 - `RADICACION_DE_COMPARTA_<fecha>.xlsx` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`, con estas
   hojas:
@@ -2154,6 +2181,88 @@ la salida en el chat.
     el listado de la acreencia, que trae las 4.395 reclamadas.
   - Las que no tienen PDF ni radicación de la Clínica solo tendrán su ficha. La ficha dice lo
     que se encontró y lo que no.
+
+### Las matrices de GC-05 y el Excel de factura por factura (17-12)
+
+Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».
+Mientras se hacían, subió el Excel de SIIFA que le sacó otro chat y pidió: «tambien quiero un
+excel con la factura por factura de lo que se evidencio de cada una como este excel» (GC-11).
+
+La herramienta es `tools\MATRICES_AUDITORIA.cmd` (`matrices_de_la_auditoria.py`, versión
+2026-12-17). **No vuelve a leer los orígenes:** junta, factura por factura, los Excel que ya
+dejaron las demás herramientas. Tarda un par de minutos y no escribe en ellos ni en la base
+(GC-02).
+
+| Fuente | De dónde | Lo que da |
+|---|---|---|
+| `relacion` | `RELACION_FACTURA_SOPORTE_…` | la lista de reclamadas, los valores de las sábanas y los PDF de cada origen |
+| `glosadas` | `GLOSADAS_CON_Y_SIN_SOPORTES_…` | lo que trae el PDF y el archivo de la Clínica |
+| `radicacion` | `RADICACION_DE_COMPARTA_…` | la radicación de Comparta, la hoja ESCANER, lo que está en juego y el grupo sin el NAS |
+| `sellos` | `SELLOS_DE_RADICACION_…` | el sello de recibido |
+| `nas` | `QUE_TRAE_EL_ORIGEN_<n>_…` | lo que trae el NAS (el origen que la base reconoce como NAS) |
+| `indice` | `INDICE_DE_EVIDENCIA_POR_FACTURA_…` | la carpeta de evidencia y lo que trae |
+
+- De cada fuente toma el Excel más nuevo. Del índice de las carpetas toma el que tiene más
+  facturas, para no tomar el de un piloto o el de `--solo`.
+- Si falta una fuente, sigue: sus columnas van vacías y el resumen dice con qué se saca. Sin
+  el cruce por factura no sigue, porque de él sale la lista.
+- El grupo es el del informe: el de GLOSADAS_SOPORTES **sin el NAS**, como lo dan el cruce de
+  radicación y el índice.
+
+**Qué entrega:**
+
+| Carpeta | Archivo | Qué trae |
+|---|---|---|
+| `04_BASE_MAESTRA_FACTURAS` | `MATRIZ_MAESTRA_FACTURAS_<fecha>.xlsx` | una fila por reclamada, con todo lo de cada fuente |
+| `05_AUDITORIA_CLINICA` | `AUDITORIA_SERVICIOS_Y_SOPORTES_<fecha>.xlsx` | una fila por glosada: lo que trae cada PDF; la columna del Anexo Técnico 5 queda «sin calificar» y la de la revisión a mano, para el auditor |
+| `06_AUDITORIA_ECONOMICA` | `AUDITORIA_ECONOMICA_<fecha>.xlsx` | cada valor por separado (GC-06): Cuadro, Glosadas_por_grupo, Por_factura, Glosado_y_reclamado y Sin_la_81 |
+| `07_AUDITORIA_JURIDICA` | `MATRIZ_DEMANDA_Y_PRUEBAS_<fecha>.xlsx` | de cada glosada, la prueba de cuatro cosas (la factura, la radicación, los soportes en la acreencia y lo que existe hoy) y lo que falta; y la hoja Expediente, con las huellas de SAMAI |
+| `09_HALLAZGOS_E_INCONSISTENCIAS` | `MATRIZ_HALLAZGOS_<fecha>.xlsx` | 17 hallazgos sacados de los datos con una regla fija, con sus facturas, la plata, la fuente, lo que no dicen y qué hacer |
+| `10_INFORMES_POR_FACTURA` | `EVIDENCIA_FACTURA_POR_FACTURA_<fecha>.xlsx` | con el formato del de SIIFA (GC-11): RESUMEN y una hoja por grupo, con lo que se evidenció de cada glosada en palabras |
+| `00_CONTROL_Y_BITACORA` | `RESUMEN_PARA_EL_CHAT_MATRICES_<fecha>.txt` | solo cifras: las fuentes, los totales y los hallazgos |
+
+Cada matriz trae la hoja **Léame**, que dice de dónde sale cada columna, y la hoja
+**Fuentes**, con el archivo, la fecha y la huella SHA-256 de cada fuente (mandamiento 10).
+Cada factura lleva un identificador interno, F-0001… (GC-03): con él se comparte una matriz
+sin el número, y la equivalencia queda en la maestra. Las matrices no copian frases de las
+páginas, porque pueden traer el nombre de un paciente.
+
+**Lo que no dicen (GC-06 y GC-07):**
+- que un PDF traiga un soporte no prueba que se entregó con la acreencia;
+- no dicen si el soporte es el que pide el Anexo Técnico 5;
+- la fecha de radicación dice cuándo recibió Comparta la factura, no qué soportes iban;
+- que algo no aparezca no prueba que no exista;
+- no recomiendan aceptar, desistir ni renunciar a ningún valor.
+
+**Cómo se probó.** Hay 19 pruebas en `tests/test_tools/test_matrices_de_la_auditoria.py`. Usan
+el caso inventado de las carpetas de evidencia, pasado por todas las herramientas:
+- la lectura y el bloque 3;
+- el cruce por factura, las glosadas y los sellos;
+- la radicación con el libro de conciliación;
+- las carpetas.
+
+Comprueban:
+- cada matriz y su contenido, y que la económica cuadra con el cruce;
+- el formato del de SIIFA;
+- que no pasa ningún nombre de paciente y que las fuentes no se tocan;
+- que no toma el índice de un piloto, ni el más nuevo ni el más viejo;
+- y lo que pasa cuando falta una fuente.
+
+Se le hicieron 21 daños a propósito, y las pruebas los notaron todos. En la primera tanda se
+aplicaron 18 y quedaron 2 vivos:
+- que el índice saliera del piloto más viejo;
+- que siguiera sin el cruce por factura.
+
+Se reforzaron sus dos pruebas. **No probado:** con los Excel de verdad.
+
+**Cómo se corre en el PC** (PowerShell, sesión normal, sin administrador), después de las
+demás herramientas:
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+```
 
 ## Qué sale del PC y qué no (GC-03)
 

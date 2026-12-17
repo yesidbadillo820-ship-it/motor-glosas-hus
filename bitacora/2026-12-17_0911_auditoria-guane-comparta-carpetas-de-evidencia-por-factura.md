@@ -84,6 +84,23 @@ como evidencia, y les habría dado carpeta a facturas que no tienen más que eso
     sea una fecha de corte (lo propuso Claude, sin comprobar).
   - En las fichas salen las dos fechas, y el ESCANER se compara con la más cercana.
 
+**Las carpetas de todas las glosadas, hechas (17-12, 15:51; versión 2026-12-17.2).** Yesid
+corrió el comando sin `--piloto`, después del cruce de las 15:23:
+- `D:\AUDITORIA_GUANE_COMPARTA_2026\10_INFORMES_POR_FACTURA\EVIDENCIA_POR_FACTURA_20261217_155118`,
+  con el índice `INDICE_DE_EVIDENCIA_POR_FACTURA_20261217_155118.xlsx` al lado y el resumen
+  `RESUMEN_PARA_EL_CHAT_EVIDENCIA_20261217_155118.txt` en `00_CONTROL_Y_BITACORA`;
+- se copiaron 1.163 PDF enteros y 115 PDF con páginas sueltas, 0,33 GB: 1.173 de la
+  acreencia, 79 del NAS y 26 del recurso. Hay 4 archivos vacíos, que no se copian;
+- se dejaron por fuera 55.187 renglones de otra IPS con el mismo número;
+- frente al ESCANER: 605 sin fecha en el escáner, 114 que no están y 16 sin esa fecha de
+  Comparta. El resto de la tabla está en el resumen, que Yesid pegó cortado.
+
+**El NAS, ya casi completo (17-12, 15:52).** `QUE_TRAE_EL_ORIGEN` con `--procesos 1 --minutos 0`
+dio el resumen con 2.033 de las 2.035 hojas leídas. Para las 1.344 por buscar dice lo mismo
+que el 16-12: ningún soporte de la atención. Una de las 2 que faltan no se deja leer y hay que
+volver a bajarla del NAS (0,17 GB; hoja `Descargas_sin_confirmar` del Excel
+`QUE_TRAE_EL_ORIGEN_5_20261217_155245.xlsx`).
+
 #### PENDIENTE
 
 - **Yesid:** primero, terminar el bloque 3 y volver a correr el cruce. Los comandos están en
