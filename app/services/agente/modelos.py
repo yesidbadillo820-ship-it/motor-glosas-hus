@@ -62,6 +62,9 @@ class ResultadoAgente(BaseModel):
     evidencia: list[dict] = Field(default_factory=list)
     #: Fase 2: el examen de la glosa, punto por punto (sección 9).
     criterios: list[dict] = Field(default_factory=list)
+    #: Fase 3: lo que falta, numerado y como pregunta, para contestarlo en
+    #: `POST /agente/trabajos/{id}/responder-faltantes`.
+    cuestionario: list[dict] = Field(default_factory=list)
 
 
 # ─── Fase 1: lo que leen las herramientas, el plan y la evidencia ────────────────

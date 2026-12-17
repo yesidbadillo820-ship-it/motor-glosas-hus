@@ -94,6 +94,11 @@ def _que_se_reviso(
 def _estado_del_borrador(estado: str, verificacion: dict) -> str:
     if estado != "lista_para_revision":
         return "No quedó borrador para revisar."
+    if verificacion.get("bloqueos"):
+        return (
+            "El motor dejó el borrador en la bandeja de aprobación, pero NO SE PUEDE LIBERAR "
+            f"TODAVÍA: {len(verificacion['bloqueos'])} cosa(s) por corregir (abajo)."
+        )
     veredicto = verificacion.get("veredicto")
     if veredicto == "LISTO":
         return "El motor dejó el borrador en la bandeja de aprobación y lo calificó LISTO."
@@ -140,6 +145,24 @@ def armar(
             f"{QUE_DICE_LA_PROCEDENCIA.get(procedencia.estado, procedencia.estado)}: "
             f"{procedencia.motivo}"
         )
+    for bloqueo in verificacion.get("bloqueos") or []:
+        faltantes.append(
+            Falta(
+                tipo="aclaracion",
+                descripcion=str(bloqueo)[:300],
+                bloquea=True,
+                donde_conseguirlo="Corríjalo en «Corregir a mano» antes de liberar el borrador.",
+            )
+        )
+    for advertencia in verificacion.get("advertencias") or []:
+        faltantes.append(
+            Falta(
+                tipo="aclaracion",
+                descripcion=str(advertencia)[:300],
+                bloquea=False,
+                donde_conseguirlo="Revíselo en el borrador antes de liberarlo.",
+            )
+        )
     for cita in citas_inventadas or []:
         faltantes.append(
             Falta(
@@ -185,9 +208,26 @@ def armar(
         faltantes=faltantes,
         soportes=soportes,
         verificacion={k: v for k, v in verificacion.items() if k != "citas"},
-        borrador_listo=estado == "lista_para_revision",
+        borrador_listo=estado == "lista_para_revision" and not verificacion.get("bloqueos"),
         puede_radicar=False,
         siguiente_paso=SIGUIENTE.get(estado, SIGUIENTE["error"]),
         pasos=list(pasos or []),
         mensaje=(mensaje.rstrip() + " " + NADA_EXTERNO).strip(),
+        cuestionario=cuestionario(faltantes),
     )
+
+
+def cuestionario(faltantes: list[Falta]) -> list[dict]:
+    """Lo que falta, como preguntas numeradas: primero lo que bloquea (sección 7.6,
+    `preguntar_al_usuario`). Se contesta en `/agente/trabajos/{id}/responder-faltantes`."""
+    ordenados = sorted(faltantes, key=lambda f: not f.bloquea)
+    return [
+        {
+            "n": i,
+            "pregunta": f.descripcion,
+            "donde_conseguirlo": f.donde_conseguirlo,
+            "bloquea": f.bloquea,
+            "tipo": f.tipo,
+        }
+        for i, f in enumerate(ordenados, start=1)
+    ]
