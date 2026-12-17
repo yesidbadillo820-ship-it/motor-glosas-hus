@@ -11609,6 +11609,8 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   número que cada PDF escribe junto al documento del paciente con los del RIPS. También
   revisa el RIPS consigo mismo. El CUV no trae el documento del paciente, así que ahí
   no hay nada que comparar. Lo que va en rojo y lo que va en amarillo está en P-332.
+  Desde el 17-12-2026 se compara igual la fecha de nacimiento (lo propuso Claude:
+  P-338).
 
   *(16-12-2026 · chat de ese día ·
   `bitacora/2026-12-16_1338_nueva-eps-version-4-tipo-y-numero-de-documento-y-el-piloto.md`)*
@@ -13564,6 +13566,39 @@ aquí y pasa a su frente.
     «17-12-2026 (2)».
 
   *(17-12-2026 · lo propuso Claude al armar la copia de su Excel)*
+
+- **P-338 · NUEVA EPS: la fecha de nacimiento del paciente, la misma en el RIPS y en
+  cada PDF.** Yesid mandó el 17-12-2026 la foto del PDE y de la factura del DGH de
+  HUS602250: «toca estar muy pendientes porque por ejemplo en la foto que le envio mira
+  y dime que esta mal». Los dos traían el mismo número de documento, pero el PDE decía RC
+  y otra fecha de nacimiento, y la factura decía cédula. La columna 3 de la verificación
+  («…y sean del paciente») solo miraba el número, y habría dicho «SÍ».
+  - *Lo propuso Claude:*
+    - la revisión previa (versión «17-12-2026 (8)») compara la fecha de nacimiento que
+      escribe cada PDF con la del RIPS (`fechaNacimiento`). Solo cuenta la fecha que va
+      con su rótulo («Fecha Nacimiento:», «Fecha Nac», «F. Nac.»). Una fecha suelta no
+      cuenta, porque puede ser la del ingreso o la de la autorización;
+    - el rojo y el amarillo son los del tipo de documento (P-332). Va en rojo, y la
+      factura se retiene, si la otra fecha está en la letra del PDF. Va en amarillo si
+      esa hoja se leyó con OCR, si el PDF trae también la fecha del RIPS o si es la lista
+      de chequeo del HUS (NE-20);
+    - si el RIPS no trae la fecha, no se compara;
+    - la hoja SOPORTES trae dos columnas más: la fecha que escribe cada PDF y la del RIPS;
+    - en la verificación de las 205 (opción 6, versión «17-12-2026 (3)»), la columna 3
+      mira el número, el tipo y la fecha del PDE contra los del JSON. Si el PDE trae
+      otro tipo u otra fecha, dice NO o POR MIRAR, con lo que trae cada uno. Si la que
+      no cuadra es la factura y no el PDE, la columna 3 queda bien y la factura sale en
+      «LO QUE NO ES DE LA HOJA2».
+  - La máquina no sabe cuál de los dos papeles está mal: eso lo dicen la historia
+    clínica o la copia del documento. Solo avisa que no cuadran.
+  - Probado con el envío real ENV-241772 (HUS605398): la autorización, la factura, la
+    epicrisis y la historia escriben la misma fecha que el RIPS, y no salió ninguna
+    alarma falsa.
+  - *Decide Yesid* si la fecha distinta retiene la factura (rojo) o solo avisa
+    (amarillo). *Mientras tanto:* así lo hace la versión «17-12-2026 (8)».
+
+  *(17-12-2026 · lo propuso Claude con la foto de HUS602250 ·
+  `bitacora/2026-12-17_1135_nueva-eps-fecha-de-nacimiento.md`)*
 
 ### Motor de Glosas
 

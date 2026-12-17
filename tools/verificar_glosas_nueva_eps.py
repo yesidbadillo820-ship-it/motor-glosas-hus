@@ -70,7 +70,7 @@ import cruzar_autorizaciones_eps as cae  # noqa: E402
 import revision_previa_nueva_eps as rpn  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "17-12-2026 (2)"
+VERSION = "17-12-2026 (3)"
 
 # Las carpetas que dio Yesid el 16-12-2026, tal cual (CLAUDE.md: el valor que el auditor
 # da se usa tal cual). «12. DICIEMBRE  2026» lleva dos espacios y «9.SEPTIEMBRE» ninguno.
@@ -1131,12 +1131,36 @@ def _punto_2(v: Verificacion, lector: rpn.Lector, pdes: list[Path], texto_pde: s
 _RE_AUT_DEL_HALLAZGO = re.compile(r"autorización (\d+)")
 OTRO_PACIENTE_CELDA = "EL PDE ES DE OTRO PACIENTE"
 SIN_USAR_CELDA = "EL PDE LA TRAE Y EL JSON NO LA USA"
+# «…y sean del paciente» no es solo el número: el 17-12-2026 Yesid mostró HUS602250, con el
+# mismo número en el PDE y en la factura, pero RC y otra fecha de nacimiento en el PDE, y
+# cédula en la factura. La columna 3 decía «SÍ… y el PDE es del paciente». Ahora dice lo que no cuadra,
+# con el nivel que le puso la revisión previa (P-332).
+DATOS_DEL_PACIENTE = {
+    rpn.TIPO_DOC_DISTINTO: "EL PDE TRAE OTRO TIPO DE DOCUMENTO",
+    rpn.NACIMIENTO_DISTINTO: "EL PDE TRAE OTRA FECHA DE NACIMIENTO",
+}
+# Del detalle de la revisión previa: «…dice RC (hoja 1); el RIPS dice CC.» y «…dice que
+# nació el 15-03-2019 (hoja 1); el RIPS dice 04-07-1990.»
+_RE_DICE_Y_RIPS = re.compile(r" dice (?:que nació el )?(.+?); el RIPS dice (.+?)\.(?: |$)")
+
+
+def _dato_del_paciente(h: rpn.Hallazgo) -> str:
+    """«dice RC (hoja 1), el RIPS CC», con la razón si va en amarillo."""
+    m = _RE_DICE_Y_RIPS.search(h.detalle)
+    dice = m.group(1).replace(" y también el ", " y también ") if m else ""
+    texto = f"dice {dice}, el RIPS {m.group(2)}" if m else h.archivo
+    if "lista de chequeo del HUS" in h.detalle:
+        texto += " (en la lista de chequeo del HUS)"
+    elif "con OCR" in h.detalle:
+        texto += " (leído con OCR)"
+    return texto
 
 
 def _punto_3(v: Verificacion, pdes: list[Path], crudo) -> None:
     """Columna 3: cada número de autorización del JSON en el PDE, con el código que
     autoriza (el cruce de la revisión previa, con sus mismos rojos y amarillos), las del
-    PDE que el JSON no usa, y el documento del paciente en el PDE."""
+    PDE que el JSON no usa, y que el PDE sea del paciente: el número de documento, el tipo
+    y la fecha de nacimiento (desde el 17-12-2026), contra los del JSON."""
     f = v.f
     if crudo is None:
         v.hoja2[3] = Celda(f"NO SE PUDO VERIFICAR: {_rips_sin_usar(f)}", MIRAR)
@@ -1182,6 +1206,8 @@ def _punto_3(v: Verificacion, pdes: list[Path], crudo) -> None:
             h.tipo == rpn.OTRO_PACIENTE_PDF and h.archivo in nombres_pde
         ):
             poner(OTRO_PACIENTE_CELDA, h.archivo or "PDE", MAL)
+        elif h.tipo in DATOS_DEL_PACIENTE and h.archivo in nombres_pde:
+            poner(DATOS_DEL_PACIENTE[h.tipo], _dato_del_paciente(h), nivel)
     paciente = {s.paciente for s in f.soportes if s.tipo == "PDE" and s.paciente}
     del_paciente = bool(paciente & {"sí", "sí, con OCR"})
     if not del_paciente and OTRO_PACIENTE_CELDA not in problemas and paciente:
@@ -1444,9 +1470,11 @@ QUE_DICE_CADA_COLUMNA = [
     "   en el PDE o en las 3 primeras hojas de un PDF, y si dice «proceso exitoso».",
     "3. «…AUTORIZACIONES QUE ESTAN EN EL PDE SEAN LAS MISAMS DEL JSON JUNTO CON LOS CODIGOS",
     "   AUTORIZADOS Y SEAN DEL PACIENTE»: cada número de autorización del JSON en el PDE, con",
-    "   el código que autoriza y la cantidad; las del PDE que el JSON no usa; y el documento",
-    "   del paciente en el PDE. NO = lo que no cuadra seguro; POR MIRAR = una autorización",
-    "   parecida (puede ser el OCR), la cantidad que no se leyó, la del PDE que el JSON no usa.",
+    "   el código que autoriza y la cantidad; las del PDE que el JSON no usa; y que el PDE sea",
+    "   del paciente: el número de documento, el tipo (CC, TI, RC…) y la fecha de nacimiento,",
+    "   contra los del JSON (desde el 17-12-2026). NO = lo que no cuadra seguro; POR MIRAR =",
+    "   una autorización parecida (puede ser el OCR), la cantidad que no se leyó, la del PDE",
+    "   que el JSON no usa, el tipo o la fecha leídos con OCR.",
     "4. «…DÍAS EN HABITACIÓN… DIFERENCIA CON LOS DÍAS AUTORIZADOS»: por cada código de",
     "   estancia, los días que cobra el JSON y los que autoriza el PDE.",
     "5. «…CONSULTA, O ATENCIÓN (VISITA) DOMICILIARIA… NO CORRESPONDE A LA AUTORIZADA»: los",
@@ -1483,7 +1511,8 @@ LEEME = [
     "",
     "LO DEMÁS (de la revisión previa de la radicación, revision_previa_nueva_eps.py):",
     "- El RIPS y el CUV de la factura, el total de la FEV contra el RIPS, y el tipo y el",
-    "  número de documento del paciente en cada PDF (hojas SOPORTES y MIRAR A OJO).",
+    "  número de documento y la fecha de nacimiento del paciente en cada PDF (hojas SOPORTES",
+    "  y MIRAR A OJO).",
     "- No van la fecha de corte de FACTRAMED (01-09-2025) ni el aviso del RIPS en .txt:",
     "  solo cuentan para radicar.",
     "- También va en amarillo (lo propuso Claude): el valor del Excel que no cuadra con el",
@@ -1531,8 +1560,9 @@ def rojos_fuera_de_las_8(v: Verificacion) -> list[rpn.Hallazgo]:
     if v.f is None:
         return []
     pdes = {s.ruta.name for s in v.f.soportes if s.tipo == "PDE"}
+    del_pde = {rpn.OTRO_PACIENTE_PDF, *DATOS_DEL_PACIENTE}  # los dice la columna 3
     return [h for h in v.f.hallazgos if h.nivel == rpn.ROJO and h.tipo not in DICHOS_EN_LAS_8
-            and not (h.tipo == rpn.OTRO_PACIENTE_PDF and h.archivo in pdes)]  # fmt: skip
+            and not (h.tipo in del_pde and h.archivo in pdes)]  # fmt: skip
 
 
 def fuera_de_la_hoja2(vs: list[Verificacion]) -> list[str]:

@@ -102,7 +102,7 @@ import responder_glosas_nueva_eps as nep  # noqa: E402
 import revision_previa_nueva_eps as rp  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "17-12-2026 (7)"
+VERSION = "17-12-2026 (8)"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"

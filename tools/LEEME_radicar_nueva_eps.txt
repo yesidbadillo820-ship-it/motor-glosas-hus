@@ -1,6 +1,6 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 17-12-2026 (7).
-Versión de la verificación de glosas (opción 6): 17-12-2026 (2).
+Versión del robot: 17-12-2026 (8).
+Versión de la verificación de glosas (opción 6): 17-12-2026 (3).
 Guía armada el 17-12-2026.
 
 =====================================================================
@@ -20,6 +20,13 @@ nada, revisa cada factura:
     Yesid decide). La lista de chequeo de la factura del HUS
     (GFI-FAC-FO-04) es interna: si dice otro tipo, sale en amarillo y no
     frena la radicación (NE-20, versión 6);
+  - que la fecha de nacimiento del paciente sea la misma en el RIPS y en
+    cada PDF que la escribe (versión 8). Viene de la foto de HUS602250
+    que mandó Yesid el 17-12-2026: con el mismo número, la autorización
+    decía registro civil y otra fecha, y la factura decía cédula. Sale
+    en rojo o en amarillo con las mismas reglas del tipo de documento
+    (P-338, lo propuso Claude, mientras Yesid decide). La hoja SOPORTES
+    del Excel dice la fecha que escribe cada PDF y la del RIPS;
   - la hoja escaneada donde la máquina no leyó el documento del
     paciente va al Excel, a la hoja MIRAR A OJO, con su imagen al lado
     del documento del RIPS (versión 5). La CRC del hospital se llena a
@@ -166,7 +173,9 @@ puntos que él escribió en la Hoja2:
   1. el número de autorización del PDE y el tipo de afiliado;
   2. si es afiliación por SAT;
   3. que las autorizaciones del PDE sean las mismas del JSON (el RIPS),
-     con los códigos autorizados, y que sean del paciente;
+     con los códigos autorizados, y que sean del paciente: el número de
+     documento, el tipo (CC, TI, RC...) y la fecha de nacimiento del PDE,
+     contra los del JSON (la fecha y el tipo, desde la versión 3);
   4. si los días de habitación de la factura difieren de los
      autorizados;
   5. si la consulta o atención (visita) domiciliaria corresponde a la
