@@ -1066,12 +1066,26 @@ def resolver_verificacion(
     if fila.estado not in (RAD_EN_PORTAL_SIN_CONFIRMAR, RAD_VERIFICAR_MANUAL, RAD_HUMANO_REQUERIDO):
         return {"estado": "no_requiere_verificacion", "actual": fila.estado}
 
-    fila.verificado_en = datetime.now(timezone.utc)
-    fila.verificado_por = (usuario_email or "")[:200]
+    ahora = datetime.now(timezone.utc)
+    quien = (usuario_email or "")[:200]
     if quedo_radicada:
+        fila.verificado_en = ahora
+        fila.verificado_por = quien
         resultado = confirmar_radicada(db, radicacion_id, radicado_numero or "verificado-a-mano")
         return {"estado": resultado.get("estado"), "verificada": True}
+    # 17-12-2026, HUS0000585876 (FOMAG): «No quedó» dejaba a la persona en `verificado_por`.
+    # La fila volvía a la cola, el robot la radicó, y el motor anotó «Lo verificó <persona>…
+    # el robot no la pudo confirmar» (`robot_desde_la_ventana.al_confirmar_el_portal`). Quien
+    # dijo que no quedó va en el motivo, y la fila vuelve a la cola sin verificación.
+    from app.services.envio_de_la_respuesta import _en_colombia
+
+    hora = _en_colombia(ahora)
+    fila.verificado_en = None
+    fila.verificado_por = None
     fila.estado = RAD_PENDIENTE
-    fila.ultimo_error = "Verificado a mano: no quedó radicada. Vuelve a la cola."
+    fila.ultimo_error = (
+        "Verificado a mano: no quedó radicada. Vuelve a la cola. Lo dijo "
+        f"{quien or 'una persona'} el {hora.strftime('%d/%m/%Y')} a las {hora.strftime('%H:%M')}."
+    )
     db.commit()
     return {"estado": RAD_PENDIENTE, "verificada": True}

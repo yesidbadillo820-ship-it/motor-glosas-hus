@@ -67,6 +67,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import shutil
 import socket
 import sys
 import time
@@ -1238,6 +1239,13 @@ def _subir_el_pdf(page, celda, pdf: Path) -> tuple[str, list[str]]:
         return CARGADO, avisos
     if any(_NO_RECIBIO_EL_PDF.search(a) for a in avisos):
         return NO_LO_RECIBIO, avisos
+    # 17-12-2026, HUS0000585876 (trabajo #73): el «Aun no existe una respuesta!» del intento
+    # anterior seguía a la vista. Como ya estaba antes de subir el PDF, el robot no lo contó,
+    # dijo «sin aviso» y siguió con GUARDAR RESPUESTA. Si al final sigue a la vista un aviso
+    # de que Horus no lo recibió, no lo recibió.
+    siguen = [t for t in lo_que_dice_horus(page) if _NO_RECIBIO_EL_PDF.search(t)]
+    if siguen:
+        return NO_LO_RECIBIO, avisos + [t for t in siguen if t not in avisos]
     try:
         casilla = " ".join((celda.inner_text() or "").split())[:120]
     except Exception:  # noqa: BLE001
@@ -1416,14 +1424,31 @@ def _ya_guardado_con_lo_del_motor(page, form: Formulario, h: RenglonDeHorus, m: 
     return True
 
 
+def _el_mismo_pdf_desde_otra_carpeta(pdf: Path, vez: int) -> Path:
+    """Una copia del PDF, con el mismo nombre, en otra carpeta.
+
+    17-12-2026, HUS0000585876 (trabajo #73): el segundo intento puso en la casilla el mismo
+    archivo, de la misma carpeta. El navegador no lo cuenta como un cambio y Horus no se
+    entera: no dijo nada, el robot creyó que no hubo aviso y siguió. Con la copia, el
+    navegador ve otro archivo, y Horus recibe uno que se llama igual."""
+    otra = pdf.parent / f"reintento_{vez}"
+    otra.mkdir(parents=True, exist_ok=True)
+    copia = otra / pdf.name
+    shutil.copyfile(pdf, copia)
+    return copia
+
+
 def _subir_el_pdf_del_renglon(page, form: Formulario, h: RenglonDeHorus, pdf: Path):
     """El PDF del renglón ya guardado. Si Horus contesta «Aun no existe una respuesta!»,
-    espera a que se quite el aviso y lo vuelve a subir, hasta `VECES_DEL_PDF` veces."""
+    espera a que se quite el aviso y lo vuelve a subir, hasta `VECES_DEL_PDF` veces. Cada
+    vez sube una copia desde otra carpeta (`_el_mismo_pdf_desde_otra_carpeta`)."""
     from responder_glosas_fomag import _celda
 
     subido, dijo = NO_LO_RECIBIO, []
     for vez in range(1, VECES_DEL_PDF + 1):
-        subido, dijo = _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf)
+        archivo = pdf if vez == 1 else _el_mismo_pdf_desde_otra_carpeta(pdf, vez)
+        celda = _celda(form.filas[h.posicion], form.idx["archivo"])
+        subido, dijo = _subir_el_pdf(page, celda, archivo)
         if subido != NO_LO_RECIBIO or not any(_RE_NO_EXISTE.search(a) for a in dijo):
             return subido, dijo
         if vez == VECES_DEL_PDF:
@@ -1606,7 +1631,8 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
     try:
         for n, (h, m) in enumerate(pares, start=1):
             fila_de_horus = form.filas[h.posicion]
-            if _ya_guardado_con_lo_del_motor(page, form, h, m):
+            venia_guardado = _ya_guardado_con_lo_del_motor(page, form, h, m)
+            if venia_guardado:
                 # 16-12-2026, HUS0000585876: el ✓ ya lo guardó una corrida anterior, y le
                 # faltó el PDF. Se sigue desde ahí, sin reiniciar ni escribir encima.
                 logger.info(
@@ -1631,13 +1657,28 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
             # («Adjunto cargado con éxito!») y GUARDAR RESPUESTA. En PENDIENTES la respuesta
             # nace con el ✓; en RATIFICADAS ya existe, y allá el PDF va antes.
             subido, dijo = _subir_el_pdf_del_renglon(page, form, h, pdf)
+            if subido == NO_LO_RECIBIO and venia_guardado:
+                # 17-12-2026, HUS0000585876: con el renglón guardado el día anterior, Horus
+                # contestó «Aun no existe una respuesta!» al PDF.
+                raise RuntimeError(
+                    f"Horus no recibió el PDF del renglón {_que(h)}, que ya venía guardado de "
+                    "una corrida anterior, y no se oprimió GUARDAR RESPUESTA. "
+                    f"{lo_que_dijo(dijo)} El robot no reinicia el renglón ni manda la "
+                    "respuesta sin su PDF."
+                )
             if subido == NO_LO_RECIBIO:
                 raise RuntimeError(
                     "Horus no recibió el PDF del renglón después del ✓, y no se oprimió "
                     f"GUARDAR RESPUESTA. {lo_que_dijo(dijo)}"
                 )
             if subido == SIN_AVISO:
-                _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_sin_adjunto")
+                # 17-12-2026, HUS0000585876 (trabajo #73): sin el aviso, el robot seguía y
+                # oprimía GUARDAR RESPUESTA. Horus la recibió, seguramente sin el PDF. Sin
+                # «Adjunto cargado con éxito!», la respuesta no sale.
+                raise RuntimeError(
+                    "No vi que Horus recibiera el PDF del renglón («Adjunto cargado con "
+                    f"éxito!»), y no se oprimió GUARDAR RESPUESTA. {lo_que_dijo(dijo)}"
+                )
             logger.info(
                 f"    renglón {n}/{len(pares)} guardado ({_que(h)}, {m['codigo_respuesta']})"
             )
@@ -1707,7 +1748,7 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
             ya_guardados.add(h.posicion)
             logger.info(
                 f"  · {renglon} · ya está guardado en Horus con la respuesta del motor: el "
-                "robot subirá el PDF y oprimirá GUARDAR RESPUESTA."
+                "robot subirá el PDF, y solo si Horus lo recibe oprimirá GUARDAR RESPUESTA."
             )
             lo_que_va += [f"── Renglón {n} (ya guardado en Horus): {renglon}", m["texto"], ""]
             continue
@@ -1741,6 +1782,19 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
             "oprimido el ✓. Avísele a Claude antes del piloto."
         )
         return 1
+    if ya_guardados:
+        # 17-12-2026, el ensayo de la HUS0000585876 (trabajo #72) decía «Horus no tenía nada
+        # guardado», y el renglón venía guardado del día anterior.
+        logger.info(
+            f"  Al volver a abrirla, el ensayo no había guardado nada: los {len(ya_guardados)} "
+            "renglón(es) que ya estaban guardados siguen como estaban."
+        )
+        logger.warning(
+            "  ⚠ OJO: el 17-12-2026, con la HUS0000585876, Horus no recibió el PDF de un "
+            "renglón guardado el día anterior («Aun no existe una respuesta!»). Si pasa lo "
+            "mismo, el robot para sin oprimir GUARDAR RESPUESTA."
+        )
+        return 0
     logger.info("  Al volver a abrirla, Horus no tenía nada guardado. Listo para el piloto.")
     return 0
 
