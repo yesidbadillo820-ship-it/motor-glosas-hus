@@ -381,18 +381,26 @@ def abrir_sesion(pw, args):
     espera = int(getattr(args, "espera_captcha", ESPERA_CAPTCHA_S) or ESPERA_CAPTCHA_S)
 
     if not getattr(args, "con_cabeza", False):
-        ctx, page = _abrir_el_perfil(pw, perfil, args, con_ventana=False)
+        ctx = page = None
+        adentro = False
         try:
-            adentro = _ya_tiene_la_sesion(page)
+            ctx, page = _abrir_el_perfil(pw, perfil, args, con_ventana=False)
         except Exception as e:  # noqa: BLE001 — con la ventana se intenta como siempre
-            logger.info(f"  No pude mirar la sesión de Horus sin ventana ({e}).")
-            adentro = False
+            logger.info(f"  No pude abrir Horus sin ventana ({e}): sigo con la ventana.")
+        if page is not None:
+            try:
+                adentro = _ya_tiene_la_sesion(page)
+            except Exception as e:  # noqa: BLE001 — con la ventana se intenta como siempre
+                logger.info(f"  No pude mirar la sesión de Horus sin ventana ({e}).")
         if adentro:
             logger.info("Horus tiene la sesión abierta: el robot sigue sin abrir ventana.")
             return page, ctx.close
-        with contextlib.suppress(Exception):  # adorno: si ya se cerró, no queda nada
-            ctx.close()
-        logger.info("Horus pide entrar de nuevo: abro su ventana para marcar «No soy un robot».")
+        if ctx is not None:
+            with contextlib.suppress(Exception):  # adorno: si ya se cerró, no queda nada
+                ctx.close()
+            logger.info(
+                "Horus pide entrar de nuevo: abro su ventana para marcar «No soy un robot»."
+            )
 
     ctx, page = _abrir_el_perfil(pw, perfil, args, con_ventana=True)
 

@@ -404,6 +404,26 @@ class TestLaSesion:
         page, _ = rgf.abrir_sesion(self._pw([], abiertos), self._args(tmp_path))
         assert abiertos == ["sin ventana", "con ventana"] and page.n == 1
 
+    def test_si_no_abre_sin_ventana_abre_con_ventana(self, monkeypatch, tmp_path):
+        """Si el navegador sin ventana no arranca (por ejemplo, porque el PC no lo tiene),
+        el robot no se cae: abre Horus con la ventana, como antes del 17-12."""
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+        monkeypatch.setattr(responder_glosas_fomag, "login", lambda *a, **kw: None)
+        abiertos: list[str] = []
+        normal = self._pw([], abiertos).chromium.launch_persistent_context
+
+        def lanzar(**kw):
+            if kw["headless"]:
+                abiertos.append("no arrancó sin ventana")
+                raise RuntimeError("Executable doesn't exist at …chromium_headless_shell…")
+            return normal(**kw)
+
+        pw = SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=lanzar))
+        page, _ = rgf.abrir_sesion(pw, self._args(tmp_path))
+        assert abiertos == ["no arrancó sin ventana", "con ventana"]
+
     def test_con_cabeza_abre_la_ventana_desde_el_principio(self, monkeypatch, tmp_path):
         import responder_glosas_fomag
 

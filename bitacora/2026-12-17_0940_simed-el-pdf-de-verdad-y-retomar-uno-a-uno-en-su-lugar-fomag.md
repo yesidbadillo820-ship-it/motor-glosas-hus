@@ -61,7 +61,8 @@ lugar, no adivina, y el motivo trae las dos listas.
 **FOMAG sin ventana (G-76).** Yesid, mirando el robot del SIMED: «este bot no genera una
 pestaña de navegacion adicional esto se podria implementar para las demas entiidades».
 - El de Horus abría siempre su ventana. Ahora trabaja sin ella mientras Horus conserve la
-  sesión del perfil del robot.
+  sesión del perfil del robot. Si el navegador sin ventana no arranca, abre la ventana como
+  antes, en vez de fallar.
 - Si Horus pide entrar de nuevo, se abre la ventana para el «No soy un robot».
 - SIMED, DUSAKAWI, COOSALUD, MUTUAL SER y NUEVA EPS ya trabajaban sin ventana.
 - GENESIS usa la pestaña del Chrome donde entra la persona, y no abre otra.
@@ -73,7 +74,7 @@ pestaña de navegacion adicional esto se podria implementar para las demas entii
   - 7 de radicar: el PDF que no sube, el aviso y retomar las contestadas;
   - 3 del ensayo con el cargador;
   - 5 de las objeciones uno a uno.
-- 5 nuevas de la sesión de Horus sin ventana.
+- 6 nuevas de la sesión de Horus sin ventana. Una es la del navegador sin ventana que no arranca: entonces abre la ventana, como antes.
 - Pasan 62 del SIMED y 120 entre FOMAG, el cargador y el botón sin letrero.
 
 #### PENDIENTE
@@ -117,4 +118,4 @@ pestaña de navegacion adicional esto se podria implementar para las demas entii
   - `tests/test_tools/test_simed_sube_el_pdf.py` (nuevo, 10);
   - `tests/test_tools/test_radicar_glosas_simed_escribe.py`: el SIMED imitado sube con
     `subir_el_pdf`; 15 pruebas nuevas;
-  - `tests/test_tools/test_radicar_glosas_fomag.py`: `TestLaSesion` con 5 pruebas nuevas.
+  - `tests/test_tools/test_radicar_glosas_fomag.py`: `TestLaSesion` con 6 pruebas nuevas.
