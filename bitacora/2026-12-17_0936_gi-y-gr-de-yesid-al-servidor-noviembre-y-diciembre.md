@@ -377,6 +377,48 @@ de su registro. Según la bitácora, SIAIS la recibió el 01-12. Esa celda se es
 corregirla es cambiar una celda llena (P-197): lo decide Yesid. Se le propondrá con lo que
 muestre la búsqueda.
 
+**Lo que mostró la búsqueda (17-12, tarde): 49 archivos.**
+- **De ningún GI hay oficio:** ningún archivo trae «GI-33-5781», 5782, 5794, 5795 ni 5796
+  en el nombre.
+- **5781, BOLÍVAR 220099.** En Descargas, del 30-11:
+  - los cuatro PDF del DGH (DEV, NC, RECP y TRAMITE);
+  - `HUS220099_PRG_2.pdf` (14:27). No se sabe qué es.
+
+  No hay constancia del envío a Bolívar.
+- **5782, PPL 577048.** En `C:\Users\cartera\Documents\PPL SIAIS` y en `D:\USUARIO
+  CARTERA\Documents\PPL SIAIS 01-12-2026` están el PDF que se adjuntó
+  (`HUS0000577048.pdf`) y siete reportes CSV del robot de SIAIS. Todos son del 01-12, de
+  las 8:02 a las 10:51. También hay cuatro pantallazos del «reporte», de las 11:31 a las
+  13:04: dos dicen en el nombre «SIN_LA_FACTURA», y el de las 11:31 trae otra factura.
+  **Queda confirmado que la PPL se notificó el 01-12.**
+- **5794, POSITIVA 573099.** En Descargas:
+  - `RESPUESTAS_POSITIVA_HUS0000573099.xlsx` (01-12, 16:40);
+  - los soportes `EPI_`, `HEV_` y `PDX_900006037_HUS573099.pdf` (01-12, 16:47 y 16:48);
+  - `ESTADO DE GLOSA INICIAL HUS573099.pdf` (02-12, 10:27), que parece salir del portal.
+- **5795, SEGUROS DEL ESTADO 570942.** En Descargas hay seis copias iguales de
+  `HUS0000570942 (n).pdf`, de 7.829 bytes (01-12, 15:29), y una de 0 bytes (15:53). No hay
+  constancia del envío a SIS.
+- **5796, Dispensario.**
+  - La respuesta del motor de las dos facturas es del 16-12: `HUS0000582761.pdf` y
+    `HUS0000583503.pdf`, más sus escritos.
+  - La 583503 se radicó en SIMED **el 17-12 a las 9:58**, con el GI-33-5881. Lo dicen el
+    pantallazo y el PDF que están en `Documentos\GI-33-5881-2026\SOPORTES`.
+  - **De la 582761 no hay ningún envío.**
+  - No hay nada del 01-12 de ninguna de las dos. Si la 582761 no se mandó, ya pasó su
+    fecha: el 14-12 según Cartera y el 16-12 según el motor.
+
+**Cómo se arman (G-58 y G-59, sin preguntar).**
+- En la Bandeja nueva, «Marcar radicada» de cada factura pide el radicado, la fecha, el GI
+  y la evidencia, y el motor arma `Documentos\<GI>` con SOPORTES y el `<GI>.pdf` con
+  carátula.
+- Así se hicieron las carpetas que sí existen, como la del GI-33-5881. El bot
+  `carpeta_gi_gr.py` no sirve aquí: pide el oficio y los trámites del DGH.
+- La evidencia admite PNG, JPG, PDF, ZIP, Word, Excel, TXT, JSON, XML, MSG y EML. **No
+  admite CSV**: los reportes de SIAIS se suben en un ZIP.
+- Después, las carpetas se suben al servidor con `MIS_GI_PENDIENTES.py --aplicar
+  --sin-control --solo …`. Para el mes cuenta la fecha del control: si la PPL pasa a
+  01/12, su carpeta va a diciembre.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
@@ -393,11 +435,15 @@ muestre la búsqueda.
 - ~~Que reemplace `MIS_GI_PENDIENTES.py` por la versión 2026-12-17.5~~: hecho (la corrida
   de las 11:15 ya es la 5).
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
-  Yesid escogió hacerlas (17-12). Falta que pegue la salida de la búsqueda. Con eso:
-  - se arman con `tools/carpeta_gi_gr.py`, primero con `--ensayo`;
-  - se suben con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo …`.
+  Yesid escogió hacerlas (17-12), y la búsqueda ya se hizo (arriba).
+  - Se arman con «Marcar radicada» de la Bandeja (G-58).
+  - Se suben con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo …`.
+  - PPL y POSITIVA tienen evidencia en su PC. A BOLÍVAR y SEGUROS DEL ESTADO les falta la
+    constancia del envío.
+- **Urgente:** que Yesid diga si la HUS0000582761 (Dispensario, $ 8.832.193) se mandó al
+  SIMED. En su PC no hay ningún envío, y si no se mandó ya venció.
 - La fecha de la PPL HUS0000577048 en el control: 30/11/2026, cuando SIAIS la recibió el
-  01-12. Corregirla lo decide Yesid.
+  01-12 (confirmado con sus siete reportes). Corregirla lo decide Yesid.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
