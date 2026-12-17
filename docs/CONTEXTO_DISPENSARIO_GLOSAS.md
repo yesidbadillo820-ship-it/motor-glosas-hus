@@ -58,6 +58,11 @@ radica en el SIMED desde su ficha de la Bandeja:
    (solo letras y números, como lo pide el SIMED), aceptado 0, sube el PDF radicable
    y confirma. Después oprime el botón verde y espera el «Registro completado». La
    glosa queda radicada con el GI, el pantallazo y su carpeta.
+3. Si el motor la dejó **NO LISTO**, «Radicar en SIMED» no la pide y la ventana muestra
+   **🤖 Radicar igual en SIMED (Dispensario)**. El robot la radica igual, por decisión
+   del gestor (G-79, 17-12-2026, HUS0000582761). La radicación y la auditoría anotan
+   que salió NO LISTO y por qué. Lo que no se salta es que la glosa esté respondida y
+   que cada renglón tenga su escrito.
 
 Corre en el PC del HUS que tenga abierto el agente de bots (`AGENTE_BOTS.cmd`), con
 `SIMED_USER` y `SIMED_PASSWORD` del punto 4. El robot es

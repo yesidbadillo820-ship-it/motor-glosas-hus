@@ -1660,6 +1660,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(17-12-2026 · chat de la HUS0000578311 · rama `opencode/simed-y-famisanar-enviar-igual` ·
   `app/services/envio_de_la_respuesta.py`, `static/v2/v2-bandeja.js`)*
 
+  El mismo día, la HUS0000582761 del Dispensario: el ensayo del SIMED casó las 96
+  objeciones, y «Radicar en SIMED (Dispensario)» se frenó con «El motor la dejó NO LISTO:
+  Concepto 1 (CL0101): No se sabe a qué entidad se le responde». La regla de G-79 se
+  aplicó también al robot del portal (lo propuso Claude). La ventana trae «🤖 Radicar
+  igual en <portal>». La decisión viaja con el trabajo del robot, y la radicación y la
+  auditoría la anotan con el motivo que la frenaba. Se saltan solo los frenos de calidad
+  del escrito. Siguen el estado, el piloto automático y que cada renglón lleve su texto y
+  su código.
+  *(rama `opencode/simed-radicar-igual` · `app/services/radicacion_eps.py`,
+  `app/services/robot_desde_la_ventana.py`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
