@@ -11867,11 +11867,32 @@ está en `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-malte
 - **IV-03 · La herramienta no abre páginas: lo que traen las consultas queda adentro del
   mapa.** Yesid, 17-12-2026, primero: «no quiero que se abra en otras pestañas»; y cuando
   la versión .3 le abrió una página en una ventana al lado: «me saca otra pagina y la idea
-  es que no me arroje paginas». → *Sin preguntar:* una consulta nueva entra solo si trae su
-  resultado como puntos o en la ficha. *Lo propuso Claude:* los botones de páginas de
-  afuera no se borraron: quedan detrás de una casilla que arranca apagada cada vez
-  («Páginas de afuera»).
+  es que no me arroje paginas». Al ver que la casilla de la .4 seguía abriendo Google: «NO
+  SOLO ESE BOTON DE CORREO TODOS LOS BOTONES». → *Sin preguntar:* una consulta entra solo si
+  trae su resultado como puntos o en la ficha, y la herramienta no tiene ningún botón que
+  abra una página (desde la versión .5).
+  - *Ya no se hace (cambió el 17-12-2026, versión .5):* los botones de páginas de afuera
+    detrás de la casilla «Páginas de afuera», que arrancaba apagada. Lo había propuesto
+    Claude en la .4.
+
   *(17-12-2026 · chat de ese día)*
+- **IV-04 · Con solo el dato de partida, la herramienta busca sola todo lo que la ley
+  permite.** Yesid, 17-12-2026: «PERO NO DA BUSQUEDA HACE LA PENDEJADA DE COLOCAR ESE CORREO
+  EN UN NAVEGADOR ALGO QUE HARIA YO ENTONCES PARA QUE MONDA, LA IDEA ES QUE BUSQUE TODO LO
+  QUE PUEDA SOLO CON ESOS DATOS», y después: «mejor dicho todo lo que puedas mirar que este
+  dentro del marco legal o que vaya mas alla sin la necesidad de ir en contra de estas
+  leyes». → *Sin preguntar:* el botón «Investigar todo» corre en cadena las consultas del
+  punto y las de lo que va apareciendo, y se agrega toda fuente pública que responda dentro
+  de la ley.
+  - *Lo propuso Claude:*
+    - el tope de 80 consultas y 3 niveles;
+    - en el tercer nivel, solo correos, usuarios, personas y organizaciones;
+    - no seguir servicios grandes, registradores, dueños de redes ni homónimos;
+    - no buscar dónde está una persona ni juntar sus fotos o videos, que Yesid también pidió
+      ese día. No hay fuente legal para eso, y va contra la Ley 1581 de 2012 y la Ley 1273 de
+      2009. Su respuesta fue el segundo mensaje citado arriba.
+
+  *(17-12-2026 · chat de ese día · `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-maltego.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

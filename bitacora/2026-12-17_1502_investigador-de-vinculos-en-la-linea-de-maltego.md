@@ -218,11 +218,92 @@ Trae 35 consultas automáticas. Decisiones IV-01 a IV-03 de `docs/DECISIONES_DEL
     - en una pantalla de 1366 × 768 la página cabe sin barra de desplazamiento;
   - **no probado:** en Windows.
 
+**La .4 en el PC de Yesid (17-12, 16:12).** Corrió en Windows. Investigó un correo suyo y la
+consulta de filtraciones trajo el resultado adentro del mapa: el correo aparece en una
+filtración, sin contraseñas. El detalle es dato personal de él y no se anota aquí. Después
+prendió la casilla «Páginas de afuera» y el botón de Google le abrió la búsqueda en la
+ventana de al lado. En esa pantalla se vio un error: en el registro, la hora de esos botones salía
+cortada («00 p. m.»).
+
+**Versión 2026-12-17.5: busca sola con el dato, en cadena, y sin ningún botón que abra
+páginas (17-12).** Lo que escribió Yesid al ver la .4:
+- «PERO NO DA BUSQUEDA HACE LA PENDEJADA DE COLOCAR ESE CORREO EN UN NAVEGADOR ALGO QUE HARIA
+  YO ENTONCES PARA QUE MONDA, LA IDEA ES QUE BUSQUE TODO LO QUE PUEDA SOLO CON ESOS DATOS»;
+- «NO SOLO ESE BOTON DE CORREO TODOS LOS BOTONES»;
+- «mejor dicho todo lo que puedas mirar que este dentro del marco legal o que vaya mas alla sin
+  la necesidad de ir en contra de estas leyes».
+
+Huella: empieza por `0eb5d68a9a78`. Trae 48 consultas automáticas y ningún botón que abra
+páginas. Decisiones IV-03 (cambiada) e IV-04 de `docs/DECISIONES_DEL_AUDITOR.md`.
+- **«Investigar todo desde este punto».** La herramienta busca sola:
+  - corre las consultas del punto y luego las de lo que va apareciendo, en cadena;
+  - va hasta 3 niveles y 80 consultas; en el tercer nivel solo sigue correos, usuarios,
+    personas y organizaciones;
+  - no sigue los servicios grandes (gmail.com, google.com, Cloudflare…), los registradores, los
+    dueños de redes ni los homónimos;
+  - pregunta antes, muestra en qué va y se detiene con «Detener».
+- **Se quitaron los 40 botones que abrían páginas.** En su lugar, 13 consultas nuevas que traen
+  el resultado adentro:
+  - **correo:** su usuario (no se toman como usuario los buzones de oficina, como info@ o
+    facturacion@); llave PGP pública con su nombre (keys.openpgp.org); perfil público de
+    Gravatar (a Gravatar va la huella MD5 del correo, no el correo);
+  - **usuario:** perfiles públicos en 11 servicios que tienen consulta pública para eso
+    (GitHub, GitLab, Keybase, Telegram, Bluesky, Mastodon, Docker Hub, dev.to, Hacker News,
+    Chess.com y Lichess), con el sitio y las cuentas que cada perfil declara;
+  - **persona:** si es persona expuesta políticamente y sus cargos (lista PEP de la Función
+    Pública); procesos judiciales (Rama Judicial); posible artículo de enciclopedia, que no se
+    copia a la ficha de la persona porque puede ser un homónimo; posibles perfiles en Bluesky;
+  - **persona y organización:** Lista Clinton (OFAC) y lista de sanciones de la ONU; multas y
+    sanciones como contratista (SECOP I); noticias de 3 meses (GDELT);
+  - **dominio e IP:** reportes de amenazas (AlienVault OTX), y páginas vistas en una IP
+    (urlscan.io);
+  - **ubicación:** dónde queda (OpenStreetMap).
+- **Las listas restrictivas no mandan el nombre:** se descargan completas (OFAC con sus alias,
+  y la ONU) y se buscan en el PC. De la lista no se copian documentos ni fechas de nacimiento.
+  Toda coincidencia sale con «⚠ … NO prueba que sea la misma persona».
+- **Arreglos que salieron en la prueba:**
+  - la hora del registro se ve completa, también en investigaciones guardadas con la .4;
+  - las 262 sanciones del SECOP que no tienen valor en pesos (de 1.720) dicen «sin valor en
+    pesos registrado» y no «$0»;
+  - las multas van con el valor exacto, sin redondear;
+  - «@usuario» y «usuario» son el mismo punto;
+  - la huella de la llave PGP se lee aunque traiga dos espacios;
+  - si una fuente corta la conexión, se intenta una vez más.
+- **Lo que Yesid pidió y no se hizo, a propósito.** Escribió: «ojala que se puede conectar a
+  maps salga la ultima ubicacion de esa persona o perfil … hasta fotos si se tiiene videos todo
+  es todo». Claude le dijo que no lo construye: no hay una fuente legal para la ubicación de
+  una persona, y sacarla o juntar sus fotos y videos sin su permiso va contra la Ley 1581 de
+  2012 y la Ley 1273 de 2009. Él contestó con el tercer mensaje de arriba: todo lo que esté
+  dentro del marco legal.
+- **Lo que no se puede traer adentro:** buscadores (Google cerró su consulta para programas
+  nuevos y la apaga el 01-01-2027; Brave cobra y pide tarjeta), Instagram, Facebook, TikTok, X
+  y LinkedIn (no dejan consultarlos desde un programa), búsqueda de imágenes, y los
+  antecedentes de Procuraduría, Contraloría y Policía (piden cédula y captcha).
+- **Cómo se probó:**
+  - 77 pruebas sin internet;
+  - 18 daños a propósito (8 nuevos): las pruebas notaron los 18;
+  - en vivo respondieron usuario del correo, PGP, perfiles (7 servicios para «ben» y 6 para
+    «telegram»), PEP con una figura pública (solo cuentas), enciclopedia, Bluesky, OTX,
+    urlscan por IP, OpenStreetMap, Lista Clinton y ONU (20.625 registros en 3,7 s; controles a
+    favor y en contra) y multas del SECOP;
+  - en Chromium, con fuentes de verdad, «Investigar todo»:
+    - desde un correo público de una organización: 15 consultas y 19 puntos en 14 s;
+    - desde un usuario: 4 consultas y 17 puntos;
+    - desde el NIT de Ecopetrol: llegó al tope de 80 consultas, con 64 puntos en 170 s;
+  - «Detener» funciona, no se abrió ninguna ventana y el navegador no pidió nada afuera;
+  - **no probado desde aquí:** GitHub (el contenedor no lo deja), GDELT (bloqueado por exceso
+    de consultas desde el contenedor) y la Rama Judicial (el contenedor no sale por el puerto
+    448). Las tres están hechas según la documentación pública de cada una. Si fallan en el
+    PC, el aviso lo dice; la de la Rama no confunde un error con «no tiene procesos».
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .4 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .5 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
+- **Yesid:** probar en el PC las tres que no se pudieron probar desde aquí: GitHub (un usuario
+  en «Perfiles públicos»), «Noticias» y «Procesos judiciales». Si alguna falla, mandar la
+  pantalla del aviso.
 
   ```
   cd C:\motor-glosas\repo
@@ -237,12 +318,18 @@ Trae 35 consultas automáticas. Decisiones IV-01 a IV-03 de `docs/DECISIONES_DEL
   - si alguna fuente no responde desde el PC (proxy, puerto 43), arreglarlo;
   - qué consultas le faltan;
   - si quiere revisar correos en Have I Been Pwned o usar VirusTotal, que piden clave, se
-    pueden agregar con la clave de él (guardada en su PC, nunca en el repositorio).
+    pueden agregar con la clave de él (guardada en su PC, nunca en el repositorio);
+  - los estados financieros de las empresas (Superintendencia de Sociedades, en
+    datos.gov.co): es una base muy grande que se cortó desde el contenedor; hay que probar la
+    consulta por NIT antes de agregarla;
+  - una búsqueda en internet adentro del mapa solo es posible con un buscador de pago (Brave,
+    con tarjeta): eso lo decide Yesid.
 - Si va a quedar para el área, pasarlo a un repositorio con sus pruebas. No es del Motor de
   Glosas; dónde vive lo decide Yesid.
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .4),
-  entregado por el chat, con sus 58 pruebas en el borrador del chat.
-- `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-03.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .5),
+  entregado por el chat, con sus 77 pruebas en el borrador del chat.
+- `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
+  con la .5; lo de antes quedó en «Ya no se hace»).
