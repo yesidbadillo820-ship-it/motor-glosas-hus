@@ -126,13 +126,18 @@ def _vacia(celda) -> bool:
     return celda.value is None or str(celda.value).strip() == ""
 
 
-def facturas_del_excel(contenido: bytes) -> list[str]:
+def facturas_del_excel(contenido: bytes, *, por_contestar: bool = False) -> list[str]:
     """Los números de las facturas que trae el Excel de SANITAS («585496»), sin repetir y
     en el orden en que salen. Levanta `ExcelMalo` si no es el Excel de SANITAS.
 
     17-12-2026 (HUS0000585496): el 900006037.xlsx de ese día trae 56 renglones de dos
     facturas, 39 de la HUS585496 y 17 de la HUS581265. Las dos van en el mismo correo
-    (`envio_de_la_respuesta.enviar_la_respuesta`)."""
+    (`envio_de_la_respuesta.enviar_la_respuesta`).
+
+    `por_contestar`: solo las que tienen algún renglón sin respuesta (ACEPTA, NO_ACEPTA y
+    OBSERVACIONES_RESPUESTA_GLOSA vacías). La que ya trae todas sus respuestas, como la
+    HUS581265 llena con lo de DGH (`sanitas_con_la_respuesta_de_dgh`), va en el Excel tal
+    como vino y no necesita la Bandeja."""
     from openpyxl import load_workbook
 
     try:
@@ -140,13 +145,15 @@ def facturas_del_excel(contenido: bytes) -> list[str]:
     except Exception as e:  # noqa: BLE001 — lo que no se abre se dice, no se tumba
         raise ExcelMalo(f"Ese archivo no se pudo abrir como Excel ({type(e).__name__}).") from e
     ws = _la_hoja(wb)
-    col = _columnas(ws)["factura"]
-    vistos: dict[str, None] = {}
-    for (valor,) in ws.iter_rows(min_row=2, min_col=col, max_col=col, values_only=True):
-        numero = base.numero_de_factura(str(valor or "").strip())
+    col = _columnas(ws)
+    respuestas = [col[k] - 1 for k in ("acepta", "no_acepta", "respuesta")]
+    falta: dict[str, bool] = {}
+    for fila in ws.iter_rows(min_row=2):
+        numero = base.numero_de_factura(str(fila[col["factura"] - 1].value or "").strip())
         if numero:
-            vistos.setdefault(numero, None)
-    return list(vistos)
+            sin_respuesta = all(_vacia(fila[i]) for i in respuestas)
+            falta[numero] = falta.get(numero, False) or sin_respuesta
+    return [numero for numero, le_falta in falta.items() if le_falta or not por_contestar]
 
 
 def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True) -> dict:
@@ -259,7 +266,11 @@ def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True
                 "de_la_bandeja": sum(1 for r in por_responder if r.origen == base.DE_LA_BANDEJA),
                 "ya_traian_respuesta": sum(1 for _, _, ya in items if ya),
                 "aceptado": sum(r.aceptado for r in por_responder),
-                "completa": libro is not None and not ajena and not problemas,
+                # 17-12-2026 (HUS0000581265): la factura que ya trae todos sus renglones
+                # respondidos (por ejemplo, con lo de DGH) está completa aunque no esté en
+                # la Bandeja: va tal como vino. La que tiene algo por responder y no está
+                # en la Bandeja, o es de otro gestor, ya tiene sus problemas arriba.
+                "completa": not problemas,
                 "problemas": [
                     {
                         "numreg": r.fila.get("NUMREG") or "",

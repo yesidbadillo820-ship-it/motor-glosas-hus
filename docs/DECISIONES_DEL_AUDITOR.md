@@ -9565,6 +9565,31 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `tests/test_services/test_el_correo_de_asmet.py` ·
   `bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 
+- **PN-99 · SANITAS: la factura del Excel que se contestó en DGH lleva la respuesta de
+  DGH.** El 900006037.xlsx del 17-12-2026 traía 39 renglones de la HUS585496 (contestada
+  en el motor) y 17 de la HUS581265, contestada en Dinámica Gerencial (trámite 198582,
+  confirmado el 04-12-2026). Yesid mandó el reporte de ese trámite (CRRPTRAMITEOBJECION,
+  `HUS0000581265.xlsx`) y dijo, el 17-12-2026: «esta es la respuesta que debe llevar esa
+  factura».
+  - → *Sin preguntar:* los renglones de esa factura en el Excel de SANITAS llevan lo de
+    DGH: ACEPTA lo aceptado en DGH, NO_ACEPTA lo glosado del renglón menos eso, y
+    OBSERVACIONES_RESPUESTA_GLOSA el texto de la respuesta en DGH.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - lo llena el motor, no el gestor: `tools/llenar_excel_sanitas_con_dgh.py` cruza cada
+      renglón con su concepto del trámite por el servicio y, si no alcanza, por el código
+      y el valor. No adivina entre respuestas distintas ni reparte lo aceptado: si un
+      renglón no tiene una respuesta segura, no guarda nada y dice cuál;
+    - si la plata o el código no cuadran, se llena igual y queda la nota. En la HUS581265,
+      la radiografía de húmero: SANITAS glosó $ 127.100 y DGH tiene $ 127.700, y NO_ACEPTA
+      lleva los $ 127.100 de SANITAS. La toracostomía: SANITAS la glosó con SO2103 y DGH
+      la registró con SO0801;
+    - la factura que ya trae en el Excel todos sus renglones respondidos va en el correo de
+      la otra tal como quedó, sin su PDF, y no se radica en el motor con ese GI.
+  *(17-12-2026 · chat de ese día · `app/services/sanitas_con_la_respuesta_de_dgh.py` ·
+  `tools/llenar_excel_sanitas_con_dgh.py` ·
+  `tests/test_services/test_sanitas_con_la_respuesta_de_dgh.py` ·
+  `bitacora/2026-12-17_1548_sanitas-la-factura-contestada-en-dgh-va-en-el-mismo-excel.md`)*
+
 ### Ya no se hace (cambiado después)
 
 - FAMISANAR, 23-11-2026 (unas horas): juntar los lotes del 11 y del 18-NOV en
