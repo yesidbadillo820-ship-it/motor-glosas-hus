@@ -46,13 +46,23 @@ sin sacar nombres ni documentos al chat.
   número de autorización en el RIPS (P-337). En la 8, papeles escaneados que no se
   puede saber qué son.
 
+**La verificación completa de la (9): VERDE.** 41.308 pruebas pasaron, 95 se saltaron y
+ninguna falló (17-12-2026, de 17:20 a 17:49 UTC, sobre main 1379dfae más el #1553 y el
+#1554 en su versión 9). La cobertura de `glosa_service.py` quedó en 88,61 %, sobre su
+piso de 88,30 %. Las 2 pruebas del aviso de versión que dejaron ROJA la de la (8)
+pasaron esta vez.
+
 #### PENDIENTE
 
-- La batería completa de la (9): [VERDE o ROJO, se anota al terminar].
 - Que Yesid vuelva a correr la opción 6 con el ZIP de la (9). Va rápido: lo leído queda
   guardado.
 - Lo que decide Yesid: P-338 (la fecha: rojo o amarillo) y P-339 (el documento parecido
   y la lista de chequeo), y si quiere mandar un PDE de los del régimen (HUS537765).
+- Fusionar el #1553 y el #1554 le corresponde a Yesid. No tocan los mismos archivos: se
+  pueden fusionar en cualquier orden.
+- El arreglo de fondo de la prueba del aviso de versión (14-12) sigue sin subir, porque
+  Yesid pidió dejarlo quieto. Mientras no suba, la batería puede volver a salir ROJA por
+  esa prueba.
 
 #### LO QUE SIGUE
 
