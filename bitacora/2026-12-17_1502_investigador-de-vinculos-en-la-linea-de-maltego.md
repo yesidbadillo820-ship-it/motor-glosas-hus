@@ -359,9 +359,63 @@ leerlo como lo que es. Huella: empieza por `415dbd400e02`. Probado:
   una empresa cualquiera;
 - la cadena, el resumen y «Detener», sin cambios.
 
+**La .9 en el PC de Yesid (17-12, 17:22), y la versión 2026-12-17.10.** Mandó la pantalla sin
+texto. Había corrido «Investigar todo» desde una IP de gmail.com (172.217.30.165) y tenía
+abierta la ficha de gmail.com. Al revisar lo que mostraba, y después el resto de las consultas,
+salieron estas cosas que no cuadraban:
+- **«Terminó: 6 consultas y 0 puntos nuevos. Lo que encontró está a la derecha».** No había
+  nada nuevo porque lo que trajeron las consultas ya estaba en el mapa, y la página no lo
+  decía. Ahora dice «ningún punto nuevo: lo que trajeron ya estaba en el mapa (N puntos)», y
+  el resumen de la derecha los muestra, con clic. Si las fuentes no trajeron nada, lo dice así.
+- **La IP de gmail.com no tenía el aviso de servicio grande.** Ahora lo tiene: «es de un
+  servicio grande («gmail.com» resuelve a esta IP)». También lo tienen las redes y los sistemas
+  autónomos de esas empresas (GOOGLE, AS15169).
+- **«Primera copia en el archivo: … mírela con el botón de Wayback».** Ese botón no existe
+  desde la .5. La causa de fondo era otra: la primera copia se pedía a una parte del archivo de
+  internet que se demora y se corta. Ahora se pide a la misma consulta que trae la copia más
+  reciente, que responde en menos de un segundo (python.org: 01/05/1997).
+- **gmail.com en el archivo de internet.** El archivo responde con un error («query failed
+  with status_code=403») y la herramienta lo leía como «no tiene copias». Ahora dice que no se
+  puede saber.
+- **«Reportes de amenazas (AlienVault OTX): 50».** OTX no cuenta más de 50: gmail.com,
+  python.org y example.com dan 50 justos. Ahora dice «50 o más». Los nombres de «conocido y
+  legítimo» ya no salen repetidos.
+- **Números con tope que salían como exactos.** Se revisaron todas las consultas:
+  - urlscan.io no cuenta más de 10.000 (google.com) y trae solo los 100 escaneos más
+    recientes. Ahora lo dice;
+  - las multas del SECOP I sumaban solo las que se dibujan, hasta 15 por contratista. Ahora
+    suman todas. Se comparó contra la propia fuente, con dos empresas: 20 multas por
+    $350.981.126, y 70 sanciones sin valor en pesos. Las dos cuentas son iguales a las que da
+    datos.gov.co;
+  - PEP, REPS, RUES, representante legal y contratos de una entidad dicen «o más» cuando la
+    consulta llega a su tope. Bluesky dice que dibuja los 10 primeros.
+- **Los nombres de servicios grandes se comparaban por pedazos.** «AMAZON» marcaba como servicio
+  grande a la Gobernación del Amazonas y a Corpoamazonia, «TIGO» a cualquier «… CONTIGO», y
+  «LIBERTY» a Liberty Seguros. Además, «Investigar todo» se los saltaba. Ahora se comparan
+  palabras completas.
+- **El blog de una persona en una plataforma se tomaba como el servicio** (ana.blogspot.com,
+  ana.wordpress.com, sites.google.com/view/ana). Salía el aviso y no se dibujaban sus enlaces.
+  Ahora es el sitio de esa persona.
+- A la lista de servicios grandes entraron los nombres de servidores de esas mismas empresas,
+  como 1e100.net, de Google.
+
+Huella: empieza por `1acf0fdb7298`. Probado:
+- 94 pruebas sin internet (13 nuevas);
+- 15 daños a propósito nuevos (11 los notan las pruebas y 4 la prueba en Chromium), más los 19
+  de antes: notados los 34;
+- en Chromium, en modo de prueba, 21 casos del aviso: la Gobernación del Amazonas, Salud
+  Contigo, Liberty Seguros, Amazon, Telefónica, blogs, sites.google.com, redes, sistemas
+  autónomos y la IP. También «Investigar todo» dos veces seguidas desde el mismo punto;
+- en vivo, en Chromium, lo mismo que hizo Yesid:
+  - la IP de gmail.com, con el aviso;
+  - la primera vez, 9 consultas y 7 puntos nuevos;
+  - la segunda, 6 consultas y «ningún punto nuevo: lo que trajeron ya estaba en el mapa (7
+    puntos)»;
+  - la ficha de gmail.com, con «50 o más» y el error del archivo explicado.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .9 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .10 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 - **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales». Sirven
@@ -395,7 +449,7 @@ leerlo como lo que es. Huella: empieza por `415dbd400e02`. Probado:
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .9),
-  entregado por el chat, con sus 81 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .10),
+  entregado por el chat, con sus 94 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
