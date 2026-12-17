@@ -65,6 +65,20 @@ Corre en el PC del HUS que tenga abierto el agente de bots (`AGENTE_BOTS.cmd`), 
 factura, después el masivo).
 
 Cómo empareja cada objeción del SIMED con su renglón del motor:
+- primero, por el servicio que el SIMED muestra de cada objeción (su código, como 939403
+  o 890444 para el 890444H del HUS, o su nombre completo). Cada objeción lleva el escrito
+  de su servicio, si la plata de cada servicio cuadra al peso con la del motor. Si el
+  mismo servicio tiene dos glosas con escritos distintos (la UCI con una CL0101 y una
+  TA0101), desempata el código de la glosa, y si no se ve, el renglón que vale lo mismo.
+  Si la grilla no deja ver el servicio, el robot abre la ventana de cada objeción sin
+  escribir nada, lo lee ahí y la cierra sin «Confirmar». Si una ventana todavía está
+  cargando, la lee otra vez. Si aun así hasta 6 objeciones no dicen su servicio, cada una
+  va con el servicio al que le falta justo su plata, solo si hay una sola manera de que
+  todos queden al peso (17-12-2026, 13:10: la #1 de la HUS0000582761, $ 1.369.390, era lo
+  que le faltaba a la CL0101 de la UCI). (17-12-2026, HUS0000582761: el
+  SIMED tenía 96 objeciones y el motor los 36 renglones del DGH; la terapia respiratoria
+  eran 47 objeciones de $ 8.549 y 12 renglones de $ 35.951 y $ 6.342. Lo propuso Claude,
+  G-75.);
 - por el valor objetado («Vl Glosa Inicial»);
 - si el Dispensario partió un renglón en varias objeciones y las partes suman
   exactamente su valor, cada parte lleva el escrito de su renglón (16-12-2026,
@@ -78,10 +92,12 @@ Cómo empareja cada objeción del SIMED con su renglón del motor:
 
 No la radica el robot, y queda para una persona con el motivo, cuando:
 - una objeción acepta plata: en el SIMED eso pide la nota crédito (DS-23);
-- el SIMED y el motor no tienen las mismas objeciones y la plata no deja ver cuál va en
-  cada una: el Dispensario pudo juntarlas (punto 12 de la sección 10), o hay renglones
-  del mismo valor con escritos distintos y la plata no cuadra en el orden del motor. El
-  motivo trae las dos listas con su plata;
+- el SIMED y el motor no tienen las mismas objeciones y ni el servicio ni la plata dejan
+  ver cuál va en cada una: el Dispensario pudo juntarlas (punto 12 de la sección 10), o
+  hay renglones del mismo valor con escritos distintos y la plata no cuadra en el orden
+  del motor. El motivo dice por qué no se pudo por el servicio y trae las dos listas con
+  su plata. Lo que el robot leyó de cada objeción queda en
+  `SIMED_<factura>_lo_que_dice_cada_objecion.txt`, en la carpeta de evidencias;
 - una objeción ya está contestada en el SIMED;
 - el escrito, limpio, pasa de 4.000 letras;
 - la factura no está pendiente en el SIMED.

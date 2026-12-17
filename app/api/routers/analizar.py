@@ -58,7 +58,9 @@ from app.services.reglas_casos_fno import clasificar_etapa_procesal, limpiar_rui
 from app.utils.moneda import parse_valor_cop
 from app.utils.parsers_glosa import (
     _concepto_glosa,
+    _de_referencia,
     _descripcion_servicio,
+    _el_contrato_apartado,
     _extraer_cups_servicio,
     _extraer_valores_glosa,
     _generar_banner_tarifa_html,
@@ -1386,6 +1388,56 @@ def _pre_lookup_tarifa(
     )
 
 
+def _la_fecha_del_dictamen(resultado, data) -> tuple:
+    """(fecha del servicio, si salió del RIPS): la misma con que se armó el dictamen.
+
+    `glosa_service._fecha_del_servicio` pone primero la de ingreso del RIPS (P-45) y, sin
+    ella, la del formulario: radicación o, sin ella, recepción. El análisis devuelve la
+    del RIPS en `fecha_servicio_rips` cuando la leyó; aquí no se vuelve a leer el share."""
+    del_rips = getattr(resultado, "fecha_servicio_rips", None)
+    if del_rips:
+        return del_rips, True
+    del_formulario = getattr(data, "fecha_radicacion", None) or getattr(
+        data, "fecha_recepcion", None
+    )
+    return del_formulario, False
+
+
+def _la_tarifa_del_dia_del_servicio(
+    info_tarifa: Optional[dict], *, eps: str, fecha, cierta: bool, req_id: str
+) -> Optional[dict]:
+    """La tarifa con las dos reglas que el análisis aplica con la fecha del servicio
+    (`glosa_service`, etapa de la entrada):
+    - el precio del anexo que regía ese día, si trae uno por año (P-211);
+    - la fila del anexo de un contrato que no regía ese día no es «lo pactado»: se
+      cambia por la tarifa del catálogo oficial, como referencia (MG-06, DS-09,
+      `generador.tarifas.sin_la_fila_de_un_contrato_que_no_regia`).
+    Sin fecha, las dos dejan la tarifa como está (P-71).
+
+    17-12-2026 (HUS0000583503). El recuadro «📋 Tarifa pactada encontrada en el
+    contrato» y el panel «Lo que usted va a auditar» salen de una segunda consulta
+    (`_agregar_banner_tarifa_post`) que no aplicaba ninguna de las dos. En servicios de
+    octubre mostraban como «pactado» el contrato 440 del Dispensario, que terminó el
+    30-07-2026, aunque el análisis ya lo había apartado."""
+    try:
+        from app.services.tarifa_lookup_service import la_de_la_fecha_del_servicio
+
+        info_tarifa = la_de_la_fecha_del_servicio(info_tarifa, fecha)
+    except Exception as e:  # noqa: BLE001 — sin la regla, la más nueva, como el análisis
+        logger.warning(f"[{req_id}] [TARIFA-DE-LA-FECHA] recuadro sin revisar: {e}")
+    try:
+        from app.services.generador.tarifas import sin_la_fila_de_un_contrato_que_no_regia
+
+        info_tarifa, aviso = sin_la_fila_de_un_contrato_que_no_regia(
+            info_tarifa, eps=eps or "", fecha_servicio=fecha, fecha_cierta=cierta
+        )
+        if aviso:
+            logger.info(f"[{req_id}] [TARIFA-DE-CONTRATO-QUE-NO-REGIA] recuadro: {aviso}")
+    except Exception as e:  # noqa: BLE001 — sin la regla, como estaba
+        logger.warning(f"[{req_id}] [TARIFA-DE-CONTRATO-QUE-NO-REGIA] recuadro sin revisar: {e}")
+    return info_tarifa
+
+
 def _agregar_banner_tarifa_post(
     db: Session,
     resultado,
@@ -1395,9 +1447,16 @@ def _agregar_banner_tarifa_post(
     val_obj: float,
     val_ac: float,
     req_id: str,
+    *,
+    fecha_servicio=None,
+    fecha_cierta: bool = False,
 ) -> None:
     """Si es glosa TA con CUPS extraíble, busca la tarifa y prefija el
-    banner HTML al dictamen para que el auditor vea los datos duros."""
+    banner HTML al dictamen para que el auditor vea los datos duros.
+
+    `fecha_servicio` es la misma con que se armó el dictamen (la del RIPS o, sin ella,
+    la del formulario), y `fecha_cierta` dice si salió del RIPS
+    (`_la_fecha_del_dictamen`)."""
     es_ta = (resultado.codigo_glosa or "").upper().startswith("TA")
     if not es_ta:
         return
@@ -1432,6 +1491,13 @@ def _agregar_banner_tarifa_post(
             # panel, no.
             motivo_glosa=tabla_excel or "",
         )
+        # 17-12-2026 (HUS0000583503, Dispensario): con la fecha del servicio, lo mismo
+        # que el análisis (`_la_tarifa_del_dia_del_servicio`). Sin esto, el recuadro y
+        # el panel mostraban «pactado» el contrato 440, que terminó el 30-07-2026, en
+        # servicios de octubre.
+        info_tarifa = _la_tarifa_del_dia_del_servicio(
+            info_tarifa, eps=eps, fecha=fecha_servicio, cierta=fecha_cierta, req_id=req_id
+        )
         if not info_tarifa.get("encontrada"):
             from app.services.tarifas_oficiales import tarifa_a_banner_dict
 
@@ -1440,6 +1506,8 @@ def _agregar_banner_tarifa_post(
                 info_tarifa = {
                     "encontrada": True,
                     "tarifa": oficial,
+                    # El contrato que se apartó por la fecha sigue nombrado (17-12-2026).
+                    "fila_apartada": info_tarifa.get("fila_apartada"),
                     "valor_facturado": val_fact,
                     "valor_objetado": val_obj,
                     "valor_reconocido": val_rec,
@@ -2196,6 +2264,7 @@ def _plata_del_escrito(
         raise HTTPException(422, lo_aceptado_pasa_lo_objetado(val_ac, val_obj))
 
     if con_banner_tarifa:
+        _fecha_srv, _fecha_cierta = _la_fecha_del_dictamen(resultado, data)
         _agregar_banner_tarifa_post(
             db,
             resultado,
@@ -2205,6 +2274,8 @@ def _plata_del_escrito(
             val_obj_codigo,
             val_ac,
             req_id,
+            fecha_servicio=_fecha_srv,
+            fecha_cierta=_fecha_cierta,
         )
 
     # Lo objetado que se leyó (del motor, del texto o de la fila), antes de que
@@ -4191,7 +4262,10 @@ def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
                 for nombre, valor in (
                     ("el valor facturado", facturado),
                     ("el valor objetado", objetado),
-                    ("la tarifa pactada", pactado),
+                    (
+                        "la tarifa de referencia" if _de_referencia(t) else "la tarifa pactada",
+                        pactado,
+                    ),
                 )
                 if not valor
             ],
@@ -4200,6 +4274,10 @@ def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
         # Si el código del contrato no es el mismo que el facturado, se dice:
         # el auditor tiene que saber que el cruce pasó por una homologación.
         "homologacion": homolog if homolog.get("aplicada") else None,
+        # 17-12-2026 (HUS0000583503): la del catálogo oficial es de referencia, no
+        # pactada (MG-06), y el contrato que no regía el día del servicio se nombra.
+        "es_referencia": _de_referencia(t),
+        "contrato_apartado": _el_contrato_apartado(info_tarifa) or None,
     }
 
 

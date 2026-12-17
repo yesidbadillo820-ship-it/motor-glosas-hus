@@ -103,8 +103,9 @@ def _fev(factura, total):
 
 
 def _autorizacion(aut, filas=(), estancia=None, afiliado="BENEFICIARIO (SISBEN-1)",
-                  regimen="SUBSIDIADO", doc=DOC):  # fmt: skip
-    """La autorización nueva de NUEVA EPS, con el tipo de afiliado y el régimen."""
+                  regimen="SUBSIDIADO", doc=DOC, tipo="CC", nacimiento=""):  # fmt: skip
+    """La autorización nueva de NUEVA EPS, con el tipo de afiliado y el régimen; con
+    nacimiento, el renglón «Edad: … Fecha Nacimiento: DD/MM/AAAA» que trae la de verdad."""
     renglones = ["Código", "Cantidad", "Descripción Servicio"]
     for cod, cant, desc in filas:
         renglones += [cod, str(cant), desc]
@@ -121,7 +122,9 @@ def _autorizacion(aut, filas=(), estancia=None, afiliado="BENEFICIARIO (SISBEN-1
         f"NUEVA E.P.S. S.A. - {regimen} SERVICIOS\nTIPO AFILIADO:\n{afiliado}\n"
         "TELEFONO AFILIADO: (7)-6000000\n"
         f"Autorizada el:\n25/11/2026\nN° Autorización: (POS) 5251-{aut}\nCódigo Eps:\n"
-        f"Afiliado:\nCC {doc}\nUbicación del paciente:\nHOSPITALIZACION\n{cuerpo}\n"
+        f"Afiliado:\n{tipo} {doc}\n"
+        + (f"Edad: 7 Fecha Nacimiento: {nacimiento}\n" if nacimiento else "")
+        + f"Ubicación del paciente:\nHOSPITALIZACION\n{cuerpo}\n"
         "Afiliado No Cancela Ningun Valor por concepto de Pago Moderador o Copago\n"
         "Autorizador: FULANO DE TAL\nAutorización Servicios\n"
         # El aviso legal nombra los dos regímenes: no dice cuál es el del paciente.
@@ -688,6 +691,176 @@ def test_sin_pde_y_sin_pdf(mod, tmp_path):
             "NO HAY PDF en la carpeta SOPORTES",
             mod.MAL,
         )
+    )
+
+
+# ---------------- «…y sean del paciente»: el tipo y la fecha de nacimiento ------------
+# Yesid, 17-12-2026, con la foto de HUS602250: el PDE y la factura traían el mismo número de
+# documento, pero el PDE decía RC y otra fecha de nacimiento, y la factura decía cédula. La
+# columna 3 decía «SÍ… y el PDE es del paciente», porque solo miraba el número. Las fechas
+# y los números de aquí son inventados.
+NACIO = "1990-07-04"  # la del JSON
+
+
+def _paquete_del_paciente(prime: Path, hojas_pde: list[str]) -> None:
+    rips = _rips("HUS700001", procedimientos=[("890701", "331960519", 1500000)])
+    rips["usuarios"][0]["fechaNacimiento"] = NACIO
+    pdfs = {
+        "FEV": [_fev("HUS700001", "1.500.000") + "\nFecha Nac 04/07/1990"],
+        "PDE": hojas_pde,
+    }
+    _paquete(prime, NOV, "ENV-240001-OK", "HUS700001", rips=rips, pdfs=pdfs)
+
+
+def _pde(tipo="CC", nacimiento="04/07/1990"):
+    return _autorizacion("331960519", [("890701", 1, "CONSULTA DE URGENCIAS")], tipo=tipo,
+                         nacimiento=nacimiento)  # fmt: skip
+
+
+def test_el_pde_con_otro_tipo_y_otra_fecha_de_nacimiento_no_cuadra(mod, tmp_path):
+    """En la letra del PDF, el otro tipo va en rojo, como en la revisión previa (P-332), y
+    lo dice la columna 3, no la lista de «lo que no es de la Hoja2». La otra fecha, desde la
+    (4), va por mirar y dice cuánto difiere (P-338)."""
+    _paquete_del_paciente(tmp_path / "Prime", [_pde("RC", "15/03/2019")])
+    vs, _ = _correr(mod, tmp_path, [_fila()])
+    v = vs[0]
+    assert _col(mod, v, 3) == (
+        "NO: EL PDE TRAE OTRO TIPO DE DOCUMENTO: dice RC (hoja 1), el RIPS CC — POR MIRAR: EL"
+        " PDE TRAE OTRA FECHA DE NACIMIENTO: dice 15-03-2019 (hoja 1), el RIPS 04-07-1990 (29"
+        " años de diferencia)",
+        mod.MAL,
+    )
+    pde = f"PDE_{NIT}_HUS700001.pdf"
+    assert [(h.tipo, h.archivo) for h in v.f.hallazgos if h.nivel == mod.rpn.ROJO] == [
+        (mod.rpn.TIPO_DOC_DISTINTO, pde),
+    ]
+    assert mod.rojos_fuera_de_las_8(v) == []
+    assert mod.resumen_columnas(v) == "no cuadra en la(s) columna(s) 3"
+
+
+def test_el_pde_que_tambien_trae_los_del_json_es_por_mirar(mod, tmp_path):
+    """Si el PDE escribe también el tipo y la fecha del JSON (en otra hoja), va en amarillo,
+    como en la revisión previa (P-332): hay que mirarlo."""
+    hoja2 = f"COMPROBADOR DE DERECHOS\nAfiliado:\nCC {DOC}\nEdad: 36 Fecha Nacimiento: 04/07/1990"
+    _paquete_del_paciente(tmp_path / "Prime", [_pde("RC", "15/03/2019"), hoja2])
+    vs, _ = _correr(mod, tmp_path, [_fila()])
+    assert _col(mod, vs[0], 3) == (
+        "POR MIRAR: EL PDE TRAE OTRO TIPO DE DOCUMENTO: dice RC (hoja 1) y también CC (hoja 2),"
+        " el RIPS CC; EL PDE TRAE OTRA FECHA DE NACIMIENTO: dice 15-03-2019 (hoja 1) y también"
+        " 04-07-1990 (hoja 2), el RIPS 04-07-1990 (29 años de diferencia)",
+        mod.MIRAR,
+    )
+
+
+def test_el_pde_con_los_datos_del_json_es_del_paciente(mod, tmp_path):
+    _paquete_del_paciente(tmp_path / "Prime", [_pde()])
+    vs, _ = _correr(mod, tmp_path, [_fila()])
+    assert _col(mod, vs[0], 3) == (
+        "SÍ: la autorización 331960519 del JSON está en el PDE con su código, y el PDE es del"
+        " paciente",
+        mod.BIEN,
+    )
+    assert [(s.tipo, s.nacimiento) for s in vs[0].f.soportes] == [
+        ("FEV", "04-07-1990"),
+        ("PDE", "04-07-1990"),
+    ]
+
+
+def test_la_otra_fecha_en_la_factura_no_va_en_la_columna_3(mod, tmp_path):
+    """Si el PDE cuadra con el JSON y la que no cuadra es la factura, la columna 3 dice SÍ.
+    Desde la (4) la fecha sola va en amarillo (P-338): queda en la hoja HALLAZGOS del
+    detalle y no sale en «lo que no es de la Hoja2», que cuenta los rojos."""
+    rips = _rips("HUS700001", procedimientos=[("890701", "331960519", 1500000)])
+    rips["usuarios"][0]["fechaNacimiento"] = NACIO
+    pdfs = {"FEV": [_fev("HUS700001", "1.500.000") + "\nFecha Nac 15/03/2019"], "PDE": [_pde()]}
+    _paquete(tmp_path / "Prime", NOV, "ENV-240001-OK", "HUS700001", rips=rips, pdfs=pdfs)
+    vs, _ = _correr(mod, tmp_path, [_fila()])
+    v = vs[0]
+    assert _col(mod, v, 3)[1] == mod.BIEN
+    assert [(h.tipo, h.nivel, h.archivo) for h in v.f.hallazgos
+            if h.tipo == mod.rpn.NACIMIENTO_DISTINTO] == [
+        (mod.rpn.NACIMIENTO_DISTINTO, mod.rpn.AMARILLO, f"FEV_{NIT}_HUS700001.pdf")
+    ]  # fmt: skip
+    assert mod.rojos_fuera_de_las_8(v) == []
+
+
+@pytest.mark.parametrize(
+    "detalle, esperado",
+    [
+        ("PDE_1.pdf: junto al documento 1 dice RC (hoja 1); el RIPS dice CC. Está en la letra"
+         " del PDF, no en OCR.", "dice RC (hoja 1), el RIPS CC"),
+        ("PDE_1.pdf: dice que nació el 15-03-2019 (hoja 3); el RIPS dice 04-07-1990. Esa hoja"
+         " es escaneada y se leyó con OCR: puede ser un error de lectura.",
+         "dice 15-03-2019 (hoja 3), el RIPS 04-07-1990 (leído con OCR)"),
+        ("PDE_1.pdf: junto al documento 1 dice TI (hoja 2); el RIPS dice CC. La hoja 2 es la"
+         " lista de chequeo del HUS (GFI-FAC-FO-04): es interna y no frena la radicación"
+         " (NE-20). Conviene corregirla.",
+         "dice TI (hoja 2), el RIPS CC (en la lista de chequeo del HUS)"),
+        ("un detalle de otra forma", "PDE_1.pdf"),
+        ("PDE_1.pdf: dice que nació el 07-07-1990 (hoja 1); el RIPS dice 04-07-1990. Diferencia"
+         " con el RIPS: 3 días. Está en la letra del PDF, no en OCR. Sola, no frena la"
+         " radicación (P-338).",
+         "dice 07-07-1990 (hoja 1), el RIPS 04-07-1990 (3 días de diferencia)"),
+        ("PDE_1.pdf: dice que nació el 01-01-1990 (hoja 2) y 04-07-2010 (hoja 3); el RIPS"
+         " dice 04-07-1990. Diferencias con el RIPS: 184 días y 20 años. Esas hojas son"
+         " escaneadas y se leyeron con OCR: puede ser un error de lectura. Sola, no frena la"
+         " radicación (P-338).",
+         "dice 01-01-1990 (hoja 2) y 04-07-2010 (hoja 3), el RIPS 04-07-1990 (184 días y 20"
+         " años de diferencia; leído con OCR)"),
+        ("PDE_1.pdf: en las primeras hojas el documento es 1000222334 y el del RIPS es"
+         " 1000222333: difieren en una cifra. Esa hoja es escaneada y se leyó con OCR: puede ser"
+         " un error de lectura. Mírelo.",
+         "dice 1000222334, el RIPS 1000222333 (difieren en una cifra; leído con OCR)"),
+    ],
+)  # fmt: skip
+def test_lo_que_dice_la_columna_3_de_cada_dato(mod, detalle, esperado):
+    h = mod.rpn.Hallazgo("HUS700001", mod.rpn.AMARILLO, mod.rpn.TIPO_DOC_DISTINTO, detalle,
+                         "PDE_1.pdf")  # fmt: skip
+    assert mod._dato_del_paciente(h) == esperado
+
+
+# --------------------------- versión (4): lo que salió de la corrida de las 205 ------
+# NUEVA EPS GLOSAS, 17-12-2026. Los números de aquí son inventados.
+
+_LISTA_CHEQUEO = (
+    "LISTA DE CHEQUEO DE FACTURA\nGFI-FAC-FO-04, Version 3\nGESTIÓN FINANCIERA\n"
+    f"Tipo Documento:\nTarjetaIdentidad\nNúmero Documento:\n{DOC}"
+)
+
+
+def test_la_lista_de_chequeo_dentro_del_pde_se_nombra_aparte(mod, tmp_path):
+    """15 de los 16 PDE con «otro tipo» de la corrida eran la lista de chequeo del HUS
+    (GFI-FAC-FO-04) metida en el PDF del PDE, y la columna 3 decía «EL PDE TRAE OTRO TIPO»
+    aunque la autorización traía el del RIPS. Es interna: por mirar (NE-20)."""
+    _paquete_del_paciente(tmp_path / "Prime", [_pde(), _LISTA_CHEQUEO])
+    vs, _ = _correr(mod, tmp_path, [_fila()])
+    assert _col(mod, vs[0], 3) == (
+        "POR MIRAR: LA LISTA DE CHEQUEO DEL HUS (DENTRO DEL PDE) TRAE OTRO TIPO DE DOCUMENTO:"
+        " dice TI (hoja 2) y también CC (hoja 1), el RIPS CC",
+        mod.MIRAR,
+    )
+
+
+def test_el_documento_del_pde_con_una_cifra_distinta_leido_con_ocr(mod, tmp_path, monkeypatch):
+    """Como HUS587009: el PDE escaneado dice, por el OCR, un número con una cifra distinta,
+    y no el del RIPS. La columna 3 decía «NO: EL PDE ES DE OTRO PACIENTE»; desde la (4) dice
+    que se parece, por mirar (P-339)."""
+    hoja2 = "COMPROBADOR DE DERECHOS\nAfiliado:\nCC 1000222334"
+    _paquete_del_paciente(tmp_path / "Prime", [_pde().replace(DOC, ""), hoja2])
+    leer = mod.rpn.leer_primeras_hojas
+
+    def como_escaneado(ruta, *a, **k):  # el PDE con la letra que deja el OCR del escáner
+        dato = leer(ruta, *a, **k)
+        if ruta.name.startswith("PDE"):
+            dato["como"] = [mod.rpn.OCR_ESCANER] * len(dato["como"])
+        return dato
+
+    monkeypatch.setattr(mod.rpn, "leer_primeras_hojas", como_escaneado)
+    vs, _ = _correr(mod, tmp_path, [_fila()])
+    assert _col(mod, vs[0], 3) == (
+        "POR MIRAR: EL DOCUMENTO DEL PDE SE PARECE AL DEL RIPS: dice 1000222334, el RIPS"
+        " 1000222333 (difieren en una cifra; leído con OCR)",
+        mod.MIRAR,
     )
 
 

@@ -48,6 +48,10 @@ from app.models.db import (
 #: `app/api/routers/bots.py` (SEGUNDOS_PARA_DARLO_POR_APAGADO); una prueba lo exige.
 SEGUNDOS_SIN_LATIDO = 90
 
+#: Lo más que la ventana muestra del motivo del robot. 17-12-2026, HUS0000582761: con 600
+#: letras se cortaba la lista de las 96 objeciones del SIMED y no se veía lo del motor.
+LARGO_DEL_MOTIVO = 2000
+
 #: Cómo se llama el portal en la ventana.
 NOMBRE_DEL_PORTAL = {
     "FOMAG": "Horus (FOMAG)",
@@ -253,7 +257,7 @@ def como_va(db: Any, glosa: Any) -> dict:
                 "id": libro.id,
                 "estado": libro.estado or "",
                 "radicado_numero": libro.radicado_numero or "",
-                "ultimo_error": (libro.ultimo_error or "")[:600],
+                "ultimo_error": (libro.ultimo_error or "")[:LARGO_DEL_MOTIVO],
                 "radicado_en": _iso(libro.radicado_en),
             }
             if libro is not None
@@ -264,7 +268,7 @@ def como_va(db: Any, glosa: Any) -> dict:
                 "id": corrida.id,
                 "estado": corrida.estado or "",
                 "progreso": (corrida.progreso or "")[:300],
-                "error": (corrida.error or "")[:600],
+                "error": (corrida.error or "")[:LARGO_DEL_MOTIVO],
                 "ensayo": glosa_que_pidio_la_ventana(corrida) is None,
                 "gi": str(datos.get("gi") or ""),
                 "creado_en": _iso(corrida.creado_en),

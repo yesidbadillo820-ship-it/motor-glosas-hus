@@ -4654,6 +4654,10 @@ class EnviarCorreoInput(BaseModel):
     # PN-92 (30-11-2026): el Excel que mandó la entidad (SANITAS), en base64, si su
     # plantilla lo pide. El motor lo llena otra vez con la Bandeja y lo pega al correo.
     excel_b64: Optional[str] = Field(default=None, max_length=28_000_000)
+    # G-79 (17-12-2026, HUS0000578311 de FAMISANAR): el escrito quedó NO LISTO y Yesid
+    # decidió mandarlo así: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR». Con
+    # esto el motor lo envía igual y deja anotado que lo decidió el gestor.
+    aunque_no_listo: bool = False
 
 
 @router.post("/{glosa_id}/enviar-correo")
@@ -4710,6 +4714,7 @@ def enviar_correo_de_la_respuesta(
             para=data.para,
             confirmo_direcciones=data.confirmo_direcciones,
             excel=excel,
+            aunque_no_listo=data.aunque_no_listo,
         )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))

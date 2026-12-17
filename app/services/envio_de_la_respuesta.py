@@ -940,9 +940,14 @@ def enviar_la_respuesta(
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
     excel: Optional[bytes] = None,
+    aunque_no_listo: bool = False,
 ) -> ResultadoDelEnvio:
     """Envía la respuesta de la glosa a su entidad (o la prueba al mismo buzón), guarda
     la evidencia y, si es de verdad, la deja radicada con el GI y arma su carpeta.
+
+    `aunque_no_listo` (G-79, 17-12-2026): el gestor decidió enviarla aunque el escrito
+    esté NO LISTO PARA RADICAR. Salta solo ese freno; lo demás sigue igual, y la
+    radicación y la auditoría dicen que se envió así por decisión suya.
 
     `para`: las direcciones que el gestor dejó marcadas (`a_quienes`); sin ellas, todas.
     `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha. Desde
@@ -965,6 +970,7 @@ def enviar_la_respuesta(
         para=para,
         confirmo_direcciones=confirmo_direcciones,
         excel=excel,
+        aunque_no_listo=aunque_no_listo,
     )
 
 
@@ -1173,10 +1179,13 @@ def _el_buzon_listo(buzon: Optional[Buzon], prueba: bool) -> Buzon:
 
 
 def _lo_que_la_frena(
-    db: Session, glosa: Any, entidad: str, reenviar: bool
+    db: Session, glosa: Any, entidad: str, reenviar: bool, aunque_no_listo: bool = False
 ) -> Optional[tuple[str, str, str]]:
     """Por qué esta glosa no sale a la entidad: (motivo, el mensaje de cuando es una
-    sola, lo corto para la lista del paquete). None si sale."""
+    sola, lo corto para la lista del paquete). None si sale.
+
+    Con `aunque_no_listo` (G-79) no frena el escrito NO LISTO: lo decidió el gestor. El
+    borrador sin liberar, lo ya radicado y lo ya enviado siguen frenando."""
     from app.services import veredicto_guardado
     from app.services.auto_pilot_worker import ESTADO_CUARENTENA
     from app.services.radicacion_eps import esta_radicada_ante_la_entidad
@@ -1188,11 +1197,12 @@ def _lo_que_la_frena(
             "libérelo primero («Liberar»). Sin ese clic no sale a la entidad.",
             "es un borrador del piloto automático sin liberar",
         )
-    if veredicto_guardado.leer(glosa).get("estado") == veredicto_guardado.NO_LISTO:
+    no_listo = veredicto_guardado.leer(glosa).get("estado") == veredicto_guardado.NO_LISTO
+    if no_listo and not aunque_no_listo:
         return (
             "NO_LISTO",
             "El escrito está NO LISTO PARA RADICAR: arréglelo antes de enviarlo a la "
-            "entidad. La prueba al buzón sí se puede.",
+            "entidad, o envíelo igual si usted así lo decide. La prueba al buzón sí se puede.",
             "el escrito está NO LISTO PARA RADICAR",
         )
     # 27-11-2026 (FOMAG HUS0000580849): el LISTO guardado puede ser de los frenos de otro
@@ -1200,7 +1210,7 @@ def _lo_que_la_frena(
     # (`frenos_de_hoy`), y si no pasa queda NO LISTO en la Bandeja, con el motivo.
     from app.services.frenos_de_hoy import motivo_para_no_enviar
 
-    hoy = motivo_para_no_enviar(db, glosa)
+    hoy = None if aunque_no_listo else motivo_para_no_enviar(db, glosa)
     if hoy:
         return (
             "NO_LISTO",
@@ -1419,6 +1429,7 @@ def _enviar(
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
     excel: Optional[bytes] = None,
+    aunque_no_listo: bool = False,
 ) -> ResultadoDelEnvio:
     """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
     (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
@@ -1473,8 +1484,19 @@ def _enviar(
     b = _el_buzon_listo(buzon, prueba)
     gi = cg.consecutivo_valido(consecutivo)
 
+    # G-79: lo que frenaba cada escrito cuando el gestor decidió enviarlo igual.
+    sin_listo: dict[int, str] = {}
+    if not prueba and aunque_no_listo:
+        for g in glosas:
+            frena = lo_que_frena_el_escrito(db, g)
+            if frena:
+                sin_listo[g.id] = frena
     if not prueba:
-        frenos = [(g, f) for g in glosas if (f := _lo_que_la_frena(db, g, entidad, reenviar))]
+        frenos = [
+            (g, f)
+            for g in glosas
+            if (f := _lo_que_la_frena(db, g, entidad, reenviar, aunque_no_listo))
+        ]
         if frenos and una:
             motivo, mensaje, _ = frenos[0][1]
             raise NoSeEnvia(mensaje, motivo=motivo)
@@ -1549,6 +1571,26 @@ def _enviar(
     error: Optional[Exception] = None
     for g in glosas:
         try:
+            if g.id in sin_listo:
+                quien = usuario.nombre or usuario.email or "el gestor"
+                dejar_radicada(
+                    db,
+                    g,
+                    usuario,
+                    gi,
+                    f"{observacion}. Se envió con el escrito NO LISTO PARA RADICAR por "
+                    f"decisión de {quien} (G-79): {sin_listo[g.id]}",
+                )
+                _anotar_en_auditoria(
+                    db,
+                    usuario,
+                    g,
+                    "ENVIADA_NO_LISTA_POR_DECISION_DEL_GESTOR",
+                    correo.message_id or "",
+                    f"Enviada a {entidad} con el GI {gi} aunque el escrito estaba NO LISTO, "
+                    f"por decisión de {quien}: {sin_listo[g.id]}",
+                )
+                continue
             dejar_radicada(db, g, usuario, gi, observacion)
         except Exception as e:  # noqa: BLE001 — el correo salió; se dice qué falta
             logger.exception(f"Glosa {g.id}: el correo salió pero no quedó radicada")

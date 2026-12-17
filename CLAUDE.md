@@ -204,6 +204,18 @@ Después de leer `BITACORA.md` y la carpeta `bitacora/`, la PRIMERA respuesta de
   (`tools/verificar_cuv_notas.py`) — el portal acepta notas con CUV inválido
   pero quedan mal radicadas.
 - Antes de un cargue masivo con un robot, correr un piloto de 1 factura.
+- **Un PR se manda solo cuando está al 100 % para fusionarlo, nunca antes** (G-77 de
+  `docs/DECISIONES_DEL_AUDITOR.md`). Lo pidió Yesid el 17-12-2026:
+  «vamos hacer una cosa y dejalo como regla solo enviame un PR cuando ya este al 100%
+  para fusionarlo nunca antes de eso».
+  Al 100 % quiere decir:
+  - la batería completa dio VERDE sobre el último código;
+  - adentro van las pruebas, la documentación y la bitácora;
+  - la rama está al día con `motor-glosas` y no tiene conflictos.
+
+  Antes de eso, el trabajo va subido en su rama, sin PR. Ya abierto, no se le sube nada
+  más, salvo un arreglo que pida la batería: cada subida a un PR gasta minutos de
+  GitHub, y los gratis del mes se acabaron por tantos PR pequeños.
 - **Una nota de bitácora no justifica un PR propio.** Se deja commiteada en la
   rama y viaja con el siguiente cambio de código. (Lo cuestionó Yesid el
   05-10-2026, con razón: el #868 traía 13 renglones de bitácora y gastó en
