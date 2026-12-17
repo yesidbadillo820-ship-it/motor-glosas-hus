@@ -180,6 +180,22 @@ hojas:
 Al recalcularlo no dio ningún error en sus 15 fórmulas. Otro script comprobó
 que da las mismas cifras y las mismas facturas que el Word.
 
+**La respuesta que se subió, en una columna (17-12).** El auditor: «coloca en
+una columna la respuesta que se le dio a cada factura y que fue lo que se
+subio». Se le agregó al Excel la columna «Respuesta que se subió a SIIFA el
+07-12-2026», en RATIFICADAS (con la tácita) y en LEVANTADAS. El Word quedó
+igual.
+- El texto sale del archivo de cargue. SIIFA confirma el código (RE9601) y la
+  fecha (07-12), pero el informe de estado no trae el texto guardado. La hoja
+  lo dice.
+- Todas llevan RE9601. Las 163 levantadas llevan el texto del contrato
+  IBUGCU-1713. De las 44 ratificadas, 37 llevan ese mismo texto y 3 el del
+  paciente activo en ADRES. Las otras 4 tienen varias devoluciones con
+  respuestas distintas, y van todas, cada una con su causal.
+- Un script aparte comprobó las 208 facturas contra el archivo de cargue:
+  cada celda trae exactamente lo que se subió a esa factura, ni más ni menos.
+- Quedó listo para imprimir: horizontal y ajustado al ancho de la hoja.
+
 **Cómo se comprobó.** Un script aparte, que no usa el que sacó las cifras,
 volvió a contar todo desde los Excel:
 - dio los mismos 51.984 registros, las mismas 561 facturas y los mismos
