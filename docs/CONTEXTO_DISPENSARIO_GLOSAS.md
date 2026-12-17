@@ -71,7 +71,11 @@ Cómo empareja cada objeción del SIMED con su renglón del motor:
   mismo servicio tiene dos glosas con escritos distintos (la UCI con una CL0101 y una
   TA0101), desempata el código de la glosa, y si no se ve, el renglón que vale lo mismo.
   Si la grilla no deja ver el servicio, el robot abre la ventana de cada objeción sin
-  escribir nada, lo lee ahí y la cierra sin «Confirmar». (17-12-2026, HUS0000582761: el
+  escribir nada, lo lee ahí y la cierra sin «Confirmar». Si una ventana todavía está
+  cargando, la lee otra vez. Si aun así hasta 6 objeciones no dicen su servicio, cada una
+  va con el servicio al que le falta justo su plata, solo si hay una sola manera de que
+  todos queden al peso (17-12-2026, 13:10: la #1 de la HUS0000582761, $ 1.369.390, era lo
+  que le faltaba a la CL0101 de la UCI). (17-12-2026, HUS0000582761: el
   SIMED tenía 96 objeciones y el motor los 36 renglones del DGH; la terapia respiratoria
   eran 47 objeciones de $ 8.549 y 12 renglones de $ 35.951 y $ 6.342. Lo propuso Claude,
   G-75.);

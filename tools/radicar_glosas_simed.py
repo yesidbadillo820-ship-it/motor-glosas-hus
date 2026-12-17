@@ -464,6 +464,56 @@ def _de_que_servicio(objecion: ObjecionDelSimed, servicios: list[_Servicio]) -> 
     return cuales
 
 
+#: Cuántas objeciones sin servicio se reparten por la plata que les falta a los servicios.
+#: Con más, no se adivina.
+MAXIMO_SIN_SERVICIO = 6
+
+
+def _por_lo_que_falta(
+    objeciones: list[ObjecionDelSimed],
+    servicios: list[_Servicio],
+    de: dict[int, int],
+    sueltas: list[int],
+) -> Optional[dict[int, int]]:
+    """Las objeciones que no dejaron ver su servicio, cada una con el servicio al que le
+    falta justo su plata. Solo si hay una sola manera de repartirlas y cada servicio queda
+    al peso; si no, None.
+
+    17-12-2026, HUS0000582761 (trabajo de las 13:10): el robot leyó las 96 ventanas y 95
+    dijeron su servicio, con la plata de cada uno al peso. La #1 ($ 1.369.390) no lo dijo,
+    y era justo lo que le faltaba a la CL0101 de la UCI ($ 1.369.390)."""
+    if not sueltas or len(sueltas) > MAXIMO_SIN_SERVICIO:
+        return None
+    falta: dict[int, int] = {}
+    for i, s in enumerate(servicios):
+        puesto = sum(objeciones[j].objetado or 0 for j, k in de.items() if k == i)
+        if puesto > s.total:
+            return None  # a este servicio ya le sobra plata: algo no cuadra
+        if puesto < s.total:
+            falta[i] = s.total - puesto
+    maneras: list[dict[int, int]] = []
+
+    def repartir(n: int, asignado: dict[int, int]) -> None:
+        if len(maneras) > 1:
+            return
+        if n == len(sueltas):
+            if all(v == 0 for v in falta.values()):
+                maneras.append(dict(asignado))
+            return
+        j = sueltas[n]
+        valor = objeciones[j].objetado or 0
+        for i in list(falta):
+            if 0 < valor <= falta[i]:
+                falta[i] -= valor
+                asignado[j] = i
+                repartir(n + 1, asignado)
+                falta[i] += valor
+                del asignado[j]
+
+    repartir(0, {})
+    return maneras[0] if len(maneras) == 1 else None
+
+
 def _por_servicio(
     objeciones: list[ObjecionDelSimed], escritos: list[Escrito]
 ) -> tuple[Optional[list[tuple[ObjecionDelSimed, Escrito]]], str]:
@@ -495,11 +545,25 @@ def _por_servicio(
     if len(sin_servicio) == len(objeciones):
         return None, "El SIMED no deja ver de qué servicio es cada objeción."
     if sin_servicio:
-        muestra = ", #".join(map(str, sin_servicio[:8]))
-        return None, (
-            f"De {len(sin_servicio)} objeción(es) no se ve el servicio (#{muestra}"
-            + ("…" if len(sin_servicio) > 8 else "")
-            + ")."
+        sueltas = [j for j, o in enumerate(objeciones) if o.num in sin_servicio]
+        por_lo_que_falta = _por_lo_que_falta(objeciones, servicios, de, sueltas)
+        if por_lo_que_falta is None:
+            muestra = ", #".join(map(str, sin_servicio[:8]))
+            return None, (
+                f"De {len(sin_servicio)} objeción(es) no se ve el servicio (#{muestra}"
+                + ("…" if len(sin_servicio) > 8 else "")
+                + "), y la plata que les falta a los servicios no dice de cuál es."
+            )
+        de.update(por_lo_que_falta)
+        logger.info(
+            "  De "
+            + ", ".join(
+                f"la #{objeciones[j].num} ({_plata(objeciones[j].objetado)})"
+                for j in sorted(por_lo_que_falta, key=lambda j: objeciones[j].num)
+            )
+            + " no se vio el servicio: es la plata que le faltaba, al peso, a "
+            + ", ".join(sorted({servicios[i].nombre() for i in por_lo_que_falta.values()}))
+            + "."
         )
     for i, s in enumerate(servicios):
         simed = sum(objeciones[j].objetado or 0 for j, k in de.items() if k == i)
@@ -806,14 +870,35 @@ _SOLO_LO_QUE_SE_LEE = """el => {
 }"""
 
 
-def lo_que_dice_la_ventana(ctx) -> str:
-    """Lo que la ventana abierta de una objeción dice de la glosa, en una sola línea."""
+#: Cuántas veces se lee la ventana hasta que deja de crecer, y cada cuánto (segundos).
+LECTURAS_DE_LA_VENTANA = 4
+PAUSA_ENTRE_LECTURAS = 0.7
+
+
+def _leer_la_ventana(ctx) -> str:
     try:
         texto = ctx.locator("body").first.evaluate(_SOLO_LO_QUE_SE_LEE, timeout=4000)
     except Exception as e:  # noqa: BLE001 — sin el texto no se sabe el servicio
         logger.warning(f"    (no se pudo leer la ventana: {type(e).__name__})")
         return ""
     return re.sub(r"\s+", " ", str(texto or "")).strip()
+
+
+def lo_que_dice_la_ventana(ctx) -> str:
+    """Lo que la ventana abierta de una objeción dice de la glosa, en una sola línea.
+
+    17-12-2026, HUS0000582761: de las 96 ventanas, la primera no dijo su servicio. La
+    ventana abre antes de terminar de cargar lo que muestra: se lee otra vez, hasta que
+    deja de crecer."""
+    texto = _leer_la_ventana(ctx)
+    for _ in range(LECTURAS_DE_LA_VENTANA - 1):
+        time.sleep(PAUSA_ENTRE_LECTURAS)
+        otra = _leer_la_ventana(ctx)
+        if texto and len(otra) <= len(texto):
+            break  # ya no crece: terminó de cargar
+        if len(otra) > len(texto):
+            texto = otra
+    return texto
 
 
 def con_lo_que_dice_cada_ventana(
