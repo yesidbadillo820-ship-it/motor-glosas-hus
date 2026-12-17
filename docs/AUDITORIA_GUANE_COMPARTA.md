@@ -2139,6 +2139,62 @@ SHA-256 que empieza por `bd5a3767df0b`). No está en el repositorio.
   2021 se compararon con la lista de cada año. Una columna cambiada y un Excel que no es del
   cruce se notan con «NO PUDE REVISAR».
 
+### El mapa de vínculos, como Maltego (17-12)
+
+Yesid preguntó por Maltego, un programa que investiga con información pública y dibuja las
+relaciones entre los datos. Claude ofreció armarle un Excel para cargarle, y él contestó el
+17-12-2026: «SI HAGALO». Enseguida preguntó: «PODRIAMOS HACER ALGO COMO MALTEGO ACA?». Las dos
+cosas salen de un solo programa, `MAPA_DE_VINCULOS_COMPARTA.py` (versión 2026-12-17.1, huella
+SHA-256 que empieza por `a4baf3e83915`). Se entregó por el chat y no está en el repositorio.
+
+**Qué hace.** Lee el Excel del cruce de radicación más nuevo y deja, al lado, una carpeta
+`MAPA_DE_VINCULOS_<fecha>` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`. Adentro quedan dos cosas.
+
+`MAPA_DE_VINCULOS.html`, que se abre con doble clic y sin internet:
+- Cada glosada es un punto. Su color dice lo que dicen las hojas de radicación, y su tamaño,
+  lo que está en juego.
+- Cada glosada va unida a cinco clases de puntos:
+  - las fechas en que Comparta la radicó;
+  - la fecha de la hoja ESCANER;
+  - el consecutivo que comparte con otras glosadas;
+  - los NIT de otra IPS con el mismo número;
+  - las hojas sin NIT.
+- Trae cinco vistas:
+  - las 679 que no salen radicadas con el NIT de la Clínica;
+  - las radicadas, por fecha;
+  - las fechas en día no hábil;
+  - las que tienen otra fecha en la ESCANER;
+  - las de varias fechas.
+- Como en Maltego, se busca una factura, un NIT, una fecha o un consecutivo. El doble clic
+  abre los vecinos. El clic muestra la ficha, con el archivo, la hoja y el renglón de donde
+  sale cada dato.
+- Marca con ⚠ dos cosas:
+  - las fechas en sábado, domingo o festivo de Colombia;
+  - los NIT de otra IPS cuya factura lleva las mismas letras que la de la Clínica (por
+    ejemplo, «CGU»). Eso no prueba nada solo, pero vale mirarlo a mano.
+
+Las tablas para Maltego Graph (Desktop): `MALTEGO_COMPARTA.xlsx`, con su hoja LEEME, y dos
+CSV. Se importan con «Import a 3rd Party Table», con la conexión «Tree». La versión de
+Maltego para navegador no importa archivos.
+
+**Lo que no hace:**
+- No escribe en el Excel del cruce. No usa las columnas con el texto del renglón, así que no
+  lleva nombres de pacientes.
+- La librería que dibuja el mapa va adentro de la página (vis-network 9.1.9, licencia Apache
+  2.0 o MIT). No se pide nada a internet, y los datos no salen del PC (GC-03).
+- Guarda una copia de sí mismo en `13_HERRAMIENTAS_Y_SCRIPTS`.
+
+**Cómo se probó:**
+- Con los dos Excel de prueba de la revisión. Las cuentas del mapa cuadran a mano.
+- Con un Excel inventado del tamaño del real (1.741 glosadas y 4.758 renglones), armado con el
+  `exportar` del propio programa y abierto en Chromium:
+  - cada vista tarda de medio segundo a 4 segundos;
+  - no hubo errores ni pedidos a internet;
+  - se probó también en modo oscuro.
+- Con un Excel sin glosadas, uno con una columna cambiada, uno que no es del cruce, uno que no
+  existe y uno con una glosada que repite el número de otra. Cada uno lo dice.
+- **No probado:** con el Excel de verdad. Lo corre Yesid.
+
 ### Las carpetas de evidencia por factura (17-12)
 
 Yesid, el 17-12-2026: «lo que sigue es todo lo que evidenciamos lo saquemos en carpetas,
