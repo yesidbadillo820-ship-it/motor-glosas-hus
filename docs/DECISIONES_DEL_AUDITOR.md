@@ -10240,6 +10240,31 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - *Lo propone Claude, sin confirmar:* que los informes siguientes de esta auditoría
     salgan igual, con la fecha del día en el nombre.
   *(10-12-2026 · chat de ese día)*
+- **GC-11 · El Excel de factura por factura, con el formato del de SIIFA (17-12-2026).**
+  - Sus palabras, al subir `ESTADO_SIIFA_GLOSAS_Y_DEVOLUCIONES_ISABU_17DIC.xlsx`, que le había
+    sacado otro chat: «tambien quiero un excel con la factura por factura de lo que se
+    evidencio de cada una como este excel».
+  - → *Sin preguntar:* lo que se evidenció de cada glosada sale también en un Excel con el
+    formato de ese, `EVIDENCIA_FACTURA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`:
+    - la hoja RESUMEN, con un cuadro por tema: cada fila dice qué es, qué quiere decir y en
+      qué hoja está el detalle, con las facturas, la plata y el total en fórmulas;
+    - una hoja por grupo, con el título arriba, una nota debajo y una fila por factura (N.º,
+      factura, plata…), los títulos en azul oscuro, fijos y con filtro;
+    - lo que se evidenció de cada factura, en palabras, en una columna ancha.
+  - *Lo aplicó Claude:* sale con el mismo comando de las matrices de GC-05
+    (`tools\MATRICES_AUDITORIA.cmd`), con una hoja TODAS además de las de cada grupo.
+  - *Lo propone Claude, sin confirmar:* que los demás Excel de factura por factura de esta
+    auditoría salgan igual.
+  *(17-12-2026 · chat de ese día · `tools/auditoria_documental/matrices_de_la_auditoria.py`)*
+- **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
+  - Yesid aprobó hacerlas después del informe: «Sí, después del informe».
+  - Se arman con un solo comando, `tools\MATRICES_AUDITORIA.cmd`, que junta los Excel que ya
+    dejaron las demás herramientas, sin volver a leer los orígenes. Cada matriz va en su
+    carpeta de GC-01 y dice en su hoja Léame de dónde sale cada columna.
+  - Cada factura lleva un identificador interno (F-0001…) además de su número (GC-03), y
+    las matrices no copian frases de las páginas.
+  - El detalle está en `docs/AUDITORIA_GUANE_COMPARTA.md`, en «Las matrices de GC-05 y el
+    Excel de factura por factura».
 - **Cómo quedó aplicado el 16-12 (lo propuso Claude): el NAS de Comparta es el origen 5.**
   - Yesid lo pidió así: «aca tengo una carpeta y dentro de ella informacion que nos ayude a
     verificar lo que sea un docuemnto lo que sea que nos ayude como prueba para lo que
