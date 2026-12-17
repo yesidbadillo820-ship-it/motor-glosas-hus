@@ -244,6 +244,9 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             "las mismas objeciones, no la radica: queda para una persona. PRIMERO el "
             "ensayo, después el PILOTO de 1 factura."
         ),
+        # 17-12-2026, HUS0000582761: 96 objeciones, cada una con su PDF y, si la grilla no
+        # deja ver el servicio, una vuelta antes para leerlo. En 60 minutos no cabía.
+        limite_minutos=180,
     ),
     _b(
         # 09-12-2026 (G-63): «no, la idea es que se radique todo desde el motor como ya se
