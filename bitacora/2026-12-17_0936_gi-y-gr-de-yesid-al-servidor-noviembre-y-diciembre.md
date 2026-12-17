@@ -407,6 +407,43 @@ muestre la búsqueda.
   - No hay nada del 01-12 de ninguna de las dos. Si la 582761 no se mandó, ya pasó su
     fecha: el 14-12 según Cartera y el 16-12 según el motor.
 
+**Su registro, y «actualiza el Excel con estos GI» (17-12, tarde).** Yesid no contestó lo
+de la 582761. Subió su registro (`GI - GR - DEV.xlsx`, hojas GI, GR y DEV) y pidió «POR EL
+MOMENTO ENTONCES ACTUALIZA EL EXCEL CON ESTOS GI SOLO LOS DE YESID NO MAS LOS DEMAS DEJALOS
+TAL CUAL». Quedó en OT-10. El registro trae gestor, fecha, consecutivo y entidad, **pero no
+la factura**. Lo que salió del cruce con el control de noviembre (hecho aquí, con el plan
+de las 10:32):
+- **Los 19 GI suyos que van en el control de noviembre ya están**, en sus 886 facturas y
+  solo en sus filas: 5701, 5738, 5751, 5755, 5766, 5780, 5781, 5782, 5784, 5785, 5794,
+  5795, 5796, 5803, 5808, 5826, 5829, 5882 y 5883. No hay nada que agregar.
+- Los demás GI suyos (código 33) desde octubre no van en noviembre:
+  - el 5595, y los del 03-11 y el 06-11 (5663, 5664, 5665, 5678, 5679 y los GR 2275 y
+    2276), van en el control de octubre;
+  - el 5783 es la de SALUD MIA que quedó a nombre de Karen, y se dejó así;
+  - **el 5881** (Dispensario, 16-12) es el de la 583503, según su carpeta: SIMED, 17-12 a
+    las 9:58. En el control esa factura tiene el 5796, porque Yesid dijo que el 5796 sí se
+    usó.
+- Cinco GI tienen en el control otra fecha que en el registro:
+
+  | GI | Control (día en que se notificó) | Registro (día en que se sacó el GI) |
+  |---|---|---|
+  | 5751 | 25-11, GENESIS | 24-11 |
+  | 5755 | 27-11, correo | 26-11 |
+  | 5808 | 01-12, SIMED | 04-12 |
+  | 5829 | 10-12, SIE | 09-12 |
+  | 5883 | 17-12, Horus | 16-12 |
+
+  No es error: el control lleva el día del aviso a la entidad, con su constancia (DS-21).
+- **Las 9 que siguen sin GI** no tienen ninguno en el registro:
+  - no hay GI suyo de SURA ni de CAPRESOCA;
+  - de MUTUAL solo está el 5679, de antes de esa glosa;
+  - los de SANITAS (5785), SALUD MIA (5783), FAMISANAR (5803 y 5882) y el Dispensario ya
+    son de otras facturas.
+
+  La FAMISANAR 578311 podría haber ido con el 5882, pero eso no consta. **Suman
+  $ 99.935.755, y según el control vencían entre el 24-11 y el 15-12.** Si no se
+  contestaron, ya están vencidas.
+
 **Cómo se arman (G-58 y G-59, sin preguntar).**
 - En la Bandeja nueva, «Marcar radicada» de cada factura pide el radicado, la fecha, el GI
   y la evidencia, y el motor arma `Documentos\<GI>` con SOPORTES y el `<GI>.pdf` con
@@ -442,6 +479,10 @@ muestre la búsqueda.
     constancia del envío.
 - **Urgente:** que Yesid diga si la HUS0000582761 (Dispensario, $ 8.832.193) se mandó al
   SIMED. En su PC no hay ningún envío, y si no se mandó ya venció.
+- **Urgente:** las 9 sin GI ($ 99.935.755), que según el control vencían entre el 24-11 y
+  el 15-12. Su registro no tiene GI para ninguna.
+- Que Yesid diga si la 583503 pasa al GI-33-5881 (17/12/2026, PLATAFORMA), que es con el
+  que salió por SIMED. Hoy tiene el 5796, porque él dijo que el 5796 sí se usó.
 - La fecha de la PPL HUS0000577048 en el control: 30/11/2026, cuando SIAIS la recibió el
   01-12 (confirmado con sus siete reportes). Corregirla lo decide Yesid.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.

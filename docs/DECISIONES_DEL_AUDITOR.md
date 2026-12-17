@@ -4226,6 +4226,16 @@ fue precisando. Lo propio de cada entidad está en su frente.
       → *Sin preguntar:* la factura sigue en el GI-33-5701-2026, con lo que ya tiene en el
       control (11/11/2026, PLATAFORMA), y ese pantallazo queda en SOPORTES. No se vuelve a
       pedir que la busque en VCO.
+    - **Su registro de consecutivos (17-12, chat).** Subió `GI - GR - DEV.xlsx` y pidió:
+      «POR EL MOMENTO ENTONCES ACTUALIZA EL EXCEL CON ESTOS GI SOLO LOS DE YESID NO MAS LOS
+      DEMAS DEJALOS TAL CUAL». → *Sin preguntar:* los GI de su registro van al control
+      solo en sus filas; las de los otros gestores no se tocan (G-70).
+      - *Lo vio Claude en el registro:* trae gestor, fecha, consecutivo y entidad, pero no
+        la factura.
+      - *Lo propuso Claude, falta que lo confirme:* un GI del registro se pone en una
+        factura solo si se sabe a cuál va. La FECHA del registro es el día en que se sacó el
+        GI. La del control (FECHA NOTIFICACION ENTIDAD) es el día en que se notificó a la
+        entidad, con su constancia (DS-21), y no se cambia por la del registro.
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
