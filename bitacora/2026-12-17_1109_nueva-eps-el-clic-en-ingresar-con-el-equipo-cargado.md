@@ -45,24 +45,28 @@ robots que contestan glosas desde «Marcar radicada» (`app/services/bots_hus.py
 robots que radican facturas, en cambio, abren la ventana para que la persona entre:
 `radicar_coosalud_portal.py` y `radicar_nueva_eps.py`. G-76 no se tocó.
 
+**La verificación completa, todo junto** (main 1379dfae, que ya trae el #1550, este
+arreglo y el #1554):
+- Con el #1554 en su versión 8: ROJO por 2 de 41.286 pruebas (17-12-2026, de 16:41 a
+  17:12 UTC). Las dos son del aviso de versión nueva de la página del dictamen
+  (`tests/test_frontend/test_la_pagina_se_recarga_sola.py`, `dictamen_escritorio`):
+  «Timeout 20000ms… #sds-version-aviso». Es la prueba inestable que se estudió el 14-12
+  y quedó quieta por orden de Yesid. Corrido solo, ese archivo pasa entero (75 de 75), y
+  las pruebas de NUEVA EPS pasaron todas. La prueba nueva del clic en «Ingresar» pasó.
+- Con el #1554 en su versión 9: VERDE. 41.308 pruebas pasaron, 95 se saltaron y ninguna
+  falló (17-12-2026, de 17:20 a 17:49 UTC). Esta vez las 2 del aviso pasaron.
+
 #### PENDIENTE
 
-- La verificación completa con lo del día, el #1550 y este arreglo, todo junto: ROJO por
-  2 de 41.286 pruebas (17-12-2026, de 16:41 a 17:12, sobre main 1379dfae más el #1553 y
-  el #1554 en su versión 8). Las dos son del aviso de versión nueva de la página del
-  dictamen (`tests/test_frontend/test_la_pagina_se_recarga_sola.py`,
-  `dictamen_escritorio`): «Timeout 20000ms… #sds-version-aviso». Es la prueba inestable
-  que se estudió el 14-12 y quedó quieta por orden de Yesid. Corrido solo, ese archivo
-  pasa entero (75 de 75), y las pruebas de NUEVA EPS pasaron todas. Con ROJO no se
-  fusiona. La prueba nueva del clic en «Ingresar» pasó.
-- Fusionar el #1550 y el PR de este arreglo le corresponde a Yesid.
+- Fusionar el PR de este arreglo (#1553) le corresponde a Yesid. No toca los mismos
+  archivos que el #1554: se pueden fusionar en cualquier orden.
 - Otros clics del robot pueden mostrar lo mismo con el equipo cargado. Por G-74 se arreglan
   cuando aparezcan y se reproduzcan, no antes.
 
 #### LO QUE SIGUE
 
-- La copia `NUEVA EPS GLOSAS_VERIFICADO_17122026.xlsx` de las 205 facturas, cuando Yesid
-  la corra con el ZIP v7 y la suba (frente NE-21 y NE-22).
+- La corrida de las 205 facturas con el ZIP de la versión 9, cuando Yesid la suba (frente
+  NE-21 y NE-22, en el PR #1554).
 
 #### CHANGELOG
 
