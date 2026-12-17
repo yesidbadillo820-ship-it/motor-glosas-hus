@@ -765,15 +765,51 @@ def extraer_aceptacion_ips(texto: str, valor_objetado: float = 0.0) -> float:
     return 0.0
 
 
+#: El título del recuadro. El PDF radicable (`html_a_texto._CUADROS_DE_TRABAJO`), el
+#: Formato DGH (`exportar_dgh._HEADERS_BASURA`) y la pantalla lo reconocen por este
+#: comienzo para dejarlo fuera del papel: no se cambia.
+TITULO_DEL_RECUADRO = "Tarifa pactada encontrada en el contrato"
+
+
+def _de_referencia(tarifa: dict) -> bool:
+    """¿La tarifa es la del catálogo oficial (HUS o SOAT) y no la de un contrato?"""
+    from app.services.generador.tarifas import _es_del_catalogo_oficial
+
+    return _es_del_catalogo_oficial(tarifa or {})
+
+
+def _el_contrato_apartado(info_tarifa: dict) -> str:
+    """La frase del contrato cuya tarifa no rigió el día del servicio, o vacío
+    (`generador.tarifas.sin_la_fila_de_un_contrato_que_no_regia`)."""
+    apartada = info_tarifa.get("fila_apartada")
+    if not isinstance(apartada, dict) or not apartada.get("motivo"):
+        return ""
+    contrato = str(apartada.get("contrato_numero") or "").strip()
+    try:
+        valor = float(apartada.get("valor_pactado") or 0)
+    except (TypeError, ValueError):
+        valor = 0.0
+    cual = f"del contrato {contrato}" if contrato else "del anexo cargado"
+    cifra = f" ({_pesos(valor)})" if valor > 0 else ""
+    return f"La tarifa {cual}{cifra} no se usó como pactada: {apartada['motivo']}."
+
+
 def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
     """Construye un banner HTML con los datos de la tarifa pactada y
     la recomendación de acción para el auditor. Se prepend al dictamen.
 
     Estilo: caja destacada verde/amarillo/rojo según la recomendación.
+
+    17-12-2026 (HUS0000583503, Dispensario). Si la tarifa sale del catálogo oficial
+    (el anexo no tiene el CUPS, o el contrato no regía el día del servicio), no es una
+    tarifa pactada (MG-06): el recuadro lo dice en el título y en la tabla, y nombra el
+    contrato que se apartó. Antes decía «Tarifa pactada encontrada en el contrato» y
+    «Tarifa pactada en contrato» también para la de referencia.
     """
     if not info_tarifa or not info_tarifa.get("encontrada"):
         return ""
     t = info_tarifa.get("tarifa") or {}
+    de_referencia = _de_referencia(t)
     rec = info_tarifa.get("recomendacion") or {}
     val_fact = info_tarifa.get("valor_facturado") or 0.0
     val_obj = info_tarifa.get("valor_objetado") or 0.0
@@ -832,7 +868,12 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
 
     # Filas dinámicas de la tabla
     filas_tabla = [
-        ("Tarifa pactada en contrato", f'<b style="color:#059669;">{pact_txt}</b>'),
+        (
+            "Tarifa de referencia (catálogo oficial, no pactada)"
+            if de_referencia
+            else "Tarifa pactada en contrato",
+            f'<b style="color:#059669;">{pact_txt}</b>',
+        ),
     ]
     # LO QUE FALTA TAMBIEN SE MUESTRA (24-08-2026). Antes, cuando un valor
     # llegaba en cero, la fila simplemente no se pintaba. Y en este motor el
@@ -922,12 +963,28 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
                 "</div>"
             )
 
+    # 17-12-2026: el título empieza siempre igual (`TITULO_DEL_RECUADRO`), para que el
+    # papel lo siga quitando; con la tarifa de referencia dice que pactada no hay.
+    titulo = (
+        f"{TITULO_DEL_RECUADRO}: ninguna. Se muestra la de referencia del catálogo oficial"
+        if de_referencia
+        else TITULO_DEL_RECUADRO
+    )
+    apartado = _el_contrato_apartado(info_tarifa)
+    apartado_html = (
+        '<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;'
+        'padding:.55rem .7rem;margin-bottom:.6rem;font-size:.8rem;color:#1e3a8a;">'
+        "ℹ️ " + esc(apartado) + "</div>"
+        if apartado
+        else ""
+    )
+
     return f"""
 <div style="margin:0 0 1rem 0;padding:14px 18px;background:{color_bg};
             border-left:5px solid {color_border};border-radius:8px;
             font-family:system-ui,sans-serif;line-height:1.5;">
   <div style="font-size:1rem;font-weight:700;margin-bottom:.5rem;color:#1e293b;">
-    📋 Tarifa pactada encontrada en el contrato · {esc(rec.get("titulo", ""))}
+    📋 {esc(titulo)} · {esc(rec.get("titulo", ""))}
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
               gap:.4rem .9rem;font-size:.85rem;margin-bottom:.5rem;">
@@ -940,6 +997,7 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
     <b>Descripción contrato:</b> {esc(str(t.get("descripcion") or "—"))}
   </div>
   {tabla_html}
+  {apartado_html}
   {interp_html}
   <div style="padding:10px 12px;background:white;border-radius:6px;
               font-size:.85rem;color:#0f172a;">

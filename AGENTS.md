@@ -160,9 +160,10 @@ reglas:
    Si quedó en ROJO y no lo pudiste arreglar, igual se sube. El mensaje dice
    «EN ROJO — no fusionar», y la bitácora explica qué falla para que Claude lo
    retome desde la rama.
-5. **Pull request**, solo si hay código y el gate dio VERDE, en borrador hacia
-   `motor-glosas`. Una nota de bitácora sola no lleva PR propio (`CLAUDE.md`):
-   se sube la rama y Claude la lee al arrancar.
+5. **Pull request**, solo si hay código, el gate dio VERDE y todo está listo para
+   fusionar (G-77: al 100 %, nunca antes), en borrador hacia `motor-glosas`. Una
+   nota de bitácora sola no lleva PR propio (`CLAUDE.md`): se sube la rama y
+   Claude la lee al arrancar.
 6. **Despliegue.** Cuando el PR esté fusionado, el motor se actualiza solo
    (cada 5 minutos) o con
    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`, en una sesión

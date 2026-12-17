@@ -66,8 +66,8 @@ corto a lo que se hizo. Tema: $ARGUMENTS
      copia con `git config user.name "…"` y `git config user.email "…"`, sin
      `--global`.
 7. **El pull request y la respuesta a Yesid**, en pocas líneas.
-   - **Si hay código y el gate dio VERDE:** abre el PR en borrador hacia
-     `motor-glosas`:
+   - **Si hay código, el gate dio VERDE y todo está listo para fusionar** (G-77: al
+     100 %, nunca antes): abre el PR en borrador hacia `motor-glosas`:
      - si `gh` está instalado y con sesión, con
        `gh pr create --draft --base motor-glosas`;
      - si no, dale el enlace que mostró git al subir y dile que lo cree con

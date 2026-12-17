@@ -1603,6 +1603,32 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(17-12-2026 · rama `opencode/simed-uno-a-uno-en-su-orden` ·
   `tools/README_radicar_glosas_fomag.md`, sección 3)*
 
+- **G-77 · Un PR se manda solo cuando está al 100 % para fusionarlo, nunca antes.** Yesid,
+  17-12-2026: «vamos hacer una cosa y dejalo como regla solo enviame un PR cuando ya este
+  al 100% para fusionarlo nunca antes de eso».
+  → *Sin preguntar:* mientras no esté al 100 %, el trabajo va subido en su rama, sin PR y
+  sin avisarle. Qué es «al 100 %» (lo propuso Claude):
+  - la batería completa (`bash scripts/verificar.sh`) dio VERDE sobre el último commit con
+    código, y lo que va después es solo documentación;
+  - adentro van las pruebas, la documentación, la bitácora y el registro;
+  - la rama está al día con `motor-glosas` y GitHub la deja fusionar sin conflictos;
+  - la descripción del PR ya trae el resultado de la batería y lo que hay que hacer en el
+    PC después de fusionar.
+
+  El mismo día, sobre el CI de GitHub: «todos los pr van a salir rojo cuando sea de billing
+  porque eso se agoto hace rato gracias a que tu me haces un pr por solo tocar un boton
+  entonces no me da lo free que da githud». Por eso, y según `.github/workflows/ci.yml`
+  (lo leyó Claude):
+  - cada subida a un PR abierto corre el CI completo, y otra vez al fusionarse;
+  - una rama sin PR no gasta minutos, ni un cambio de solo `.md` o `docs/`;
+  - ya abierto, al PR no se le sube nada más, salvo un arreglo que pida la batería.
+
+  El CI de GitHub no cuenta para el 100 %: sale rojo por facturación, no por el código
+  (`CLAUDE.md`, «El quality gate es la máquina local»).
+
+  *(17-12-2026 · chat del PR #1551 · `CLAUDE.md`, «Reglas del repo»; `AGENTS.md`, paso 5;
+  `.opencode/commands/cerrar.md`, paso 7)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
@@ -11609,6 +11635,8 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   número que cada PDF escribe junto al documento del paciente con los del RIPS. También
   revisa el RIPS consigo mismo. El CUV no trae el documento del paciente, así que ahí
   no hay nada que comparar. Lo que va en rojo y lo que va en amarillo está en P-332.
+  Desde el 17-12-2026 se compara igual la fecha de nacimiento (lo propuso Claude:
+  P-338).
 
   *(16-12-2026 · chat de ese día ·
   `bitacora/2026-12-16_1338_nueva-eps-version-4-tipo-y-numero-de-documento-y-el-piloto.md`)*
@@ -13564,6 +13592,82 @@ aquí y pasa a su frente.
     «17-12-2026 (2)».
 
   *(17-12-2026 · lo propuso Claude al armar la copia de su Excel)*
+
+- **P-338 · NUEVA EPS: la fecha de nacimiento del paciente, la misma en el RIPS y en
+  cada PDF.** Yesid mandó el 17-12-2026 la foto del PDE y de la factura del DGH de
+  HUS602250: «toca estar muy pendientes porque por ejemplo en la foto que le envio mira
+  y dime que esta mal». Los dos traían el mismo número de documento, pero el PDE decía RC
+  y otra fecha de nacimiento, y la factura decía cédula. La columna 3 de la verificación
+  («…y sean del paciente») solo miraba el número, y habría dicho «SÍ».
+  - *Lo propuso Claude:*
+    - la revisión previa (versión «17-12-2026 (8)») compara la fecha de nacimiento que
+      escribe cada PDF con la del RIPS (`fechaNacimiento`). Solo cuenta la fecha que va
+      con su rótulo («Fecha Nacimiento:», «Fecha Nac», «F. Nac.»). Una fecha suelta no
+      cuenta, porque puede ser la del ingreso o la de la autorización;
+    - el rojo y el amarillo son los del tipo de documento (P-332). Va en rojo, y la
+      factura se retiene, si la otra fecha está en la letra del PDF. Va en amarillo si
+      esa hoja se leyó con OCR, si el PDF trae también la fecha del RIPS o si es la lista
+      de chequeo del HUS (NE-20);
+    - si el RIPS no trae la fecha, no se compara;
+    - la hoja SOPORTES trae dos columnas más: la fecha que escribe cada PDF y la del RIPS;
+    - en la verificación de las 205 (opción 6, versión «17-12-2026 (3)»), la columna 3
+      mira el número, el tipo y la fecha del PDE contra los del JSON. Si el PDE trae
+      otro tipo u otra fecha, dice NO o POR MIRAR, con lo que trae cada uno. Si la que
+      no cuadra es la factura y no el PDE, la columna 3 queda bien y la factura sale en
+      «LO QUE NO ES DE LA HOJA2».
+  - La máquina no sabe cuál de los dos papeles está mal: eso lo dicen la historia
+    clínica o la copia del documento. Solo avisa que no cuadran.
+  - Probado con el envío real ENV-241772 (HUS605398): la autorización, la factura, la
+    epicrisis y la historia escriben la misma fecha que el RIPS, y no salió ninguna
+    alarma falsa.
+  - Con la corrida de las 205 (17-12-2026), 11 facturas dijeron «EL PDE TRAE OTRA FECHA
+    DE NACIMIENTO» en la columna 3.
+    - En casi todas, el PDE difería del RIPS en 1 a 4 días, con el mismo año y el mismo
+      mes. La factura, la epicrisis y la historia decían la del RIPS: es digitación del
+      PDE, no otro paciente.
+    - Tres facturas decían NO solo por eso: HUS574625, HUS582937 y HUS590556.
+    - *Lo propuso Claude,* desde la versión «17-12-2026 (9)» (opción 6: «(4)»): la fecha
+      sola va siempre en amarillo, no retiene, y dice cuánto difiere del RIPS («1 día»,
+      «20 años»). Lo que distingue a otro paciente es el tipo o el número de documento,
+      y esos siguen con sus reglas (P-332, P-339).
+  - *Decide Yesid* si la fecha distinta retiene la factura (rojo) o solo avisa
+    (amarillo). *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
+
+  *(17-12-2026 · lo propuso Claude con la foto de HUS602250 ·
+  `bitacora/2026-12-17_1135_nueva-eps-fecha-de-nacimiento.md`; la (9), con la corrida
+  de las 205 · `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+
+- **P-339 · NUEVA EPS: el documento que difiere en una o dos cifras, y la lista de
+  chequeo dentro del PDE.** Salieron de la corrida de las 205 (17-12-2026).
+  - En HUS587009, la columna 3 decía «NO: EL PDE ES DE OTRO PACIENTE». Pero el PDE es
+    escaneado, y el número que leyó el OCR difiere del RIPS en una sola cifra. La CRC y
+    la FEV traen el número del paciente.
+  - En HUS587170 pasó lo mismo con la historia escaneada, con dos cifras. Ese rojo no
+    sale en las 8 columnas, pero retenía la factura para radicar.
+  - En 15 de los 16 PDE con «otro tipo de documento», el otro tipo lo escribe la lista de
+    chequeo del HUS (GFI-FAC-FO-04) que va dentro del PDF del PDE. Las hojas de la
+    autorización traen el tipo del RIPS.
+  - *Lo propuso Claude,* desde la versión «17-12-2026 (9)» (opción 6: «(4)»):
+    - si el PDF trae otro número que difiere del RIPS en una o dos cifras, y solo lo
+      escriben hojas leídas con OCR, va en amarillo, «EL DOCUMENTO DEL PDF SE PARECE AL
+      DEL RIPS», y no retiene. La columna 3 dice «EL DOCUMENTO DEL PDE SE PARECE AL DEL
+      RIPS», con los dos números;
+    - si está en la letra del PDF, sigue en rojo, «parece de otro paciente», con la nota
+      «difieren solo en una cifra». Puede ser digitación, pero también un hermano: los
+      gemelos pueden tener números seguidos;
+    - con números de menos de 6 cifras no se mide: cualquier par se parece;
+    - si solo la lista de chequeo del HUS escribe el otro tipo, el hallazgo se llama
+      «LA LISTA DE CHEQUEO DEL HUS TRAE OTRO TIPO DE DOCUMENTO», en amarillo (NE-20). La
+      columna 3 dice «LA LISTA DE CHEQUEO DEL HUS (DENTRO DEL PDE) TRAE OTRO TIPO DE
+      DOCUMENTO».
+  - El cruce de autorizaciones también compara el documento del PDE con el del RIPS
+    («EL PDE ES DE OTRO PACIENTE»), y ese no tiene la tolerancia de una o dos cifras. En
+    HUS587009 no fue él quien lo dijo. Si algún día lo dice con un número parecido, la
+    regla es la misma.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
+
+  *(17-12-2026 · lo propuso Claude con la corrida de las 205 ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
 
 ### Motor de Glosas
 
