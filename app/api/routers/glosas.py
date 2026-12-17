@@ -1867,7 +1867,10 @@ async def refinar_dictamen_endpoint(
     # veredicto del de antes.
     from app.services import escrito_cambiado as _ec
 
-    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    # Lo escribió la IA: el aviso de la entidad sin identificar no se vuelve a mirar.
+    revision = _ec.revisar(
+        glosa, nuevo_html, dictamen_anterior=glosa.dictamen, de_una_persona=False
+    )
     nuevo_html = revision.dictamen
 
     gemelos = 0

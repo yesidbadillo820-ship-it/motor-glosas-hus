@@ -19,6 +19,16 @@ Esta herramienta lo corrige sin borrar nada:
 Sin `--aplicar` solo muestra lo que haría. Con `--nota "…"` agrega ese texto a la
 observación de la radicación (por ejemplo, para dejar dicho por qué se corrigió).
 
+Se puede correr otra vez sin daño (17-12-2026). Ese día se corrió dos veces con la misma
+nota, y la nota decía el GI equivocado («la ventana tenía el GI-33-5881-2026»). La
+segunda corrida tomó la glosa por esa nota, le cambió el GI equivocado por el bueno
+dentro de la nota de la primera («…tenía el GI-33-5883-2026», que no es cierto) y la
+volvió a agregar. Ahora:
+- solo corrige la glosa que sigue con el GI equivocado (o sin número de radicación);
+- si ya está con el bueno, no la vuelve a tocar, ni los archivos ni los PDF;
+- con la misma nota, quita la copia dañada por la corrida repetida, y deja la nota una
+  sola vez.
+
 En el PC de cartera, en PowerShell con la sesión normal (sin administrador):
 
     cd C:\\motor-glosas\\repo
@@ -56,6 +66,35 @@ class Correccion:
     pdf_nuevo: str = ""
     pdf_viejo: str = ""
     aplicada: bool = False
+    # Las que ya estaban con el GI bueno (una corrida anterior), y a cuáles se les quita
+    # la nota dañada por una corrida repetida.
+    ya_estaban: list[str] = field(default_factory=list)
+    nota_reparada: list[str] = field(default_factory=list)
+
+    @property
+    def nada_que_hacer(self) -> bool:
+        return not (self.glosas or self.archivos or self.nota_reparada)
+
+
+def sin_la_nota_danada(observacion: str, nota: str, de: str, a: str) -> str:
+    """La observación sin la copia de la nota que dañó una corrida repetida, y con la nota
+    una sola vez. Si no hay nada que quitar, la misma observación.
+
+    Una segunda corrida cambiaba `de` por `a` también dentro de la nota de la primera:
+    «…la ventana tenía el GI-33-5881-2026» quedaba «…tenía el GI-33-5883-2026»."""
+    original = observacion or ""
+    nota = (nota or "").strip()
+    if not nota:
+        return original
+    texto = original
+    danada = nota.replace(de, a)
+    if danada != nota:
+        while danada in texto:
+            texto = texto.replace(danada, "", 1)
+    while texto.count(nota) > 1:
+        i = texto.find(nota)
+        texto = texto[:i] + texto[i + len(nota) :]
+    return original if texto == original else " ".join(texto.split())
 
 
 def _sin_ceros(factura: str) -> str:
@@ -101,17 +140,31 @@ def corregir(
     if not corta.startswith("HUS") or corta == "HUS":
         raise ValueError(f"«{factura}» no es una factura del hospital (HUS…).")
 
-    glosas = [
+    candidatas = [
         g
         for g in db.query(GlosaRecord).filter(
-            or_(GlosaRecord.numero_radicado == de, GlosaRecord.radicado_observacion.contains(de))
+            or_(
+                GlosaRecord.numero_radicado.in_([de, a]),
+                GlosaRecord.radicado_observacion.contains(de),
+            )
         )
         if _sin_ceros(g.factura or "") == corta
     ]
-    if not glosas:
+    # Se corrige la que sigue con el GI equivocado, o la que no tiene número y lo nombra en
+    # su observación. La que ya está con el bueno (una corrida anterior) no se vuelve a
+    # corregir: a lo sumo se le quita la nota dañada (17-12-2026).
+    glosas = [g for g in candidatas if (g.numero_radicado or "").strip() in ("", de)]
+    ya = [g for g in candidatas if (g.numero_radicado or "").strip() == a]
+    if not glosas and not ya:
         raise ValueError(
             f"En el motor no hay una glosa de la factura {factura} radicada con el {de}."
         )
+    reparar = [
+        g
+        for g in ya
+        if sin_la_nota_danada(g.radicado_observacion or "", nota, de, a)
+        != (g.radicado_observacion or "")
+    ]
 
     raiz = raiz or cg.raiz_de_las_carpetas()
     vieja = raiz / de
@@ -130,18 +183,37 @@ def corregir(
         glosas=[f"#{g.id} ({g.eps or 'sin entidad'})" for g in glosas],
         archivos=[p.name for p in mover],
         quedan_en_la_vieja=[p.name for p in todos if p not in mover],
+        ya_estaban=[f"#{g.id} ({g.eps or 'sin entidad'})" for g in ya],
+        nota_reparada=[f"#{g.id}" for g in reparar],
     )
-    if not aplicar:
+    if not aplicar or hecho.nada_que_hacer:
         return hecho
 
     # 1. El motor.
     auditoria = AuditRepository(db)
+    for g in reparar:
+        antes_obs = g.radicado_observacion or ""
+        g.radicado_observacion = sin_la_nota_danada(antes_obs, nota, de, a)[:2000] or None
+        auditoria.registrar(
+            usuario_email=usuario,
+            usuario_rol="HERRAMIENTA",
+            accion="CORREGIR_GI",
+            tabla="historial",
+            registro_id=g.id,
+            campo="radicado_observacion",
+            valor_anterior=antes_obs[:2000],
+            valor_nuevo=g.radicado_observacion,
+            detalle=(
+                f"Se quitó de la observación de la factura {g.factura} la nota que dañó una "
+                f"corrida repetida de tools/corregir_el_gi.py (decía el {a} donde iba el {de})."
+            ),
+        )
     for g in glosas:
         antes = g.numero_radicado
         if (g.numero_radicado or "") == de:
             g.numero_radicado = a
         observacion = (g.radicado_observacion or "").replace(de, a)
-        if nota:
+        if nota and nota not in observacion:
             observacion = f"{observacion} {nota}".strip()
         g.radicado_observacion = observacion[:2000] or None
         auditoria.registrar(
@@ -162,17 +234,22 @@ def corregir(
     db.commit()
 
     # 2. Los archivos, sin pisar ninguno.
-    destino = nueva / "SOPORTES"
-    destino.mkdir(parents=True, exist_ok=True)
     movidos: list[str] = []
-    for p in mover:
-        lugar = cg._libre(destino / p.name)
-        shutil.move(str(p), str(lugar))
-        movidos.append(lugar.name)
+    if mover:
+        destino = nueva / "SOPORTES"
+        destino.mkdir(parents=True, exist_ok=True)
+        for p in mover:
+            lugar = cg._libre(destino / p.name)
+            shutil.move(str(p), str(lugar))
+            movidos.append(lugar.name)
     hecho.archivos = movidos
+    hecho.aplicada = True
+    if not glosas and not movidos:
+        # Solo se quitó la nota dañada: los archivos y los PDF ya estaban bien.
+        return hecho
 
     # 3. Los dos PDF del GI.
-    resumen_nuevo = cg.filas_del_gi(db, a, glosas[0])
+    resumen_nuevo = cg.filas_del_gi(db, a, (glosas or ya)[0])
     carpeta = cg.armar_la_carpeta(a, raiz=raiz, resumen=resumen_nuevo, guardados=movidos)
     hecho.pdf_nuevo = str(carpeta.pdf or "")
     if hecho.quedan_en_la_vieja:
@@ -193,18 +270,29 @@ def corregir(
 
 def _imprimir(h: Correccion) -> None:
     print(f"\nFactura {h.factura}: del {h.de} al {h.a}")
-    print(f"  En el motor: {len(h.glosas)} glosa(s): {', '.join(h.glosas)}")
+    if h.glosas:
+        print(f"  En el motor: {len(h.glosas)} glosa(s): {', '.join(h.glosas)}")
+    if h.ya_estaban:
+        print(f"  Ya estaba(n) con el {h.a}: {', '.join(h.ya_estaban)}.")
+    if h.nota_reparada:
+        print(
+            f"  La observación de {', '.join(h.nota_reparada)} tiene la nota que dañó una "
+            f"corrida repetida (decía el {h.a} donde iba el {h.de}): se quita."
+        )
     if h.archivos:
         print(f"  Archivos que pasan a la carpeta del {h.a} ({len(h.archivos)}):")
         for n in h.archivos:
             print(f"    - {n}")
     else:
         print(f"  En la carpeta del {h.de} no hay archivos de esta factura.")
-    if h.quedan_en_la_vieja:
+    if h.quedan_en_la_vieja and (h.glosas or h.archivos):
         print(
             f"  En la carpeta del {h.de} quedan {len(h.quedan_en_la_vieja)} archivo(s) de "
             "otras facturas: su PDF se vuelve a armar sin esta."
         )
+    if h.nada_que_hacer:
+        print("\n  Ya estaba corregida: no hay nada que cambiar.")
+        return
     if not h.aplicada:
         print("\n  No se cambió nada. Para hacerlo, corra lo mismo con --aplicar.")
         return
