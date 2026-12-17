@@ -88,7 +88,8 @@ El piloto no reemplaza nada de eso: lo orquesta de forma controlada.
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y
-   calidad del escrito.
+   calidad del escrito. La guía paso a paso está en
+   `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md`.
 2. Agregar una pantalla sencilla para lanzar el piloto y ver el resultado.
 3. Convertir más funciones del motor en herramientas del agente (correo listo,
    radicación, pagos, conciliación) y ampliar de a un flujo a la vez.
