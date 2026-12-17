@@ -43,7 +43,7 @@ antes de calificar, no de memoria.
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
 | Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`). Abajo, en «El NAS de Comparta como origen 5». |
-| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`; abajo, en «Las carpetas de evidencia por factura»). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -1933,6 +1933,105 @@ cd C:\motor-glosas\repo
 .\tools\autodeploy_motor_local.cmd YA
 .\tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 5 --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
 ```
+
+### Las carpetas de evidencia por factura (17-12)
+
+Yesid, el 17-12-2026: «lo que sigue es todo lo que evidenciamos lo saquemos en carpetas,
+ejemplo si estan soportes de la factura xxxx enfonces se hace una carpeta con estas para poder
+refutar lo que llego en la acreencias». Dio las tres rutas de donde sale:
+- `D:\download_2026-11-18_08-34-58` (el recurso, origen 1);
+- `D:\download_2026-11-18_08-33-05` (la acreencia, origen 2);
+- `D:\download_2026-12-16_NAS_COMPARTA_ENLACE_01` (el NAS, origen 5).
+
+La herramienta es `tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd` (`carpetas_de_evidencia.py`,
+versión 2026-12-17). Es el `INFORME_POR_FACTURA` de GC-05, y va en `10_INFORMES_POR_FACTURA`.
+
+**Los originales no se tocan (GC-02).**
+- Se copian: nunca se mueven, ni se cambian, ni se renombran.
+- Lo de adentro de un ZIP se saca a la carpeta sin tocar el ZIP.
+- Cada corrida va en su propia carpeta, con la fecha y la hora, y nada se sobrescribe.
+- La copia se lee otra vez del disco y su huella SHA-256 tiene que ser la del original; si no,
+  se dice.
+- Solo se copia lo de cada factura, no los 250 GB (GC-01).
+
+**Qué hace, de cada glosada** (con `--todas`, de cada reclamada):
+1. Reúne lo que lleva su número en esos orígenes:
+   - sus PDF: los que llevan su número en el nombre o en su carpeta, con la forma de la
+     acreencia (`D07_804006936_139632.pdf`) o con otra (`150000.pdf`);
+   - los demás archivos con su número en el nombre o en su carpeta, como una imagen o un ZIP;
+   - las páginas de otros PDF que la nombran en su texto, sin las listas, que nombran 20
+     facturas o más;
+   - del NAS, los renglones de las hojas de cálculo y los correos que la nombran, de lo que
+     leyó el bloque 3.
+2. Le arma una carpeta: `10_INFORMES_POR_FACTURA\EVIDENCIA_POR_FACTURA_<fecha>\<grupo>\<factura>`.
+   - Cada PDF distinto y cada archivo con su número van una sola vez, aunque estén repetidos.
+     Primero los de la acreencia, después los del recurso y los del NAS. El nombre dice de
+     dónde salió: `01_ACREENCIA__D07_804006936_139632.pdf`, `02_NAS_COMPARTA__150000.pdf`.
+   - Las páginas de otro PDF que la nombran van en un PDF aparte:
+     `03_NAS_COMPARTA__PAGINAS_2__ACTA_ENTREGA.pdf`.
+   - La ficha `00_FICHA_<factura>.txt` dice:
+     - de dónde sale cada archivo (origen, ZIP y ruta de adentro);
+     - dónde están sus copias idénticas y la huella de la copia, el camino a la fuente para
+       el apoderado (GC-03);
+     - qué trae cada PDF página por página, y si trae factura, detalle de cargos, registros
+       clínicos, autorización, orden o resultados: lo que Comparta echó de menos en la 8.1;
+     - los renglones de las hojas de cálculo del NAS;
+     - lo reclamado, lo que está en juego, lo que dijo Comparta en el recurso y el grupo en
+       GLOSADAS_SOPORTES sin el NAS.
+3. **El grupo de la carpeta** se saca como en GLOSADAS_SOPORTES, pero con los PDF de la carpeta:
+   - `A_Con_soportes`: con soportes de la atención;
+   - `B_Solo_administrativos`: solo papeles administrativos;
+   - `C_Solo_la_factura`: solo la factura;
+   - `D_Sin_PDF`: sin PDF, con otra evidencia;
+   - `E_Nada_que_se_reconozca`: nada que se reconozca;
+   - `F_Sin_leer`: con PDF todavía sin leer.
+
+   Una glosada que sin el NAS era C o D y con el NAS es A queda en `A_Con_soportes`: el NAS le
+   trae soportes. La ficha dice los dos grupos.
+4. **Una factura sin nada en esos orígenes no tiene carpeta.** El índice la cuenta (GC-06).
+
+**Qué entrega:**
+- las carpetas;
+- `INDICE_DE_EVIDENCIA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`, una fila por
+  factura: el grupo, la carpeta, cuánto se copió, qué no se copió y por qué, y qué trae;
+- `RESUMEN_PARA_EL_CHAT_EVIDENCIA_<fecha>.txt`, solo con cifras: las glosadas por grupo con su
+  plata, qué traen sus PDF, cuántos archivos y GB se copiaron, por origen.
+
+**Lo que no dice (GC-06 y GC-07):**
+- Que un archivo esté en la descarga de la acreencia o del recurso dice que se presentó en ese
+  trámite. Que esté en el NAS dice que Comparta lo tenía.
+- No dice si el soporte es el que pide el Anexo Técnico 5 para ese servicio. Eso se revisa a
+  mano, página por página, y la clase de cada página es preliminar.
+- Una factura sin carpeta no prueba que no se envió: puede tener otro nombre, o estar en una
+  página que el OCR no leyó.
+
+**Cómo se probó.** 15 pruebas en `tests/test_tools/test_carpetas_de_evidencia_auditoria.py`,
+con carpetas inventadas:
+- el PDF de la 139632 repetido en la acreencia, el recurso (en un ZIP de adentro) y el NAS;
+- la 150000, que solo tiene PDF en el NAS;
+- un acta que la nombra en su segunda página;
+- la imagen de su autorización;
+- un PDF vacío.
+
+Se le hicieron 18 daños a propósito, y las pruebas los notaron todos. Al principio notaban 16:
+faltaba comprobar la copia leída otra vez del disco. **No probado:** con los orígenes de
+verdad.
+
+**Cómo se corre en el PC.** Primero se arma una sola, de piloto (G-31), después se cuenta, y al
+final se arman todas. PowerShell, sesión normal, sin administrador:
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 1 --origen 2 --origen 5 --solo 139632
+.\tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 1 --origen 2 --origen 5 --sin-copiar
+.\tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 1 --origen 2 --origen 5
+```
+
+- El primero arma la carpeta de una sola glosada, para mirarla.
+- El segundo dice cuánto se copiaría, sin copiar nada.
+- El tercero arma todas.
+- Cada corrida deja su carpeta. Las de prueba se pueden borrar a mano cuando ya no sirvan.
 
 ## Qué sale del PC y qué no (GC-03)
 
