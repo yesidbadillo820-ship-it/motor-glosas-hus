@@ -340,14 +340,34 @@ daño a propósito más, notado (19 en total); en vivo, el perfil de Docker Hub 
 python.org sigue dando los suyos; en Chromium, la cadena, el resumen y «Detener». Noticias y
 Procesos judiciales siguen sin probarse en su PC.
 
+**La .8 en el PC de Yesid (17-12, 17:14), y la versión 2026-12-17.9.** Corrió «Investigar
+todo» desde gmail.com. Fueron 21 consultas, y todo lo que salió es de la infraestructura de
+Google, no de una persona. Desde un servicio grande, la cadena investiga ese servicio. A mitad
+de camino no los sigue, pero si el punto de partida es uno, ese es el que investiga. En la
+.9, la herramienta lo advierte antes de empezar:
+- debajo del botón «Investigar todo desde este punto» sale: «Ojo: es un servicio grande. Lo
+  que encuentre es de ese servicio, no de una persona.»;
+- la pregunta antes de arrancar empieza con el mismo aviso: «OJO: «gmail.com» es un servicio
+  grande: lo que salga es de ese servicio (por ejemplo, de Google), no de una persona.»;
+- vale igual para la página de un servicio grande, como un perfil de Docker Hub.
+
+Si se acepta la pregunta, sigue: investigar un dominio grande no está prohibido, solo hay que
+leerlo como lo que es. Huella: empieza por `415dbd400e02`. Probado:
+- 81 pruebas sin internet;
+- los 19 daños a propósito, notados;
+- en Chromium, el aviso con gmail.com y con un perfil de Docker Hub, y el texto de siempre con
+  una empresa cualquiera;
+- la cadena, el resumen y «Detener», sin cambios.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .8 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .9 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
-- **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales» (con
-  «Investigar todo» desde una empresa, por ejemplo Ecopetrol, NIT 899999068 y nombre
-  Ecopetrol). Si alguna falla, mandar la pantalla del aviso. GitHub ya quedó probado.
+- **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales». Sirven
+  para una empresa: se agrega Ecopetrol como organización (NIT 899999068, nombre Ecopetrol) y
+  en su ficha se da clic en esas dos consultas, sin «Investigar todo». Si alguna falla, mandar
+  la pantalla del aviso. GitHub ya quedó probado.
 - **Sistemas del hospital, si Yesid los necesita:** permitir public.api.bsky.app (Bluesky) y
   keybase.io, que la red de su PC bloquea.
 
@@ -375,7 +395,7 @@ Procesos judiciales siguen sin probarse en su PC.
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .8),
-  entregado por el chat, con sus 80 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .9),
+  entregado por el chat, con sus 81 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
