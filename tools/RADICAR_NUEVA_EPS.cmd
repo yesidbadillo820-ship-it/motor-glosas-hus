@@ -18,8 +18,9 @@ REM    3 masivo: radica las facturas listas, un lote por envio. Pide el
 REM      piloto cerrado HOY.
 REM    4 reconocer: guarda como son las pantallas del portal. No sube nada.
 REM    5 despues de un corte al guardar: solo si el robot lo pide.
-REM    6 verificar glosas: las facturas del Excel NUEVA_EPS_GLOSAS, con
-REM      los 8 puntos de su Hoja2, en \\Prime. Solo lee. No abre el portal.
+REM    6 verificar glosas: las facturas del Excel NUEVA EPS GLOSAS, con
+REM      los 8 puntos de su Hoja2, en \\Prime. Deja una copia de su Excel
+REM      con 8 columnas mas, una por punto. Solo lee. No abre el portal.
 REM  El robot no escribe, no lee y no guarda usuarios ni claves: usted
 REM  entra a mano en la ventana del robot. En la carpeta del envio solo lee.
 REM
@@ -127,9 +128,10 @@ echo         Pide el piloto cerrado HOY. Si se corta, sigue donde iba.
 echo     [4] RECONOCER - guarda como son las pantallas del portal, sin
 echo         subir nada.
 echo     [5] DESPUES DE UN CORTE AL GUARDAR - solo si el robot se lo pide.
-echo     [6] VERIFICAR GLOSAS - las facturas del Excel NUEVA_EPS_GLOSAS,
+echo     [6] VERIFICAR GLOSAS - las facturas del Excel NUEVA EPS GLOSAS,
 echo         con los 8 puntos de su Hoja2, en las carpetas de \\Prime.
-echo         Deja un Excel. Solo lee: NO abre el portal ni radica.
+echo         Deja una copia de su Excel con 8 columnas mas, una por
+echo         punto. Solo lee: NO abre el portal ni radica.
 echo     [7] Salir
 echo.
 set "OPC="
@@ -198,13 +200,15 @@ goto despues
 
 :verificar
 echo.
-echo   Verifica las facturas de la hoja FACTURAS del Excel NUEVA_EPS_GLOSAS
+echo   Verifica las facturas de la hoja FACTURAS del Excel NUEVA EPS GLOSAS
 echo   con los 8 puntos de su Hoja2, buscandolas en las carpetas de
-echo   radicacion de \\Prime. Solo lee: no cambia nada en \\Prime ni en el
-echo   Excel, y no abre el portal.
+echo   radicacion de \\Prime. Deja una COPIA de su Excel, con las mismas
+echo   facturas y 8 columnas mas, una por punto, con el titulo de la Hoja2.
+echo   Solo lee: no cambia nada en \\Prime ni en su Excel, y no abre el
+echo   portal.
 echo   Escriba o arrastre aqui el Excel y oprima Enter. Enter sin nada: lo
-echo   busca solo - NUEVA_EPS_GLOSAS*.xlsx - en Documentos, Descargas y
-echo   el Escritorio.
+echo   busca solo - NUEVA EPS GLOSAS, con espacios o con _ - en Documentos,
+echo   Descargas y el Escritorio.
 set "EXCEL="
 set /p "EXCEL=  Excel: "
 if defined EXCEL set "EXCEL=%EXCEL:"=%"
@@ -218,9 +222,10 @@ echo [!] Escriba un numero, por ejemplo 3, o solo Enter para todas.
 echo.
 echo   Cuantas facturas? Para probar primero, escriba 3: revisa las 3
 echo   primeras del Excel. Enter sin nada: todas.
-echo   Todas, la primera vez, pueden tardar de 1 a 3 horas: lee cada PDF
-echo   por la red. Si se corta, lo ya leido queda guardado y la siguiente
-echo   vez sigue donde iba.
+echo   Todas, la primera vez: el 17-12-2026 las 205 tardaron unos 15
+echo   minutos, porque lee cada PDF por la red; con la red lenta tarda mas.
+echo   Si se corta, lo ya leido queda guardado y la siguiente vez sigue
+echo   donde iba. Volver a correrla tarda unos minutos.
 set "LIMITE="
 set /p "LIMITE=  Cuantas: "
 set "LIMITE_N=0"
@@ -245,14 +250,15 @@ goto verif_fin
 set "RC=%ERRORLEVEL%"
 echo.
 if "%RC%"=="0" goto verif_bien
-echo [!] La verificacion paro antes de terminar. Lea lo de arriba: ahi
-echo     dice que paso. Lo ya leido quedo guardado: si la vuelve a correr,
-echo     sigue donde iba.
+echo [!] La verificacion no termino bien. Lea lo de arriba: ahi dice que
+echo     paso y que archivo alcanzo a dejar. Lo ya leido quedo guardado: si
+echo     la vuelve a correr, sigue donde iba.
 goto despues_pausa
 :verif_bien
-echo [OK] Termino. El Excel quedo donde dice arriba, en el renglon
-echo     "Excel de la verificacion". Su primera hoja trae una fila por
-echo     factura, en el orden del Excel, con una columna por punto.
+echo [OK] Termino. Su Excel con las 8 columnas quedo donde dice arriba,
+echo     en el renglon "Su Excel con las 8 columnas de la Hoja2": es una
+echo     copia del suyo, con las mismas facturas y 8 columnas mas, una
+echo     por punto. Debajo va el detalle: de donde salio cada dato.
 goto despues_pausa
 
 :despues

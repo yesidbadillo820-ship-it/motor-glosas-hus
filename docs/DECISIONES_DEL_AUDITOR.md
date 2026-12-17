@@ -1587,6 +1587,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(15-12-2026 · chat de la Fase 2 · rama `opencode/pendientes-del-15-12` ·
   `bitacora/2026-12-15_1600_lo-pendiente-del-15-12-lo-decide-claude-g-75.md`)*
 
+- **G-76 · Los robots de los portales trabajan sin abrir ventana del navegador.** Yesid,
+  17-12-2026, viendo radicar al robot del SIMED desde «Marcar radicada»: «este bot no genera
+  una pestaña de navegacion adicional esto se podria implementar para las demas entiidades».
+  → *Sin preguntar:* un robot trabaja sin ventana. La abre solo cuando el portal necesita a
+  una persona. Cómo quedó ese día (lo decidió Claude, por G-75):
+  - SIMED, DUSAKAWI, COOSALUD, MUTUAL SER y NUEVA EPS ya trabajaban sin ventana.
+  - FOMAG (Horus) abría siempre la suya, por el «No soy un robot». Ahora trabaja sin ventana
+    mientras Horus conserve la sesión del perfil del robot. La abre solo si Horus pide
+    entrar de nuevo, para que una persona marque la casilla.
+  - GENESIS sigue en el Chrome que abre la persona (`ABRIR_CHROME_GENESIS.cmd`), porque ahí
+    entra ella con su usuario. Usa la pestaña de GENESIS que ya está abierta; no abre otra.
+  - A mano, `--con-cabeza` sigue mostrando la ventana en todos.
+
+  *(17-12-2026 · rama `opencode/simed-uno-a-uno-en-su-orden` ·
+  `tools/README_radicar_glosas_fomag.md`, sección 3)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
@@ -11656,14 +11672,48 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
     - el resultado va en un Excel, como el que él dio y como CO-40:
       `VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx`, en
       `D:\USUARIO CARTERA\Documents\VERIFICACION GLOSAS NUEVA EPS\`. Trae una fila por
-      factura, en el orden de su Excel, con una columna por punto;
+      factura, en el orden de su Excel, con una columna por punto. **Cambió el
+      17-12-2026 (NE-22):** lo que sale es una copia de su Excel con las 8 columnas, y
+      este libro quedó de respaldo, con el nombre
+      `DETALLE_VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx`;
     - primero se corren 3 facturas (`--limite 3`), para ver el Excel antes de la corrida
       larga;
     - cómo se revisa cada punto y lo que se agregó está en P-333 a P-336.
-  - *Falta saber:* [si el PC donde está el robot, `C:\ROBOT NUEVA EPS RADICACION`, ve
-    \\Prime]. Si no, la verificación se corre en el PC que sí lo ve.
+  - *Ya se sabe (17-12-2026):* el PC donde corre el robot ve \\Prime. En la consola que
+    mandó Yesid ese día, `Test-Path` de la carpeta de noviembre dio `True`, y la corrida
+    de las 205 facturas las halló todas.
 
   *(16-12-2026 · chat de ese día · `bitacora/2026-12-16_1701_nueva-eps-verificar-glosas-del-excel-con-los-8-puntos-de-la-.md`)*
+- **NE-22 · La verificación sale en su mismo Excel: una copia con los 8 puntos de la
+  Hoja2 en columnas aparte, cada una con su nombre.** Yesid, 17-12-2026. Al ver la
+  prueba de 3 facturas: «pero quiero que me salga el informe completo no solo de los
+  errores si noo tambien de las demas para mirar si todo lo colocaron bien». Y después:
+  «solamente bajos a trabajar en el excel que le pase solo con esas facturas y lo que
+  necesito estaba en la hoja 2», seguido de las 8 frases de NE-21, y «que esto me slga
+  en columnas aparte y con su nombre».
+  → *Sin preguntar:*
+  - sale una copia de su Excel, en la carpeta de NE-21, con las mismas hojas y las
+    mismas facturas, en el mismo orden. La hoja FACTURAS lleva 8 columnas más, al final,
+    cada una con la frase de su Hoja2 por título, tal cual (sin el espacio que dos de
+    ellas traen al final);
+  - las 8 celdas de cada factura van llenas, también cuando está bien: «no solo de los
+    errores»;
+  - su Excel no se toca. En la copia no se borra ni se cambia nada de lo suyo. Si ya
+    tiene una columna con ese título, se usa, y una celda que él ya llenó no se escribe
+    encima (regla 5 de OBJECIONES en `CLAUDE.md`).
+  - *Lo propuso Claude:*
+    - el nombre de la copia: el de su Excel con `_VERIFICADO_<DDMMAAAA>`. Con
+      `--limite`, termina en `_PRUEBA`;
+    - el libro de NE-21 sigue saliendo, como respaldo de dónde salió cada dato
+      (`DETALLE_VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx`). La copia trae una hoja
+      LEEME VERIFICACIÓN con cuántas facturas hay en cada caso;
+    - lo que se halló y no es de ningún punto de la Hoja2 (el CUV, la FEV, el RIPS de
+      otra factura…) no va en una novena columna, porque él pidió esas 8. Se cuenta en
+      la ventana y en ese LEEME («LO QUE NO ES DE LA HOJA2»), y va completo en el
+      detalle, en la hoja HALLAZGOS (mandamiento 8);
+    - cómo se escribe cada celda: P-337.
+
+  *(17-12-2026 · chat de ese día · `bitacora/2026-12-17_0925_nueva-eps-glosas-su-excel-con-las-8-columnas-de-la-hoja2.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -13483,6 +13533,37 @@ aquí y pasa a su frente.
   - *Decide Yesid* si son esas.
 
   *(16-12-2026 · lo propuso Claude al armar la verificación)*
+- **P-337 · NUEVA EPS, verificación de glosas (NE-22): cómo se escribe cada una de las
+  8 celdas.**
+  - *Lo propuso Claude:*
+    - cada celda empieza por el veredicto, para poder filtrar: SÍ, NO, CORRESPONDE, NO
+      CORRESPONDE, CON DIFERENCIA, SIN DIFERENCIA, SÍ CONCUERDA, NO CONCUERDA, POR
+      MIRAR o NO SE PUDO VERIFICAR. Después va el dato que lo sostiene (el número de
+      autorización, el código, los días, el archivo);
+    - el color: verde, bien; rojo, no cuadra; amarillo, para que lo mire una persona
+      (la máquina no lo puede asegurar); gris, la factura no se halló en \\Prime; sin
+      color, un dato (las autorizaciones y el tipo de afiliado, el SAT, los tipos de
+      soporte);
+    - columna 1: en amarillo si no se leyó el número de autorización o el tipo de
+      afiliado, o si el régimen del Excel, el del PDE y el del JSON no cuadran
+      («OJO, el régimen no cuadra…»);
+    - columna 3: los días de la estancia no se cuentan ahí, van en la 4, para no
+      decir dos veces lo mismo;
+    - columna 4: los días de más, en rojo, con lo que valen los renglones que no
+      cuadran; los de menos y los que no se pudieron leer en el PDE, en amarillo;
+    - columnas 5 y 6: en rojo lo que el cruce con el PDE da en rojo. Lo demás que no
+      cuadra va en amarillo: la autorización parecida (puede ser el OCR), la cantidad
+      que no se leyó y el dispositivo sin autorización propia, porque NUEVA EPS no la
+      exige para todos;
+    - columna 8: el nombre mal escrito del PDF va con el color de la revisión previa
+      (el NIT equivocado, en rojo). «Parece de otro tipo» va en amarillo, porque es
+      una búsqueda de palabras;
+    - si la misma factura está dos veces en su Excel, las dos filas llevan las mismas
+      8 celdas.
+  - *Decide Yesid* si así le sirve. *Mientras tanto:* así lo hace la versión
+    «17-12-2026 (2)».
+
+  *(17-12-2026 · lo propuso Claude al armar la copia de su Excel)*
 
 ### Motor de Glosas
 

@@ -94,11 +94,21 @@ lee del registro de Windows.
 
 Horus pide «No soy un robot». El robot guarda la sesión en su navegador
 (`%USERPROFILE%\.fomag_horus_profile`), así que lo pide más o menos una vez al día.
-Cuando lo pide:
+
+**Mientras esa sesión sirve, el robot trabaja sin ventana**, como el del SIMED. Lo pidió
+Yesid el 17-12-2026: «este bot no genera una pestaña de navegacion adicional esto se
+podria implementar para las demas entiidades». Antes la ventana de Horus se abría
+siempre.
+
+Cuando Horus pide entrar de nuevo:
 
 - se abre la ventana de Horus con el usuario y la clave ya escritos;
 - **usted marca «No soy un robot» y oprime INGRESAR**;
-- el robot espera 4 minutos y sigue solo.
+- el robot espera 4 minutos y sigue solo, en esa ventana.
+
+La consola del agente dice cuál de los dos pasó: «Horus tiene la sesión abierta: el
+robot sigue sin abrir ventana» o «Horus pide entrar de nuevo: abro su ventana…». A
+mano, `--con-cabeza` abre la ventana desde el principio, para mirar lo que hace.
 
 Si nadie lo marca, la glosa queda en «La radica una persona». Se vuelve a mandar
 cuando haya alguien: en la ventana de «Marcar radicada», otra vez **«🤖 Radicar en

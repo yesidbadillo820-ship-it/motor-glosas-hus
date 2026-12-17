@@ -63,7 +63,7 @@ import auditar_devoluciones_eps as ade  # noqa: E402
 import cruzar_autorizaciones_eps as cae  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "16-12-2026 (6)"  # la misma del robot que radica (radicar_nueva_eps.py)
+VERSION = "17-12-2026 (7)"  # la misma del robot que radica (radicar_nueva_eps.py)
 NIT_HUS = "900006037"
 # Pantallazo 3 de la guía del portal (16-12-2026): «FACTRAMED solo recibirá facturas con
 # fecha de inicio de prestación igual o posterior al 1 de septiembre de 2025».
@@ -1329,13 +1329,25 @@ def revisar_envio(carpeta: Path, lector: Lector, avisar=print) -> Envio:
 _COLOR = {ROJO: "F8CBAD", AMARILLO: "FFF2CC", INFO: "D9D9D9", LISTA: "E2EFDA", RETENIDA: "F8CBAD"}
 
 
+def celda(valor):
+    """Lo que Excel no deja escribir en una celda (letras de control) se quita, y el texto
+    se corta a 32.000 letras (el tope de una celda es 32.767). El 17-12-2026 la corrida de
+    las 205 facturas de NUEVA EPS leyó todo y se cayó al escribir el Excel: el texto de un
+    PDE escaneado traía una de esas letras invisibles (IllegalCharacterError)."""
+    if not isinstance(valor, str):
+        return valor
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    return ILLEGAL_CHARACTERS_RE.sub("", valor)[:32000]
+
+
 def _hoja(wb, nombre: str, cabecera: list[str], anchos: list[int], filas: list[list],
           color_col: int | None = None, colores: dict | None = None):  # fmt: skip
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.worksheet.properties import PageSetupProperties
 
     ws = wb.create_sheet(nombre)
-    ws.append(cabecera)
+    ws.append([celda(x) for x in cabecera])
     borde = Border(*(Side(style="thin", color="BFBFBF"),) * 4)
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
@@ -1343,7 +1355,7 @@ def _hoja(wb, nombre: str, cabecera: list[str], anchos: list[int], filas: list[l
         c.alignment = Alignment(wrap_text=True, vertical="center")
         c.border = borde
     for fila in filas:
-        ws.append(fila)
+        ws.append([celda(x) for x in fila])
         actual = ws[ws.max_row]
         color = (colores or _COLOR).get(str(fila[color_col])) if color_col is not None else None
         for c in actual:

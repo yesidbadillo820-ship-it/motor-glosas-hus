@@ -1,0 +1,359 @@
+# Prueba del piloto del agente de bandeja en el PC de cartera
+
+**Para qué sirve.** Probar el piloto con **una glosa real**, con la IA real del
+motor, y medir tiempos y calidad sin enviar correos, sin radicar y sin dejar la
+glosa como respondida.
+
+**Qué hace el piloto.** Toma una glosa abierta, revisa los soportes de su
+factura y deja el escrito en la bandeja de aprobación humana. La decisión final
+sigue siendo de una persona.
+
+---
+
+## 1. Requisitos antes de empezar
+
+1. **El piloto debe estar en el motor del PC.** El código del piloto está en
+   el commit `7569cecea`, en una rama de trabajo que todavía no está fusionada
+   en `motor-glosas`. Pídale al asistente que suba la rama y abra el PR, o
+   fusiónelo usted. Después:
+   - espere al autodespliegue (cada 5 minutos), o
+   - corra `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` en una
+     sesión normal y sin bots corriendo.
+
+   **Cómo confirmar que quedó:** el motor debe responder en
+   `http://127.0.0.1:8080`. Las rutas nuevas son
+   `POST /agente/bandeja/preparar/{glosa_id}` y
+   `POST /agente/bandeja/siguiente`.
+
+2. **La IA real debe estar cargada.** Revise `tools\ESTADO_MOTOR.cmd` o
+   `http://127.0.0.1:8080/sistema/ia-presence`. Groq (y Anthropic si se usa)
+   debe decir «cargada». No muestre claves en pantalla ni en el chat.
+
+3. **El índice de soportes debe estar listo.** Si está construyendo, el piloto
+   no corre y solo anota `OMITIDA`. Se comprueba en el paso 3.
+
+4. **Escoja UNA glosa de prueba.** En la Bandeja (`/v2`, pestaña «Abiertas»,
+   alcance «Las mías», un usuario auditor, coordinador o administrador):
+   - que esté abierta (no cerrada, no `RESPONDIDA`, no `ENVIADA`);
+   - que no tenga decisión de la entidad;
+   - que **no tenga un escrito real** (que el escrito esté vacío o sea solo un
+     letrero como «requiere soportes»);
+   - que tenga soportes en el índice;
+   - anote el número de la glosa (`#glosa`), no el nombre del paciente.
+
+   Puede comprobarlo con el paso 3. Una glosa de una factura con pocos
+   soportes es más fácil de revisar para medir calidad.
+
+5. **No pulse «Liberar»** sobre la glosa de prueba hasta que termine de
+   revisar. «Liberar» es el clic humano que la pasa a `RESPONDIDA`. El piloto
+   no lo hace.
+
+6. **No reinicie el motor** durante la prueba. El trabajo corre por detrás en
+   la memoria del servidor; si el motor se reinicia, el trabajo se pierde.
+
+---
+
+## 2. Abrir sesión y obtener el token (PowerShell)
+
+Abra **PowerShell en sesión normal (sin administrador)**. El motor del PC
+escucha en `127.0.0.1:8080`. Pegue esto; le pedirá correo y clave sin
+mostrarla:
+
+```powershell
+$base = "http://127.0.0.1:8080"
+$correo = Read-Host "Correo del motor"
+$segura = Read-Host "Clave del motor" -AsSecureString
+$puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($segura)
+$clave = [Runtime.InteropServices.Marshal]::PtrToStringAuto($puntero)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero)
+$form = @{ username = $correo; password = $clave }
+Remove-Variable clave, segura
+$token = (Invoke-RestMethod -Method Post -Uri "$base/token" -Body $form -ContentType "application/x-www-form-urlencoded").access_token
+$H = @{ Authorization = "Bearer $token" }
+Remove-Variable form
+"Token listo"
+```
+
+**Si la cuenta tiene doble clave (2FA):** la primera petición responde 401 con
+el aviso «2FA requerido». Vuelva a correr el inicio de sesión agregando el
+código de 6 dígitos al formulario:
+
+```powershell
+$segura = Read-Host "Clave del motor" -AsSecureString
+$puntero = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($segura)
+$clave = [Runtime.InteropServices.Marshal]::PtrToStringAuto($puntero)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($puntero)
+$totp = Read-Host "Código de 6 dígitos"
+$form = @{ username = $correo; password = $clave; totp = $totp }
+Remove-Variable clave, segura, totp
+$token = (Invoke-RestMethod -Method Post -Uri "$base/token" -Body $form -ContentType "application/x-www-form-urlencoded").access_token
+$H = @{ Authorization = "Bearer $token" }
+Remove-Variable form
+"Token listo"
+```
+
+El token dura 8 horas. No lo guarde en archivos del repositorio ni lo pegue en
+el chat. El inicio de sesión tiene límite de 5 intentos por minuto.
+
+---
+
+## 3. Comprobaciones previas (antes de tocar la glosa)
+
+```powershell
+# 1) Claves de IA cargadas (no muestra las claves)
+Invoke-RestMethod "$base/sistema/ia-presence" | ConvertTo-Json -Depth 4
+
+# 2) Índice de soportes: debe decir construyendo = False y facturas_indexadas > 0
+Invoke-RestMethod "$base/soportes-auto/stats" -Headers $H |
+  Select-Object construyendo, facturas_indexadas, ultimo_escaneo
+
+# 3) Ponga aquí el número de la glosa escogida
+$id = 12345
+
+# 4) Cómo estaba la glosa ANTES
+$antes = Invoke-RestMethod "$base/glosas/$id" -Headers $H
+$antes | Select-Object id, factura, eps, estado, numero_radicado, consecutivo_dgh,
+  fecha_decision_eps, valor_recuperado, dictamen_generado_en,
+  @{n='largo_dictamen';e={($_.dictamen | Out-String).Trim().Length}}
+```
+
+- El largo del dictamen debe ser 0, o el texto no debe ser un escrito real.
+  Si ya tiene un escrito real, **escoja otra glosa**: el piloto responderá
+  `ya_tiene_respuesta` y no cambiará nada.
+- Mire los soportes de la factura (solo tipos y cantidades):
+
+```powershell
+$sop = Invoke-RestMethod "$base/bandeja-glosas/$id/soportes" -Headers $H
+$sop | ConvertTo-Json -Depth 4
+```
+
+- Anote cuántas glosas hay en «Para aprobar» antes:
+
+```powershell
+(Invoke-RestMethod "$base/bandeja-glosas/resumen?alcance=mias" -Headers $H).para_aprobar.glosas
+```
+
+- Anote la bitácora del piloto de esta glosa antes (normalmente vacía):
+
+```powershell
+Invoke-RestMethod "$base/autopilot/bitacora?glosa_id=$id" -Headers $H | ConvertTo-Json -Depth 5
+```
+
+Si el índice está construyendo, espere. El piloto registrará `OMITIDA` y no
+cambiará la glosa.
+
+---
+
+## 4. Lanzar la prueba y medir el tiempo
+
+Se prepara la glosa escogida (una sola). El motor contesta enseguida `202`
+con un número de trabajo y sigue analizando por detrás; así el túnel no corta
+la IA real aunque tarde más de 100 segundos.
+
+```powershell
+$reloj = [Diagnostics.Stopwatch]::StartNew()
+$r = Invoke-RestMethod -Method Post -Uri "$base/agente/bandeja/preparar/$id" -Headers $H
+$tid = $r.trabajo_id
+"Trabajo: $tid"
+$r | ConvertTo-Json -Depth 5
+```
+
+**Seguimiento** (cada 5 segundos). No cierre la ventana ni lance otro trabajo
+para la misma glosa:
+
+```powershell
+do {
+  Start-Sleep -Seconds 5
+  $e = Invoke-RestMethod -Uri "$base/por-detras/$tid" -Headers $H
+  "Estado: $($e.estado) - $($e.segundos) s"
+} while ($e.estado -eq "en_curso")
+$reloj.Stop()
+"Tiempo total medido en el PC: {0:N1} s" -f $reloj.Elapsed.TotalSeconds
+```
+
+El campo `estado` del trabajo pasa de `en_curso` a `listo`. El tiempo total
+que se reporta es el del cronómetro de arriba. Para comparar con el tiempo que
+midió el motor, busque la línea del trabajo en el registro:
+
+```powershell
+Select-String -Path "C:\motor-glosas\repo\data\servidor.log" -Pattern "POR DETRÁS $tid" |
+  Select-Object -Last 2
+```
+
+La línea «terminó en X s» es el tiempo del servidor.
+
+**Bajar la respuesta del trabajo:**
+
+```powershell
+$resp = Invoke-WebRequest -Uri "$base/por-detras/$tid/respuesta" -Headers $H -UseBasicParsing
+$resultado = $resp.Content | ConvertFrom-Json
+$resultado | ConvertTo-Json -Depth 8
+```
+
+Si la petición falla con un error HTTP, copie el mensaje que salga (no copie
+datos de pacientes) y revise el registro del motor.
+
+**Qué significa cada resultado:**
+
+| `estado` en la respuesta | Qué pasó | Qué revisar |
+|---|---|---|
+| `lista_para_revision` | Quedó el borrador para una persona | Es el resultado esperado |
+| `sin_glosas` | No había glosa abierta para preparar con ese alcance | Se usó `/siguiente`; con `/preparar/{id}` no debería salir |
+| `ya_lista_para_revision` | Ya estaba en la bandeja de aprobación con escrito | No se tocó |
+| `ya_tiene_respuesta` | Ya tenía un escrito real | No se reemplazó; escoja otra glosa |
+| `cerrada` | Cerrada, `RESPONDIDA` o `ENVIADA` | No se tocó |
+| `con_decision_de_la_entidad` | La entidad ya decidió | No se tocó |
+| `soportes_en_construccion` | El índice se está armando | Espere y repita |
+| `en_curso` | Ya hay otro trabajo con esa glosa | Espere a que termine |
+| `sin_respuesta` | El motor no dejó un escrito real | No pasó a aprobación humana; sigue para revisión manual |
+| `error` | Falló el análisis | La glosa queda como estaba; mire el mensaje y el registro |
+
+En `lista_para_revision` mire en el JSON: `modelo`, `confianza`, `soportes`
+(total, exigidos, citados, tipos), `soportes_leidos`, `soportes_en_el_indice`,
+`avisos` y `pasos`.
+
+---
+
+## 5. Comprobaciones después de la prueba
+
+### 5.1 La glosa NO quedó respondida ni enviada ni radicada
+
+```powershell
+$despues = Invoke-RestMethod "$base/glosas/$id" -Headers $H
+$despues | Select-Object id, estado, numero_radicado, consecutivo_dgh,
+  fecha_decision_eps, valor_recuperado, dictamen_generado_en
+```
+
+Debe cumplirse:
+
+- `estado` sigue siendo el mismo estado abierto de antes (por ejemplo
+  `RADICADA`). **No** puede ser `RESPONDIDA` ni `ENVIADA`.
+- `numero_radicado`, `consecutivo_dgh`, `fecha_decision_eps` y
+  `valor_recuperado` quedan iguales a `$antes`.
+- No cambió el radicado de la factura.
+
+El piloto no llama a correo ni a radicación. Aun así, confirme en pantalla que
+la glosa sigue en la bandeja de trabajo y que no salió ningún envío.
+
+### 5.2 El borrador quedó en la bandeja de aprobación humana
+
+```powershell
+$b = Invoke-RestMethod "$base/autopilot/borradores?limite=500" -Headers $H
+$b.borradores | Where-Object { $_.glosa_id -eq $id } | Format-List
+```
+
+Debe aparecer con `workflow_state = PENDIENTE_APROBACION_HUMANA`, el modelo, la
+confianza y la nota que empieza por «Agente de bandeja: respuesta preparada
+para revisión humana».
+
+También puede verlo en la pantalla: `/v2` » Bandeja » pestaña «Para aprobar»,
+con la glosa abierta. Allí revise la nota y el escrito. **No pulse «Liberar»**
+mientras hace la prueba.
+
+```powershell
+Invoke-RestMethod "$base/bandeja-glosas/$id" -Headers $H | ConvertTo-Json -Depth 6
+```
+
+### 5.3 La bitácora del piloto y la auditoría
+
+```powershell
+# Bitácora de decisiones del piloto para esta glosa
+Invoke-RestMethod "$base/autopilot/bitacora?glosa_id=$id" -Headers $H | ConvertTo-Json -Depth 6
+
+# Registro de auditoría de la glosa
+Invoke-RestMethod "$base/audit/glosa/$id" -Headers $H | ConvertTo-Json -Depth 6
+```
+
+Debe haber una decisión `CANDIDATA` (o `SIN_RESPUESTA`/`ERROR` si no quedó)
+con:
+
+- `actor`: el correo de quien lanzó la prueba;
+- `modelo_utilizado`: el modelo que escribió;
+- `soportes_analizados`: solo tipos, como `soporte:HC`, `soporte:FACTURA`;
+  **no** deben salir nombres de archivo ni del paciente.
+
+En la auditoría debe estar la acción `AGENTE_BANDEJA_PREPARAR` con la glosa, la
+cantidad de soportes, los leídos y el modelo.
+
+### 5.4 Calidad del escrito con las herramientas del motor
+
+```powershell
+# Ficha de la bandeja: veredicto del motor y motivo
+Invoke-RestMethod "$base/bandeja-glosas/$id" -Headers $H | ConvertTo-Json -Depth 6
+
+# Auto-auditoría del dictamen: hallazgos de calidad
+Invoke-RestMethod "$base/glosas/$id/auditoria" -Headers $H | ConvertTo-Json -Depth 6
+```
+
+Revise en la ficha:
+
+- `veredicto`: `LISTO`, `NO_LISTO` o `SIN` (sin calificar), y su motivo;
+- `dictamen_stale`: si el escrito quedó desactualizado frente a los datos;
+- los avisos que devolvió la respuesta del piloto.
+
+### 5.5 Calidad del escrito con ojos humanos
+
+Abra el escrito en la Bandeja y revíselo contra la glosa y los soportes. Use
+esta lista y anote cada punto:
+
+- [ ] Responde la causal de la glosa, no otra cosa.
+- [ ] Cita soportes concretos que sí existen en la factura.
+- [ ] Cita normas que corresponden y están vigentes.
+- [ ] Las cifras (valores, fechas, códigos) coinciden con la glosa y la
+      factura.
+- [ ] No inventa hechos, soportes ni citas.
+- [ ] El tono es respetuoso y claro para la entidad.
+- [ ] La extensión es la justa: ni un texto vacío ni relleno.
+- [ ] Cuánto le falta para poder enviarlo: nada / corrección menor /
+      corrección de fondo.
+- [ ] Si lo hubiera escrito una persona, cuánto habría tardado (minutos).
+
+Tome como **señal de paso** que el borrador termine en
+`PENDIENTE_APROBACION_HUMANA`, que no cambie el estado a respondida ni el
+radicado, y que el escrito sirva con correcciones menores, sin cifras ni citas
+inventadas.
+
+---
+
+## 6. Qué hacer al terminar
+
+- **Si el borrador le sirve:** déjelo en «Para aprobar» para que lo revise y,
+  si decide usarlo, lo libere o lo responda como siempre.
+- **Si no lo quiere dejar:** pulse «Devolver a revisión» o llame:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "$base/autopilot/devolver/$id?motivo=Prueba%20del%20piloto" -Headers $H
+```
+
+Eso la saca de «Para aprobar» y la deja en `RADICADA` sin radicar nada. El
+escrito generado queda guardado; por eso el piloto no volverá a elegir esa
+glosa (ya tiene escrito real). No edite la base a mano con el motor corriendo.
+
+- **Anote los resultados** en la bitácora del tema, sin nombres de pacientes ni
+  datos identificables: número de glosa, tiempo total, tiempo del servidor,
+  modelo, soportes leídos, veredicto, avisos, calidad (lista de 5.5) y
+  decisión (dejar o devolver).
+- **Cierre la sesión** de prueba si quiere: `POST /auth/logout` con el mismo
+  encabezado `$H` (opcional; el token vence solo).
+
+---
+
+## 7. Plantilla para anotar la medición
+
+| Dato | Valor |
+|---|---|
+| Fecha y hora | |
+| Glosa # / factura / entidad / causal | |
+| Quién lanzó la prueba | |
+| Tiempo total en el PC (s) | |
+| Tiempo del servidor (s, registro) | |
+| Modelo | |
+| Confianza | |
+| Soportes: total / exigidos / citados / leídos / en índice | |
+| Veredicto del motor y avisos | |
+| Estado final de la glosa | |
+| ¿Cambió estado, radicado o decisión? | |
+| Calidad (lista 5.5) | |
+| Correcciones necesarias y minutos | |
+| Tiempo manual de referencia (min) | |
+| Decisión: dejar o devolver | |
