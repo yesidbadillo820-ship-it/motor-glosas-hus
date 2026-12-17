@@ -90,6 +90,8 @@ Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
 | `Cloudflare está bloqueando al agente (error 1010)` | El cortafuegos del dominio frena al agente antes de llegar al motor. Desde el 07-10-2026 el agente se presenta como navegador y pasa; si vuelve a salir, en Cloudflare: Security → Bots → apagar Bot Fight Mode, o una regla WAF que deje pasar `/bots/trabajos/*`. |
 | `El motor no reconoce la llave de: …` | Una de las llaves guardadas en el PC (la variable de Windows o la del agente de lotes) no es la que usa el motor. El agente prueba todas y se queda con la buena; ese aviso dice cuál hay que actualizar. |
 | `El motor no reconoce ninguna de las llaves de este PC` | Ninguna sirve. La del motor es `AGENTE_LOTES_TOKEN` de su `.env` (o la de las variables de la cuenta de Windows con la que arranca el motor). El agente vuelve a probar cada minuto. |
+| `No hay respuesta del motor (URLError: … getaddrinfo failed)` | El agente le hablaba al motor por internet y el PC se quedó sin red o sin nombres (DNS). Desde el 17-12-2026, si nadie le dio una dirección (`MOTOR_GLOSAS_URL`), el agente mira enseguida si el motor contesta en este mismo PC (`http://127.0.0.1:8080`) y sigue con él. También lo mira cada 2 minutos. Pasa cuando el agente se abrió mientras el motor se reiniciaba (autodespliegue `YA`). |
+| `✓ El motor contesta en este mismo PC: sigo con http://127.0.0.1:8080 …` | Ya no depende de la red ni de internet para hablarle al motor. |
 | `El motor no tiene llave para agentes` (503) | Falta `AGENTE_LOTES_TOKEN` en el `.env` del servidor. |
 | `No hay respuesta del motor` | Motor reiniciando o sin red. El agente reintenta solo; no hay que cerrarlo. |
 

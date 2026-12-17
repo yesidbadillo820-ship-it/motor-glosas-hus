@@ -2193,6 +2193,11 @@
   // (app/services/robot_desde_la_ventana.py). Radicarla a mano sigue igual.
   function pasosDelRobot(robot, f) {
     var entidad = (f.caso && f.caso.entidad) || robot.portal;
+    // G-79 (17-12-2026, HUS0000582761): el escrito NO LISTO también se radica con el
+    // robot si el gestor lo decide. Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS
+    // VOY A ENVIAR». El aviso nace a la vista si el motor la dejó NO LISTO, y se abre
+    // solo si el motor la frena por la calidad del escrito al pedirla (motivo NO_LISTO).
+    var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
     return (
       '<p><b>' + esc(entidad) + ' se contesta en ' + esc(robot.nombre) + '.</b> Escriba el GI: el robot la radica desde aquí, toma el pantallazo, ' +
       'la deja radicada y arma la carpeta del GI. O radíquela usted y deje aquí el número y la evidencia.</p>' +
@@ -2210,6 +2215,11 @@
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-robot="ensayo">🧪 Ensayo sin guardar</button>' +
       '<button type="button" class="btn-primary" data-robot="radicar"' + (robot.falta ? ' disabled title="Primero márquela respondida"' : '') + '>🤖 Radicar en ' + esc(robot.nombre) + '</button>' +
+      '</div>' +
+      '<div class="fx-aviso-motivo" data-robot="igual"' + (noListo ? '' : ' hidden') + '>' +
+      '<p>El escrito está NO LISTO PARA RADICAR. Si usted decide radicarlo así, oprima «Radicar igual en ' + esc(robot.nombre) +
+      '»: el robot lo radica, queda radicada con el GI y anotado que fue decisión suya.</p>' +
+      '<button type="button" class="btn-primary" data-robot="radicar-igual"' + (robot.falta ? ' disabled title="Primero márquela respondida"' : '') + '>🤖 Radicar igual en ' + esc(robot.nombre) + '</button>' +
       '</div>' +
       '<p class="v2-tenue">El ensayo llena el formulario y sale sin guardar, con el pantallazo: si es la primera vez, hágalo antes. ' +
       'Corre en el PC del HUS que tenga abierto el agente de bots (AGENTE_BOTS.cmd).' + (robot.persona ? ' ' + esc(robot.persona) : '') + '</p>' +
@@ -2322,7 +2332,10 @@
 
   function prenderElRobot(form, robot, f, v, cont) {
     var estado = form.querySelector('[data-robot="estado"]');
-    var botones = Array.prototype.slice.call(form.querySelectorAll('[data-robot="ensayo"], [data-robot="radicar"]'));
+    var botones = Array.prototype.slice.call(
+      form.querySelectorAll('[data-robot="ensayo"], [data-robot="radicar"], [data-robot="radicar-igual"]')
+    );
+    var igual = form.querySelector('[data-robot="igual"]');
     var err = form.querySelector('.v2-error[role="alert"]');
     var reloj = null;
     var radicadaAlAbrir = !!(robot.como_va && robot.como_va.radicada);
@@ -2340,7 +2353,7 @@
     // «Radicar» se queda apagado mientras falte marcarla respondida.
     var soltar = function () {
       botones.forEach(function (b) {
-        b.disabled = b.getAttribute('data-robot') === 'radicar' && !!form.querySelector('[data-robot="falta"]');
+        b.disabled = b.getAttribute('data-robot') !== 'ensayo' && !!form.querySelector('[data-robot="falta"]');
       });
     };
     var marcar = form.querySelector('[data-robot="respondida"]');
@@ -2357,8 +2370,9 @@
           .then(function () {
             var caja = form.querySelector('[data-robot="falta"]');
             if (caja) caja.remove();
-            var rad = form.querySelector('[data-robot="radicar"]');
-            if (rad) rad.removeAttribute('title');
+            form.querySelectorAll('[data-robot="radicar"], [data-robot="radicar-igual"]').forEach(function (rad) {
+              rad.removeAttribute('title');
+            });
             soltar();
             V2.aviso('Quedó respondida. Ya puede oprimir «Radicar en ' + robot.nombre + '».', 'ok', 9000);
           })
@@ -2399,6 +2413,7 @@
       b.onclick = function () {
         err.classList.add('oculto');
         var ensayo = b.getAttribute('data-robot') === 'ensayo';
+        var aunqueNoListo = b.getAttribute('data-robot') === 'radicar-igual';
         var gi = form.gi.value.trim().toUpperCase();
         if (!ensayo && !gi) {
           err.textContent = 'Escriba el GI: queda como número de la radicación y nombra la carpeta. El motor no lo inventa.';
@@ -2411,11 +2426,16 @@
             ' como lo haría de verdad, toma el pantallazo y sale sin guardar nada. ¿Seguir?'
           : 'El robot va a contestar en ' + robot.nombre + ' la factura ' + (f.caso.factura || '') + ' con el escrito del motor, subir el PDF y guardar.' +
             (robot.persona ? '\n\n' + robot.persona : '') + '\n\nCuando el portal confirme, queda radicada con el ' + gi + ' y se arma la carpeta del GI. ¿Seguir?';
+        if (aunqueNoListo) {
+          pregunta = 'El escrito está NO LISTO PARA RADICAR. Usted decide radicarlo así: queda anotado que fue decisión suya.\n\n' + pregunta;
+        }
         if (!window.confirm(pregunta)) return;
         botones.forEach(function (x) {
           x.disabled = true;
         });
-        api('/glosas/' + f.id + '/radicar-con-el-robot', { method: 'POST', body: { consecutivo: gi || null, ensayo: ensayo } })
+        var cuerpo = { consecutivo: gi || null, ensayo: ensayo };
+        if (aunqueNoListo) cuerpo.aunque_no_listo = true;
+        api('/glosas/' + f.id + '/radicar-con-el-robot', { method: 'POST', body: cuerpo })
           .then(function (d) {
             pintar(d.como_va);
             V2.aviso(ensayo ? 'Ensayo pedido al robot. La ventana dice cómo va.' : 'Pedido al robot. La ventana dice cómo va; puede cerrarla: el robot sigue.', 'ok', 9000);
@@ -2425,6 +2445,9 @@
             soltar();
             err.textContent = (ex && ex.message) || String(ex);
             err.classList.remove('oculto');
+            // G-79: lo frenó la calidad del escrito. El gestor puede decidir radicarla igual.
+            var det = ex && ex.datos && ex.datos.detail;
+            if (igual && det && det.motivo === 'NO_LISTO') igual.hidden = false;
           });
       };
     });

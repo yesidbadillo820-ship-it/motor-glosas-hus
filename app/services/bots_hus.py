@@ -43,7 +43,7 @@ TIPOS_CAMPO = ("texto", "numero", "carpeta", "archivo", "casilla", "opcion", "fe
 # misma constante VERSION de tools/agente_bots_hus.py (una prueba lo exige):
 # un agente con otra versión —o sin ninguna— se abrió antes de la última
 # actualización y la pantalla pide cerrarlo y abrirlo de nuevo.
-VERSION_AGENTE = "2026-10-07.3"
+VERSION_AGENTE = "2026-12-17.1"
 
 
 @dataclass(frozen=True)

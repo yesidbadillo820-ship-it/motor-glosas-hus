@@ -304,11 +304,19 @@ def _liberada_por_humano(db: Any, glosa_id: int) -> bool:
     )
 
 
-def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
+def motivo_no_radicable(db: Any, glosa: Any, *, aunque_no_listo: bool = False) -> Optional[str]:
     """Por qué esta glosa NO puede irse al portal. None = puede.
 
     Aquí se replican, del lado del servidor, los escudos de la V2: lo que la
     pantalla impide con un botón gris, esto lo impide de verdad.
+
+    G-79 (17-12-2026, HUS0000582761): con `aunque_no_listo` el gestor decidió
+    radicarla así. Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A
+    ENVIAR». No se miran los frenos de calidad: el veredicto NO LISTO, el dictamen
+    desactualizado (escudo 13), el control de calidad (escudo 9) y los frenos de hoy
+    (escudo 15). Los de fondo siguen: el estado, que haya qué radicar, el piloto
+    automático y, donde el robot escribe, que cada renglón lleve su texto y su
+    código (escudo 14), porque sin eso el robot no tiene qué poner en el portal.
     """
     estado = str(getattr(glosa, "workflow_state", "") or "").upper()
 
@@ -347,6 +355,28 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
             "bitácora. Sin ese clic no se radica."
         )
 
+    if not aunque_no_listo:
+        motivo = motivo_de_calidad(db, glosa, por_conceptos)
+        if motivo:
+            return motivo
+
+    # Escudo 14 (27-11-2026, FOMAG) — donde el robot escribe la respuesta, cada
+    # renglón tiene que llevar su texto y su código. Una factura contestada a
+    # medias no se manda al portal: se dice cuál renglón falta.
+    if escribe:
+        from app.services import respuesta_del_concepto as rdc
+
+        return rdc.motivo_de_los_renglones(rdc.renglones_para_el_portal(db, glosa))
+
+    return None
+
+
+def motivo_de_calidad(db: Any, glosa: Any, por_conceptos: bool) -> Optional[str]:
+    """Los frenos de calidad del escrito: los que el gestor puede saltar con su
+    decisión (G-79). None = el escrito pasa.
+
+    El veredicto NO LISTO y los escudos 13 y 9 (de cada concepto si la contestan sus
+    conceptos), y el escudo 15, los frenos de hoy."""
     if por_conceptos:
         # Los escudos 13 y 9 miran el escrito de cada concepto, no el letrero.
         motivo = _motivo_de_sus_conceptos(db, glosa)
@@ -362,19 +392,7 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
     # pasa no sale: queda NO LISTO en la Bandeja, con el motivo (`frenos_de_hoy`).
     from app.services.frenos_de_hoy import motivo_para_no_enviar
 
-    motivo = motivo_para_no_enviar(db, glosa)
-    if motivo:
-        return motivo
-
-    # Escudo 14 (27-11-2026, FOMAG) — donde el robot escribe la respuesta, cada
-    # renglón tiene que llevar su texto y su código. Una factura contestada a
-    # medias no se manda al portal: se dice cuál renglón falta.
-    if escribe:
-        from app.services import respuesta_del_concepto as rdc
-
-        return rdc.motivo_de_los_renglones(rdc.renglones_para_el_portal(db, glosa))
-
-    return None
+    return motivo_para_no_enviar(db, glosa) or None
 
 
 def _motivo_del_escrito(db: Any, glosa: Any, quien: str = "") -> Optional[str]:
@@ -433,8 +451,13 @@ def encolar(
     trabajo_bot_id: Optional[int] = None,
     pedido_por: str = "",
     rol: str = "",
+    *,
+    aunque_no_listo: bool = False,
 ) -> dict:
     """Mete glosas al libro de radicación. NO abre ningún navegador.
+
+    Con `aunque_no_listo` (G-79), el gestor decidió radicarlas con el escrito NO
+    LISTO: se saltan solo los frenos de calidad (`motivo_no_radicable`).
 
     Cada glosa cae en uno de tres sitios:
       · PENDIENTE          → el bot la tomará (portal automatizable)
@@ -461,7 +484,7 @@ def encolar(
             parte["rechazadas"].append({"glosa_id": gid, "motivo": "No existe esa glosa."})
             continue
 
-        motivo = motivo_no_radicable(db, glosa)
+        motivo = motivo_no_radicable(db, glosa, aunque_no_listo=aunque_no_listo)
         if motivo:
             parte["rechazadas"].append({"glosa_id": gid, "motivo": motivo})
             continue
@@ -724,7 +747,10 @@ def reclamar_una(
     todo, como antes. Y la fila queda con el número de la corrida que la tomó.
     """
     from app.services import asignacion_de_facturas as asignacion
-    from app.services.robot_desde_la_ventana import glosa_que_pidio_la_ventana
+    from app.services.robot_desde_la_ventana import (
+        glosa_que_pidio_la_ventana,
+        la_pidio_aunque_no_listo,
+    )
 
     corrida = corrida_en_curso(db, portal, equipo, trabajo_bot_id)
     consulta = (
@@ -774,7 +800,12 @@ def reclamar_una(
 
     # Se vuelve a comprobar contra los escudos: entre encolar y radicar
     # pudieron cargarse tarifas nuevas o alguien pudo reabrir la glosa.
-    motivo = motivo_no_radicable(db, glosa)
+    # G-79 (17-12-2026, HUS0000582761): si el gestor la pidió desde la ventana con
+    # «Radicar igual», su decisión viaja en la corrida y aquí también vale. Antes la
+    # glosa pasaba el encolar y caía aquí a «para una persona».
+    motivo = motivo_no_radicable(
+        db, glosa, aunque_no_listo=la_pidio_aunque_no_listo(corrida, glosa.id)
+    )
     if motivo:
         marcar_humano_requerido(db, fila.id, motivo)
         return None

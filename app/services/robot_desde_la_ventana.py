@@ -93,6 +93,10 @@ LO_QUE_HACE_LA_PERSONA = {
 _CORRIDA_ABIERTA = ("PENDIENTE", "RECLAMADO")
 
 ACCION_PEDIDO = "ROBOT_DESDE_LA_VENTANA"
+#: G-79: la radicación que el gestor decidió hacer con el escrito NO LISTO.
+ACCION_NO_LISTA = "RADICADA_NO_LISTA_POR_DECISION_DEL_GESTOR"
+#: Lo que cabe del motivo NO LISTO en los parámetros de la corrida.
+MOTIVO_NO_LISTO_EN_LA_CORRIDA = 600
 
 
 class NoSePuede(Exception):
@@ -123,6 +127,22 @@ def glosa_que_pidio_la_ventana(corrida: Any) -> Optional[int]:
         return int(str(datos.get("glosa_id") or "").strip())
     except ValueError:
         return None
+
+
+def _es_si(valor: Any) -> bool:
+    return str(valor or "").strip().lower() in ("1", "true", "si", "sí")
+
+
+def la_pidio_aunque_no_listo(corrida: Any, glosa_id: Any) -> bool:
+    """¿El gestor pidió esta glosa al robot con «Radicar igual» (G-79)?
+
+    Solo vale para la glosa que la ventana le pidió a ESTA corrida: la decisión es de
+    una persona, sobre una factura, y no se extiende a las demás del libro."""
+    if corrida is None or glosa_id is None:
+        return False
+    if glosa_que_pidio_la_ventana(corrida) != glosa_id:
+        return False
+    return _es_si(_datos_de(corrida).get("aunque_no_listo"))
 
 
 def portal_de_la_glosa(glosa: Any) -> str:
@@ -286,10 +306,21 @@ def como_va(db: Any, glosa: Any) -> dict:
 
 
 def pedir_al_robot(
-    db: Any, glosa: GlosaRecord, usuario: Any, consecutivo: Optional[str], *, ensayo: bool = False
+    db: Any,
+    glosa: GlosaRecord,
+    usuario: Any,
+    consecutivo: Optional[str],
+    *,
+    ensayo: bool = False,
+    aunque_no_listo: bool = False,
 ) -> dict:
     """Le pide al PC el robot del portal para ESTA glosa. Con `ensayo`, el ensayo sin
     guardar; si no, la radicación de verdad con el GI que dio el gestor.
+
+    Con `aunque_no_listo` (G-79, 17-12-2026), el gestor decidió radicarla aunque el
+    escrito esté NO LISTO. Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A
+    ENVIAR». Se saltan solo los frenos de calidad; la decisión, con su motivo, viaja
+    en la corrida (`la_pidio_aunque_no_listo`) y queda anotada al radicar.
 
     Levanta `NoSePuede` con el motivo para el gestor, y `carpeta_del_gi.DatoMalo` si el
     GI no tiene la forma de un GI. No abre ningún navegador aquí: eso lo hace el PC."""
@@ -299,6 +330,7 @@ def pedir_al_robot(
     from app.services.radicacion_eps import (
         encolar,
         esta_radicada_ante_la_entidad,
+        motivo_no_radicable,
         volver_a_mandar_al_robot,
     )
 
@@ -319,6 +351,7 @@ def pedir_al_robot(
             "a que termine: la ventana dice cómo va.",
             motivo="YA_CORRE",
         )
+    no_listo = ""
     if ensayo:
         parametros = {"ensayo": "1", "factura": glosa.factura or "", "glosa_id": str(glosa.id)}
         gi = ""
@@ -329,16 +362,26 @@ def pedir_al_robot(
                 f"Ya está radicada ante la entidad (N° {glosa.numero_radicado or 'sin número'}).",
                 motivo="YA_RADICADA",
             )
+        if aunque_no_listo:
+            # Lo que la habría frenado: queda escrito en la corrida y en la radicación.
+            no_listo = motivo_no_radicable(db, glosa) or ""
         parte = encolar(
             db,
             [glosa.id],
             pedido_por=str(getattr(usuario, "email", "") or ""),
             rol=str(getattr(usuario, "rol", "") or ""),
+            aunque_no_listo=aunque_no_listo,
         )
         if parte["rechazadas"]:
+            motivo = parte["rechazadas"][0]["motivo"]
+            # G-79: si lo que la frena es la calidad del escrito, el gestor puede decidir
+            # radicarla igual. La ventana ofrece el botón con este código.
+            de_calidad = not aunque_no_listo and not motivo_no_radicable(
+                db, glosa, aunque_no_listo=True
+            )
             raise NoSePuede(
-                f"No se le pidió al robot: {parte['rechazadas'][0]['motivo']}",
-                motivo="NO_RADICABLE",
+                f"No se le pidió al robot: {motivo}",
+                motivo="NO_LISTO" if de_calidad else "NO_RADICABLE",
             )
         fila = (
             db.query(RadicacionEpsRecord)
@@ -363,6 +406,9 @@ def pedir_al_robot(
                 motivo="EN_EL_LIBRO",
             )
         parametros = {"limite": "1", "glosa_id": str(glosa.id), "gi": gi}
+        if no_listo:
+            parametros["aunque_no_listo"] = "1"
+            parametros["motivo_no_listo"] = no_listo[:MOTIVO_NO_LISTO_EN_LA_CORRIDA]
     t = cola_bots.encolar(
         db,
         bot,
@@ -386,7 +432,13 @@ def pedir_al_robot(
         detalle=(
             f"{'Ensayo sin guardar' if ensayo else 'Radicar con el ' + gi} en {robot['nombre']}: "
             f"factura {glosa.factura or '-'}, corrida {t.id} del robot {bot.id}."
-        ),
+            + (
+                f" Con el escrito NO LISTO PARA RADICAR, por decisión de {usuario.email} "
+                f"(G-79): {no_listo}"
+                if no_listo
+                else ""
+            )
+        )[:2000],
     )
     return {
         "trabajo_id": t.id,
@@ -498,12 +550,38 @@ def al_confirmar_el_portal(db: Any, fila: RadicacionEpsRecord, glosa: GlosaRecor
             f"{hora.strftime('%H:%M')}: radicado {fila.radicado_numero}. La pidió "
             f"{quien.email} desde «Marcar radicada» (corrida {corrida.id})."
         )
+    # G-79 (17-12-2026): la que el gestor decidió radicar con el escrito NO LISTO lo
+    # dice en la radicación y en la auditoría, con el motivo que la frenaba.
+    decidio = la_pidio_aunque_no_listo(corrida, glosa.id)
+    pidio = _quien_lo_pidio(db, corrida)
+    no_listo = str(_datos_de(corrida).get("motivo_no_listo") or "").strip()
+    if decidio:
+        nota += (
+            f" Se radicó con el escrito NO LISTO PARA RADICAR por decisión de {pidio.email} "
+            f"(G-79)" + (f": {no_listo}" if no_listo else ".")
+        )
     try:
         dejar_radicada(db, glosa, quien, gi, nota)
     except Exception:  # noqa: BLE001 — el portal ya confirmó; se dice en el registro
         logger.exception(f"Glosa {glosa.id}: el robot radicó pero no quedó con el {gi}")
         db.rollback()
         return
+    if decidio:
+        AuditRepository(db).registrar(
+            usuario_email=pidio.email,
+            usuario_rol=pidio.rol,
+            accion=ACCION_NO_LISTA,
+            tabla="historial",
+            registro_id=glosa.id,
+            campo="consecutivo_gi",
+            valor_anterior=None,
+            valor_nuevo=gi,
+            detalle=(
+                f"Factura {glosa.factura or '-'} radicada por el robot en {nombre} con el "
+                f"escrito NO LISTO PARA RADICAR, por decisión de {pidio.email} (G-79). "
+                f"Lo que la frenaba: {no_listo or 'sin motivo guardado'}."
+            )[:2000],
+        )
 
     archivos: list[tuple[str, bytes]] = []
     sin_pantallazo = ""
