@@ -2253,7 +2253,30 @@ aplicaron 18 y quedaron 2 vivos:
 - que el índice saliera del piloto más viejo;
 - que siguiera sin el cruce por factura.
 
-Se reforzaron sus dos pruebas. **No probado:** con los Excel de verdad.
+Se reforzaron sus dos pruebas.
+
+**Con los Excel de verdad (17-12, 17:14).** Yesid la corrió en el PC después de fusionar el PR
+#1563, y salieron las seis. Tomó las mismas fuentes que cita el informe del 17-12, salvo la
+radicación: la de las 15:31 y no la de las 15:23, que da las mismas cifras. Todo cuadra con el
+informe:
+- 4.395 reclamadas por $585.828.601, y 1.741 glosadas con $325.304.839 en juego;
+- 1.062 radicadas por Comparta ($269.790.148), 80 solo sin NIT y 599 solo con el NIT de otra IPS;
+- 965 con la misma fecha del registro de la Clínica y 41 con otra;
+- 663 sin radicación de la Clínica y sin fecha en su registro (679 menos 16);
+- el grupo A, 397 ($27.008.491), y 395 en que Comparta dijo «nada» y el PDF trae algo (318 + 77);
+- 332 con sello ($100.099.639), 127 con soportes solo en el archivo de la Clínica ($20.509.607)
+  y 9 con su PDF en el NAS ($107.449.431, las 2 + 7 de la tabla 9);
+- $252.822.342 reclamados de más frente al saldo ($22.448.560 de las glosadas y $230.373.782 de
+  las que no tienen la 8.1), $17.465.091 de retenciones y $7.701.420 aceptados;
+- ninguna de las que no tienen la 8.1 queda sin radicación.
+
+Dos cosas que el informe no decía:
+- **H14 no explica los $75.373.036.** En la sábana del recurso, lo glosado y lo reclamado se
+  diferencian en 3.311 facturas, pero sumadas solo en $3.021.437. Los $75.373.036 son de la
+  RCG2964, donde lo glosado es el título menos los pagos ($661.201.637). Sigue siendo la
+  pregunta 9 para la apoderada.
+- **H16 da 61 facturas aceptadas en el recurso** ($7.701.420), y el informe nombra 57, las del 27
+  al 31-07-2021. Las otras 4 están en la hoja Facturas_por_hallazgo de la matriz de hallazgos.
 
 **Cómo se corre en el PC** (PowerShell, sesión normal, sin administrador), después de las
 demás herramientas:
