@@ -149,6 +149,11 @@ octubre a diciembre. Se simuló la versión 4 sobre esos nombres:
   no son los de los meses recientes;
 - las demás van a carpetas que ya existen, todas en «RESPUESTA GLOSA INICIAL».
 
+*Corrección (17-12, más tarde):* lo de Salud Total estaba mal. En noviembre ya había carpeta
+de Salud Total, escrita junta, «SALUDTOTAL». Las versiones 3 y 4 buscaban «SALUD TOTAL» con
+espacio y no la veían, así que las dos creaban otra al lado. La revisión de la simulación
+tampoco lo vio. Ver «La corrida completa», abajo.
+
 **Cómo se probó** (aquí, con un PC y un servidor armados a propósito y los dos controles
 reales que subió):
 - el ensayo no toca nada;
@@ -164,17 +169,71 @@ reales que subió):
   dejó 886 facturas con GI y cada carpeta en su entidad, sin tocar la de Bogotá. La segunda
   corrida no cambió nada.
 
-**Sin comprobar con el caso real:** el PC real, el servidor real y Windows (las rutas largas
-`\\?\`, el reemplazo del archivo con otros usuarios en la red). Eso lo dice el ensayo en el
-PC.
+**Comprobado con el caso real** (el piloto y la corrida completa del 17-12): el PC real,
+el servidor real por `\\Prime` y Windows, con las rutas largas `\\?\` y el reemplazo del
+control en la red.
+
+**La corrida completa (17-12, 10:32).** Yesid la corrió con
+`--aplicar --la-mas-nueva GI-33-5751-2026 --completar GI-33-5738-2026` y pegó la pantalla.
+La corrió con la **versión 2026-12-17.3** (la pantalla dice «version 2026-12-17.3»): la 4
+no la había bajado. Subió el ZIP de esa corrida (`PLAN MIS GI.xlsx` y el registro de las
+10:32), y la revisión se hizo sobre ese plan:
+- **En el control de noviembre** escribió 2.655 celdas en 885 facturas: el GI, la fecha y el
+  medio de cada una. Con la del piloto son **886 facturas con GI**. Guardó antes la copia en
+  `Documentos\MIS GI PENDIENTES 17-12-2026\RESPALDO\11 NOVIEMBRE (antes) 17-12-2026
+  103254.xlsx`. Las 9 SIN GI siguen igual.
+- De dónde salió la fecha y el medio de las 886, según el plan:
+  - de la bitácora en 876 (incluida la del piloto);
+  - del pantallazo de VCO del 11-11 en las 2 de COOSALUD que no tenían cierre;
+  - de la copia del 09-12 en 8: una de cada GI-33-5780, 5781, 5782, 5785, 5794 y 5795, y las 2
+    del 5796. En esa copia la fecha es la de su registro, como se dijo el 09-12.
+- **Subió 13 carpetas** y volvió a leer cada archivo: 5701 (807 archivos), 5738 (56, que
+  completan la que ya estaba), 5751, 5755, 5766, 5784, 5785, 5803, 5808, 5826, 5829, 5882 y
+  5883. Con la 5780 del piloto son 14.
+- **Lo que quedó mal: la carpeta del GI-33-5784-2026** (SALUD TOTAL, 2 facturas). Quedó en
+  `11. NOVIEMBRE\SALUD TOTAL\RESPUESTA GLOSA INICIAL`, una carpeta que creó el programa al
+  lado de la que ya tenía la entidad, «SALUDTOTAL». Es el error de arriba («Corrección»).
+- Las de diciembre que creó quedaron con los nombres de la versión 3:
+  - «DISPENSARIO MEDICO» (5808). En noviembre se llama «DISPENSARIO MEDICO BGA»;
+  - «ASMET SALUD» (5826). En octubre se llama «ASMETSALUD».
+
+  Son las únicas de esas entidades en diciembre, así que no hay otra con la que se
+  confundan. No se tocan: la regla del nombre del mes anterior la propuso Claude y no está
+  confirmada (OT-10, 11-11).
+- **La carpeta del GI-33-5701 (COOSALUD)** trae archivos con el número de 806 facturas, y en
+  el control ese GI tiene 808. Faltan 2. Puede que sean la 559276 y la 570220, las dos que
+  no tenían cierre el 09-12; *sin comprobar*: el plan no lista los nombres de los archivos.
+
+Lo que se le entregó en el chat:
+- **`ARREGLAR_CARPETA_5784.py`.** El ensayo solo lee y dice tres cosas:
+  - si el control del servidor sigue con las 886;
+  - qué facturas no tienen archivo en cada una de las 14 carpetas;
+  - qué va a hacer con la del 5784.
+
+  Con `--aplicar` copia la carpeta del 5784 a `11. NOVIEMBRE\SALUDTOTAL\RESPUESTA GLOSA
+  INICIAL`, vuelve a leer cada archivo y solo entonces borra la repetida «SALUD TOTAL». No la
+  toca si alguien puso algo más ahí, o si en «SALUDTOTAL» ya hay un 5784 con otros archivos.
+  Se probó en un servidor armado con la forma del real, con el control real lleno con el
+  plan, en 9 casos. Entre ellos:
+  - el ensayo no cambia nada;
+  - con otra cosa en la repetida, no la toca;
+  - si una corrida anterior se cortó, termina;
+  - una celda cambiada en el control se nota.
+- **`MIS_GI_PENDIENTES.py` versión 2026-12-17.5**, que reconoce una carpeta de la entidad con
+  las palabras pegadas. Con los 80 nombres reales del servidor, de octubre a diciembre, el
+  único cambio que trae es el de Salud Total en noviembre: ahora va a «SALUDTOTAL». Las
+  cuatro pruebas de siempre siguen igual.
 
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
 - ~~El piloto en el servidor real~~: hecho a las 10:23 (arriba).
-- La corrida completa con la versión 2026-12-17.4:
-  `--aplicar --la-mas-nueva GI-33-5751-2026 --completar GI-33-5738-2026`. Que pegue la
-  pantalla.
+- ~~La corrida completa~~: hecha a las 10:32, con la versión 3 (arriba).
+- Que Yesid corra `ARREGLAR_CARPETA_5784.py`, primero el ensayo y después `--aplicar`, y
+  pegue la pantalla. El ensayo dice además cuáles son las 2 facturas del GI-33-5701 que no
+  tienen archivo en la carpeta.
+- Que reemplace `MIS_GI_PENDIENTES.py` en Descargas por la versión 2026-12-17.5 antes de
+  volver a correrlo (para las carpetas que faltan o las 9 sin GI).
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
   Se pueden armar con `tools/carpeta_gi_gr.py`.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
@@ -186,9 +245,12 @@ PC.
 
 #### LO QUE SIGUE
 
-1. La corrida completa y la revisión de su pantalla en el chat.
+1. El arreglo de la carpeta del GI-33-5784 y la revisión de su pantalla en el chat.
+2. Las 2 facturas del GI-33-5701 sin archivo en la carpeta: buscar su respuesta y
+   completarla.
 3. Si el trabajo se repite el mes que viene, volver el programa un bot del repositorio, con
-   sus pruebas. Lo que trae de la bitácora (CONOCIDO) iría a un archivo aparte del PC.
+   sus pruebas. Lo que trae de la bitácora (CONOCIDO) iría a un archivo aparte del PC. La
+   carpeta de la entidad se buscaría sin mirar los espacios desde el principio.
 
 #### CHANGELOG
 
@@ -196,6 +258,9 @@ PC.
 - `docs/DECISIONES_DEL_AUDITOR.md`: en OT-10, la nota del 17-12 con las palabras de Yesid
   (los GI van directo al control del servidor, y «El 5796 sí se usó») y lo que aplicó Claude,
   marcado como suyo.
-- Entregable en el chat: `MIS_GI_PENDIENTES.py`, versiones 2026-12-17.1 a .4. La
-  copia de trabajo y los ensayos están en la carpeta temporal de esta sesión
-  (`gigr_scripts/`, `gigr_prueba/` y `gigr_prueba2/`).
+- Entregables en el chat: `MIS_GI_PENDIENTES.py`, versiones 2026-12-17.1 a .5, y
+  `ARREGLAR_CARPETA_5784.py`, versión 2026-12-17.1. La copia de trabajo y los ensayos están
+  en la carpeta temporal de esta sesión (`gigr_scripts/`, `gigr_arreglo/`, `gigr_prueba/` y
+  `gigr_prueba2/`).
+- La versión 5 busca la carpeta de la entidad también con las palabras pegadas
+  (`_es_de()` en `carpeta_de_la_entidad()`), solo para las claves de dos palabras.
