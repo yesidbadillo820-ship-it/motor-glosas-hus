@@ -950,16 +950,19 @@ def test_el_contrato_con_la_bandeja():
 
 
 def test_ningun_servicio_importa_el_paquete_del_agente_salvo_la_fachada():
-    """Regla de importación del prompt maestro (sección 4)."""
+    """Regla de importación del prompt maestro (sección 4): ningún servicio existente
+    importa el paquete del agente, salvo su fachada. Las rutas sí lo llaman (es su
+    trabajo: «los routers solo llaman al servicio»)."""
     from pathlib import Path
 
     raiz = Path(__file__).resolve().parents[2] / "app"
     culpables = []
-    for archivo in raiz.rglob("*.py"):
-        relativo = archivo.relative_to(raiz).as_posix()
-        if relativo.startswith("services/agente/") or relativo == "services/agente_bandeja.py":
-            continue
-        texto = archivo.read_text(encoding="utf-8", errors="replace")
-        if "app.services.agente." in texto or "from app.services.agente import" in texto:
-            culpables.append(relativo)
+    for carpeta in ("services", "core", "models", "repositories", "arranque"):
+        for archivo in (raiz / carpeta).rglob("*.py"):
+            relativo = archivo.relative_to(raiz).as_posix()
+            if relativo.startswith("services/agente/") or relativo == "services/agente_bandeja.py":
+                continue
+            texto = archivo.read_text(encoding="utf-8", errors="replace")
+            if "app.services.agente." in texto or "from app.services.agente import" in texto:
+                culpables.append(relativo)
     assert culpables == []
