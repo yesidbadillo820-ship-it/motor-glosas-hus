@@ -318,3 +318,11 @@ def test_la_ventana_no_corta_el_motivo_en_600_letras(db, gestor):  # noqa: F811
     db.commit()
     assert len(motivo) > 1500
     assert rv.como_va(db, libro)["corrida"]["error"] == motivo
+
+
+def test_el_robot_del_simed_tiene_tiempo_para_96_objeciones():
+    """Cada objeción lleva su PDF y, si la grilla no deja ver el servicio, una vuelta antes
+    para leerlo: en el tope de 60 minutos no cabían las 96 de la HUS0000582761."""
+    from app.services import bots_hus
+
+    assert bots_hus.obtener("simed-radicar").limite_minutos == 180

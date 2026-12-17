@@ -52,9 +52,11 @@ La ventana de «Marcar radicada» cortó el resto de la lista a las 600 letras.
    evidencias.
 5. La ventana de «Marcar radicada» muestra hasta 2.000 letras del motivo, antes 600
    (`app/services/robot_desde_la_ventana.py`).
+6. El robot del SIMED tiene 180 minutos por corrida, antes 60
+   (`app/services/bots_hus.py`). Con 96 objeciones, cada una con su PDF, no cabía.
 
 **Comprobado.**
-- Hay 18 pruebas nuevas (`tests/test_tools/test_simed_empareja_por_servicio.py`) con los
+- Hay 19 pruebas nuevas (`tests/test_tools/test_simed_empareja_por_servicio.py`) con los
   36 renglones reales del DGH de la 582761: código, servicio, nombre y valor, sin datos del
   paciente. El reparto del SIMED está armado a propósito.
 - Con esas pruebas pasan 770 de las cercanas: SIMED, ventana, FOMAG, DUSAKAWI, GENESIS y
@@ -86,5 +88,6 @@ La ventana de «Marcar radicada» cortó el resto de la lista a las 600 letras.
     `emparejar_en_el_simed`, que usan `radicar` y `ensayar`;
   - el ensayo dice el servicio de cada objeción.
 - `app/services/robot_desde_la_ventana.py`: `LARGO_DEL_MOTIVO = 2000`.
+- `app/services/bots_hus.py`: `simed-radicar` con `limite_minutos=180`.
 - `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`: cómo empareja y qué queda cuando no puede.
-- `tests/test_tools/test_simed_empareja_por_servicio.py`: 18 pruebas.
+- `tests/test_tools/test_simed_empareja_por_servicio.py`: 19 pruebas.
