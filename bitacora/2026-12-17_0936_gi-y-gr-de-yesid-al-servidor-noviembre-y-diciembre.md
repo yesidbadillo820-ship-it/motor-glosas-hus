@@ -122,6 +122,24 @@ Con eso quedan para escribir 886 de las 895. Las 9 sin GI son:
 
 Las carpetas que no están en su PC son las de los GI-33-5781, 5782, 5794, 5795 y 5796.
 
+**El piloto en el servidor real (17-12, 10:23, versión 2026-12-17.3).** Yesid lo corrió con
+`--aplicar --piloto --la-mas-nueva GI-33-5751-2026 --completar GI-33-5738-2026` y pegó la
+pantalla:
+- en el control de noviembre escribió 3 celdas: la fila 222 (HUS0000561967), GI-33-5738,
+  23/11/2026, PLATAFORMA. Guardó antes la copia en RESPALDO y comprobó el archivo del
+  servidor;
+- subió la carpeta del GI-33-5780 a `11. NOVIEMBRE\COMPAÑIA MUNDIAL SOAT\RESPUESTA GLOSA
+  INICIAL`, y al volver a leerla quedó completa;
+- en la decisión: 886 LISTO y 9 SIN GI, como se esperaba;
+- los destinos que mostró están bien, salvo uno. El GI-33-5808 iba a crear
+  `12. DICIEMBRE\DISPENSARIO MEDICO`: diciembre no tiene la del Dispensario de Bucaramanga,
+  y la versión 3 tomaba el nombre que más se repite en los otros meses. La regla de OT-10
+  es crearla con el nombre del mes anterior, que en noviembre es «DISPENSARIO MEDICO BGA»
+  (ahí está el GI-33-5738).
+
+Se le mandó la versión 2026-12-17.4, que toma el nombre del mes anterior más cercano. Si ya
+existe en diciembre una carpeta del Dispensario que sirva, la usa.
+
 **Cómo se probó** (aquí, con un PC y un servidor armados a propósito y los dos controles
 reales que subió):
 - el ensayo no toca nada;
@@ -144,9 +162,10 @@ PC.
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
-- Que corra el piloto de la versión 2026-12-17.3 y pegue la pantalla. Es la primera vez que
-  se escribe en el servidor real desde Windows. Después, la corrida completa:
-  `--aplicar --la-mas-nueva GI-33-5751-2026 --completar GI-33-5738-2026`.
+- ~~El piloto en el servidor real~~: hecho a las 10:23 (arriba).
+- La corrida completa con la versión 2026-12-17.4:
+  `--aplicar --la-mas-nueva GI-33-5751-2026 --completar GI-33-5738-2026`. Que pegue la
+  pantalla.
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
   Se pueden armar con `tools/carpeta_gi_gr.py`.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
@@ -158,8 +177,7 @@ PC.
 
 #### LO QUE SIGUE
 
-1. El piloto en el PC y la revisión de su pantalla en el chat.
-2. La corrida completa.
+1. La corrida completa y la revisión de su pantalla en el chat.
 3. Si el trabajo se repite el mes que viene, volver el programa un bot del repositorio, con
    sus pruebas. Lo que trae de la bitácora (CONOCIDO) iría a un archivo aparte del PC.
 
@@ -169,6 +187,6 @@ PC.
 - `docs/DECISIONES_DEL_AUDITOR.md`: en OT-10, la nota del 17-12 con las palabras de Yesid
   (los GI van directo al control del servidor, y «El 5796 sí se usó») y lo que aplicó Claude,
   marcado como suyo.
-- Entregable en el chat: `MIS_GI_PENDIENTES.py`, versiones 2026-12-17.1, .2 y .3. La
+- Entregable en el chat: `MIS_GI_PENDIENTES.py`, versiones 2026-12-17.1 a .4. La
   copia de trabajo y los ensayos están en la carpeta temporal de esta sesión
   (`gigr_scripts/`, `gigr_prueba/` y `gigr_prueba2/`).
