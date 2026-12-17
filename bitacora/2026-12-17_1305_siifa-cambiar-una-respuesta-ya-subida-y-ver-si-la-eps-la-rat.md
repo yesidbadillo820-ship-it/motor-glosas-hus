@@ -1,0 +1,80 @@
+### SIIFA: cambiar una respuesta ya subida, y ver si la EPS la ratificó o la levantó (17-12)
+
+**Lo que preguntó el auditor.** Primero: «SI YO SUBO UNAS RESPUESTAS PUEDO
+MODIFICAR LAS RESPUESTA QUE SUBI?». Después: «necesito cambiar esa respuesta o
+en su defecto mirar si las ratificaron o las aceptaron?».
+
+**Lo que se le contestó.**
+- **Una respuesta que ya entró a SIIFA no se puede cambiar.** Si se manda otra
+  para el mismo seguimiento, SIIFA la rechaza con «ya tiene un registro previo
+  de respuesta y no se puede modificar». Pasó el 07-12 con 4 respuestas del
+  ISABU.
+- Esto es lo que hace SIIFA por donde carga el bot. Si la pantalla del portal
+  deja corregir una respuesta enviada, no se ha visto ni está en las guías. Se
+  le dio el contacto de la mesa de ayuda de SIIFA, que está en
+  `docs/CONTEXTO_SIIFA.md`.
+- **Sí se puede ver qué decidió la EPS.** El informe de SIIFA trae la decisión
+  en cada glosa: «Glosa totalmente levantada» (GTL002) o «Glosa Reiterada»
+  (GRE003). Si no trae nada, la EPS no ha contestado.
+
+**De cuáles respuestas se entendió que habla.** De las 104 glosas de Socorro
+($4.830.741) que la clínica ahora acepta y que en SIIFA quedaron como no
+aceptadas, con RE9901. Era lo último que se le había nombrado. Él no dijo la
+entidad; lo entendió Claude, y se le dijo así.
+
+**Los comandos que se le dieron** (para el PC, sesión normal):
+- Con el informe de Socorro del 09-12, que ya debería estar en su carpeta:
+  `siifa_estado_tramite.py --ips SOCORRO --informe ...\INFORME_TODO_SOCORRO_09DIC.xlsx
+  --salida ...\ESTADO_SOCORRO_09DIC.xlsx`. No baja nada.
+- Al día de hoy: `siifa_reporte_seguimientos.py --ips SOCORRO --tipo GLOSA
+  --desde 2026-06-01` y después el mismo `siifa_estado_tramite.py`. Va por
+  fecha, como decidió el 27-10 (OT-14). Se le avisó que la bajada puede tardar.
+- En los dos se quitó `--solo-accion-hus`: con esa opción el informe solo deja
+  lo que le toca al hospital, y lo que la EPS levantó no sale.
+
+El Excel que sale trae cinco hojas: RESUMEN, ACCION_HOSPITAL, LEVANTADAS,
+EPS_EN_MORA y TODO.
+
+**Cómo se comprobó.** El comando del estado se corrió aquí con el informe real
+de Guane del 09-12. Dio lo mismo que la revisión de ese día: 22 glosas
+levantadas, 4 reiteradas por subsanar (las de GUAN29664) y 631 esperando a la
+EPS. Si el archivo no existe, el bot contesta «no encuentro el archivo» y no
+hace nada más. La bajada no se pudo correr aquí: desde la nube no se llega a
+SIIFA.
+
+**Se corrigió algo que se le había dicho mal.** En la primera respuesta se le
+dijo que en la subsanación «se puede poner otro código, incluso aceptar». Eso
+no está comprobado:
+- las únicas subsanaciones que se han visto son las 5 de Girón, y repitieron
+  RE9602;
+- `docs/CONTEXTO_SIIFA.md` (sección 4) dice que, si la glosa queda reiterada y
+  el hospital reconoce que la EPS tiene razón, lo que procede es la nota
+  crédito, y que no se responde en SIIFA como «aceptada».
+
+Se le dijo así. Qué se hace con esas glosas lo decide el auditor con la
+clínica, porque es plata.
+
+**Lo que mostraba SIIFA el 09-12 sobre Socorro.** En la pantalla que mandó ese
+día, a Socorro solo le tocaban 211 devoluciones sin responder y 4 devoluciones
+reiteradas. No salía ninguna glosa reiterada por subsanar. Falta saber si las
+104 están levantadas o si la EPS no ha contestado: eso es lo que sale con el
+comando.
+
+#### PENDIENTE
+- Que el auditor corra el comando y suba dos archivos: el `ESTADO_...xlsx` que
+  salga y `CARGAR_SOCORRO_23OCT.xlsx`, que tiene la lista de las 104 en la
+  hoja YA_CARGADAS_CAMBIO_TEXTO. La carpeta del chat que lo armó se perdió;
+  la copia está en `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO`.
+- Con eso, cruzar las 104 y decirle cuántas levantó la EPS, cuántas ratificó
+  y cuántas siguen sin decisión.
+- Si se refería a otras respuestas y no a las 104, hacer lo mismo con la
+  entidad que diga: el comando sirve igual cambiando el nombre de la IPS.
+
+#### LO QUE SIGUE
+- Con el cruce, mostrarle el valor de cada grupo para que decida con la
+  clínica: nota crédito, conciliación o subsanación.
+- Si decide aceptar en la subsanación, primero un piloto de 1: no se sabe si
+  SIIFA recibe ahí un código de aceptación.
+
+#### CHANGELOG
+- Sin cambios de código.
