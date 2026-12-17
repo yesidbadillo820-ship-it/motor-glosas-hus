@@ -196,6 +196,28 @@ igual.
   cada celda trae exactamente lo que se subió a esa factura, ni más ni menos.
 - Quedó listo para imprimir: horizontal y ajustado al ancho de la hoja.
 
+**Las que esperan a la EPS, con su respuesta (17-12).** El auditor: «necesito
+saber tambien saber que respuesta tienen esas 354 que faltan porque la eps
+responda». Son 353; la que completa 354 es la de aceptación tácita, que ya
+estaba en RATIFICADAS. Se le dijo en una línea.
+- Se agregó al Excel la hoja SIN_DECISION: las 353 facturas, de mayor a
+  menor valor, por $82.892.347, con su motivo y la respuesta que se subió.
+  Son 311 de SANITAS, 41 de EPS SURA y 1 de MUTUAL SER, el piloto de las
+  nuevas.
+- Todas llevan RE9601. 332 facturas llevan una sola respuesta y 21 llevan
+  varias, una por devolución.
+- La hoja RESUMEN dice ahora en qué hoja está el detalle de cada estado.
+- Al motivo corto se le agregaron los que solo salen en estas: usuario
+  fallecido, otro responsable de pago, autorización ya pagada o en auditoría,
+  RIPS en formato TXT, convenio no habilitado y quien ordenó no es de la red.
+  Un script revisó todos los textos de los dos archivos de cargue, y ninguno
+  quedó sin motivo. Las listas que ya se habían entregado no cambiaron.
+- **Cómo se comprobó.** Un script aparte sacó del estado de SIIFA las
+  facturas subidas en las que la EPS no decidió ninguna copia. Dio las mismas
+  353, con los mismos valores. Otro script revisó las 561 facturas del Excel
+  contra los dos archivos de cargue, y ninguna difiere en la respuesta. El
+  recálculo no dio errores en sus 17 fórmulas.
+
 **Cómo se comprobó.** Un script aparte, que no usa el que sacó las cifras,
 volvió a contar todo desde los Excel:
 - dio los mismos 51.984 registros, las mismas 561 facturas y los mismos
