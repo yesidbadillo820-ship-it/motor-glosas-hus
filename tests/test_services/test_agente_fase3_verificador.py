@@ -346,7 +346,16 @@ def test_no_se_contesta_lo_que_no_espera_datos_ni_lo_ajeno(Sesion, monkeypatch):
         s.close()
 
 
-def test_todas_las_rutas_post_del_agente_corren_por_detras():
+#: Las rutas POST del agente que llaman a la IA. Las de la aprobación y la radicación
+#: (Fase 4) no la llaman y contestan enseguida: el token sale en la misma respuesta.
+LLAMAN_A_LA_IA = {
+    "/agente/bandeja/siguiente",
+    "/agente/bandeja/preparar/{glosa_id:int}",
+    "/agente/trabajos/{trabajo_id:int}/responder-faltantes",
+}
+
+
+def test_las_rutas_post_que_llaman_a_la_ia_corren_por_detras():
     from app.api.routers.agente_bandeja import router as bandeja
     from app.api.routers.agente_trabajos import router as trabajos
     from app.core.por_detras import RUTAS_SIEMPRE_POR_DETRAS
@@ -357,9 +366,10 @@ def test_todas_las_rutas_post_del_agente_corren_por_detras():
         for r in router.routes
         if "POST" in getattr(r, "methods", set())
     ]
-    assert len(rutas) == 3
+    assert LLAMAN_A_LA_IA <= {r.path for r in rutas}
     for r in rutas:
         ejemplo = r.path.replace("{glosa_id:int}", "12").replace("{trabajo_id:int}", "34")
-        assert RUTAS_SIEMPRE_POR_DETRAS["POST"].match(ejemplo), r.path
+        por_detras = bool(RUTAS_SIEMPRE_POR_DETRAS["POST"].match(ejemplo))
+        assert por_detras == (r.path in LLAMAN_A_LA_IA), r.path
     # Las de solo mirar no corren por detrás.
     assert not RUTAS_SIEMPRE_POR_DETRAS["POST"].match("/agente/trabajos/34")

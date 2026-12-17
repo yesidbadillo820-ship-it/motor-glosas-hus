@@ -8,7 +8,7 @@ la radicación, siempre con la decisión final en manos de una persona.
 
 Se construye por fases (sección 22 del prompt). Este paquete crece con ellas:
 
-- Fase 0 (esta): el piloto endurecido. Los once hallazgos de la auditoría (A1 a A11),
+- Fase 0: el piloto endurecido. Los once hallazgos de la auditoría (A1 a A11),
   la tabla de trabajos con su reclamación atómica, el retrato de la glosa para dejarla
   como estaba si algo falla, y el re-análisis en modo borrador, sin RESPONDIDA a mitad
   de camino. `app/services/agente_bandeja.py` queda como fachada de compatibilidad.
@@ -26,6 +26,11 @@ Se construye por fases (sección 22 del prompt). Este paquete crece con ellas:
   que impide liberar el borrador (bloqueos) de lo que hay que mirar (advertencias); el
   agente nunca deja plata aceptada (MG-25). Lo que falta sale como cuestionario numerado,
   y el auditor lo contesta en `/agente/trabajos/{id}/responder-faltantes`.
+- Fase 4: la aprobación humana y la radicación asistida. La persona aprueba lo que ve (la
+  huella del escrito) y recibe un token de un solo uso que vence en 10 minutos; con él se
+  libera el borrador o se radica, siempre por los clics de siempre (la bandeja de
+  borradores y el robot de «Marcar radicada»). Sin modo completo o sin robot, el agente
+  contesta `no_disponible` y dice el paso a mano.
 
 Módulos:
 - `config`: el modo del agente y sus límites.
@@ -46,10 +51,13 @@ Módulos:
 - `argumentos`: la matriz de argumentos, por fuerza, con su prueba y su contraargumento.
 - `verificador`: bloqueos y advertencias del borrador, sin IA (Fase 3).
 - `faltantes`: contestar el cuestionario de un trabajo y volver a preparar (Fase 3).
+- `aprobacion`: ver, aprobar, liberar y rechazar, con el token de un solo uso (Fase 4).
+- `radicacion`: preparar la radicación, radicar con una aprobación y el seguimiento.
 - `orquestador`: el caso de uso (tomar, revisar soportes, preparar, dejar en revisión).
 
-Reglas que no se negocian (sección 1 del prompt): el agente nunca envía correos, nunca
-radica y nunca deja una glosa RESPONDIDA ni ENVIADA; no inventa datos; ante una duda se
+Reglas que no se negocian (sección 1 del prompt): el agente nunca envía correos y, solo,
+nunca radica ni deja una glosa RESPONDIDA ni ENVIADA: eso lo hace una persona con su
+aprobación, por los clics de siempre (Fase 4); no inventa datos; ante una duda se
 detiene y dice qué falta; y no guarda datos de pacientes en la bitácora, los registros ni
 las respuestas.
 

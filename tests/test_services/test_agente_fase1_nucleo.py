@@ -639,8 +639,13 @@ def test_sin_datos_minimos_no_hay_ia_y_siguiente_no_la_retoma(Sesion, monkeypatc
 
 
 def test_el_agente_no_toca_nada_externo():
-    """Nada externo se ejecuta (criterio de salida de la Fase 1): el paquete del agente no
-    nombra el envío de correos, la radicación, los robots ni los servidores."""
+    """Nada externo se ejecuta solo (criterio de salida de la Fase 1): el paquete del agente
+    no nombra el envío de correos, la radicación, los robots ni los servidores.
+
+    Desde la Fase 4, la radicación con una aprobación humana vive en un solo módulo,
+    `radicacion.py`, el único que nombra el libro de radicación y el robot de la ventana;
+    `test_agente_fase4_aprobacion` comprueba que el robot solo se pide después de gastar
+    una aprobación. El correo sigue fuera del agente."""
     raiz = Path(__file__).resolve().parents[2] / "app" / "services" / "agente"
     prohibido = (
         "envio_de_la_respuesta",
@@ -651,9 +656,12 @@ def test_el_agente_no_toca_nada_externo():
         "radicar_facturas",
         "playwright",
     )
+    solo_en_radicacion = {"radicacion_eps", "robot_desde_la_ventana"}
     for archivo in raiz.glob("*.py"):
         texto = archivo.read_text(encoding="utf-8")
         for nombre in prohibido:
+            if archivo.name == "radicacion.py" and nombre in solo_en_radicacion:
+                continue
             assert nombre not in texto, f"{archivo.name} nombra {nombre}"
 
 
