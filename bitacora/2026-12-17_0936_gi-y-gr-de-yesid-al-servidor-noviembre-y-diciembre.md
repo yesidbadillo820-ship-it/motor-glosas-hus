@@ -321,6 +321,62 @@ en el control (11/11/2026, PLATAFORMA), y su pantallazo queda en SOPORTES. No se
 VCO, así que el cierre de esa factura queda como muy probable y sin comprobar en el portal.
 Quedó en OT-10, con sus palabras.
 
+**Las 5 carpetas que no están en su PC (17-12, tarde).** Yesid escogió «Armar las 5
+carpetas». Son estas:
+
+| GI | Entidad | Factura | Valor | En el control |
+|---|---|---|---|---|
+| GI-33-5781-2026 | BOLÍVAR SOAT | HUS0000220099 | $ 54.825 | 30/11/2026 PLATAFORMA |
+| GI-33-5782-2026 | PPL (Fiduprevisora) | HUS0000577048 | $ 4.791.295 | 30/11/2026 PLATAFORMA |
+| GI-33-5794-2026 | POSITIVA | HUS0000573099 | $ 66.792.617 | 01/12/2026 PLATAFORMA |
+| GI-33-5795-2026 | SEGUROS DEL ESTADO SOAT | HUS0000570942 | $ 12.654.362 | 01/12/2026 PLATAFORMA |
+| GI-33-5796-2026 | Dispensario | HUS0000582761 y HUS0000583503 | $ 8.832.193 y $ 8.879.920 | 01/12/2026 PLATAFORMA |
+
+Las fechas y el medio de las seis facturas salieron de la copia del 09-12, o sea de su
+registro.
+
+Lo que lleva cada carpeta, según `tools/carpeta_gi_gr.py`:
+- el oficio del GI, en Word y PDF, que se le da con `--oficio`;
+- en SOPORTES, el trámite de DGH de cada factura. El bot lo busca solo en Descargas y
+  Documentos: un PDF con el número de la factura en el nombre. Si halla dos distintos para
+  una factura, no escoge y lo dice. El motor también guarda su respuesta como
+  `HUS0000…pdf`, así que pueden chocar.
+
+El programa de la mañana no las vio porque busca carpetas y ZIP con el nombre del GI, no
+archivos sueltos. Se le dio una búsqueda que solo lee: los archivos con alguna de las seis
+facturas o de los cinco GI en el nombre. Mira en:
+- Documentos y Descargas de `D:\USUARIO CARTERA`;
+- Documentos y Escritorio de `C:\Users\cartera`, donde el robot de SIAIS deja sus
+  pantallazos (`PPL SIAIS`);
+- las dos carpetas de los robots del repositorio.
+
+Lo que dice la bitácora de cada una:
+- **BOLÍVAR 220099:** la respuesta (RE9901, $ 0 aceptado) se armó en el chat el 30-11
+  (nota `2026-11-30_1400_…`). Ese día Yesid mandó los cuatro PDF del DGH: RECP, NC,
+  TRAMITE y DEV.
+- **PPL 577048:** se contestó en SIAIS, con el robot, el **01-12**:
+  - 8:36, el CL0101 de $ 1.315.200;
+  - 10:45, los 4 CL0801;
+  - 10:51, el CL0101 de $ 2.027.620.
+
+  Se adjuntó `HUS0000577048.pdf`, de 11 páginas (notas `2026-12-01_1054_…` y `_1124_…`).
+  El 30-11 el robot apenas se estaba armando, y su primer ensayo fue el 01-12 a las 8:02
+  (`2026-11-30_1747_…`).
+- **POSITIVA 573099:** el 01-12 se le dio `RESPUESTAS_POSITIVA_HUS0000573099.xlsx` para su
+  portal: 330 renglones, RE9901. Los soportes van cifrados con el programa de POSITIVA
+  (`2026-12-03_1000_…`).
+- **SEGUROS DEL ESTADO 570942:** el 01-12 se le dieron los escritos A y B para el portal
+  SIS (`2026-12-01_1602_…`). El 03-12 no se sabía si se había radicado.
+- **Las del Dispensario:** el 04-12 seguían en «por vencer» en el motor. El 16-12, la 583503
+  se mandó por SIMED con el GI-33-5881. Yesid dijo el 17-12 que el 5796 sí se usó (OT-10).
+- La nota del 09-12 (`2026-12-09_1029_…`, lista B) las pone todas como «ya radicadas por
+  fuera del motor y sin marcar».
+
+**Lo que no cuadra: la fecha de la PPL.** En el control quedó 30/11/2026, que es la fecha
+de su registro. Según la bitácora, SIAIS la recibió el 01-12. Esa celda se escribió hoy, y
+corregirla es cambiar una celda llena (P-197): lo decide Yesid. Se le propondrá con lo que
+muestre la búsqueda.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
@@ -337,7 +393,11 @@ Quedó en OT-10, con sus palabras.
 - ~~Que reemplace `MIS_GI_PENDIENTES.py` por la versión 2026-12-17.5~~: hecho (la corrida
   de las 11:15 ya es la 5).
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
-  Se pueden armar con `tools/carpeta_gi_gr.py`.
+  Yesid escogió hacerlas (17-12). Falta que pegue la salida de la búsqueda. Con eso:
+  - se arman con `tools/carpeta_gi_gr.py`, primero con `--ensayo`;
+  - se suben con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo …`.
+- La fecha de la PPL HUS0000577048 en el control: 30/11/2026, cuando SIAIS la recibió el
+  01-12. Corregirla lo decide Yesid.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
