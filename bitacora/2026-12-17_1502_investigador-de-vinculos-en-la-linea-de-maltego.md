@@ -78,6 +78,70 @@ SHA-256 empieza por `19f9c40062b3`. Se entregó por el chat y no está en el rep
 
 **Lo que se le explicó de Maltego** está en la nota de las 14:37.
 
+**Arrancó en el PC de Yesid (17-12, 15:17).** Mandó la pantalla: Chrome en 127.0.0.1, la
+página vacía y lista. Fue la primera prueba en Windows. La letra se veía pequeña porque la
+página estaba alejada (Ctrl + 0).
+
+**Versión 2026-12-17.2: personas en registros públicos y todo lo legal que se pueda
+investigar.** Yesid preguntó «cmo se púede hacer para buscar una persona?». Claude le explicó
+lo que había y le ofreció consultas de persona en registros públicos. Él contestó:
+- «Agréguelas»;
+- «todo lo que puedas agragar agregalo, redes sociales todo»;
+- «agrega todo lo que puedas dentro de lo legal pero investigable».
+
+Huella SHA-256 de esta versión: empieza por `97515b462f21`. Trae 27 consultas automáticas y 40
+botones.
+- **Consultas nuevas de persona** (datos.gov.co), por el nombre completo:
+  - contratos con el Estado como persona natural (SECOP II);
+  - si está inscrita como comerciante (RUES);
+  - si está registrada como prestadora de salud (REPS).
+- **Cómo buscan:**
+  - se piden palabras completas («ANA» no es «MARIANA»);
+  - se busca con y sin tilde;
+  - **los homónimos se separan**: en el SECOP, por su documento, que no se muestra, y cada
+    persona queda como un punto aparte («persona 1 de N»), con sus contratos.
+- **Lo que no se muestra:** documentos, direcciones, teléfonos ni correos de personas
+  naturales.
+- **Otras consultas nuevas:** las copias de una página en el archivo de internet (Wayback
+  Machine) y la ubicación aproximada de una IP (ipinfo.io).
+- **Botones nuevos, por grupos**, que se abren en el navegador con la sesión de quien
+  investiga y quedan en el registro:
+  - buscadores: Google, el texto exacto y DuckDuckGo;
+  - redes sociales: Facebook e Instagram por Google, LinkedIn, X, TikTok y YouTube;
+  - perfil por usuario: Instagram, X, TikTok, Facebook, YouTube, LinkedIn, GitHub, Telegram y
+    Reddit;
+  - consultas oficiales: RUES, Rama Judicial, Procuraduría, Contraloría, Policía, ReTHUS,
+    SIGEP II y OpenCorporates. En estas, el dato se escribe en la página oficial. El de la
+    Policía avisa que esa consulta se hace con autorización de la persona, porque la Policía
+    limita su uso;
+  - reputación y archivo: VirusTotal, urlscan.io, Shodan, AbuseIPDB, Have I Been Pwned y
+    Wayback;
+  - imagen: Google Lens, TinEye y Yandex;
+  - mapas: OpenStreetMap y Google Maps.
+- **Lo que no se agregó, a propósito:**
+  - revisar por debajo en qué redes tiene cuenta alguien;
+  - averiguar de quién es un correo o un teléfono por las páginas de «olvidé mi clave» o por
+    WhatsApp;
+  - copiar perfiles.
+
+  Va contra las reglas de esas redes y contra la Ley 1581 de 2012. Una prueba comprueba que
+  ningún botón vaya a esas páginas.
+- **Las direcciones de los botones se revisaron:**
+  - la mayoría responde;
+  - algunas bloquean a los programas pero abren en un navegador (Shodan, AbuseIPDB, TinEye,
+    OpenCorporates, GitHub);
+  - las de ReTHUS, Policía y SIGEP no abren desde el contenedor, y salen de búsquedas en
+    páginas oficiales o en documentos de esas entidades.
+- **Cómo se probó:**
+  - 44 pruebas sin internet (8 nuevas);
+  - en vivo, con un nombre común de prueba, de cuyos resultados solo se imprimieron cuentas:
+    el SECOP trajo 102 personas distintas, separadas; el RUES, 100 o más inscripciones; el
+    REPS, 14;
+  - en vivo también Wayback y la ubicación de la IP 8.8.8.8;
+  - en Chromium: los grupos de botones, que no aparece ningún número de documento, y que cada
+    botón abre la dirección correcta y queda en el registro;
+  - **no probado:** en Windows con estas consultas nuevas.
+
 #### PENDIENTE
 
 - **Yesid** (PowerShell, sesión normal, sin administrador): guardar el programa en
@@ -100,5 +164,5 @@ SHA-256 empieza por `19f9c40062b3`. Se entregó por el chat y no está en el rep
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versión 2026-12-17.1), entregado por el
-  chat, con sus 36 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 y .2), entregado por el
+  chat, con sus 44 pruebas en el borrador del chat.
