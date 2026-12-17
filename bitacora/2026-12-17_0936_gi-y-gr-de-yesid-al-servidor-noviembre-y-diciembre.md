@@ -244,11 +244,48 @@ Las dos de COOSALUD son las mismas que quedaron abiertas el 11-11 (nota
 
 La nota decía que, cuando se cerraran, se volviera a correr el bot del GI para que
 entraran a SOPORTES y al PDF. No se corrió. El 17-12, el programa les encontró en el PC un
-pantallazo de cierre de VCO con fecha del 11-11, y de ahí salió la fecha del control.
-*Sin comprobar:* dónde están esos pantallazos y a qué hora se tomaron. Para eso se le dio
-un comando que solo busca, con el Python del motor. Busca en Documentos, en Descargas y en
-las dos carpetas de los robots del repositorio, y dice además cómo se llaman los archivos
-de la carpeta del GI.
+pantallazo de cierre de VCO con fecha del 11-11, y de ahí salió la fecha del control. Para
+ver dónde estaban se le dio un comando que solo busca, con el Python del motor.
+
+**Lo que mostró la búsqueda (17-12, hacia las 11:20).**
+- Los dos pantallazos están en
+  `Documentos\_AGRUPADO\10_FACTURACION_SOPORTES\CIERRES VCO 09-11-2026\`:
+  - `HUS559276_cierre.png`, del 11-11 a las 16:30;
+  - `HUS570220_cierre.png`, del 11-11 a las 16:34.
+
+  El bot del GI había armado la carpeta a las 16:21: por eso no entraron a SOPORTES.
+- El robot de VCO solo guarda `HUS…_cierre.png` cuando el portal muestra «¡Usted ha cerrado
+  una cuenta!». Se miró en el código del 11-11 y en el de hoy, y `radicar_glosas_coosalud.py`
+  usa la misma función. O sea que **las dos se cerraron en VCO el 11-11**, y la fecha del
+  control está bien.
+- También salieron:
+  - los reportes `reporte_559276_1111.csv` (16:37) y `reporte_570220_1111.csv`, y
+    `log_570220_1111.txt` (16:50), en `_AGRUPADO\02_COOSALUD\CONSOLIDADOS COOSALUD
+    09-11-2026\`;
+  - en Descargas, `COMANDOS VCO HUS559276 Y HUS570220.txt`, del 04-12. Nunca se corrió:
+    no hay reportes que terminen en `_0412`. Tampoco hacía falta.
+
+  El punto 4 de la nota del 04-12 («Contestar en VCO la HUS559276 y la HUS570220») quedó
+  hecho desde el 11-11, según esos pantallazos. *No se ve desde aquí* qué código llevó la
+  570220. El 11-11 el portal no ofrecía el RE9502, y ese código lo escoge Yesid (P-09).
+- La carpeta del GI-33-5701 en su PC tiene 807 archivos: el PDF y, en SOPORTES, los
+  pantallazos con el nombre del robot (`HUS357770_cierre.png`).
+
+Se le dio el paso para completarla:
+- copiar los dos pantallazos a SOPORTES de esa carpeta, con `Copy-Item`, que deja la fecha
+  del archivo;
+- subir solo esos dos con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo
+  GI-33-5701-2026 --completar GI-33-5701-2026`. El plan se guarda en `--salida "...\MIS GI
+  PENDIENTES 17-12-2026\COMPLETAR GI-33-5701"`, para no pisar el de las 10:32.
+
+Esas opciones están desde la versión 1, así que sirve la versión 3 o la 5. Se probó aquí, con
+la carpeta en la misma ruta que en su PC:
+- el plan sale SE COMPLETA;
+- copia los 2 y los vuelve a leer;
+- el resto del servidor y el control quedan iguales;
+- otra corrida dice YA ESTA.
+
+El PDF del GI en el servidor sigue con 806 páginas.
 
 #### PENDIENTE
 
@@ -256,11 +293,12 @@ de la carpeta del GI.
 - ~~El piloto en el servidor real~~: hecho a las 10:23 (arriba).
 - ~~La corrida completa~~: hecha a las 10:32, con la versión 3 (arriba).
 - ~~Que Yesid corra `ARREGLAR_CARPETA_5784.py`~~: hecho a las 10:57 (arriba).
-- Que Yesid pegue la salida de la búsqueda de los pantallazos de la HUS0000559276 y la
-  HUS0000570220. Con eso se pasan a SOPORTES del GI-33-5701 en su PC, con el nombre que
-  llevan los demás, y se completa la del servidor con `--completar`, que solo agrega. El
-  PDF del GI en el servidor tiene 806 páginas: cambiarlo por uno de 808 sería reemplazar
-  un archivo del servidor, y eso lo decide él.
+- ~~La búsqueda de los pantallazos de la HUS0000559276 y la HUS0000570220~~: hecha
+  (arriba). Las dos se cerraron en VCO el 11-11.
+- Que Yesid copie los dos pantallazos a SOPORTES del GI-33-5701 y corra la subida con
+  `--completar`, y que pegue la pantalla. Debe decir SE COMPLETA y «2 copiados».
+- El PDF del GI-33-5701 tiene 806 páginas, en el PC y en el servidor. Cambiarlo por uno de
+  808 sería reemplazar un archivo del servidor: lo decide Yesid.
 - Que reemplace `MIS_GI_PENDIENTES.py` en Descargas por la versión 2026-12-17.5 antes de
   volver a correrlo (para las carpetas que faltan o las 9 sin GI).
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
