@@ -2182,6 +2182,51 @@ la salida en el chat.
   - Las que no tienen PDF ni radicación de la Clínica solo tendrán su ficha. La ficha dice lo
     que se encontró y lo que no.
 
+### La copia de la evidencia en `E:\NAS_COMPARTA\SOPORTES` (17-12, GC-12)
+
+Yesid pidió: «LOS SOPORTES QUE QUEDEN EN "E:\NAS_COMPARTA\SOPORTES"». Se le preguntó qué quería
+decir, y escogió «Copiar ahí la evidencia» (GC-12). Se copian ahí tres cosas:
+- la carpeta `EVIDENCIA_POR_FACTURA_20261217_155118`, con su nombre y su fecha;
+- su índice, `INDICE_DE_EVIDENCIA_POR_FACTURA_20261217_155118.xlsx`;
+- el Excel de factura por factura, `EVIDENCIA_FACTURA_POR_FACTURA_20261217_171449.xlsx`.
+
+Los dos Excel quedan al lado de la carpeta. Así sigue sirviendo la ruta de cada carpeta que
+traen, porque la dicen a partir de donde está el Excel.
+
+- **Cómo se copia:** con `robocopy`, sin `/MIR` ni `/MOV`, así que no borra nada ni en E: ni
+  en D:. Después se compara la huella SHA-256 de cada archivo en los dos lados.
+- **La de D: se queda.** El informe del 17-12 y las matrices la citan, y GC-01 pone los
+  resultados en D:. Se quita solo si Yesid lo pide.
+- **No es un origen.** Son copias, y casi todo viene de la acreencia: 1.173 archivos, contra
+  79 del NAS y 26 del recurso. Cada archivo dice de dónde salió en su nombre y en la ficha de
+  su carpeta. Ni `E:\NAS_COMPARTA\SOPORTES` ni `E:\NAS_COMPARTA` entero se pasan nunca como
+  `--origen`: se contaría dos veces lo mismo, y como si fuera del NAS.
+- **Si las carpetas se vuelven a armar,** la nueva se copia con el mismo comando, cambiando la
+  fecha de la carpeta y la de los dos Excel.
+
+El comando va en PowerShell, sesión normal, sin administrador. Tarda uno o dos minutos y
+termina diciendo LISTO u OJO:
+
+```
+cd C:\motor-glosas\repo
+$origen   = "D:\AUDITORIA_GUANE_COMPARTA_2026\10_INFORMES_POR_FACTURA"
+$destino  = "E:\NAS_COMPARTA\SOPORTES"
+$carpeta  = "EVIDENCIA_POR_FACTURA_20261217_155118"
+$archivos = @("INDICE_DE_EVIDENCIA_POR_FACTURA_20261217_155118.xlsx", "EVIDENCIA_FACTURA_POR_FACTURA_20261217_171449.xlsx")
+if (-not (Test-Path -LiteralPath "$origen\$carpeta")) { "No encuentro $origen\$carpeta" } else {
+  "Libre en E: {0:N1} GB" -f ((Get-PSDrive E).Free / 1GB)
+  robocopy "$origen\$carpeta" "$destino\$carpeta" /E /COPY:DAT /DCOPY:T /R:1 /W:1 /NP /NFL /NDL /XJ
+  robocopy $origen $destino $archivos /COPY:DAT /R:1 /W:1 /NP /NFL /NDL
+  $huellas = { param($raiz) Get-ChildItem -LiteralPath $raiz -Recurse -File | ForEach-Object { $_.FullName.Substring($raiz.Length) + " " + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } }
+  $a = @(& $huellas "$origen\$carpeta")
+  $b = @(& $huellas "$destino\$carpeta")
+  $distintos = @(Compare-Object $a $b).Count
+  foreach ($f in $archivos) { if ((Get-FileHash -LiteralPath "$origen\$f").Hash -ne (Get-FileHash -LiteralPath "$destino\$f").Hash) { $distintos++ } }
+  "Archivos de la carpeta: en D: $($a.Count), en E: $($b.Count). Distintos: $distintos"
+  if ($distintos -eq 0 -and $a.Count -eq $b.Count) { "LISTO: la copia es igual al original, archivo por archivo (huella SHA-256)." } else { "OJO: la copia no es igual. Pegueme esto en el chat." }
+}
+```
+
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
 Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».

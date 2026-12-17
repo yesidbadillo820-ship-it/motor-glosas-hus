@@ -10256,6 +10256,24 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - *Lo propone Claude, sin confirmar:* que los demás Excel de factura por factura de esta
     auditoría salgan igual.
   *(17-12-2026 · chat de ese día · `tools/auditoria_documental/matrices_de_la_auditoria.py`)*
+- **GC-12 · La evidencia de cada glosada, también en `E:\NAS_COMPARTA\SOPORTES` (17-12-2026).**
+  - Sus palabras: «LOS SOPORTES QUE QUEDEN EN "E:\NAS_COMPARTA\SOPORTES"». Se le preguntó qué
+    quería decir, y escogió «Copiar ahí la evidencia»: que las carpetas de evidencia de cada
+    glosada, con las copias de sus PDF, queden en esa carpeta.
+  - → *Sin preguntar:* las carpetas de evidencia por factura se copian a
+    `E:\NAS_COMPARTA\SOPORTES`, con su índice y el Excel de factura por factura al lado. La
+    copia se comprueba archivo por archivo, con su huella SHA-256.
+  - *Lo aplicó Claude:*
+    - la carpeta se copia con su nombre y su fecha (`EVIDENCIA_POR_FACTURA_<fecha>`), para que
+      la ruta que dan los Excel siga sirviendo, y no se pisa nada de lo que haya en E:;
+    - la copia de D: se queda mientras Yesid no diga otra cosa, porque el informe del 17-12 y
+      las matrices la citan, y GC-01 pone los resultados en D:. La opción que escogió decía
+      «y no en D:»: si quiere que se quite de allá, se le da el comando;
+    - `E:\NAS_COMPARTA\SOPORTES` no es un origen y nunca se pasa como `--origen`, porque son
+      copias de la acreencia, el recurso y el NAS, y casi todo viene de la acreencia. Cada
+      archivo dice de dónde salió en su nombre y en la ficha de su carpeta.
+  *(17-12-2026 · chat de ese día · el comando, en `docs/AUDITORIA_GUANE_COMPARTA.md`, «La copia
+  de la evidencia en `E:\NAS_COMPARTA\SOPORTES`»)*
 - **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
   - Yesid aprobó hacerlas después del informe: «Sí, después del informe».
   - Se arman con un solo comando, `tools\MATRICES_AUDITORIA.cmd`, que junta los Excel que ya
