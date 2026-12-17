@@ -35,12 +35,49 @@ acreencia (origen 2) y el NAS (origen 5).
   vez del disco. Se sumó, y con eso notaron los 18.
 - **No probado:** con los orígenes de verdad.
 
+**Lo que se cambió antes de sacar el PR (17-12, en la tarde).** Mientras corría la batería de
+esa versión (salió VERDE: 40.945 pruebas), Yesid mandó el cruce de radicación con el NAS de
+verdad. Ahí se vio que, de 77.481 renglones de radicación con el número de una reclamada,
+62.030 son de otra IPS con el mismo número. La primera versión los habría puesto en la ficha
+como evidencia, y les habría dado carpeta a facturas que no tienen más que eso. Por eso:
+- **La radicación de Comparta va en la ficha.** Va solo con los renglones con el NIT de la
+  Clínica: la fecha de radicación y la de recepción, el consecutivo, el archivo y la hoja de
+  Comparta, y la huella SHA-256 del archivo.
+- **Los renglones de otra IPS no van ni dan carpeta:** solo se cuentan. Los sin NIT van
+  aparte, para revisarlos.
+- **Las demás hojas:** sus renglones van como antes, con un aviso de que ahí no se mira el NIT.
+- `--conciliacion`: la fecha de la hoja ESCANER de la Clínica en cada ficha y en el índice.
+- **El índice y el resumen traen la radicación.** El resumen suma la columna «radicadas» por
+  grupo y una tabla de la radicación de las glosadas.
+- **Si al bloque 3 le faltan hojas, el resumen y cada ficha lo dicen con un «OJO».** También
+  lo dicen si el bloque 3 no se ha corrido.
+- **`--piloto`:** arma una sola carpeta, la de la glosada con más plata en juego que tenga
+  archivos y radicación de la Clínica. En la misma corrida dice cuánto se copiaría con
+  todas. El piloto de la guía era `--solo 139632`, pero ese es un número de las pruebas, que
+  puede no estar entre las glosadas de verdad.
+- 20 pruebas. Con la radicación y el piloto se hicieron 24 daños a propósito, y las pruebas
+  los notaron todos después de sumar dos casos que faltaban:
+  - una factura que no tiene más que su radicación con el NIT de la Clínica (la CGU-183132
+    de las pruebas);
+  - la cuenta del piloto cuando hay facturas sin carpeta.
+
+  Los 18 daños de la primera versión se notan también.
+
 #### PENDIENTE
 
-- **Yesid, cuando se fusione el PR:** el piloto con una glosada, después contar con
-  `--sin-copiar`, y después armar todas. Los comandos están en `docs/AUDITORIA_GUANE_COMPARTA.md`,
-  en «Las carpetas de evidencia por factura».
-- Mandar el `RESUMEN_PARA_EL_CHAT_EVIDENCIA_…` de la corrida completa.
+- **Yesid:** primero, terminar el bloque 3 y volver a correr el cruce. Los comandos están en
+  la nota de la radicación.
+- **Yesid, cuando se fusione el PR y haya terminado el bloque 3:** el piloto y después todas
+  (PowerShell, sesión normal, sin administrador). Cada corrida tarda unos 8 minutos más lo
+  que tome copiar.
+
+  ```
+  cd C:\motor-glosas\repo
+  .\tools\autodeploy_motor_local.cmd YA
+  .\tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 1 --origen 2 --origen 5 --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx" --piloto
+  .\tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 1 --origen 2 --origen 5 --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+  ```
+- Mandar el `RESUMEN_PARA_EL_CHAT_EVIDENCIA_…` del piloto y el de la corrida completa.
 
 #### LO QUE SIGUE
 
@@ -56,3 +93,10 @@ acreencia (origen 2) y el NAS (origen 5).
 - `tests/test_tools/test_carpetas_de_evidencia_auditoria.py` (nuevo, 15 pruebas).
 - `docs/AUDITORIA_GUANE_COMPARTA.md`: «Las carpetas de evidencia por factura» y la fila «6 a 11»
   del estado.
+- (17-12, en la tarde) `carpetas_de_evidencia.py`: la radicación de Comparta en la ficha, el
+  índice y el resumen (con `radicacion_comparta.renglones_de_radicacion`); `tiene_evidencia`
+  (los renglones de otra IPS no dan carpeta); `--conciliacion`; `--piloto` con
+  `escoger_piloto` y `proyectar`; el «OJO» de lo que le falta al bloque 3. Sigue en la
+  versión 2026-12-17, porque la primera no se llegó a fusionar.
+- (17-12, en la tarde) `tests/test_tools/test_carpetas_de_evidencia_auditoria.py`: 20 pruebas
+  (5 nuevas); el NAS de prueba lleva las hojas de radicación de las pruebas del cruce.

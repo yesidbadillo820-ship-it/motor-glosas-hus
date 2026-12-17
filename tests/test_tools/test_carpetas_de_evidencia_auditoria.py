@@ -13,11 +13,16 @@ Lo que se comprueba aquí, con carpetas inventadas (ninguna factura ni paciente 
   archivo, qué trae, lo que está en juego y los renglones de las hojas del NAS;
 - los originales y la base no se tocan (GC-02);
 - el índice tiene una fila por factura, y el resumen para el chat solo trae cifras (GC-03);
-- --todas, --solo, --origen, --sin-copiar y --tope-mb.
+- --todas, --solo, --origen, --sin-copiar y --tope-mb;
+- (17-12, con el cruce de radicación de Yesid: 62.030 de 77.481 renglones eran de otra IPS)
+  la radicación de Comparta va en la ficha, solo con los renglones con el NIT de la Clínica;
+  los de otra IPS no van ni dan carpeta, y los sin NIT van aparte, para revisar; con
+  --conciliacion, la fecha de la hoja ESCANER; y si al bloque 3 le faltan hojas, se dice.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import sys
@@ -31,10 +36,13 @@ sys.path.insert(0, str(RAIZ / "tools" / "auditoria_documental"))
 import carpetas_de_evidencia as ce  # noqa: E402
 import leer_soportes as ls  # noqa: E402
 import que_trae_el_origen as qo  # noqa: E402
+import radicacion_comparta as rd  # noqa: E402
 
 from .test_leer_soportes_auditoria import _pdf_de_paginas, _png  # noqa: E402
 from .test_que_trae_el_origen_auditoria import _con_el_nas, _correr  # noqa: E402
+from .test_radicacion_comparta_auditoria import _CSV, _radicacion, _sin_nit, _zip  # noqa: E402
 from .test_relacionar_auditoria import _foto  # noqa: E402
+from .test_sellos_radicacion_auditoria import _libro as _libro_de_conciliacion  # noqa: E402
 
 openpyxl = pytest.importorskip("openpyxl")
 pymupdf = pytest.importorskip("pymupdf")
@@ -65,13 +73,18 @@ def auditoria(tmp_path, ocr):
     """Las carpetas inventadas de la acreencia (origen 2), el recurso (origen 1) y el NAS
     (origen 3), pasadas por las etapas 1, 2 y 5 y por el bloque 3. En el NAS van además un
     acta que nombra la 150000 en su segunda página, la imagen de una autorización con su
-    número en el nombre y un PDF vacío con su número."""
+    número en el nombre, un PDF vacío con su número y las hojas de radicación de las pruebas
+    del cruce: la 150000 de la Clínica (tres veces) y de otra IPS, y la 139632 solo en una
+    hoja sin NIT."""
     destino, tessdata, nas = _con_el_nas(
         tmp_path,
         {
             "ACTA_ENTREGA_CUENTAS.pdf": _ACTA,
             "AUTORIZACION 150000.png": _png(),
             "150000 vacio.pdf": b"",
+            "RADICACION_IPS_2021.xlsx": _radicacion(),
+            "RADICADAS_SIN_NIT.xlsx": _sin_nit(),
+            "radicacion_2021.zip": _zip({"radicacion_2021.csv": _CSV}),
         },
     )
     assert _correr(destino, tessdata, "--demas") == 0
@@ -93,6 +106,16 @@ def _carpetas(destino: Path, *mas: str) -> tuple[str, Path | None, list[dict]]:
 
 def _de(filas: list[dict], factura: str) -> dict:
     return next(f for f in filas if str(f["factura"]) == factura)
+
+
+def _ficha(raiz: Path, grupo: str, factura: str) -> str:
+    return (raiz / grupo / factura / f"00_FICHA_{factura}.txt").read_text(encoding="utf-8-sig")
+
+
+def _parte(ficha: str, titulo: str) -> str:
+    """La parte de una ficha que empieza con ese título, hasta el renglón en blanco."""
+    assert titulo in ficha, titulo
+    return ficha.split(titulo, 1)[1].split("\n\n", 1)[0]
 
 
 def test_cada_glosada_tiene_su_carpeta_con_sus_soportes(auditoria):
@@ -153,7 +176,7 @@ def test_la_ficha_dice_de_donde_sale_cada_archivo_y_que_trae(auditoria):
     assert "     páginas que la nombran: 2" in g
     assert "«" in g.split("lo que dice cerca del número: ", 1)[1]
     assert "EN LAS HOJAS DE CÁLCULO Y LOS CORREOS" in g
-    assert "121101ESSCOMPARTASALUDSubs.xlsx › RADICACION › renglón 3" in g
+    assert "  - relacion.csv › (texto) › renglón 2 › columna «FACTURA»" in g
     assert "(un archivo png; " in g
     assert "  (vacío, 0 bytes: no se copió) origen 3: 150000 vacio.pdf" in g
 
@@ -183,13 +206,32 @@ def test_el_indice_y_el_resumen(auditoria):
     assert "ORÍGENES: 1 (el recurso) · 2 (la acreencia) · 3 (el NAS de Comparta)" in lineas
     assert "LAS GLOSADAS (8.1): 2" in lineas
     fila = next(x for x in lineas if x.startswith("  A. con soportes de la atención"))
-    assert fila.split()[-2:] == ["2", "$81.500"]
+    assert fila.split()[-3:] == ["2", "1", "$81.500"], "2 facturas, 1 radicada por Comparta"
+    assert "  sin carpeta: no hay nada en esos orígenes" in "\n".join(lineas)
+    i = lineas.index("LA RADICACIÓN DE LAS GLOSADAS, SEGÚN LAS HOJAS DE COMPARTA")
+    assert lineas[i + 2].startswith(f"  {rd.RADICADA}  ")
+    assert lineas[i + 2].split()[-2:] == ["1", "$30.000"]
+    assert lineas[i + 3].startswith(f"  {rd.SOLO_SIN_NIT}  ")
+    assert lineas[i + 3].split()[-2:] == ["1", "$51.500"]
+    assert "  renglones de otra IPS con el mismo número (no van en las carpetas): 1" in lineas
     assert any(
         x.startswith("ARCHIVOS COPIADOS: 3 PDF enteros · 1 PDF con páginas sueltas · 1 otros")
         for x in lineas
     )
     assert "  archivos vacíos (0 bytes), que no se copian: 1" in lineas
-    for prohibido in ("139632", "150000", "JUAN", "PEREZ", ".pdf", "ACTA", "D07_"):
+    for prohibido in (
+        "139632",
+        "150000",
+        "JUAN",
+        "PEREZ",
+        ".pdf",
+        ".xlsx",
+        ".csv",
+        "ACTA",
+        "D07_",
+        "1001",
+        "900111222",
+    ):
         assert prohibido not in texto, prohibido
     assert [x for x in lineas if len(x) > 98] == []
 
@@ -234,6 +276,9 @@ def test_con_todas_con_solo_y_con_otros_origenes(auditoria):
         "00_FICHA_139632.txt",
         "01_RECURSO__D07_804006936_139632.pdf",
     ]
+    # Sin el NAS no hay hojas de radicación: la ficha no dice nada de ellas.
+    assert "LA RADICACIÓN" not in _ficha(raiz, "A_Con_soportes", "139632")
+    assert con["139632"]["radicación, según las hojas de Comparta"] in (None, "")
 
 
 def test_sin_copiar_y_lo_muy_grande(auditoria):
@@ -312,3 +357,178 @@ def test_una_copia_que_no_es_igual_al_original_se_dice(auditoria, monkeypatch):
     p = _de(filas, "139632")
     assert p["PDF copiados"] == 0
     assert "la copia no tiene la misma huella del original: revisar" in p["no se copiaron"]
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  La radicación de Comparta (17-12-2026)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_la_ficha_trae_la_radicacion_de_comparta_sin_los_renglones_de_otra_ips(auditoria):
+    destino, tmp_path = auditoria
+    _texto, raiz, filas = _carpetas(destino)
+    g = _ficha(raiz, "A_Con_soportes", "150000")
+    rad = _parte(g, "LA RADICACIÓN, SEGÚN LAS HOJAS DE COMPARTA").splitlines()
+    nas = tmp_path / "download_NAS_COMPARTA_ENLACE_01"
+    huella = hashlib.sha256((nas / "RADICACION_IPS_2021.xlsx").read_bytes()).hexdigest()
+    for renglon in (
+        f"  lo que dicen: {rd.RADICADA}",
+        "  fecha de radicación: 24/09/2021 · 30/09/2021",
+        "  fecha de recepción: 20/09/2021",
+        "  consecutivo de radicación: 1001 · 1007",
+        "  renglones con el NIT de la Clínica: 3",
+        "  - 121101ESSCOMPARTASALUDSubs.xlsx › RADICACION › renglón 3",
+        "  - RADICACION_IPS_2021.xlsx › RADICADAS › renglón 2",
+        "  - radicacion_2021.zip → radicacion_2021.csv › (texto) › renglón 2",
+        f"      huella SHA-256 del archivo de Comparta: {huella}",
+        "  renglones con el mismo número y el NIT de otra IPS: 1",
+    ):
+        assert renglon in rad, renglon
+    # El renglón de la otra IPS, con sus fechas, no va en ninguna parte de la ficha.
+    for de_otra in ("900111222", "OTRA IPS", "02/01/2020", "05/01/2020"):
+        assert de_otra not in g, de_otra
+    # Los renglones de radicación no se repiten entre los de las hojas de cálculo; los de
+    # una hoja que no es de radicación (sin fechas) sí van allí.
+    hojas = _parte(g, "EN LAS HOJAS DE CÁLCULO Y LOS CORREOS")
+    assert "› RADICADAS ›" not in hojas and "› RADICACION ›" not in hojas
+    assert "  - RADICACION_IPS_2021.xlsx › ESTADOS › renglón 2 › columna «Factura»" in hojas
+    assert (
+        "  (aquí no se mira el NIT: un renglón puede ser de otra IPS con el mismo número)" in hojas
+    )
+    assert "  - La fecha de radicación dice cuándo recibió Comparta la factura, no qué" in g
+    # La 139632 solo está en una hoja sin NIT: va aparte, para revisarla, y sin fechas.
+    p = _parte(_ficha(raiz, "A_Con_soportes", "139632"), "LA RADICACIÓN, SEGÚN LAS HOJAS DE")
+    assert f"  lo que dicen: {rd.SOLO_SIN_NIT}" in p
+    assert "  renglones sin NIT (pueden ser de otra IPS con el mismo número: revisar): 1" in p
+    assert "  - RADICADAS_SIN_NIT.xlsx › Hoja1 › renglón 2" in p
+    assert "fecha de radicación:" not in p, "sin el NIT de la Clínica no hay fecha de Comparta"
+    # En el índice.
+    g, p = _de(filas, "150000"), _de(filas, "139632")
+    assert g["radicación, según las hojas de Comparta"] == rd.RADICADA
+    assert g["fecha de radicación de Comparta"] == "24/09/2021 · 30/09/2021"
+    assert g["consecutivo de radicación"] == "1001 · 1007"
+    assert g["fecha de recepción de Comparta"] == "20/09/2021"
+    assert g["renglones de otra IPS con el mismo número (no van)"] == 1
+    assert p["radicación, según las hojas de Comparta"] == rd.SOLO_SIN_NIT
+    assert p["fecha de radicación de Comparta"] in (None, "")
+    assert p["renglones de otra IPS con el mismo número (no van)"] == 0
+
+
+def test_los_renglones_de_otra_ips_no_dan_carpeta(auditoria, monkeypatch):
+    """La 139700 no tiene en el NAS más que sus renglones de radicación. Con el NIT de la
+    Clínica tiene carpeta; si todos fueran de otra IPS, no: con el mismo número, no es su
+    evidencia."""
+    destino, _tmp = auditoria
+    _texto, raiz, filas = _carpetas(destino, "--todas", "--origen", "3")
+    assert _de(filas, "139700")["radicación, según las hojas de Comparta"] == rd.RADICADA
+    sola = _ficha(raiz, "D_Sin_PDF", "139700")
+    assert f"  lo que dicen: {rd.RADICADA}" in sola
+    assert "  fecha de radicación: 03/05/2019 · 24/09/2021" in sola
+    assert "  renglones sin NIT (pueden ser de otra IPS con el mismo número: revisar): 1" in sola
+    # La CGU-183132 no tiene en el NAS más que renglones con el NIT de la Clínica (con el
+    # dígito de verificación y sin él): con eso solo, también tiene carpeta.
+    cgu = _ficha(raiz, "D_Sin_PDF", "CGU-183132")
+    assert "  fecha de radicación: 15/07/2020 · 01/08/2020 · 24/09/2021" in cgu
+    assert "  renglones con el NIT de la Clínica: 3" in cgu
+    assert "renglones sin NIT" not in cgu
+    monkeypatch.setattr(rd, "es_de_la_clinica", lambda valor, nit: False)
+    _texto, raiz, filas = _carpetas(destino, "--todas", "--origen", "3")
+    f = _de(filas, "139700")
+    assert f["lo que trae la carpeta"] == "sin carpeta: no hay nada"
+    assert f["radicación, según las hojas de Comparta"] == rd.SOLO_OTRA_IPS
+    assert f["renglones de otra IPS con el mismo número (no van)"] == 3
+    assert not list(raiz.rglob("139700"))
+    # La 150000 sí tiene carpeta (sus PDF del NAS), pero sin ninguno de esos renglones.
+    g = _ficha(raiz, "A_Con_soportes", "150000")
+    assert f"  lo que dicen: {rd.SOLO_OTRA_IPS}" in g
+    assert "  renglones con el mismo número y el NIT de otra IPS: 4" in g
+    assert "› RADICADAS ›" not in g and "› RADICACION ›" not in g
+    assert "fecha de radicación:" not in g
+    # El piloto lo cuenta igual: 2 carpetas de 4. Ninguna tiene radicación de la Clínica, y
+    # se escoge entre las que tienen algo: la de más plata en juego.
+    texto, _raiz, filas = _carpetas(destino, "--todas", "--origen", "3", "--piloto")
+    assert "  Con todas: 2 carpetas de 4 facturas · 5 archivos · 0,00 GB" in texto.splitlines()
+    assert [str(f["factura"]) for f in filas] == ["139632"]
+
+
+def test_con_la_hoja_escaner_de_la_clinica(auditoria):
+    destino, tmp_path = auditoria
+    libro = _libro_de_conciliacion(
+        tmp_path / "CONCILIACION GUANE.xlsx",
+        [
+            (150000, dt.datetime(2021, 9, 24), ""),  # el día de su radicación en Comparta
+            ("CGU139632", "NO REPORTA", ""),
+        ],
+    )
+    texto, raiz, filas = _carpetas(destino, "--conciliacion", str(libro))
+    g = _parte(_ficha(raiz, "A_Con_soportes", "150000"), "LA RADICACIÓN, SEGÚN LAS HOJAS DE")
+    assert "  en la hoja ESCANER de la Clínica: 24/09/2021" in g
+    assert f"    frente a la radicación de Comparta: {rd.LA_MISMA}" in g
+    assert "    frente a la recepción de Comparta: 4 días antes" in g
+    p = _parte(_ficha(raiz, "A_Con_soportes", "139632"), "LA RADICACIÓN, SEGÚN LAS HOJAS DE")
+    assert "  en la hoja ESCANER de la Clínica: sin fecha (NO REPORTA)" in p
+    f = _de(filas, "150000")
+    assert (f["fecha de la hoja ESCANER (Clínica)"], f["ESCANER frente a la radicación"]) == (
+        "24/09/2021",
+        rd.LA_MISMA,
+    )
+    assert _de(filas, "139632")["fecha de la hoja ESCANER (Clínica)"] == "NO REPORTA"
+    assert (
+        f"  la hoja ESCANER frente a la radicación: {rd.LA_MISMA}: 1 · {rd.SIN_FECHA_ESC}: 1"
+        in texto.splitlines()
+    )
+    assert "PACIENTE" not in texto
+    no_esta = tmp_path / "no_esta.xlsx"
+    assert ce.main(["--destino", str(destino), "--conciliacion", str(no_esta)]) == 2
+
+
+def test_si_al_bloque_3_le_faltan_hojas_se_dice(auditoria):
+    destino, _tmp = auditoria
+    leidas = destino / "14_BASE_DE_DATOS" / qo.LEIDAS
+    relacion = hashlib.sha256(b"FACTURA;ESTADO\r\n150000;RECIBIDA\r\n").hexdigest()
+    lineas = leidas.read_text(encoding="utf-8").splitlines(keepends=True)
+    quedan = [x for x in lineas if json.loads(x)["clave"] != relacion]
+    assert len(quedan) == len(lineas) - 1
+    leidas.write_text("".join(quedan), encoding="utf-8")
+    texto, raiz, _filas = _carpetas(destino)
+    ojo = "a QUE_TRAE_EL_ORIGEN le faltaba 1 hoja de cálculo del NAS por leer:"
+    assert f"  OJO: {ojo}" in texto.splitlines()
+    g = _ficha(raiz, "A_Con_soportes", "150000")
+    assert f"  - {ojo}" in g.splitlines()
+    assert "relacion.csv" not in g, "lo que no se ha leído no está"
+    # Sin el bloque 3: ni los renglones de las hojas ni la radicación, y se dice.
+    leidas.unlink()
+    texto, raiz, filas = _carpetas(destino)
+    assert (
+        "  OJO: QUE_TRAE_EL_ORIGEN (el bloque 3) no se había corrido: no van los renglones de"
+        in texto.splitlines()
+    )
+    g = _ficha(raiz, "A_Con_soportes", "150000")
+    assert "LA RADICACIÓN" not in g and "EN LAS HOJAS DE CÁLCULO" not in g
+    assert _de(filas, "150000")["radicación, según las hojas de Comparta"] in (None, "")
+    assert "LA RADICACIÓN DE LAS GLOSADAS" not in texto
+
+
+def test_el_piloto_arma_una_y_dice_cuanto_seria_con_todas(auditoria):
+    """G-31: el piloto arma una sola, la de más plata en juego con archivos que copiar y
+    radicación de la Clínica. Es la 150000: la 139632 tiene más plata en juego, pero solo
+    está en una hoja sin NIT. Y dice cuánto se copiaría con todas."""
+    destino, _tmp = auditoria
+    texto, raiz, filas = _carpetas(destino, "--piloto")
+    assert [str(f["factura"]) for f in filas] == ["150000"]
+    assert [p.name for p in raiz.rglob("00_FICHA_*.txt")] == ["00_FICHA_150000.txt"]
+    lineas = texto.splitlines()
+    assert (
+        "  PILOTO: se armó solo una, la de más plata en juego con archivos y radicación." in lineas
+    )
+    assert "  Con todas: 2 carpetas de 2 facturas · 5 archivos · 0,00 GB" in lineas
+    # Con todas las reclamadas, entre las que tienen archivos y radicación de la Clínica,
+    # la de más plata en juego.
+    _texto, _raiz, filas = _carpetas(destino, "--piloto", "--todas")
+    assert [(str(f["factura"]), f["en juego"]) for f in filas] == [("CGU-183132", 2413535)]
+    # Con un tope de 0 MB, ningún archivo entero se copiaría: se dice cuántos.
+    texto, _raiz, _filas = _carpetas(destino, "--piloto", "--tope-mb", "0")
+    assert (
+        "  4 archivos pasan de 0 MB: no se copiarían, y la ficha diría dónde están"
+        in texto.splitlines()
+    )

@@ -23,16 +23,22 @@ QUÉ HACE, de cada glosada (con --todas, de cada factura reclamada):
    - las páginas de otros PDF que la nombran en su texto, sin las de las listas (las que
      nombran 20 facturas o más);
    - en el NAS, los renglones de las hojas de cálculo y de los correos que la nombran, de lo
-     que ya leyó QUE_TRAE_EL_ORIGEN.
+     que ya leyó QUE_TRAE_EL_ORIGEN;
+   - en el NAS, lo que dicen las hojas de radicación de Comparta, como en el cruce de
+     RADICACION_DE_COMPARTA_AUDITORIA: los renglones con el NIT de la Clínica, con la fecha
+     de radicación, la de recepción y el consecutivo. Los renglones con el mismo número y
+     el NIT de otra IPS no son de esta factura: no van en la carpeta, solo se cuentan (el
+     17-12-2026 eran 62.030 de 77.481). Con --conciliacion, también la fecha que anotó la
+     Clínica en su hoja ESCANER.
 2. Le arma una carpeta en
    10_INFORMES_POR_FACTURA\\EVIDENCIA_POR_FACTURA_<fecha>\\<grupo>\\<factura>, con:
    - la copia de cada PDF distinto y de cada archivo con su número, una sola vez aunque esté
      repetido en varios lugares;
    - las páginas de los otros PDF que la nombran, sacadas a un PDF aparte;
    - 00_FICHA_<factura>.txt, que dice de dónde sale cada archivo, con su huella SHA-256 (el
-     camino a la fuente para el apoderado, GC-03), qué trae cada PDF página por página, los
-     renglones de las hojas de cálculo, lo reclamado, lo que está en juego y lo que dijo
-     Comparta en el recurso.
+     camino a la fuente para el apoderado, GC-03), qué trae cada PDF página por página, la
+     radicación de Comparta, los renglones de las hojas de cálculo, lo reclamado, lo que
+     está en juego y lo que dijo Comparta en el recurso.
 3. El grupo de la carpeta se saca como en GLOSADAS_SOPORTES, pero con los PDF de la carpeta:
    A con soportes de la atención, B solo papeles administrativos, C solo la factura, D sin
    PDF (con otra evidencia), E nada que se reconozca y F sin leer.
@@ -49,12 +55,20 @@ LO QUE NO DICE (GC-06 y GC-07):
 - Que un soporte esté en la descarga de la acreencia o del recurso dice que se presentó en
   ese trámite. Que esté en el NAS dice que Comparta lo tenía. No dice si es el que pide el
   Anexo Técnico 5 para ese servicio: eso se revisa a mano.
+- La fecha de radicación dice cuándo recibió Comparta la factura, no qué soportes iban con
+  ella.
 - La clase de cada página sale de palabras clave y es preliminar.
+- Si a QUE_TRAE_EL_ORIGEN le faltan hojas por leer, el resumen y cada ficha lo dicen: puede
+  haber más renglones.
 
 CÓMO SE CORRE (en el PC del motor, en PowerShell, sesión normal, sin administrador):
     .\\tools\\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd --destino "D:\\AUDITORIA_GUANE_COMPARTA_2026"
-Con --solo 139632 arma solo esa (el piloto). Con --sin-copiar dice cuánto copiaría, sin
-copiar nada.
+Con --piloto arma solo una, la glosada con más plata en juego que tiene archivos y
+radicación, y dice cuánto se copiaría con todas (G-31). Con --solo <factura> arma solo esa.
+Con --sin-copiar dice cuánto copiaría, sin copiar nada. Con --conciliacion "<ruta de
+CONCILIACION GUANE.xlsx>" pone en cada ficha la fecha de la hoja ESCANER de la Clínica.
+Volver a leer los renglones de las hojas de radicación toma unos 8 minutos (lo que tardó el
+cruce el 17-12-2026).
 """
 
 from __future__ import annotations
@@ -80,6 +94,7 @@ import glosadas_soportes as gs  # noqa: E402
 import leer_hojas as lh  # noqa: E402
 import leer_soportes as ls  # noqa: E402
 import que_trae_el_origen as qo  # noqa: E402
+import radicacion_comparta as rd  # noqa: E402
 import relacionar as rl  # noqa: E402
 
 VERSION = "2026-12-17"
@@ -137,7 +152,52 @@ def _que_es(etiqueta: str) -> str:
 
 
 def _vacio() -> dict:
-    return {"pdf": [], "vacios": [], "otros": [], "paginas": [], "hojas": [], "listas": set()}
+    return {
+        "pdf": [],
+        "vacios": [],
+        "otros": [],
+        "paginas": [],
+        "hojas": [],
+        "listas": set(),
+        "radicacion": {"clinica": [], "sin_nit": [], "otra": []},
+    }
+
+
+def tiene_evidencia(plan: list[dict], x: dict) -> bool:
+    """Si la factura lleva carpeta: algo que copiar, un renglón de una hoja de cálculo o un
+    renglón de radicación de la Clínica o sin NIT. Los renglones de otra IPS no cuentan."""
+    rad = x["radicacion"]
+    return bool(plan or x["hojas"] or rad["clinica"] or rad["sin_nit"])
+
+
+def escoger_piloto(
+    elegidas: list[dict], planes: dict[str, list[dict]], hay: dict[str, dict], en_juego
+) -> list[dict]:
+    """La glosada del piloto (G-31): la de más plata en juego entre las que tienen archivos
+    que copiar y renglones de radicación con el NIT de la Clínica, para ver las dos cosas;
+    si no hay ninguna así, entre las que tienen algo."""
+    con_algo = [f for f in elegidas if tiene_evidencia(planes[f["numero"]], hay[f["numero"]])]
+    completas = [
+        f for f in con_algo if planes[f["numero"]] and hay[f["numero"]]["radicacion"]["clinica"]
+    ]
+    return sorted(completas or con_algo, key=lambda f: (-en_juego(f), f["numero"]))[:1]
+
+
+def proyectar(
+    elegidas: list[dict], planes: dict[str, list[dict]], hay: dict[str, dict], tope: int
+) -> dict:
+    """Lo que se copiaría si se arman todas, sin copiar nada: cuántas carpetas, cuántos
+    archivos y cuántos bytes (sin las páginas sueltas, que se saben al sacarlas)."""
+    con_algo = [f for f in elegidas if tiene_evidencia(planes[f["numero"]], hay[f["numero"]])]
+    cosas = [c for f in con_algo for c in planes[f["numero"]]]
+    enteros = [c["doc"].get("tamano") or 0 for c in cosas if c["que"] != PAGINAS]
+    return {
+        "facturas": len(elegidas),
+        "carpetas": len(con_algo),
+        "archivos": len(cosas),
+        "bytes": sum(t for t in enteros if t <= tope),
+        "grandes": sum(1 for t in enteros if t > tope),
+    }
 
 
 def reunir(
@@ -149,12 +209,21 @@ def reunir(
     hojas: dict[int, dict],
     origenes: set[int],
     nit: str,
+    radicacion: list[dict] | None = None,
 ) -> dict[str, dict]:
     """De cada factura reclamada, lo que lleva su número en esos orígenes. El texto de las
-    páginas se busca una sola vez para todos."""
+    páginas se busca una sola vez para todos. `radicacion` son los renglones de las hojas de
+    radicación de Comparta (`radicacion_comparta.renglones_de_radicacion`), ya separados por
+    el NIT: van aparte, y no se repiten entre los renglones de las hojas de cálculo."""
     reclamadas = {f["numero"] for f in facturas}
     buscados = {n for n in reclamadas if len(n) >= bp.MIN_CIFRAS}
     r: dict[str, dict] = {n: _vacio() for n in reclamadas}
+    ya_en_la_radicacion: set[tuple] = set()
+    for numero, lados in rd.por_factura(radicacion or []).items():
+        if numero in r:
+            r[numero]["radicacion"] = lados
+    for e in radicacion or []:
+        ya_en_la_radicacion.add((e["clave"], e["hoja"], int(e["renglon"]), str(e["numero"])))
     clave_a_id = {(d["archivo_id"], d["ruta_interna"]): i for i, d in info.items()}
     de_aqui = [d for d in docs if d["origen"] in origenes]
     zips_de_aqui = [z for z in zips if z["origen"] in origenes]
@@ -184,11 +253,15 @@ def reunir(
     vistos: set[tuple] = set()
     for i, hoja in hojas.items():
         columnas = {(h["hoja"], int(c)): x for h in hoja["hojas"] for c, x in h["columnas"].items()}
+        del_documento = qo._clave(info[i])
         for numero, nombre_hoja, renglon, col, valor, texto in hoja["hallados"]:
             clave = (info[i]["sha256"] or i, numero, nombre_hoja, renglon, col)
             if clave in vistos or numero not in r:
                 continue
             vistos.add(clave)
+            if (del_documento, nombre_hoja, int(renglon), str(numero)) in ya_en_la_radicacion:
+                continue  # va en la radicación; o es de otra IPS, y entonces no va
+
             x = columnas.get((nombre_hoja, col), {})
             clase = x.get("clase", lh.OTRA)
             if info[i]["extension"] in ("eml", "docx", "json", "xml"):
@@ -425,6 +498,86 @@ def _plata(n: int) -> str:
     return "$" + rc._miles(n)
 
 
+_ES_HUELLA = re.compile(r"[0-9a-f]{64}")
+
+
+def _fechas(fechas: list[dt.date]) -> str:
+    return " · ".join(f"{d:%d/%m/%Y}" for d in fechas)
+
+
+def radicacion_de(x: dict, del_escaner: list[tuple] | None, con_escaner: bool) -> dict:
+    """Lo que dicen de una factura las hojas de radicación de Comparta (solo sus renglones
+    con el NIT de la Clínica dan fechas) y, con el libro de conciliación, su hoja ESCANER."""
+    clinica = x["radicacion"]["clinica"]
+    radicaciones = sorted({e["radicacion"] for e in clinica if e["radicacion"]})
+    recepciones = sorted({e["recepcion"] for e in clinica if e["recepcion"]})
+    return {
+        "estado": rd.estado_de(x["radicacion"]),
+        "radicaciones": radicaciones,
+        "recepciones": recepciones,
+        "consecutivos": sorted({e["consecutivo"] for e in clinica if e["consecutivo"]}),
+        "escaner": rd.frente_al_escaner(radicaciones, del_escaner) if con_escaner else None,
+        "escaner_recepcion": (
+            rd.frente_al_escaner(recepciones, del_escaner) if con_escaner else None
+        ),
+        "de_otra_ips": len(x["radicacion"]["otra"]),
+    }
+
+
+def _la_radicacion(rad: dict, x: dict) -> list[str]:
+    """La parte de la ficha con la radicación de Comparta."""
+    L = ["LA RADICACIÓN, SEGÚN LAS HOJAS DE COMPARTA (en el NAS; no se copian)"]
+    L.append(f"  lo que dicen: {rad['estado']}")
+    if rad["estado"] == rd.NO_APARECE:
+        L.append("  (eso no prueba que no se radicó: puede estar en una hoja sin títulos, en una")
+        L.append("  que falta leer o en un archivo que no se bajó; GC-06)")
+    if rad["radicaciones"]:
+        L.append(f"  fecha de radicación: {_fechas(rad['radicaciones'])}")
+    if rad["recepciones"]:
+        L.append(f"  fecha de recepción: {_fechas(rad['recepciones'])}")
+    if rad["consecutivos"]:
+        L.append(f"  consecutivo de radicación: {' · '.join(rad['consecutivos'])}")
+    esc = rad["escaner"]
+    if esc is not None:
+        if esc["estado"] == rd.NO_ESTA:
+            L.append("  en la hoja ESCANER de la Clínica: no está")
+        elif esc["estado"] == rd.SIN_FECHA_ESC:
+            L.append(f"  en la hoja ESCANER de la Clínica: sin fecha ({esc['texto']})")
+        else:
+            L.append(f"  en la hoja ESCANER de la Clínica: {esc['texto']}")
+            if rad["radicaciones"]:
+                L.append(f"    frente a la radicación de Comparta: {rd._dias(esc)}")
+            if rad["recepciones"]:
+                L.append(
+                    f"    frente a la recepción de Comparta: {rd._dias(rad['escaner_recepcion'])}"
+                )
+    for titulo, renglones in (
+        ("renglones con el NIT de la Clínica", x["radicacion"]["clinica"]),
+        (
+            "renglones sin NIT (pueden ser de otra IPS con el mismo número: revisar)",
+            x["radicacion"]["sin_nit"],
+        ),
+    ):
+        if not renglones:
+            continue
+        L.append(f"  {titulo}: {len(renglones)}")
+        for e in renglones[:RENGLONES_EN_LA_FICHA]:
+            L.append(f"  - {e['archivo']} › {e['hoja']} › renglón {e['renglon']}")
+            if e["texto"]:
+                L.append(f"      {e['texto']}")
+            if _ES_HUELLA.fullmatch(e["clave"] or ""):
+                L.append(f"      huella SHA-256 del archivo de Comparta: {e['clave']}")
+        if len(renglones) > RENGLONES_EN_LA_FICHA:
+            L.append(f"  … y {len(renglones) - RENGLONES_EN_LA_FICHA} renglones más")
+    if rad["de_otra_ips"]:
+        L.append(
+            f"  renglones con el mismo número y el NIT de otra IPS: {rc._miles(rad['de_otra_ips'])}"
+        )
+        L.append("  (no son de esta factura: no se muestran)")
+    L.append("")
+    return L
+
+
 def ficha(
     f: dict,
     fila: dict,
@@ -433,8 +586,9 @@ def ficha(
     resumen_pdf: dict | None,
     info: dict[int, dict],
     etiquetas: dict[int, str],
+    aviso: list[str] | None = None,
 ) -> str:
-    """El texto de 00_FICHA_<factura>.txt."""
+    """El texto de 00_FICHA_<factura>.txt. `aviso`: lo que le faltaba al bloque 3."""
     L: list[str] = []
     L.append(f"FACTURA {ls._factura(f)} · CARPETA DE EVIDENCIA (versión {VERSION})")
     L.append(
@@ -504,6 +658,8 @@ def ficha(
     if not plan and not x["vacios"]:
         L.append("  (ninguno)")
     L.append("")
+    if fila.get("rad") is not None:
+        L.extend(_la_radicacion(fila["rad"], x))
     if x["hojas"]:
         L.append("EN LAS HOJAS DE CÁLCULO Y LOS CORREOS (no se copian: están en el bloque 3)")
         hojas = sorted(
@@ -519,6 +675,7 @@ def ficha(
                 L.append(f"      {e['texto']}")
         if len(hojas) > RENGLONES_EN_LA_FICHA:
             L.append(f"  … y {len(hojas) - RENGLONES_EN_LA_FICHA} renglones más")
+        L.append("  (aquí no se mira el NIT: un renglón puede ser de otra IPS con el mismo número)")
         L.append("")
     if x["listas"]:
         L.append(
@@ -530,7 +687,12 @@ def ficha(
     L.append("    presentó en ese trámite; que esté en el NAS dice que Comparta lo tenía.")
     L.append("  - No dice si el soporte es el que pide el Anexo Técnico 5 para ese servicio:")
     L.append("    eso se revisa a mano, página por página.")
+    if fila.get("rad") is not None:
+        L.append("  - La fecha de radicación dice cuándo recibió Comparta la factura, no qué")
+        L.append("    soportes iban con ella.")
     L.append("  - La clase de cada página es preliminar.")
+    for k, linea in enumerate(aviso or []):
+        L.append(f"  {'-' if k == 0 else ' '} {linea}")
     return "\n".join(L) + "\n"
 
 
@@ -548,6 +710,13 @@ TITULOS = [
     "reclamado",
     "en juego",
     "lo que dijo Comparta en el recurso",
+    "radicación, según las hojas de Comparta",
+    "fecha de radicación de Comparta",
+    "consecutivo de radicación",
+    "fecha de recepción de Comparta",
+    "fecha de la hoja ESCANER (Clínica)",
+    "ESCANER frente a la radicación",
+    "renglones de otra IPS con el mismo número (no van)",
     "carpeta",
     "PDF copiados",
     "páginas sueltas de otros PDF",
@@ -566,6 +735,22 @@ TITULOS = [
 ]
 
 
+def _de_la_radicacion(rad: dict | None) -> list:
+    """Las columnas de la radicación en el índice (vacías si no se usó el NAS)."""
+    if rad is None:
+        return ["", "", "", "", "", "", ""]
+    esc = rad["escaner"]
+    return [
+        rad["estado"],
+        _fechas(rad["radicaciones"]),
+        " · ".join(rad["consecutivos"]),
+        _fechas(rad["recepciones"]),
+        "" if esc is None else esc["texto"] or esc["estado"],
+        "" if esc is None else rd._dias(esc),
+        rad["de_otra_ips"],
+    ]
+
+
 def _valores(fila: dict) -> list:
     r = fila["resumen_pdf"] or {}
     respuestas = r.get("respuestas") or {}
@@ -580,6 +765,7 @@ def _valores(fila: dict) -> list:
         fila["reclamado"],
         fila["en_juego"],
         fila["dijo"],
+        *_de_la_radicacion(fila.get("rad")),
         fila["carpeta"],
         fila["n_pdf"],
         fila["n_paginas"],
@@ -593,12 +779,49 @@ def _valores(fila: dict) -> list:
     ]
 
 
+def _radicadas(ys: list[dict]) -> int:
+    return sum(1 for y in ys if y.get("rad") and y["rad"]["estado"] == rd.RADICADA)
+
+
+def _lo_de_la_radicacion(filas: list[dict], glosadas: list[dict]) -> list[str]:
+    """La parte del resumen con la radicación de las glosadas (solo cifras)."""
+    L = ["LA RADICACIÓN DE LAS GLOSADAS, SEGÚN LAS HOJAS DE COMPARTA"]
+    L.append(f"  {'lo que dicen':<40}{'glosadas':>9}  {'en juego':>14}")
+    por_estado: dict[str, list[dict]] = defaultdict(list)
+    for x in glosadas:
+        por_estado[x["rad"]["estado"]].append(x)
+    for estado in rd.ESTADOS:
+        ys = por_estado.get(estado)
+        if ys:
+            L.append(
+                f"  {estado[:39]:<40}{rc._miles(len(ys)):>9}"
+                f"  {_plata(sum(y['en_juego'] for y in ys)):>14}"
+            )
+    esc = Counter(x["rad"]["escaner"]["estado"] for x in glosadas if x["rad"]["escaner"])
+    if esc:
+        L.extend(
+            qo._envolver(
+                "  la hoja ESCANER frente a la radicación: ",
+                [f"{e}: {rc._miles(esc[e])}" for e in rd.FRENTE if esc[e]],
+            )
+        )
+    otra = sum(x["rad"]["de_otra_ips"] for x in filas)
+    L.append(
+        f"  renglones de otra IPS con el mismo número (no van en las carpetas): {rc._miles(otra)}"
+    )
+    L.append("")
+    return L
+
+
 def armar_resumen(
     filas: list[dict],
     etiquetas: dict[int, str],
     raices: dict[int, Path],
     raiz: str,
     sin_copiar: bool,
+    aviso: list[str] | None = None,
+    proyeccion: dict | None = None,
+    tope: int = TOPE_MB * 1024**2,
 ) -> str:
     L: list[str] = []
     L.append(f"CARPETAS DE EVIDENCIA POR FACTURA (versión {VERSION})")
@@ -614,10 +837,34 @@ def armar_resumen(
             f"{n} ({_que_es(e)})" for n, e in sorted(etiquetas.items(), key=lambda kv: kv[0])
         )
     )
+    for k, linea in enumerate(aviso or []):
+        L.append(f"  {'OJO:' if k == 0 else '    '} {linea}")
     L.append(f"DÓNDE: {CARPETA}\\{raiz}")
     L.append("  una carpeta por factura, dentro de la de su grupo")
+    if proyeccion is not None:
+        p = proyeccion
+        L.append("  PILOTO: se armó solo una, la de más plata en juego con archivos y radicación.")
+        L.append(
+            f"  Con todas: {rc._miles(p['carpetas'])} carpetas de {rc._miles(p['facturas'])}"
+            f" facturas · {rc._miles(p['archivos'])} archivos · {rc._gb(p['bytes'])} GB"
+        )
+        L.append("  (sin contar las páginas sueltas, que se saben al sacarlas)")
+        if p["grandes"]:
+            L.append(
+                f"  {rc._miles(p['grandes'])} archivos pasan de {tope // 1024**2} MB: no se"
+                " copiarían, y la ficha diría dónde están"
+            )
     L.append("")
     glosadas = [x for x in filas if x["con_81"]]
+    con_rad = any(x.get("rad") is not None for x in filas)
+
+    def renglon(nombre: str, ys: list[dict]) -> str:
+        radicadas = f"  {rc._miles(_radicadas(ys)):>9}" if con_rad else ""
+        return (
+            f"  {nombre:<40}{rc._miles(len(ys)):>9}{radicadas}"
+            f"  {_plata(sum(y['en_juego'] for y in ys)):>14}"
+        )
+
     for titulo, xs in (
         ("LAS GLOSADAS (8.1)", glosadas),
         ("LAS DEMÁS RECLAMADAS", [x for x in filas if not x["con_81"]]),
@@ -625,22 +872,21 @@ def armar_resumen(
         if not xs:
             continue
         L.append(f"{titulo}: {rc._miles(len(xs))}")
-        L.append(f"  {'lo que trae la carpeta':<40}{'facturas':>9}  {'en juego':>14}")
+        L.append(
+            f"  {'lo que trae la carpeta':<40}{'facturas':>9}"
+            + (f"  {'radicadas':>9}" if con_rad else "")
+            + f"  {'en juego':>14}"
+        )
         for letra, _nombre, _h, _q in gs.GRUPOS:
             ys = [x for x in xs if x["carpeta"] and x["letra"] == letra]
             if ys:
-                L.append(
-                    f"  {gs.NOMBRE[letra][:39]:<40}{rc._miles(len(ys)):>9}"
-                    f"  {_plata(sum(y['en_juego'] for y in ys)):>14}"
-                )
-        sin = [x for x in xs if not x["carpeta"]]
+                L.append(renglon(gs.NOMBRE[letra][:39], ys))
         L.append(
-            f"  {'sin carpeta: no hay nada en esos orígenes':<40}{rc._miles(len(sin)):>9}"
-            f"  {_plata(sum(y['en_juego'] for y in sin)):>14}"
+            renglon(
+                "sin carpeta: no hay nada en esos orígenes", [x for x in xs if not x["carpeta"]]
+            )
         )
-        L.append(
-            f"  {'Total':<40}{rc._miles(len(xs)):>9}  {_plata(sum(y['en_juego'] for y in xs)):>14}"
-        )
+        L.append(renglon("Total", xs))
         con_pdf = [x for x in xs if x["resumen_pdf"] and x["resumen_pdf"]["leidas"]]
         if con_pdf:
             cuenta = Counter(
@@ -653,6 +899,8 @@ def armar_resumen(
                 )
             )
         L.append("")
+    if con_rad and glosadas:
+        L.extend(_lo_de_la_radicacion(filas, glosadas))
     copiado = [c for x in filas for c in x["plan"]]
     hechos = [c for c in copiado if not c["error"]]
     por_que = Counter(c["que"] for c in hechos)
@@ -681,6 +929,9 @@ def armar_resumen(
     L.append("    el Anexo Técnico 5 para ese servicio: eso se revisa a mano.")
     L.append("  - Una factura sin carpeta no prueba que no se envió (GC-06): puede tener otro")
     L.append("    nombre, o estar en una página que el OCR no leyó.")
+    if con_rad:
+        L.append("  - La fecha de radicación dice cuándo recibió Comparta la factura, no qué")
+        L.append("    soportes iban con ella. Que no aparezca no prueba que no se radicó.")
     L.append("  - La clase de cada página es preliminar.")
     return "\n".join(L) + "\n"
 
@@ -714,7 +965,15 @@ def main(argv: list[str] | None = None) -> int:
         "--solo",
         action="append",
         default=[],
-        help="solo esta factura (el piloto; se puede repetir)",
+        help="solo esta factura (se puede repetir)",
+    )
+    ap.add_argument(
+        "--piloto",
+        action="store_true",
+        help=(
+            "armar solo una (la glosada con más plata en juego que tiene archivos y radicación)"
+            " y decir cuánto se copiaría con todas"
+        ),
     )
     ap.add_argument(
         "--sin-copiar", action="store_true", help="decir cuánto se copiaría, sin copiar nada"
@@ -724,6 +983,10 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=TOPE_MB,
         help=f"lo más grande que se copia (por defecto {TOPE_MB} MB)",
+    )
+    ap.add_argument(
+        "--conciliacion",
+        help="el libro CONCILIACION GUANE.xlsx, para la fecha de su hoja ESCANER",
     )
     a = ap.parse_args(argv)
     try:
@@ -735,6 +998,10 @@ def main(argv: list[str] | None = None) -> int:
     avance.decir(
         f"Carpetas de evidencia por factura (versión {VERSION}). Los originales no se tocan."
     )
+    escaner = rd._leer_escaner(a, avance)
+    if isinstance(escaner, str):
+        avance.decir(f"[NO SE PUEDE SEGUIR] {escaner}")
+        return 2
     con = rl.abrir_para_consultar(destino)
     if isinstance(con, str):
         avance.decir(f"[NO SE PUEDE SEGUIR] {con}")
@@ -815,11 +1082,13 @@ def main(argv: list[str] | None = None) -> int:
         raise
     con.close()
     hojas: dict[int, dict] = {}
+    radicacion: list[dict] | None = None  # None: sin el NAS, o sin el bloque 3
+    aviso: list[str] = []
     if del_nas:
         guardadas = destino / "14_BASE_DE_DATOS" / qo.LEIDAS
         if guardadas.exists():
             buscados = frozenset(f["numero"] for f in facturas if len(f["numero"]) >= bp.MIN_CIFRAS)
-            hojas, _faltan = qo.leer_las_hojas(
+            hojas, faltan = qo.leer_las_hojas(
                 raices,
                 [d for d in info.values() if d["origen"] in del_nas],
                 buscados,
@@ -829,13 +1098,33 @@ def main(argv: list[str] | None = None) -> int:
                 0.0,
                 avance,
             )
+            radicacion, _hojas_de_radicacion, _faltan = rd.renglones_de_radicacion(
+                guardadas, raices, info, set(del_nas), buscados, nit, avance
+            )
+            if faltan:
+                cuantas = (
+                    "faltaba 1 hoja de cálculo"
+                    if faltan == 1
+                    else f"faltaban {rc._miles(faltan)} hojas de cálculo"
+                )
+                aviso = [
+                    f"a QUE_TRAE_EL_ORIGEN le {cuantas} del NAS por leer:",
+                    "puede haber más renglones y más radicaciones que las de aquí.",
+                ]
+        else:
+            aviso = [
+                "QUE_TRAE_EL_ORIGEN (el bloque 3) no se había corrido: no van los renglones de",
+                "las hojas de cálculo del NAS ni la radicación de Comparta.",
+            ]
+        for linea in aviso:
+            avance.decir(f"  OJO: {linea}")
     con = rl.abrir_para_consultar(destino)
     if isinstance(con, str):
         avance.decir(f"[NO SE PUEDE SEGUIR] {con}")
         return 2
     try:
         avance.decir("  Lo que lleva el número de cada factura en esos orígenes…")
-        hay = reunir(con, elegidas, info, docs, zips, hojas, origenes, nit)
+        hay = reunir(con, elegidas, info, docs, zips, hojas, origenes, nit, radicacion)
         copias: dict[int, list[int]] = defaultdict(list)
         for i, d in sorted(info.items()):
             if d["origen"] in origenes:
@@ -851,12 +1140,21 @@ def main(argv: list[str] | None = None) -> int:
         errores = ls.errores_de(con, originales_pdf)
     finally:
         con.close()
+    tope = max(0, a.tope_mb) * 1024**2
+    proyeccion: dict | None = None
+    if a.piloto:
+        proyeccion = proyectar(elegidas, planes, hay, tope)
+        elegidas = escoger_piloto(elegidas, planes, hay, lambda f: rl.en_juego(f, recurso))
+        if not elegidas:
+            avance.decir(
+                "[NO SE PUEDE SEGUIR] ninguna de esas facturas tiene algo en esos orígenes"
+            )
+            return 2
     marca = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     raiz = rc._sin_pisar(destino / CARPETA / f"EVIDENCIA_POR_FACTURA_{marca}")
     raiz_de_la_corrida = raiz.name
-    tope = max(0, a.tope_mb) * 1024**2
     filas: list[dict] = []
-    con_algo = [f for f in elegidas if planes[f["numero"]] or hay[f["numero"]]["hojas"]]
+    con_algo = [f for f in elegidas if tiene_evidencia(planes[f["numero"]], hay[f["numero"]])]
     avance.decir(
         f"  {rc._miles(len(elegidas))} facturas; con algo en esos orígenes:"
         f" {rc._miles(len(con_algo))}. {'Contando' if a.sin_copiar else 'Armando las carpetas'}…"
@@ -888,8 +1186,13 @@ def main(argv: list[str] | None = None) -> int:
             "resumen_pdf": resumen_pdf,
             "plan": plan,
             "x": x,
+            "rad": (
+                radicacion_de(x, (escaner or {}).get(n), escaner is not None)
+                if radicacion is not None
+                else None
+            ),
         }
-        if plan or x["hojas"]:
+        if tiene_evidencia(plan, x):
             grupo = next((h for le, _n, h, _q in gs.GRUPOS if le == letra), letra)
             carpeta = raiz / grupo / _nombre_para_la_carpeta(ls._factura(f), 60)
             nombres_en_la_carpeta(plan, etiquetas)
@@ -897,7 +1200,8 @@ def main(argv: list[str] | None = None) -> int:
             fila["carpeta"] = str(carpeta.relative_to(destino / CARPETA))
             if not a.sin_copiar:
                 (carpeta / f"00_FICHA_{carpeta.name}.txt").write_text(
-                    ficha(f, fila, plan, x, resumen_pdf, info, etiquetas), encoding="utf-8-sig"
+                    ficha(f, fila, plan, x, resumen_pdf, info, etiquetas, aviso),
+                    encoding="utf-8-sig",
                 )
         fila.update(
             n_pdf=sum(1 for c in plan if c["que"] == PDF and not c["error"]),
@@ -910,7 +1214,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         filas.append(fila)
         avance.cada_tanto(f"{rc._miles(k)} de {rc._miles(len(elegidas))} facturas")
-    resumen = armar_resumen(filas, etiquetas, raices, raiz_de_la_corrida, a.sin_copiar)
+    resumen = armar_resumen(
+        filas, etiquetas, raices, raiz_de_la_corrida, a.sin_copiar, aviso, proyeccion, tope
+    )
     control = destino / "00_CONTROL_Y_BITACORA"
     control.mkdir(parents=True, exist_ok=True)
     r = rc._sin_pisar(control / f"RESUMEN_PARA_EL_CHAT_EVIDENCIA_{marca}.txt")
@@ -950,6 +1256,7 @@ def main(argv: list[str] | None = None) -> int:
     generados.append(rc.copiar_este_programa(herramientas, Path(__file__), VERSION))
     generados.append(rc.copiar_este_programa(herramientas, Path(bp.__file__), bp.VERSION))
     generados.append(rc.copiar_este_programa(herramientas, Path(ls.__file__), ls.VERSION))
+    generados.append(rc.copiar_este_programa(herramientas, Path(rd.__file__), rd.VERSION))
     rc.anotar_en_la_bitacora(
         control, resumen, generados, etapa=f"Carpetas de evidencia por factura (versión {VERSION})"
     )

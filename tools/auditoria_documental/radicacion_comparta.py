@@ -576,6 +576,34 @@ def cruzar(
     return renglones, hojas
 
 
+def renglones_de_radicacion(
+    guardadas: Path,
+    raices: dict[int, Path],
+    info: dict[int, dict],
+    origenes: set[int],
+    buscados: frozenset[str],
+    nit: str,
+    avance: rc.Avance,
+) -> tuple[list[dict], list[dict], int]:
+    """(los renglones de las hojas de radicación de esos orígenes donde está una factura
+    reclamada, esas hojas, y cuántas hojas de cálculo distintas le faltan por leer a
+    QUE_TRAE_EL_ORIGEN). Lo usan este cruce y las carpetas de evidencia por factura."""
+    avance.decir("  Lo que leyó QUE_TRAE_EL_ORIGEN: buscando las hojas de radicación…")
+    leidas, ya = leidas_de_radicacion(guardadas, qo._huella_de_la_lista(buscados, nit))
+    docs_por_clave: dict[str, list[dict]] = defaultdict(list)
+    for d in sorted(info.values(), key=lambda d: d["id"]):
+        if d["origen"] in origenes and d["extension"] in lh.SE_LEEN and d["tamano"]:
+            docs_por_clave[qo._clave(d)].append(d)
+    faltan = sum(1 for c in docs_por_clave if c not in ya)
+    de_aqui = sum(len(leidas[c]) for c in leidas if c in docs_por_clave)
+    avance.decir(
+        f"  {rc._miles(de_aqui)} hojas de radicación; volviendo a leer sus renglones con una"
+        " factura reclamada…"
+    )
+    renglones, hojas = cruzar(raices, docs_por_clave, leidas, nit, avance)
+    return renglones, hojas, faltan
+
+
 def por_factura(renglones: list[dict]) -> dict[str, dict[str, list[dict]]]:
     """Los renglones de cada factura, según de quién son: «clinica», «sin_nit» y «otra»."""
     lado = {
@@ -1221,19 +1249,9 @@ def main(argv: list[str] | None = None) -> int:
         raise
     con.close()
     buscados = frozenset(f["numero"] for f in facturas if len(f["numero"]) >= bp.MIN_CIFRAS)
-    avance.decir("  Lo que leyó QUE_TRAE_EL_ORIGEN: buscando las hojas de radicación…")
-    leidas, ya = leidas_de_radicacion(guardadas, qo._huella_de_la_lista(buscados, nit))
-    docs_por_clave: dict[str, list[dict]] = defaultdict(list)
-    for d in sorted(info.values(), key=lambda d: d["id"]):
-        if d["origen"] == origen and d["extension"] in lh.SE_LEEN and d["tamano"]:
-            docs_por_clave[qo._clave(d)].append(d)
-    faltan = sum(1 for c in docs_por_clave if c not in ya)
-    de_aqui = sum(len(leidas[c]) for c in leidas if c in docs_por_clave)
-    avance.decir(
-        f"  {rc._miles(de_aqui)} hojas de radicación; volviendo a leer sus renglones con una"
-        " factura reclamada…"
+    renglones, hojas, faltan = renglones_de_radicacion(
+        guardadas, raices, info, {origen}, buscados, nit, avance
     )
-    renglones, hojas = cruzar(raices, docs_por_clave, leidas, nit, avance)
     filas = armar_filas(facturas, con_81, grupos, recurso, renglones, escaner)
     resumen = armar_resumen(
         origen, raices[origen], nit, filas, renglones, hojas, faltan, escaner is not None
