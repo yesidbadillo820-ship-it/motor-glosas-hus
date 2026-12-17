@@ -115,13 +115,30 @@ la falla va y viene según la carga del equipo. Yesid contestó «Subir arreglo 
   falla unas veces sí y otras no.
 - El archivo de pruebas completo, con el arreglo: pasaron las 75, en 3 minutos.
 - `ruff format` y `ruff check --select F,W6`: limpios.
-- La verificación completa (`bash scripts/verificar.sh`), con main, el #1553, el #1554 y
-  este arreglo, todo junto: [se anota al terminar].
+- Mientras tanto, a la 1:00 p. m., Yesid fusionó del #1552 al #1555 (entre ellos el #1553
+  y el #1554). Se trajo main 25798167 a esta rama, sin choques. Así, la rama quedó igual
+  al árbol que arma GitHub al fusionar este PR (`84489d33`), que es el que se verificó.
+- La verificación completa (`bash scripts/verificar.sh`) sobre main 25798167 más este
+  arreglo (17-12-2026, de 18:14 a 18:54 UTC) salió **ROJA por 14 de 41.457 pruebas**,
+  todas de navegador. Al contenedor se le acabó la memoria:
+  - el sistema cerró Chrome cinco veces entre las 18:39 y las 18:44 UTC («Target
+    crashed»), y el servidor de prueba dejó de contestar («page.goto: Timeout 30000ms»);
+  - los cuatro trabajadores usaban entre 2,3 y 3,8 GB cada uno, y `CLAUDE.md` dice cerca
+    de 1,6 GB. Puede haber pesado también que Claude leía en esos minutos, en el mismo
+    contenedor, los Excel de la corrida de las 205.
+  - Entre las 14 estaban las dos del aviso de versión, pero no por lo que arregla este PR
+    («Timeout 20000ms… #sds-version-aviso»): ni siquiera alcanzaron a abrir la página.
+  - Corridas solas, de 18:56 a 19:02 UTC, **pasaron las 14**.
+- La batería completa otra vez, con 3 trabajadores en vez de 4 para que quepa en la
+  memoria (`PYTEST_XDIST_AUTO_NUM_WORKERS=3`, sin cambiar `scripts/verificar.sh`):
+  [corriendo, se anota al terminar].
 
 #### PENDIENTE
 
 - **Importar recepción:** si vuelve a fallar, el mensaje ya dice qué esperaba la
-  página. Con eso se arregla la causa.
+  página. Con eso se arregla la causa. El 17-12 falló con «la página esperaba: None»,
+  pero en la caída por memoria, cuando la página ni siquiera cargaba: no cuenta como la
+  falla de antes. Corrida sola, pasó.
 - Fusionar el PR de este arreglo le corresponde a Yesid.
 
 #### LO QUE SIGUE
