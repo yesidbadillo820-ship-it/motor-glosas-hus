@@ -26,6 +26,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "tools"))
 
 import radicar_nueva_eps as robot  # noqa: E402
+import verificar_glosas_nueva_eps as vg  # noqa: E402
 
 rp = robot.rp
 nep = robot.nep
@@ -649,6 +650,7 @@ def test_reconocer_guarda_las_pantallas_sin_subir_nada(tmp_path, replica, correr
 
 LANZADOR = RAIZ / "tools" / "RADICAR_NUEVA_EPS.cmd"
 GUIA = RAIZ / "tools" / "LEEME_radicar_nueva_eps.txt"
+VERIFICAR = "verificar_glosas_nueva_eps"  # la opción 6 del lanzador
 
 
 def _modulos_que_necesita(nombre: str = "radicar_nueva_eps") -> set[str]:
@@ -728,7 +730,9 @@ def test_el_lanzador_va_en_crlf_sin_administrador_y_con_todos_los_archivos():
     assert "sin administrador" in texto.lower()
     necesarios = _modulos_que_necesita()
     assert len(necesarios) == 9, sorted(necesarios)
-    for modulo in necesarios:
+    # La opción 6 (verificar las glosas del Excel) viaja en el mismo ZIP y no pide más.
+    assert _modulos_que_necesita(VERIFICAR) - necesarios == {VERIFICAR}
+    for modulo in necesarios | {VERIFICAR}:
         # Lo revisa antes de arrancar y lo nombra si falta.
         assert f'if not exist "%~dp0{modulo}.py" goto sinrobot' in texto or (
             modulo == "radicar_nueva_eps" and 'if not exist "%ROBOT%" goto sinrobot' in texto
@@ -748,7 +752,8 @@ def test_el_lanzador_va_en_crlf_sin_administrador_y_con_todos_los_archivos():
         "3": "masivo",
         "4": "reconocer",
         "5": "corte",
-        "6": "fin",
+        "6": "verificar",
+        "7": "fin",
     }
     for numero, destino in destinos.items():
         assert f"[{numero}]" in texto and f"\r\n:{destino}\r\n" in texto
@@ -759,16 +764,21 @@ def test_el_lanzador_va_en_crlf_sin_administrador_y_con_todos_los_archivos():
         "--modo reconocer",
         '--lote "%LOTE%"',
         "--olvidar",
+        f'set "VERIF=%~dp0{VERIFICAR}.py"',
+        '%PYEXE% "%VERIF%" --excel "%EXCEL%" --limite %LIMITE_N%',
     ):
         assert comando in texto, comando
-    # Las opciones que usa existen en el robot.
+    # Las opciones que usa existen en el robot y en la verificación.
     ayuda = robot.construir_parser().format_help()
     for opcion in ("--modo", "--carpeta", "--lote", "--olvidar"):
+        assert opcion in ayuda
+    ayuda = vg.construir_parser().format_help()
+    for opcion in ("--excel", "--limite"):
         assert opcion in ayuda
     # El robot no guarda claves: el lanzador tampoco las pide.
     assert "set /p" in texto
     for pedido in re.findall(r'set /p "(\w+)=', texto):
-        assert pedido in {"OPC", "NUEVA", "LOTE"}, pedido
+        assert pedido in {"OPC", "NUEVA", "LOTE", "EXCEL", "LIMITE"}, pedido
 
 
 def test_la_guia_dice_los_pasos_y_coincide_con_el_robot():
@@ -776,7 +786,8 @@ def test_la_guia_dice_los_pasos_y_coincide_con_el_robot():
     assert b"\n" not in crudo.replace(b"\r\n", b"")
     texto = crudo.decode("utf-8")
     assert f"Versión del robot: {robot.VERSION}." in texto
-    for modulo in _modulos_que_necesita():
+    assert f"Versión de la verificación de glosas (opción 6): {vg.VERSION}." in texto
+    for modulo in _modulos_que_necesita() | _modulos_que_necesita(VERIFICAR):
         assert f"{modulo}.py" in texto, modulo
     for archivo in CATALOGOS:
         assert archivo in texto, archivo
@@ -795,7 +806,20 @@ def test_la_guia_dice_los_pasos_y_coincide_con_el_robot():
         "NE-17",
         "NE-18",
         "sin administrador",
+        # La opción 6: verificar las glosas del Excel (NE-21).
+        "Opción 6",
+        "NE-21",
+        f"py {VERIFICAR}.py --limite 3",
+        "--buscar-de-nuevo",
+        f"{vg.rpn.RAIZ_CARTERA}\\{vg.NOMBRE_SALIDA}\\",
+        "VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx",
+        vg.NOMBRE_INDICE,
+        vg.rpn.NOMBRE_CACHE,
     ):
         assert frase in texto, frase
+    for hoja in ("VERIFICACIÓN", "NO HALLADAS", "DOMICILIARIA Y FMQ", "TIPIFICACIÓN"):
+        assert hoja in texto, hoja
+    # Las carpetas de \\Prime que dio Yesid son las que dice la guía.
+    assert len(vg.CARPETAS_PRIME) == 11 and "las 11 carpetas que dio Yesid" in texto
     # La guía no trae usuarios ni claves de ningún portal.
     assert "usuario=" not in texto.lower() and "clave=" not in texto.lower()
