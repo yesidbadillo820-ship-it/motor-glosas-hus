@@ -9583,8 +9583,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       la radiografía de húmero: SANITAS glosó $ 127.100 y DGH tiene $ 127.700, y NO_ACEPTA
       lleva los $ 127.100 de SANITAS. La toracostomía: SANITAS la glosó con SO2103 y DGH
       la registró con SO0801;
-    - la factura que ya trae en el Excel todos sus renglones respondidos va en el correo de
-      la otra tal como quedó, sin su PDF, y no se radica en el motor con ese GI.
+    - la factura del Excel que está en la Bandeja sale en el correo con su PDF y queda
+      radicada con el mismo GI, aunque el Excel ya traiga contestados sus renglones (esos no
+      se tocan). La que no está en la Bandeja solo va si el Excel trae todas sus respuestas:
+      va en el Excel, sin PDF. Así salieron la HUS0000581265 y la HUS0000585496 el
+      17-12-2026 a las 4:32 p. m. (GI-33-5785-2026, «Enviar igual»);
+    - si el código de un renglón del Excel no está en la Bandeja (SO2103 en SANITAS,
+      SO0801 en DGH y en el motor), el motor lo cruza por el mismo servicio y el mismo
+      valor, solo si hay uno, y lo dice en «Revisar qué va». Si hay dos iguales, no escoge;
+    - la observación que SANITAS escribe con las palabras pegadas
+      («seobjetatacdetorax…») la lee el freno «Responde a otra cosa» por las palabras del
+      escrito que están dentro de ella: con tres basta (dos si es corta). Antes ningún
+      escrito podía pasar.
   *(17-12-2026 · chat de ese día · `app/services/sanitas_con_la_respuesta_de_dgh.py` ·
   `tools/llenar_excel_sanitas_con_dgh.py` ·
   `tests/test_services/test_sanitas_con_la_respuesta_de_dgh.py` ·

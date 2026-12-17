@@ -1110,9 +1110,12 @@ def _con_las_otras_del_excel(db: Session, glosa: Any, excel: Optional[bytes], us
     paquete de PN-87. Cada una pasa sus propios frenos (`_enviar`). La que no está en la
     Bandeja, o es de otro gestor, no se agrega: `_el_excel_de_la_entidad` dice cuál falta.
 
-    La que ya trae en el Excel todas sus respuestas tampoco se agrega: va en el Excel
-    como vino, sin su PDF. Así sale la HUS581265, contestada en DGH el 04-12-2026 y llena
-    con esa respuesta (`sanitas_con_la_respuesta_de_dgh`)."""
+    La que está en la Bandeja se agrega aunque sus renglones ya vengan contestados en el
+    Excel: sale con su PDF y queda radicada con el mismo GI, y sus renglones van como
+    vinieron. Así salieron el 17-12-2026 la HUS0000581265 y la HUS0000585496 (GI-33-5785-
+    2026). La que NO está en la Bandeja solo puede ir si el Excel ya trae todas sus
+    respuestas (la contestada en DGH, `sanitas_con_la_respuesta_de_dgh`): va en el Excel,
+    sin PDF."""
     if not excel:
         return [glosa]
     from app.services import asignacion_de_facturas
@@ -1125,7 +1128,6 @@ def _con_las_otras_del_excel(db: Session, glosa: Any, excel: Optional[bytes], us
         return [glosa]
     try:
         numeros = sn.facturas_del_excel(excel)
-        por_contestar = set(sn.facturas_del_excel(excel, por_contestar=True))
     except sn.ExcelMalo:
         return [glosa]  # `_el_excel_de_la_entidad` dice por qué no sirve
     propio = st.numero_de_factura(getattr(glosa, "factura", "") or "")
@@ -1133,7 +1135,7 @@ def _con_las_otras_del_excel(db: Session, glosa: Any, excel: Optional[bytes], us
         return [glosa]
     glosas = [glosa]
     for numero in numeros:
-        if numero == propio or numero not in por_contestar:
+        if numero == propio:
             continue
         libro = st.glosa_del_libro(db, numero, sn.es_de_sanitas)
         if libro is None or libro.id == glosa.id:

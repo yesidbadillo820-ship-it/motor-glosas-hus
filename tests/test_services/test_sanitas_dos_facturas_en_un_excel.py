@@ -239,17 +239,29 @@ def test_la_contestada_en_dgh_sale_en_el_excel_sin_estar_en_la_bandeja(client, d
     assert una.numero_radicado == GI
 
 
-def test_la_contestada_en_dgh_no_se_agrega_aunque_este_en_la_bandeja(client, db, correo):
-    """En la Bandeja le falta una respuesta, pero en el Excel ya trae todas: va como vino,
-    sin su PDF, y no se radica en el motor con este GI."""
+def test_la_que_esta_en_la_bandeja_sale_con_su_pdf_aunque_el_excel_la_traiga_contestada(
+    client, db, correo
+):
+    """Así salieron el 17-12-2026 la HUS0000581265 y la HUS0000585496 (GI-33-5785-2026):
+    las dos en la Bandeja, con todos sus renglones ya contestados en el Excel. Van las dos en
+    el correo, con su PDF, quedan radicadas con el mismo GI, y sus renglones van como
+    vinieron: el motor no los pisa."""
     una = _c._libro(db)
-    otra = _libro_de(db, OTRA, sin_respuesta=("HEMOGRAMA",))
+    otra = _libro_de(db, OTRA)
     r = _c._enviar(client, una.id, _con_la_otra_respondida())
     assert r.status_code == 200, r.text
-    assert f"{OTRA}.pdf" not in _c._adjuntos(correo.recibidos[0]["datos"])
-    db.refresh(otra)
-    assert otra.numero_radicado is None
-    assert er._con_las_otras_del_excel(db, una, _con_la_otra_respondida(), None) == [una]
+    adjuntos = _c._adjuntos(correo.recibidos[0]["datos"])
+    assert f"{OTRA}.pdf" in adjuntos
+    ws, col = _sanitas._hoja(adjuntos["900006037.xlsx"][1])
+    respuesta = {
+        str(f[col["NUMERO DE FACTURA"]].value): f[col["OBSERVACIONES_RESPUESTA_GLOSA"]].value
+        for f in ws.iter_rows(min_row=2)
+    }
+    assert respuesta == {"HUS990301": _sanitas.ESCRITO, "HUS990302": TEXTO_DGH}
+    for g in (una, otra):
+        db.refresh(g)
+        assert g.numero_radicado == GI, g.factura
+    assert er._con_las_otras_del_excel(db, una, _con_la_otra_respondida(), None) == [una, otra]
 
 
 def test_con_un_renglon_por_responder_la_otra_sigue_necesitando_la_bandeja(client, db, correo):
@@ -257,15 +269,6 @@ def test_con_un_renglon_por_responder_la_otra_sigue_necesitando_la_bandeja(clien
     r = _c._enviar(client, una.id, _con_la_otra_respondida(menos=1), prueba=True)
     assert r.status_code == 409 and r.json()["detail"]["motivo"] == "EXCEL_CON_OTRAS"
     assert correo.recibidos == []
-
-
-def test_las_facturas_por_contestar_del_excel():
-    assert sn.facturas_del_excel(_con_la_otra_respondida()) == ["990301", "990302"]
-    assert sn.facturas_del_excel(_con_la_otra_respondida(), por_contestar=True) == ["990301"]
-    assert sn.facturas_del_excel(_con_la_otra_respondida(menos=1), por_contestar=True) == [
-        "990301",
-        "990302",
-    ]
 
 
 def test_armar_da_por_completa_la_que_ya_trae_sus_respuestas(db):
