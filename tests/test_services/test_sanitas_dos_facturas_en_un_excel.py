@@ -275,3 +275,11 @@ def test_armar_da_por_completa_la_que_ya_trae_sus_respuestas(db):
     otra = next(f for f in salida["facturas"] if f["numero"] == "990302")
     assert otra["glosa_id"] is None and otra["completa"] and otra["incluida"]
     assert otra["ya_traian_respuesta"] == otra["registros"] == 3
+
+
+def test_revisar_que_va_dice_que_la_de_dgh_va_como_vino():
+    """«🔎 Revisar qué va» no dice «0 con la respuesta de la Bandeja» de la que no tiene
+    nada de la Bandeja: dice que va como vino."""
+    js = (RAIZ / "static" / "v2" / "v2-bandeja.js").read_text(encoding="utf-8")
+    assert "x.ya_traian_respuesta >= x.registros" in js
+    assert "va en el archivo como vino" in js

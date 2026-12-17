@@ -65,9 +65,11 @@ Bandeja y contestada: no habría salido nada.
 - `app/services/envio_de_la_respuesta.py`:
   - `_con_las_otras_del_excel` no agrega la que ya trae sus respuestas;
   - `_el_excel_de_la_entidad` no la pide en el correo.
+- `static/v2/v2-bandeja.js`: «🔎 Revisar qué va» dice que la factura que ya trae sus
+  respuestas «va en el archivo como vino» (antes diría «0 con la respuesta de la Bandeja»).
 - Docs: `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (SANITAS) y `docs/DECISIONES_DEL_AUDITOR.md`
   (PN-99).
 - Pruebas:
   - `tests/test_services/test_sanitas_con_la_respuesta_de_dgh.py` (17);
-  - 5 nuevas en `tests/test_services/test_sanitas_dos_facturas_en_un_excel.py`. Sin el
+  - 6 nuevas en `tests/test_services/test_sanitas_dos_facturas_en_un_excel.py`. Sin el
     arreglo, fallan 4.
