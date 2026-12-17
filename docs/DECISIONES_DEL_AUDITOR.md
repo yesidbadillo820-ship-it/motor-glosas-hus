@@ -4208,6 +4208,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
       otra fuente diga el 5881. El programa lo avisa en la fila y no la deja sin GI.
       - *Lo aplicó Claude:* la fecha de esas dos sale de su registro; el pantallazo del
         SIMED puede ser del envío con el 5881, y no se usa.
+    - **Lo que contestó después del ensayo en el PC (17-12, preguntas con opciones):**
+      - GI-33-5882-2026, con la HUS0000585335 y la HUS0000580254 de FAMISANAR: «Sí, el
+        16-12 por correo». → En el control van con 16/12/2026 y CORREO.
+      - GI-33-5751-2026 (PROTEGER), con tres copias distintas en el PC: «Sí, la más
+        nueva». → Se sube la de `Documents\_AGRUPADO\08_HUS_GI_RADICADOS`
+        (`--la-mas-nueva GI-33-5751-2026`).
+      - GI-33-5738-2026 (Dispensario), que en el servidor solo tenía el oficio: «Sí,
+        complétela». → Se le agregan los 56 pantallazos, sin reemplazar nada
+        (`--completar GI-33-5738-2026`).
+      - GI-33-5783-2026 (SALUD MIA, la HUS0000577180 que quedó a nombre de Karen): «No la
+        suba». → Esa carpeta no va al servidor.
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El

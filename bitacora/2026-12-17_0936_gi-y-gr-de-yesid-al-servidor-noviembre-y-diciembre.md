@@ -60,8 +60,8 @@ Las reglas de cada factura:
 - la fecha y el medio, solo con constancia (DS-21, G-48). La fecha se toma, en este orden,
   de la bitácora, del motor, del pantallazo, de la copia del 09-12 o de su registro;
 - la HUS0000582761 y la HUS0000583503 van con el GI-33-5796 (ver abajo, «El GI-33-5796»);
-- la HUS0000585876 (FOMAG) sale NO CUADRA mientras el motor la tenga con el GI-33-5881. El
-  plan da el comando de `tools/corregir_el_gi.py` de la nota de las 08:46.
+- la HUS0000585876 (FOMAG) salía NO CUADRA si el motor la tenía con el GI-33-5881. En el
+  ensayo real la base del motor no trajo ningún GI suyo, así que va con el GI-33-5883.
 
 **El GI-33-5796 (17-12, más tarde).** La versión 2026-12-17.1 dejaba en duda las dos del
 Dispensario del 30-11. El 09-12 Yesid las había puesto en el GI-33-5796, pero el 16-12, a
@@ -78,6 +78,50 @@ Se le mandó la versión 2026-12-17.2:
   585876 (GI-33-5883) entra cuando se corrija el GI en el motor: 884. Las 11 restantes
   siguen sin GI conocido.
 
+**El ensayo en el PC (17-12, 09:56, versión 2026-12-17.2).** Yesid lo corrió y subió el ZIP,
+el plan y el registro:
+- entró al servidor por `\\Prime` (ese PC no tiene la Z:);
+- revisó 18.205 carpetas de Documentos y Descargas: 38 consecutivos suyos en carpetas, 13
+  en ZIP y pantallazos de 4.662 facturas;
+- encontró la copia del 09-12 (`Downloads\11_NOVIEMBRE_GI.xlsx`, 881 facturas) y no
+  encontró su registro «GI - GR - DEV»;
+- la base del motor no trajo ningún GI suyo. *Sin comprobar:* puede que el motor use otra
+  base y no la de la carpeta del repositorio;
+- en el control: 884 LISTO, 3 POR CONFIRMAR y 8 SIN GI. Las 884 cuadran fuente por fuente.
+  Las dos de COOSALUD sin cierre (559276 y 570220) ya tienen su pantallazo de VCO, del 11-11.
+
+Lo que mostró la revisión del plan, y se arregló en la versión 2026-12-17.3:
+- **Una carpeta iba a la entidad equivocada.** El GI-33-5808 (Dispensario de Bucaramanga)
+  iba a «DISPENSARIO NIVEL II BOGOTA», la única de diciembre con la palabra DISPENSARIO.
+  - Ahora una carpeta no sirve si trae una palabra que la empresa de la factura no trae:
+    SOAT, ARL, BOGOTA, NIVEL, BGA (que es Bucaramanga) y otras.
+  - Así, el 5808 va a «DISPENSARIO MEDICO BGA», que se crea en diciembre con el nombre de
+    noviembre. El GI-33-5780 de MUNDIAL va a «COMPAÑIA MUNDIAL SOAT» y no a la de ARL.
+- **La 572027 de MUTUAL salía POR CONFIRMAR con el GI-33-5679**, que es de octubre, por otra
+  glosa. Ahora una carpeta o un renglón del registro de antes de la glosa no cuenta.
+- Los GI que ya estaban en el servidor con otra versión del oficio (5664, 5665, GR 2275 y
+  GR 2276, del 11-11) salían VARIAS COPIAS. Ahora dicen «YA ESTA, CON OTRA VERSION» y no se
+  tocan.
+- `--la-mas-nueva` y `--completar` se pueden pedir para un solo GI.
+- El piloto escoge una carpeta cuya entidad ya existe en el servidor.
+- En pantalla sale a dónde va cada carpeta, y el plan trae la hoja SERVIDOR, con las
+  carpetas de octubre a diciembre.
+
+Lo que contestó Yesid con opciones, y quedó en OT-10:
+- GI-33-5882: la 585335 y la 580254 de FAMISANAR salieron «el 16-12 por correo»;
+- GI-33-5751 (PROTEGER): se sube la copia más nueva;
+- GI-33-5738 (Dispensario): se completa en el servidor con los 56 pantallazos;
+- GI-33-5783 (SALUD MIA, a nombre de Karen): no se sube.
+
+Con eso quedan para escribir 886 de las 895. Las 9 sin GI son:
+- SURA 574652;
+- las dos parciales del Dispensario (574667 y 574679);
+- CAPRESOCA 580908 y SANITAS 585496;
+- FAMISANAR 578311 y MUTUAL SER 572027;
+- SALUD MIA 586304 y 586319.
+
+Las carpetas que no están en su PC son las de los GI-33-5781, 5782, 5794, 5795 y 5796.
+
 **Cómo se probó** (aquí, con un PC y un servidor armados a propósito y los dos controles
 reales que subió):
 - el ensayo no toca nada;
@@ -87,7 +131,11 @@ reales que subió):
 - LibreOffice abre el libro y lee la fecha como fecha;
 - con la hoja protegida o con un libro compartido no escribe;
 - con el aviso «~$» de Excel dice quién lo tiene abierto y no escribe;
-- una copia del 09-12 que contradice un GI sale NO CUADRA.
+- una copia del 09-12 que contradice un GI sale NO CUADRA;
+- con la versión 2026-12-17.3, en un servidor con la forma del real, el piloto escribió una
+  factura y subió la carpeta del GI-33-5780 a «COMPAÑIA MUNDIAL SOAT». La corrida completa
+  dejó 886 facturas con GI y cada carpeta en su entidad, sin tocar la de Bogotá. La segunda
+  corrida no cambió nada.
 
 **Sin comprobar con el caso real:** el PC real, el servidor real y Windows (las rutas largas
 `\\?\`, el reemplazo del archivo con otros usuarios en la red). Eso lo dice el ensayo en el
@@ -95,22 +143,23 @@ PC.
 
 #### PENDIENTE
 
-- Que Yesid corra el ensayo y suba «PARA SUBIR AL CHAT.zip». Con eso se revisa el plan antes
-  del piloto: las carpetas de cada entidad en el servidor, las facturas SIN GI y las POR
-  CONFIRMAR.
+- ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
+- Que corra el piloto de la versión 2026-12-17.3 y pegue la pantalla. Es la primera vez que
+  se escribe en el servidor real desde Windows. Después, la corrida completa:
+  `--aplicar --la-mas-nueva GI-33-5751-2026 --completar GI-33-5738-2026`.
+- Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
+  Se pueden armar con `tools/carpeta_gi_gr.py`.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
-  `tools/corregir_el_gi.py`, antes de subir las carpetas 5881 y 5883.
-- Las que siguen sin GI en el control, según la bitácora: SURA 574652, las dos parciales del
-  Dispensario (574667 y 574679) y ocho de las del 30-11: FAMISANAR 585335, 578311 y 580254,
-  CAPRESOCA 580908, SANITAS 585496, MUTUAL SER 572027 y SALUD MIA 586304 y 586319. Si el
-  motor o su registro traen el GI, el ensayo lo dice.
+  `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
+  carpeta ya van con el 5883.
+- Las 9 que siguen sin GI en el control (la lista está arriba).
 - La carpeta del GI-33-5678 sigue esperando el nombre y el cargo de quien firma (11-11).
 
 #### LO QUE SIGUE
 
-1. El ensayo en el PC y la revisión del plan en el chat.
-2. El piloto y la corrida completa.
+1. El piloto en el PC y la revisión de su pantalla en el chat.
+2. La corrida completa.
 3. Si el trabajo se repite el mes que viene, volver el programa un bot del repositorio, con
    sus pruebas. Lo que trae de la bitácora (CONOCIDO) iría a un archivo aparte del PC.
 
@@ -120,5 +169,6 @@ PC.
 - `docs/DECISIONES_DEL_AUDITOR.md`: en OT-10, la nota del 17-12 con las palabras de Yesid
   (los GI van directo al control del servidor, y «El 5796 sí se usó») y lo que aplicó Claude,
   marcado como suyo.
-- Entregable en el chat: `MIS_GI_PENDIENTES.py`. La copia de trabajo y el ensayo están en
-  la carpeta temporal de esta sesión (`gigr_scripts/`, `gigr_prueba/`).
+- Entregable en el chat: `MIS_GI_PENDIENTES.py`, versiones 2026-12-17.1, .2 y .3. La
+  copia de trabajo y los ensayos están en la carpeta temporal de esta sesión
+  (`gigr_scripts/`, `gigr_prueba/` y `gigr_prueba2/`).
