@@ -4177,6 +4177,32 @@ fue precisando. Lo propio de cada entidad está en su frente.
       otro GI para esa factura (como en P-197).
 
     *(`bitacora/2026-12-09_0939_los-gi-de-yesid-en-el-control-de-noviembre.md`)*
+  - *17-12-2026 (Yesid, chat):* subió `11_NOVIEMBRE.xlsx` y `12_DICIEMBRE.xlsx` y pidió
+    «gestionar y subir mi trabajo pendiente el de YESID solamente el mio que me ayudes a
+    colocar los GI-GR que me hagan falta en las carpetas y en los exceles esta informacion
+    la tengo en las rutas de descargas "D:\USUARIO CARTERA\Downloads" y documentos
+    "D:\USUARIO CARTERA\Documents" y necesito dejarlas en la ruta» del servidor: los dos
+    controles (`…\RESPUESTA GLOSAS (GI-GR-DEV)\11 NOVIEMBRE.xlsx` y `…\12 DICIEMBRE.xlsx`)
+    y las carpetas `…\11. NOVIEMBRE` y `…\12. DICIEMBRE`.
+
+    → *Sin preguntar:* sus GI van directo al control del servidor, no a una copia para
+    pasar a mano. Sigue valiendo lo de antes: solo sus filas (G-70), solo celdas vacías
+    (P-197), y en las carpetas solo se agrega.
+    - *Lo aplicó Claude, falta que lo confirme:*
+      - el programa `MIS_GI_PENDIENTES.py` primero corre en ensayo, después con un piloto
+        de una factura y una carpeta, y después completo;
+      - antes de escribir guarda una copia del control;
+      - solo cambian esas celdas: el resto del libro queda igual;
+      - si el control lo tiene abierto alguien, si es un libro compartido o si la hoja
+        está protegida, no lo toca;
+      - el GI se escribe con constancia: la bitácora, «Marcar radicada» del motor o la
+        copia del 09-12;
+      - la fecha y el medio, solo con constancia; sin ella, la celda queda vacía (DS-21).
+    - *Lo vio Claude en los dos controles que subió:* en noviembre tiene 895 filas en
+      INICIAL, ninguna con GI: no se habían pasado las del 09-12. En diciembre no tiene
+      ninguna fila, en ninguna hoja.
+
+    *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
   04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
   renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
