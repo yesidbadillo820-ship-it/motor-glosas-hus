@@ -2204,6 +2204,9 @@ traen, porque la dicen a partir de donde está el Excel.
 - **Si las carpetas se vuelven a armar,** la nueva se copia con el mismo comando, cambiando la
   fecha de la carpeta y la de los dos Excel.
 
+**Se corrió el 17-12 a las 17:28:** copió 1.746 carpetas y 3.019 archivos, 356 MB, sin
+errores. Las huellas de los 3.019 son iguales en D: y en E:.
+
 El comando va en PowerShell, sesión normal, sin administrador. Tarda uno o dos minutos y
 termina diciendo LISTO u OJO:
 

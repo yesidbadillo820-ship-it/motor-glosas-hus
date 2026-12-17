@@ -28,14 +28,14 @@ Después compara la huella SHA-256 de cada archivo en los dos lados y dice LISTO
   es del NAS de Comparta. Cada archivo dice de dónde salió en su nombre y en la ficha de su
   carpeta.
 
-**No probado:** el comando no se pudo correr aquí, porque el contenedor no tiene PowerShell ni
-`robocopy`. Lo corre Yesid, y la comparación de las huellas dice si quedó bien.
+**Comprobado en el PC (17-12, 17:28).** Yesid corrió el comando:
+- copió 1.746 carpetas y 3.019 archivos, 356 MB, en 2 minutos y sin errores;
+- copió también los dos Excel;
+- la comparación de las huellas dio 3.019 archivos en D: y 3.019 en E:, ninguno distinto:
+  LISTO.
 
 #### PENDIENTE
 
-- **Yesid:** correr el comando de la guía y pegar las dos últimas líneas en el chat: cuántos
-  archivos hay en D: y en E:, y LISTO u OJO.
-- **Si sale OJO:** ver qué archivos difieren antes de usar la copia.
 - **Si quiere la evidencia solo en E::** darle el comando que quita la de D:, y corregir en el
   informe del 17-12 la ruta del apartado 5.10 y del anexo B.
 
