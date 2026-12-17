@@ -4219,6 +4219,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
         (`--completar GI-33-5738-2026`).
       - GI-33-5783-2026 (SALUD MIA, la HUS0000577180 que quedó a nombre de Karen): «No la
         suba». → Esa carpeta no va al servidor.
+    - **La HUS0000570220 de COOSALUD (17-12, chat).** Su pantallazo de cierre de VCO del
+      11-11 (16:34) no muestra el aviso «¡Usted ha cerrado una cuenta!», sino la Bolsa
+      cargando. El robot solo guarda ese archivo cuando ve el aviso, pero no queda
+      probado. Se le propuso buscarla en VCO y contestó: «DEJALE ESTE GI-33-5701».
+      → *Sin preguntar:* la factura sigue en el GI-33-5701-2026, con lo que ya tiene en el
+      control (11/11/2026, PLATAFORMA), y ese pantallazo queda en SOPORTES. No se vuelve a
+      pedir que la busque en VCO.
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El

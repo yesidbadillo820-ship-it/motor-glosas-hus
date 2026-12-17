@@ -315,6 +315,12 @@ trae datos del paciente, que no se copian aquí.
 - Ese pantallazo quedó en SOPORTES del GI-33-5701, en el PC y en el servidor. Si Yesid
   confirma en VCO, un pantallazo de allá puede ir al lado o en su lugar: lo decide él.
 
+**Lo que decidió Yesid de la 570220 (17-12).** Se le propuso buscarla en VCO, y contestó:
+«DEJALE ESTE GI-33-5701». La HUS0000570220 sigue en el GI-33-5701-2026, con lo que ya tiene
+en el control (11/11/2026, PLATAFORMA), y su pantallazo queda en SOPORTES. No se buscó en
+VCO, así que el cierre de esa factura queda como muy probable y sin comprobar en el portal.
+Quedó en OT-10, con sus palabras.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
@@ -324,10 +330,8 @@ trae datos del paciente, que no se copian aquí.
 - ~~La búsqueda de los pantallazos de la HUS0000559276 y la HUS0000570220~~: hecha
   (arriba).
 - ~~Que Yesid copie los dos pantallazos a SOPORTES y los suba~~: hecho a las 11:15 (arriba).
-- **Que Yesid busque la HUS570220 en VCO, en la Bolsa y en En Pausa.**
-  - Si no sale, quedó cerrada.
-  - Si sale, sigue abierta. Se contesta con el código que él escoja (P-09). La fecha del
-    control se corrige con su visto bueno, porque ya es una celda llena (P-197).
+- ~~Que Yesid busque la HUS570220 en VCO~~: no hace falta. Él decidió «DEJALE ESTE
+  GI-33-5701» (17-12): queda como está.
 - El PDF del GI-33-5701 tiene 806 páginas, en el PC y en el servidor. Cambiarlo por uno de
   808 sería reemplazar un archivo del servidor: lo decide Yesid.
 - ~~Que reemplace `MIS_GI_PENDIENTES.py` por la versión 2026-12-17.5~~: hecho (la corrida
@@ -344,8 +348,8 @@ trae datos del paciente, que no se copian aquí.
 #### LO QUE SIGUE
 
 1. ~~El arreglo de la carpeta del GI-33-5784~~: hecho a las 10:57.
-2. ~~Las 2 facturas del GI-33-5701 sin archivo en la carpeta~~: subidas a las 11:15. Falta
-   confirmar en VCO que la HUS570220 quedó cerrada.
+2. ~~Las 2 facturas del GI-33-5701 sin archivo en la carpeta~~: subidas a las 11:15. La
+   HUS570220 queda en el GI-33-5701-2026 por decisión de Yesid.
 3. Si el trabajo se repite el mes que viene, volver el programa un bot del repositorio, con
    sus pruebas. Lo que trae de la bitácora (CONOCIDO) iría a un archivo aparte del PC. La
    carpeta de la entidad se buscaría sin mirar los espacios desde el principio.
@@ -354,8 +358,8 @@ trae datos del paciente, que no se copian aquí.
 
 - Sin cambios de código en el repositorio.
 - `docs/DECISIONES_DEL_AUDITOR.md`: en OT-10, la nota del 17-12 con las palabras de Yesid
-  (los GI van directo al control del servidor, y «El 5796 sí se usó») y lo que aplicó Claude,
-  marcado como suyo.
+  (los GI van directo al control del servidor, «El 5796 sí se usó» y «DEJALE ESTE
+  GI-33-5701» para la HUS0000570220) y lo que aplicó Claude, marcado como suyo.
 - Entregables en el chat: `MIS_GI_PENDIENTES.py`, versiones 2026-12-17.1 a .5, y
   `ARREGLAR_CARPETA_5784.py`, versión 2026-12-17.1. La copia de trabajo y los ensayos están
   en la carpeta temporal de esta sesión (`gigr_scripts/`, `gigr_arreglo/`, `gigr_prueba/` y
