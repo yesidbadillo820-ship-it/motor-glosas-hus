@@ -42,7 +42,7 @@ antes de calificar, no de memoria.
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
-| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. Falta correrla (bloque 3). Abajo, en «El NAS de Comparta como origen 5». |
+| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`). Abajo, en «El NAS de Comparta como origen 5». |
 | 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -1810,6 +1810,129 @@ repetido, que se agregó, y con ella notaron los 6. **No probado:** con el NAS d
 unos 16 minutos con 4 procesos. Los demás Excel pueden tardar otro tanto: depende de cuánto
 pesen los 1.860 distintos. En total, de media hora a una hora y media. La herramienta avisa
 cada 30 segundos cuánto falta, y se puede cortar y volver a correr.
+
+### Lo que mostró el bloque 3, preliminar (16-12, 16:01)
+
+**Primero corrió con la versión vieja.** Yesid lo arrancó antes de que se fusionara el #1538,
+con la versión 2026-12-16 de `que_trae_el_origen.py`. Esa versión no junta las partes de las
+descargas sin confirmar: tenía 5.480 hojas por leer en vez de 2.035, leía cada parte como un
+texto y la cargaba entera en la memoria. A las 2 h 49 min llevaba 4.265 y calculaba 64 horas.
+Se cortó. Lo leído de los Excel y los textos sirve, porque `leer_hojas.py` no cambió.
+
+Con la versión 2026-12-16.2, el informe con lo que ya estaba leído (`--procesos 1 --minutos
+0`) dio esto. Fuente: `RESUMEN_PARA_EL_CHAT_ORIGEN_5_20261216_160123.txt`, que Yesid pegó en
+el chat. Faltaban 467 hojas por leer (28,83 GB); la corrida completa siguió en el PC.
+
+- **Copias:** 2.409 documentos nuevos, 44 copias de otro origen y 4.189 repetidos dentro del
+  mismo NAS. De los 360 PDF nuevos (8.058 páginas, 6.922 con texto digital), la etapa 5 leyó
+  124.
+- **Las 1.741 glosadas aparecen todas en el NAS, pero casi siempre en listas.** Entre ellas
+  están el listado de la propia acreencia (`D07_804006936…`, con las 4.395 reclamadas) y la
+  «Sábana de calificación» de Comparta. Eso prueba que estaban en la reclamación, no que se
+  entregaron sus soportes (GC-07).
+- **De las 1.344 por buscar** (B, C y D, $298.296.348), el NAS no trae soportes de la atención
+  de ninguna:
+
+  | Lo que hay de ellas en el NAS | Facturas | En juego |
+  |---|---:|---:|
+  | su PDF, solo papeles administrativos | 2 | $19.192.246 |
+  | su PDF, solo la factura | 7 | $88.257.185 |
+  | la nombra el texto de un documento (no una lista) | 15 | $95.802.448 |
+  | en una hoja de cálculo o correo, en columna de facturas | 1.320 | $95.044.469 |
+
+  Las 24 primeras se abren a mano: hoja `Glosadas` del Excel `QUE_TRAE_EL_ORIGEN_5_…`.
+- **Hojas de Comparta que pueden servir:** 94 hojas, con 1.157.281 renglones, traen «NIT | …
+  IPS | Factura | Fecha Recepción | Fecha Radicación | Consecutivo de Rad». Por eso se hizo
+  el cruce de abajo.
+- Los 6 correos no nombran ninguna factura reclamada. Los 20 `.xls` viejos y las 56 imágenes
+  se miran a mano.
+
+### La radicación de Comparta, según sus hojas (17-12)
+
+Claude propuso cruzar esas hojas con las glosadas, para saber en qué fecha recibió y radicó
+Comparta cada una. Yesid contestó el 17-12-2026: «Sí, haga el cruce». La herramienta es
+`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd` (`radicacion_comparta.py`, versión 2026-12-17).
+
+**Qué hace:**
+1. Toma lo que ya leyó el bloque 3 y escoge las **hojas de radicación**: las que, por los
+   títulos de sus columnas, traen la factura y una fecha de radicación o de recepción. Una
+   columna es:
+   - la **factura** si su título dice FACTURA, FACT, FRA o FV, sin VALOR, SALDO ni otra
+     palabra de plata. Si hay dos, vale la que trae más facturas reclamadas;
+   - la **fecha de radicación** si dice FECHA y RADIC…, y la de **recepción** si dice
+     FECHA y RECEP… o RECIB…;
+   - el **consecutivo** si dice CONSECUTIVO, «No. Radicado» o «Número de radicación»;
+   - el **NIT** si dice NIT, y no de la EPS, la entidad o el pagador.
+2. De cada renglón de esas hojas con una factura reclamada en la columna de la factura,
+   **vuelve a leer el renglón entero en el archivo**: el NIT, la factura, las dos fechas y el
+   consecutivo. Lee un Excel, un CSV o un TXT, sueltos o adentro de un ZIP.
+3. **Separa los renglones de la Clínica** (NIT 804006936, con o sin el dígito de
+   verificación) de los de otra IPS que tenga una factura con el mismo número. Si la hoja no
+   trae NIT, o el renglón lo trae vacío, el renglón va aparte, para revisarlo.
+4. **De cada glosada (8.1) y de cada reclamada dice** cuál de estas es, la primera que
+   cumpla:
+   - radicada por Comparta;
+   - recibida, sin fecha de radicación;
+   - en una hoja de radicación, sin fecha legible;
+   - solo en renglones sin NIT: revisar;
+   - solo con el NIT de otra IPS;
+   - no aparece en las hojas de radicación.
+
+   Además da la primera fecha de radicación y de recepción, las otras si hay más de una, el
+   consecutivo, en cuántos archivos está y lo que dice el renglón.
+5. **Con `--conciliacion`** compara con la hoja ESCANER del libro de conciliación de la
+   Clínica. Dice si la fecha que anotó la Clínica es la misma de la recepción o de la
+   radicación de Comparta, o a cuántos días queda. La fecha del ESCANER es el registro de la
+   Clínica, no el de Comparta.
+
+**Las fechas.** Toma el número de serie de Excel, con o sin la hora, y las fechas escritas
+(24/09/2021, 2021-09-24, 24-SEP-2021, 24 de septiembre de 2021). Si una fecha escrita no deja
+saber si el día va primero, lo decide la columna entera: si alguna trae más de 12 en el
+segundo lugar y ninguna en el primero, van con el mes primero. Si no, con el día primero,
+como se escribe aquí. Lo que no es una fecha entre 2000 y 2030 no se adivina: queda el texto
+de la celda.
+
+**Qué entrega:**
+- `RADICACION_DE_COMPARTA_<fecha>.xlsx` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`, con estas
+  hojas:
+  - `Glosadas` y `Sin_la_81`, una fila por factura;
+  - `Renglones`, cada renglón encontrado, también los de otra IPS;
+  - `Hojas_de_radicacion`, cada hoja con las columnas que reconoció y cómo van sus fechas,
+    para revisar a mano una muestra;
+  - `Por_fecha`, las facturas por la fecha de su primera radicación.
+- `RESUMEN_PARA_EL_CHAT_RADICACION_<fecha>.txt`, solo con cifras: las hojas, las glosadas
+  por lo que dicen esas hojas y por grupo, con su plata, las fechas por año, y el cruce con el
+  ESCANER. Los títulos van enmascarados y no salen nombres de archivo (GC-03).
+
+**Lo que no dice (GC-06 y GC-07):**
+- La fecha de radicación dice cuándo recibió Comparta la factura, no qué soportes iban con
+  ella.
+- Una glosada que no aparece no prueba que no se radicó. Puede estar en una hoja sin títulos,
+  en una que falta leer o en un archivo que no se bajó.
+- Las columnas se reconocen por las palabras del título. Se revisa a mano una muestra en
+  `Hojas_de_radicacion`.
+
+**Cómo se probó.** 62 pruebas en `tests/test_tools/test_radicacion_comparta_auditoria.py`,
+con carpetas inventadas. Usan:
+- el Excel de Comparta de las pruebas del bloque 3;
+- uno de radicación con la Clínica, otra IPS con el mismo número, fechas escritas y de
+  Excel, el NIT con el dígito de verificación y un renglón sin NIT;
+- una hoja sin NIT;
+- un CSV adentro de un ZIP, leído también por partes;
+- el libro de conciliación.
+
+Se le hicieron 17 daños a propósito, y las pruebas los notaron todos, después de sumar las
+de los 2 que al principio no notaban: la plata por grupo del resumen y el renglón sin NIT.
+**No probado:** con el NAS de verdad.
+
+Cuando se fusione, y después de que termine el bloque 3 (PowerShell, sesión normal, sin
+administrador; tarda unos minutos):
+
+```
+cd C:\motor-glosas\repo
+.\tools\autodeploy_motor_local.cmd YA
+.\tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --origen 5 --conciliacion "D:\USUARIO CARTERA\Downloads\CONCILIACION GUANE.xlsx"
+```
 
 ## Qué sale del PC y qué no (GC-03)
 
