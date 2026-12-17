@@ -290,24 +290,40 @@ class TestLaClave:
 
 
 class TestLaSesion:
-    """El captcha que nadie marcó va a una persona; la red caída vuelve a la cola."""
+    """El captcha que nadie marcó va a una persona; la red caída vuelve a la cola.
 
-    def _pw(self, cerrados):
-        pagina = SimpleNamespace(
-            set_default_navigation_timeout=lambda *a: None,
-            set_default_timeout=lambda *a: None,
-            on=lambda *a: None,
+    17-12-2026 (Yesid: «este bot no genera una pestaña de navegacion adicional esto se
+    podria implementar para las demas entiidades»): con la sesión de Horus viva, el robot
+    trabaja sin ventana; la ventana se abre solo si Horus pide entrar de nuevo."""
+
+    def _pw(self, cerrados, abiertos=None):
+        """Un Playwright de mentira: anota con o sin ventana cada navegador que abre, y
+        qué navegador se cerró (0 el primero, 1 el segundo)."""
+        abiertos = [] if abiertos is None else abiertos
+
+        def lanzar(**kw):
+            n = len(abiertos)
+            abiertos.append("sin ventana" if kw["headless"] else "con ventana")
+            pagina = SimpleNamespace(
+                n=n,
+                set_default_navigation_timeout=lambda *a: None,
+                set_default_timeout=lambda *a: None,
+                on=lambda *a: None,
+            )
+            return SimpleNamespace(pages=[pagina], close=lambda: cerrados.append(n))
+
+        return SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=lanzar))
+
+    def _args(self, tmp_path, con_cabeza=False):
+        return SimpleNamespace(
+            perfil=str(tmp_path / "perfil"), lento=False, espera_captcha=240, con_cabeza=con_cabeza
         )
-        ctx = SimpleNamespace(pages=[pagina], close=lambda: cerrados.append(1))
-        return SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=lambda **kw: ctx))
-
-    def _args(self, tmp_path):
-        return SimpleNamespace(perfil=str(tmp_path / "perfil"), lento=False, espera_captcha=240)
 
     def test_el_captcha_sin_marcar_va_a_una_persona(self, monkeypatch, tmp_path):
         import responder_glosas_fomag
 
         monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+        monkeypatch.setattr(rgf, "_ya_tiene_la_sesion", lambda page: False)
 
         def login(*a, **kw):
             raise RuntimeError("No se completó el login en 240s.")
@@ -316,12 +332,13 @@ class TestLaSesion:
         cerrados: list[int] = []
         with pytest.raises(radicador_comun.SesionNoDisponible, match="No soy un robot"):
             rgf.abrir_sesion(self._pw(cerrados), self._args(tmp_path))
-        assert cerrados == [1]
+        assert cerrados == [0, 1]
 
     def test_la_red_caida_no_es_asunto_de_una_persona(self, monkeypatch, tmp_path):
         import responder_glosas_fomag
 
         monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+        monkeypatch.setattr(rgf, "_ya_tiene_la_sesion", lambda page: False)
 
         class SinRed(Exception):
             pass
@@ -333,7 +350,86 @@ class TestLaSesion:
         cerrados: list[int] = []
         with pytest.raises(SinRed):
             rgf.abrir_sesion(self._pw(cerrados), self._args(tmp_path))
-        assert cerrados == [1]
+        assert cerrados == [0, 1]
+
+    def test_con_la_sesion_viva_no_abre_ventana(self, monkeypatch, tmp_path, caplog):
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+        monkeypatch.setattr(rgf, "_ya_tiene_la_sesion", lambda page: True)
+
+        def login(*a, **kw):  # con la sesión viva no hace falta
+            raise AssertionError("no debía pedir el login")
+
+        monkeypatch.setattr(responder_glosas_fomag, "login", login)
+        caplog.set_level("INFO", logger="radicador.fomag")
+        cerrados: list[int] = []
+        abiertos: list[str] = []
+        page, cerrar = rgf.abrir_sesion(self._pw(cerrados, abiertos), self._args(tmp_path))
+        assert abiertos == ["sin ventana"]
+        assert page.n == 0 and cerrados == []
+        cerrar()
+        assert cerrados == [0]
+        assert "sigue sin abrir ventana" in caplog.text
+
+    def test_si_horus_pide_entrar_abre_la_ventana(self, monkeypatch, tmp_path, caplog):
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+        monkeypatch.setattr(rgf, "_ya_tiene_la_sesion", lambda page: False)
+        entradas: list[int] = []
+        monkeypatch.setattr(
+            responder_glosas_fomag, "login", lambda page, u, c, **kw: entradas.append(page.n)
+        )
+        caplog.set_level("INFO", logger="radicador.fomag")
+        cerrados: list[int] = []
+        abiertos: list[str] = []
+        page, _ = rgf.abrir_sesion(self._pw(cerrados, abiertos), self._args(tmp_path))
+        # El navegador sin ventana se cierra antes de abrir el mismo perfil con ventana.
+        assert abiertos == ["sin ventana", "con ventana"]
+        assert cerrados == [0] and page.n == 1 and entradas == [1]
+        assert "abro su ventana" in caplog.text
+
+    def test_si_no_pudo_mirar_la_sesion_abre_la_ventana(self, monkeypatch, tmp_path):
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+
+        def no_pude(page):
+            raise RuntimeError("Timeout 120000ms exceeded")
+
+        monkeypatch.setattr(rgf, "_ya_tiene_la_sesion", no_pude)
+        monkeypatch.setattr(responder_glosas_fomag, "login", lambda *a, **kw: None)
+        abiertos: list[str] = []
+        page, _ = rgf.abrir_sesion(self._pw([], abiertos), self._args(tmp_path))
+        assert abiertos == ["sin ventana", "con ventana"] and page.n == 1
+
+    def test_con_cabeza_abre_la_ventana_desde_el_principio(self, monkeypatch, tmp_path):
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+
+        def no_debia(page):
+            raise AssertionError("con --con-cabeza no se mira sin ventana")
+
+        monkeypatch.setattr(rgf, "_ya_tiene_la_sesion", no_debia)
+        monkeypatch.setattr(responder_glosas_fomag, "login", lambda *a, **kw: None)
+        abiertos: list[str] = []
+        rgf.abrir_sesion(self._pw([], abiertos), self._args(tmp_path, con_cabeza=True))
+        assert abiertos == ["con ventana"]
+
+    def test_mira_la_sesion_como_la_mira_el_login(self, monkeypatch):
+        """La revisión sin ventana usa la misma puerta y la misma señal que `login`."""
+        import responder_glosas_fomag
+
+        visitas: list[str] = []
+        monkeypatch.setattr(
+            responder_glosas_fomag, "_goto_tolerante", lambda page, url: visitas.append(url)
+        )
+        monkeypatch.setattr(responder_glosas_fomag, "_logueado", lambda page: True)
+        page = SimpleNamespace(wait_for_timeout=lambda ms: None)
+        assert rgf._ya_tiene_la_sesion(page) is True
+        assert visitas == [responder_glosas_fomag.PORTAL_LOGIN]
 
 
 class TestElBotEnElCatalogo:

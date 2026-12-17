@@ -64,10 +64,24 @@ Corre en el PC del HUS que tenga abierto el agente de bots (`AGENTE_BOTS.cmd`), 
 `tools/radicar_glosas_simed.py`; también lo lanza «Radicar respuestas» (piloto de 1
 factura, después el masivo).
 
+Cómo empareja cada objeción del SIMED con su renglón del motor:
+- por el valor objetado («Vl Glosa Inicial»);
+- si el Dispensario partió un renglón en varias objeciones y las partes suman
+  exactamente su valor, cada parte lleva el escrito de su renglón (16-12-2026,
+  HUS0000583503: 16 objeciones en el SIMED para 13 renglones);
+- si dos renglones valen lo mismo y tienen escritos distintos, cada objeción va con el
+  renglón de su lugar, pero solo si toda la plata cuadra en el orden del motor. Ese orden
+  es el del detalle del DGH, que es el del SIMED (lo comprobó el bot de respuestas con la
+  HUS557907 el 14-10-2026). Se usa con las partes desde el 17-12-2026 (la #7 y la #8 de la
+  HUS0000583503) y con las objeciones uno a uno desde el mismo día. Lo propuso Claude
+  (G-75).
+
 No la radica el robot, y queda para una persona con el motivo, cuando:
 - una objeción acepta plata: en el SIMED eso pide la nota crédito (DS-23);
-- el SIMED y el motor no tienen las mismas objeciones (el Dispensario pudo juntarlas,
-  punto 12 de la sección 10), o dos del mismo valor tienen escritos distintos;
+- el SIMED y el motor no tienen las mismas objeciones y la plata no deja ver cuál va en
+  cada una: el Dispensario pudo juntarlas (punto 12 de la sección 10), o hay renglones
+  del mismo valor con escritos distintos y la plata no cuadra en el orden del motor. El
+  motivo trae las dos listas con su plata;
 - una objeción ya está contestada en el SIMED;
 - el escrito, limpio, pasa de 4.000 letras;
 - la factura no está pendiente en el SIMED.

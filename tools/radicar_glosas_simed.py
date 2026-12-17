@@ -19,7 +19,10 @@ respuesta y lo aceptado (`radicacion_eps.lo_que_lleva_el_robot`). El robot:
   2. Baja del motor el PDF radicable.
   3. Abre la factura en «Respuesta Glosa Rad. WEB» y lee de la grilla cada objeción:
      su número, su «Vl Glosa Inicial» y si ya está contestada. Empareja cada una con
-     un renglón del motor por el valor. Si no cuadran uno a uno, no adivina.
+     un renglón del motor por el valor. Si dos renglones valen lo mismo y tienen
+     escritos distintos, cada uno va en su lugar, pero solo si toda la plata cuadra en
+     el orden del motor (el del detalle del DGH, que es el del SIMED). Si no cuadran,
+     no adivina.
   4. Avisa al motor y, objeción por objeción, escribe el escrito (limpio como lo
      pide el SIMED: solo letras y números) con aceptado 0, sube el PDF y confirma.
   5. Confirma el formulario, oprime el botón verde y espera el «Registro
@@ -45,8 +48,10 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import re
 import socket
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -309,19 +314,39 @@ def _emparejar_partidas(
     return [(objeciones[j], escritos[una[j]]) for j in sorted(una, key=lambda j: objeciones[j].num)]
 
 
+def _en_su_lugar(
+    objeciones: list[ObjecionDelSimed], escritos: list[Escrito]
+) -> Optional[list[tuple[ObjecionDelSimed, Escrito]]]:
+    """Cada objeción con el renglón de su mismo lugar, si toda la plata cuadra así: la
+    primera objeción del SIMED vale lo del primer renglón del motor, la segunda lo del
+    segundo, y así hasta la última. Si un solo valor no cuadra, None."""
+    if len(objeciones) != len(escritos):
+        return None
+    ordenadas = sorted(objeciones, key=lambda o: o.num)
+    if any(o.objetado is None or o.objetado != e.objetado for o, e in zip(ordenadas, escritos)):
+        return None
+    return list(zip(ordenadas, escritos))
+
+
 def emparejar(
     objeciones: list[ObjecionDelSimed], escritos: list[Escrito]
 ) -> list[tuple[ObjecionDelSimed, Escrito]]:
     """Cada objeción del SIMED con su renglón del motor, por el valor objetado. Si no
-    cuadran uno a uno, no se adivina: `RequierePersona` con lo que no cuadró."""
+    cuadran uno a uno, no se adivina: `RequierePersona` con lo que no cuadró.
+
+    17-12-2026 (lo propuso Claude, G-75): si dos renglones valen lo mismo y tienen
+    escritos distintos, por la plata no se sabe cuál va en cada objeción. Si toda la plata
+    cuadra en el orden del motor (la primera objeción vale lo del primer renglón, y así
+    hasta la última), cada objeción va con el renglón de su lugar. Ese orden es el del
+    detalle del DGH, el mismo del SIMED: lo usa el bot de respuestas, que compara cada
+    valor antes de contestar (`responder_glosas_simed.comprobar_objetado`), y lo usa
+    `_emparejar_partidas` desde el ensayo de la HUS0000583503. Si un solo valor no cuadra
+    en su lugar, no se adivina."""
     if not objeciones:
         raise RequierePersona("La grilla del SIMED no muestra objeciones para esta factura.")
-    ya = [o for o in objeciones if o.contestada]
-    if ya:
-        raise RequierePersona(
-            f"El SIMED ya tiene {len(ya)} objeción(es) contestada(s) en esta factura (la "
-            f"#{ya[0].num}). El robot no escribe encima: mírela en el SIMED."
-        )
+    # 17-12-2026: las que el SIMED ya tiene contestadas también se emparejan. Al
+    # abrirlas, el robot mira que tengan el escrito del motor (`_abrir_la_contestada`):
+    # si tienen otro, no escribe encima.
     if len(objeciones) != len(escritos):
         partidas = _emparejar_partidas(objeciones, escritos)
         if partidas is not None:
@@ -332,11 +357,12 @@ def emparejar(
             "Puede ser que el Dispensario juntara objeciones, o que la factura tenga otra "
             "glosa en el motor. " + _lado_a_lado(objeciones, escritos)
         )
-    libres = list(range(len(escritos)))
-    pares: list[tuple[ObjecionDelSimed, Escrito]] = []
     for o in objeciones:
         if o.objetado is None:
             raise RequierePersona(f"No pude leer el valor de la objeción #{o.num} en el SIMED.")
+    libres = list(range(len(escritos)))
+    pares: list[tuple[ObjecionDelSimed, Escrito]] = []
+    for o in objeciones:
         cand = [i for i in libres if escritos[i].objetado == o.objetado]
         if not cand:
             quedan = "; ".join(_que_renglon(escritos[i].renglon) for i in libres[:4])
@@ -345,13 +371,216 @@ def emparejar(
                 f"renglones del motor (quedan: {quedan})."
             )
         if len({escritos[i].detalle for i in cand}) > 1:
-            raise RequierePersona(
-                f"Varios renglones del motor valen lo mismo que la objeción #{o.num} "
-                f"({_plata(o.objetado)}) y tienen escritos distintos: no se sabe cuál va."
+            en_su_lugar = _en_su_lugar(objeciones, escritos)
+            if en_su_lugar is None:
+                raise RequierePersona(
+                    f"Varios renglones del motor valen lo mismo que la objeción #{o.num} "
+                    f"({_plata(o.objetado)}) y tienen escritos distintos, y la plata no "
+                    "cuadra en el orden del motor: no se sabe cuál va. "
+                    + _lado_a_lado(objeciones, escritos)
+                )
+            # Hasta aquí cada objeción tomó el renglón de su lugar: con la plata en orden,
+            # el primer renglón libre de ese valor es el de su lugar.
+            logger.info(
+                f"  Varios renglones del motor valen lo mismo que la objeción #{o.num} "
+                f"({_plata(o.objetado)}) y tienen escritos distintos. Toda la plata cuadra "
+                "en el orden del motor (el del detalle del DGH, que es el del SIMED): cada "
+                "objeción va con el renglón de su lugar."
             )
+            return en_su_lugar
         libres.remove(cand[0])
         pares.append((o, escritos[cand[0]]))
     return pares
+
+
+# ─── El PDF en «Soportes» ───────────────────────────────────────────────
+#
+# 17-12-2026, HUS0000583503 (trabajo #76): en la objeción #1 el robot puso el PDF en el
+# campo de archivos y oprimió «Iniciar subida» al segundo. El botón no se dejó oprimir
+# en 5 segundos, y aun así el robot oprimió «Confirmar»: la objeción pudo quedar
+# contestada sin el PDF. El robot de las notas (`cargar_soportes_simed.py`) sube bien en
+# ese mismo cargador del SIMED (el de jQuery: «Agregar archivos… / Iniciar subida»)
+# porque espera cada paso: que el cargador esté, que el archivo entre a la cola
+# («template-upload») y que quede subido («template-download»). Aquí se hace igual. Si
+# el PDF no sube, la objeción NO se confirma: la ventana se cierra sin guardar y el
+# motivo dice lo que mostraba el cargador.
+
+#: Segundos para que aparezca el cargador, para que el archivo entre a la cola y para
+#: que termine de subir.
+ESPERA_DEL_CARGADOR = 15
+ESPERA_DE_LA_COLA = 15
+ESPERA_DE_LA_SUBIDA = 90
+
+
+class NoSubioElPdf(RuntimeError):
+    """El PDF no quedó subido en «Soportes». El mensaje dice lo que mostró el cargador."""
+
+
+def _el_cargador(page, ctx, segundos: float = ESPERA_DEL_CARGADOR):
+    """El marco del cargador de soportes y su campo de archivos, o (None, None).
+
+    El campo se busca en el MISMO marco de la barra «Agregar archivos… / Iniciar subida»,
+    y solo cuando esa barra se ve: un campo de archivos de otra parte de la página no
+    llega a la cola del cargador."""
+    fin = time.monotonic() + segundos
+    while True:
+        for marco in [ctx] + [f for f in page.frames if f is not ctx]:
+            try:
+                barra = marco.locator(".fileupload-buttonbar")
+                campo = marco.locator(".fileupload-buttonbar input[type='file']")
+                if not campo.count():
+                    campo = marco.locator("input[type='file']")
+                if barra.count() and campo.count() and barra.first.is_visible():
+                    return marco, campo.first
+            except Exception:  # noqa: BLE001 — un marco que se cerró: se mira el siguiente
+                continue
+        if time.monotonic() >= fin:
+            return None, None
+        page.wait_for_timeout(500)
+
+
+def _lo_que_muestra(marco) -> str:
+    """El texto del cargador en un renglón, para el motivo (sin pasarse de largo)."""
+    from cargar_soportes_simed import _texto_iframe
+
+    texto = " ".join(_texto_iframe(marco).split())
+    return texto[:300] + ("…" if len(texto) > 300 else "")
+
+
+def _en_la_cola(marco, pdf: Path) -> tuple[bool, bool]:
+    """(en la cola, ya subido) del PDF, según los renglones del cargador."""
+    from cargar_soportes_simed import _filas_de_la_cola, estado_de_la_cola
+
+    en_cola, subidos = estado_de_la_cola(_filas_de_la_cola(marco), [pdf])
+    return bool(en_cola), bool(subidos)
+
+
+def _el_error(marco, pdf: Path) -> str:
+    """Lo que el cargador dice junto al PDF si no lo aceptó («Error…», «no permitido»…)."""
+    from cargar_soportes_simed import _texto_iframe, errores_de_subida
+
+    return errores_de_subida(_texto_iframe(marco), [pdf]).get(pdf.name, "")
+
+
+def _ya_estaba(marco, pdf: Path) -> bool:
+    """¿La objeción ya tiene el PDF «Activo» en la tabla de lo subido?"""
+    from cargar_soportes_simed import _texto_iframe, soportes_que_faltan
+
+    return not soportes_que_faltan(_texto_iframe(marco), [pdf])
+
+
+def subir_el_pdf(page, ctx, pdf: Path, *, solo_a_la_cola: bool = False) -> str:
+    """Sube el PDF en «Soportes» de la objeción abierta y espera verlo subido.
+
+    Devuelve «ya estaba» (la objeción ya lo tenía «Activo»), «subido» o, con
+    `solo_a_la_cola` (el ensayo), «en la cola»: el cargador lo tomó y no se oprimió
+    «Iniciar subida». Si no, `NoSubioElPdf` con lo que mostró el cargador. Nada de esto
+    guarda la objeción: lo subido queda «Activo» solo con el «Confirmar» de la ventana."""
+    from cargar_soportes_simed import _iniciar_subida
+    from responder_glosas_simed import _clic_tab
+
+    _clic_tab(ctx, page, "Soportes")
+    marco, campo = _el_cargador(page, ctx)
+    if marco is None:
+        raise NoSubioElPdf(
+            f"en «Soportes» no apareció el cargador de archivos en {ESPERA_DEL_CARGADOR} s"
+        )
+    if _ya_estaba(marco, pdf):
+        logger.info(f"    El PDF {pdf.name} ya estaba «Activo» en Soportes: no se sube otra vez.")
+        return "ya estaba"
+
+    campo.set_input_files(str(pdf))
+    logger.info(f"    PDF puesto en el cargador: {pdf.name}")
+    puesto_otra_vez = False
+    fin = time.monotonic() + ESPERA_DE_LA_COLA
+    while True:
+        en_cola, subido = _en_la_cola(marco, pdf)
+        if en_cola or subido:
+            break
+        error = _el_error(marco, pdf)
+        if error:
+            raise NoSubioElPdf(f"el cargador no aceptó {pdf.name}: «{error}»")
+        if time.monotonic() >= fin:
+            if puesto_otra_vez:
+                raise NoSubioElPdf(
+                    f"el cargador no tomó {pdf.name} (no salió en su lista). Mostraba: "
+                    f"«{_lo_que_muestra(marco)}»"
+                )
+            # El cargador de jQuery cambia su campo de archivos después de cada uno: se
+            # vuelve a buscar. Y se vacía antes de ponerlo otra vez: el navegador no
+            # avisa del cambio si se pone el mismo archivo que ya tiene (con Horus
+            # pasó lo mismo el 17-12-2026), y el cargador no lo recibe.
+            puesto_otra_vez = True
+            _, campo = _el_cargador(page, ctx, segundos=3)
+            if campo is not None:
+                campo.set_input_files([])
+                campo.set_input_files(str(pdf))
+                logger.info(f"    El cargador no lo mostraba: puse {pdf.name} otra vez.")
+            fin = time.monotonic() + ESPERA_DE_LA_COLA
+        page.wait_for_timeout(500)
+    if solo_a_la_cola:
+        return "en la cola"
+
+    fin = time.monotonic() + ESPERA_DE_LA_SUBIDA
+    ultimo_clic = None
+    while True:
+        en_cola, subido = _en_la_cola(marco, pdf)
+        if subido:
+            logger.info(f"    PDF subido: {pdf.name}")
+            return "subido"
+        error = _el_error(marco, pdf)
+        if error:
+            raise NoSubioElPdf(f"el SIMED no aceptó {pdf.name}: «{error}»")
+        ahora = time.monotonic()
+        if en_cola and (ultimo_clic is None or ahora - ultimo_clic >= 10):
+            # Como el robot de las notas: si al rato sigue en la cola, otro clic.
+            _iniciar_subida(marco)
+            ultimo_clic = ahora
+        if ahora >= fin:
+            raise NoSubioElPdf(
+                f"{pdf.name} no terminó de subir en {ESPERA_DE_LA_SUBIDA} s. El cargador "
+                f"mostraba: «{_lo_que_muestra(marco)}»"
+            )
+        page.wait_for_timeout(500)
+
+
+# ─── Una objeción que el SIMED ya tiene contestada ──────────────────────
+
+
+def _sin_espacios_de_mas(texto: str) -> str:
+    return re.sub(r"\s+", " ", str(texto or "")).strip().upper()
+
+
+def lo_que_tiene_el_simed(ctx, page) -> tuple[str, Optional[int]]:
+    """(el escrito, lo aceptado) que el SIMED tiene guardados en la objeción abierta."""
+    from responder_glosas_simed import _clic_tab, _primer_visible
+
+    _clic_tab(ctx, page, "Información Glosa", marcador="textarea")
+    texto = ""
+    area = _primer_visible(ctx, "textarea[name*='DETALLE' i], textarea[id*='DETALLE' i], textarea")
+    if area is not None:
+        with contextlib.suppress(Exception):
+            texto = area.input_value() or ""
+    aceptado: Optional[int] = None
+    campo = _primer_visible(ctx, "input[name*='ACEPTADO' i], input[id*='ACEPTADO' i]")
+    if campo is not None:
+        with contextlib.suppress(Exception):
+            # «5.000,00» o «0,00»: el lector único de pesos, no float().
+            numero = a_numero(str(campo.input_value() or "0"))
+            aceptado = int(round(numero)) if numero is not None else None
+    return texto, aceptado
+
+
+def es_la_del_motor(texto: str, aceptado: Optional[int], escrito: Escrito) -> bool:
+    """¿Lo que tiene el SIMED es el escrito del motor, con $ 0 aceptado?
+
+    17-12-2026, HUS0000583503: el robot contestó la objeción #1 y se detuvo. Al volver,
+    el robot retoma desde ahí, pero solo con las objeciones que tienen el escrito del
+    motor. Una con otro escrito, o con plata aceptada, la contestó una persona: el robot
+    no escribe encima."""
+    return (aceptado or 0) == 0 and _sin_espacios_de_mas(texto) == _sin_espacios_de_mas(
+        escrito.detalle
+    )
 
 
 # ─── Radicar una glosa (desde la cola) ──────────────────────────────────
@@ -428,15 +657,62 @@ def _abrir_y_llenar(page, objecion: ObjecionDelSimed, escrito: Escrito):
     return ctx
 
 
+def _abrir_la_contestada(page, objecion: ObjecionDelSimed, escrito: Escrito):
+    """Abre una objeción que el SIMED ya tiene contestada y mira que sea la del motor
+    (`es_la_del_motor`). Si es otra cosa, la cierra sin guardar y la mira una persona."""
+    from responder_glosas_simed import (
+        ObjecionNoCuadra,
+        ObjecionNoEnGrilla,
+        _cerrar_popup_forzado,
+        abrir_modal_objecion,
+    )
+
+    try:
+        ctx = abrir_modal_objecion(page, objecion.num, True, objetado=objecion.objetado)
+    except (ObjecionNoCuadra, ObjecionNoEnGrilla) as e:
+        with contextlib.suppress(Exception):
+            _cerrar_popup_forzado(page)
+        raise RequierePersona(f"Objeción #{objecion.num}: {e}") from e
+    texto, aceptado = lo_que_tiene_el_simed(ctx, page)
+    if not es_la_del_motor(texto, aceptado, escrito):
+        with contextlib.suppress(Exception):
+            _cerrar_popup_forzado(page)  # sin «Confirmar»: no se toca lo que tiene
+        raise RequierePersona(
+            f"La objeción #{objecion.num} ya está contestada en el SIMED con otro escrito"
+            + (f" y {_plata(aceptado)} aceptados" if aceptado else "")
+            + ", no con el del motor: el robot no escribe encima. Mírela en el SIMED."
+        )
+    logger.info(
+        f"    La objeción #{objecion.num} ya estaba contestada con el escrito del motor: "
+        "el robot mira que tenga el PDF."
+    )
+    return ctx
+
+
+def _sin_el_pdf(page, corta: str, evidencias: Path, objecion: ObjecionDelSimed, e) -> str:
+    """Cierra la ventana de la objeción SIN «Confirmar» y deja el pantallazo. Devuelve el
+    motivo para la ventana de «Marcar radicada»."""
+    from responder_glosas_simed import _cerrar_popup_forzado, _screenshot_evidencia
+
+    foto = None
+    with contextlib.suppress(Exception):
+        foto = _screenshot_evidencia(page, corta, evidencias, f"SIN_PDF_{objecion.num}")
+    with contextlib.suppress(Exception):
+        _cerrar_popup_forzado(page)  # sin «Confirmar»: esta objeción no se guarda
+    return f"El PDF de la objeción #{objecion.num} no subió ({e}). No se confirmó esa objeción." + (
+        f" Pantallazo: {foto}" if foto else ""
+    )
+
+
 def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tuple[str, str]:
     """Escribe y envía la respuesta de UNA glosa en el SIMED. Devuelve (radicado,
     pantallazo). Lo que puede fallar por los datos pasa antes de `avisar()`."""
     from responder_glosas_simed import (
+        _cerrar_popup_forzado,
         abrir_factura,
         confirmar_form_principal,
         confirmar_modal,
         normalizar_factura,
-        subir_soportes_modal,
     )
 
     avisar = avisar or (lambda: None)
@@ -464,17 +740,34 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
     _abrir_la_factura(page, corta)
     pares = emparejar(leer_objeciones(page), escritos)
     logger.info(f"  {len(pares)} objeción(es) del SIMED, todas con su respuesta en el motor.")
+    ya = [o.num for o, _ in pares if o.contestada]
+    if ya:
+        logger.info(
+            f"  El SIMED ya tiene contestada(s) la(s) #{', #'.join(map(str, ya))}: el robot "
+            "retoma desde ahí si tienen el escrito del motor."
+        )
 
     for n, (objecion, escrito) in enumerate(pares, start=1):
-        ctx = _abrir_y_llenar(page, objecion, escrito)
-        avisar()  # ← lo siguiente ya queda en el SIMED
-        motivo = subir_soportes_modal(ctx, page, [pdf])
+        if objecion.contestada:
+            ctx = _abrir_la_contestada(page, objecion, escrito)
+        else:
+            ctx = _abrir_y_llenar(page, objecion, escrito)
+        try:
+            como = subir_el_pdf(page, ctx, pdf)
+        except NoSubioElPdf as e:
+            raise RuntimeError(_sin_el_pdf(page, corta, evidencias, objecion, e)) from e
+        if objecion.contestada and como == "ya estaba":
+            # Ya tiene el escrito del motor y el PDF: no hay nada que guardar.
+            with contextlib.suppress(Exception):
+                _cerrar_popup_forzado(page)
+            logger.info(f"    objeción {n}/{len(pares)} (#{objecion.num}) ya estaba completa")
+            continue
+        # 17-12-2026: el aviso va aquí y no antes de subir el PDF. Lo primero que queda
+        # guardado en el SIMED es el «Confirmar» de la ventana: lo subido queda «Activo»
+        # solo con él. Si el PDF no sube en la primera objeción, no se guardó nada y la
+        # glosa vuelve a la cola, en vez de quedar «dudosa».
+        avisar()
         confirmar_modal(ctx, page)
-        if motivo:
-            raise RuntimeError(
-                f"No se pudo confirmar que subiera el PDF de la objeción #{objecion.num} "
-                f"({motivo}): mírela en el SIMED."
-            )
         logger.info(f"    objeción {n}/{len(pares)} (#{objecion.num}) contestada")
 
     try:
@@ -492,12 +785,16 @@ radicar.motor = os.environ.get("MOTOR_URL", "http://127.0.0.1:8080")
 # ─── El ensayo: llena y NO guarda ───────────────────────────────────────
 
 
-def ensayar(page, datos: dict, evidencias: Path) -> int:
+def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path] = None) -> int:
     """Hace lo mismo que el robot hasta antes de guardar y sale sin confirmar nada.
 
-    Revisa los renglones, abre la factura, empareja las objeciones y llena la primera
-    en su ventana. Toma el pantallazo, la cierra sin «Confirmar» y vuelve a leer la
-    grilla para comprobar que el SIMED no guardó nada."""
+    Revisa los renglones, abre la factura y empareja las objeciones. Las que el SIMED
+    ya tiene contestadas las abre para ver que tengan el escrito del motor. Llena la
+    primera que falta y, con `pdf`, pone el PDF en «Soportes» hasta verlo en la lista
+    del cargador, sin oprimir «Iniciar subida» (17-12-2026: el ensayo de la HUS0000583503
+    salió bien y la radicación se detuvo en la subida, que el ensayo no tocaba). Toma
+    los pantallazos, cierra sin «Confirmar» y vuelve a leer la grilla para comprobar que
+    el SIMED no guardó nada."""
     from responder_glosas_simed import (
         _cerrar_popup_forzado,
         _screenshot_evidencia,
@@ -509,7 +806,9 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     evidencias.mkdir(parents=True, exist_ok=True)
     escritos = revisar_renglones(datos.get("renglones") or [])
     _abrir_la_factura(page, corta)
-    pares = emparejar(leer_objeciones(page), escritos)
+    objeciones = leer_objeciones(page)
+    antes = {o.num for o in objeciones if o.contestada}
+    pares = emparejar(objeciones, escritos)
     lo_que_va = [
         f"ENSAYO del robot de SIMED · factura {factura}",
         "Esto es lo que el robot escribiría en el SIMED, con aceptado 0 y el PDF radicable. "
@@ -519,27 +818,56 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     for objecion, escrito in pares:
         lo_que_va += [
             f"── Objeción #{objecion.num} ({_plata(objecion.objetado)}) ← renglón "
-            f"{_que_renglon(escrito.renglon)} · {len(escrito.detalle)} letras",
+            f"{_que_renglon(escrito.renglon)} · {len(escrito.detalle)} letras"
+            + (" · ya contestada en el SIMED con este escrito" if objecion.contestada else ""),
             escrito.detalle,
             "",
         ]
-    primera, escrito = pares[0]
-    _abrir_y_llenar(page, primera, escrito)
-    lleno = _screenshot_evidencia(page, corta, evidencias, "ENSAYO")
-    _cerrar_popup_forzado(page)  # sin «Confirmar»: no se guarda
-    page.wait_for_timeout(800)
+    for objecion, escrito in pares:
+        if objecion.contestada:
+            _abrir_la_contestada(page, objecion, escrito)  # con otro escrito, para aquí
+            _cerrar_popup_forzado(page)  # sin «Confirmar»: no se toca
+            page.wait_for_timeout(600)
+    faltan = [(o, e) for o, e in pares if not o.contestada]
+    lleno, foto_pdf, el_pdf = None, None, ""
+    if faltan:
+        primera, escrito = faltan[0]
+        ctx = _abrir_y_llenar(page, primera, escrito)
+        lleno = _screenshot_evidencia(page, corta, evidencias, "ENSAYO")
+        if pdf is not None:
+            try:
+                subir_el_pdf(page, ctx, pdf, solo_a_la_cola=True)
+                el_pdf = "bien"
+            except NoSubioElPdf as e:
+                el_pdf = str(e)
+            foto_pdf = _screenshot_evidencia(page, corta, evidencias, "ENSAYO_PDF")
+        _cerrar_popup_forzado(page)  # sin «Confirmar»: no se guarda
+        page.wait_for_timeout(800)
     textos = evidencias / f"ENSAYO_SIMED_{corta}_lo_que_va.txt"
     textos.parent.mkdir(parents=True, exist_ok=True)
     textos.write_text("\n".join(lo_que_va), encoding="utf-8")
 
     _abrir_la_factura(page, corta)
-    quedo = [o for o in leer_objeciones(page) if o.contestada]
+    quedo = [o for o in leer_objeciones(page) if o.contestada and o.num not in antes]
 
     logger.info("\n── ENSAYO TERMINADO (no se guardó nada) ──")
     logger.info(f"  Factura {factura}: {len(pares)} objeción(es), todas con su respuesta.")
-    if lleno:
-        logger.info(f"  Así quedaría la objeción #{primera.num}: {lleno}")
+    if antes:
+        logger.info(
+            f"  Ya contestada(s) en el SIMED con el escrito del motor: #{', #'.join(map(str, sorted(antes)))}. "
+            "El robot les sube el PDF si les falta y sigue con las demás."
+        )
+    if faltan and lleno:
+        logger.info(f"  Así quedaría la objeción #{faltan[0][0].num}: {lleno}")
     logger.info(f"  Lo que va en cada objeción, con el escrito entero: {textos}")
+    if el_pdf == "bien":
+        logger.info(f"  El cargador de «Soportes» tomó el PDF (sin «Iniciar subida»): {foto_pdf}")
+    elif el_pdf:
+        logger.warning(
+            f"  ⚠ El PDF no entró al cargador de «Soportes»: {el_pdf}. Pantallazo: {foto_pdf}. "
+            "Avísele a Claude antes de radicar."
+        )
+        return 1
     if quedo:
         logger.warning(
             f"  ⚠ OJO: al volver, el SIMED muestra {len(quedo)} objeción(es) contestada(s) sin "
@@ -586,7 +914,7 @@ def correr_el_ensayo(args) -> int:
             sys.stderr.write(f"\n  [!] {e}\n\n")
             return 3
         try:
-            return ensayar(page, datos, evidencias)
+            return ensayar(page, datos, evidencias, pdf)
         except RequierePersona as e:
             logger.warning(f"\n  ✋ El robot no la radicaría solo: {e}")
             return 1
