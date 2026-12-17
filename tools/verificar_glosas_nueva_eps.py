@@ -1968,7 +1968,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Excel (solo se lee): {excel}")
     print(f"  Facturas: {len(vs)}" + ("  (PRUEBA)" if prueba else ""))
     print(f"  Carpetas de \\\\Prime (solo se leen): {len(carpetas)}")
-    print(f"  El Excel queda en: {salida}")
+    print(f"  Su copia con las 8 columnas y el detalle quedan en: {salida}")
     if not args.sin_ocr and not ade._lang_ocr():
         print("  [OJO] No hay OCR (Tesseract): lo escaneado queda sin leer y sale en amarillo.")
     if cae.catalogos_que_faltan():
