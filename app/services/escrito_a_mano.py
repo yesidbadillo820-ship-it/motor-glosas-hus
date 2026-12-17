@@ -115,7 +115,7 @@ def guardar(db: Any, glosa: Any, nuevo_html: str, *, que_cambio: str, quien: str
     from app.services import respuesta_del_concepto as _rdc
     from app.services.escrito_del_dictamen import normas_del_fundamento
 
-    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen, de_una_persona=True)
     antes = glosa.dictamen
     glosa.dictamen = revision.dictamen
     glosa.dictamen_generado_en = ahora_utc()

@@ -11,7 +11,9 @@ sus grupos de renglones con el mismo código del botón (`app/services/escrito_a
 - pasa a los renglones gemelos del grupo (MG-24);
 - deja su renglón en «Auditoría» y su versión.
 Si el grupo ya tiene ese mismo escrito, solo lo vuelve a pasar por los frenos de hoy. Así
-se quitó en la HUS0000566818 el aviso viejo de una ubicación que no se halló.
+se quitó en la HUS0000566818 el aviso viejo de una ubicación que no se halló, y en la
+HUS0000582761 (17-12-2026) el de «no se identificó la entidad pagadora» que dejó un análisis
+sin la entidad: el escrito es de una persona y la entidad sale de la factura.
 
 No toca, y dice por qué:
 - el renglón que ya tiene la decisión de la entidad o la nota crédito;
@@ -328,12 +330,14 @@ def pegar_en_el_grupo(db: Any, grupo: Grupo, texto: str, *, aplicar: bool) -> Re
         # El mismo escrito: se vuelve a pasar por los frenos de hoy, sin cambiarlo.
         nuevo_html, que_hace = rep.dictamen, "revisa"
         que_cambio = "el escrito (era el mismo: se volvió a pasar por los frenos)"
-    revision = ec.revisar(rep, nuevo_html, dictamen_anterior=rep.dictamen)
+    revision = ec.revisar(rep, nuevo_html, dictamen_anterior=rep.dictamen, de_una_persona=True)
     despues = "NO LISTO" if revision.bloqueado else "LISTO"
+    # Lo que la revisión quitó del dictamen (el aviso de la entidad, 17-12-2026).
+    nota = "; ".join(revision.notas)
     if que_hace == "revisa" and revision.dictamen == rep.dictamen and despues == antes:
         return Resultado(grupo, "nada", antes, despues, list(revision.motivos), "ya estaba así")
     if not aplicar:
-        return Resultado(grupo, que_hace, antes, despues, list(revision.motivos))
+        return Resultado(grupo, que_hace, antes, despues, list(revision.motivos), nota)
     from app.services import respuesta_del_concepto as rdc
 
     viejo = rep.dictamen
@@ -354,6 +358,7 @@ def pegar_en_el_grupo(db: Any, grupo: Grupo, texto: str, *, aplicar: bool) -> Re
         antes,
         "NO LISTO" if guardado["bloqueado_para_radicar"] else "LISTO",
         list(guardado["motivos_bloqueo"]),
+        nota,
     )
 
 
