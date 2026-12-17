@@ -304,14 +304,40 @@ confundían. En la .6 queda uno solo, «Investigar todo desde este punto». Huel
 `e1c174390f9f`. Probado: 77 pruebas sin internet, los 8 daños a propósito de la .5 notados, y
 en Chromium la cadena y «Detener».
 
+**La .6 en el PC de Yesid (17-12, 16:59), y la versión 2026-12-17.7.** Usó «Investigar
+todo» con un correo suyo:
+- seis consultas, sin abrir nada;
+- encontró un perfil público con su usuario en un servicio;
+- **GitHub respondió desde su PC**: ya quedó probado;
+- dos servicios no respondieron por la red del hospital: Bluesky («CERTIFICATE_VERIFY_FAILED
+  … self-signed certificate in certificate chain»: el filtro de seguridad de la red pone su
+  propio certificado) y Keybase («WinError 10054»: la conexión se cortó).
+
+Preguntó: «PERO COMO VEO QUE SALIO?». En la .7:
+- **«Lo que encontró».** Al terminar «Investigar todo» sale a la derecha un resumen: los
+  avisos con ⚠, cada resultado agrupado por tipo (personas y usuarios primero) y con clic para
+  ver su ficha, el punto de partida y lo que no respondió. El botón «Ver lo que encontró
+  “Investigar todo”» del panel izquierdo lo vuelve a mostrar.
+- **Avisos de red en palabras claras.** Cuando la red del PC no deja comprobar el certificado,
+  la herramienta lo dice y sugiere pedirle a Sistemas que permita esa página. La
+  verificación del certificado sigue prendida: nunca se salta. Lo mismo cuando la conexión se
+  corta dos veces o la fuente no responde a tiempo.
+- Ya no sale una barra horizontal en los paneles con textos largos.
+- Huella: empieza por `8f6b5b32996b`. Probado: 79 pruebas sin internet; los 18 daños a
+  propósito notados; en Chromium el resumen, el clic en cada resultado, «Detener» y el botón
+  para volver al resumen; en vivo desde el correo público de una organización: 17
+  consultas, 19 resultados.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .6 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .7 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
-- **Yesid:** probar en el PC las tres que no se pudieron probar desde aquí: GitHub (un usuario
-  en «Perfiles públicos»), «Noticias» y «Procesos judiciales». Si alguna falla, mandar la
-  pantalla del aviso.
+- **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales» (con
+  «Investigar todo» desde una empresa, por ejemplo Ecopetrol, NIT 899999068 y nombre
+  Ecopetrol). Si alguna falla, mandar la pantalla del aviso. GitHub ya quedó probado.
+- **Sistemas del hospital, si Yesid los necesita:** permitir public.api.bsky.app (Bluesky) y
+  keybase.io, que la red de su PC bloquea.
 
   ```
   cd C:\motor-glosas\repo
@@ -337,7 +363,7 @@ en Chromium la cadena y «Detener».
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .6),
-  entregado por el chat, con sus 77 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .7),
+  entregado por el chat, con sus 79 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
