@@ -4731,6 +4731,9 @@ class RadicarConElRobotInput(BaseModel):
 
     consecutivo: Optional[str] = Field(default=None, max_length=40)
     ensayo: bool = False
+    # G-79 (17-12-2026): el gestor decide radicarla aunque el escrito esté NO LISTO.
+    # Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR».
+    aunque_no_listo: bool = False
 
 
 def _glosa_de_quien_la_tiene(db: Session, glosa_id: int, usuario: UsuarioRecord):
@@ -4761,7 +4764,14 @@ def radicar_con_el_robot(
 
     glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
     try:
-        return rv.pedir_al_robot(db, glosa, current_user, data.consecutivo, ensayo=data.ensayo)
+        return rv.pedir_al_robot(
+            db,
+            glosa,
+            current_user,
+            data.consecutivo,
+            ensayo=data.ensayo,
+            aunque_no_listo=data.aunque_no_listo,
+        )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
     except rv.NoSePuede as e:
