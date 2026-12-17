@@ -2119,6 +2119,25 @@ cd C:\motor-glosas\repo
 - `--solo <factura>` arma solo esa, y `--sin-copiar` cuenta sin copiar nada.
 - Cada corrida deja su carpeta. Las de prueba se pueden borrar a mano cuando ya no sirvan.
 
+### Lo que mostró el piloto de las carpetas (17-12, 14:07)
+
+Yesid corrió el piloto después de que terminaron el bloque 3 y el cruce de radicación, y pegó
+la salida en el chat.
+- **El bloque 3 terminó:** leyó 2.033 de las 2.035 hojas de cálculo distintas del NAS. Faltan
+  2 (0,17 GB), y el resumen y la ficha lo dicen con su «OJO».
+- **Volver a leer las hojas de radicación tardó 19 minutos,** no 8. Ahora son 625 hojas en
+  415 archivos; a las 09:24 eran 380 en 237.
+- **La carpeta del piloto** es de una glosada con $35.513.641 en juego, radicada por Comparta
+  y sin fecha en el ESCANER. Queda en `C_Solo_la_factura`. Se le dejaron por fuera 30
+  renglones de otra IPS con el mismo número. Lleva su PDF entero y las páginas sueltas de 4 PDF
+  que la nombran, los 5 del NAS.
+- **Con todas:** 1.741 carpetas para las 1.741 glosadas, con 1.278 archivos y 0,30 GB, sin
+  contar las páginas sueltas.
+  - Todas tienen carpeta porque todas salen en alguna hoja de cálculo del NAS: por ejemplo, en
+    el listado de la acreencia, que trae las 4.395 reclamadas.
+  - Las que no tienen PDF ni radicación de la Clínica solo tendrán su ficha. La ficha dice lo
+    que se encontró y lo que no.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR

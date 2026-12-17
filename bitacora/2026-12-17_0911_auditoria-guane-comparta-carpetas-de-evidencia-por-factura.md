@@ -63,13 +63,34 @@ como evidencia, y les habría dado carpeta a facturas que no tienen más que eso
 
   Los 18 daños de la primera versión se notan también.
 
+**El PR #1552 se fusionó (17-12, 13:00), y Yesid corrió el piloto (14:07).**
+- Antes terminó el bloque 3: leyó 2.033 de las 2.035 hojas del NAS, y faltan 2 (0,17 GB).
+  También corrió el cruce otra vez, a las 13:45; eso lo trabajó el chat de los GI (nota
+  `2026-12-17_1400_…` en la rama `claude/invoice-audit-bot-qa2koy`).
+- Volver a leer las hojas de radicación tardó 19 minutos: 625 hojas en 415 archivos.
+- La carpeta del piloto es de una glosada con $35.513.641 en juego, radicada por Comparta y
+  sin fecha en el ESCANER. Queda en `C_Solo_la_factura`, se le dejaron por fuera 30 renglones
+  de otra IPS y lleva 5 archivos del NAS: su PDF y 4 PDF con páginas sueltas.
+- **Con todas:** 1.741 carpetas, 1.278 archivos y 0,30 GB. Todas tienen carpeta porque todas
+  salen en alguna hoja del NAS, como el listado de la acreencia.
+- **La revisión del chat de los GI** (`REVISION_RADICACION_20261217_140255.txt`), que Yesid
+  subió a este chat:
+  - De las 679 glosadas sin radicación de la Clínica, solo 16 tienen fecha en el ESCANER. Hay
+    594 sin fecha y 69 que no están en él.
+  - En el grupo A son 392 de 395 sin fecha en el ESCANER o fuera de él; en el B, 96 de 98.
+  - De las 92 con dos fechas de radicación, la primera cae siempre el día 1 del mes: el
+    01/01/2020, el 01/12/2019 o el 01/11/2019. Sale de 3 hojas con la columna «FECHA
+    RADICA». En 90 de ellas el ESCANER trae la otra fecha. Lo más probable es que esa primera
+    sea una fecha de corte (lo propuso Claude, sin comprobar).
+  - En las fichas salen las dos fechas, y el ESCANER se compara con la más cercana.
+
 #### PENDIENTE
 
 - **Yesid:** primero, terminar el bloque 3 y volver a correr el cruce. Los comandos están en
   la nota de la radicación.
-- **Yesid, cuando se fusione el PR y haya terminado el bloque 3:** el piloto y después todas
-  (PowerShell, sesión normal, sin administrador). Cada corrida tarda unos 8 minutos más lo
-  que tome copiar.
+- **Yesid:** armar todas, con el mismo comando del piloto sin `--piloto`. Tarda unos
+  20 minutos en volver a leer las hojas de radicación, más lo que tome copiar los 0,30 GB.
+  (El piloto ya se corrió el 17-12 a las 14:07; los dos comandos quedan abajo.)
 
   ```
   cd C:\motor-glosas\repo
