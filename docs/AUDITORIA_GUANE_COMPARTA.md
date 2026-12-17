@@ -42,7 +42,7 @@ antes de calificar, no de memoria.
 | 3. La parte legal | **Leída el 19-11** (GC-08): la RCG2964, la RRR0827 en PDF y en Word, las dos sábanas, los formularios, la constancia, la evidencia de FileZilla y de la copia del CD, los acuses y el auto admisorio. Abajo, lo que dicen. |
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
-| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`), **corrido a las 09:24, preliminar:** Comparta radicó 1.061 de las 1.741 glosadas ($268.215.412 de $325.304.839), y a esa hora el bloque 3 seguía sin leer las mismas 467 hojas. Abajo, en «El NAS de Comparta como origen 5». |
+| Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`), **corrido a las 09:24, preliminar:** Comparta radicó 1.061 de las 1.741 glosadas ($268.215.412 de $325.304.839), y a esa hora el bloque 3 seguía sin leer las mismas 467 hojas. **Otra vez a las 13:45, con solo 2 hojas por leer:** 1.062 radicadas ($269.790.148); las hojas nuevas sumaron una sola. Abajo, en «El NAS de Comparta como origen 5». |
 | 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). Las matrices y las auditorías clínica, económica y jurídica siguen la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
@@ -2061,6 +2061,83 @@ la Clínica (abajo).
 la factura, no qué soportes iban con ella. Que una glosada no aparezca con el NIT de la
 Clínica no prueba que no se radicó: puede estar en una de las 467 hojas sin leer, en una hoja
 sin títulos o en un archivo que no se bajó.
+
+### Lo que mostró el cruce de radicación casi completo (17-12, 13:45)
+
+Yesid pegó en el chat la salida de la versión 2026-12-17, otra vez con la hoja ESCANER.
+Sus archivos son `RESUMEN_PARA_EL_CHAT_RADICACION_20261217_134503.txt` y
+`RADICACION_DE_COMPARTA_20261217_134503.xlsx`. Tardó unos 19 minutos.
+
+**Sigue siendo preliminar, por poco:** a QUE_TRAE_EL_ORIGEN le faltaban 2 hojas de cálculo por
+leer (a las 09:24 le faltaban 467). Las cifras pueden subir (GC-06).
+
+**Las hojas de radicación del NAS:** 625 hojas en 415 archivos, con 72.919.601 renglones, y 235
+de esas hojas no traen ninguna factura reclamada. Los renglones con el número de una reclamada
+son 172.843: 25.622 con el NIT de la Clínica, 143.825 con el de otra IPS y 3.396 sin NIT. Ocho
+de cada diez siguen siendo de otra IPS.
+
+**Frente al cruce de las 09:24:**
+
+| | 09:24 (380 hojas) | 13:45 (625 hojas) |
+|---|---:|---:|
+| Renglones con el NIT de la Clínica | 12.522 | 25.622 |
+| Glosadas radicadas por Comparta | 1.061 ($268.215.412) | 1.062 ($269.790.148) |
+| Solo en renglones sin NIT | 68 ($12.402.590) | 80 ($13.825.140) |
+| Solo con el NIT de otra IPS | 612 ($44.686.837) | 599 ($41.689.551) |
+| No aparecen | 0 | 0 |
+| Con más de una fecha de radicación | 0 | 92 |
+| Con más de un consecutivo | 0 | 8 |
+| Con fecha de recepción | 3 | 51, todas del mismo día de la radicación |
+| Primera radicación en 2019, 2020 y 2021 | 65, 489 y 507 | 111, 443 y 508 |
+| ESCANER: la misma fecha de radicación, otra fecha | 965 y 41 | 965 y 41 |
+
+- **Las 245 hojas nuevas casi no cambian el resultado.** Duplicaron los renglones de la
+  Clínica, pero sumaron una sola radicada, del grupo D, con $1.574.736. Lo demás repite
+  glosadas que ya estaban, a veces con otra fecha o con la de recepción.
+- **Quedan 679 sin radicación de la Clínica, con $55.514.691:** 599 solo con el NIT de otra IPS
+  y 80 solo en renglones sin NIT.
+- **Por grupo:** A, 2 radicadas de 397; B, 0 de 98; C, 636 de 639; D, 424 de 607.
+- **46 glosadas cambiaron de año.** Su primera fecha de radicación era de 2020 y ahora una hoja
+  nueva les da otra de 2019. Sale de las cuentas por año: una fecha nueva solo puede hacer más
+  vieja la primera, y la radicada nueva es de 2021, porque 2021 subió en una.
+- **Dos de las 10 fechas más comunes no son día hábil,** y las dos son el día 1 del mes:
+  - el 01/12/2019, un domingo: 41 glosadas, con $447.770;
+  - el 01/01/2020, año nuevo: 46 glosadas, con $382.250.
+
+  **Lo propuso Claude, sin comprobar:** pueden ser la fecha de corte de un informe y no el día en
+  que se radicó. Las otras 8 son días hábiles. Entre ellas están el 10/03/2020 y el 09/07/2020,
+  las mismas fechas que se leyeron en sellos de Comparta el 10-12 («10 MAR 2020», «09 JUL 2020»).
+- **Frente a la hoja ESCANER, nada cambió en la radicación.** 965 tienen la misma fecha y 41
+  otra, ninguna a 3 días o menos. Con varias fechas, el cruce toma la más cercana a la del
+  ESCANER. De las 51 con fecha de recepción, 50 tienen en el ESCANER esa misma fecha.
+- **Las 2.654 reclamadas sin la 8.1 siguen todas radicadas.**
+
+**Cómo cuenta el programa las fechas (leído en `radicacion_comparta.py`):**
+- La «primera radicación» de una glosada es la más vieja de sus fechas con el NIT de la
+  Clínica. De ella salen los años, las 10 fechas más comunes y «la última», que es la primera
+  fecha más reciente.
+- **Ojo (lo vio Claude en el código):** el orden de una fecha escrita, día o mes primero, no lo
+  decide la columna entera. Lo deciden los renglones que se vuelven a leer, los que traen el
+  número de una reclamada. En una hoja con pocos de esos renglones, una fecha escrita con el
+  mes primero puede leerse con el día primero. Una fecha de Excel no tiene ese problema.
+
+**La revisión del Excel (17-12, en la tarde).** Para contestar lo pendiente sin filtrar a mano,
+Claude entregó por el chat `REVISAR_RADICACION_COMPARTA.py` (versión 2026-12-17.1, huella
+SHA-256 que empieza por `bd5a3767df0b`). No está en el repositorio.
+- Lee el Excel del cruce y no escribe nada en él, en los orígenes ni en la base. Solo deja su
+  propio resumen, `REVISION_RADICACION_<fecha>.txt`, en `00_CONTROL_Y_BITACORA`.
+- Muestra solo cuentas, plata y fechas (GC-03).
+- Contesta tres cosas:
+  1. de las 679 sin radicación de la Clínica, por grupo, cuántas tienen fecha en el ESCANER;
+     de esas, cuántas tienen un renglón sin NIT o de otra IPS con esa misma fecha;
+  2. de las 92 con varias fechas, si la del ESCANER es la primera u otra;
+  3. de las fechas que caen en sábado, domingo o festivo de Colombia, de qué hojas salen y
+     cómo venían escritas.
+- Se probó con dos Excel de prueba. El primero se armó con el `exportar` del propio programa,
+  con los casos de arriba. El segundo salió del caso de prueba del repositorio, corrido de
+  punta a punta. Sus cuentas cuadran con las del resumen del programa. Los festivos de 2019 a
+  2021 se compararon con la lista de cada año. Una columna cambiada y un Excel que no es del
+  cruce se notan con «NO PUDE REVISAR».
 
 ### Las carpetas de evidencia por factura (17-12)
 
