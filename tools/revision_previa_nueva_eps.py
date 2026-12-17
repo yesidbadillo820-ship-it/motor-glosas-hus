@@ -63,7 +63,7 @@ import auditar_devoluciones_eps as ade  # noqa: E402
 import cruzar_autorizaciones_eps as cae  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "17-12-2026 (8)"  # la misma del robot que radica (radicar_nueva_eps.py)
+VERSION = "17-12-2026 (9)"  # la misma del robot que radica (radicar_nueva_eps.py)
 NIT_HUS = "900006037"
 # Pantallazo 3 de la guía del portal (16-12-2026): «FACTRAMED solo recibirá facturas con
 # fecha de inicio de prestación igual o posterior al 1 de septiembre de 2025».
@@ -119,6 +119,9 @@ PACIENTE_A_OJO = "HOJA ESCANEADA: EL DOCUMENTO SE MIRA A OJO"
 OTRO_PACIENTE_PDF = "EL PDF PARECE DE OTRO PACIENTE"
 TIPO_DOC_DISTINTO = "EL TIPO DE DOCUMENTO NO ES EL DEL RIPS"
 NACIMIENTO_DISTINTO = "LA FECHA DE NACIMIENTO NO ES LA DEL RIPS"
+# Versión (9), con lo que salió de la corrida de las 205 de NUEVA EPS GLOSAS (17-12-2026):
+TIPO_DOC_LISTA_CHEQUEO = "LA LISTA DE CHEQUEO DEL HUS TRAE OTRO TIPO DE DOCUMENTO"
+DOC_PARECIDO = "EL DOCUMENTO DEL PDF SE PARECE AL DEL RIPS"
 RIPS_DOS_TIPOS = "EL RIPS TRAE DOS TIPOS DE DOCUMENTO PARA EL MISMO NÚMERO"
 RIPS_VARIOS_PACIENTES = "EL RIPS TRAE MÁS DE UN PACIENTE"
 SIN_PDE = "HAY AUTORIZACIONES EN EL RIPS Y NO HAY PDE"
@@ -154,6 +157,10 @@ QUE_HACER = {
     "y en los soportes.",
     NACIMIENTO_DISTINTO: "Revisar la fecha de nacimiento del paciente y dejar la misma en el RIPS "
     "y en los soportes.",
+    TIPO_DOC_LISTA_CHEQUEO: "Corregir la lista de chequeo del HUS (GFI-FAC-FO-04): es interna y "
+    "no frena la radicación (NE-20).",
+    DOC_PARECIDO: "Mirar el número en el PDF: si es el del RIPS mal leído, no hay que hacer "
+    "nada; si es otro, corregir el soporte.",
     RIPS_DOS_TIPOS: "Revisar el RIPS: el mismo número va con dos tipos de documento.",
     RIPS_VARIOS_PACIENTES: "Revisar el RIPS: trae el documento de más de un paciente.",
     ESTANCIA_SIN_AUT: "Pedir a Autorizaciones el número de la EPS para esos días, o ajustar el RIPS.",
@@ -915,7 +922,12 @@ def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
     en la letra de la hoja 2 y la hoja con OCR era la 3, que no trae letras.
 
     Desde la (6), la hoja que es la lista de chequeo de la factura del HUS no retiene: su
-    tipo distinto sale en amarillo, para que se corrija (NE-20)."""
+    tipo distinto sale en amarillo, para que se corrija (NE-20).
+
+    Desde la (9), si solo la lista de chequeo dice otro tipo, el hallazgo es
+    TIPO_DOC_LISTA_CHEQUEO. En la corrida de las 205 (17-12-2026), 15 de los 16 PDE con
+    «otro tipo» eran eso, y la columna 3 decía «EL PDE TRAE OTRO TIPO DE DOCUMENTO»,
+    aunque las hojas de la autorización traían el tipo del RIPS."""
     documentos = f.datos.get("documentos") or []
     hojas = leido.get("hojas") or [leido.get("texto") or ""]
     comos = leido.get("como") or [LETRA] * len(hojas)
@@ -943,8 +955,9 @@ def revisar_tipo_documento(f: Factura, s: Soporte, leido: dict) -> None:
             + f"; el RIPS dice {' y '.join(sorted(del_rips))}."
         )
         nivel, nota = _como_se_leyo(hojas_otros, comos, chequeo, bool(tambien))
-        f.anotar(nivel, TIPO_DOC_DISTINTO, detalle + nota, nombre,
-                 ", ".join(map(str, hojas_otros)))  # fmt: skip
+        solo_la_lista = all(h in chequeo for h in hojas_otros)
+        f.anotar(nivel, TIPO_DOC_LISTA_CHEQUEO if solo_la_lista else TIPO_DOC_DISTINTO,
+                 detalle + nota, nombre, ", ".join(map(str, hojas_otros)))  # fmt: skip
     s.tipo_doc = ", ".join(sorted(vistos)) if vistos else "no lo escribe"
 
 
@@ -1032,13 +1045,29 @@ def _fechas_en_hojas(fechas: set[date], donde: dict[date, list[int]]) -> str:
     )
 
 
+def _cuanto_difiere(fecha: date, del_rips: set[date]) -> str:
+    """Lo que va de la fecha del PDF a la más cercana del RIPS: «1 día», «3 días», «29 años»."""
+    dias = min(abs((fecha - d).days) for d in del_rips)
+    if dias < 365:
+        return f"{dias} día{'' if dias == 1 else 's'}"
+    anos = round(dias / 365.25)
+    return f"{anos} año{'' if anos == 1 else 's'}"
+
+
 def revisar_nacimiento(f: Factura, s: Soporte, leido: dict) -> None:
     """¿La fecha de nacimiento que escribe el PDF es la del RIPS? Yesid, 17-12-2026, con la
     foto de HUS602250 («toca estar muy pendientes… mira y dime que esta mal»): el PDE decía
     otra fecha y otro tipo de documento que la factura, con el mismo número. Lo mismo que
     con el tipo de documento: se mira solo en el PDF que trae el número del paciente, hoja
-    por hoja, y el nivel sale de _como_se_leyo (P-332). Sin la fecha en el RIPS no hay con
-    qué comparar."""
+    por hoja. Sin la fecha en el RIPS no hay con qué comparar.
+
+    Desde la (9), la fecha sola va siempre en amarillo y dice cuánto difiere del RIPS. Lo
+    propuso Claude (P-338), mientras Yesid decide, con la corrida de las 205 del 17-12-2026:
+    en casi todas, el PDE difería del RIPS en 1 a 4 días, con el mismo año y el mismo mes, y
+    la FEV, la epicrisis y la historia decían la del RIPS. Tres facturas decían «NO» solo por
+    eso. Lo que distingue a otro paciente es el tipo o el número de documento, y eso sigue
+    con sus reglas. En la (8) el nivel salía de _como_se_leyo (P-332): rojo en la letra del
+    PDF."""
     del_rips = f.datos.get("nacimientos") or set()
     hojas = leido.get("hojas") or [leido.get("texto") or ""]
     comos = leido.get("como") or [LETRA] * len(hojas)
@@ -1059,9 +1088,11 @@ def revisar_nacimiento(f: Factura, s: Soporte, leido: dict) -> None:
         + (f" y también el {_fechas_en_hojas(tambien, donde)}" if tambien else "")
         + f"; el RIPS dice {' y '.join(f'{d:%d-%m-%Y}' for d in sorted(del_rips))}."
     )
-    nivel, nota = _como_se_leyo(hojas_otras, comos, chequeo, bool(tambien))
-    f.anotar(nivel, NACIMIENTO_DISTINTO, detalle + nota, nombre,
-             ", ".join(map(str, hojas_otras)))  # fmt: skip
+    difiere = [_cuanto_difiere(d, del_rips) for d in sorted(otras)]
+    detalle += f" Diferencia{'s' if len(difiere) > 1 else ''} con el RIPS: {' y '.join(difiere)}."
+    _nivel, nota = _como_se_leyo(hojas_otras, comos, chequeo, bool(tambien))
+    f.anotar(AMARILLO, NACIMIENTO_DISTINTO, detalle + nota + " Sola, no frena la radicación"
+             " (P-338).", nombre, ", ".join(map(str, hojas_otras)))  # fmt: skip
 
 
 # Los rótulos impresos de la CRC del hospital (formato GFI-FAC-FO-02, «CERTIFICACIÓN DEL
@@ -1091,6 +1122,56 @@ def _detalle_a_ojo(f: Factura, s: Soporte, texto: str, lector: Lector) -> str:
     else:
         detalle += " Puede ir escrito a mano, o la imagen no se deja leer."
     return detalle + " Mírela en la hoja MIRAR A OJO."
+
+
+def _documento_parecido(otro: str, pacientes: list[str]) -> tuple[str, int]:
+    """El documento del RIPS del que `otro` difiere en una o dos cifras (cambiadas, de más o
+    de menos) y en cuántas; («», 0) si ninguno está tan cerca. Con números de menos de 6
+    cifras no se mide: cualquier par se parece."""
+    cerca = sorted(
+        (cae.cifras_distintas(otro, p), p) for p in pacientes if min(len(otro), len(p)) >= 6
+    )
+    if cerca and cerca[0][0] <= 2:
+        return cerca[0][1], cerca[0][0]
+    return "", 0
+
+
+def _otro_documento(f: Factura, s: Soporte, leido: dict, otro: str) -> None:
+    """La hoja trae otro documento y no el del RIPS. Si difiere en una o dos cifras y solo lo
+    escriben hojas leídas con OCR, es amarillo (DOC_PARECIDO): el OCR leyó mal una cifra.
+    Lo propuso Claude (P-339), con la corrida de las 205 del 17-12-2026: en HUS587009 el
+    PDE escaneado decía un número con una cifra distinta, y la CRC y la FEV traían el del
+    paciente; en HUS587170, la historia escaneada, con dos. En la letra del PDF sigue en
+    rojo, con la nota: puede ser un error de digitación, o de un hermano (los gemelos
+    pueden tener números seguidos)."""
+    pacientes = f.datos.get("pacientes") or []
+    nombre = s.ruta.name
+    detalle = (
+        f"{nombre}: en las primeras hojas el documento es {otro} y el del RIPS es "
+        f"{', '.join(pacientes)}."
+    )
+    parecido, cifras = _documento_parecido(otro, pacientes)
+    hojas = leido.get("hojas") or [leido.get("texto") or ""]
+    comos = leido.get("como") or [LETRA] * len(hojas)
+    con_el = [i for i, texto in enumerate(hojas, 1) if _cifras_iguales(texto, otro)]
+    con_ocr = bool(con_el) and all(i <= len(comos) and comos[i - 1] in DE_OCR for i in con_el)
+    if parecido and con_ocr:
+        s.paciente = "parecido, con OCR"
+        f.anotar(AMARILLO, DOC_PARECIDO,
+                 f"{nombre}: en las primeras hojas el documento es {otro} y el del RIPS es "
+                 f"{parecido}: difieren en {cae._cifras(cifras)}."
+                 + (" Esa hoja es escaneada y se leyó con OCR" if len(con_el) == 1
+                    else " Esas hojas son escaneadas y se leyeron con OCR")
+                 + ": puede ser un error de lectura. Mírelo.",
+                 nombre, ", ".join(map(str, con_el)))  # fmt: skip
+        return
+    if parecido:
+        detalle += (
+            f" Difieren solo en {cae._cifras(cifras)}: puede ser un error de digitación, o el"
+            " documento de un hermano. Mírelo."
+        )
+    f.anotar(ROJO, OTRO_PACIENTE_PDF, detalle, nombre,
+             f"1 a {min(s.paginas, HOJAS_PACIENTE)}")  # fmt: skip
 
 
 def revisar_soportes(f: Factura, lector: Lector) -> None:
@@ -1156,9 +1237,7 @@ def revisar_soportes(f: Factura, lector: Lector) -> None:
         s.paciente = "no"
         _tipo, otro = ade.extraer_documento(texto)
         if otro and not any(_cifras_iguales(otro, p) for p in pacientes):
-            f.anotar(ROJO, OTRO_PACIENTE_PDF,
-                     f"{nombre}: en las primeras hojas el documento es {otro} y el del RIPS es "
-                     f"{', '.join(pacientes)}.", nombre, f"1 a {min(s.paginas, HOJAS_PACIENTE)}")  # fmt: skip
+            _otro_documento(f, s, leido, otro)
         elif escaneadas:
             s.mirar = escaneadas[0]
             f.anotar(AMARILLO, PACIENTE_A_OJO, _detalle_a_ojo(f, s, texto, lector), nombre,

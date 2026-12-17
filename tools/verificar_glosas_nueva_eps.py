@@ -70,7 +70,7 @@ import cruzar_autorizaciones_eps as cae  # noqa: E402
 import revision_previa_nueva_eps as rpn  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "17-12-2026 (3)"
+VERSION = "17-12-2026 (4)"
 
 # Las carpetas que dio Yesid el 16-12-2026, tal cual (CLAUDE.md: el valor que el auditor
 # da se usa tal cual). «12. DICIEMBRE  2026» lleva dos espacios y «9.SEPTIEMBRE» ninguno.
@@ -1134,26 +1134,45 @@ SIN_USAR_CELDA = "EL PDE LA TRAE Y EL JSON NO LA USA"
 # «…y sean del paciente» no es solo el número: el 17-12-2026 Yesid mostró HUS602250, con el
 # mismo número en el PDE y en la factura, pero RC y otra fecha de nacimiento en el PDE, y
 # cédula en la factura. La columna 3 decía «SÍ… y el PDE es del paciente». Ahora dice lo que no cuadra,
-# con el nivel que le puso la revisión previa (P-332).
+# con el nivel que le puso la revisión previa (P-332). Desde la (4), con la corrida de las
+# 205: la lista de chequeo del HUS que va dentro del PDE se nombra aparte (no es la
+# autorización), y el documento que difiere en una o dos cifras, leído con OCR, se dice
+# como parecido, no como de otro paciente (P-339).
 DATOS_DEL_PACIENTE = {
     rpn.TIPO_DOC_DISTINTO: "EL PDE TRAE OTRO TIPO DE DOCUMENTO",
+    rpn.TIPO_DOC_LISTA_CHEQUEO: "LA LISTA DE CHEQUEO DEL HUS (DENTRO DEL PDE) TRAE OTRO TIPO DE"
+    " DOCUMENTO",
     rpn.NACIMIENTO_DISTINTO: "EL PDE TRAE OTRA FECHA DE NACIMIENTO",
+    rpn.DOC_PARECIDO: "EL DOCUMENTO DEL PDE SE PARECE AL DEL RIPS",
 }
-# Del detalle de la revisión previa: «…dice RC (hoja 1); el RIPS dice CC.» y «…dice que
-# nació el 15-03-2019 (hoja 1); el RIPS dice 04-07-1990.»
+# Del detalle de la revisión previa: «…dice RC (hoja 1); el RIPS dice CC.», «…dice que
+# nació el 15-03-2019 (hoja 1); el RIPS dice 04-07-1990. Diferencia con el RIPS: 29 años.»
+# y «…el documento es 1000222334 y el del RIPS es 1000222333: difieren en una cifra.»
 _RE_DICE_Y_RIPS = re.compile(r" dice (?:que nació el )?(.+?); el RIPS dice (.+?)\.(?: |$)")
+_RE_DIFERENCIA = re.compile(r" Diferencias? con el RIPS: (.+?)\.(?: |$)")
+_RE_ES_Y_RIPS = re.compile(r" el documento es (.+?) y el del RIPS es (.+?): difieren en (.+?)\.")
 
 
 def _dato_del_paciente(h: rpn.Hallazgo) -> str:
-    """«dice RC (hoja 1), el RIPS CC», con la razón si va en amarillo."""
+    """«dice RC (hoja 1), el RIPS CC», con cuánto difiere y la razón si va en amarillo."""
+    notas = []
     m = _RE_DICE_Y_RIPS.search(h.detalle)
-    dice = m.group(1).replace(" y también el ", " y también ") if m else ""
-    texto = f"dice {dice}, el RIPS {m.group(2)}" if m else h.archivo
-    if "lista de chequeo del HUS" in h.detalle:
-        texto += " (en la lista de chequeo del HUS)"
+    p = None if m else _RE_ES_Y_RIPS.search(h.detalle)
+    if m:
+        texto = f"dice {m.group(1).replace(' y también el ', ' y también ')}, el RIPS {m.group(2)}"
+    elif p:
+        texto = f"dice {p.group(1)}, el RIPS {p.group(2)}"
+        notas.append(f"difieren en {p.group(3)}")
+    else:
+        texto = h.archivo
+    d = _RE_DIFERENCIA.search(h.detalle)
+    if d:
+        notas.append(f"{d.group(1)} de diferencia")
+    if "lista de chequeo del HUS" in h.detalle and h.tipo != rpn.TIPO_DOC_LISTA_CHEQUEO:
+        notas.append("en la lista de chequeo del HUS")
     elif "con OCR" in h.detalle:
-        texto += " (leído con OCR)"
-    return texto
+        notas.append("leído con OCR")
+    return texto + (f" ({'; '.join(notas)})" if notas else "")
 
 
 def _punto_3(v: Verificacion, pdes: list[Path], crudo) -> None:
@@ -1210,7 +1229,8 @@ def _punto_3(v: Verificacion, pdes: list[Path], crudo) -> None:
             poner(DATOS_DEL_PACIENTE[h.tipo], _dato_del_paciente(h), nivel)
     paciente = {s.paciente for s in f.soportes if s.tipo == "PDE" and s.paciente}
     del_paciente = bool(paciente & {"sí", "sí, con OCR"})
-    if not del_paciente and OTRO_PACIENTE_CELDA not in problemas and paciente:
+    dichos = {OTRO_PACIENTE_CELDA, DATOS_DEL_PACIENTE[rpn.DOC_PARECIDO]}
+    if not del_paciente and not dichos & set(problemas) and paciente:
         poner("NO SE LEYÓ EL DOCUMENTO DEL PACIENTE EN EL PDE", "las 3 primeras hojas", MIRAR)
     if not problemas:
         if not citadas:

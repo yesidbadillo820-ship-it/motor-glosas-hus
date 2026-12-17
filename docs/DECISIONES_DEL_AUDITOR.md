@@ -13594,11 +13594,54 @@ aquí y pasa a su frente.
   - Probado con el envío real ENV-241772 (HUS605398): la autorización, la factura, la
     epicrisis y la historia escriben la misma fecha que el RIPS, y no salió ninguna
     alarma falsa.
+  - Con la corrida de las 205 (17-12-2026), 11 facturas dijeron «EL PDE TRAE OTRA FECHA
+    DE NACIMIENTO» en la columna 3.
+    - En casi todas, el PDE difería del RIPS en 1 a 4 días, con el mismo año y el mismo
+      mes. La factura, la epicrisis y la historia decían la del RIPS: es digitación del
+      PDE, no otro paciente.
+    - Tres facturas decían NO solo por eso: HUS574625, HUS582937 y HUS590556.
+    - *Lo propuso Claude,* desde la versión «17-12-2026 (9)» (opción 6: «(4)»): la fecha
+      sola va siempre en amarillo, no retiene, y dice cuánto difiere del RIPS («1 día»,
+      «20 años»). Lo que distingue a otro paciente es el tipo o el número de documento,
+      y esos siguen con sus reglas (P-332, P-339).
   - *Decide Yesid* si la fecha distinta retiene la factura (rojo) o solo avisa
-    (amarillo). *Mientras tanto:* así lo hace la versión «17-12-2026 (8)».
+    (amarillo). *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
 
   *(17-12-2026 · lo propuso Claude con la foto de HUS602250 ·
-  `bitacora/2026-12-17_1135_nueva-eps-fecha-de-nacimiento.md`)*
+  `bitacora/2026-12-17_1135_nueva-eps-fecha-de-nacimiento.md`; la (9), con la corrida
+  de las 205 · `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+
+- **P-339 · NUEVA EPS: el documento que difiere en una o dos cifras, y la lista de
+  chequeo dentro del PDE.** Salieron de la corrida de las 205 (17-12-2026).
+  - En HUS587009, la columna 3 decía «NO: EL PDE ES DE OTRO PACIENTE». Pero el PDE es
+    escaneado, y el número que leyó el OCR difiere del RIPS en una sola cifra. La CRC y
+    la FEV traen el número del paciente.
+  - En HUS587170 pasó lo mismo con la historia escaneada, con dos cifras. Ese rojo no
+    sale en las 8 columnas, pero retenía la factura para radicar.
+  - En 15 de los 16 PDE con «otro tipo de documento», el otro tipo lo escribe la lista de
+    chequeo del HUS (GFI-FAC-FO-04) que va dentro del PDF del PDE. Las hojas de la
+    autorización traen el tipo del RIPS.
+  - *Lo propuso Claude,* desde la versión «17-12-2026 (9)» (opción 6: «(4)»):
+    - si el PDF trae otro número que difiere del RIPS en una o dos cifras, y solo lo
+      escriben hojas leídas con OCR, va en amarillo, «EL DOCUMENTO DEL PDF SE PARECE AL
+      DEL RIPS», y no retiene. La columna 3 dice «EL DOCUMENTO DEL PDE SE PARECE AL DEL
+      RIPS», con los dos números;
+    - si está en la letra del PDF, sigue en rojo, «parece de otro paciente», con la nota
+      «difieren solo en una cifra». Puede ser digitación, pero también un hermano: los
+      gemelos pueden tener números seguidos;
+    - con números de menos de 6 cifras no se mide: cualquier par se parece;
+    - si solo la lista de chequeo del HUS escribe el otro tipo, el hallazgo se llama
+      «LA LISTA DE CHEQUEO DEL HUS TRAE OTRO TIPO DE DOCUMENTO», en amarillo (NE-20). La
+      columna 3 dice «LA LISTA DE CHEQUEO DEL HUS (DENTRO DEL PDE) TRAE OTRO TIPO DE
+      DOCUMENTO».
+  - El cruce de autorizaciones también compara el documento del PDE con el del RIPS
+    («EL PDE ES DE OTRO PACIENTE»), y ese no tiene la tolerancia de una o dos cifras. En
+    HUS587009 no fue él quien lo dijo. Si algún día lo dice con un número parecido, la
+    regla es la misma.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
+
+  *(17-12-2026 · lo propuso Claude con la corrida de las 205 ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
 
 ### Motor de Glosas
 

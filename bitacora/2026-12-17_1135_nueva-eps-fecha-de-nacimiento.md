@@ -48,7 +48,15 @@ dime que esta mal».
 - HUS602250: mirar en la historia clínica o en la copia del documento cuál papel está
   bien (el PDE o la factura), y corregir el otro antes de responder la glosa.
 - La verificación completa (main, el arreglo del clic en «Ingresar» del PR #1553 y este
-  cambio, todo junto): [VERDE o ROJO, se anota al terminar].
+  cambio, todo junto): ROJO por 2 de 41.286 pruebas (17-12-2026, de 16:41 a 17:12, sobre
+  main 1379dfae más el #1553 y el #1554 en su versión 8). Las dos son del aviso de
+  versión nueva de la página del dictamen
+  (`tests/test_frontend/test_la_pagina_se_recarga_sola.py`, `dictamen_escritorio`):
+  «Timeout 20000ms… #sds-version-aviso». Es la prueba inestable que se estudió el 14-12
+  y quedó quieta por orden de Yesid. Corrido solo, ese archivo pasa entero (75 de 75), y
+  las pruebas de NUEVA EPS pasaron todas. Con ROJO no se fusiona. La de la versión 9 se
+  anota en
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`.
 - Fusionar este PR y el #1553 es decisión de Yesid.
 
 #### LO QUE SIGUE
