@@ -432,7 +432,7 @@ def _el_cargador(page, ctx, segundos: float = ESPERA_DEL_CARGADOR):
                     campo = marco.locator("input[type='file']")
                 if barra.count() and campo.count() and barra.first.is_visible():
                     return marco, campo.first
-            except Exception:  # noqa: BLE001 — un marco que se cerró: se mira el siguiente
+            except Exception:  # noqa: BLE001  # adorno: un marco que se cerró no tiene el cargador; se mira el siguiente
                 continue
         if time.monotonic() >= fin:
             return None, None
