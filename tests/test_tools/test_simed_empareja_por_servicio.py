@@ -326,3 +326,102 @@ def test_el_robot_del_simed_tiene_tiempo_para_96_objeciones():
     from app.services import bots_hus
 
     assert bots_hus.obtener("simed-radicar").limite_minutos == 180
+
+
+# ─── 17-12-2026, 13:10: la objeción que no dijo su servicio ─────────────────
+#
+# El ensayo de la HUS0000582761 leyó las 96 ventanas del SIMED. 95 dijeron su servicio y
+# la plata de cada servicio cuadró al peso; la #1 ($ 1.369.390) no lo dijo, y era justo
+# lo que le faltaba a la CL0101 de la UCI. Estos son los 96 valores que mostró el SIMED,
+# en su orden (del registro del robot); el servicio de cada uno es el que cuadra al peso.
+SIMED_582761_DE_VERDAD = [
+    (None, "", [1369390]),
+    ("107M01", "INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO ADULTOS", [890700]),
+    ("110A01", "INTERNACION EN UNIDAD DE CUIDADO INTENSIVO ADULTOS", [5519460]),
+    ("960201", "INSERCION DE VIA AEREA OROFARINGEA SOD", [34377]),
+    ("939403", "TERAPIA RESPIRATORIA INTEGRAL", [8549] * 47),
+    ("938303", "TERAPIA OCUPACIONAL INTEGRAL", [1918] * 5),
+    ("937001", "TERAPIA FONOAUDIOLOGICA INTEGRAL SOD", [8549] * 2),
+    ("931001", "TERAPIA FISICA INTEGRAL", [8549] * 5),
+    ("871121", "RADIOGRAFIA DE TORAX", [3886] * 3),
+    ("881141", "ECOGRAFIA DE TIROIDES", [6311]),
+    ("881202", "ECOCARDIOGRAMA TRANSTORACICO", [160330]),
+    ("882840", "ECOGRAFIA DOPPLER COMO GUIA", [41950] * 2),
+    ("890444", "INTERCONSULTA POR ESPECIALISTA EN ENDOCRINOLOGIA", [10197] * 2),
+    ("890466", "INTERCONSULTA POR ESPECIALISTA EN MEDICINA INTERNA", [21408]),
+    ("890471", "INTERCONSULTA POR ESPECIALISTA EN NEUMOLOGIA", [10197]),
+    ("890701", "CONSULTA DE URGENCIAS POR MEDICINA GENERAL", [21873]),
+    ("901221", "HEMOCULTIVO AEROBIO AUTOMATIZADO", [16408] * 2),
+    ("902210", "HEMOGRAMA IV", [4038] * 8),
+    ("903066", "PEPTIDO ATRIAL NATRIURETICO", [14548]),
+    ("903111", "ACIDO LACTICO AUTOMATIZADO", [11868]),
+    ("903605", "IONOGRAMA", [36197] * 2),
+    ("906841", "PROCALCITONINA", [20527]),
+    ("904921", "TIROXINA LIBRE", [4417] * 6),
+]
+
+
+def _de_verdad(sin_servicio=(1,)):
+    objeciones, num = [], 0
+    for codigo, nombre, valores in SIMED_582761_DE_VERDAD:
+        for valor in valores:
+            num += 1
+            dice = "" if num in sin_servicio else f"Información Glosa {codigo} {nombre}"
+            objeciones.append(rad.ObjecionDelSimed(num, valor, False, dice))
+    return objeciones
+
+
+class TestLaObjecionQueNoDijoSuServicio:
+    def test_los_96_del_simed_suman_lo_del_motor(self):
+        simed = _de_verdad()
+        assert len(simed) == 96
+        assert sum(o.objetado for o in simed) == 8832193
+
+    def test_la_1_va_con_la_cl0101_por_la_plata_que_le_falta(self, caplog):
+        caplog.set_level("INFO", logger="radicador")
+        pares = rad.emparejar(_de_verdad(), _escritos())
+        escrito = _escrito_por_numero(pares)
+        assert len(escrito) == 96
+        assert escrito[1] == _escrito_de("CL0101", "110A01")
+        assert escrito[3] == _escrito_de("TA0101", "110A01")
+        # El mismo valor ($ 10.197) en dos servicios: cada uno con el suyo.
+        assert escrito[71] == escrito[72] == _escrito_de("TA0201", "890444H")
+        assert escrito[74] == _escrito_de("TA0201", "890471H")
+        assert {escrito[n] for n in range(52, 57)} == {_escrito_de("TA0401", "938303H")}
+        assert "De la #1 ($ 1.369.390) no se vio el servicio" in caplog.text
+
+    def test_dos_sin_servicio_que_se_pueden_cambiar_no_se_adivina(self):
+        """Una de la respiratoria y una de la física, las dos de $ 8.549: por la plata
+        cualquiera va en cualquiera."""
+        with pytest.raises(rc.RequierePersona) as e:
+            rad.emparejar(_de_verdad(sin_servicio=(5, 59)), _escritos())
+        assert "la plata que les falta a los servicios no dice de cuál es" in str(e.value)
+
+    def test_dos_sin_servicio_de_distinto_valor_si(self):
+        pares = rad.emparejar(_de_verdad(sin_servicio=(1, 68)), _escritos())
+        escrito = _escrito_por_numero(pares)
+        assert escrito[1] == _escrito_de("CL0101", "110A01")
+        assert escrito[68] == _escrito_de("TA0801", "881202")
+
+    def test_si_la_plata_que_falta_no_es_la_de_la_objecion_no_se_adivina(self):
+        simed = _de_verdad()
+        simed[0] = rad.ObjecionDelSimed(1, 1369000, False, "")  # $ 390 menos
+        with pytest.raises(rc.RequierePersona, match="no dice de cuál es"):
+            rad.emparejar(simed, _escritos())
+
+
+def test_la_ventana_se_lee_otra_vez_mientras_carga(monkeypatch):
+    """La ventana abre antes de terminar de cargar: se lee hasta que deja de crecer."""
+    lecturas = iter(["", "", "Información Glosa 110A01 INTERNACION", "Información Glosa"])
+
+    class _Cuerpo:
+        first = None
+
+        def evaluate(self, js, timeout=None):
+            return next(lecturas)
+
+    cuerpo = _Cuerpo()
+    cuerpo.first = cuerpo
+    ventana = type("Ventana", (), {"locator": lambda self, sel: cuerpo})()
+    monkeypatch.setattr(rad, "PAUSA_ENTRE_LECTURAS", 0)
+    assert rad.lo_que_dice_la_ventana(ventana) == "Información Glosa 110A01 INTERNACION"

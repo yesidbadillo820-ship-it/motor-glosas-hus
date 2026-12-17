@@ -1629,6 +1629,37 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(17-12-2026 · chat del PR #1551 · `CLAUDE.md`, «Reglas del repo»; `AGENTS.md`, paso 5;
   `.opencode/commands/cerrar.md`, paso 7)*
 
+- **G-78 · Nada de recuadros con preguntas y botones: el problema se resuelve.** Yesid,
+  17-12-2026, sobre el recuadro que Claude dejó al final de un mensaje («¿Me sube el
+  archivo SIMED_582761_lo_que_dice_cada_objecion.txt para revisarlo?», con los botones «Ya
+  lo subo» y «Sigo con las otras»): «deje de enviarme estas mierdas solucione este maldito
+  problema que lo llevo desde hace meses y a a fecha se sigue cayendo cuando mas putos PR
+  necesitamos sacar para que sirva».
+  → *Sin preguntar:* Claude no deja recuadros de preguntas con botones al cerrar sus
+  mensajes. Lo que puede averiguar o arreglar con lo que ya tiene, lo hace sin pedirle
+  archivos (lo propuso Claude). Si de verdad falta algo que solo está en el PC, lo dice en
+  una frase dentro del mensaje.
+
+  *(17-12-2026 · chat de la HUS0000582761 · rama `opencode/simed-la-objecion-sin-servicio`)*
+
+- **G-79 · El motor envía aunque el escrito esté NO LISTO, si el gestor lo decide.** Yesid,
+  17-12-2026, con la HUS0000578311 de FAMISANAR ($ 47.875.403, vencía ese día; los 129
+  conceptos contestados, pero «Enviar a FAMISANAR» apagado por NO LISTO): «PARA YA MISMO
+  NECESITO QUE ME DEJE LISTA ESA PARA RADICARLA NO VOY A ESPERAR 5 HORAS HASTA QUE RECORRA
+  ESAS 882 SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR». Cuando Claude le dijo
+  que la mandara él, copiando el correo: «QUE HP LE DIJE DE LOS PUTOS CAMINOS FACILES», y
+  «SI QUISIERA HACER LAS COSAS YO SOLO PARA QUE MIERDA PAGARIA 200 DOLARES MENSUALES PARA
+  QUE UNA PUTA IA [...] ME DIGA QUE LO HAGA MANUAL».
+  → *Sin preguntar:* con el escrito NO LISTO, la ventana de «Marcar radicada» trae «Enviar
+  igual a <entidad>». El motor envía, la deja radicada con el GI y anota en la radicación y
+  en la auditoría que salió NO LISTO por decisión del gestor (lo propuso Claude). Lo demás
+  sigue frenando: el borrador del piloto sin liberar, las direcciones sin confirmar (P-264)
+  y lo ya radicado o enviado. Lo que el motor puede hacer, Claude no lo manda a hacer a
+  mano.
+
+  *(17-12-2026 · chat de la HUS0000578311 · rama `opencode/simed-y-famisanar-enviar-igual` ·
+  `app/services/envio_de_la_respuesta.py`, `static/v2/v2-bandeja.js`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».

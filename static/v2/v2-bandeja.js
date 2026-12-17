@@ -2615,9 +2615,17 @@
       (real
         ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador || sinRevisar ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
         : '') +
+      // G-79 (17-12-2026, HUS0000578311): con el escrito NO LISTO, el gestor decide si sale
+      // igual. Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR».
+      (real && noListo && !borrador && !sinRevisar
+        ? '<button type="button" class="btn-primary" data-enviar="real" data-aunque-no-listo="1">Enviar igual a ' + esc(cr.entidad) + '</button>'
+        : '') +
       '</div>' +
       (sinRevisar && real ? '<p class="fx-aviso-motivo">Las direcciones de ' + esc(cr.entidad) + ' salen de la ficha de Cartera, y Cartera todavía no las ha revisado: no se manda nada como está (P-264). La prueba al buzón sí se puede. Cuando Cartera las confirme, pasan a la plantilla del correo y ahí sí sale.</p>' : '') +
-      (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
+      (noListo && real && !borrador && !sinRevisar
+        ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR. Si usted decide enviarlo así, oprima «Enviar igual a ' + esc(cr.entidad) + '»: el motor lo envía, lo deja radicado con el GI y anota que fue decisión suya.</p>'
+        : '') +
+      (noListo && real && (borrador || sinRevisar) ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
       (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
       (real
         ? '<p class="v2-tenue">Con el envío, la glosa queda radicada con el GI y se arma la carpeta del GI con la constancia, el correo tal cual salió y el PDF. No hace falta el paso 3.</p>'
@@ -2631,6 +2639,7 @@
     Array.prototype.forEach.call(form.querySelectorAll('[data-enviar]'), function (b) {
       b.onclick = function () {
         var prueba = b.getAttribute('data-enviar') === 'prueba';
+        var aunqueNoListo = !prueba && b.getAttribute('data-aunque-no-listo') === '1';
         var err = form.querySelector('.v2-error[role="alert"]');
         err.classList.add('oculto');
         var gi = form.gi.value.trim().toUpperCase();
@@ -2656,19 +2665,22 @@
         if (
           !prueba &&
           !window.confirm(
-            'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
+            (aunqueNoListo
+              ? 'El escrito está NO LISTO PARA RADICAR. Usted decide enviarlo así: queda anotado que fue decisión suya.\n\n'
+              : '') +
+              'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
               ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' +
               '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
           return;
         }
-        enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, false, b, para);
+        enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, false, b, para, aunqueNoListo);
       };
     });
   }
 
-  function enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para) {
+  function enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para, aunqueNoListo) {
     var err = form.querySelector('.v2-error[role="alert"]');
     var botones = Array.prototype.slice.call(form.querySelectorAll('[data-enviar], [type="submit"]'));
     var estaban = botones.map(function (x) {
@@ -2687,6 +2699,8 @@
         // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
         var cuerpo = { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' };
         if (excel) cuerpo.excel_b64 = excel;
+        // G-79: el gestor decidió enviarlo aunque el escrito esté NO LISTO.
+        if (aunqueNoListo) cuerpo.aunque_no_listo = true;
         return api('/glosas/' + f.id + '/enviar-correo', { method: 'POST', body: cuerpo, blob: true });
       })
       .then(function (r) {
@@ -2713,7 +2727,7 @@
         var d = ex && ex.datos && ex.datos.detail;
         var motivo = d && typeof d === 'object' ? d.motivo : '';
         if (!prueba && !reenviar && (motivo === 'YA_ENVIADO' || motivo === 'YA_RADICADA') && window.confirm(ex.message + '\n\n¿Enviarlo otra vez?')) {
-          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton, para);
+          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton, para, aunqueNoListo);
         }
         err.textContent = (ex && ex.message) || String(ex);
         err.classList.remove('oculto');
