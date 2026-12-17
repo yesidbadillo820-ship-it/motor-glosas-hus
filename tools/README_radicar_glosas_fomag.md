@@ -62,32 +62,22 @@ lee del registro de Windows.
    renglón: así se cayó el piloto (trabajo #51).
 
    Después del ✓, el robot espera hasta 30 segundos a que el ✓ pase a «Reiniciar
-   glosa» y a que se quite «Procesando Información». Solo entonces sube el PDF. Si
-   Horus todavía contesta «Aun no existe una respuesta!», espera y lo vuelve a subir,
-   hasta 3 veces. Así se cayó la HUS0000585876 el 16-12-2026, a las 15:58: el robot
-   subió el PDF mientras Horus seguía «Procesando», y el renglón quedó guardado sin el
-   PDF.
+   glosa» y a que se quite «Procesando Información». Solo entonces sube el PDF. Así se
+   cayó la HUS0000585876 el 16-12-2026, a las 15:58: el robot subió el PDF mientras
+   Horus seguía «Procesando».
 
-   Cada reintento sube una copia del PDF, con el mismo nombre, desde otra carpeta
-   (`reintento_2`, `reintento_3`). Desde el 17-12-2026 es así porque el mismo archivo
-   otra vez no le llega a Horus: el navegador no lo cuenta como un cambio. Con la
-   HUS0000585876 (trabajo #73), el segundo intento no hizo nada, el robot creyó que no
-   hubo aviso y siguió.
-
-   **Sin «Adjunto cargado con éxito!» no se oprime GUARDAR RESPUESTA** (desde el
-   17-12-2026). Antes el robot seguía, y la HUS0000585876 salió de PENDIENTES, con lo más
-   probable sin su PDF. Ahora queda dudosa, con el pantallazo. Un «Aun no existe una
-   respuesta!» que se queda en la pantalla también cuenta como que Horus no lo recibió.
+   **El PDF se sube una sola vez.** Si Horus contesta «Aun no existe una respuesta!» con
+   el renglón ya guardado, el robot lo anota, deja el pantallazo
+   (`FOMAG_<factura>_aun_no_existe_….png`) y sigue con GUARDAR RESPUESTA. Así pasó con la
+   HUS0000585876 el 17-12-2026 (trabajo #73): Horus dijo eso, la respuesta salió y quedó
+   con su PDF («el pdf es el mismo que enviamos del motor», Yesid). Subirlo otra vez lo
+   podría dejar dos veces.
 
    **Si el renglón ya está guardado** (de una corrida anterior que no terminó), el robot
    compara lo guardado con lo del motor: el código, lo aceptado, lo no aceptado y el
    escrito. Si todo es lo del motor, sigue desde ahí: sube el PDF y oprime GUARDAR
    RESPUESTA, sin reiniciar el renglón ni escribir encima. Si algo es distinto, para
    sin tocar nada.
-
-   Ojo: el 17-12-2026, con la HUS0000585876, Horus no recibió el PDF de un renglón
-   guardado el día anterior («Aun no existe una respuesta!»). Si vuelve a pasar, el
-   robot para sin oprimir GUARDAR RESPUESTA, y el ensayo lo advierte antes.
 
    Si la casilla «Cod. rta1» del renglón guardado no deja leer el código (la columna
    es angosta), el robot sigue solo si lo guardado es el escrito del motor, con su
@@ -168,8 +158,8 @@ administrador) y una persona para el captcha.
 | «El renglón … tiene el código y el valor de N del motor, pero ninguno es su servicio» | El motor tiene varios conceptos que cuadran por código y valor, y ninguno es ese servicio. | Revisar los conceptos en el motor. El robot no adivina. |
 | «No se envió nada: …» | Falló antes del primer ✓. | Se puede volver a mandar. |
 | «Se envió y no se pudo confirmar: …» (en la ventana, «⚠️ No se sabe si quedó») | El robot oprimió el ✓ y Horus no confirmó. Desde el 27-11-2026 el motivo trae lo que decía Horus y la ruta del pantallazo (`FOMAG_<factura>_fallo_….png`). La consola dice cómo quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron. | Mirar la factura en Horus y resolverla en «Radicar respuestas» → «Mire el portal»: «Sí quedó» o «No quedó». Nunca se reintenta sola. |
-| «No vi que Horus recibiera el PDF del renglón («Adjunto cargado con éxito!»), y no se oprimió GUARDAR RESPUESTA» | Horus no dijo nada del PDF. Hasta el 16-12-2026 el robot seguía; desde el 17-12-2026 la respuesta no sale sin ese aviso. La consola dice lo que muestra la casilla «Archivo», y el motivo trae el pantallazo. | Mirar la factura en Horus y resolverla en «Radicar respuestas». |
-| «Horus no recibió el PDF del renglón …, que ya venía guardado de una corrida anterior, y no se oprimió GUARDAR RESPUESTA» | Horus contestó «Aun no existe una respuesta!» al PDF de un renglón guardado en otra corrida (así pasó con la HUS0000585876 el 17-12-2026). El robot no reinicia el renglón ni manda la respuesta sin su PDF. | Mirar la factura en Horus. |
+| En la consola: «no vi el aviso «Adjunto cargado»» | Horus no dijo nada del PDF. El robot sigue, y deja `FOMAG_<factura>_sin_adjunto_….png` con lo que muestra la casilla «Archivo». | Mirar ese pantallazo. |
+| En la consola: «Horus dijo «Aun no existe una respuesta!» al subir el PDF del renglón …: sigo» | Con el renglón ya guardado, Horus dice eso y aun así guarda el PDF: así quedó la HUS0000585876 el 17-12-2026. El robot sigue con GUARDAR RESPUESTA y deja `FOMAG_<factura>_aun_no_existe_….png`. | Si se quiere, mirar en Horus que la respuesta tenga el PDF. |
 | «Horus no recibió el PDF del renglón después del ✓, y no se oprimió GUARDAR RESPUESTA» | El renglón quedó guardado, pero Horus dijo que no al PDF. La respuesta no salió. | Mirar Horus y resolverla en «Radicar respuestas». |
 | «El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa»» | El robot llegó a un renglón ya guardado. No lo toca: oprimir «Reiniciar glosa» borraría la respuesta. | Mirar la factura en Horus. |
 | En la consola: «el renglón … ya está guardado en Horus con la respuesta del motor: sigo con el PDF» | Una corrida anterior guardó el renglón y no alcanzó a subir el PDF (así quedó la HUS0000585876 el 16-12-2026). | Nada: el robot sube el PDF y oprime GUARDAR RESPUESTA. |
