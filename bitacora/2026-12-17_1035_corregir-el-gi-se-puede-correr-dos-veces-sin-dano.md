@@ -51,7 +51,8 @@ Con la herramienta que está en `motor-glosas` fallan las 5. Con el arreglo pasa
 #### LO QUE SIGUE
 
 - HUS0000582761: el CL0101 con la entidad, los escritos, el ensayo y la radicación en el
-  SIMED. Falta el GI.
+  SIMED con el **GI-33-5881-2026**, el mismo de la HUS0000583503 (Yesid, 17-12-2026, a la
+  pregunta de con qué GI: «Con el GI-33-5881-2026»).
 
 #### CHANGELOG
 
