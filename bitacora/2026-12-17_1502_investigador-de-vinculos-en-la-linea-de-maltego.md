@@ -328,9 +328,21 @@ Preguntó: «PERO COMO VEO QUE SALIO?». En la .7:
   para volver al resumen; en vivo desde el correo público de una organización: 17
   consultas, 19 resultados.
 
+**La .7 en el PC de Yesid (17-12, 17:09), y la versión 2026-12-17.8.** Corrió «Investigar
+todo» desde el perfil de Docker Hub que había salido de su usuario. La herramienta leyó la
+página del perfil y dibujó lo que esa página enlaza: dockerstatic.com con sus IP, docs.docker.com
+y las cuentas de Docker en X, Facebook, LinkedIn y YouTube. En el mapa quedaban como «enlaza a
+su red social», como si fueran de él, y eran del propio Docker Hub. En la .8, la página de un
+servicio grande (los de la lista de servicios grandes: Docker Hub, GitHub, Telegram, Facebook…)
+no dibuja sus enlaces, redes ni correos, y el aviso lo explica. La página de cualquier otro
+sitio sigue igual. Huella: empieza por `12f1d3c853d8`. Probado: 80 pruebas sin internet; un
+daño a propósito más, notado (19 en total); en vivo, el perfil de Docker Hub da 0 puntos y
+python.org sigue dando los suyos; en Chromium, la cadena, el resumen y «Detener». Noticias y
+Procesos judiciales siguen sin probarse en su PC.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .7 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .8 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 - **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales» (con
@@ -363,7 +375,7 @@ Preguntó: «PERO COMO VEO QUE SALIO?». En la .7:
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .7),
-  entregado por el chat, con sus 79 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .8),
+  entregado por el chat, con sus 80 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
