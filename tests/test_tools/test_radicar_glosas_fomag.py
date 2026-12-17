@@ -588,6 +588,9 @@ function abrir(f){
       if (!servidor[abierta][i]) { avisar('Aun no existe una respuesta!'); if (!guardando[i]) limpiar(i, tr); return; }
       if (CFG.rechazaElAdjunto) { avisar(CFG.rechazaElAdjunto); return; }
       servidor[abierta][i].archivo = e.target.files[0].name; window.__log.push('📎');
+      // 17-12-2026, HUS0000585876: con el renglón guardado, Horus dijo «Aun no existe una
+      // respuesta!», y la respuesta quedó con su PDF (`aunNoExistePeroLoGuarda`).
+      if (CFG.aunNoExistePeroLoGuarda) { avisar('Aun no existe una respuesta!'); return; }
       if (!CFG.sinAvisoDeAdjunto) avisar('Adjunto cargado con éxito!'); };
     const chk = tr.querySelector('.check');
     if (chk) chk.onclick = () => guardarFila(i, tr);
@@ -1117,6 +1120,9 @@ class TestEnElHorusDeMentira:
         datos = _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)])
         assert rgf.ensayar(page, datos, tmp_path / "ensayo", None) == 0
         assert "ya está guardado en Horus con la respuesta del motor" in caplog.text
+        # 17-12-2026, el ensayo #72: decía «Horus no tenía nada guardado».
+        assert "Horus no tenía nada guardado" not in caplog.text
+        assert "el ensayo no había guardado nada" in caplog.text
         assert page.evaluate("window.__log") == [] and page.evaluate("window.__respuesta") is None
 
     def test_la_factura_que_no_esta_en_pendientes_va_a_una_persona(self, horus, con_el_motor):
@@ -1180,6 +1186,35 @@ class TestEnElHorusDeMentira:
         assert "no vi el aviso «Adjunto cargado». Horus no mostró ningún aviso." in caplog.text
         assert "La casilla «Archivo» dice: «📎»." in caplog.text
         assert list(con_el_motor.glob("FOMAG_HUS580849_sin_adjunto_*.png"))
+
+    @pytest.mark.parametrize("venia_guardado", [True, False], ids=["venia_guardado", "en_esta"])
+    def test_el_aun_no_existe_con_el_renglon_guardado_sigue(
+        self, horus, con_el_motor, caplog, venia_guardado
+    ):
+        """17-12-2026, HUS0000585876 (trabajo #73): con el renglón guardado, Horus contestó
+        «Aun no existe una respuesta!» al PDF. El robot siguió con GUARDAR RESPUESTA, la
+        factura salió de PENDIENTES y la respuesta quedó con su PDF: «el pdf es el mismo
+        que enviamos del motor» (Yesid). Con el renglón guardado ese aviso no para al
+        robot, y el PDF se sube una sola vez, para que no quede dos veces."""
+        cfg = {"aunNoExistePeroLoGuarda": True}
+        if venia_guardado:
+            cfg["facturas"] = {
+                "HUS580849": self._guardado(
+                    codigo="RE9901", detalle=TEXTO_TA, acepta="0", noAcepta="117300"
+                )
+            }
+        page = horus(**cfg)
+        caplog.set_level("INFO", logger="radicador.fomag")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert "Horus dijo «Aun no existe una respuesta!» al subir el PDF" in caplog.text
+        assert ("que ya venía guardado" in caplog.text) is venia_guardado
+        log = page.evaluate("window.__log")
+        assert log.count("📎") == 1 and log[-1] == "GUARDAR RESPUESTA"
+        assert page.evaluate("window.__respuesta")["0"]["archivo"] == "HUS0000580849.pdf"
+        assert list(con_el_motor.glob("FOMAG_HUS580849_aun_no_existe_*.png"))
 
     def test_lo_que_falla_antes_del_aviso_sigue_sin_quedar_dudoso(self, horus, con_el_motor):
         """El pantallazo no cambia lo que queda: si falla antes del primer ✓, no se envió

@@ -216,6 +216,17 @@ def _lado_a_lado(objeciones: list[ObjecionDelSimed], escritos: list[Escrito]) ->
     )
 
 
+#: Cuántas maneras de repartir se miran como mucho. Con más, no se adivina.
+MAXIMO_DE_MANERAS = 64
+
+
+def _en_el_orden_del_motor(objeciones: list[ObjecionDelSimed], asignado: dict[int, int]) -> bool:
+    """¿Las objeciones del SIMED, de la primera a la última, van con los renglones del motor
+    en su mismo orden? Cada renglón toma objeciones seguidas, y nunca vuelve atrás."""
+    renglones = [asignado[j] for j in sorted(asignado, key=lambda j: objeciones[j].num)]
+    return all(a <= b for a, b in zip(renglones, renglones[1:]))
+
+
 def _emparejar_partidas(
     objeciones: list[ObjecionDelSimed], escritos: list[Escrito]
 ) -> Optional[list[tuple[ObjecionDelSimed, Escrito]]]:
@@ -228,7 +239,15 @@ def _emparejar_partidas(
     - cada renglón se arma con objeciones que suman exactamente su valor;
     - hay una sola manera de repartirlas (dos renglones del mismo valor con el mismo
       escrito cuentan como uno).
-    Si no, None: lo mira una persona, con las dos listas a la vista."""
+    Si no, None: lo mira una persona, con las dos listas a la vista.
+
+    17-12-2026, el ensayo de la HUS0000583503 (trabajo #74): dos renglones valían lo mismo
+    ($ 1.418.516) con escritos distintos (servicios distintos), y por la plata había dos
+    maneras de repartir. El motor tiene los renglones en el orden del detalle del DGH, y el
+    bot de respuestas del SIMED ya usa que ese es el orden del SIMED (se comprobó con la
+    HUS557907 el 14-10-2026; `responder_glosas_simed.comprobar_objetado`). Si de las maneras
+    que cuadran con la plata hay una sola en ese orden, esa es. Si hay ninguna o más de
+    una, no se adivina."""
     if len(objeciones) <= len(escritos):
         return None
     if any(o.objetado is None for o in objeciones) or any(e.objetado is None for e in escritos):
@@ -236,8 +255,8 @@ def _emparejar_partidas(
     if sum(o.objetado for o in objeciones) != sum(e.objetado for e in escritos):
         return None
     orden = sorted(range(len(escritos)), key=lambda i: -(escritos[i].objetado or 0))
-    soluciones: set[frozenset] = set()
-    una: dict[int, int] = {}
+    # Cada manera, una vez: dos renglones del mismo valor con el mismo escrito son una.
+    soluciones: dict[frozenset, dict[int, int]] = {}
     pasos = [0]  # tope de la búsqueda: si se pasa, no se adivina
 
     def demasiado() -> bool:
@@ -258,26 +277,35 @@ def _emparejar_partidas(
                     yield [libres[k], *resto]
 
     def repartir(paso: int, libres: list[int], asignado: dict[int, int]) -> None:
-        if len(soluciones) > 1:
+        if len(soluciones) > MAXIMO_DE_MANERAS:
             return
         if paso == len(orden):
             if not libres:
                 clave = frozenset((j, escritos[i].detalle) for j, i in asignado.items())
-                if clave not in soluciones:
-                    soluciones.add(clave)
-                    una.clear()
-                    una.update(asignado)
+                soluciones.setdefault(clave, dict(asignado))
             return
         i = orden[paso]
         for grupo in subconjuntos(libres, escritos[i].objetado):
             quedan = [j for j in libres if j not in grupo]
             repartir(paso + 1, quedan, {**asignado, **{j: i for j in grupo}})
-            if len(soluciones) > 1:
+            if len(soluciones) > MAXIMO_DE_MANERAS:
                 return
 
     repartir(0, list(range(len(objeciones))), {})
-    if len(soluciones) != 1 or pasos[0] > 200_000:
+    if not soluciones or len(soluciones) > MAXIMO_DE_MANERAS or pasos[0] > 200_000:
         return None
+    if len(soluciones) == 1:
+        una = next(iter(soluciones.values()))
+    else:
+        en_orden = [s for s in soluciones.values() if _en_el_orden_del_motor(objeciones, s)]
+        if len(en_orden) != 1:
+            return None
+        una = en_orden[0]
+        logger.info(
+            f"  Con la plata hay {len(soluciones)} maneras de repartir las objeciones del SIMED; "
+            "una sola va en el orden del motor (el del detalle del DGH, que es el del SIMED): "
+            "esa es la que se usa."
+        )
     return [(objeciones[j], escritos[una[j]]) for j in sorted(una, key=lambda j: objeciones[j].num)]
 
 
