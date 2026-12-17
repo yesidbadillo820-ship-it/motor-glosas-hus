@@ -82,15 +82,32 @@ dijo el bloque 2 con el NAS de verdad»):
 
 #### PENDIENTE
 
-- **Yesid, cuando se fusione el PR:** correr el bloque 3 (`QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`,
-  con el `autodeploy … YA` antes) y mandar su `RESUMEN_PARA_EL_CHAT_ORIGEN_5_…`.
-  - Tarda de media hora a una hora y media: son 233 GB de XML de las descargas sin confirmar,
-    más los 1.860 Excel distintos.
-  - Se puede cortar con Ctrl+C y vuelve donde iba.
+- **El bloque 3 se corrió primero con la versión vieja (16-12, tarde).** Yesid lo arrancó antes
+  de que se fusionara el #1538, con la versión «2026-12-16» del #1534.
+  - Esa versión no junta las partes de las descargas sin confirmar: tenía 5.480 hojas por leer
+    en vez de 2.035.
+  - Leía cada parte de adentro como un texto aparte y la cargaba entera en la memoria. Había
+    partes de cientos de MB, y un XML de hoja no tiene saltos de renglón.
+  - Lo más probable, por el código y sin medirlo en el PC: con cada número encontrado volvía a
+    leer todo el bloque, de hasta 64 MB.
+  - A las 2 h 49 min llevaba 4.265 y calculaba 64 horas. Se cortó.
+- **El conteo con la versión nueva** (solo cifras, comando del chat del 16-12):
+  - del origen 5 hay 2.035 hojas y textos distintos. Ya están leídos 1.568, y sirven, porque
+    `leer_hojas.py` no cambió;
+  - faltan 467, que pesan 31,0 GB: 419 Excel (26,9 GB; el más grande, de 914 MB), 36 TXT
+    (2,9 GB; el más grande, de 1.135 MB) y 12 libros sin confirmar (1,2 GB);
+  - en los Excel de 10 a 500 MB, cada proceso leyó de 12 a 13 MB por segundo. Con 4 procesos,
+    lo que falta serían unos 15 a 40 minutos;
+  - dos Excel chicos tardaron mucho: uno de 9,3 MB, 31 minutos, y otro de 6,9 MB con 1.059.700
+    renglones, 12 minutos. No se sabe si fue por ellos o porque el PC estaba ahogado con la
+    versión vieja. Si se repite con la nueva, se mira.
+- **Yesid:** correr el bloque 3 otra vez, ya con la versión «2026-12-16.2», y mandar su
+  `RESUMEN_PARA_EL_CHAT_ORIGEN_5_…`. Se puede cortar con Ctrl+C y vuelve donde iba.
 - **Volver a bajar del NAS** solo las que la hoja `Descargas_sin_confirmar` diga. Los 301 ya no
   se vuelven a bajar todos.
-- **La rama principal está en ROJO por el PR #1533** (la pantalla de Analizar glosa). Yesid
-  decide si se arregla ahora: es otro frente.
+- ~~La rama principal está en ROJO por el PR #1533~~: se arregló en el #1538, y las 3 pruebas
+  que quedaron viejas, en el #1537 y el #1540. La batería quedó en VERDE el 16-12 (ver
+  `bitacora/2026-12-16_1333_analizar-glosa-lo-que-dejo-roto-el-pr-1533-de-la-csp.md`).
 - **Lo que se mira a mano**, sin cambios: los 20 .XLS viejos, las imágenes y los adjuntos de los
   correos.
 
