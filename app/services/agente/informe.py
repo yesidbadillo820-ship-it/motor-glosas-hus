@@ -5,15 +5,26 @@ Arma el `ResultadoAgente` de cada trabajo. El mensaje principal va en español c
 detalles técnicos, en campos aparte (`soportes`, `verificacion`, `pasos`). Siempre cierra
 con la advertencia de la sección 13: «No se envió ni se radicó nada».
 
-En la Fase 1 no hay todavía veredicto de procedencia (`procedencia` va en None: es de la
-Fase 2) ni argumentos ordenados; `puede_radicar` es siempre False: el agente no radica.
+Desde la Fase 2 trae la procedencia (`procedencia.evaluar`: el estado y su porqué, punto
+por punto en `criterios`) y los argumentos ordenados por fuerza (`argumentos.armar`).
+`puede_radicar` es siempre False: el agente no radica.
+
+La procedencia se dice como la ve el agente, nunca como una decisión: si la entidad parece
+tener razón, el resumen lo dice y aclara que el agente no acepta nada (MG-25).
 """
 
 from __future__ import annotations
 
 from typing import Any, Optional
 
-from app.services.agente.modelos import Falta, GlosaLeida, Plan, ResultadoAgente
+from app.services.agente.modelos import (
+    Argumento,
+    Falta,
+    GlosaLeida,
+    Plan,
+    Procedencia,
+    ResultadoAgente,
+)
 
 NADA_EXTERNO = "No se envió ni se radicó nada."
 
@@ -33,6 +44,16 @@ SIGUIENTE = {
         "Mire el cambio que hizo la otra persona antes de volver a preparar la glosa."
     ),
     "error": "Revise el mensaje; si se repite, avise a quien mantiene el motor.",
+}
+
+#: La procedencia en palabras para Cartera.
+QUE_DICE_LA_PROCEDENCIA = {
+    "GLOSA_IMPROCEDENTE": "Para el agente la glosa es improcedente",
+    "GLOSA_PROCEDENTE_PARCIAL": "Para el agente la entidad podría tener razón en una parte",
+    "GLOSA_PROCEDENTE_TOTAL": "Para el agente la entidad podría tener razón",
+    "FALTAN_SOPORTES": "Faltan soportes para decidir",
+    "REQUIERE_REVISION_HUMANA": "La procedencia la tiene que juzgar el auditor",
+    "DATOS_INSUFICIENTES": "Faltan datos de la glosa para examinarla",
 }
 
 
@@ -98,6 +119,9 @@ def armar(
     confianza: Optional[float] = None,
     riesgo: str = "",
     pasos: Optional[list[dict]] = None,
+    procedencia: Optional[Procedencia] = None,
+    argumentos: Optional[list[Argumento]] = None,
+    citas_inventadas: Optional[list[dict]] = None,
 ) -> ResultadoAgente:
     verificacion = dict(verificacion or {})
     faltantes: list[Falta] = list(plan.faltantes) if plan is not None else []
@@ -110,10 +134,29 @@ def armar(
                 donde_conseguirlo="Lo pidió el análisis del motor: búsquelo en los soportes.",
             )
         )
+    texto_procedencia = ""
+    if procedencia is not None:
+        texto_procedencia = (
+            f"{QUE_DICE_LA_PROCEDENCIA.get(procedencia.estado, procedencia.estado)}: "
+            f"{procedencia.motivo}"
+        )
+    for cita in citas_inventadas or []:
+        faltantes.append(
+            Falta(
+                tipo="norma",
+                descripcion=(
+                    f"El borrador cita el artículo {cita.get('articulo')} de "
+                    f"{cita.get('norma')}, que no existe."
+                ),
+                bloquea=False,
+                donde_conseguirlo="Corríjalo en «Corregir a mano» antes de liberar el borrador.",
+            )
+        )
     resumen = " ".join(
         p
         for p in (
             _que_se_reviso(glosa, revision, plan),
+            texto_procedencia,
             _estado_del_borrador(estado, verificacion),
             NADA_EXTERNO,
         )
@@ -132,11 +175,13 @@ def armar(
         trabajo_id=trabajo_id,
         glosa_id=glosa_id,
         estado=estado,
-        procedencia=None,
+        procedencia=procedencia.estado if procedencia is not None else None,
         veredicto=verificacion.get("veredicto"),
         confianza=confianza,
         riesgo=riesgo,
         resumen=resumen,
+        argumentos=list(argumentos or []),
+        criterios=[c.model_dump() for c in procedencia.criterios] if procedencia else [],
         faltantes=faltantes,
         soportes=soportes,
         verificacion={k: v for k, v in verificacion.items() if k != "citas"},

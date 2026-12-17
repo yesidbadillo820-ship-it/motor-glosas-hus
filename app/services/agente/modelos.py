@@ -60,6 +60,8 @@ class ResultadoAgente(BaseModel):
     #: Fase 1 (criterio de salida: «devuelve resumen, faltantes, evidencia y borrador
     #: verificado»): las pruebas del trabajo, sin datos del paciente.
     evidencia: list[dict] = Field(default_factory=list)
+    #: Fase 2: el examen de la glosa, punto por punto (sección 9).
+    criterios: list[dict] = Field(default_factory=list)
 
 
 # ─── Fase 1: lo que leen las herramientas, el plan y la evidencia ────────────────
@@ -162,3 +164,42 @@ class Evidencia(BaseModel):
     afirmacion_que_sustenta: str = Field(default="", max_length=500)
     vigente_hasta: Optional[date] = None
     verificada: bool = False
+
+
+# ─── Fase 2: la procedencia de la glosa ──────────────────────────────────────────
+
+#: Los desenlaces de la sección 9 del prompt maestro.
+EstadoProcedencia = Literal[
+    "GLOSA_IMPROCEDENTE",
+    "GLOSA_PROCEDENTE_TOTAL",
+    "GLOSA_PROCEDENTE_PARCIAL",
+    "FALTAN_SOPORTES",
+    "REQUIERE_REVISION_HUMANA",
+    "DATOS_INSUFICIENTES",
+]
+
+
+class CriterioProcedencia(BaseModel):
+    """Un punto del examen de la glosa (sección 9): qué se miró y para quién juega."""
+
+    criterio: Literal[
+        "identificacion",
+        "oportunidad",
+        "contractual",
+        "soporte_documental",
+        "pertinencia_clinica",
+        "tarifa",
+        "precedentes",
+    ]
+    resultado: Literal["a_favor_hus", "a_favor_eps", "revisar", "sin_dato", "no_aplica"]
+    detalle: str
+    evidencia_ids: list[int] = Field(default_factory=list)
+
+
+class Procedencia(BaseModel):
+    """El veredicto de procedencia, con su porqué (`procedencia.evaluar`). Lo dice el
+    agente; no decide nada: aceptar o no es de una persona (MG-25)."""
+
+    estado: EstadoProcedencia
+    motivo: str
+    criterios: list[CriterioProcedencia] = Field(default_factory=list)

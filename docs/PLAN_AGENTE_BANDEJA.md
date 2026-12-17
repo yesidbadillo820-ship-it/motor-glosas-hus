@@ -164,6 +164,33 @@ El agente trabaja por pasos; cada paso es una herramienta del registro
 Pruebas: `tests/test_services/test_agente_fase1_nucleo.py` y
 `tests/test_api/test_agente_trabajos.py`.
 
+## Fase 2: la procedencia y los argumentos (17-12-2026)
+
+Antes de llamar a la IA, el agente examina la glosa punto por punto (sección 9
+del prompt maestro), sin IA:
+
+| Criterio | Herramienta | De dónde sale |
+|---|---|---|
+| Oportunidad | `revisar_oportunidad` | días hábiles entre la radicación y la glosa (límite 20); nunca a aseguradoras ni ARL (MG-30) |
+| Contractual | `buscar_contrato` | la malla de contratación, para ESE pagador y esa fecha |
+| Tarifa | `buscar_tarifa` | solo en TA: la tarifa pactada u oficial del motor |
+| Normas | `buscar_normativa` | las de la causal, con su estado; la derogada no sirve |
+| Precedentes | `buscar_precedente` | qué decidió la entidad en glosas de la misma familia (solo de apoyo) |
+| Citas del borrador | `verificar_citas` | artículos que no existen (después de la IA) |
+
+Con eso dice la **procedencia** (`procedencia.py`): improcedente (glosa tarde, o
+lo facturado es lo pactado), la entidad podría tener razón en una parte (tarifa
+distinta a la pactada: se dice la cifra, **no se acepta nada**, MG-25), faltan
+soportes, o la tiene que juzgar el auditor. Nunca dice «procedente total».
+
+Los **argumentos** (`argumentos.py`) van ordenados por fuerza, cada uno con su
+prueba (posición en la evidencia), lo que diría la entidad y cómo se le
+responde. La fecha de la atención no está en la glosa: contrato, normas y tarifa
+se miran a la radicación de la factura, y el resultado lo dice.
+
+Pruebas: `tests/test_services/test_agente_fase2_procedencia.py` (incluye norma
+derogada, contrato ajeno y cita inventada).
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y
