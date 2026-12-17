@@ -1,6 +1,6 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 17-12-2026 (7).
-Versión de la verificación de glosas (opción 6): 17-12-2026 (2).
+Versión del robot: 17-12-2026 (9).
+Versión de la verificación de glosas (opción 6): 17-12-2026 (4).
 Guía armada el 17-12-2026.
 
 =====================================================================
@@ -19,7 +19,21 @@ nada, revisa cada factura:
     escáner), en amarillo. El hallazgo dice la hoja (P-332, mientras
     Yesid decide). La lista de chequeo de la factura del HUS
     (GFI-FAC-FO-04) es interna: si dice otro tipo, sale en amarillo y no
-    frena la radicación (NE-20, versión 6);
+    frena la radicación (NE-20, versión 6). Desde la versión 9, si solo
+    ella dice otro tipo, el hallazgo se llama «LA LISTA DE CHEQUEO DEL HUS
+    TRAE OTRO TIPO DE DOCUMENTO». Si el PDF trae otro número que difiere
+    del RIPS en una o dos cifras y solo lo escriben hojas leídas con OCR,
+    sale en amarillo, «EL DOCUMENTO DEL PDF SE PARECE AL DEL RIPS»: es un
+    error de lectura. En la letra del PDF sigue en rojo (P-339);
+  - que la fecha de nacimiento del paciente sea la misma en el RIPS y en
+    cada PDF que la escribe (versión 8). Viene de la foto de HUS602250
+    que mandó Yesid el 17-12-2026: con el mismo número, la autorización
+    decía registro civil y otra fecha, y la factura decía cédula. Desde
+    la versión 9, la fecha sola sale en amarillo, no frena la radicación y
+    dice cuánto difiere del RIPS. En la corrida de las 205, casi todas
+    diferían en 1 a 4 días: digitación del PDE (P-338, lo propuso Claude,
+    mientras Yesid decide). La hoja SOPORTES del Excel dice la fecha que
+    escribe cada PDF y la del RIPS;
   - la hoja escaneada donde la máquina no leyó el documento del
     paciente va al Excel, a la hoja MIRAR A OJO, con su imagen al lado
     del documento del RIPS (versión 5). La CRC del hospital se llena a
@@ -166,7 +180,13 @@ puntos que él escribió en la Hoja2:
   1. el número de autorización del PDE y el tipo de afiliado;
   2. si es afiliación por SAT;
   3. que las autorizaciones del PDE sean las mismas del JSON (el RIPS),
-     con los códigos autorizados, y que sean del paciente;
+     con los códigos autorizados, y que sean del paciente: el número de
+     documento, el tipo (CC, TI, RC...) y la fecha de nacimiento del PDE,
+     contra los del JSON (la fecha y el tipo, desde la versión 3). Desde la
+     versión 4, la fecha distinta va por mirar y dice cuánto difiere; la
+     lista de chequeo del HUS que va dentro del PDE se nombra aparte; y el
+     número que difiere en una o dos cifras, leído con OCR, dice que se
+     parece al del RIPS (no «otro paciente»);
   4. si los días de habitación de la factura difieren de los
      autorizados;
   5. si la consulta o atención (visita) domiciliaria corresponde a la
