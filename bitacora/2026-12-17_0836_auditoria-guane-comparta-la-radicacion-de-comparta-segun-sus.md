@@ -89,6 +89,22 @@ la otra. El chat de los GI lo tenía en LO QUE SIGUE; Yesid, aquí: «Arréglelo
   hoja con el corte en la recepción. Los 42 de las carpetas se siguen notando.
 - **No probado:** con el NAS de verdad. Lo dirá el cruce otra vez.
 
+**Lo que mostró la versión 2026-12-17.2 con el NAS de verdad (17-12, 15:23).** El PR #1559 se
+fusionó a las 15:02. Yesid corrió el cruce otra vez y pegó la salida:
+- 9 hojas traen la fecha de radicación como fecha de corte. Las 92 glosadas quedaron con una
+  sola fecha de radicación, y aparte su fecha de corte.
+- Por año volvió a 2019: 65, 2020: 489 y 2021: 508. El 01/12/2019 y el 01/01/2020 salieron de
+  las 10 fechas más comunes.
+- Ninguna quedó «solo con una fecha de corte».
+- Lo demás, igual: 1.062 radicadas ($269.790.148) y 965 con la misma fecha en el ESCANER.
+- Con eso el caso real confirma la regla (mandamiento 12).
+
+**El #1559 y la regla G-77.** El PR se abrió con la batería completa en VERDE sobre `72f7fdbb`.
+Después se trajo el #1558 a la rama, y sobre la mezcla solo se corrieron el formato, ruff y
+4.575 pruebas: las de calidad, las de las pantallas, las del robot del #1558 y las de la
+auditoría. Con G-77 (17-12-2026), que este chat leyó después, la batería completa va sobre lo
+exacto del PR antes de abrirlo.
+
 #### PENDIENTE
 
 - **Yesid:** correr completo el bloque 3 (PowerShell, sesión normal, sin administrador).

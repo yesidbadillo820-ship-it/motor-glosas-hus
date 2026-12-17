@@ -1907,6 +1907,18 @@ Entonces:
 - con menos de 5 fechas no se decide, porque una radicación de verdad también puede caer el
   día 1.
 
+**Con el NAS de verdad (17-12, 15:23, versión 2026-12-17.2).** Yesid corrió el cruce otra vez y
+pegó la salida en el chat:
+- 9 hojas traen la fecha de radicación como fecha de corte;
+- las 92 glosadas quedaron con una sola fecha de radicación, y aparte su fecha de corte. Por
+  año: 2019, 65; 2020, 489; y 2021, 508. Entre las 10 fechas más comunes ya no están el
+  01/12/2019 ni el 01/01/2020;
+- ninguna glosada quedó «solo con una fecha de corte»;
+- lo demás es igual que a las 13:45: 1.062 radicadas ($269.790.148), 80 solo sin NIT
+  ($13.825.140) y 599 solo con el NIT de otra IPS ($41.689.551). Frente al ESCANER, 965 con la
+  misma fecha de radicación y 41 con otra;
+- faltan las mismas 2 hojas de cálculo del bloque 3, que no se dejan leer.
+
 **Qué entrega:**
 - `RADICACION_DE_COMPARTA_<fecha>.xlsx` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`, con estas
   hojas:
