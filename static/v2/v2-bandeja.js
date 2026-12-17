@@ -2693,6 +2693,11 @@
               : '') +
               'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
               ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' +
+              // 17-12-2026 (HUS0000585496): el Excel de SANITAS puede traer varias facturas.
+              (cr.excel
+                ? '\n\nSi ' + cr.excel + ' trae otras facturas de ' + cr.entidad + ' que están en la Bandeja, van en este mismo correo, ' +
+                  'cada una con su PDF, y quedan radicadas con el mismo GI.'
+                : '') +
               '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
@@ -2751,6 +2756,18 @@
         var motivo = d && typeof d === 'object' ? d.motivo : '';
         if (!prueba && !reenviar && (motivo === 'YA_ENVIADO' || motivo === 'YA_RADICADA') && window.confirm(ex.message + '\n\n¿Enviarlo otra vez?')) {
           return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton, para, aunqueNoListo);
+        }
+        // G-79 (17-12-2026): lo frenó un escrito NO LISTO, de esta factura o de otra del
+        // mismo Excel. El gestor puede decidir enviarlo igual, aquí mismo.
+        if (
+          !prueba &&
+          !aunqueNoListo &&
+          motivo === 'NO_LISTO' &&
+          window.confirm(
+            ex.message + '\n\nSi usted decide enviarlo así, el motor lo envía, lo deja radicado con el GI y anota que fue decisión suya. ¿Enviarlo igual?'
+          )
+        ) {
+          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para, true);
         }
         err.textContent = (ex && ex.message) || String(ex);
         err.classList.remove('oculto');

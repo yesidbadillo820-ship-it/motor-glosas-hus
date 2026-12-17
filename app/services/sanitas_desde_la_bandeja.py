@@ -126,6 +126,29 @@ def _vacia(celda) -> bool:
     return celda.value is None or str(celda.value).strip() == ""
 
 
+def facturas_del_excel(contenido: bytes) -> list[str]:
+    """Los números de las facturas que trae el Excel de SANITAS («585496»), sin repetir y
+    en el orden en que salen. Levanta `ExcelMalo` si no es el Excel de SANITAS.
+
+    17-12-2026 (HUS0000585496): el 900006037.xlsx de ese día trae 56 renglones de dos
+    facturas, 39 de la HUS585496 y 17 de la HUS581265. Las dos van en el mismo correo
+    (`envio_de_la_respuesta.enviar_la_respuesta`)."""
+    from openpyxl import load_workbook
+
+    try:
+        wb = load_workbook(io.BytesIO(contenido))
+    except Exception as e:  # noqa: BLE001 — lo que no se abre se dice, no se tumba
+        raise ExcelMalo(f"Ese archivo no se pudo abrir como Excel ({type(e).__name__}).") from e
+    ws = _la_hoja(wb)
+    col = _columnas(ws)["factura"]
+    vistos: dict[str, None] = {}
+    for (valor,) in ws.iter_rows(min_row=2, min_col=col, max_col=col, values_only=True):
+        numero = base.numero_de_factura(str(valor or "").strip())
+        if numero:
+            vistos.setdefault(numero, None)
+    return list(vistos)
+
+
 def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True) -> dict:
     """Llena el Excel de SANITAS con lo contestado en la Bandeja.
 
