@@ -105,8 +105,20 @@ devoluciones». Se le dijo:
 - No se sabe si la mesa de ayuda de SIIFA puede anular una respuesta. Se le
   dio el contacto para que lo pregunte.
 
+**El auditor se molestó, con razón (17-12).** Se le hicieron tres preguntas
+seguidas y se le propusieron cosas que no había pedido. Su frase: «lo que
+quiero es saber de las que subimos en que estado estan y si se puede
+modificar la respues solo esa mierda y mas nada no me ponga mil preguntas
+hacer otras cosas porque fui muy claro con lo que pedi al principio».
+- Se le contestó solo eso: no se puede modificar, y el estado de lo subido
+  del ISABU sale con un solo bloque de comandos (glosas y devoluciones, unas
+  3 horas).
+- **Para la próxima:** cuando pregunte por el estado de lo que se subió, va la
+  respuesta y un solo comando. Sin preguntas de vuelta y sin tareas de más.
+
 #### PENDIENTE
-- Que el auditor diga cuáles devoluciones quiere cambiar y con qué texto.
+- Si el auditor quiere cambiar devoluciones que no se hayan subido, que diga
+  cuáles y con qué texto. No se le vuelve a preguntar.
 - Que el auditor corra los comandos del ISABU y suba los `ESTADO_...xlsx`.
 - Con eso, cruzarlos con lo que se cargó el 07-12 y decirle, por EPS, cuántas
   levantó, cuántas ratificó y cuántas siguen sin decisión, con su valor.
