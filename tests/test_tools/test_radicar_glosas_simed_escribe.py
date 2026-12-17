@@ -220,13 +220,14 @@ class TestEmparejar:
         ("objeciones", "escritos", "dice"),
         [
             ([], [(38300, "A")], "no muestra objeciones"),
-            ([_ob(1, 38300, contestada=True)], [(38300, "A")], "ya tiene 1 objeción"),
             ([_ob(1, 38300), _ob(2, 100)], [(38300, "A")], "2 objeción"),
             ([_ob(1, 999)], [(38300, "A")], "no está entre los renglones"),
             ([_ob(1, None)], [(38300, "A")], "No pude leer el valor"),
             (
-                [_ob(1, 38300), _ob(2, 38300)],
-                [(38300, "A"), (38300, "B")],
+                # Dos del mismo valor con escritos distintos, y la plata no va en el orden
+                # del motor (la #2 vale $ 100 y el segundo renglón $ 38.300).
+                [_ob(1, 38300), _ob(2, 100), _ob(3, 38300)],
+                [(38300, "A"), (38300, "B"), (100, "C")],
                 "escritos distintos",
             ),
         ],
@@ -234,6 +235,53 @@ class TestEmparejar:
     def test_si_no_cuadra_no_adivina(self, objeciones, escritos, dice):
         with pytest.raises(rc.RequierePersona, match=dice):
             rad.emparejar(objeciones, _escritos(*escritos))
+
+
+class TestUnoAUnoEnSuLugar:
+    """17-12-2026 (lo propuso Claude, G-75): el SIMED y el motor tienen las mismas
+    objeciones, pero dos renglones valen lo mismo con escritos distintos. Si toda la plata
+    cuadra en el orden del motor (el del detalle del DGH, que es el del SIMED), cada
+    objeción va con el renglón de su lugar; si no, no se adivina."""
+
+    def test_dos_del_mismo_valor_van_cada_uno_en_su_lugar(self, caplog):
+        escritos = _escritos((38300, "A"), (38300, "B"))
+        caplog.set_level("INFO", logger="radicador")
+        pares = rad.emparejar([_ob(1, 38300), _ob(2, 38300)], escritos)
+        assert [(o.num, e.detalle) for o, e in pares] == [(1, "A"), (2, "B")]
+        assert "cada objeción va con el renglón de su lugar" in caplog.text
+
+    def test_con_numeros_saltados_y_el_empate_al_final(self):
+        # La grilla del SIMED puede saltarse un número (en la HUS0000583503 no estaba la #4).
+        escritos = _escritos((500, "X"), (900, "Y"), (700, "Z"), (700, "W"))
+        objeciones = [_ob(1, 500), _ob(3, 900), _ob(5, 700), _ob(6, 700)]
+        pares = rad.emparejar(objeciones, escritos)
+        assert [(o.num, e.detalle) for o, e in pares] == [
+            (1, "X"),
+            (3, "Y"),
+            (5, "Z"),
+            (6, "W"),
+        ]
+
+    def test_sin_empate_queda_igual_que_por_el_valor(self, caplog):
+        # La plata en otro orden y sin empates: se empareja por el valor, como siempre.
+        escritos = _escritos((38300, "A"), (254500, "B"), (38300, "A"))
+        caplog.set_level("INFO", logger="radicador")
+        pares = rad.emparejar([_ob(1, 254500), _ob(2, 38300), _ob(3, 38300)], escritos)
+        assert [(o.num, e.detalle) for o, e in pares] == [(1, "B"), (2, "A"), (3, "A")]
+        assert "su lugar" not in caplog.text
+
+    def test_si_la_plata_no_va_en_su_lugar_dice_las_dos_listas(self):
+        escritos = _escritos((38300, "A"), (38300, "B"), (100, "C"))
+        with pytest.raises(rc.RequierePersona) as e:
+            rad.emparejar([_ob(1, 38300), _ob(2, 100), _ob(3, 38300)], escritos)
+        dice = str(e.value)
+        assert "no cuadra en el orden del motor" in dice
+        assert "En el SIMED: #1 $ 38.300; #2 $ 100; #3 $ 38.300" in dice
+
+    def test_si_falta_un_valor_del_simed_no_se_adivina(self):
+        escritos = _escritos((38300, "A"), (38300, "B"))
+        with pytest.raises(rc.RequierePersona, match="No pude leer el valor"):
+            rad.emparejar([_ob(1, 38300), _ob(2, None)], escritos)
 
 
 class TestElSimedPartioRenglones:
@@ -350,15 +398,31 @@ class TestElSimedPartioRenglones:
 
 
 class PortalImitado:
-    """Anota cada paso que el robot da en el SIMED, en orden."""
+    """Anota cada paso que el robot da en el SIMED, en orden.
 
-    def __init__(self, monkeypatch, tmp_path, grilla, envio="OK", no_pendiente=False):
+    `subidas` dice qué pasa con el PDF de cada objeción («subido», «ya estaba» o una
+    excepción); `guardado` es lo que el SIMED ya tiene en las contestadas: (escrito,
+    aceptado)."""
+
+    def __init__(
+        self,
+        monkeypatch,
+        tmp_path,
+        grilla,
+        envio="OK",
+        no_pendiente=False,
+        subidas=None,
+        guardado=None,
+    ):
         self.pasos: list[str] = []
         self.escrito: dict[int, tuple[int, str]] = {}
         self.grilla = grilla
         self.tmp_path = tmp_path
+        self.subidas = subidas or {}
+        self.guardado = guardado or {}
         pdf = tmp_path / "HUS0000568991.pdf"
         pdf.write_bytes(b"%PDF-1.4 radicable")
+        self.pdf = pdf
 
         def paso(nombre, valor=None):
             def f(*a, **k):
@@ -380,9 +444,16 @@ class PortalImitado:
             self.pasos.append(f"llenar:{ctx}")
             self.escrito[int(ctx.split("#")[1])] = (aceptado, detalle)
 
-        def subir(ctx, page, archivos):
-            self.pasos.append(f"subir:{ctx}:{[Path(a).name for a in archivos]}")
-            return ""
+        def subir(page, ctx, pdf, solo_a_la_cola=False):
+            self.pasos.append(f"subir:{ctx}:{Path(pdf).name}" + (":cola" if solo_a_la_cola else ""))
+            que = self.subidas.get(int(ctx.split("#")[1]), "subido")
+            if isinstance(que, Exception):
+                raise que
+            return "en la cola" if solo_a_la_cola else que
+
+        def guardado_en_el_simed(ctx, page):
+            self.pasos.append(f"leer:{ctx}")
+            return self.guardado.get(int(ctx.split("#")[1]), ("", 0))
 
         def enviar(page, corta, ev=None):
             self.pasos.append("boton_verde")
@@ -395,7 +466,6 @@ class PortalImitado:
             ("abrir_factura", abrir_factura),
             ("abrir_modal_objecion", abrir_modal),
             ("llenar_informacion_glosa", llenar),
-            ("subir_soportes_modal", subir),
             ("confirmar_modal", lambda ctx, page: self.pasos.append(f"confirmar:{ctx}")),
             ("confirmar_form_principal", paso("confirmar_form")),
             ("enviar_finalizar", enviar),
@@ -407,6 +477,8 @@ class PortalImitado:
         ):
             monkeypatch.setattr(simed, nombre, f)
         monkeypatch.setattr(rad, "leer_objeciones", lambda page: self._grilla())
+        monkeypatch.setattr(rad, "subir_el_pdf", subir)
+        monkeypatch.setattr(rad, "lo_que_tiene_el_simed", guardado_en_el_simed)
         monkeypatch.setattr(rad, "_la_cola", lambda: _ColaFalsa())
         monkeypatch.setattr(
             rad, "bajar_pdf_radicable", lambda cola, gid, factura, carpeta: self._pdf(pdf)
@@ -451,9 +523,12 @@ def test_escribe_cada_objeccion_y_avisa_antes_de_guardar(monkeypatch, tmp_path):
     )
     assert radicado == "SIMED-568991" and comprobante.endswith(".png")
     pasos = imitado.pasos
-    # Antes de avisar no se sube ni se confirma nada.
+    # Antes de avisar no se confirma nada. 17-12-2026: el aviso va justo antes del primer
+    # «Confirmar», con el PDF ya subido: subirlo no guarda nada en el SIMED.
     primer_aviso = pasos.index("AVISO")
-    assert not any(p.startswith(("subir", "confirmar", "boton")) for p in pasos[:primer_aviso])
+    assert not any(p.startswith(("confirmar", "boton")) for p in pasos[:primer_aviso])
+    assert pasos[primer_aviso - 1] == "subir:ventanita#1:HUS0000568991.pdf"
+    assert pasos[primer_aviso + 1] == "confirmar:ventanita#1"
     assert pasos[:6] == [
         "bajar_pdf",
         "ir",
@@ -464,8 +539,139 @@ def test_escribe_cada_objeccion_y_avisa_antes_de_guardar(monkeypatch, tmp_path):
     ]
     # Cada objeción con su escrito, limpio, y aceptado 0; el PDF radicable en cada una.
     assert imitado.escrito == {1: (0, "TEXTO B"), 2: (0, "TEXTO DE A")}
-    assert "subir:ventanita#1:['HUS0000568991.pdf']" in pasos
+    assert "subir:ventanita#2:HUS0000568991.pdf" in pasos
     assert pasos[-2:] == ["confirmar_form", "boton_verde"]
+
+
+# ─── 17-12-2026, HUS0000583503 (trabajo #76): el PDF que no subió ────────────
+
+
+def test_si_el_pdf_no_sube_no_confirma_ni_avisa(monkeypatch, tmp_path):
+    """En la #1 el PDF no subió y el robot confirmó igual. Ahora cierra sin «Confirmar»
+    y no avisa: no se guardó nada y la glosa vuelve a la cola."""
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 117300)],
+        subidas={1: rad.NoSubioElPdf("el cargador no tomó HUS0000568991.pdf")},
+    )
+    avisos = []
+    with pytest.raises(RuntimeError) as e:
+        rad.radicar(object(), _fila(_renglon()), lambda: avisos.append(1))
+    dice = str(e.value)
+    assert "El PDF de la objeción #1 no subió (el cargador no tomó" in dice
+    assert "No se confirmó esa objeción" in dice and "SIN_PDF_1" in dice
+    assert avisos == []
+    assert "cerrar_sin_confirmar" in imitado.pasos
+    assert not any(p.startswith(("confirmar", "boton")) for p in imitado.pasos)
+
+
+def test_si_el_pdf_no_sube_en_la_segunda_la_primera_ya_quedo(monkeypatch, tmp_path):
+    """La #1 sí quedó: el aviso ya se dio y la glosa queda dudosa, para retomarla."""
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 254500), _ob(2, 38300)],
+        subidas={2: rad.NoSubioElPdf("no terminó de subir")},
+    )
+    avisos = []
+    with pytest.raises(RuntimeError, match="objeción #2 no subió"):
+        rad.radicar(
+            object(),
+            _fila(_renglon(valor=38300, texto="TEXTO A"), _renglon(valor=254500, texto="TEXTO B")),
+            lambda: avisos.append(1),
+        )
+    assert avisos == [1]
+    assert "confirmar:ventanita#1" in imitado.pasos
+    assert "confirmar:ventanita#2" not in imitado.pasos
+    assert "boton_verde" not in imitado.pasos
+
+
+def test_retoma_la_contestada_con_el_escrito_del_motor(monkeypatch, tmp_path):
+    """La #1 quedó contestada sin el PDF: el robot no la vuelve a escribir, le sube el
+    PDF, la confirma y sigue con las demás."""
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 254500, contestada=True), _ob(2, 38300)],
+        guardado={1: ("texto  b", 0)},
+    )
+    avisos = []
+
+    def avisar():
+        avisos.append(1)
+        imitado.pasos.append("AVISO")
+
+    radicado, _ = rad.radicar(
+        object(),
+        _fila(_renglon(valor=38300, texto="TEXTO A"), _renglon(valor=254500, texto="TEXTO B")),
+        avisar,
+    )
+    assert radicado == "SIMED-568991"
+    pasos = imitado.pasos
+    assert "leer:ventanita#1" in pasos and "llenar:ventanita#1" not in pasos
+    assert pasos.index("subir:ventanita#1:HUS0000568991.pdf") < pasos.index("AVISO")
+    assert pasos.index("AVISO") < pasos.index("confirmar:ventanita#1")
+    assert "llenar:ventanita#2" in pasos and "confirmar:ventanita#2" in pasos
+    assert pasos[-2:] == ["confirmar_form", "boton_verde"]
+
+
+def test_la_contestada_que_ya_tiene_el_pdf_no_se_vuelve_a_guardar(monkeypatch, tmp_path):
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 254500, contestada=True), _ob(2, 38300)],
+        guardado={1: ("TEXTO B", 0)},
+        subidas={1: "ya estaba"},
+    )
+    rad.radicar(
+        object(),
+        _fila(_renglon(valor=38300, texto="TEXTO A"), _renglon(valor=254500, texto="TEXTO B")),
+        lambda: None,
+    )
+    assert "confirmar:ventanita#1" not in imitado.pasos
+    assert "cerrar_sin_confirmar" in imitado.pasos
+    assert "confirmar:ventanita#2" in imitado.pasos and imitado.pasos[-1] == "boton_verde"
+
+
+@pytest.mark.parametrize(
+    ("guardado", "dice"),
+    [
+        (("OTRO ESCRITO DE UNA PERSONA", 0), "con otro escrito, no con el del motor"),
+        (("TEXTO B", 5000), "y \\$ 5.000 aceptados"),
+    ],
+)
+def test_la_contestada_por_otro_la_mira_una_persona(monkeypatch, tmp_path, guardado, dice):
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 254500, contestada=True), _ob(2, 38300)],
+        guardado={1: guardado},
+    )
+    avisos = []
+    with pytest.raises(rc.RequierePersona, match=dice):
+        rad.radicar(
+            object(),
+            _fila(_renglon(valor=38300, texto="TEXTO A"), _renglon(valor=254500, texto="TEXTO B")),
+            lambda: avisos.append(1),
+        )
+    assert avisos == []
+    assert "cerrar_sin_confirmar" in imitado.pasos
+    assert not any(p.startswith(("subir", "confirmar", "boton")) for p in imitado.pasos)
+
+
+def test_las_contestadas_tambien_se_emparejan():
+    """El robot las abre después para ver si tienen el escrito del motor."""
+    pares = rad.emparejar([_ob(1, 38300, contestada=True)], _escritos((38300, "A")))
+    assert [(o.num, o.contestada, e.detalle) for o, e in pares] == [(1, True, "A")]
+
+
+def test_es_la_del_motor_no_mira_los_espacios_ni_las_mayusculas():
+    (escrito,) = _escritos((100, "LA ESE HUS NO ACEPTA"))
+    assert rad.es_la_del_motor("la ese  hus\nno acepta ", 0, escrito)
+    assert rad.es_la_del_motor("LA ESE HUS NO ACEPTA", None, escrito)
+    assert not rad.es_la_del_motor("LA ESE HUS ACEPTA", 0, escrito)
+    assert not rad.es_la_del_motor("LA ESE HUS NO ACEPTA", 100, escrito)
 
 
 def test_si_acepta_plata_no_toca_el_portal(monkeypatch, tmp_path):
@@ -517,6 +723,54 @@ def test_el_ensayo_avisa_si_el_simed_guardo_algo(monkeypatch, tmp_path):
     pagina = type("Pagina", (), {"wait_for_timeout": lambda self, ms: None})()
     assert rad.ensayar(pagina, _fila(_renglon()), tmp_path / "evidencias") == 1
     assert "cerrar_sin_confirmar" in imitado.pasos
+
+
+def test_el_ensayo_pone_el_pdf_en_el_cargador_sin_subirlo(monkeypatch, tmp_path, caplog):
+    """17-12-2026: el ensayo de la HUS0000583503 salió bien y la radicación se detuvo en
+    el PDF, que el ensayo no tocaba. Ahora lo pone en el cargador, sin «Iniciar subida»."""
+    imitado = PortalImitado(monkeypatch, tmp_path, [_ob(1, 117300)])
+    pagina = type("Pagina", (), {"wait_for_timeout": lambda self, ms: None})()
+    caplog.set_level("INFO", logger="radicador")
+    codigo = rad.ensayar(pagina, _fila(_renglon()), tmp_path / "evidencias", imitado.pdf)
+    assert codigo == 0
+    assert "subir:ventanita#1:HUS0000568991.pdf:cola" in imitado.pasos
+    assert not any(p.startswith(("confirmar", "boton")) for p in imitado.pasos)
+    assert "El cargador de «Soportes» tomó el PDF" in caplog.text
+
+
+def test_el_ensayo_avisa_si_el_pdf_no_entra_al_cargador(monkeypatch, tmp_path, caplog):
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 117300)],
+        subidas={1: rad.NoSubioElPdf("el cargador no aceptó HUS0000568991.pdf: «Error»")},
+    )
+    pagina = type("Pagina", (), {"wait_for_timeout": lambda self, ms: None})()
+    caplog.set_level("INFO", logger="radicador")
+    assert rad.ensayar(pagina, _fila(_renglon()), tmp_path / "evidencias", imitado.pdf) == 1
+    assert "El PDF no entró al cargador" in caplog.text and "«Error»" in caplog.text
+    assert "cerrar_sin_confirmar" in imitado.pasos
+
+
+def test_el_ensayo_con_una_contestada_del_motor_llena_la_siguiente(monkeypatch, tmp_path):
+    imitado = PortalImitado(
+        monkeypatch,
+        tmp_path,
+        [_ob(1, 254500, contestada=True), _ob(2, 38300)],
+        guardado={1: ("TEXTO B", 0)},
+    )
+    pagina = type("Pagina", (), {"wait_for_timeout": lambda self, ms: None})()
+    codigo = rad.ensayar(
+        pagina,
+        _fila(_renglon(valor=38300, texto="TEXTO A"), _renglon(valor=254500, texto="TEXTO B")),
+        tmp_path / "evidencias",
+        imitado.pdf,
+    )
+    # La #1 ya estaba contestada antes del ensayo: no cuenta como algo que el ensayo guardó.
+    assert codigo == 0
+    assert "leer:ventanita#1" in imitado.pasos and "llenar:ventanita#2" in imitado.pasos
+    assert "subir:ventanita#2:HUS0000568991.pdf:cola" in imitado.pasos
+    assert not any(p.startswith(("confirmar", "boton")) for p in imitado.pasos)
 
 
 def test_el_ensayo_necesita_la_factura(capsys):

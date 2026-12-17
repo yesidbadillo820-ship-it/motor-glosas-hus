@@ -1587,6 +1587,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(15-12-2026 · chat de la Fase 2 · rama `opencode/pendientes-del-15-12` ·
   `bitacora/2026-12-15_1600_lo-pendiente-del-15-12-lo-decide-claude-g-75.md`)*
 
+- **G-76 · Los robots de los portales trabajan sin abrir ventana del navegador.** Yesid,
+  17-12-2026, viendo radicar al robot del SIMED desde «Marcar radicada»: «este bot no genera
+  una pestaña de navegacion adicional esto se podria implementar para las demas entiidades».
+  → *Sin preguntar:* un robot trabaja sin ventana. La abre solo cuando el portal necesita a
+  una persona. Cómo quedó ese día (lo decidió Claude, por G-75):
+  - SIMED, DUSAKAWI, COOSALUD, MUTUAL SER y NUEVA EPS ya trabajaban sin ventana.
+  - FOMAG (Horus) abría siempre la suya, por el «No soy un robot». Ahora trabaja sin ventana
+    mientras Horus conserve la sesión del perfil del robot. La abre solo si Horus pide
+    entrar de nuevo, para que una persona marque la casilla.
+  - GENESIS sigue en el Chrome que abre la persona (`ABRIR_CHROME_GENESIS.cmd`), porque ahí
+    entra ella con su usuario. Usa la pestaña de GENESIS que ya está abierta; no abre otra.
+  - A mano, `--con-cabeza` sigue mostrando la ventana en todos.
+
+  *(17-12-2026 · rama `opencode/simed-uno-a-uno-en-su-orden` ·
+  `tools/README_radicar_glosas_fomag.md`, sección 3)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».

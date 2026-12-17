@@ -39,10 +39,12 @@ motivo. Al motor le avisa justo antes del primer ✓, que es lo primero que
 guarda (`radicador_comun.correr(..., avisa_el_bot=True)`).
 
 EL CAPTCHA. Horus pide «No soy un robot». El robot guarda la sesión en su
-perfil (~/.fomag_horus_profile), así que suele pedirlo una vez al día. Cuando lo
-pide, el robot abre la ventana con el usuario y la clave ya escritos y espera 4
-minutos a que una persona marque la casilla y oprima INGRESAR. Si nadie lo hace,
-la glosa queda en «La radica una persona», con el motivo.
+perfil (~/.fomag_horus_profile), así que suele pedirlo una vez al día. Desde el
+17-12-2026 el robot trabaja SIN VENTANA mientras esa sesión sirve, como el del SIMED
+(lo pidió Yesid). Cuando Horus pide entrar de nuevo, el robot abre la ventana con el
+usuario y la clave ya escritos y espera 4 minutos a que una persona marque la casilla
+y oprima INGRESAR. Si nadie lo hace, la glosa queda en «La radica una persona», con
+el motivo. Con `--con-cabeza`, la ventana se ve desde el principio.
 
 LA CLAVE. Sale del usuario de Windows del PC: FOMAG_USER y FOMAG_PASSWORD. El
 robot la lee del entorno o, si el agente de bots se abrió antes de guardarla,
@@ -64,6 +66,7 @@ Arquitectura: docs/ARQUITECTURA_V3_PILAR1_RPA.md, §12.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
@@ -333,18 +336,11 @@ def radicado_de(numero_en_horus: Any, factura: Any) -> str:
 # ─── El navegador ───────────────────────────────────────────────────────
 
 
-def abrir_sesion(pw, args):
-    """Abre Horus con el perfil del robot. Si Horus pide el captcha, espera a la persona.
-
-    La ventana siempre se ve: el «No soy un robot» lo marca una persona."""
-    from responder_glosas_fomag import login
-
-    usuario, clave = credenciales()
-    perfil = Path(getattr(args, "perfil", "") or PERFIL_POR_DEFECTO)
-    perfil.mkdir(parents=True, exist_ok=True)
+def _abrir_el_perfil(pw, perfil: Path, args, *, con_ventana: bool):
+    """El navegador con el perfil del robot (donde Horus guarda la sesión) y su pestaña."""
     ctx = pw.chromium.launch_persistent_context(
         user_data_dir=str(perfil),
-        headless=False,
+        headless=not con_ventana,
         slow_mo=300 if getattr(args, "lento", False) else 0,
         accept_downloads=True,
         viewport={"width": 1600, "height": 900},
@@ -353,7 +349,60 @@ def abrir_sesion(pw, args):
     page.set_default_navigation_timeout(120000)
     page.set_default_timeout(30000)
     page.on("dialog", lambda d: d.accept())
+    return ctx, page
+
+
+def _ya_tiene_la_sesion(page) -> bool:
+    """¿Horus deja entrar con la sesión que guardó el perfil, sin pedir el captcha?
+    Lo mismo que mira `login` antes de llenar el formulario, pero sin esperar a nadie."""
+    from responder_glosas_fomag import PORTAL_LOGIN, _goto_tolerante, _logueado
+
+    _goto_tolerante(page, PORTAL_LOGIN)
+    page.wait_for_timeout(2500)
+    return bool(_logueado(page))
+
+
+def abrir_sesion(pw, args):
+    """Abre Horus con el perfil del robot, sin ventana. Si Horus pide el captcha, abre la
+    ventana y espera a la persona.
+
+    17-12-2026, Yesid, mirando el robot del SIMED: «este bot no genera una pestaña de
+    navegacion adicional esto se podria implementar para las demas entiidades». El de
+    Horus abría siempre su ventana, porque el «No soy un robot» lo marca una persona. Pero
+    Horus solo lo pide cuando la sesión guardada en el perfil se venció: con la sesión
+    viva, el robot trabaja sin ventana, como el del SIMED. Si Horus pide entrar, se cierra
+    ese navegador y se abre el mismo perfil con ventana, como antes. Con `--con-cabeza`,
+    la ventana se ve desde el principio."""
+    from responder_glosas_fomag import login
+
+    usuario, clave = credenciales()
+    perfil = Path(getattr(args, "perfil", "") or PERFIL_POR_DEFECTO)
+    perfil.mkdir(parents=True, exist_ok=True)
     espera = int(getattr(args, "espera_captcha", ESPERA_CAPTCHA_S) or ESPERA_CAPTCHA_S)
+
+    if not getattr(args, "con_cabeza", False):
+        ctx = page = None
+        adentro = False
+        try:
+            ctx, page = _abrir_el_perfil(pw, perfil, args, con_ventana=False)
+        except Exception as e:  # noqa: BLE001 — con la ventana se intenta como siempre
+            logger.info(f"  No pude abrir Horus sin ventana ({e}): sigo con la ventana.")
+        if page is not None:
+            try:
+                adentro = _ya_tiene_la_sesion(page)
+            except Exception as e:  # noqa: BLE001 — con la ventana se intenta como siempre
+                logger.info(f"  No pude mirar la sesión de Horus sin ventana ({e}).")
+        if adentro:
+            logger.info("Horus tiene la sesión abierta: el robot sigue sin abrir ventana.")
+            return page, ctx.close
+        if ctx is not None:
+            with contextlib.suppress(Exception):  # adorno: si ya se cerró, no queda nada
+                ctx.close()
+            logger.info(
+                "Horus pide entrar de nuevo: abro su ventana para marcar «No soy un robot»."
+            )
+
+    ctx, page = _abrir_el_perfil(pw, perfil, args, con_ventana=True)
 
     def _cerrar() -> None:
         try:
