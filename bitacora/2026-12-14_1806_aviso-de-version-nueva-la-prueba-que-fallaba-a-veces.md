@@ -131,10 +131,12 @@ la falla va y viene según la carga del equipo. Yesid contestó «Subir arreglo 
   - Corridas solas, de 18:56 a 19:02 UTC, **pasaron las 14**.
 - A la 1:40 p. m., Yesid fusionó además el #1557, de OpenCode (SIMED y el «Enviar
   igual» de FAMISANAR, G-79). Se trajo main 14b94e57 a esta rama, sin choques.
-- La batería completa otra vez, sobre main 14b94e57 más este arreglo, con 3
-  trabajadores en vez de 4 para que quepa en la memoria
-  (`PYTEST_XDIST_AUTO_NUM_WORKERS=3`, sin cambiar `scripts/verificar.sh`): [corriendo,
-  se anota al terminar].
+- La batería completa otra vez, sobre main 14b94e57 más este arreglo (commit
+  e8f2a2ff), con 3 trabajadores en vez de 4 para que quepa en la memoria
+  (`PYTEST_XDIST_AUTO_NUM_WORKERS=3`, sin cambiar `scripts/verificar.sh`): **VERDE**.
+  41.374 pruebas pasaron, 95 se saltaron y ninguna falló (17-12-2026, de 19:07 a 19:41
+  UTC, 34 minutos). La cobertura de `glosa_service.py` quedó en 88,64 %, sobre su piso
+  de 88,30 %. Esta vez el sistema no cerró ningún Chrome.
 
 #### PENDIENTE
 
@@ -148,6 +150,10 @@ la falla va y viene según la carga del equipo. Yesid contestó «Subir arreglo 
 
 - Si la prueba del aviso vuelve a fallar en una batería, mirar primero si el aviso
   tardó más de 30 s en salir: ese es el tope nuevo, y el error lo dice.
+- Si la batería del contenedor se vuelve a quedar sin memoria, correrla con
+  `PYTEST_XDIST_AUTO_NUM_WORKERS=3 bash scripts/verificar.sh`: el 17-12 tardó 34
+  minutos y no se cayó nada. `CLAUDE.md` dice que cada trabajador usa cerca de 1,6 GB;
+  ese día usaron de 1,9 a 3,8 GB cada uno.
 
 #### CHANGELOG
 
