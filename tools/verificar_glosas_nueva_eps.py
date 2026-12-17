@@ -28,23 +28,30 @@ Cómo lo hace:
   documento del paciente, el cruce de autorizaciones del PDE contra el RIPS y la estancia.
 - Encima de eso, cada punto de la Hoja2 (ver `revisar_puntos`).
 
-Sale un Excel (CO-40), VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx, en
-D:\USUARIO CARTERA\Documents\VERIFICACION GLOSAS NUEVA EPS. La primera hoja trae una fila
-por factura, en el orden del Excel de Yesid, con una columna por punto. Lo leído queda
-guardado en esa carpeta: si se corta, la corrida siguiente sigue donde iba.
+Lo que sale (NE-22, 17-12-2026: «solamente bajos a trabajar en el excel que le pase solo
+con esas facturas y lo que necesito estaba en la hoja 2 … que esto me slga en columnas
+aparte y con su nombre»):
+- <su Excel>_VERIFICADO_<DDMMAAAA>.xlsx: una copia de su mismo Excel, con sus mismas
+  facturas, y 8 columnas nuevas al final de la hoja FACTURAS. Cada columna lleva por
+  título la frase de la Hoja2, tal cual, y cada celda empieza por el veredicto (SÍ, NO,
+  POR MIRAR…) con su color. Su Excel no se toca.
+- DETALLE_VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx: de qué archivo y qué hoja del PDF
+  salió cada cosa (lo propuso Claude, para poder comprobar cada veredicto).
+Los dos quedan en D:\USUARIO CARTERA\Documents\VERIFICACION GLOSAS NUEVA EPS. Lo leído
+queda guardado en esa carpeta: si se corta, la corrida siguiente sigue donde iba.
 
 USO (PC de cartera, PowerShell normal, sin administrador), en la carpeta del robot:
     cd "C:\ROBOT NUEVA EPS RADICACION"
     py verificar_glosas_nueva_eps.py --limite 3      (prueba con las 3 primeras)
     py verificar_glosas_nueva_eps.py                 (todas)
-o con la opción 6 de RADICAR_NUEVA_EPS.cmd. Si no se le da --excel, busca
-NUEVA_EPS_GLOSAS*.xlsx en Documentos, Descargas y el Escritorio.
+o con la opción 6 de RADICAR_NUEVA_EPS.cmd. Si no se le da --excel, busca el Excel
+«NUEVA EPS GLOSAS» (con espacios, guiones bajos o guiones) en Documentos, Descargas y el
+Escritorio.
 """
 
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import hashlib
 import json
 import os
@@ -55,6 +62,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auditar_devoluciones_eps as ade  # noqa: E402
@@ -62,7 +70,7 @@ import cruzar_autorizaciones_eps as cae  # noqa: E402
 import revision_previa_nueva_eps as rpn  # noqa: E402
 from _dinero import a_numero  # noqa: E402
 
-VERSION = "16-12-2026 (1)"
+VERSION = "17-12-2026 (4)"
 
 # Las carpetas que dio Yesid el 16-12-2026, tal cual (CLAUDE.md: el valor que el auditor
 # da se usa tal cual). «12. DICIEMBRE  2026» lleva dos espacios y «9.SEPTIEMBRE» ninguno.
@@ -80,8 +88,14 @@ CARPETAS_PRIME = (
     r"\\Prime\radicacion_2026\4. ABRIL 2026 - SOPORTES RADICACION",
 )
 HOJA = "FACTURAS"  # la Hoja2 trae las instrucciones: no se procesa (CLAUDE.md)
-PATRON_EXCEL = "NUEVA_EPS_GLOSAS*.XLSX"
+# El Excel de Yesid se llama «NUEVA EPS GLOSAS.xlsx», con espacios (17-12-2026); la copia
+# que subió al chat, con guiones bajos. Las copias que deja este robot (…_VERIFICADO_…) no
+# se toman por el Excel de él.
+_RE_EXCEL = re.compile(r"^NUEVA[\s_-]*EPS[\s_-]*GLOSAS.*\.XLSX$")
+NOMBRE_EXCEL = "NUEVA EPS GLOSAS"
+MARCA_COPIA = "_VERIFICADO_"
 NOMBRE_SALIDA = "VERIFICACION GLOSAS NUEVA EPS"
+NOMBRE_DETALLE = "DETALLE_VERIFICACION_GLOSAS_NUEVA_EPS"
 NOMBRE_INDICE = "indice_paquetes_prime.json"
 MAX_IMAGENES = 250  # MIRAR A OJO: cientos de imágenes harían el Excel muy pesado
 
@@ -97,11 +111,35 @@ COLUMNAS = {
 }
 OBLIGATORIAS = ("FACTURA", "ENVIO")
 
-# Cómo queda cada factura en la hoja VERIFICACIÓN.
+# Cómo queda cada factura en la hoja VERIFICACIÓN del detalle.
 CON_ROJOS, SOLO_AMARILLOS, SIN_HALLAZGOS = "CON ROJOS", "SOLO AMARILLOS", "SIN HALLAZGOS"
 NO_HALLADA = "NO SE HALLÓ EN PRIME"
 COLORES = {CON_ROJOS: "F8CBAD", SOLO_AMARILLOS: "FFF2CC", SIN_HALLAZGOS: "E2EFDA",
            NO_HALLADA: "D9D9D9"}  # fmt: skip
+
+# Las 8 frases de la Hoja2, tal cual (sin el espacio que traen dos al final): son los
+# títulos de las 8 columnas que se agregan a su Excel (NE-22). «MISAMS» y «CAda» van como
+# él las escribió: así las halla en su Excel.
+HOJA2 = (
+    "NUMERO DE AUTORIZACION DEL PDE Y TIPO AFILIADO",
+    "SI ES AFILIACION POR SAT",
+    "VERIFICAR QUE LAS AUTORIZACIONES QUE ESTAN EN EL PDE SEAN LAS MISAMS DEL JSON JUNTO CON"
+    " LOS CODIGOS AUTORIZADOS Y SEAN DEL PACIENTE",
+    "EL NÚMERO DE DÍAS EN HABITACIÓN QUE VIENEN RELACIONADOS EN LA FACTURA DE VENTA EN SALUD"
+    " PRESENTA DIFERENCIA CON LOS DÍAS AUTORIZADOS",
+    "LA CONSULTA, O ATENCIÓN (VISITA) DOMICILIARIA RELACIONADA O JUSTIFICADA EN LOS SOPORTES DE"
+    " LA FACTURA DE VENTA EN SALUD NO CORRESPONDE A LA AUTORIZADA",
+    "LOS DISPOSITIVOS MÉDICOS U OTROS SERVICIOS FMQ QUE VIENEN RELACIONADOS O JUSTIFICADOS EN LOS"
+    " SOPORTES DE LA FACTURA DE VENTA EN SALUD NO CORRESPONDEN A LOS AUTORIZADOS",
+    "QUE TIPOS DE SOPORTE TIENE CAda FACTURA (TIPIFICACION)",
+    "REVISAR COMO ESTA LA TIPIFICACION DE LOS ARCHIVOS EN CADA FACTURA Y SI CONCUERDA SEGÚN CADA"
+    " ARCHIVO",
+)
+# Cómo queda cada celda de esas 8 columnas, y su color.
+BIEN, MAL, MIRAR, DATO = "bien", "no cuadra", "por mirar", "dato"
+COLOR_CELDA = {BIEN: "E2EFDA", MAL: "F8CBAD", MIRAR: "FFF2CC", NO_HALLADA: "D9D9D9"}
+NO_SE_HALLO = "NO SE HALLÓ EN \\\\PRIME"
+ANCHOS_HOJA2 = (40, 34, 55, 45, 45, 50, 30, 55)
 
 # Los hallazgos que suma esta verificación a los de la revisión previa.
 REGIMEN_DISTINTO = "EL RÉGIMEN NO CUADRA"
@@ -122,6 +160,17 @@ QUE_HACER = {
 }
 # Solo cuentan para radicar en FACTRAMED, no para verificar una glosa.
 SOLO_PARA_RADICAR = {rpn.FECHA_VIEJA, rpn.RIPS_TXT}
+# Los rojos de la revisión previa que ya dice alguna de las 8 columnas. Los demás (el CUV,
+# la FEV, el total, el documento del paciente en los soportes…) no son de la Hoja2: la
+# consola y el LEEME de su copia los cuentan, para que no pasen sin verse (mandamiento 8), y
+# el detalle los trae uno por uno en la hoja HALLAZGOS. Lo propuso Claude.
+DICHOS_EN_LAS_8 = {
+    rpn.SIN_RIPS, rpn.RIPS_ILEGIBLE, rpn.RIPS_REPETIDO, rpn.SIN_PDE, rpn.SIN_SOPORTES,
+    rpn.NOMBRE_MALO, rpn.NIT_MALO, rpn.TIPO_DESCONOCIDO, rpn.ESTANCIA_SIN_AUT,
+    cae.SIN_AUT_RIPS, cae.NO_ESTA_EN_PDE, cae.PARECIDA, cae.OTRO_SERVICIO, cae.INSUMO_CON_OTRA,
+    cae.CANTIDAD_SIN_LEER, cae.CANTIDAD_MAYOR, cae.PDE_SIN_USAR, cae.OTRO_PACIENTE,
+    cae.NO_SE_LEYO_TABLA, cae.NO_VERIFICABLE,
+}  # fmt: skip
 
 # Tipo de usuario del RIPS (Res. 2275): el mismo mapa de clasificar_regimen_coosalud.py.
 REGIMEN_DEL_TIPO_USUARIO = {"01": "CONTRIBUTIVO", "02": "CONTRIBUTIVO", "03": "CONTRIBUTIVO",
@@ -199,6 +248,13 @@ _RE_REGIMEN = (
 # ─── Los datos ───────────────────────────────────────────────────────────────
 
 
+class Celda(NamedTuple):
+    """Lo que va en una de las 8 columnas de la Hoja2: el texto y cómo quedó."""
+
+    texto: str
+    nivel: str = DATO
+
+
 @dataclass
 class Verificacion:
     """Una factura del Excel de Yesid y lo que se halló de ella."""
@@ -216,9 +272,10 @@ class Verificacion:
     notas: list[str] = field(default_factory=list)
     buscada_antes: str = ""  # la fecha en que no se halló, si ya se buscó en otra corrida
     f: rpn.Factura | None = None
-    puntos: dict[str, str] = field(default_factory=dict)
+    hoja2: dict[int, Celda] = field(default_factory=dict)  # columna 1 a 8 de la Hoja2
     tipificacion: list[dict] = field(default_factory=list)
     especiales: list[dict] = field(default_factory=list)  # domiciliaria y FMQ
+    repetidas: list[int] = field(default_factory=list)  # otros renglones con la misma factura
 
     @property
     def norm(self) -> str:
@@ -240,6 +297,12 @@ class Verificacion:
         if self.f.rojos:
             return CON_ROJOS
         return SOLO_AMARILLOS if self.f.amarillos else SIN_HALLAZGOS
+
+    def celdas(self) -> dict[int, Celda]:
+        """Las 8 celdas de la Hoja2; si la factura no se halló, las 8 lo dicen."""
+        if self.f is None:
+            return {k: Celda(NO_SE_HALLO, NO_HALLADA) for k in range(1, len(HOJA2) + 1)}
+        return {k: self.hoja2.get(k, Celda("")) for k in range(1, len(HOJA2) + 1)}
 
 
 def anotar(f: rpn.Factura, nivel: str, tipo: str, detalle: str, archivo: str = "",
@@ -283,6 +346,23 @@ def _dato(fila: list, donde: dict[str, int], nombre: str):
     return fila[j] if j is not None and j < len(fila) else None
 
 
+def _hoja_facturas(wb):
+    hojas = {ade._norm_cab(n): n for n in wb.sheetnames}
+    if HOJA not in hojas:
+        raise ValueError(f"el Excel no trae la hoja {HOJA} (trae: {', '.join(wb.sheetnames)})")
+    return wb[hojas[HOJA]]
+
+
+def _titulos(filas: list[list]) -> tuple[int, dict[str, int]]:
+    """El renglón de los títulos (entre los 15 primeros, contando desde 0) y la columna de
+    cada dato (desde 0)."""
+    for i, fila in enumerate(filas[:15]):
+        titulos = {ade._norm_cab(c): j for j, c in enumerate(fila) if c is not None}
+        if all(t in titulos for t in OBLIGATORIAS):
+            return i, {COLUMNAS[t]: j for t, j in titulos.items() if t in COLUMNAS}
+    raise ValueError(f"la hoja {HOJA} no trae los títulos {' y '.join(OBLIGATORIAS)}")
+
+
 def leer_excel(ruta: Path) -> tuple[list[Verificacion], list[str]]:
     """Las facturas de la hoja FACTURAS, en su orden, y los avisos (renglones sin factura,
     facturas repetidas). Solo lee: el Excel de Yesid no se toca."""
@@ -290,23 +370,13 @@ def leer_excel(ruta: Path) -> tuple[list[Verificacion], list[str]]:
 
     wb = load_workbook(ruta, read_only=True, data_only=True)
     try:
-        hojas = {ade._norm_cab(n): n for n in wb.sheetnames}
-        if HOJA not in hojas:
-            raise ValueError(f"el Excel no trae la hoja {HOJA} (trae: {', '.join(wb.sheetnames)})")
-        filas = [list(r) for r in wb[hojas[HOJA]].iter_rows(values_only=True)]
+        filas = [list(r) for r in _hoja_facturas(wb).iter_rows(values_only=True)]
     finally:
         wb.close()
-    cabecera, donde = None, {}
-    for i, fila in enumerate(filas[:15]):
-        titulos = {ade._norm_cab(c): j for j, c in enumerate(fila) if c is not None}
-        if all(t in titulos for t in OBLIGATORIAS):
-            cabecera, donde = i, {COLUMNAS[t]: j for t, j in titulos.items() if t in COLUMNAS}
-            break
-    if cabecera is None:
-        raise ValueError(f"la hoja {HOJA} no trae los títulos {' y '.join(OBLIGATORIAS)}")
+    cabecera, donde = _titulos(filas)
     vs: list[Verificacion] = []
     avisos: list[str] = []
-    vistas: dict[str, int] = {}
+    vistas: dict[str, Verificacion] = {}
     for i, fila in enumerate(filas[cabecera + 1 :], cabecera + 2):
 
         def dato(nombre: str, _fila=fila):
@@ -324,30 +394,45 @@ def leer_excel(ruta: Path) -> tuple[list[Verificacion], list[str]]:
                          fecha_factura=dato("fecha_factura"),
                          fecha_radicacion=dato("fecha_radicacion"),
                          envio=_celda(dato("envio")))  # fmt: skip
-        if v.norm in vistas:
+        primera = vistas.get(v.norm)
+        if primera is not None:
+            # En su copia, el renglón repetido lleva lo mismo que el primero.
+            primera.repetidas.append(i)
             avisos.append(
-                f"renglón {i}: {factura} ya está en el renglón {vistas[v.norm]} (va una vez)"
+                f"renglón {i}: {factura} ya está en el renglón {primera.fila} (va una vez)"
             )
             continue
-        vistas[v.norm] = i
+        vistas[v.norm] = v
         vs.append(v)
     return vs, avisos
 
 
+def carpetas_del_excel() -> list[Path]:
+    """Dónde se busca el Excel si no se le da --excel. En el PC de cartera, Descargas y el
+    Escritorio están en D:\\USUARIO CARTERA y no en la carpeta del usuario de Windows."""
+    casa, cartera = Path.home(), rpn.RAIZ_CARTERA.parent
+    return [Path.cwd(), Path(__file__).resolve().parent, rpn.RAIZ_CARTERA,
+            cartera / "Downloads", cartera / "Desktop", cartera / "Escritorio",
+            casa / "Downloads", casa / "Documents", casa / "Desktop",
+            casa / "Escritorio"]  # fmt: skip
+
+
+def es_excel_de_glosas(nombre: str) -> bool:
+    """«NUEVA EPS GLOSAS.xlsx», «NUEVA_EPS_GLOSAS (2).xlsx»… Ni el temporal «~$…» que deja
+    Excel mientras el archivo está abierto, ni las copias que deja este robot."""
+    arriba = nombre.upper()
+    return (
+        bool(_RE_EXCEL.match(arriba)) and not nombre.startswith("~$") and MARCA_COPIA not in arriba
+    )
+
+
 def buscar_excel(carpetas: list[Path] | None = None) -> list[Path]:
-    """Los NUEVA_EPS_GLOSAS*.xlsx de las carpetas de siempre, el más nuevo primero."""
-    if carpetas is None:
-        casa = Path.home()
-        carpetas = [Path.cwd(), Path(__file__).resolve().parent, rpn.RAIZ_CARTERA,
-                    rpn.RAIZ_CARTERA.parent / "Downloads", casa / "Downloads",
-                    casa / "Documents", casa / "Desktop", casa / "Escritorio"]  # fmt: skip
+    """Los Excel «NUEVA EPS GLOSAS» de las carpetas de siempre, el más nuevo primero."""
     hallados: dict[str, Path] = {}
-    for c in carpetas:
+    for c in carpetas if carpetas is not None else carpetas_del_excel():
         try:
             for p in c.iterdir():
-                # «~$…» es el temporal que deja Excel mientras el archivo está abierto.
-                if (p.is_file() and fnmatch.fnmatch(p.name.upper(), PATRON_EXCEL)
-                        and not p.name.startswith("~$")):  # fmt: skip
+                if p.is_file() and es_excel_de_glosas(p.name):
                     hallados[os.path.normcase(str(p.resolve()))] = p
         except OSError:
             continue  # adorno: la carpeta que no existe en este PC se salta
@@ -843,10 +928,10 @@ def _codigos(servicios: list[dict], maximo: int = 5) -> str:
     return ", ".join(codigos[:maximo]) + f" y {len(codigos) - maximo} código(s) más"
 
 
-def resumen_del_cruce(servicios: list[dict], que: str) -> str:
-    """Cómo quedaron en el cruce los servicios de un punto, contados por cómo quedaron:
-    «25 dispositivo(s). SIN AUTORIZACIÓN EN EL RIPS: 25 (FMQ0535, … y 14 código(s) más)».
-    El detalle de cada renglón va en la hoja DOMICILIARIA Y FMQ."""
+def resumen_del_cruce(servicios: list[dict]) -> str:
+    """Cómo quedaron en el cruce los servicios de una columna, contados por cómo quedaron:
+    «SIN AUTORIZACIÓN EN EL RIPS: 25 (FMQ0535, … y 14 código(s) más); cuadran con el PDE: 3».
+    El detalle de cada renglón va en la hoja DOMICILIARIA Y FMQ del detalle."""
     estados = Counter(s.get("estado") or "?" for s in servicios)
     partes = []
     for estado, n in sorted(estados.items(), key=lambda x: (x[0] == cae.OK, -x[1], x[0])):
@@ -855,7 +940,35 @@ def resumen_del_cruce(servicios: list[dict], que: str) -> str:
         else:
             iguales = [s for s in servicios if (s.get("estado") or "?") == estado]
             partes.append(f"{estado}: {n} ({_codigos(iguales)})")
-    return f"{len(servicios)} {que}. " + "; ".join(partes)
+    return "; ".join(partes)
+
+
+def _lista(cosas: list[str], maximo: int = 6) -> str:
+    unicas = list(dict.fromkeys(cosas))
+    if len(unicas) <= maximo:
+        return ", ".join(unicas)
+    return ", ".join(unicas[:maximo]) + f" y {len(unicas) - maximo} más"
+
+
+def _peor(niveles) -> str:
+    """El nivel que manda en una celda: lo que no cuadra, después lo que hay que mirar."""
+    niveles = set(niveles)
+    for nivel in (MAL, MIRAR, BIEN):
+        if nivel in niveles:
+            return nivel
+    return DATO
+
+
+def resumen_columnas(v: Verificacion) -> str:
+    """Lo que dice la consola de cada factura: en qué columnas de la Hoja2 hay algo."""
+    if v.f is None:
+        return NO_SE_HALLO
+    partes = []
+    for nivel, que in ((MAL, "no cuadra en"), (MIRAR, "por mirar en")):
+        cols = [str(k) for k, c in sorted(v.celdas().items()) if c.nivel == nivel]
+        if cols:
+            partes.append(f"{que} la(s) columna(s) {', '.join(cols)}")
+    return "; ".join(partes) or "las 8 columnas bien"
 
 
 def veredicto_tipo(tipo: str, firmas: dict[str, list[int]], hay_texto: bool) -> dict:
@@ -942,12 +1055,8 @@ def revisar_puntos(v: Verificacion, lector: rpn.Lector) -> None:
 
 
 def _punto_1(v: Verificacion, pdes: list[Path], texto: str, crudo) -> None:
+    """Columna 1: los números de autorización leídos en el PDE y el tipo de afiliado."""
     f = v.f
-    auts = sorted({r["aut"] for r in f.registros if r["aut"]})
-    if auts:
-        v.puntos["aut"] = ", ".join(auts)
-    else:
-        v.puntos["aut"] = "no se leyó ninguna (mírelo a ojo)" if pdes else "no hay PDE"
     afi = (
         leer_afiliacion(texto)
         if texto.strip()
@@ -958,28 +1067,33 @@ def _punto_1(v: Verificacion, pdes: list[Path], texto: str, crudo) -> None:
     tipos = _tipos_usuario(crudo)
     del_rips = {REGIMEN_DEL_TIPO_USUARIO.get(t, "") for t in tipos}
     del_rips_uno = next(iter(del_rips)) if len(del_rips) == 1 else ""
-    del_excel = _regimen_excel(v.regimen)
-    partes = []
-    if afi["tipo"]:
-        partes.append(afi["tipo"] + (f" ({afi['categoria']})" if afi["categoria"] else ""))
-    elif pdes:
-        partes.append("tipo de afiliado: no se leyó en el PDE")
-    pde_txt = del_pde or (" y ".join(regs) + " (los dos)" if regs else "no se leyó")
-    rips_txt = ", ".join(f"tipo de usuario {t}" + (f" ({REGIMEN_DEL_TIPO_USUARIO[t].lower()})"
-                                                    if t in REGIMEN_DEL_TIPO_USUARIO else "")
-                         for t in tipos) or "sin tipo de usuario"  # fmt: skip
-    partes.append(f"régimen: Excel {v.regimen or '?'}, PDE {pde_txt if pdes else 'sin PDE'},"
-                  f" RIPS {rips_txt}")  # fmt: skip
-    conocidos = {
-        n: r for n, r in (("Excel", del_excel), ("PDE", del_pde), ("RIPS", del_rips_uno)) if r
-    }
-    if len(set(conocidos.values())) > 1:
-        partes.append("NO CUADRA")
+    conocidos = {n: r for n, r in (("Excel", _regimen_excel(v.regimen)), ("PDE", del_pde),
+                                    ("JSON", del_rips_uno)) if r}  # fmt: skip
+    regimen_no_cuadra = len(set(conocidos.values())) > 1
+    if regimen_no_cuadra:
+        # Lo propuso Claude (mandamiento 8): se dice aunque no esté en la Hoja2.
         anotar(f, rpn.AMARILLO, REGIMEN_DISTINTO,
                "; ".join(f"{n}: {r}" for n, r in conocidos.items()) + ". Lo propuso Claude: Yesid"
                " no pidió compararlo; se avisa porque el régimen define a quién se cobra.",
                ", ".join(p.name for p in pdes))  # fmt: skip
-    v.puntos["afiliado"] = "; ".join(partes)
+    if not pdes:
+        v.hoja2[1] = Celda("NO HAY PDE en la carpeta SOPORTES", MAL)
+        return
+    auts = sorted({r["aut"] for r in f.registros if r["aut"]})
+    partes = [f"AUTORIZACIÓN: {', '.join(auts)}" if auts
+              else "AUTORIZACIÓN: no se leyó ningún número en el PDE (mírelo)"]  # fmt: skip
+    regimen = del_pde or (" y ".join(regs) + " (el PDE dice los dos)" if regs else "")
+    if afi["tipo"]:
+        tipo = afi["tipo"] + (f" ({afi['categoria']})" if afi["categoria"] else "")
+        partes.append(f"TIPO AFILIADO: {tipo}" + (f", {regimen}" if regimen else ""))
+    else:
+        partes.append("TIPO AFILIADO: no se leyó en el PDE (mírelo)"
+                      + (f"; el PDE dice {regimen}" if regimen else ""))  # fmt: skip
+    if regimen_no_cuadra:
+        partes.append("OJO, el régimen no cuadra: "
+                      + ", ".join(f"{n} {r}" for n, r in conocidos.items()))  # fmt: skip
+    v.hoja2[1] = Celda(" — ".join(partes),
+                       MIRAR if not auts or not afi["tipo"] or regimen_no_cuadra else DATO)  # fmt: skip
 
 
 def _punto_2(v: Verificacion, lector: rpn.Lector, pdes: list[Path], texto_pde: str) -> None:
@@ -996,92 +1110,228 @@ def _punto_2(v: Verificacion, lector: rpn.Lector, pdes: list[Path], texto_pde: s
         sat = ade.validacion_sat(texto)
         if not sat["es_sat"]:
             continue
-        v.puntos["sat"] = f"{ade.texto_validacion_sat(sat)} (en {archivo})"
+        detalle = f"{ade.texto_validacion_sat(sat)} (en {archivo})"
+        numero = f", N° {sat['numero']}" if sat.get("numero") else ""
         if sat["exitoso"]:
-            anotar(v.f, rpn.INFO, SAT_EXITOSO, v.puntos["sat"], archivo)
+            v.hoja2[2] = Celda(f"SÍ: dice «proceso exitoso»{numero} (en {archivo})")
+            anotar(v.f, rpn.INFO, SAT_EXITOSO, detalle, archivo)
         else:
-            anotar(v.f, rpn.AMARILLO, SAT_SIN_EXITO, v.puntos["sat"], archivo)
+            v.hoja2[2] = Celda(
+                f"SÍ, PERO NO SE LEE «PROCESO EXITOSO»{numero} (en {archivo}): mírelo", MIRAR
+            )
+            anotar(v.f, rpn.AMARILLO, SAT_SIN_EXITO, detalle, archivo)
         return
-    v.puntos["sat"] = "No: no se halló el SAT en el PDE ni en las 3 primeras hojas de los soportes"
+    if fuentes:
+        v.hoja2[2] = Celda("NO: no se halló el soporte del SAT (se buscó en el PDE y en las 3"
+                           " primeras hojas de cada PDF)")  # fmt: skip
+    else:
+        v.hoja2[2] = Celda("NO SE PUDO VERIFICAR: no se pudo leer el texto de los PDF", MIRAR)
+
+
+_RE_AUT_DEL_HALLAZGO = re.compile(r"autorización (\d+)")
+OTRO_PACIENTE_CELDA = "EL PDE ES DE OTRO PACIENTE"
+SIN_USAR_CELDA = "EL PDE LA TRAE Y EL JSON NO LA USA"
+# «…y sean del paciente» no es solo el número: el 17-12-2026 Yesid mostró HUS602250, con el
+# mismo número en el PDE y en la factura, pero RC y otra fecha de nacimiento en el PDE, y
+# cédula en la factura. La columna 3 decía «SÍ… y el PDE es del paciente». Ahora dice lo que no cuadra,
+# con el nivel que le puso la revisión previa (P-332). Desde la (4), con la corrida de las
+# 205: la lista de chequeo del HUS que va dentro del PDE se nombra aparte (no es la
+# autorización), y el documento que difiere en una o dos cifras, leído con OCR, se dice
+# como parecido, no como de otro paciente (P-339).
+DATOS_DEL_PACIENTE = {
+    rpn.TIPO_DOC_DISTINTO: "EL PDE TRAE OTRO TIPO DE DOCUMENTO",
+    rpn.TIPO_DOC_LISTA_CHEQUEO: "LA LISTA DE CHEQUEO DEL HUS (DENTRO DEL PDE) TRAE OTRO TIPO DE"
+    " DOCUMENTO",
+    rpn.NACIMIENTO_DISTINTO: "EL PDE TRAE OTRA FECHA DE NACIMIENTO",
+    rpn.DOC_PARECIDO: "EL DOCUMENTO DEL PDE SE PARECE AL DEL RIPS",
+}
+# Del detalle de la revisión previa: «…dice RC (hoja 1); el RIPS dice CC.», «…dice que
+# nació el 15-03-2019 (hoja 1); el RIPS dice 04-07-1990. Diferencia con el RIPS: 29 años.»
+# y «…el documento es 1000222334 y el del RIPS es 1000222333: difieren en una cifra.»
+_RE_DICE_Y_RIPS = re.compile(r" dice (?:que nació el )?(.+?); el RIPS dice (.+?)\.(?: |$)")
+_RE_DIFERENCIA = re.compile(r" Diferencias? con el RIPS: (.+?)\.(?: |$)")
+_RE_ES_Y_RIPS = re.compile(r" el documento es (.+?) y el del RIPS es (.+?): difieren en (.+?)\.")
+
+
+def _dato_del_paciente(h: rpn.Hallazgo) -> str:
+    """«dice RC (hoja 1), el RIPS CC», con cuánto difiere y la razón si va en amarillo."""
+    notas = []
+    m = _RE_DICE_Y_RIPS.search(h.detalle)
+    p = None if m else _RE_ES_Y_RIPS.search(h.detalle)
+    if m:
+        texto = f"dice {m.group(1).replace(' y también el ', ' y también ')}, el RIPS {m.group(2)}"
+    elif p:
+        texto = f"dice {p.group(1)}, el RIPS {p.group(2)}"
+        notas.append(f"difieren en {p.group(3)}")
+    else:
+        texto = h.archivo
+    d = _RE_DIFERENCIA.search(h.detalle)
+    if d:
+        notas.append(f"{d.group(1)} de diferencia")
+    if "lista de chequeo del HUS" in h.detalle and h.tipo != rpn.TIPO_DOC_LISTA_CHEQUEO:
+        notas.append("en la lista de chequeo del HUS")
+    elif "con OCR" in h.detalle:
+        notas.append("leído con OCR")
+    return texto + (f" ({'; '.join(notas)})" if notas else "")
 
 
 def _punto_3(v: Verificacion, pdes: list[Path], crudo) -> None:
+    """Columna 3: cada número de autorización del JSON en el PDE, con el código que
+    autoriza (el cruce de la revisión previa, con sus mismos rojos y amarillos), las del
+    PDE que el JSON no usa, y que el PDE sea del paciente: el número de documento, el tipo
+    y la fecha de nacimiento (desde el 17-12-2026), contra los del JSON."""
     f = v.f
     if crudo is None:
-        v.puntos["cruce"] = f"no se cruza: {_rips_sin_usar(f)}"
+        v.hoja2[3] = Celda(f"NO SE PUDO VERIFICAR: {_rips_sin_usar(f)}", MIRAR)
         return
+    citadas = sorted({s["aut9"] for s in f.servicios if s.get("aut9")})
     if not pdes:
-        v.puntos["cruce"] = "sin PDE: no se cruza"
+        v.hoja2[3] = (
+            Celda(f"NO HAY PDE: el JSON trae la(s) autorización(es) {_lista(citadas)}", MAL)
+            if citadas
+            else Celda("NO HAY PDE, y el JSON no trae números de autorización", MIRAR)
+        )
         return
-    con_aut = [s for s in f.servicios if s.get("aut9")]
-    sin_aut = [s for s in f.servicios if not s.get("aut9")]
-    if not con_aut:
-        texto = "el RIPS no trae números de autorización"
-    else:
-        buenos = sum(s.get("estado") == cae.OK for s in con_aut)
-        malos = Counter(s.get("estado") for s in con_aut if s.get("estado") != cae.OK)
-        if malos:
-            texto = (f"{buenos} de {len(con_aut)} servicios con número de autorización cuadran con"
-                     " el PDE (no cuadran: "
-                     + "; ".join(f"{k}: {n}" for k, n in malos.most_common()) + ")")  # fmt: skip
-        elif len(con_aut) == 1:
-            texto = "el servicio con número de autorización cuadra con el PDE"
-        else:
-            texto = f"los {len(con_aut)} servicios con número de autorización cuadran con el PDE"
-    if sin_aut:
-        texto += f"; {len(sin_aut)} sin número de autorización en el RIPS"
-    sin_usar = [h for h in f.hallazgos if h.tipo == cae.PDE_SIN_USAR]
-    if sin_usar:
-        texto += f"; {len(sin_usar)} autorización(es) del PDE que el RIPS no usa"
+    if not any(r["aut"] for r in f.registros):
+        v.hoja2[3] = Celda("NO SE PUDO VERIFICAR: en el PDE no se leyó ningún número de"
+                           " autorización (mírelo)", MIRAR)  # fmt: skip
+        return
+    problemas: dict[str, list[str]] = defaultdict(list)
+    niveles: dict[str, str] = {}
+
+    def poner(que: str, quien: str, nivel: str) -> None:
+        problemas[que].append(quien)
+        niveles[que] = _peor([niveles.get(que, BIEN), nivel])
+
+    for s in f.servicios:
+        estado = s.get("estado")
+        if estado in (None, cae.OK):
+            continue
+        if estado == cae.SIN_AUT_RIPS and (not s.get("grave") or rpn.es_estancia(s)):
+            continue  # sin número y el PDE no autoriza su código; la estancia va en la 4
+        if estado in (cae.CANTIDAD_MAYOR, cae.CANTIDAD_SIN_LEER) and rpn.es_estancia(s):
+            continue  # el número y el código cuadran: los días van en la columna 4
+        if estado == cae.OTRO_SERVICIO and not s.get("cod"):
+            continue  # el registro de urgencias: va con la autorización del ingreso
+        poner(estado, f"{s.get('aut9') or 'sin número'} ({s.get('cod') or '?'})",
+              MAL if s.get("grave") else MIRAR)  # fmt: skip
+    nombres_pde = {p.name for p in pdes}
+    for h in f.hallazgos:
+        nivel = MAL if h.nivel == rpn.ROJO else MIRAR
+        if h.tipo == cae.PDE_SIN_USAR:
+            m = _RE_AUT_DEL_HALLAZGO.search(h.detalle)
+            poner(SIN_USAR_CELDA, m.group(1) if m else "?", nivel)
+        elif h.tipo == cae.OTRO_PACIENTE or (
+            h.tipo == rpn.OTRO_PACIENTE_PDF and h.archivo in nombres_pde
+        ):
+            poner(OTRO_PACIENTE_CELDA, h.archivo or "PDE", MAL)
+        elif h.tipo in DATOS_DEL_PACIENTE and h.archivo in nombres_pde:
+            poner(DATOS_DEL_PACIENTE[h.tipo], _dato_del_paciente(h), nivel)
     paciente = {s.paciente for s in f.soportes if s.tipo == "PDE" and s.paciente}
-    if any(h.tipo == cae.OTRO_PACIENTE for h in f.hallazgos):
-        texto += ". EL PDE ES DE OTRO PACIENTE"
-    elif paciente & {"sí", "sí, con OCR"}:
-        texto += ". El PDE trae el documento del paciente del RIPS"
-    elif paciente:
-        texto += ". En las 3 primeras hojas del PDE no se leyó el documento del paciente"
-    v.puntos["cruce"] = texto
+    del_paciente = bool(paciente & {"sí", "sí, con OCR"})
+    dichos = {OTRO_PACIENTE_CELDA, DATOS_DEL_PACIENTE[rpn.DOC_PARECIDO]}
+    if not del_paciente and not dichos & set(problemas) and paciente:
+        poner("NO SE LEYÓ EL DOCUMENTO DEL PACIENTE EN EL PDE", "las 3 primeras hojas", MIRAR)
+    if not problemas:
+        if not citadas:
+            v.hoja2[3] = Celda("POR MIRAR: el JSON no trae números de autorización", MIRAR)
+            return
+        if len(citadas) == 1:
+            texto = f"SÍ: la autorización {citadas[0]} del JSON está en el PDE con su código"
+        else:
+            texto = (f"SÍ: las {len(citadas)} autorizaciones del JSON ({_lista(citadas)}) están"
+                     " en el PDE con sus códigos")  # fmt: skip
+        texto += ", y el PDE es del paciente" if del_paciente else ""
+        v.hoja2[3] = Celda(texto, BIEN)
+        return
+    partes = []
+    for nivel, palabra in ((MAL, "NO"), (MIRAR, "POR MIRAR")):
+        cuales = [f"{que}: {_lista(quienes)}" for que, quienes in problemas.items()
+                  if niveles[que] == nivel]  # fmt: skip
+        if cuales:
+            partes.append(f"{palabra}: " + "; ".join(cuales))
+    v.hoja2[3] = Celda(" — ".join(partes), _peor(niveles.values()))
 
 
 def _punto_4(v: Verificacion, crudo) -> None:
+    """Columna 4: por cada código de estancia, los días que cobra el JSON contra los que
+    autoriza el PDE (los de la revisión previa, NE-17)."""
     f = v.f
     if crudo is None:
-        v.puntos["estancia"] = f"no se revisa: {_rips_sin_usar(f)}"
+        v.hoja2[4] = Celda(f"NO SE PUDO VERIFICAR: {_rips_sin_usar(f)}", MIRAR)
         return
     if not f.estancia:
-        v.puntos["estancia"] = "no cobra estancia"
+        v.hoja2[4] = Celda("NO COBRA DÍAS DE HABITACIÓN")
         return
-    partes = []
+    partes, niveles, clases = [], [], set()
     for e in f.estancia:
-        cobrados, autorizados = e["cobrados"], e["autorizado_pde"]
-        texto = (f"{e['codigo']}: cobra {cae._num(cobrados)} día(s), el PDE autoriza"
-                 f" {cae._num(autorizados)}")  # fmt: skip
-        if abs(cobrados - autorizados) > 1e-9:
-            texto += f" → DIFERENCIA de {cae._num(abs(cobrados - autorizados))}"
-        # Por qué no pasan los días que el cruce no dio por buenos (sin número, más días de
-        # los autorizados, otra autorización…), con su valor (la hoja ESTANCIA trae el detalle).
-        malas: Counter = Counter()
-        for s in f.servicios:
-            if (rpn.es_estancia(s) and cae._norm_cod(s.get("cod")) == e["codigo"]
-                    and s.get("estado") != cae.OK):  # fmt: skip
-                malas[s.get("estado") or "?"] += s.get("cant") or 0
-        if malas:
-            texto += (" (en el cruce: "
-                      + "; ".join(f"{k}: {cae._num(n)} día(s)" for k, n in malas.most_common())
-                      + f"; {rpn._pesos(e['valor_sin'])})")  # fmt: skip
+        cod, cobrados, autorizados = e["codigo"], e["cobrados"], e["autorizado_pde"]
+        diferencia = cobrados - autorizados
+        texto = (
+            f"{cod}: cobra {cae._num(cobrados)} día(s) y el PDE autoriza {cae._num(autorizados)}"
+        )
+        if abs(diferencia) <= 1e-9:
+            partes.append(texto)
+            niveles.append(BIEN)
+            continue
+        del_codigo = [(r["aut"], x) for r in f.registros if r["aut"] for x in r["servicios"]
+                      if cae.mismo_codigo(x["cod"], cod)]  # fmt: skip
+        otros = sorted({cae._norm_cod(x["cod"]) for r in f.registros if r["aut"]
+                        for x in r["servicios"]
+                        if cae._RE_COD_ESTANCIA.match(cae._norm_cod(x["cod"]))
+                        and not cae.mismo_codigo(x["cod"], cod)})  # fmt: skip
+        if any(x["cant"] is None for _a, x in del_codigo):
+            texto += " (de una autorización no se leyó cuántos días: mírela en el PDE)"
+            niveles.append(MIRAR)
+            clases.add("sin leer")
+        elif diferencia > 0:
+            texto += f": {cae._num(diferencia)} de más"
+            if e["valor_sin"]:
+                texto += f" (los renglones que no cuadran valen {rpn._pesos(e['valor_sin'])})"
+            niveles.append(MAL)
+            clases.add("diferencia")
+        else:
+            texto += f": cobra {cae._num(-diferencia)} de menos"
+            niveles.append(MIRAR)
+            clases.add("diferencia")
+        if otros and not autorizados:
+            texto += f"; el PDE autoriza estancia con otro código: {', '.join(otros)}"
         partes.append(texto)
-        ya_dicho = any(h.nivel == rpn.ROJO and e["codigo"] in h.detalle for h in f.hallazgos)
-        if cobrados > autorizados + 1e-9 and not ya_dicho:
+        ya_dicho = any(h.nivel == rpn.ROJO and cod in h.detalle for h in f.hallazgos)
+        if diferencia > 1e-9 and not ya_dicho:
             anotar(f, rpn.AMARILLO, ESTANCIA_DE_MAS,
-                   f"{e['codigo']}: el RIPS cobra {cae._num(cobrados)} día(s) y el PDE autoriza"
+                   f"{cod}: el RIPS cobra {cae._num(cobrados)} día(s) y el PDE autoriza"
                    f" {cae._num(autorizados)} ({e['autorizaciones']}).")  # fmt: skip
-    v.puntos["estancia"] = "; ".join(partes)
+    if "diferencia" in clases:
+        palabra = "CON DIFERENCIA"
+    else:
+        palabra = "POR MIRAR" if clases else "SIN DIFERENCIA"
+    v.hoja2[4] = Celda(f"{palabra}: " + "; ".join(partes), _peor(niveles))
+
+
+def celda_del_cruce(servicios: list[dict], uno: str, varios: str, ninguno: str) -> Celda:
+    """Columnas 5 y 6: cómo quedaron en el cruce con el PDE los servicios de la columna.
+    No cuadra lo que el cruce da en rojo; lo demás que no cuadra (parecida, cantidad sin
+    leer, sin autorización propia…) es para mirar: la máquina no lo puede asegurar."""
+    if not servicios:
+        return Celda(ninguno)
+    cods = _codigos(servicios)
+    malos = [s for s in servicios if s.get("grave")]
+    dudas = [s for s in servicios if not s.get("grave") and s.get("estado") != cae.OK]
+    if not malos and not dudas:
+        if len(servicios) == 1:
+            return Celda(f"CORRESPONDE: {uno} ({cods}) cuadra con la autorización del PDE", BIEN)
+        return Celda(f"CORRESPONDEN: {len(servicios)} {varios} ({cods}) cuadran con el PDE", BIEN)
+    palabra = "NO CORRESPONDE" if len(servicios) == 1 else "NO CORRESPONDEN"
+    if not malos:
+        palabra = "POR MIRAR"
+    return Celda(f"{palabra}: {resumen_del_cruce(servicios)}", MAL if malos else MIRAR)
 
 
 def _puntos_5_y_6(v: Verificacion, crudo) -> None:
     f = v.f
     if crudo is None:
-        v.puntos["domiciliaria"] = v.puntos["fmq"] = f"no se revisa: {_rips_sin_usar(f)}"
+        v.hoja2[5] = v.hoja2[6] = Celda(f"NO SE PUDO VERIFICAR: {_rips_sin_usar(f)}", MIRAR)
         return
     catalogo = cae._catalogo()
     domiciliarias, dispositivos = [], []
@@ -1102,33 +1352,41 @@ def _puntos_5_y_6(v: Verificacion, crudo) -> None:
                                  "modalidad": extra.get("modalidad", ""), "tipo_os": extra.get("tipo_os", ""),
                                  "cant": s.get("cant"), "aut": s.get("aut9") or s.get("autoriz") or "",
                                  "estado": s.get("estado", ""), "detalle": s.get("detalle", "")})  # fmt: skip
-    v.puntos["domiciliaria"] = (
-        resumen_del_cruce([s for s, _e in domiciliarias], "atención(es) domiciliaria(s)")
-        if domiciliarias
-        else "no hay"
-    )
-    v.puntos["fmq"] = (
-        resumen_del_cruce([s for s, _e in dispositivos], "dispositivo(s)")
-        if dispositivos
-        else "no hay"
-    )
+    v.hoja2[5] = celda_del_cruce(
+        [s for s, _e in domiciliarias], "la atención domiciliaria", "atenciones domiciliarias",
+        "NO HAY CONSULTA NI ATENCIÓN DOMICILIARIA",
+    )  # fmt: skip
+    v.hoja2[6] = celda_del_cruce(
+        [s for s, _e in dispositivos], "el dispositivo", "dispositivos",
+        "NO HAY DISPOSITIVOS MÉDICOS NI FMQ",
+    )  # fmt: skip
+
+
+# Lo que dice la columna 8 de cada PDF que no concuerda (el veredicto de `veredicto_tipo`).
+_POR_QUE_NO_SE_SABE = {
+    NO_SE_SABE: "no se puede decir qué es",
+    NO_SE_LEYO: "no se pudo leer",
+    SIN_PALABRAS: "de su tipo no hay palabras con qué compararlo",
+    "SIN TIPO EN EL NOMBRE": "sin tipo en el nombre",
+}
 
 
 def _puntos_7_y_8(v: Verificacion, lector: rpn.Lector) -> None:
+    """Columna 7: los tipos de soporte (por el nombre de cada PDF). Columna 8: si el nombre
+    de cada PDF está bien escrito y si lo que dice el PDF es de su tipo."""
     f = v.f
     if not f.soportes:
-        v.puntos["tipos"] = v.puntos["tipificacion"] = "sin PDF"
+        v.hoja2[7] = v.hoja2[8] = Celda("NO HAY PDF en la carpeta SOPORTES", MAL)
         return
     cuenta = Counter(s.tipo or "(sin tipo)" for s in f.soportes)
-    v.puntos["tipos"] = (", ".join(t + (f" ({n})" if n > 1 else "") for t, n in sorted(cuenta.items()))
-                         + f" — {len(f.soportes)} PDF")  # fmt: skip
+    v.hoja2[7] = Celda(", ".join(t + (f" ({n})" if n > 1 else "") for t, n in sorted(cuenta.items()))
+                       + f" — {len(f.soportes)} PDF")  # fmt: skip
     del_nombre = {rpn.NOMBRE_MALO, rpn.NIT_MALO, rpn.TIPO_DESCONOCIDO}
-    por_mirar = []
+    no_concuerda, por_mirar = [], []
     bien = 0
     for s in f.soportes:
-        nombre_mal = [
-            h.tipo for h in f.hallazgos if h.tipo in del_nombre and h.archivo == s.ruta.name
-        ]
+        del_pdf = [h for h in f.hallazgos if h.tipo in del_nombre and h.archivo == s.ruta.name]
+        nombre_mal = [h.tipo for h in del_pdf]
         primeras = lector.cache.datos.get(lector.trabajo_primeras(s.ruta)[0])
         texto_ocr = primeras.get("texto", "") if isinstance(primeras, dict) else ""
         todo = firmas_pdf(lector, s.ruta)
@@ -1142,21 +1400,36 @@ def _puntos_7_y_8(v: Verificacion, lector: rpn.Lector) -> None:
         )
         v.tipificacion.append({"archivo": s.ruta.name, "tipo": s.tipo, **ver,
                                "nombre": "; ".join(nombre_mal) or "bien"})  # fmt: skip
-        if ver["veredicto"].startswith("PARECE"):
-            por_mirar.append(f"{s.ruta.name} {ver['veredicto'].lower()}")
+        if del_pdf:
+            # El nombre, con el nivel de la revisión previa (el NIT equivocado es rojo).
+            (no_concuerda if any(h.nivel == rpn.ROJO for h in del_pdf) else por_mirar).append(
+                f"{s.ruta.name} ({', '.join(nombre_mal).lower()})"
+            )
+        elif ver["veredicto"].startswith("PARECE"):
+            parece = ver["veredicto"][len("PARECE ") :].replace(" O ", " o ")
+            por_mirar.append(f"{s.ruta.name} parece {parece}")
             anotar(f, rpn.AMARILLO, PARECE_OTRO_TIPO,
                    f"{s.ruta.name}: no trae ninguna palabra de un {s.tipo} y sí"
                    f" {ver['otro_puntos']} de un {ver['otro']}. Lo propuso Claude: se mira a ojo.",
                    s.ruta.name)  # fmt: skip
-        elif nombre_mal:
-            por_mirar.append(f"{s.ruta.name}: {', '.join(nombre_mal).lower()}")
+        elif ver["veredicto"] != CONCUERDA:
+            por_mirar.append(f"{s.ruta.name}: {_POR_QUE_NO_SE_SABE.get(ver['veredicto'], '?')}")
         else:
             bien += 1
-    v.puntos["tipificacion"] = f"bien {bien} de {len(f.soportes)}" + (
-        "; por mirar: " + "; ".join(por_mirar[:6]) if por_mirar else ""
-    )
-    if len(por_mirar) > 6:
-        v.puntos["tipificacion"] += f"; y {len(por_mirar) - 6} más (hoja TIPIFICACIÓN)"
+    n = len(f.soportes)
+    if not no_concuerda and not por_mirar:
+        v.hoja2[8] = Celda("SÍ CONCUERDA: " + ("el PDF" if n == 1 else f"los {n} PDF"), BIEN)
+        return
+    partes = []
+    if no_concuerda:
+        partes.append("NO CONCUERDA: " + "; ".join(no_concuerda[:6]))
+    if por_mirar:
+        partes.append("POR MIRAR: " + "; ".join(por_mirar[:6]))
+    faltan = max(len(no_concuerda) - 6, 0) + max(len(por_mirar) - 6, 0)
+    if faltan:
+        partes.append(f"y {faltan} más (hoja TIPIFICACIÓN del detalle)")
+    partes.append(f"concuerdan {bien} de {n}")
+    v.hoja2[8] = Celda(" — ".join(partes), MAL if no_concuerda else MIRAR)
 
 
 def _valor_y_envio(v: Verificacion) -> None:
@@ -1195,67 +1468,71 @@ def revisar_todas(vs: list[Verificacion], lector: rpn.Lector, avisar=print) -> N
         revisar_puntos(v, lector)
         lector.guardar()
         pasado = time.time() - inicio
-        avisar(f"    {i}/{len(con)} {v.fac}: {v.estado} ({v.f.rojos} rojo(s), {v.f.amarillos}"
-               f" amarillo(s)) — faltan unos {pasado / i * (len(con) - i) / 60:.1f} min")  # fmt: skip
+        avisar(f"    {i}/{len(con)} {v.fac}: {resumen_columnas(v)}"
+               f" — faltan unos {pasado / i * (len(con) - i) / 60:.1f} min")  # fmt: skip
 
 
 # ─── El Excel ────────────────────────────────────────────────────────────────
 
-PUNTOS = (  # (clave, título de la columna)
-    ("aut", "1. N° de autorización del PDE"),
-    ("afiliado", "1. Tipo de afiliado y régimen"),
-    ("sat", "2. ¿Afiliación por SAT?"),
-    ("cruce", "3. Autorizaciones del PDE = JSON (códigos y paciente)"),
-    ("estancia", "4. Días de habitación cobrados vs autorizados"),
-    ("domiciliaria", "5. Consulta o atención domiciliaria vs autorizada"),
-    ("fmq", "6. Dispositivos médicos (FMQ) vs autorizados"),
-    ("tipos", "7. Tipos de soporte"),
-    ("tipificacion", "8. ¿La tipificación concuerda con cada archivo?"),
-)
+# Lo que dice cada columna (va en la hoja LEEME de su copia y en la del detalle).
+QUE_DICE_CADA_COLUMNA = [
+    "COLORES: verde = está bien; rojo = no cuadra; amarillo = mírelo usted (la máquina no lo",
+    "pudo asegurar); gris = la factura no se halló en \\\\Prime; sin color = es un dato. Cada",
+    "celda empieza por el veredicto (SÍ, NO, POR MIRAR, NO SE PUDO VERIFICAR…): se puede",
+    "filtrar por él. La máquina no decide si la glosa procede: eso lo decide el auditor.",
+    "",
+    "LAS 8 COLUMNAS (las frases de la Hoja2 y lo que se hizo con cada una):",
+    "1. «NUMERO DE AUTORIZACION DEL PDE Y TIPO AFILIADO»: los números de autorización leídos",
+    "   en el PDE y el tipo de afiliado (BENEFICIARIO, COTIZANTE… con el SISBEN si lo dice),",
+    "   con el régimen del PDE. Si el régimen del PDE, el de la columna REGIMEN y el del JSON",
+    "   (tipo de usuario 01 a 03 contributivo, 04 subsidiado) no cuadran, lo dice (OJO…).",
+    "2. «SI ES AFILIACION POR SAT»: SÍ si se halló el soporte del SAT (Mi Seguridad Social)",
+    "   en el PDE o en las 3 primeras hojas de un PDF, y si dice «proceso exitoso».",
+    "3. «…AUTORIZACIONES QUE ESTAN EN EL PDE SEAN LAS MISAMS DEL JSON JUNTO CON LOS CODIGOS",
+    "   AUTORIZADOS Y SEAN DEL PACIENTE»: cada número de autorización del JSON en el PDE, con",
+    "   el código que autoriza y la cantidad; las del PDE que el JSON no usa; y que el PDE sea",
+    "   del paciente: el número de documento, el tipo (CC, TI, RC…) y la fecha de nacimiento,",
+    "   contra los del JSON (desde el 17-12-2026). NO = lo que no cuadra seguro; POR MIRAR =",
+    "   una autorización parecida (puede ser el OCR), la cantidad que no se leyó, la del PDE",
+    "   que el JSON no usa, el tipo o la fecha leídos con OCR.",
+    "4. «…DÍAS EN HABITACIÓN… DIFERENCIA CON LOS DÍAS AUTORIZADOS»: por cada código de",
+    "   estancia, los días que cobra el JSON y los que autoriza el PDE.",
+    "5. «…CONSULTA, O ATENCIÓN (VISITA) DOMICILIARIA… NO CORRESPONDE A LA AUTORIZADA»: los",
+    "   servicios del JSON con modalidad 03 (extramural domiciliaria) o con «domiciliaria» en",
+    "   el nombre (los CUPS 8901xx), y si su autorización del PDE es la de ese servicio.",
+    "6. «…DISPOSITIVOS MÉDICOS U OTROS SERVICIOS FMQ… NO CORRESPONDEN A LOS AUTORIZADOS»: los",
+    "   otros servicios del JSON de tipo 01 (materiales e insumos) o con código FMQ, y si su",
+    "   autorización del PDE es la de ese dispositivo. El que no trae autorización propia va",
+    "   en POR MIRAR: NUEVA EPS no la exige para todos.",
+    "7. «QUE TIPOS DE SOPORTE TIENE CAda FACTURA (TIPIFICACION)»: los tipos, según el nombre",
+    "   de cada PDF, y cuántos PDF hay.",
+    "8. «…LA TIPIFICACION DE LOS ARCHIVOS… Y SI CONCUERDA SEGÚN CADA ARCHIVO»: el nombre",
+    "   (<TIPO>_900006037_<factura>.pdf) y lo que dice cada PDF: se buscan las palabras de su",
+    "   tipo (epicrisis, evolución, descripción quirúrgica…). «Parece …» sale solo si el PDF",
+    "   no trae ninguna palabra de su tipo y sí dos o más de otro; va en POR MIRAR porque es",
+    "   una búsqueda de palabras (lo propuso Claude).",
+]
 
 LEEME = [
-    "QUÉ ES: la verificación de las facturas de NUEVA EPS del Excel NUEVA_EPS_GLOSAS (hoja",
-    "FACTURAS), con los 8 puntos que Yesid escribió en la Hoja2 el 16-12-2026. La hizo",
-    "tools/verificar_glosas_nueva_eps.py. Solo leyó \\\\Prime y el Excel: no cambió nada.",
+    "QUÉ ES: el detalle de la verificación de las facturas de NUEVA EPS del Excel «NUEVA EPS",
+    "GLOSAS» (hoja FACTURAS), con los 8 puntos que Yesid escribió en la Hoja2 el 16-12-2026.",
+    "Lo hizo tools/verificar_glosas_nueva_eps.py. Solo leyó \\\\Prime y el Excel: no cambió",
+    "nada. Lo que Yesid pidió (NE-22) es la copia de su Excel con las 8 columnas,",
+    "<su Excel>_VERIFICADO_<fecha>.xlsx, en esta misma carpeta. Este libro es el respaldo",
+    "(lo propuso Claude): de qué archivo y qué hoja del PDF salió cada cosa.",
     "",
     "CÓMO SE LEE:",
     "- VERIFICACIÓN: una fila por factura, en el orden del Excel de Yesid (la columna «Fila»",
-    "  es su renglón), con una columna por punto. El color es el de la columna Estado:",
-    "  rojo = algo no cuadra en los soportes; amarillo = para mirar; verde = sin hallazgos;",
-    "  gris = la factura no se halló en las carpetas de \\\\Prime.",
+    "  es su renglón), con las mismas 8 columnas de su copia. La columna Estado cuenta",
+    "  también lo de la revisión previa que no es de la Hoja2 (ver LO DEMÁS).",
     "- HALLAZGOS: lo que no cuadra, con el archivo, la hoja del PDF y qué hacer.",
-    "- Lo que la máquina no puede asegurar se dice: no decide si la glosa procede.",
     "",
-    "LOS 8 PUNTOS (las frases de la Hoja2 y lo que se hizo con cada una):",
-    "1. «NUMERO DE AUTORIZACION DEL PDE Y TIPO AFILIADO»: los números de autorización leídos",
-    "   en el PDE, el tipo de afiliado (BENEFICIARIO, COTIZANTE… y el SISBEN si lo dice) y el",
-    "   régimen que dicen el Excel, el PDE y el tipo de usuario del RIPS (01 a 03",
-    "   contributivo, 04 subsidiado). Si no cuadran, va en amarillo (lo propuso Claude).",
-    "2. «SI ES AFILIACION POR SAT»: se busca el soporte del SAT (Mi Seguridad Social) en el",
-    "   PDE y en las 3 primeras hojas de cada soporte, y si dice «proceso exitoso».",
-    "3. «…AUTORIZACIONES QUE ESTAN EN EL PDE SEAN LAS MISAMS DEL JSON JUNTO CON LOS CODIGOS",
-    "   AUTORIZADOS Y SEAN DEL PACIENTE»: el cruce de la sección 5.15 (CA-01 y CA-02),",
-    "   servicio por servicio: el número del RIPS en el PDE, con el código autorizado y la",
-    "   cantidad; las del PDE que el RIPS no usa; y el documento del paciente en el PDE.",
-    "4. «…DÍAS EN HABITACIÓN… DIFERENCIA CON LOS DÍAS AUTORIZADOS»: por cada código de",
-    "   estancia, los días que cobra el RIPS y los que autoriza el PDE (hoja ESTANCIA).",
-    "5. «…CONSULTA, O ATENCIÓN (VISITA) DOMICILIARIA… NO CORRESPONDE A LA AUTORIZADA»: los",
-    "   servicios del RIPS con modalidad 03 (extramural domiciliaria) o con «domiciliaria»",
-    "   en el nombre (los CUPS 8901xx), y cómo quedaron en el cruce.",
-    "6. «…DISPOSITIVOS MÉDICOS U OTROS SERVICIOS FMQ… NO CORRESPONDEN A LOS AUTORIZADOS»: los",
-    "   otros servicios del RIPS de tipo 01 (materiales e insumos) o con código FMQ, y cómo",
-    "   quedaron en el cruce. Las hojas DOMICILIARIA Y FMQ traen el detalle de 5 y 6.",
-    "7. «QUE TIPOS DE SOPORTE TIENE CAda FACTURA»: los tipos según el nombre de cada PDF.",
-    "   La hoja TIPOS DE SOPORTE los cuenta por factura.",
-    "8. «…LA TIPIFICACION DE LOS ARCHIVOS… Y SI CONCUERDA SEGÚN CADA ARCHIVO»: el nombre",
-    "   (<TIPO>_900006037_<factura>.pdf) y lo que dice cada PDF: se buscan las palabras de",
-    "   cada tipo (epicrisis, evolución, descripción quirúrgica…). Solo dice «parece de otro",
-    "   tipo» si el PDF no trae ninguna palabra de su tipo y sí dos o más de otro: el resto",
-    "   se mira a ojo. Lo propuso Claude; la hoja TIPIFICACIÓN trae cada PDF.",
+    *QUE_DICE_CADA_COLUMNA,
     "",
     "LO DEMÁS (de la revisión previa de la radicación, revision_previa_nueva_eps.py):",
     "- El RIPS y el CUV de la factura, el total de la FEV contra el RIPS, y el tipo y el",
-    "  número de documento del paciente en cada PDF (hojas SOPORTES y MIRAR A OJO).",
+    "  número de documento y la fecha de nacimiento del paciente en cada PDF (hojas SOPORTES",
+    "  y MIRAR A OJO).",
     "- No van la fecha de corte de FACTRAMED (01-09-2025) ni el aviso del RIPS en .txt:",
     "  solo cuentan para radicar.",
     "- También va en amarillo (lo propuso Claude): el valor del Excel que no cuadra con el",
@@ -1276,13 +1553,272 @@ LEEME = [
 ]
 
 
-def escribir_excel(vs: list[Verificacion], salida: Path, excel: Path, carpetas: list[Path],
-                   prueba: bool = False, hoy: date | None = None, avisar=print) -> Path:  # fmt: skip
-    from openpyxl import Workbook
+NOMBRE_LEEME = "LEEME VERIFICACIÓN"  # la hoja que se agrega a su copia
+NIVELES = ((MAL, "no cuadra"), (MIRAR, "por mirar"), (BIEN, "bien"), (DATO, "dato"))
+
+
+class Salidas(NamedTuple):
+    """Los dos Excel de la corrida."""
+
+    su_excel: Path  # la copia de su Excel con las 8 columnas (NE-22)
+    detalle: Path | None  # de dónde salió cada dato; None si no se pudo escribir
+
+
+def cuenta_por_columna(vs: list[Verificacion]) -> dict[int, Counter]:
+    """Cuántas facturas quedaron en cada nivel, columna por columna (las halladas)."""
+    cuenta = {k: Counter() for k in range(1, len(HOJA2) + 1)}
+    for v in vs:
+        if v.f is None:
+            continue
+        for k, c in v.celdas().items():
+            cuenta[k][c.nivel] += 1
+    return cuenta
+
+
+def rojos_fuera_de_las_8(v: Verificacion) -> list[rpn.Hallazgo]:
+    """Los rojos de la factura que ninguna de las 8 columnas dice (ver DICHOS_EN_LAS_8)."""
+    if v.f is None:
+        return []
+    pdes = {s.ruta.name for s in v.f.soportes if s.tipo == "PDE"}
+    del_pde = {rpn.OTRO_PACIENTE_PDF, *DATOS_DEL_PACIENTE}  # los dice la columna 3
+    return [h for h in v.f.hallazgos if h.nivel == rpn.ROJO and h.tipo not in DICHOS_EN_LAS_8
+            and not (h.tipo in del_pde and h.archivo in pdes)]  # fmt: skip
+
+
+def fuera_de_la_hoja2(vs: list[Verificacion]) -> list[str]:
+    """Lo que salió y no es de la Hoja2, contado: va en la consola y en el LEEME de su copia;
+    cada caso está en el detalle (hoja HALLAZGOS). Lo propuso Claude (mandamiento 8)."""
+    rojos = Counter(
+        h.tipo for v in vs for h in {x.tipo: x for x in rojos_fuera_de_las_8(v)}.values()
+    )
+    facturas = sum(1 for v in vs if rojos_fuera_de_las_8(v))
+    otros = Counter(h.tipo for v in vs if v.f for h in v.f.hallazgos
+                    if h.tipo in (VALOR_DISTINTO, OTRO_ENVIO))  # fmt: skip
+    if not rojos and not otros:
+        return []
+    renglones = ["LO QUE NO ES DE LA HOJA2 (cada caso, en el detalle, hoja HALLAZGOS):"]
+    if rojos:
+        renglones.append(f"- {facturas} factura(s) con algo en rojo que no dicen las 8 columnas: "
+                         + "; ".join(f"{t.lower()}: {n}" for t, n in rojos.most_common()))  # fmt: skip
+    if otros:
+        renglones.append("- Para mirar (lo propuso Claude): "
+                         + "; ".join(f"{t.lower()}: {n}" for t, n in otros.most_common()))  # fmt: skip
+    return renglones
+
+
+def _corta(frase: str, n: int) -> str:
+    """La frase hasta n letras, cortada en un espacio: «VERIFICAR QUE LAS … ESTAN…»."""
+    if len(frase) <= n:
+        return frase
+    return frase[:n].rsplit(" ", 1)[0] + "…"
+
+
+def renglon_de_cuenta(cuenta: Counter) -> str:
+    """«no cuadra 3 · por mirar 20 · bien 182» (sin los niveles que no tienen ninguna)."""
+    return " · ".join(f"{nombre} {cuenta[nivel]}" for nivel, nombre in NIVELES if cuenta[nivel])
+
+
+def _alto_para(textos_y_anchos: list[tuple[str, float]], alto_actual: float | None) -> float | None:
+    """El alto del renglón para que se lean títulos largos con el texto ajustado (Calibri 11:
+    unos 15 puntos por línea; la letra en mayúscula ocupa más o menos 1,25 de ancho). Nunca
+    baja el que ya tiene."""
+    import math
+
+    lineas = max((math.ceil(len(t) * 1.25 / max(a, 1)) for t, a in textos_y_anchos), default=0)
+    alto = min(409.0, 15.0 * lineas + 3)
+    return alto if lineas and alto > (alto_actual or 15.0) else None
+
+
+def _ultima_columna(ws) -> int:
+    """La última columna con algo escrito. Se mira lo que la hoja tiene guardado, sin
+    recorrerla con iter_rows: si una fila tiene formato hasta la columna XFD, iter_rows
+    crearía miles de celdas vacías en la copia."""
+    return max((col for (_f, col), c in ws._cells.items() if c.value not in (None, "")), default=0)
+
+
+def columnas_hoja2(ws, fila_titulos: int) -> tuple[dict[int, int], list[int]]:
+    """En qué columna va cada una de las 8 (columna de la Hoja2 -> columna del Excel): la que
+    ya lleva esa frase por título, o una nueva al final de la hoja. Devuelve también cuáles
+    son nuevas."""
+    ultima = _ultima_columna(ws)
+    ya: dict[str, int] = {}
+    for (c,) in ws.iter_cols(min_row=fila_titulos, max_row=fila_titulos, max_col=max(ultima, 1)):
+        if c.value not in (None, ""):
+            ya.setdefault(ade._norm_cab(c.value), c.column)
+    siguiente = ultima + 1
+    donde, nuevas = {}, []
+    for k, frase in enumerate(HOJA2, 1):
+        col = ya.get(ade._norm_cab(frase))
+        if col is None:
+            col, siguiente = siguiente, siguiente + 1
+            nuevas.append(col)
+        donde[k] = col
+    return donde, nuevas
+
+
+def nombre_de_la_copia(excel: Path, prueba: bool = False, hoy: date | None = None) -> str:
+    """«NUEVA EPS GLOSAS_VERIFICADO_17122026.xlsx»: su mismo nombre, con la marca y la fecha."""
+    hoy = hoy or date.today()
+    return f"{excel.stem}{MARCA_COPIA}{hoy:%d%m%Y}{'_PRUEBA' if prueba else ''}.xlsx"
+
+
+def escribir_en_su_excel(vs: list[Verificacion], excel: Path, salida: Path,
+                         detalle: Path | None = None, prueba: bool = False,
+                         hoy: date | None = None, avisar=print) -> Path:  # fmt: skip
+    """NE-22: una copia de su Excel, con sus mismas facturas y en su mismo orden, y las 8
+    columnas de la Hoja2 al final de la hoja FACTURAS, con la frase de la Hoja2 por título.
+    Su Excel no se toca: se abre, se le agregan las columnas en memoria y se guarda con otro
+    nombre en la carpeta de salida. No se borra ninguna fila, no se cambia ningún valor y no
+    se escribe encima de una celda que ya traiga algo (CLAUDE.md, regla 5)."""
+    from copy import copy
+
+    from openpyxl import load_workbook
+    from openpyxl.styles import Alignment, PatternFill
+    from openpyxl.utils import get_column_letter, range_boundaries
 
     hoy = hoy or date.today()
+    ruta = salida / nombre_de_la_copia(excel, prueba, hoy)
+    if ruta.resolve() == excel.resolve():
+        raise ValueError(f"la copia saldría con el mismo nombre de su Excel: {ruta}")
+    wb = load_workbook(excel)
+    ws = _hoja_facturas(wb)
+    ultima = max(_ultima_columna(ws), 1)
+    arriba = list(ws.iter_rows(min_row=1, max_row=15, max_col=ultima, values_only=True))
+    fila_tit = _titulos([list(f) for f in arriba])[0] + 1
+    sus_titulos = [j for j, valor in enumerate(arriba[fila_tit - 1], 1) if valor not in (None, "")]
+    modelo_tit = ws.cell(fila_tit, max(sus_titulos))
+    donde, nuevas = columnas_hoja2(ws, fila_tit)
+    for k, col in donde.items():
+        c = ws.cell(fila_tit, col)
+        if col not in nuevas:
+            continue  # ya tenía ese título: se deja como está
+        c.value = HOJA2[k - 1]
+        c.font, c.fill, c.border = (
+            copy(modelo_tit.font),
+            copy(modelo_tit.fill),
+            copy(modelo_tit.border),
+        )
+        c.alignment = Alignment(wrap_text=True, vertical="center",
+                                horizontal=modelo_tit.alignment.horizontal)  # fmt: skip
+        ws.column_dimensions[get_column_letter(col)].width = ANCHOS_HOJA2[k - 1]
+    alto = _alto_para([(HOJA2[k - 1], ANCHOS_HOJA2[k - 1]) for k, col in donde.items()
+                       if col in nuevas], ws.row_dimensions[fila_tit].height)  # fmt: skip
+    if alto:
+        ws.row_dimensions[fila_tit].height = alto
+    conservadas = 0
+    for v in vs:
+        celdas = v.celdas()
+        for fila in (v.fila, *v.repetidas):
+            modelo = ws.cell(fila, max(sus_titulos))
+            for k, celda in celdas.items():
+                texto = rpn.celda(celda.texto)
+                c = ws.cell(fila, donde[k])
+                if c.value not in (None, ""):
+                    if str(c.value).strip() != texto.strip():
+                        conservadas += 1
+                    continue
+                if not texto:
+                    continue
+                c.value = texto
+                c.font, c.border = copy(modelo.font), copy(modelo.border)
+                # Alineada como las suyas (abajo, si no dice otra cosa): la fila crece con el
+                # texto, y así la factura y su veredicto quedan en el mismo renglón.
+                c.alignment = Alignment(wrap_text=True, vertical=modelo.alignment.vertical)
+                color = COLOR_CELDA.get(celda.nivel)
+                if color:
+                    c.fill = PatternFill("solid", fgColor=color)
+    if conservadas:
+        avisar(f"   OJO: {conservadas} celda(s) de las 8 columnas ya traían algo escrito en su"
+               " Excel: se dejaron como estaban.")  # fmt: skip
+    if ws.auto_filter.ref:
+        c1, f1, c2, f2 = range_boundaries(ws.auto_filter.ref)
+        ultima = max(donde.values())
+        if f1 == fila_tit and ultima > c2:
+            ws.auto_filter.ref = f"{get_column_letter(c1)}{f1}:{get_column_letter(ultima)}{f2}"
+    if NOMBRE_LEEME in wb.sheetnames:
+        del wb[NOMBRE_LEEME]
+    hoja = wb.create_sheet(NOMBRE_LEEME)
+    letras = f"{get_column_letter(min(donde.values()))} a {get_column_letter(max(donde.values()))}"
+    for renglon in leeme_de_la_copia(vs, excel, detalle, letras, prueba, conservadas):
+        hoja.append([rpn.celda(renglon)])
+    hoja.column_dimensions["A"].width = 110
+    # Que abra en FACTURAS, y con una sola pestaña escogida: con dos, Excel las agrupa y lo
+    # que se escriba en una se escribe en las dos.
+    for h in wb.worksheets:
+        h.sheet_view.tabSelected = h is ws
+    wb.active = ws
+    return rpn.guardar_libro(wb, ruta, avisar)
+
+
+def leeme_de_la_copia(vs: list[Verificacion], excel: Path, detalle: Path | None, letras: str,
+                      prueba: bool, conservadas: int) -> list[str]:  # fmt: skip
+    """La hoja LEEME VERIFICACIÓN de su copia: qué es, de dónde salió y cómo se lee."""
+    halladas = [v for v in vs if v.f is not None]
+    repetidas = sum(len(v.repetidas) for v in vs)
+    renglones = [
+        f"QUÉ ES: la copia de su Excel «{excel.name}», con sus mismas facturas, y las 8 columnas",
+        f"de la Hoja2 al final de la hoja FACTURAS (columnas {letras}), con la frase de la Hoja2",
+        "por título. Las llenó tools/verificar_glosas_nueva_eps.py (versión "
+        + VERSION
+        + ") el "
+        + datetime.now().strftime("%d-%m-%Y %H:%M")
+        + ", leyendo las carpetas de radicación de",
+        "\\\\Prime. Lo pidió Yesid el 17-12-2026 (NE-22). Su Excel no se tocó: sigue igual en",
+        f"{excel}",
+        "",
+        f"FACTURAS: {len(vs)} revisadas; halladas en \\\\Prime: {len(halladas)}; no halladas:"
+        f" {len(vs) - len(halladas)} (sus 8 celdas van en gris).",
+    ]
+    if repetidas:
+        renglones.append(f"La factura que está en dos renglones lleva lo mismo en los dos"
+                         f" ({repetidas} renglón(es) repetido(s)).")  # fmt: skip
+    if prueba:
+        renglones.append("PRUEBA: solo se revisaron algunas facturas; los demás renglones quedan"
+                         " con las 8 columnas vacías.")  # fmt: skip
+    if conservadas:
+        renglones.append(f"OJO: {conservadas} celda(s) de las 8 columnas ya traían algo escrito:"
+                         " se dejaron como estaban, sin cambiarlas.")  # fmt: skip
+    renglones += ["", "CUÁNTAS FACTURAS EN CADA COLUMNA (de las halladas):"]
+    for k, cuenta in cuenta_por_columna(vs).items():
+        renglones.append(f"{k}. {_corta(HOJA2[k - 1], 70)}: {renglon_de_cuenta(cuenta) or '-'}")
+    fuera = fuera_de_la_hoja2(vs)
+    if fuera:
+        renglones += ["", *fuera]
+    if detalle:
+        renglones += [
+            "",
+            f"DE DÓNDE SALIÓ CADA DATO: el libro «{detalle.name}», en la misma carpeta: el",
+            "paquete de \\\\Prime de cada factura, cada hallazgo con su archivo y su hoja del PDF,",
+            "y lo que dice cada PDF (hojas HALLAZGOS, AUTORIZACIONES PDE, ESTANCIA, TIPIFICACIÓN…).",
+        ]
+    else:
+        renglones += ["", "DE DÓNDE SALIÓ CADA DATO: el libro del detalle no se pudo escribir esta",
+                      "vez (la ventana del robot dijo por qué)."]  # fmt: skip
+    renglones += [
+        "",
+        *QUE_DICE_CADA_COLUMNA,
+        "",
+        "LO QUE NO SE PUEDE ASEGURAR: lo escaneado se lee con OCR, que puede leer mal un número;",
+        "la letra a mano no la lee ninguna máquina. El documento del paciente y el SAT se buscan",
+        "en las 3 primeras hojas de cada PDF.",
+    ]
+    return renglones
+
+
+def nombre_del_detalle(prueba: bool = False, hoy: date | None = None) -> str:
+    hoy = hoy or date.today()
+    return f"{NOMBRE_DETALLE}_{hoy:%d%m%Y}{'_PRUEBA' if prueba else ''}.xlsx"
+
+
+def escribir_detalle(vs: list[Verificacion], salida: Path, excel: Path, carpetas: list[Path],
+                     prueba: bool = False, hoy: date | None = None, avisar=print) -> Path:  # fmt: skip
+    """El respaldo (lo propuso Claude): las mismas 8 columnas, y de qué archivo y qué hoja
+    del PDF salió cada cosa."""
+    from openpyxl import Workbook
+    from openpyxl.styles import PatternFill
+
     salida.mkdir(parents=True, exist_ok=True)
-    ruta = salida / f"VERIFICACION_GLOSAS_NUEVA_EPS_{hoy:%d%m%Y}{'_PRUEBA' if prueba else ''}.xlsx"
+    ruta = salida / nombre_del_detalle(prueba, hoy)
     wb = Workbook()
     wb.remove(wb.active)
     filas = []
@@ -1292,25 +1828,33 @@ def escribir_excel(vs: list[Verificacion], salida: Path, excel: Path, carpetas: 
         filas.append([
             v.fila, v.factura, v.envio, v.regimen, v.valor,
             f.datos.get("total_rips", "") if f else "", v.estado, str(v.paquete or ""),
-            *[v.puntos.get(clave, "") for clave, _t in PUNTOS],
+            *[c.texto for _k, c in sorted(v.celdas().items())],
             f.rojos if f else "", f.amarillos if f else "",
             f"{primero.tipo}: {primero.detalle}" if primero else "", "; ".join(v.notas),
         ])  # fmt: skip
     ws = rpn._hoja(wb, "VERIFICACIÓN",
                    ["Fila", "FACTURA", "ENVIO", "REGIMEN", "VALOR FACTURA", "Valor RIPS", "Estado",
-                    "Carpeta en Prime", *[t for _c, t in PUNTOS], "Rojos", "Amarillos",
-                    "Primer rojo", "Notas"],
-                   [6, 15, 9, 13, 14, 14, 15, 40, 22, 30, 24, 45, 34, 34, 34, 26, 34, 6, 9, 60, 50],
-                   filas, color_col=6, colores=COLORES)  # fmt: skip
-    for fila in ws.iter_rows(min_row=2, min_col=5, max_col=6):
-        for c in fila:
-            c.number_format = "#,##0"
+                    "Carpeta en Prime", *HOJA2, "Rojos", "Amarillos", "Primer rojo", "Notas"],
+                   [6, 15, 9, 13, 14, 14, 15, 40, *ANCHOS_HOJA2, 6, 9, 60, 50],
+                   filas)  # fmt: skip
+    for i, v in enumerate(vs, 2):
+        ws.cell(i, 7).fill = PatternFill("solid", fgColor=COLORES[v.estado])
+        for k, c in v.celdas().items():
+            color = COLOR_CELDA.get(c.nivel)
+            if color:
+                ws.cell(i, 8 + k).fill = PatternFill("solid", fgColor=color)
+        ws.cell(i, 5).number_format = ws.cell(i, 6).number_format = "#,##0"
+    alto = _alto_para(list(zip(HOJA2, ANCHOS_HOJA2, strict=True)), ws.row_dimensions[1].height)
+    if alto:
+        ws.row_dimensions[1].height = alto
     cuenta = Counter(v.estado for v in vs)
     ws.append([])
     ws.append(["", "RESUMEN", "Facturas"])
     for estado in (CON_ROJOS, SOLO_AMARILLOS, SIN_HALLAZGOS, NO_HALLADA):
         ws.append(["", estado, cuenta.get(estado, 0)])
     ws.append(["", "Total", len(vs)])
+    for k, n in cuenta_por_columna(vs).items():
+        ws.append(["", f"Columna {k}", renglon_de_cuenta(n) or "-"])
     ws.append(["", "Excel revisado", str(excel)])
     ws.append(["", "Carpetas de \\\\Prime", "; ".join(str(c) for c in carpetas)])
     ws.append(["", "Revisado", datetime.now().strftime("%d-%m-%Y %H:%M"), "Versión", VERSION])
@@ -1380,7 +1924,9 @@ def _elegir_excel(pedido: str) -> Path | None:
     if len(hallados) == 1:
         return hallados[0]
     if not hallados:
-        print("[ERROR] No hallé NUEVA_EPS_GLOSAS*.xlsx en Documentos, Descargas ni el Escritorio.")
+        print(f"[ERROR] No hallé el Excel «{NOMBRE_EXCEL}» (.xlsx). Lo busqué en:")
+        for c in dict.fromkeys(c for c in carpetas_del_excel() if c.is_dir()):
+            print(f"          {c}")
         print('        Dígame dónde está: --excel "ruta del Excel" (o arrástrelo a la ventana).')
         return None
     print("  Hallé varios Excel:")
@@ -1398,7 +1944,7 @@ def _elegir_excel(pedido: str) -> Path | None:
 
 def correr(vs: list[Verificacion], carpetas: list[Path], salida: Path, excel: Path,
            lector: rpn.Lector, buscar_de_nuevo: bool = False, prueba: bool = False,
-           avisar=print) -> Path:  # fmt: skip
+           avisar=print) -> Salidas:  # fmt: skip
     avisar("  [1/4] Buscando cada factura en \\\\Prime...")
     ubicar(vs, carpetas, salida, buscar_de_nuevo, avisar)
     halladas = [v for v in vs if v.paquete is not None]
@@ -1410,8 +1956,18 @@ def correr(vs: list[Verificacion], carpetas: list[Path], salida: Path, excel: Pa
     avisar("  [3/4] Revisando cada factura...")
     revisar_todas(vs, lector, avisar)
     lector.guardar()
-    avisar("  [4/4] Escribiendo el Excel...")
-    return escribir_excel(vs, salida, excel, carpetas, prueba, avisar=avisar)
+    avisar("  [4/4] Escribiendo su Excel con las 8 columnas y el detalle...")
+    try:
+        detalle = escribir_detalle(vs, salida, excel, carpetas, prueba, avisar=avisar)
+    except Exception as e:  # noqa: BLE001 — el detalle es el respaldo: su copia sale igual
+        import traceback
+
+        traceback.print_exc()
+        avisar(f"  [ERROR] No pude escribir el detalle ({type(e).__name__}: {e}). Su Excel con"
+               " las 8 columnas se escribe igual. Copie este mensaje y mándeselo a Claude.")  # fmt: skip
+        detalle = None
+    su = escribir_en_su_excel(vs, excel, salida, detalle, prueba, avisar=avisar)
+    return Salidas(su, detalle)
 
 
 def construir_parser() -> argparse.ArgumentParser:
@@ -1462,7 +2018,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  Excel (solo se lee): {excel}")
     print(f"  Facturas: {len(vs)}" + ("  (PRUEBA)" if prueba else ""))
     print(f"  Carpetas de \\\\Prime (solo se leen): {len(carpetas)}")
-    print(f"  El Excel queda en: {salida}")
+    print(f"  Su copia con las 8 columnas y el detalle quedan en: {salida}")
     if not args.sin_ocr and not ade._lang_ocr():
         print("  [OJO] No hay OCR (Tesseract): lo escaneado queda sin leer y sale en amarillo.")
     if cae.catalogos_que_faltan():
@@ -1471,19 +2027,27 @@ def main(argv: list[str] | None = None) -> int:
     trabajadores = args.trabajadores or ade._cuantos_trabajadores()
     lector = rpn.Lector(salida, ocr=not args.sin_ocr, trabajadores=trabajadores)
     try:
-        ruta = correr(vs, carpetas, salida, excel, lector, args.buscar_de_nuevo, prueba)
+        salidas = correr(vs, carpetas, salida, excel, lector, args.buscar_de_nuevo, prueba)
     except KeyboardInterrupt:
         lector.cache.guardar()
         print("\n  Se detuvo. Lo leído quedó guardado: vuelva a correrlo y sigue donde iba.")
         return 130
-    cuenta = Counter(v.estado for v in vs)
     print("-" * 70)
-    for estado in (CON_ROJOS, SOLO_AMARILLOS, SIN_HALLAZGOS, NO_HALLADA):
-        if cuenta.get(estado):
-            print(f"  {estado}: {cuenta[estado]}")
-    print(f"  Excel de la verificación: {ruta}")
+    halladas = sum(1 for v in vs if v.f is not None)
+    print(f"  Facturas: {len(vs)}; halladas en \\\\Prime: {halladas}"
+          + (f"; NO halladas: {len(vs) - halladas}" if halladas < len(vs) else ""))  # fmt: skip
+    print("  Cada columna (facturas en cada caso):")
+    for k, cuenta in cuenta_por_columna(vs).items():
+        print(f"   {k}. {_corta(HOJA2[k - 1], 44)}: {renglon_de_cuenta(cuenta) or '-'}")
+    for renglon in fuera_de_la_hoja2(vs):
+        print(f"  {renglon}")
+    print(f"  Su Excel con las 8 columnas de la Hoja2: {salidas.su_excel}")
+    if salidas.detalle:
+        print(f"  El detalle (de dónde salió cada dato): {salidas.detalle}")
+    else:
+        print("  El detalle NO se pudo escribir (ver el error de arriba).")
     print("  Listo.")
-    return 0
+    return 0 if salidas.detalle else 1
 
 
 if __name__ == "__main__":

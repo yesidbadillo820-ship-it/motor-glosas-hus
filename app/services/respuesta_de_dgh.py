@@ -350,7 +350,8 @@ def traer(
                 res.motivo = e.mensaje
                 continue
             nuevo, que_cambio, res.que_hace = g.dictamen, "el escrito", "revisa"
-        revision = ec.revisar(g, nuevo, dictamen_anterior=g.dictamen)
+        # La respuesta de la médica es de una persona (17-12-2026, el aviso de la entidad).
+        revision = ec.revisar(g, nuevo, dictamen_anterior=g.dictamen, de_una_persona=True)
         res.despues = "NO LISTO" if revision.bloqueado else "LISTO"
         res.motivos_despues = list(revision.motivos)
         if (

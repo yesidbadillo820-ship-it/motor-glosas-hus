@@ -542,6 +542,15 @@ document.getElementById('ingresar').onclick = async () => {
 };
 </script>"""
 
+# Como el equipo cargado del 17-12-2026: justo cuando oprimen «Ingresar», la página se queda
+# ocupada más tiempo del que el robot espera el clic.
+OCUPADO_AL_INGRESAR = """<script>
+document.getElementById('ingresar').addEventListener('mousedown', () => {
+  const hasta = Date.now() + __MS__;
+  while (Date.now() < hasta) {}
+});
+</script>"""
+
 BUSCADOR = """<h4>Respuesta Individual a Glosas</h4>
 <label>Agrupador:</label><select id="agrupador"><option value="">Seleccione</option>__AGR__</select>
 <label>Codigo:</label><select id="codigo"><option value="">Seleccione</option></select>
@@ -777,11 +786,14 @@ class PortalDeMentiras:
         avisos_sin_repetir: bool = False,
         sesion_se_cierra: bool = False,
         buscar_ocupado_ms: int = 0,
+        ingresar_ocupado_ms: int = 0,
     ) -> None:
         self.peticiones: list[tuple[str, str]] = []
         # La primera vez que se abre el buscador, oprimir «Buscar» deja la página ocupada
         # tantos milisegundos, como con el equipo cargado (0: nunca).
         self.buscar_ocupado_ms = buscar_ocupado_ms
+        # Lo mismo con «Ingresar», la primera vez que se abre la entrada.
+        self.ingresar_ocupado_ms = ingresar_ocupado_ms
         self.campo_fijo = campo_fijo
         self.valor_cambiado = valor_cambiado
         self.falla_guardar = falla_guardar
@@ -820,6 +832,12 @@ class PortalDeMentiras:
             BUSCADOR.replace("__AGR__", self._opciones_agr).replace("__DATOS__", json.dumps(datos))
         )
 
+    def _entrada(self) -> str:
+        ocupado = self.ingresar_ocupado_ms
+        self.ingresar_ocupado_ms = 0  # solo la primera vez
+        extra = OCUPADO_AL_INGRESAR.replace("__MS__", str(ocupado)) if ocupado else ""
+        return _pagina(LOGIN + extra, menu=False)
+
     def _atender(self, route) -> None:
         req = route.request
         ruta = urlparse(req.url).path
@@ -841,7 +859,7 @@ class PortalDeMentiras:
             return
         cuerpo = None
         if ruta in ("/cuentas/", "/cuentas"):
-            cuerpo = _pagina(LOGIN, menu=False)
+            cuerpo = self._entrada()
         elif ruta == "/cuentas/Home/Index":
             cuerpo = _pagina("<h4>Dashboard</h4>", aviso=True)
         elif ruta == "/cuentas/RespuestaIps/RespuestaGlosaIndividual":
@@ -1399,6 +1417,64 @@ def test_buscar_sin_confirmar_mira_antes_de_oprimir_otra_vez(monkeypatch):
     with pytest.raises(bot.ErrorPortal, match=r"\(TARIFAS / TA0101\): lo oprimí 3 veces"):
         bot._oprimir_buscar(None, boton, {}, [], "TARIFAS / TA0101")
     assert boton.clics == bot.INTENTOS_BUSCAR == 3
+
+
+# El 17-12-2026 pasó lo mismo con «Ingresar», en la verificación de lo fusionado ese día:
+# test_masivo_contesta_la_lista_y_sigue_donde_iba[ventana] falló al entrar con «Locator.click:
+# Timeout 10000ms exceeded … performing click action», y corrida sola pasó tres de tres veces.
+# Aquí la página se queda ocupada al oprimir «Ingresar» más que los 10 s que estas pruebas
+# esperan un clic. Sin el arreglo, falla con ese mensaje.
+NO_CONFIRMO_INGRESAR = "El navegador no confirmó a tiempo el clic en «Ingresar»"
+
+
+def test_entra_aunque_el_navegador_tarde_en_atender_ingresar(pagina_real, monkeypatch, caplog):
+    with caplog.at_level(logging.INFO, logger=bot.logger.name):
+        falso = _portal_para_guardar(pagina_real, monkeypatch, ingresar_ocupado_ms=OCUPADO_MS)
+    assert NO_CONFIRMO_INGRESAR in caplog.text  # la demora sí ocurrió
+    assert bot.hay_sesion(pagina_real)
+    # El clic llegó cuando el navegador se desocupó: una sola entrada, sin volver a oprimir.
+    assert falso.cuantas("POST", r"/cuentas/Login$") == 1
+
+
+def test_si_no_entra_dice_que_el_clic_no_se_confirmo(pagina_real, monkeypatch):
+    # Con la clave mala el portal no deja entrar: el mensaje dice también lo del clic, para
+    # que no se busque el problema solo en el usuario y la clave.
+    monkeypatch.setattr(bot, "PORTAL_BASE", BASE)
+    monkeypatch.setattr(bot, "ESPERA_LOGIN_S", 1.0)
+    pagina_real.set_default_timeout(10000)
+    falso = PortalDeMentiras(pagina_real, ingresar_ocupado_ms=OCUPADO_MS)
+    with pytest.raises(bot.ErrorPortal, match="no había confirmado el clic en «Ingresar»"):
+        bot.iniciar_sesion(pagina_real, "malo", "clave")
+    assert falso.cuantas("POST", r"/cuentas/Login$") == 0
+
+
+class _EntradaQueNoConfirma:
+    """Un «Ingresar» (o la clave, para Enter) cuyo clic se vence, o no."""
+
+    def __init__(self, confirma: bool) -> None:
+        self.confirma, self.veces = confirma, 0
+
+    def click(self, **_) -> None:
+        self.veces += 1
+        if not self.confirma:
+            raise bot.PlaywrightTimeout("Locator.click: Timeout 10000ms exceeded.")
+
+    def press(self, tecla: str) -> None:
+        assert tecla == "Enter"
+        self.click()
+
+
+def test_ingresar_sin_confirmar_no_se_oprime_otra_vez(caplog):
+    boton = _EntradaQueNoConfirma(confirma=False)
+    with caplog.at_level(logging.INFO, logger=bot.logger.name):
+        assert bot._oprimir_ingresar(boton, None) is False
+    assert boton.veces == 1 and NO_CONFIRMO_INGRESAR in caplog.text
+    # Sin botón se oprime Enter en la clave, y pasa lo mismo.
+    clave = _EntradaQueNoConfirma(confirma=False)
+    assert bot._oprimir_ingresar(None, clave) is False and clave.veces == 1
+    # Confirmado a tiempo: una vez.
+    boton = _EntradaQueNoConfirma(confirma=True)
+    assert bot._oprimir_ingresar(boton, None) is True and boton.veces == 1
 
 
 @pytest.mark.parametrize("forma", FORMAS)

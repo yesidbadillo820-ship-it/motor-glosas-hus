@@ -57,6 +57,17 @@ _AVISO_CANTIDADES = "DIFERENCIA DE CANTIDADES SEÑALADA"
 # La fila del plan de MG-29 (P-253) no se vuelve a mirar: necesita lo que el motor le
 # dio a la IA al analizar. Su recuadro se queda.
 
+# 17-12-2026 (HUS0000582761, Dispensario, glosa #10113). «Analizar todos» mandó el CL0101,
+# el primer concepto, sin la entidad: el desplegable todavía no tenía la lista (se arregló
+# en la página el 16-12). El análisis dejó al final del dictamen, como párrafo suelto y por
+# fuera del escrito, «⚠ REVISAR ANTES DE RADICAR: NO SE IDENTIFICÓ LA ENTIDAD PAGADORA».
+# Después se le pegó el escrito de la médica y siguió NO LISTO («No se sabe a qué entidad
+# se le responde»): ningún cambio del escrito quitaba el aviso, y había que volver a
+# analizar con la IA. Ahora el aviso se vuelve a mirar cuando el escrito es de una persona
+# y la entidad se sabe: la de la glosa o, si quedó «OTRA / SIN DEFINIR», la de su factura.
+# Con un escrito de la IA se queda: ese texto sí se escribió sin saber a quién.
+MARCA_ENTIDAD_SIN_IDENTIFICAR = "NO SE IDENTIFICÓ LA ENTIDAD PAGADORA"
+
 
 @dataclass
 class Revision:
@@ -69,10 +80,61 @@ class Revision:
     # La revisión de citas del escrito nuevo. La pantalla la usa para el sello: con la
     # del escrito de antes diría «validado» de citas que nadie revisó.
     verificacion_citas: Optional[dict] = None
+    # Lo que la revisión quitó del dictamen y por qué (el aviso de la entidad).
+    notas: list[str] = field(default_factory=list)
 
     @property
     def bloqueado(self) -> bool:
         return bool(self.motivos)
+
+
+def entidad_de_la_glosa(glosa) -> str:
+    """A quién se le responde: la entidad de la glosa o, si quedó «OTRA / SIN DEFINIR»,
+    la de su factura (la glosa del libro, que trae la entidad del archivo que mandó la
+    entidad). Vacío si ninguna de las dos la sabe."""
+    from app.services.catalogo_eps import es_una_entidad
+
+    propia = str(getattr(glosa, "eps", "") or "").strip()
+    if es_una_entidad(propia):
+        return propia
+    concepto_id = getattr(glosa, "responde_concepto_id", None)
+    if not concepto_id:
+        return ""
+    from sqlalchemy.orm import object_session
+    from sqlalchemy.orm.exc import UnmappedInstanceError
+
+    try:
+        db = object_session(glosa)
+    except UnmappedInstanceError:
+        return ""  # adorno: no es un renglón de la base (una vista armada para el papel)
+    if db is None:
+        return ""
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
+
+    concepto = db.get(ConceptoGlosaRecord, concepto_id)
+    libro = db.get(GlosaRecord, concepto.glosa_id) if concepto is not None else None
+    de_la_factura = str(getattr(libro, "eps", "") or "").strip()
+    return de_la_factura if es_una_entidad(de_la_factura) else ""
+
+
+def sin_el_aviso_de_la_entidad(dictamen: str) -> str:
+    """El dictamen sin el aviso «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA», esté en un
+    recuadro o en el párrafo suelto que deja el análisis (texto sin etiquetas que empieza
+    con «⚠»). Lo demás queda igual, renglón por renglón."""
+    from app.utils.html_a_texto import quitar_recuadros_con_marcas
+
+    html = quitar_recuadros_con_marcas(dictamen or "", [MARCA_ENTIDAD_SIN_IDENTIFICAR])
+    if MARCA_ENTIDAD_SIN_IDENTIFICAR not in html.upper():
+        return html
+    parrafos: list[str] = []
+    for parrafo in html.split("\n\n"):
+        texto, etiqueta, resto = parrafo.partition("<")
+        if texto.lstrip().startswith("⚠") and MARCA_ENTIDAD_SIN_IDENTIFICAR in texto.upper():
+            parrafo = etiqueta + resto
+            if not parrafo.strip():
+                continue
+        parrafos.append(parrafo)
+    return "\n\n".join(parrafos)
 
 
 def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
@@ -131,12 +193,23 @@ def _acepto_el_auditor(glosa) -> bool:
     )
 
 
-def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) -> Revision:
+def revisar(
+    glosa,
+    dictamen: str,
+    *,
+    dictamen_anterior: Optional[str] = None,
+    de_una_persona: Optional[bool] = None,
+) -> Revision:
     """El dictamen con los frenos del escrito nuevo, y el veredicto que resulta.
 
     `dictamen` ya trae el escrito nuevo (`cambiar_el_escrito`). `dictamen_anterior` es
     el de antes del cambio: lo que el motor ya había escrito cuenta como fuente de los
     códigos (MG-29), salvo que ese mismo escrito ya tuviera un código sin fuente.
+
+    `de_una_persona`: el escrito lo escribió una persona («Corregir a mano», la médica del
+    trámite de DGH, la herramienta de pegar los escritos). Sin decirlo, se toma lo que dice
+    la glosa (`veredicto_origen` A_MANO). Solo entonces se vuelve a mirar el aviso de la
+    entidad sin identificar (`MARCA_ENTIDAD_SIN_IDENTIFICAR`).
     """
     from app.services import glosa_service as gs
     from app.services.citation_verifier import verificar_citas
@@ -170,6 +243,22 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         and not (m == gs.MARCA_NO_CONTESTA and not reclamo)
     ]
     dictamen = quitar_recuadros_con_marcas(dictamen or "", marcas).rstrip()
+
+    # 17-12-2026 (HUS0000582761): la entidad. Los frenos usan la que se sabe, y el aviso de
+    # la entidad sin identificar sale si el escrito es de una persona y ya se sabe a quién
+    # se le responde (`MARCA_ENTIDAD_SIN_IDENTIFICAR`).
+    entidad = entidad_de_la_glosa(glosa)
+    eps = entidad or str(getattr(glosa, "eps", "") or "")
+    if de_una_persona is None:
+        de_una_persona = str(getattr(glosa, "veredicto_origen", "") or "") == ORIGEN_A_MANO
+    notas: list[str] = []
+    if entidad and de_una_persona and MARCA_ENTIDAD_SIN_IDENTIFICAR in dictamen.upper():
+        dictamen = sin_el_aviso_de_la_entidad(dictamen).rstrip()
+        notas.append(
+            f"La entidad es {entidad}: se quitó el aviso «no se identificó la entidad "
+            "pagadora» que dejó el análisis"
+        )
+
     argumento = argumentacion_html(dictamen) or gs._sin_la_voz_del_motor(dictamen or "")
     recuadros: list[str] = []
 
@@ -240,9 +329,7 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     from app.services.glosa_ia_prompts import CONTRATO_SIN_FECHA
 
     if gs.TITULO_CONTRATO_SIN_FECHA in up_anterior or CONTRATO_SIN_FECHA in up_anterior:
-        frases = afirmaciones_del_contrato(
-            gs._todo_el_escrito(dictamen), eps=str(getattr(glosa, "eps", "") or "")
-        )
+        frases = afirmaciones_del_contrato(gs._todo_el_escrito(dictamen), eps=eps)
         if frases:
             recuadros.append(gs.recuadro_contrato_sin_fecha(frases))
 
@@ -311,7 +398,7 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         codigo=codigo,
         filas_del_plan=[],
         correcciones=[],
-        eps=str(getattr(glosa, "eps", "") or ""),
+        eps=eps,
     )
 
     # 10-12-2026: el freno del quality gate también se vuelve a mirar con el escrito
@@ -326,7 +413,7 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
 
         dictamen, levantados = frenos_sobre_el_texto_final(
             dictamen,
-            eps=getattr(glosa, "eps", None),
+            eps=eps or None,
             texto_del_escrito=gs._sin_la_voz_del_motor,
             texto_glosa=texto_glosa,
         )
@@ -343,7 +430,7 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     try:
         revision_citas = verificar_citas(
             gs._sin_la_voz_del_motor(dictamen),
-            eps=getattr(glosa, "eps", None),
+            eps=eps or None,
             # P-66 (09-12-2026): lo que copia de la glosa no es cita falsa.
             texto_glosa=texto_glosa,
         )
@@ -378,6 +465,7 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         faltan=faltan,
         sin_revisar=sin_revisar,
         verificacion_citas=revision_citas if isinstance(revision_citas, dict) else None,
+        notas=notas,
     )
 
 

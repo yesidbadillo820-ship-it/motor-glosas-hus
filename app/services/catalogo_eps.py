@@ -221,6 +221,14 @@ _MARCADORES_QUE_NO_SON_ENTIDAD: frozenset[str] = frozenset(
 )
 
 
+def es_una_entidad(nombre: object) -> bool:
+    """¿El nombre es el de una entidad? No lo es el marcador del desplegable («OTRA / SIN
+    DEFINIR» y sus grafías), ni el letrero del papel cuando no se sabe
+    («ENTIDAD PAGADORA SIN IDENTIFICAR»), ni el vacío."""
+    n = " ".join(str(nombre or "").upper().split())
+    return n not in _MARCADORES_QUE_NO_SON_ENTIDAD and "SIN IDENTIFICAR" not in n
+
+
 def _limpios(lista) -> list[str]:
     """Los nombres de una fuente, en mayúscula, sin vacíos ni el marcador.
 

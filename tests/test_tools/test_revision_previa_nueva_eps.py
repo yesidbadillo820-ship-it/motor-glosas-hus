@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,7 @@ def _pdf(ruta: Path, hojas: list[str]) -> Path:
 
 
 def _rips(factura=FAC, procedimientos=(), otros=(), fecha="2026-11-24 13:44", nit=NIT, doc=DOC,
-          tipo="CC"):  # fmt: skip
+          tipo="CC", nacimiento=None):  # fmt: skip
     return {
         "numDocumentoIdObligado": nit,
         "numFactura": factura,
@@ -62,6 +63,7 @@ def _rips(factura=FAC, procedimientos=(), otros=(), fecha="2026-11-24 13:44", ni
         "numNota": None,
         "usuarios": [
             {"tipoDocumentoIdentificacion": tipo, "numDocumentoIdentificacion": doc,
+             **({"fechaNacimiento": nacimiento} if nacimiento else {}),
              "servicios": {
                  "procedimientos": [
                      {"codProcedimiento": c, "numAutorizacion": a, "vrServicio": v,
@@ -103,8 +105,9 @@ def _fev(factura=FAC, total="1.500.000", doc=DOC):
     )
 
 
-def _autorizacion(aut, filas=(), estancia=None, doc=DOC):
-    """La autorización nueva de NUEVA EPS, como la del PDE de la muestra."""
+def _autorizacion(aut, filas=(), estancia=None, doc=DOC, tipo="CC", nacimiento=""):
+    """La autorización nueva de NUEVA EPS, como la del PDE de la muestra. Con `nacimiento`,
+    el renglón «Edad: … Fecha Nacimiento: DD/MM/AAAA» de la autorización de HUS602250."""
     renglones = ["Código", "Cantidad", "Descripción Servicio"]
     for cod, cant, desc in filas:
         renglones += [cod, str(cant), desc]
@@ -119,7 +122,9 @@ def _autorizacion(aut, filas=(), estancia=None, doc=DOC):
     cuerpo = "\n".join(renglones)
     return (
         f"Autorizada el:\n25/11/2026\nN° Autorización: (POS) 5251-{aut}\nCódigo Eps:\n"
-        f"Afiliado:\nCC {doc}\nUbicación del paciente:\nHOSPITALIZACION\n{cuerpo}\n"
+        f"Afiliado:\n{tipo} {doc}\n"
+        + (f"Edad: 7 Fecha Nacimiento: {nacimiento}\n" if nacimiento else "")
+        + f"Ubicación del paciente:\nHOSPITALIZACION\n{cuerpo}\n"
         "Afiliado No Cancela Ningun Valor por concepto de Pago Moderador o Copago\n"
         "Autorizador: FULANO DE TAL\nAutorización Servicios"
     )
@@ -598,6 +603,30 @@ def test_si_el_excel_esta_abierto_lo_deja_al_lado_y_lo_dice(mod, tmp_path, monke
     assert len(avisos) == 1 and ruta.name in avisos[0] and otra.name in avisos[0]
 
 
+def test_la_letra_invisible_del_escaneo_no_tumba_el_excel(mod, tmp_path):
+    """17-12-2026: la corrida de las 205 facturas de la verificación de glosas leyó todo y
+    se cayó al escribir el Excel (IllegalCharacterError, hoja AUTORIZACIONES PDE): el texto
+    de un PDE escaneado traía una letra de control que Excel no deja escribir. Cada celda
+    se limpia: se quita esa letra y el texto se corta en 32.000."""
+    openpyxl = pytest.importorskip("openpyxl")
+    sucio = "AUTORIZACI\x0bN 331960519\x01 de\x1f la hoja\x00 3"
+    assert mod.celda(sucio) == "AUTORIZACIN 331960519 de la hoja 3"
+    assert mod.celda("a" * 40000) == "a" * 32000
+    assert mod.celda(1500000) == 1500000 and mod.celda(None) is None
+    assert mod.celda("tabulador\tsalto\nretorno\r") == "tabulador\tsalto\nretorno\r"  # sí van
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    mod._hoja(wb, "AUTORIZACIONES PDE", ["Factura", "Qué\x07 autoriza"], [14, 70],
+              [["HUS700001", sucio], ["HUS700002", 3]])  # fmt: skip
+    ruta = mod.guardar_libro(wb, tmp_path / "con_letra_invisible.xlsx")
+    ws = openpyxl.load_workbook(ruta)["AUTORIZACIONES PDE"]
+    assert [[c.value for c in f] for f in ws.iter_rows()] == [
+        ["Factura", "Qué autoriza"],
+        ["HUS700001", "AUTORIZACIN 331960519 de la hoja 3"],
+        ["HUS700002", 3],
+    ]
+
+
 # --------------------------- el tipo y el número de documento ----------------
 # Yesid, 16-12-2026: «QUE EL TIPO DE DOCUMENTO Y EL DOCUMENTO SEA EL MISMO EN TODOS LOS
 # SOPORTES EN SUS PDF Y EN LOS JSON». Las formas de escribirlo son las de los soportes
@@ -964,8 +993,9 @@ def test_la_lista_de_chequeo_del_hus_con_otro_tipo_no_retiene(mod, tmp_path, mon
     )
     _ocr_falso(monkeypatch, mod, "SELLO DE RECIBIDO")
     f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
-    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_LISTA_CHEQUEO]
     assert h.nivel == mod.AMARILLO and h.pagina == "2"
+    assert mod.TIPO_DOC_DISTINTO not in _tipos(f)
     assert h.detalle.endswith(
         "dice TI (hoja 2); el RIPS dice CC. La hoja 2 es la lista de chequeo del HUS"
         " (GFI-FAC-FO-04): es interna y no frena la radicación (NE-20). Conviene corregirla."
@@ -1076,3 +1106,228 @@ def test_las_hojas_del_detalle_y_el_tope_de_imagenes(mod, tmp_path):
     assert [ws["A2"].value, ws["A3"].value] == ["HUS700001", "HUS700002"]
     assert len(ws._images) == 1
     assert ws["F3"].value == "(sin imagen: el Excel trae las primeras 1; abra el PDF en la hoja 1)"
+
+
+# --------------------------- la fecha de nacimiento ---------------------------
+# Yesid, 17-12-2026, con la foto de HUS602250: «toca estar muy pendientes porque por ejemplo
+# en la foto que le envio mira y dime que esta mal». La autorización (PDE) y la factura (la
+# FEV del DGH) traían el mismo número de documento, pero otro tipo y otra fecha de
+# nacimiento. Las fechas, las edades y los números de aquí son inventados; la forma de
+# escribirlos es la de esos soportes.
+
+NACIO_RIPS = "1990-07-04"
+
+
+def _fev_dgh(doc=DOC, nacimiento="4/07/1990", tipo="CédulaCiudadanía", total="1.500.000"):
+    """La FEV del DGH con capa de texto: cada dato del paciente en su renglón."""
+    return (
+        f"FACTURA ELECTRONICA DE VENTA {FAC}\nCUFE: abc123\nPaciente {doc}\nPACIENTE DE PRUEBA\n"
+        f"Tipo Subsidiado\nTipo Doc\nFecha Nac {nacimiento}\nEdad 36 Años / 5 Meses / 13 Días\n"
+        f"Sexo Masculino\n{tipo}\nVALOR TOTAL ORDEN DE SERVICIO\n$ {total},00"
+    )
+
+
+def _pdfs_rc_y_otra_fecha(nacio_pde="15/03/2019", tipo_pde="RC"):
+    return {
+        "FEV": [_fev_dgh()],
+        "HEV": [f"HISTORIA CLINICA\nPaciente: CC {DOC}\nEvolución"],
+        "PDE": [_autorizacion("331960519", [("890701", 1, "CONSULTA DE URGENCIAS")],
+                              tipo=tipo_pde, nacimiento=nacio_pde)],
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "texto, fechas",
+    [
+        ("Edad: 7 Fecha Nacimiento: 15/03/2019 Tipo afiliado: BENEFICIARIO", ["2019-03-15"]),
+        ("Edad:28 Fecha Nacimiento: 23/11/1998 Tipo Afiliado: Cotizante", ["1998-11-23"]),  # OCR
+        ("Tipo Doc\nFecha Nac 4/07/1990\nEdad 36 Años", ["1990-07-04"]),  # FEV del DGH
+        ("Tipo Doc CédulaCiudadania Fecha Nac 4/07/1990 Edad 36 Años", ["1990-07-04"]),  # OCR
+        ("F. Nac.: 1990-07-04", ["1990-07-04"]),
+        ("FECHA_NACIMIENTO 04-07-1990", ["1990-07-04"]),
+        ("Fecha de nacimiento: 4 de julio de 1990", ["1990-07-04"]),
+        ("Fecha de Nacimiento:\n04 JUL. 1990", ["1990-07-04"]),
+        ("Autorizada el: 25/11/2026 Fecha Nacimiento: 15/03/2019", ["2019-03-15"]),
+        ("Nacionalidad: COLOMBIANA 04/07/1990", []),  # sin el rótulo no cuenta
+        ("Fec Ingreso 26 nov 2026 06:00 p.m.", []),
+        ("Fecha Nacimiento: 31/02/1990", []),  # no es una fecha
+        ("Fecha Nacimiento: 15/03/2999", []),  # después de hoy: un error de lectura
+        ("Fecha Nacimiento: Edad: 36", []),
+    ],
+)
+def test_la_fecha_de_nacimiento_que_el_pdf_escribe(mod, texto, fechas):
+    assert mod.fechas_de_nacimiento(texto) == {date.fromisoformat(d) for d in fechas}
+
+
+def test_las_fechas_de_nacimiento_del_rips(mod):
+    """Del JSON tal cual (fechaNacimiento, AAAA-MM-DD); lo que no es una fecha no cuenta."""
+    crudo = {"usuarios": [{"fechaNacimiento": "1990-07-04"}, {"fechaNacimiento": "2019-03-15 00:00"},
+                          {"fechaNacimiento": "04/07/1990"}, {"fechaNacimiento": None}, {}, "x"]}  # fmt: skip
+    assert mod.nacimientos_del_rips(crudo) == {date(1990, 7, 4), date(2019, 3, 15)}
+    assert mod.nacimientos_del_rips(None) == set() == mod.nacimientos_del_rips({"usuarios": None})
+
+
+def test_la_fecha_de_nacimiento_distinta_va_en_amarillo_y_el_tipo_retiene(mod, tmp_path):
+    """Como HUS602250, con datos inventados: el PDE dice RC y 15/03/2019; el RIPS y la FEV
+    dicen CC y 04/07/1990, con el mismo número. El tipo, en la letra del PDF, sale en rojo y
+    retiene; la fecha, desde la (9), en amarillo y con cuánto difiere (P-338). La FEV queda
+    limpia."""
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)], nacimiento=NACIO_RIPS)
+    f = _revisar(mod, _envio(tmp_path, rips=rips, pdfs=_pdfs_rc_y_otra_fecha()), tmp_path).facturas[
+        FAC
+    ]
+    nacio = [h for h in f.hallazgos if h.tipo == mod.NACIMIENTO_DISTINTO]
+    assert [h.archivo for h in nacio] == [f"PDE_{NIT}_{FAC}.pdf"]
+    assert nacio[0].nivel == mod.AMARILLO and nacio[0].pagina == "1" and nacio[0].que_hacer
+    assert nacio[0].detalle.endswith(
+        "dice que nació el 15-03-2019 (hoja 1); el RIPS dice 04-07-1990. Diferencia con el"
+        " RIPS: 29 años. Está en la letra del PDF, no en OCR. Sola, no frena la radicación"
+        " (P-338)."
+    )
+    tipos = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_DISTINTO]
+    assert [h.archivo[:3] for h in tipos] == ["PDE"] and "dice RC (hoja 1)" in tipos[0].detalle
+    assert tipos[0].nivel == mod.ROJO and f.veredicto == mod.RETENIDA
+    assert {s.ruta.name[:3]: s.nacimiento for s in f.soportes} == {
+        "FEV": "04-07-1990", "HEV": "no la escribe", "PDE": "15-03-2019"}  # fmt: skip
+
+
+def test_la_misma_fecha_no_es_hallazgo_y_el_excel_la_muestra(mod, tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)], nacimiento=NACIO_RIPS)
+    pdfs = _pdfs_rc_y_otra_fecha(nacio_pde="04/07/1990", tipo_pde="CC")
+    e = _revisar(mod, _envio(tmp_path, rips=rips, pdfs=pdfs), tmp_path)
+    f = e.facturas[FAC]
+    assert mod.NACIMIENTO_DISTINTO not in _tipos(f) and f.veredicto == mod.LISTA
+    wb = openpyxl.load_workbook(mod.escribir_excel(e, tmp_path / "salida"))
+    filas = [[c.value for c in fila] for fila in wb["SOPORTES"].iter_rows()]
+    escribe = filas[0].index("Fecha de nacimiento que escribe")
+    del_rips = filas[0].index("Fecha de nacimiento en el RIPS")
+    assert {fila[1][:3]: fila[escribe] for fila in filas[1:]} == {
+        "FEV": "04-07-1990", "HEV": "no la escribe", "PDE": "04-07-1990"}  # fmt: skip
+    assert {fila[del_rips] for fila in filas[1:]} == {"04-07-1990"}
+
+
+def test_la_fecha_leida_con_ocr_o_mezclada_va_en_amarillo(mod, tmp_path, monkeypatch):
+    """Como el tipo de documento (P-332): el OCR puede leer mal una cifra, y el PDF que trae
+    dos fechas también trae la del RIPS (la otra puede ser la del acudiente). Se mira; no se
+    retiene."""
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)], nacimiento=NACIO_RIPS)
+    env = _envio(tmp_path, rips=rips)
+    _pdf(env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf",
+         [f"EPICRISIS\nPaciente: CC {DOC}\nFecha de nacimiento: 04/07/1990\n"
+          "Acudiente: Fecha de nacimiento: 07/03/1970"])  # fmt: skip
+    _pdf_escaneado(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf")
+    _ocr_falso(monkeypatch, mod, f"Identificado con: CC No. {DOC}\nFecha Nacimiento: 09/07/1990")
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    nacio = {h.archivo[:3]: h for h in f.hallazgos if h.tipo == mod.NACIMIENTO_DISTINTO}
+    assert set(nacio) == {"EPI", "CRC"}
+    assert {h.nivel for h in nacio.values()} == {mod.AMARILLO}
+    assert (
+        "dice que nació el 07-03-1970 (hoja 1) y también el 04-07-1990 (hoja 1); el RIPS dice"
+        " 04-07-1990." in nacio["EPI"].detalle
+    )
+    assert "Esa hoja es escaneada y se leyó con OCR" in nacio["CRC"].detalle
+    assert f.veredicto == mod.LISTA
+
+
+# --------------------------- versión (9): lo que salió de la corrida de las 205 ------
+# NUEVA EPS GLOSAS, 17-12-2026. Los números y las fechas de aquí son inventados.
+
+
+def test_la_fecha_que_difiere_en_un_dia_no_retiene(mod, tmp_path):
+    """En la corrida de las 205, casi todas las fechas distintas del PDE diferían del RIPS en
+    1 a 4 días, con el mismo año y mes, y la FEV y la historia decían la del RIPS. Con el
+    mismo tipo y número de documento, la fecha sola se mira y no retiene (P-338)."""
+    rips = _rips(procedimientos=[("890701", "331960519", 1500000)], nacimiento=NACIO_RIPS)
+    pdfs = _pdfs_rc_y_otra_fecha(nacio_pde="05/07/1990", tipo_pde="CC")
+    f = _revisar(mod, _envio(tmp_path, rips=rips, pdfs=pdfs), tmp_path).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.NACIMIENTO_DISTINTO]
+    assert h.nivel == mod.AMARILLO and h.archivo == f"PDE_{NIT}_{FAC}.pdf"
+    assert "el RIPS dice 04-07-1990. Diferencia con el RIPS: 1 día." in h.detalle
+    assert mod.TIPO_DOC_DISTINTO not in _tipos(f) and f.veredicto == mod.LISTA
+
+
+@pytest.mark.parametrize(
+    "fecha, esperado",
+    [("1990-07-05", "1 día"), ("1990-07-01", "3 días"), ("1989-09-03", "304 días"),
+     ("1991-07-04", "1 año"), ("2010-07-04", "20 años"), ("2019-03-15", "29 años")],
+)  # fmt: skip
+def test_cuanto_difiere_la_fecha_del_rips(mod, fecha, esperado):
+    rips = {date(1990, 7, 4), date(1960, 1, 1)}  # la más cercana es la que cuenta
+    assert mod._cuanto_difiere(date.fromisoformat(fecha), rips) == esperado
+
+
+def test_solo_la_lista_de_chequeo_con_otro_tipo_se_llama_por_su_nombre(mod, tmp_path):
+    """15 de los 16 PDE con «otro tipo» de la corrida eran la lista de chequeo del HUS
+    (GFI-FAC-FO-04) que va dentro del PDF del PDE; la autorización traía el tipo del RIPS."""
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"PDE_{NIT}_{FAC}.pdf",
+         [_autorizacion("331960519", [("890701", 1, "CONSULTA DE URGENCIAS")]),
+          _LISTA_CHEQUEO.format(doc=DOC)])  # fmt: skip
+    f = _revisar(mod, env, tmp_path).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.TIPO_DOC_LISTA_CHEQUEO]
+    assert h.nivel == mod.AMARILLO and h.pagina == "2" and h.que_hacer
+    assert (
+        "dice TI (hoja 2) y también CC (hoja 1); el RIPS dice CC. La hoja 2 es la lista de"
+        " chequeo" in h.detalle
+    )
+    assert mod.TIPO_DOC_DISTINTO not in _tipos(f) and f.veredicto == mod.LISTA
+
+
+@pytest.mark.parametrize(
+    "otro, pacientes, esperado",
+    [
+        ("1000222334", ["1000222333"], ("1000222333", 1)),  # una cifra cambiada
+        ("100022233", ["1000222333"], ("1000222333", 1)),  # una de menos
+        ("711000222333", ["1000222333"], ("1000222333", 2)),  # el escáner pegó «TI.» = «71»
+        ("1000221444", ["1000222333"], ("", 0)),  # tres cifras: es otro
+        ("99887766", ["1000222333"], ("", 0)),
+        ("12346", ["12345"], ("", 0)),  # con menos de 6 cifras cualquiera se parece
+        ("1000222334", ["55555555", "1000222333"], ("1000222333", 1)),
+    ],
+)
+def test_el_documento_parecido(mod, otro, pacientes, esperado):
+    assert mod._documento_parecido(otro, pacientes) == esperado
+
+
+def test_el_documento_con_una_cifra_distinta_leido_con_ocr_va_en_amarillo(
+    mod, tmp_path, monkeypatch
+):
+    """Como HUS587009: el PDF escaneado, leído con OCR, dice un número con una cifra
+    distinta a la del RIPS, y los demás PDF traen el del paciente. Es un error de lectura,
+    no otro paciente (P-339)."""
+    env = _envio(tmp_path)
+    _pdf_escaneado(env / "SOPORTES" / f"CRC_{NIT}_{FAC}.pdf")
+    _ocr_falso(monkeypatch, mod, "COMPROBANTE DE RECIBIDO\nPaciente: CC 1000222334")
+    f = _revisar(mod, env, tmp_path, ocr=True).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.DOC_PARECIDO]
+    assert h.nivel == mod.AMARILLO and h.pagina == "1" and h.que_hacer
+    assert h.detalle == (
+        f"CRC_{NIT}_{FAC}.pdf: en las primeras hojas el documento es 1000222334 y el del RIPS"
+        " es 1000222333: difieren en una cifra. Esa hoja es escaneada y se leyó con OCR: puede"
+        " ser un error de lectura. Mírelo."
+    )
+    assert mod.OTRO_PACIENTE_PDF not in _tipos(f) and f.veredicto == mod.LISTA
+    assert {s.ruta.name[:3]: s.paciente for s in f.soportes}["CRC"] == "parecido, con OCR"
+
+
+def test_el_documento_con_una_cifra_distinta_en_la_letra_sigue_en_rojo(mod, tmp_path):
+    """En la letra del PDF no hay error de lectura: puede ser de digitación, o el documento
+    de un hermano (los gemelos pueden tener números seguidos). Sigue en rojo, con la nota."""
+    env = _envio(tmp_path)
+    _pdf(env / "SOPORTES" / f"EPI_{NIT}_{FAC}.pdf", ["EPICRISIS\nPaciente CC 1000222334"])
+    f = _revisar(mod, env, tmp_path).facturas[FAC]
+    (h,) = [h for h in f.hallazgos if h.tipo == mod.OTRO_PACIENTE_PDF]
+    assert h.nivel == mod.ROJO and h.detalle.endswith(
+        "Difieren solo en una cifra: puede ser un error de digitación, o el documento de un"
+        " hermano. Mírelo."
+    )
+    assert mod.DOC_PARECIDO not in _tipos(f) and f.veredicto == mod.RETENIDA
+
+
+def test_sin_la_fecha_en_el_rips_no_se_compara(mod, tmp_path):
+    """El RIPS sin fechaNacimiento: no hay con qué comparar, y la hoja SOPORTES igual dice
+    la fecha que escribe cada PDF."""
+    f = _revisar(mod, _envio(tmp_path, pdfs=_pdfs_rc_y_otra_fecha()), tmp_path).facturas[FAC]
+    assert mod.NACIMIENTO_DISTINTO not in _tipos(f)
+    assert {s.ruta.name[:3]: s.nacimiento for s in f.soportes}["PDE"] == "15-03-2019"

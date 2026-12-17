@@ -812,7 +812,10 @@ def test_la_guia_dice_los_pasos_y_coincide_con_el_robot():
         f"py {VERIFICAR}.py --limite 3",
         "--buscar-de-nuevo",
         f"{vg.rpn.RAIZ_CARTERA}\\{vg.NOMBRE_SALIDA}\\",
-        "VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx",
+        "NE-22",
+        f"<su Excel>{vg.MARCA_COPIA}<DDMMAAAA>.xlsx",
+        f"{vg.NOMBRE_DETALLE}_<DDMMAAAA>.xlsx",
+        vg.NOMBRE_LEEME,
         vg.NOMBRE_INDICE,
         vg.rpn.NOMBRE_CACHE,
     ):

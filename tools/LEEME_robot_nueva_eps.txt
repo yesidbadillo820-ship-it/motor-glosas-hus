@@ -321,6 +321,11 @@ SI ALGO FALLA
   sigue solo; si no corrió, oprime «Buscar» otra vez. Solo si después de
   3 veces la tabla no cambia, se detiene con «El portal no atendió el botón
   «Buscar»». Corra el mismo comando: sigue donde iba.
+- «El navegador no confirmó a tiempo el clic en «Ingresar»» (desde el
+  17-12-2026): lo mismo, al entrar. No hay que hacer nada: el robot no oprime
+  otra vez, para no gastar un segundo intento con la clave, y espera a que el
+  portal lo deje entrar. Si no entra, el aviso de «El portal no dejó entrar»
+  dice además que el clic no se confirmó: corra el mismo comando.
 - Cada error deja un pantallazo en la carpeta ERRORES y el detalle en el
   archivo robot_nueva_eps_<hora>.log.
 - El portal no abre en la ventana del robot, pero sí en el Chrome de ese PC.

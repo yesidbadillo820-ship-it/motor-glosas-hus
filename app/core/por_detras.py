@@ -15,7 +15,9 @@ esta capa:
 4. la pantalla la baja con `GET /por-detras/{id}/respuesta` cuando termina.
 
 Una petición sin la cabecera, o de otra ruta, pasa derecho como siempre: las
-pruebas, los bots y cualquier pantalla vieja siguen funcionando igual.
+pruebas, los bots y cualquier pantalla vieja siguen funcionando igual. La
+excepción son las rutas de `RUTAS_SIEMPRE_POR_DETRAS` (el agente de bandeja),
+que corren por detrás aunque la pantalla no mande la cabecera.
 
 Esta capa va de ÚLTIMA en la cadena (la más cercana a las rutas). Así la
 petición original pasa por las de siempre —cronómetro, compresión, cabeceras
@@ -55,6 +57,15 @@ RUTAS_PESADAS = {
         r"|^/objeciones-dgh/procesar$"
     ),
     "GET": re.compile(r"^/conciliaciones/mesa/\d+/acta(?:-optimizada)?\.(?:xlsx|xlsm|pdf)$"),
+}
+
+# Rutas que SIEMPRE corren por detrás, aunque la pantalla no mande la cabecera
+# `X-Por-Detras: 1`. Son las del agente de bandeja: el análisis con IA real
+# puede pasar de los 100 s del túnel de Cloudflare y la respuesta no puede
+# depender de que la conexión aguante. La pantalla consulta `/por-detras/{id}`
+# y baja el resultado por `/por-detras/{id}/respuesta`.
+RUTAS_SIEMPRE_POR_DETRAS = {
+    "POST": re.compile(r"^/agente/bandeja/(?:siguiente|preparar/\d+)$"),
 }
 # Más que esto no se guarda en memoria: pasa derecho como antes.
 MAX_CUERPO = 250 * 1024 * 1024
@@ -238,17 +249,19 @@ class PorDetras:
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         metodo = scope.get("method") or ""
         rutas = RUTAS_PESADAS.get(metodo)
-        if (
-            scope.get("type") != "http"
-            or rutas is None
-            or (_cabecera(scope, b"x-por-detras") or b"") != b"1"
-            or not rutas.match(scope.get("path") or "")
-        ):
+        siempre = RUTAS_SIEMPRE_POR_DETRAS.get(metodo)
+        if scope.get("type") != "http" or (rutas is None and siempre is None):
+            await self.app(scope, receive, send)
+            return
+        ruta = scope.get("path") or ""
+        es_pesada = bool(rutas and rutas.match(ruta))
+        es_siempre = bool(siempre and siempre.match(ruta))
+        if not es_siempre and ((_cabecera(scope, b"x-por-detras") or b"") != b"1" or not es_pesada):
             await self.app(scope, receive, send)
             return
         largo = (_cabecera(scope, b"content-length") or b"").decode("latin-1").strip()
-        if metodo == "GET" and not largo:
-            largo = "0"  # una descarga no trae cuerpo
+        if (metodo == "GET" or es_siempre) and not largo:
+            largo = "0"  # una descarga o una ruta sin cuerpo no trae archivo
         if not largo.isdigit() or int(largo) > MAX_CUERPO:
             # Un envío que no conviene guardar en memoria: pasa derecho.
             await self.app(scope, receive, send)
