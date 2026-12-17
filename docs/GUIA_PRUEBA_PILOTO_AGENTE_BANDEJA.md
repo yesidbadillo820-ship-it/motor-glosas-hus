@@ -12,10 +12,12 @@ sigue siendo de una persona.
 
 ## 1. Requisitos antes de empezar
 
-1. **El piloto debe estar en el motor del PC.** El código del piloto está en
-   el commit `7569cecea`, en una rama de trabajo que todavía no está fusionada
-   en `motor-glosas`. Pídale al asistente que suba la rama y abra el PR, o
-   fusiónelo usted. Después:
+1. **El piloto debe estar en el motor del PC.** El piloto ya está fusionado en
+   `motor-glosas` (PR #1547) y desplegado. El endurecimiento de la Fase 0 del
+   agente (17-12-2026: el modo borrador, la glosa que queda igual si algo falla,
+   el freno sin índice de soportes y los demás hallazgos de la auditoría del
+   piloto) va en su propio PR. Para probar con él, ese PR tiene que estar
+   fusionado. Después:
    - espere al autodespliegue (cada 5 minutos), o
    - corra `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` en una
      sesión normal y sin bots corriendo.
@@ -29,8 +31,11 @@ sigue siendo de una persona.
    `http://127.0.0.1:8080/sistema/ia-presence`. Groq (y Anthropic si se usa)
    debe decir «cargada». No muestre claves en pantalla ni en el chat.
 
-3. **El índice de soportes debe estar listo.** Si está construyendo, el piloto
-   no corre y solo anota `OMITIDA`. Se comprueba en el paso 3.
+3. **El índice de soportes debe estar listo, y la factura debe tener
+   soportes en él.** Si el índice se está armando, si el motor no alcanza el
+   servidor de soportes, si el índice está vacío o si la factura no tiene
+   ningún soporte, el piloto no llama a la IA: anota `OMITIDA` en su bitácora
+   y no toca la glosa. Se comprueba en el paso 3.
 
 4. **Escoja UNA glosa de prueba.** En la Bandeja (`/v2`, pestaña «Abiertas»,
    alcance «Las mías», un usuario auditor, coordinador o administrador):
@@ -49,7 +54,15 @@ sigue siendo de una persona.
    no lo hace.
 
 6. **No reinicie el motor** durante la prueba. El trabajo corre por detrás en
-   la memoria del servidor; si el motor se reinicia, el trabajo se pierde.
+   la memoria del servidor; si el motor se reinicia, el trabajo se pierde. La
+   glosa no queda a medias: el piloto no guarda nada hasta el final, y la
+   próxima vez que se prepare esa glosa, el trabajo caído se cierra solo
+   (después de 45 minutos).
+
+7. **Un trabajo pesado por persona.** Mientras corre la prueba, el usuario
+   que la lanzó no puede lanzar otro trabajo por detrás (otro análisis, otro
+   re-análisis): el motor deja uno por persona a la vez. Haga la prueba con un
+   usuario que no esté analizando otra cosa.
 
 ---
 
@@ -112,8 +125,9 @@ $id = 12345
 
 # 4) Cómo estaba la glosa ANTES
 $antes = Invoke-RestMethod "$base/glosas/$id" -Headers $H
-$antes | Select-Object id, factura, eps, estado, numero_radicado, consecutivo_dgh,
-  fecha_decision_eps, valor_recuperado, dictamen_generado_en,
+$antes | Select-Object id, factura, eps, estado, workflow_state, numero_radicado,
+  consecutivo_dgh, fecha_decision_eps, valor_recuperado, valor_aceptado,
+  codigo_respuesta, dictamen_generado_en,
   @{n='largo_dictamen';e={($_.dictamen | Out-String).Trim().Length}}
 ```
 
@@ -204,13 +218,20 @@ datos de pacientes) y revise el registro del motor.
 | `cerrada` | Cerrada, `RESPONDIDA` o `ENVIADA` | No se tocó |
 | `con_decision_de_la_entidad` | La entidad ya decidió | No se tocó |
 | `soportes_en_construccion` | El índice se está armando | Espere y repita |
-| `en_curso` | Ya hay otro trabajo con esa glosa | Espere a que termine |
-| `sin_respuesta` | El motor no dejó un escrito real | No pasó a aprobación humana; sigue para revisión manual |
+| `soportes_no_disponibles` | El motor no alcanza el servidor de soportes, el índice está vacío o no se pudo consultar | No se llamó a la IA; el mensaje dice por qué |
+| `sin_soportes` | El índice no tiene ningún soporte de esa factura | No se llamó a la IA; revise que la factura esté radicada en el servidor |
+| `en_curso` | Ya hay otro trabajo con esa glosa (en este proceso o en otro) | Espere a que termine |
+| `sin_respuesta` | El motor no dejó un escrito real | No pasó a aprobación humana; la glosa quedó exactamente como estaba; `faltan` dice qué pidió el motor. `/siguiente` no la vuelve a tomar en 24 horas (pedida por su número, sí) |
+| `cambio_durante_el_analisis` | Alguien cambió la glosa mientras corría la IA | El piloto no guardó su borrador para no pisar ese cambio; `campos_cambiados` dice cuáles |
+| `sin_permiso` | La glosa es de otra persona | No se tocó |
 | `error` | Falló el análisis | La glosa queda como estaba; mire el mensaje y el registro |
 
-En `lista_para_revision` mire en el JSON: `modelo`, `confianza`, `soportes`
-(total, exigidos, citados, tipos), `soportes_leidos`, `soportes_en_el_indice`,
-`avisos` y `pasos`.
+En `lista_para_revision` mire en el JSON: `modelo`, `confianza`, `riesgo`,
+`veredicto` (la calificación del motor: `LISTO` o `NO_LISTO`, y cuántos
+motivos), `soportes` (estado del índice, total, exigidos, citados, tipos),
+`soportes_leidos`, `soportes_en_el_indice`, `avisos` y `pasos`. Si el motor lo
+calificó `NO_LISTO`, el borrador igual queda para revisión, pero la nota y el
+mensaje lo dicen: revíselo antes de liberarlo.
 
 ---
 
@@ -220,8 +241,9 @@ En `lista_para_revision` mire en el JSON: `modelo`, `confianza`, `soportes`
 
 ```powershell
 $despues = Invoke-RestMethod "$base/glosas/$id" -Headers $H
-$despues | Select-Object id, estado, numero_radicado, consecutivo_dgh,
-  fecha_decision_eps, valor_recuperado, dictamen_generado_en
+$despues | Select-Object id, estado, workflow_state, numero_radicado, consecutivo_dgh,
+  fecha_decision_eps, valor_recuperado, valor_aceptado, codigo_respuesta,
+  dictamen_generado_en
 ```
 
 Debe cumplirse:
@@ -230,6 +252,11 @@ Debe cumplirse:
   `RADICADA`). **No** puede ser `RESPONDIDA` ni `ENVIADA`.
 - `numero_radicado`, `consecutivo_dgh`, `fecha_decision_eps` y
   `valor_recuperado` quedan iguales a `$antes`.
+- `valor_aceptado` y `codigo_respuesta`: compárelos con `$antes`. Si el
+  resultado fue `lista_para_revision`, el borrador puede traer el código que
+  propone el motor (por ejemplo `RE9901`). Con cualquier otro resultado
+  (`sin_respuesta`, `error`, los de soportes o `cambio_durante_el_analisis`),
+  **los dos tienen que quedar iguales a `$antes`**: el piloto no guarda nada.
 - No cambió el radicado de la factura.
 
 El piloto no llama a correo ni a radicación. Aun así, confirme en pantalla que

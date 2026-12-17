@@ -1891,6 +1891,7 @@ def soportes_de(
             "exige": [],
             "repetidos": 0,
             "sin_servidor": None,
+            "estado_indice": "sin_factura",
         }
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
@@ -1915,6 +1916,7 @@ def soportes_de(
             "exige": [],
             "repetidos": 0,
             "sin_servidor": None,
+            "estado_indice": "error",
         }
     from app.services.catalogo_glosas import cumple_el_pedido, soportes_que_pide
 
@@ -1995,7 +1997,26 @@ def soportes_de(
         "exige": [NOMBRE_DEL_TIPO.get(t, t) for t in exige],
         "repetidos": len([f for f in filas if f.get("nombre_archivo")]) - len(soportes),
         "sin_servidor": sin_servidor,
+        "estado_indice": _estado_del_indice(estado, construyendo, sin_servidor),
     }
+
+
+def _estado_del_indice(estado: dict, construyendo: bool, sin_servidor: Optional[str]) -> str:
+    """En qué está el índice de soportes, en una palabra, para quien tiene que decidir si
+    sigue: `listo`, `construyendo`, `sin_servidor` o `sin_indice` (vacío: no se ha armado,
+    o se armó sin una sola factura). Las otras dos, `sin_factura` y `error`, las pone
+    `soportes_de` antes de llegar aquí.
+
+    17-12-2026, hallazgo A3 de la auditoría del piloto del agente de bandeja: el agente
+    tomaba un índice caído o sin armar por «la factura no tiene soportes» y seguía a la
+    IA sin expediente. La ficha de la Bandeja no cambia: es un dato más en la respuesta."""
+    if construyendo:
+        return "construyendo"
+    if sin_servidor:
+        return "sin_servidor"
+    if not estado.get("facturas_indexadas"):
+        return "sin_indice"
+    return "listo"
 
 
 #: Lo que se espera a los dos servidores (el de facturación electrónica y el de

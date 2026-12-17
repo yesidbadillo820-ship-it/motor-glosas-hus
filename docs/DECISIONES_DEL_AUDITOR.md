@@ -1671,6 +1671,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(rama `opencode/simed-radicar-igual` · `app/services/radicacion_eps.py`,
   `app/services/robot_desde_la_ventana.py`)*
 
+- **G-80 · El agente de IA se construye por fases seguidas, sin esperar fusiones, hasta el
+  23-12.** Yesid, 17-12-2026, al subir `PROMPT_AGENTE_IA_MOTOR.docx` (el prompt maestro del
+  agente) y `Auditoria_Piloto_Agente_Bandeja_2026-12-17.docx` (la auditoría del piloto del
+  PR #1547): «AHORA VAMOS A TRABAJAR EN ESTO SIN PARA SIN QUE ME DIGA FUSIONE ESTE PR PARA
+  AVANZAR NADA DE ESO TENEMOS HASTA EL 23 PARA DEJAR TODO ESTO AL DIA».
+  → *Sin preguntar:* las fases del prompt maestro (de la 0 a la 5) van una tras otra, hasta
+  el 23-12-2026. Claude no le pide fusionar un PR para seguir con la siguiente fase. Cada
+  fase va en su propia rama, encima de la anterior, para que ninguna espere la fusión de
+  otra (lo propuso Claude; es lo que pide el prompt en su sección 22: una rama y un PR por
+  fase). El PR de cada fase sale cuando su batería da VERDE (G-77).
+
+  *(17-12-2026 · chat de la Fase 0 del agente · rama
+  `opencode/agente-fase-0-endurecer-el-piloto`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».

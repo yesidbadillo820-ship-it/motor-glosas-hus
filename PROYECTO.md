@@ -755,6 +755,17 @@ Lo de esta semana, con su fuente:
 - **Próximo objetivo:** ninguno; mantener en línea
 - **Riesgo:** el hospital bloquea UDP, el túnel solo funciona con `--protocol http2`
 
+### 19. Agente de IA de la bandeja (desde el 17-12-2026, G-80)
+- **Estado:** Fase 0 hecha y probada en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
+- **Entrada:** `app/services/agente/orquestador.py` (fachada: `app/services/agente_bandeja.py`; rutas: `POST /agente/bandeja/siguiente` y `POST /agente/bandeja/preparar/{id}`)
+- **Responsable:** Yesid (dueño)
+- **Dependencias:** módulos 1 y 2 · índice de soportes · tabla `agente_trabajos`
+- **Plan:** `docs/PLAN_AGENTE_BANDEJA.md`; prueba en el PC: `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md`
+- [x] Fase 0 — el piloto endurecido: los once hallazgos de la auditoría del piloto (A1 a A11), el modo borrador del re-análisis, la tabla de trabajos (`tests/test_services/test_agente_fase0_auditoria.py`)
+- [ ] Fase 1 — núcleo del agente: herramientas de lectura, planificador y ejecutor
+- [ ] Fases 2 a 5 del prompt maestro (`PROMPT_AGENTE_IA_MOTOR`, sección 22)
+- **Riesgo:** nunca envía, radica ni deja nada RESPONDIDA; si el servidor de soportes no contesta, no llama a la IA
+
 ---
 
 ## OBJETIVO ACTUAL DEL PROYECTO (13-08-2026, sin revisar)
