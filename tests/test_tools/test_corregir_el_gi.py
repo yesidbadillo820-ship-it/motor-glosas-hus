@@ -213,3 +213,97 @@ def test_la_linea_de_comandos_sin_aplicar(db, tmp_path, monkeypatch, capsys):
     assert f"Factura HUS0000585876: del {MALO} al {BUENO}" in salida
     assert "No se cambió nada. Para hacerlo, corra lo mismo con --aplicar." in salida
     assert cgi.main(["--factura", "HUS0000585876", "--de", MALO, "--a", MALO]) == 2
+
+
+# ─── 17-12-2026: la herramienta se corrió dos veces con la misma nota ───────────────
+
+NOTA = "GI corregido el 17-12-2026: la ventana tenía el GI-33-5881-2026."
+OBSERVACION = "Radicada por el robot en Horus (FOMAG) el 17/12/2026 a las 08:22. Quedó con el GI-33-5881-2026."
+
+
+def _corridas_de_antes(veces: int) -> str:
+    """La observación que dejaba la herramienta de antes después de `veces` corridas con
+    la misma nota: cada corrida cambiaba el GI también dentro de la nota anterior."""
+    obs = OBSERVACION
+    for _ in range(veces):
+        obs = f"{obs.replace(MALO, BUENO)} {NOTA}".strip()
+    return obs
+
+
+def test_la_segunda_corrida_no_toca_nada(db, tmp_path):
+    from app.models.db import AuditLogRecord
+
+    g = _glosa(db, "HUS0000585876", "FIDUCIARIA LA PREVISORA", MALO, OBSERVACION)
+    _radicar_en_la_carpeta(tmp_path, MALO, "HUS0000585876")
+    cgi.corregir(
+        db, "HUS0000585876", MALO, BUENO, aplicar=True, raiz=tmp_path, nota=NOTA, ahora=HORA
+    )
+    db.refresh(g)
+    despues_de_la_primera = g.radicado_observacion
+    assert despues_de_la_primera == _corridas_de_antes(1)
+    archivos = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file())
+
+    otra = cgi.corregir(
+        db, "HUS0000585876", MALO, BUENO, aplicar=True, raiz=tmp_path, nota=NOTA, ahora=HORA
+    )
+    assert otra.nada_que_hacer and not otra.aplicada
+    assert otra.ya_estaban == [f"#{g.id} (FIDUCIARIA LA PREVISORA)"]
+    db.refresh(g)
+    assert g.radicado_observacion == despues_de_la_primera
+    assert db.query(AuditLogRecord).filter_by(accion="CORREGIR_GI").count() == 1
+    # Ni archivos movidos ni PDF vueltos a armar.
+    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()) == (
+        archivos
+    )
+
+
+@pytest.mark.parametrize("veces", [2, 3])
+def test_quita_la_nota_que_dano_la_corrida_repetida(db, tmp_path, veces):
+    """Así quedó la HUS0000585876 el 17-12-2026 con la herramienta de antes: «…la ventana
+    tenía el GI-33-5883-2026» (falso) y la nota otra vez. Con la misma nota se repara."""
+    from app.models.db import AuditLogRecord
+
+    g = _glosa(db, "HUS0000585876", "FIDUCIARIA LA PREVISORA", BUENO, _corridas_de_antes(veces))
+    assert "tenía el GI-33-5883-2026" in g.radicado_observacion
+
+    vista = cgi.corregir(db, "HUS0000585876", MALO, BUENO, raiz=tmp_path, nota=NOTA)
+    assert vista.nota_reparada == [f"#{g.id}"] and not vista.aplicada
+    db.refresh(g)
+    assert "tenía el GI-33-5883-2026" in g.radicado_observacion  # sin --aplicar, nada
+
+    hecho = cgi.corregir(db, "HUS0000585876", MALO, BUENO, aplicar=True, raiz=tmp_path, nota=NOTA)
+    assert hecho.aplicada and hecho.nota_reparada == [f"#{g.id}"]
+    db.refresh(g)
+    assert g.radicado_observacion == _corridas_de_antes(1)
+    assert g.numero_radicado == BUENO
+    fila = db.query(AuditLogRecord).filter_by(accion="CORREGIR_GI").one()
+    assert fila.campo == "radicado_observacion" and "corrida repetida" in fila.detalle
+    assert not (tmp_path / BUENO).exists()  # ni carpetas ni PDF
+
+
+def test_no_toca_la_glosa_radicada_con_otro_gi_que_nombra_el_equivocado(db, tmp_path):
+    g = _glosa(
+        db,
+        "HUS0000585876",
+        "FIDUCIARIA LA PREVISORA",
+        "GI-33-5999-2026",
+        f"Antes iba en el {MALO}.",
+    )
+    with pytest.raises(ValueError, match="no hay una glosa"):
+        cgi.corregir(db, "HUS0000585876", MALO, BUENO, aplicar=True, raiz=tmp_path, nota=NOTA)
+    db.refresh(g)
+    assert g.radicado_observacion == f"Antes iba en el {MALO}."
+
+
+def test_la_linea_de_comandos_cuando_ya_estaba(db, tmp_path, monkeypatch, capsys):
+    import app.database as base
+
+    _glosa(db, "HUS0000585876", "FIDUCIARIA LA PREVISORA", BUENO, _corridas_de_antes(1))
+    monkeypatch.setenv("CARPETA_DE_LOS_GI", str(tmp_path))
+    monkeypatch.setattr(base, "SessionLocal", lambda: db)
+    monkeypatch.setattr(db, "close", lambda: None)
+    args = ["--factura", "HUS0000585876", "--de", MALO, "--a", BUENO, "--nota", NOTA]
+    assert cgi.main([*args, "--aplicar"]) == 0
+    salida = capsys.readouterr().out
+    assert f"Ya estaba(n) con el {BUENO}" in salida
+    assert "Ya estaba corregida: no hay nada que cambiar." in salida
