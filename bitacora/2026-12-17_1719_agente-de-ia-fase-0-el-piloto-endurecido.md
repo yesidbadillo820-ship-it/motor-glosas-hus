@@ -70,7 +70,8 @@ aceptado y el código de respuesta antes y después, y los resultados nuevos.
   (una fila activa por glosa). La migración mira antes de crear; su `downgrade` no borra
   la tabla (la prueba del esquema exige que bajar hasta la base deje igual lo del modelo).
 - `app/api/routers/glosas.py`: `_reanalizar_impl(..., modo_borrador=False)` y
-  `_reanalizar_guardar_el_escrito(..., modo_borrador=False)`. En borrador no cambia el
+  `_reanalizar_guardar_el_escrito(..., modo_borrador)`, que es obligatorio en esta última
+  (la regla de las funciones partidas: quien la llama dice si es borrador). En borrador no cambia el
   estado, no hace commit, ni versión, ni auditoría.
 - `app/services/bandeja_glosas.py`: `soportes_de` devuelve `estado_indice` (`listo`,
   `construyendo`, `sin_servidor`, `sin_indice`, `sin_factura`, `error`).
