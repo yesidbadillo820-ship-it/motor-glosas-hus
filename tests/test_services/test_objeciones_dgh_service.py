@@ -478,6 +478,23 @@ def _policia(membrete: bool = True) -> bytes:
     return buffer.getvalue()
 
 
+def _secretaria() -> bytes:
+    """Glosa de la SECRETARÍA DE SALUD (17-12-2026): un renglón por factura, los
+    bloques de tres columnas hacia la derecha y el total al final. Los códigos
+    vienen con espacios por dentro, y el texto nombra el servicio y su valor."""
+    return _excel(
+        "Hoja1",
+        ["FACTURA", "OBJ. GENERAL", "OBJ. ESPECIFICA", "VALOR", "OBJ. GENERAL",
+         "OBJ. ESPECIFICA", "VALOR", "VALOR TOTAL GLOSA", "VALOR INICIAL A RECONOCER"],
+        [["HUS548556",
+          "FA06      03 - SE COBRAN DISPOSITIVOS INCLUIDOS",
+          "SE GLOSA CATETER INTRAVENOSO 20 INCLUIDO EN LA DOTACION $5.800", 5800,
+          "CL08      01 - LOS CARGOS POR APOYO DIAGNOSTICO",
+          "SE GLOSA GLUCOMETRIA NO PERTINENTE $4.700", 4700,
+          10500, 79500]],
+    )  # fmt: skip
+
+
 def _con_vinculo_a_otro_libro(datos: bytes) -> bytes:
     """El Excel con un vínculo a otro libro cuya copia no viene en el archivo: si
     alguien carga el vínculo, no abre. La certificación real de la Policía trae
@@ -629,6 +646,31 @@ class TestDetectarEntidad:
         ]:
             assert svc.detectar_entidad(armar()).id == esperado
 
+    def test_secretaria(self):
+        """OBJ. GENERAL y OBJ. ESPECIFICA no los trae ninguna otra entidad."""
+        assert svc.detectar_entidad(_secretaria()).id == "secretaria"
+
+    def test_secretaria_no_le_roba_el_archivo_a_nadie(self):
+        """Comparte FACTURA con el Dispensario, FAMILIAR y CAPITAL: cada archivo se
+        tiene que seguir yendo a su entidad."""
+        for armar, esperado in [
+            (_famisanar, "famisanar"),
+            (_dispensario, "dispensario"),
+            (_savia, "savia"),
+            (_saludtotal, "saludtotal"),
+            (_saludtotal_septiembre, "saludtotal"),
+            (_sanitas, "sanitas"),
+            (_vco, "vco"),
+            (_adres, "adres"),
+            (_mutual, "mutual"),
+            (_mutual_corto, "mutual"),
+            (_capital, "capital"),
+            (_familiar, "familiar"),
+            (_axa, "axa"),
+            (_policia, "policia"),
+        ]:
+            assert svc.detectar_entidad(armar()).id == esperado
+
     def test_saludtotal_con_los_encabezados_nuevos(self):
         """En septiembre cambió NumeroFac_ → FACTURA, ValorGlosaTotalxServ →
         VALOR GLOSA y CodMotvGlosaEspc → CODIGO, y dejó de reconocerse."""
@@ -714,6 +756,24 @@ class TestProcesar:
         assert [(f[9], f[10], f[12], f[13], f[15]) for f in filas[1:]] == [
             ("TA0101", "903883H", None, 700, 0),
             ("FA0602", "FMQ0113", None, 5800, 0),
+        ]
+
+    def test_secretaria_de_punta_a_punta(self):
+        """La glosa de la Secretaría (17-12-2026): todos los códigos de los dos
+        bloques, cada valor con el servicio que nombra el texto, y la factura
+        suma su VALOR TOTAL GLOSA."""
+        r = svc.procesar(_secretaria(), _dgh(), fecha="2026-12-17")
+        assert r.entidad_id == "secretaria"
+        assert r.objeciones == 2 and r.valor_total == 10500
+        assert r.reglas_ok
+        assert r.confianza["SIN CRUCE"] == 0
+        assert r.nombre_objeciones == "OBJECIONES_SECRETARIA_17122026.xlsx"
+        assert r.nombre_cruce == "CRUCE_SECRETARIA_17122026.xlsx"
+        assert not any("NO CUADRA" in a for a in r.avisos), r.avisos
+        filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
+        assert [(f[9], f[10], f[12], f[13], f[15]) for f in filas[1:]] == [
+            ("FA0603", "FMQ0113", None, 5800, 2),
+            ("CL0801", "903883H", None, 4700, 2),
         ]
 
     def test_axa_de_punta_a_punta(self):

@@ -45,6 +45,10 @@ Entidades que sabe leer hoy:
     NACIONAL     (desde el 14-12-2026). Arriba va el membrete y no los
                  encabezados: se reconoce por el membrete cuando los
                  encabezados no dicen de quién es.
+    SECRETARÍA   un renglón por factura, con bloques de OBJ. GENERAL, OBJ.
+    DE SALUD     ESPECIFICA y VALOR hacia la derecha y el VALOR TOTAL GLOSA al
+                 final (desde el 17-12-2026). Cada valor del texto va en su
+                 renglón, con su código de glosa y el servicio que nombra.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -406,6 +410,22 @@ ENTIDADES: tuple[Entidad, ...] = (
             "Certificación de auditoría médica – glosa de la POLICÍA NACIONAL (Excel, hoja "
             "CONTRATOS). Cada glosa del MOTIVO va en su renglón; la hoja de gastos, ítem "
             "por ítem, con el código del DGH de cada uno, si las piezas suman el VR. GLOSA."
+        ),
+    ),
+    Entidad(
+        id="secretaria",
+        nombre="SECRETARÍA DE SALUD",
+        corto="SECRETARIA",
+        modulo="organizar_objeciones_secretaria",
+        # Los bloques de tres columnas hacia la derecha y el total al final: OBJ.
+        # GENERAL y OBJ. ESPECIFICA no los trae nadie más (17-12-2026, 68 facturas).
+        senas=("FACTURA", "OBJ. GENERAL", "OBJ. ESPECIFICA", "VALOR TOTAL GLOSA"),
+        columnas=9,
+        ayuda=(
+            "Glosa de la SECRETARÍA DE SALUD (Excel): por factura, bloques de OBJ. GENERAL, "
+            "OBJ. ESPECIFICA y VALOR hacia la derecha, y el VALOR TOTAL GLOSA al final. Cada "
+            "valor del texto va en su renglón, con su código de glosa y el servicio del DGH "
+            "que nombra, y cada factura suma su VALOR TOTAL GLOSA."
         ),
     ),
 )
@@ -1044,6 +1064,24 @@ def _filas_policia(
     return filas
 
 
+def _filas_secretaria(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+) -> list[dict]:
+    """La glosa de la SECRETARÍA DE SALUD (un Excel, los bloques hacia la derecha).
+
+    Cada «$…» del texto va en su renglón, con el código de glosa y el servicio del
+    DGH que le corresponden, y cada factura suma su VALOR TOTAL GLOSA, en pesos
+    enteros (17-12-2026)."""
+    facturas, avisos_lectura = bot.leer_secretaria(_uno(rutas))
+    avisos.extend(avisos_lectura)
+    # Lo que glosó la Secretaría, sin los centavos que DGH no recibe (P-04).
+    _LO_QUE_TRAE_LA_ENTIDAD.set(bot.lo_glosado_en_pesos(facturas))
+    filas, suma = bot.construir_filas(facturas, fecha, servicios, trazas)
+    # Factura por factura, si suma su VALOR TOTAL GLOSA, y los centavos que no van.
+    avisos.extend(bot.avisos_del_lote(facturas, suma))
+    return filas
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -1062,6 +1100,7 @@ _ARMADORES = {
     "mundial": _filas_mundial,
     "positiva": _filas_positiva,
     "policia": _filas_policia,
+    "secretaria": _filas_secretaria,
 }
 
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
@@ -1375,6 +1414,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         "mundial",
         "positiva",
         "policia",
+        "secretaria",
     ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":

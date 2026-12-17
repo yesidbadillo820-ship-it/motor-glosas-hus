@@ -2677,6 +2677,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
     «Certificación de auditoría médica – glosa» en Excel, con el bot
     `tools/organizar_objeciones_policia.py`. La pantalla la reconoce por el membrete,
     porque su primer renglón no trae los encabezados.
+  - *17-12-2026:* entró la SECRETARÍA DE SALUD con su lote real (`SECRETRIA_CARGAR.xlsx`,
+    68 facturas, $332.890.021,20), con el bot `tools/organizar_objeciones_secretaria.py`.
+    Lo pidió Yesid: «en las observaciones viene la codificación de la glosa y el servicio
+    glosado para que homologues el servicio que le corresponde a cada valor / la glosa va
+    hacia la derecha se tiene que ingresar todos los códigos y al final la glosa me debe
+    sumar el vaor que indica el valor total glosado». → *Sin preguntar:* cada valor del
+    texto va en su renglón, con su código de glosa y su servicio del DGH, se usan todos los
+    códigos de los bloques y cada factura suma su VALOR TOTAL GLOSA.
+    - *Lo propuso Claude:* cómo se parte el texto, cómo se cuadra con la columna VALOR de
+      cada bloque y cómo se reparte un valor entre varios servicios. Está en el
+      encabezado del bot, y lo que no es exacto va a REVISAR.
+    - *Lo propuso Claude:* los centavos no van en CROVALOBJ. La HUS0000531087 trae $0,20,
+      DGH solo recibe pesos enteros, como en el ADRES, y el bot lo avisa. El primer
+      archivo del 17-12 los llevaba escondidos en un renglón (1.962.912,2), y se le
+      reenvió corregido.
+    - *Lo propuso Claude:* la pantalla también la recibe, como a la Policía después de que
+      Yesid pidió para ella «coloca todas estas configuraciones para que se pueda hacer
+      desde el motor de glosas». La reconoce por OBJ. GENERAL y OBJ. ESPECIFICA. Con ella,
+      la pantalla sabe leer 18 entidades.
 - **DGH-17 · El motor común del cruce no se cambia sin su visto bueno.** Los
   criterios de `tools/_cruce_dgh.py` los usan todas las entidades, así que no
   cambian sin Yesid. Las fallas comprobadas sí se arreglan, con su prueba. → *Sin
