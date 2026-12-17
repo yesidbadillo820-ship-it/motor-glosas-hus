@@ -1603,6 +1603,32 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(17-12-2026 · rama `opencode/simed-uno-a-uno-en-su-orden` ·
   `tools/README_radicar_glosas_fomag.md`, sección 3)*
 
+- **G-77 · Un PR se manda solo cuando está al 100 % para fusionarlo, nunca antes.** Yesid,
+  17-12-2026: «vamos hacer una cosa y dejalo como regla solo enviame un PR cuando ya este
+  al 100% para fusionarlo nunca antes de eso».
+  → *Sin preguntar:* mientras no esté al 100 %, el trabajo va subido en su rama, sin PR y
+  sin avisarle. Qué es «al 100 %» (lo propuso Claude):
+  - la batería completa (`bash scripts/verificar.sh`) dio VERDE sobre el último commit con
+    código, y lo que va después es solo documentación;
+  - adentro van las pruebas, la documentación, la bitácora y el registro;
+  - la rama está al día con `motor-glosas` y GitHub la deja fusionar sin conflictos;
+  - la descripción del PR ya trae el resultado de la batería y lo que hay que hacer en el
+    PC después de fusionar.
+
+  El mismo día, sobre el CI de GitHub: «todos los pr van a salir rojo cuando sea de billing
+  porque eso se agoto hace rato gracias a que tu me haces un pr por solo tocar un boton
+  entonces no me da lo free que da githud». Por eso, y según `.github/workflows/ci.yml`
+  (lo leyó Claude):
+  - cada subida a un PR abierto corre el CI completo, y otra vez al fusionarse;
+  - una rama sin PR no gasta minutos, ni un cambio de solo `.md` o `docs/`;
+  - ya abierto, al PR no se le sube nada más, salvo un arreglo que pida la batería.
+
+  El CI de GitHub no cuenta para el 100 %: sale rojo por facturación, no por el código
+  (`CLAUDE.md`, «El quality gate es la máquina local»).
+
+  *(17-12-2026 · chat del PR #1551 · `CLAUDE.md`, «Reglas del repo»; `AGENTS.md`, paso 5;
+  `.opencode/commands/cerrar.md`, paso 7)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
