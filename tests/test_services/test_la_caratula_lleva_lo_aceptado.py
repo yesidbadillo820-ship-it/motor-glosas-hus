@@ -555,6 +555,44 @@ class TestLasFilasDelGI:
         ]
         assert {f.entidad for f in filas} == {"PROTEGER EPS S.A.S."}
 
+    def test_la_que_paso_a_otro_gi_no_entra_aunque_su_observacion_nombre_este(self, db_session):
+        """17-12-2026, GI-33-5881-2026: la HUS0000585876 de FOMAG pasó al GI-33-5883-2026
+        con `corregir_el_gi.py`, y su observación quedó diciendo «la ventana tenía el
+        GI-33-5881-2026». La carátula del 5881 la contaba: «2 facturas, 77 folios» y un
+        resumen de 3. Manda el GI con que quedó radicada."""
+        ahora = _glosa(db_session)
+        _glosa(
+            db_session,
+            eps="FIDEICOMISOS PATRIMONIOS AUTONOMOS FIDUCIARIA LA PREVISORA S.A.",
+            factura="HUS0000585876",
+            valor_objetado=89_900.0,
+            numero_radicado="GI-33-9905-2026",
+            radicado_observacion=f"GI corregido el 17-12-2026: la ventana tenía el {GI}.",
+        )
+        filas = cg.filas_del_gi(db_session, GI, ahora)
+        assert [f.factura for f in filas] == ["HUS0000574344"]
+        # En la carátula de su GI sí sale.
+        otro = cg.filas_del_gi(db_session, "GI-33-9905-2026", ahora)
+        assert "HUS0000585876" in [f.factura for f in otro]
+
+    @pytest.mark.parametrize(
+        "numero,gi,de_otro",
+        [
+            ("GI-33-5883-2026", "GI-33-5881-2026", True),
+            ("GR-19-2236-2026", "GI-33-5881-2026", True),
+            ("GI-33-5881-2026", "GI-33-5881-2026", False),
+            ("gi-33-5881-2026 ", "GI-33-5881-2026", False),
+            ("SIMED-582761", "GI-33-5881-2026", False),
+            ("NG-454-68001", "GI-33-5881-2026", False),
+            (None, "GI-33-5881-2026", False),
+            ("", "GI-33-5881-2026", False),
+        ],
+    )
+    def test_que_es_ser_de_otro_gi(self, numero, gi, de_otro):
+        """Un número de portal (SIMED, Horus, NG) no es un GI: esa glosa sí puede ser del
+        GI que nombra su observación, que es donde lo anota «Carpeta del GI»."""
+        assert cg.es_de_otro_gi(numero, gi) is de_otro
+
     def test_la_radicada_sin_respuesta_en_el_motor_no_dice_cero(self, db_session):
         """P-238: se marcó radicada con el motivo, sin escrito en el motor."""
         g = _glosa(
