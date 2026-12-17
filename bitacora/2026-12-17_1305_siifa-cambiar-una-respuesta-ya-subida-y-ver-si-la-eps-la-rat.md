@@ -218,6 +218,65 @@ estaba en RATIFICADAS. Se le dijo en una línea.
   contra los dos archivos de cargue, y ninguna difiere en la respuesta. El
   recálculo no dio errores en sus 17 fórmulas.
 
+**Las glosas, con su respuesta y su estado (17-12).** El auditor subió
+`ESTADO_GLOSAS_ISABU_17DIC.xlsx`, otra vez `ESTADO_DEV_ISABU_17DIC.xlsx` y
+`INFORME_DEV_ISABU_17DIC.xlsx`. Pidió: «necesito que tambien me adjuntes lo
+que respondimos de las glosas y el estado de las mismas».
+- El estado de devoluciones es el mismo de la mañana: ningún registro cambió.
+- **Las 2.603 glosas que se subieron el 07-12 están en SIIFA**, con el mismo
+  código y la misma fecha que se mandaron. Son de 675 facturas, por
+  $464.549.784 glosados: 2.547 con RE9901, 40 con RE9801 y 16 con RE9702.
+
+| Estado | Glosas | Valor glosado |
+|---|---|---|
+| Levantada | 40 | $8.140.477 |
+| Ratificada (falta subsanar) | 37 | $1.688.814 |
+| Aceptada por el ISABU (RE9702) | 15 | $91.040.860 |
+| Sin decisión de la EPS | 2.511 | $363.679.633 |
+| **Total** | **2.603** | **$464.549.784** |
+
+- **La EPS tampoco ha decidido ninguna glosa desde el 07-12.** Las 77 con
+  decisión son de SANITAS y ya estaban así el 24-11, con el mismo texto.
+- De las 2.511 sin decisión, en 40 el ISABU aceptó una parte (RE9801).
+- La glosa de ISFE7122297 (CL0801, $60.100) ya estaba levantada por SANITAS,
+  y se subió la aceptación del ISABU (RE9702). En SIIFA sigue como levantada.
+  Se le dijo en el informe.
+- Hay 1 glosa más en SIIFA, de S.O.S., que llegó después y está sin
+  responder: ISFE7188922, por $114.711.
+- El valor de cada glosa se toma del archivo de cargue, con centavos: el
+  informe de estado los recorta, y sumaba $38 menos.
+- **El texto de las devoluciones quedó comprobado.** Con el informe del
+  17-12 se comparó el texto que SIIFA tiene guardado: es el mismo que se
+  subió en los 51.984 registros. Entre ellos están las 3 de «registro previo»
+  (16093708, 17769641 y 14028195). Queda cerrado ese pendiente del 07-12.
+- El texto guardado de las glosas no se pudo ver: el informe de estado no lo
+  trae, y el informe completo de glosas no se subió.
+
+**Lo que se entregó** (reemplaza al Word y al Excel anteriores, con otro
+nombre):
+- `ESTADO_SIIFA_GLOSAS_Y_DEVOLUCIONES_ISABU_17DIC.xlsx`. Trae las hojas
+  RESUMEN (devoluciones y glosas), DEV_RATIFICADAS, DEV_LEVANTADAS,
+  DEV_SIN_DECISION y GLOSAS. La hoja GLOSAS trae las 2.603, una por renglón,
+  con su estado, la respuesta que se subió, su fecha y el número de
+  seguimiento. Van ordenadas por estado.
+- `ESTADO_SIIFA_GLOSAS_Y_DEVOLUCIONES_ISABU_17DIC.docx`, de 7 hojas:
+  1. devoluciones;
+  2. glosas;
+  3. lo que hay que tener en cuenta;
+  4. tres anexos: el 1 y el 2 de devoluciones, y el 3 con las 37 glosas
+     ratificadas y las 40 levantadas, con el código de la respuesta. El texto
+     de cada respuesta va en el Excel.
+
+**Cómo se comprobó.**
+- Un script aparte comparó las 2.603 glosas de la hoja GLOSAS con el estado de
+  SIIFA y con los archivos de cargue. Coinciden el número de seguimiento, la
+  factura, el valor, el estado, la respuesta, el código y la fecha.
+- Otro script comprobó el Word: están todas las cifras, y cada glosa decidida
+  está en su fila, con su factura, su valor y su código. No trae cédulas.
+- Las comprobaciones de las devoluciones se volvieron a pasar sobre el Excel
+  nuevo, y dieron igual.
+- El recálculo no dio errores en sus 34 fórmulas.
+
 **Cómo se comprobó.** Un script aparte, que no usa el que sacó las cifras,
 volvió a contar todo desde los Excel:
 - dio los mismos 51.984 registros, las mismas 561 facturas y los mismos
