@@ -4236,6 +4236,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
         factura solo si se sabe a cuál va. La FECHA del registro es el día en que se sacó el
         GI. La del control (FECHA NOTIFICACION ENTIDAD) es el día en que se notificó a la
         entidad, con su constancia (DS-21), y no se cambia por la del registro.
+    - **Las dos correcciones (17-12, pregunta con opciones).** Se le preguntó si cambiar en
+      el control la HUS0000583503 al GI-33-5881-2026 con 17/12, y la PPL HUS0000577048 al
+      01/12. Contestó: «Sí, cambie las dos». → *Sin preguntar:*
+      - la HUS0000583503 lleva el GI-33-5881-2026, con 17/12/2026 y PLATAFORMA, porque así
+        salió por SIMED: el pantallazo es del 17-12 a las 9:58, en la carpeta
+        GI-33-5881-2026;
+      - la HUS0000577048 (PPL) lleva 01/12/2026, que es cuando SIAIS la recibió según los
+        reportes del robot;
+      - el GI-33-5796-2026 queda solo en la HUS0000582761.
+
+      Son celdas que ya estaban llenas: se cambian solo con esta orden suya (P-197).
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El

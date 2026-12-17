@@ -444,6 +444,46 @@ de las 10:32):
   $ 99.935.755, y según el control vencían entre el 24-11 y el 15-12.** Si no se
   contestaron, ya están vencidas.
 
+**Las dos correcciones (17-12, tarde).** Se le preguntó si cambiar la 583503 al GI-33-5881
+(17/12) y la PPL al 01/12, y contestó «Sí, cambie las dos». Quedó en OT-10. Lo que cambia
+en la hoja INICIAL de `11 NOVIEMBRE.xlsx`, solo en sus filas:
+
+| Factura | Celda | Antes | Después |
+|---|---|---|---|
+| HUS0000583503 | T1719 (CONSECUTIVO GI) | GI-33-5796-2026 | GI-33-5881-2026 |
+| HUS0000583503 | U1719 (FECHA NOTIFICACION) | 01/12/2026 | 17/12/2026 |
+| HUS0000577048 | U1287 (FECHA NOTIFICACION) | 30/11/2026 | 01/12/2026 |
+
+El medio (PLATAFORMA) no cambia, y la 582761 se queda con el GI-33-5796. Se le entregó
+`CORREGIR_583503_Y_577048.py`:
+- antes de escribir mira que esas celdas tengan lo de antes; si alguien las cambió, no
+  toca nada;
+- no escribe si el control está abierto, si es un libro compartido o si la hoja está
+  protegida;
+- guarda una copia en RESPALDO, cambia solo esas tres celdas en el XML de la hoja y compara
+  el libro entero;
+- reemplaza el del servidor y lo vuelve a leer.
+
+El programa `MIS_GI_PENDIENTES.py` no sirve para esto: a propósito no escribe sobre una celda
+llena (P-197).
+
+**Cómo se probó.** Se armó una réplica del control: el original de la mañana más las 886
+facturas (2.658 celdas), escritas con la misma función del programa de las 10:32. Sobre
+ella:
+- el ensayo no cambia nada;
+- `--aplicar` cambia exactamente esas tres celdas en todo el libro, y LibreOffice lee las
+  fechas: la 583503 con el GI-33-5881 y el 17/12, la 577048 con el 01/12, y la 582761
+  igual;
+- otra corrida dice YA ESTABA;
+- con el GI de la 583503 cambiado por otra persona, con el aviso «~$» de Excel o con la
+  hoja protegida, no toca nada.
+
+**La carpeta del GI-33-5881.** Con la 583503 en el 5881, `MIS_GI_PENDIENTES.py` toma el GI
+del control y ya sube esa carpeta (`Documentos\GI-33-5881-2026`, 6 archivos). Simulado con
+las carpetas que dejó la corrida de las 10:32, va a `12. DICIEMBRE\DISPENSARIO
+MEDICO\RESPUESTA GLOSA INICIAL\GI-33-5881-2026`, junto al 5808. Se le dio el comando con
+`--aplicar --sin-control --solo GI-33-5881-2026`.
+
 **Cómo se arman (G-58 y G-59, sin preguntar).**
 - En la Bandeja nueva, «Marcar radicada» de cada factura pide el radicado, la fecha, el GI
   y la evidencia, y el motor arma `Documentos\<GI>` con SOPORTES y el `<GI>.pdf` con
@@ -481,11 +521,14 @@ de las 10:32):
   SIMED. En su PC no hay ningún envío, y si no se mandó ya venció.
 - **Urgente:** las 9 sin GI ($ 99.935.755), que según el control vencían entre el 24-11 y
   el 15-12. Su registro no tiene GI para ninguna.
-- Que Yesid diga si la 583503 pasa al GI-33-5881 (17/12/2026, PLATAFORMA), que es con el
-  que salió por SIMED. Hoy tiene el 5796, porque él dijo que el 5796 sí se usó.
-- La fecha de la PPL HUS0000577048 en el control: 30/11/2026, cuando SIAIS la recibió el
-  01-12 (confirmado con sus siete reportes). Corregirla lo decide Yesid.
-- ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
+- ~~Que Yesid diga si la 583503 pasa al GI-33-5881 y la PPL al 01/12~~: «Sí, cambie las
+  dos» (17-12). Falta que corra `CORREGIR_583503_Y_577048.py`, primero el ensayo y
+  después `--aplicar`, y que pegue la pantalla.
+- Después, subir la carpeta del GI-33-5881 con `MIS_GI_PENDIENTES.py --aplicar
+  --sin-control --solo GI-33-5881-2026`.
+- ~~La fecha de la PPL HUS0000577048~~: va a 01/12/2026 con la corrección de arriba.
+- ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Desde «Sí, cambie
+  las dos» va solo en la 582761; la 583503 pasa al GI-33-5881.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
   carpeta ya van con el 5883.
