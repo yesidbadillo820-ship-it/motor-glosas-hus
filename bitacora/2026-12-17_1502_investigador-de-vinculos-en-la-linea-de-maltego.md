@@ -296,9 +296,17 @@ páginas. Decisiones IV-03 (cambiada) e IV-04 de `docs/DECISIONES_DEL_AUDITOR.md
     448). Las tres están hechas según la documentación pública de cada una. Si fallan en el
     PC, el aviso lo dice; la de la Rama no confunde un error con «no tiene procesos».
 
+**La .5 en el PC de Yesid (17-12, 16:54), y la versión 2026-12-17.6.** Corrió en Windows: las
+cinco consultas de un correo suyo respondieron, todo adentro del mapa. No usó «Investigar
+todo» sino «Correr todas las consultas de este punto», que solo corría las del correo y no
+seguía con lo encontrado: por eso no buscó los perfiles de su usuario. Los dos botones se
+confundían. En la .6 queda uno solo, «Investigar todo desde este punto». Huella: empieza por
+`e1c174390f9f`. Probado: 77 pruebas sin internet, los 8 daños a propósito de la .5 notados, y
+en Chromium la cadena y «Detener».
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .5 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .6 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 - **Yesid:** probar en el PC las tres que no se pudieron probar desde aquí: GitHub (un usuario
@@ -329,7 +337,7 @@ páginas. Decisiones IV-03 (cambiada) e IV-04 de `docs/DECISIONES_DEL_AUDITOR.md
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .5),
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .6),
   entregado por el chat, con sus 77 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
