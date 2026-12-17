@@ -129,9 +129,12 @@ la falla va y viene según la carga del equipo. Yesid contestó «Subir arreglo 
   - Entre las 14 estaban las dos del aviso de versión, pero no por lo que arregla este PR
     («Timeout 20000ms… #sds-version-aviso»): ni siquiera alcanzaron a abrir la página.
   - Corridas solas, de 18:56 a 19:02 UTC, **pasaron las 14**.
-- La batería completa otra vez, con 3 trabajadores en vez de 4 para que quepa en la
-  memoria (`PYTEST_XDIST_AUTO_NUM_WORKERS=3`, sin cambiar `scripts/verificar.sh`):
-  [corriendo, se anota al terminar].
+- A la 1:40 p. m., Yesid fusionó además el #1557, de OpenCode (SIMED y el «Enviar
+  igual» de FAMISANAR, G-79). Se trajo main 14b94e57 a esta rama, sin choques.
+- La batería completa otra vez, sobre main 14b94e57 más este arreglo, con 3
+  trabajadores en vez de 4 para que quepa en la memoria
+  (`PYTEST_XDIST_AUTO_NUM_WORKERS=3`, sin cambiar `scripts/verificar.sh`): [corriendo,
+  se anota al terminar].
 
 #### PENDIENTE
 
