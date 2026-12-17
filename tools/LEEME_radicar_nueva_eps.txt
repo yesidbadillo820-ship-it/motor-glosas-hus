@@ -1,5 +1,6 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
 Versión del robot: 16-12-2026 (6).
+Versión de la verificación de glosas (opción 6): 16-12-2026 (1).
 Guía armada el 16-12-2026.
 
 =====================================================================
@@ -49,6 +50,9 @@ En el portal hace lo mismo que una persona, según la guía del 16-12-2026
 El robot no escribe, no lee y no guarda usuarios ni claves: cada persona
 entra a mano en la ventana del robot (NE-05).
 En la carpeta del envío solo lee: lo que sube es una copia.
+La opción 6, VERIFICAR GLOSAS, no radica: revisa las facturas de un
+Excel con los 8 puntos que Yesid escribió en su Hoja2 (ver VERIFICAR
+LAS GLOSAS DE UN EXCEL, más abajo).
 Si algo no cuadra después de «Guardar», para y deja el lote ABIERTO en el
 portal: nunca cierra un lote que no cuadra.
 
@@ -72,6 +76,9 @@ LO QUE VA EN LA CARPETA DEL ROBOT (todos juntos)
   responder_glosas_nueva_eps.py            del robot de respuestas de
                                            NUEVA EPS: la entrada al portal
                                            y las esperas
+  verificar_glosas_nueva_eps.py            la opción 6: verifica las
+                                           facturas del Excel
+                                           NUEVA_EPS_GLOSAS en \\Prime
   _dinero.py                               el lector de pesos del motor: el
                                            mismo para todos los robots
   cups_soat_homologacion.json.gz           el catálogo CUPS del motor, y
@@ -146,6 +153,77 @@ Opción 4, RECONOCER: abre el portal y guarda cómo son las pantallas, sin
 subir nada. Sirve si el portal cambió y el robot no encuentra algo.
 
 Opción 5: solo cuando el robot lo pide (ver SI SE CORTA).
+
+Opción 6, VERIFICAR GLOSAS: ver la sección que sigue.
+
+=====================================================================
+VERIFICAR LAS GLOSAS DE UN EXCEL (opción 6)
+=====================================================================
+La opción 6 no radica ni abre el portal. Lo pidió Yesid el 16-12-2026
+(NE-21): toma el Excel NUEVA_EPS_GLOSAS, busca cada factura de su hoja
+FACTURAS en las carpetas de radicación de \\Prime y le revisa los 8
+puntos que él escribió en la Hoja2:
+  1. el número de autorización del PDE y el tipo de afiliado;
+  2. si es afiliación por SAT;
+  3. que las autorizaciones del PDE sean las mismas del JSON (el RIPS),
+     con los códigos autorizados, y que sean del paciente;
+  4. si los días de habitación de la factura difieren de los
+     autorizados;
+  5. si la consulta o atención (visita) domiciliaria corresponde a la
+     autorizada;
+  6. si los dispositivos médicos u otros servicios FMQ corresponden a
+     los autorizados;
+  7. qué tipos de soporte tiene cada factura (tipificación);
+  8. si la tipificación de cada archivo concuerda con lo que trae.
+Encima, lo mismo que la opción 1: el RIPS, el CUV, cada PDF (lo
+escaneado, con OCR) y el documento del paciente.
+
+La hoja FACTURAS tiene que traer, en su fila de títulos, por lo menos
+FACTURA y ENVIO. También lee FAC, REGIMEN, VALOR FACTURA, FECHA DE
+FACTURA y FECHA DE RADICACION. La Hoja2 no se procesa: son las
+instrucciones. Busca en las 11 carpetas que dio Yesid ese día, de
+febrero a diciembre, en \\Prime\radicacion_2026\. Solo lee: no cambia
+nada en \\Prime ni en el Excel.
+
+Cómo se corre: opción 6 del menú, o en PowerShell normal, sin
+administrador:
+
+    cd "C:\ROBOT NUEVA EPS RADICACION"
+    py verificar_glosas_nueva_eps.py --limite 3
+
+  Eso revisa las 3 primeras, para probar. Si ese Excel sale bien,
+  todas:
+
+    py verificar_glosas_nueva_eps.py
+
+  Sin --excel "ruta del Excel", busca NUEVA_EPS_GLOSAS*.xlsx en
+  Documentos, Descargas y el Escritorio. Si halla varios, pregunta
+  cuál.
+
+Cuánto tarda: la primera vez, con unas 200 facturas, de 1 a 3 horas,
+porque lee cada PDF por la red y lo escaneado con OCR. La ventana dice
+cuánto falta. Lo leído queda guardado: si se corta, la siguiente vez
+sigue donde iba, y volver a correrla tarda minutos.
+Una factura que no se halló no se busca otra vez en la corrida
+siguiente. Para buscarla de nuevo (por ejemplo, si ya la subieron a
+\\Prime), agregue --buscar-de-nuevo.
+
+Lo que deja, en D:\USUARIO CARTERA\Documents\VERIFICACION GLOSAS NUEVA EPS\
+(en un PC sin esa carpeta, en Documentos\VERIFICACION GLOSAS NUEVA EPS\):
+  VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx
+      la hoja VERIFICACIÓN trae una fila por factura, en el orden del
+      Excel, con una columna por punto: rojo (algo no cuadra), amarillo
+      (para mirar), verde (sin hallazgos) o gris (no se halló en
+      \\Prime). Detrás van HALLAZGOS, MIRAR A OJO, ESTANCIA, las
+      autorizaciones, los servicios del RIPS, TIPOS DE SOPORTE,
+      TIPIFICACIÓN, DOMICILIARIA Y FMQ, NO HALLADAS y un LEEME que dice
+      cómo se revisó cada punto. Con --limite, el nombre termina en
+      _PRUEBA.
+  indice_paquetes_prime.json y cache_lectura_nueva_eps.json
+      dónde está cada factura y lo ya leído. No los borre: con ellos
+      la siguiente corrida sigue donde iba.
+La máquina no decide si la glosa procede: dice lo que hay en los
+soportes, con el archivo y la hoja, para que la auditoría decida.
 
 =====================================================================
 DÓNDE QUEDA TODO

@@ -11609,6 +11609,62 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   *(16-12-2026 · chat de ese día ·
   `bitacora/2026-12-16_1531_nueva-eps-version-6-la-lista-de-chequeo-del-hus-no-frena-la-.md`)*
 
+- **NE-21 · Verificar las facturas del Excel NUEVA_EPS_GLOSAS con los 8 puntos de su
+  Hoja2, en las carpetas de \\Prime.** Yesid, 16-12-2026, con el Excel
+  `NUEVA_EPS_GLOSAS.xlsx` (hoja FACTURAS, 205 facturas) y 11 carpetas de \\Prime:
+  «necesito que me ayude con la verificacion de estas facturas las cuales en el excel en
+  la hoja 2 le coloque que debia hacer y esas son las rutas donde esta la informacion».
+  Lo que escribió en la Hoja2, tal cual:
+  1. «NUMERO DE AUTORIZACION DEL PDE Y TIPO AFILIADO»
+  2. «SI ES AFILIACION POR SAT»
+  3. «VERIFICAR QUE LAS AUTORIZACIONES QUE ESTAN EN EL PDE SEAN LAS MISAMS DEL JSON
+     JUNTO CON LOS CODIGOS AUTORIZADOS Y SEAN DEL PACIENTE»
+  4. «EL NÚMERO DE DÍAS EN HABITACIÓN QUE VIENEN RELACIONADOS EN LA FACTURA DE VENTA EN
+     SALUD PRESENTA DIFERENCIA CON LOS DÍAS AUTORIZADOS»
+  5. «LA CONSULTA, O ATENCIÓN (VISITA) DOMICILIARIA RELACIONADA O JUSTIFICADA EN LOS
+     SOPORTES DE LA FACTURA DE VENTA EN SALUD NO CORRESPONDE A LA AUTORIZADA»
+  6. «LOS DISPOSITIVOS MÉDICOS U OTROS SERVICIOS FMQ QUE VIENEN RELACIONADOS O
+     JUSTIFICADOS EN LOS SOPORTES DE LA FACTURA DE VENTA EN SALUD NO CORRESPONDEN A LOS
+     AUTORIZADOS»
+  7. «QUE TIPOS DE SOPORTE TIENE CAda FACTURA (TIPIFICACION)»
+  8. «REVISAR COMO ESTA LA TIPIFICACION DE LOS ARCHIVOS EN CADA FACTURA Y SI CONCUERDA
+     SEGÚN CADA ARCHIVO»
+
+  Las carpetas, tal cual las dio. «12. DICIEMBRE  2026» lleva dos espacios, y
+  «9.SEPTIEMBRE», ninguno:
+  - `\\Prime\radicacion_2026\5. MAYO 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\6. JUNIO 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\7. JULIO 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\8. AGOSTO 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\9.SEPTIEMBRE 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\10. OCTUBRE 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\11. NOVIEMBRE 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2`
+  - `\\Prime\radicacion_2026\3. MARZO 2026 - SOPORTES RADICACION`
+  - `\\Prime\radicacion_2026\4. ABRIL 2026 - SOPORTES RADICACION`
+
+  → *Sin preguntar:*
+  - lo hace `tools/verificar_glosas_nueva_eps.py`, que es la opción 6 de
+    `tools/RADICAR_NUEVA_EPS.cmd` y viaja en el mismo ZIP del robot;
+  - se procesa solo la hoja FACTURAS. La Hoja2 son las instrucciones (CLAUDE.md:
+    trabajar solo sobre la parte pedida);
+  - solo lee: no cambia nada en \\Prime ni en su Excel;
+  - no decide si la glosa procede: dice lo que hay en los soportes, con el archivo y la
+    hoja del PDF, y lo que la máquina no puede asegurar.
+  - *Lo propuso Claude:*
+    - el resultado va en un Excel, como el que él dio y como CO-40:
+      `VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx`, en
+      `D:\USUARIO CARTERA\Documents\VERIFICACION GLOSAS NUEVA EPS\`. Trae una fila por
+      factura, en el orden de su Excel, con una columna por punto;
+    - primero se corren 3 facturas (`--limite 3`), para ver el Excel antes de la corrida
+      larga;
+    - cómo se revisa cada punto y lo que se agregó está en P-333 a P-336.
+  - *Falta saber:* [si el PC donde está el robot, `C:\ROBOT NUEVA EPS RADICACION`, ve
+    \\Prime]. Si no, la verificación se corre en el PC que sí lo ve.
+
+  *(16-12-2026 · chat de ese día · `bitacora/2026-12-16_1701_nueva-eps-verificar-glosas-del-excel-con-los-8-puntos-de-la-.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -13364,6 +13420,69 @@ aquí y pasa a su frente.
 
   *(16-12-2026 · lo propuso Claude al armar la versión (4); la (5) lo mira hoja por
   hoja, con la CRC y el PDE reales que mandó Yesid)*
+
+- **P-333 · NUEVA EPS, verificación de glosas (NE-21): cómo se revisa cada punto de la
+  Hoja2.**
+  - *Lo propuso Claude:*
+    1. Los números de autorización que se leen en el PDE y el tipo de afiliado
+       (BENEFICIARIO, COTIZANTE… y el SISBEN si lo dice). Además, el régimen que dicen
+       el Excel, el PDE y el tipo de usuario del RIPS (01 a 03 contributivo, 04
+       subsidiado). Si no cuadran, va en amarillo: Yesid no pidió compararlo, pero el
+       régimen define a quién se cobra.
+    2. El SAT (Mi Seguridad Social) se busca en el PDE y en las 3 primeras hojas de cada
+       soporte. Si dice «proceso exitoso», es informativo; si no lo dice, va en amarillo.
+    3. El cruce de la sección 5.15 (CA-01 y CA-02), servicio por servicio: el número del
+       RIPS en el PDE, con el código autorizado y la cantidad; las autorizaciones del PDE
+       que el RIPS no usa; y el documento del paciente en el PDE.
+    4. Por cada código de estancia, los días que cobra el RIPS y los que autoriza el
+       PDE, con la diferencia y por qué no pasaron en el cruce. Los días de más, sin rojo
+       de la revisión previa, van en amarillo.
+    5. Lo domiciliario es lo que el RIPS trae con modalidad 03 (extramural domiciliaria)
+       o con «domiciliaria» en el nombre o en el del catálogo CUPS (los 8901xx). Se dice
+       cómo quedó cada uno en el cruce.
+    6. Los dispositivos son los otros servicios del RIPS de tipo 01 (materiales e
+       insumos) o con código FMQ, sin la estancia. Se dice cómo quedó cada uno en el
+       cruce.
+    7. Los tipos, según el nombre de cada PDF (`<TIPO>_900006037_<factura>.pdf`).
+    8. Se buscan en cada PDF las palabras de cada tipo (epicrisis, evolución,
+       descripción quirúrgica…). Solo dice «parece de otro tipo» si el PDF no trae
+       ninguna palabra de su tipo y sí dos o más de otro, y va en amarillo. Lo demás se
+       mira a ojo, en la hoja TIPIFICACIÓN.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (1)».
+
+  *(16-12-2026 · lo propuso Claude al armar la verificación)*
+- **P-334 · NUEVA EPS, verificación de glosas: lo que se agrega y lo que se quita de la
+  revisión previa.**
+  - *Lo propuso Claude:*
+    - van en amarillo, para comprobar que el paquete es el de la factura:
+      - el valor del Excel que no cuadra ni con el RIPS ni con la FEV;
+      - la factura que no está en la carpeta ENV-… de su envío;
+    - no van, porque solo cuentan para radicar en FACTRAMED: la fecha de corte del
+      portal (01-09-2025) y el aviso del RIPS en .txt;
+    - el JSON con el mismo número de factura escrito distinto (HUS0000700001 y
+      HUS700001) no es «de otra factura»: va en Notas.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (1)».
+
+  *(16-12-2026 · lo propuso Claude al armar la verificación)*
+- **P-335 · NUEVA EPS, verificación de glosas: cómo se busca cada factura en \\Prime.**
+  - *Lo propuso Claude:*
+    - primero en la carpeta del mes con más facturas radicadas, y solo en las ENV-… de
+      los envíos del Excel. La que no sale ahí se busca en todos los envíos;
+    - si la factura está en varias carpetas, se usa la ENV-… de su envío; si no, la del
+      mes en que se radicó. Las otras van en Notas;
+    - lo hallado se guarda (`indice_paquetes_prime.json`). La factura que no se halló no
+      se busca otra vez en la corrida siguiente, salvo con `--buscar-de-nuevo` o con
+      otras carpetas.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «16-12-2026 (1)».
+
+  *(16-12-2026 · lo propuso Claude al armar la verificación)*
+- **P-336 · NUEVA EPS, verificación de glosas: los puntos 4, 5 y 6 con su código de
+  glosa.** Las frases de esos puntos son las de las glosas AU0101, AU0202 y AU0602 del
+  catálogo del motor (`app/services/catalogo_glosas.py`).
+  - *Lo propuso Claude:* que el LEEME del Excel lo diga, para buscarlas fácil.
+  - *Decide Yesid* si son esas.
+
+  *(16-12-2026 · lo propuso Claude al armar la verificación)*
 
 ### Motor de Glosas
 
