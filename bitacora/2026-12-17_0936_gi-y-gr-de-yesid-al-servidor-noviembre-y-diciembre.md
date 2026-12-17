@@ -22,7 +22,8 @@ en OT-10, con sus palabras.
 - El control de noviembre trae un vínculo a `D:\USUARIO CARTERA\Downloads\TRAMITE 16
   DIC.xlsx`, en dos fórmulas de RATIFICADA (P74 y P75). No es de sus filas y no se toca.
 
-**Lo que se entregó: `MIS_GI_PENDIENTES.py`** (versión 2026-12-17.1). Va en el chat y no en
+**Lo que se entregó: `MIS_GI_PENDIENTES.py`** (versión 2026-12-17.1; la 2026-12-17.2 está
+más abajo). Va en el chat y no en
 el repositorio, porque trae las facturas reales. Se guarda en Descargas y se corre con el
 Python del motor, con la sesión normal, sin administrador. El ensayo no escribe nada en el
 servidor.
@@ -58,11 +59,24 @@ Las reglas de cada factura:
 - si dos fuentes dan GI distintos, NO CUADRA y no se escribe;
 - la fecha y el medio, solo con constancia (DS-21, G-48). La fecha se toma, en este orden,
   de la bitácora, del motor, del pantallazo, de la copia del 09-12 o de su registro;
-- quedan EN DUDA la HUS0000582761 y la HUS0000583503. El 09-12 Yesid las puso en el
-  GI-33-5796; después, a la 583503 se le dio el GI-33-5881 el 16-12, y la 582761 no se había
-  radicado el 17-12;
+- la HUS0000582761 y la HUS0000583503 van con el GI-33-5796 (ver abajo, «El GI-33-5796»);
 - la HUS0000585876 (FOMAG) sale NO CUADRA mientras el motor la tenga con el GI-33-5881. El
   plan da el comando de `tools/corregir_el_gi.py` de la nota de las 08:46.
+
+**El GI-33-5796 (17-12, más tarde).** La versión 2026-12-17.1 dejaba en duda las dos del
+Dispensario del 30-11. El 09-12 Yesid las había puesto en el GI-33-5796, pero el 16-12, a
+la 583503 se le dio el GI-33-5881 para el SIMED, y la 582761 no se había radicado el 17-12.
+Se le preguntó, con opciones, y contestó: «El 5796 sí se usó». Quedó en OT-10.
+
+Se le mandó la versión 2026-12-17.2:
+- en el control, las dos llevan el GI-33-5796 aunque otra fuente diga el 5881. Lo que dijo
+  Yesid manda (CLAUDE.md), y la fila lo avisa;
+- la fecha de esas dos sale de su registro. El pantallazo del SIMED no se usa, porque
+  puede ser del envío con el 5881;
+- con eso, la bitácora da el GI de 883 de las 895: las 881 de la copia del 09-12 (que ya
+  traía las dos del 5796), la ASMET (GI-33-5826) y la de CABILDOS (GI-33-5829). La FOMAG
+  585876 (GI-33-5883) entra cuando se corrija el GI en el motor: 884. Las 11 restantes
+  siguen sin GI conocido.
 
 **Cómo se probó** (aquí, con un PC y un servidor armados a propósito y los dos controles
 reales que subió):
@@ -84,8 +98,7 @@ PC.
 - Que Yesid corra el ensayo y suba «PARA SUBIR AL CHAT.zip». Con eso se revisa el plan antes
   del piloto: las carpetas de cada entidad en el servidor, las facturas SIN GI y las POR
   CONFIRMAR.
-- Que diga qué pasó con el GI-33-5796-2026: si se usó en la 582761 y
-  la 583503, o si quedó sin usar desde que la 583503 salió con el GI-33-5881.
+- ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, antes de subir las carpetas 5881 y 5883.
 - Las que siguen sin GI en el control, según la bitácora: SURA 574652, las dos parciales del
@@ -105,6 +118,7 @@ PC.
 
 - Sin cambios de código en el repositorio.
 - `docs/DECISIONES_DEL_AUDITOR.md`: en OT-10, la nota del 17-12 con las palabras de Yesid
-  (los GI van directo al control del servidor) y lo que aplicó Claude, marcado como suyo.
+  (los GI van directo al control del servidor, y «El 5796 sí se usó») y lo que aplicó Claude,
+  marcado como suyo.
 - Entregable en el chat: `MIS_GI_PENDIENTES.py`. La copia de trabajo y el ensayo están en
   la carpeta temporal de esta sesión (`gigr_scripts/`, `gigr_prueba/`).

@@ -4201,6 +4201,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
     - *Lo vio Claude en los dos controles que subió:* en noviembre tiene 895 filas en
       INICIAL, ninguna con GI: no se habían pasado las del 09-12. En diciembre no tiene
       ninguna fila, en ninguna hoja.
+    - **El GI-33-5796-2026 (17-12, pregunta con opciones).** Se le preguntó si se usó en
+      las dos del Dispensario del 30-11 (HUS0000582761 y HUS0000583503). Duda: el 16-12, a
+      la 583503 se le dio el GI-33-5881-2026 para el SIMED. Contestó: «El 5796 sí se
+      usó». → *Sin preguntar:* en el control, las dos llevan el GI-33-5796-2026, aunque
+      otra fuente diga el 5881. El programa lo avisa en la fila y no la deja sin GI.
+      - *Lo aplicó Claude:* la fecha de esas dos sale de su registro; el pantallazo del
+        SIMED puede ser del envío con el 5881, y no se usa.
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
