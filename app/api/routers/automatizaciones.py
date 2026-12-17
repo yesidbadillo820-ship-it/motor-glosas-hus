@@ -22,6 +22,7 @@ from app.api.deps import get_auditor_o_superior
 from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.services import automatizaciones as svc
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/automatizaciones", tags=["automatizaciones"])
 
@@ -106,7 +107,7 @@ async def previsualizar_automatizacion(
     }
 
 
-@router.post("/{id_automatizacion}/ejecutar")
+@router.post("/{id_automatizacion}/ejecutar", dependencies=[Depends(tope_por_minuto("30/minute"))])
 async def ejecutar_automatizacion(
     id_automatizacion: str,
     archivo: UploadFile = File(...),

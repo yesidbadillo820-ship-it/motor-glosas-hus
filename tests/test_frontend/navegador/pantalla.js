@@ -349,9 +349,9 @@ async function medirLote(page) {
       estados: Array.from(document.querySelectorAll('#f-factura-conceptos .concepto-row')).map(
         (f) => (f.querySelector('.lote-estado') || {}).textContent || ''
       ),
-      detener: !!document.querySelector('#lote-progreso button[onclick="detenerLote()"]'),
-      seguir: (document.querySelector('#lote-progreso button[onclick="seguirLote()"]') || {}).textContent || null,
-      analizar_todos_deshabilitado: !!(document.querySelector('#f-factura-conceptos button[onclick="responderTodosLosConceptos()"]') || {}).disabled,
+      detener: !!document.querySelector('#lote-progreso button[data-pa-accion="detener-lote"]'),
+      seguir: (document.querySelector('#lote-progreso button[data-pa-accion="seguir-lote"]') || {}).textContent || null,
+      analizar_todos_deshabilitado: !!(document.querySelector('#f-factura-conceptos button[data-pa-accion="responder-todos-conceptos"]') || {}).disabled,
       espera_lote: (document.querySelector('#result-area .res-espera-lote') || {}).textContent || null,
     }));
   const avisos = [];
@@ -387,7 +387,7 @@ async function medirLote(page) {
   await page.waitForFunction(() => document.querySelectorAll('#f-factura-conceptos .concepto-row').length === 3, null, { timeout: 60000 });
   await page.route('**/analizar/async', falla);
   await page.route('**/analizar/resultado/**', lento);
-  await page.click('#f-factura-conceptos button[onclick="responderTodosLosConceptos()"]');
+  await page.click('#f-factura-conceptos button[data-pa-accion="responder-todos-conceptos"]');
   await espera(1800);
   const durante = await tablero();
   await page.unroute('**/analizar/resultado/**', lento);
@@ -396,7 +396,7 @@ async function medirLote(page) {
   await espera(600);
   const con_falla = await tablero();
   await page.unroute('**/analizar/async', falla);
-  await page.click('#lote-progreso button[onclick="seguirLote()"]');
+  await page.click('#lote-progreso button[data-pa-accion="seguir-lote"]');
   await espera(800);
   await terminado();
   await espera(600);

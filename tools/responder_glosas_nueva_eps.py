@@ -151,6 +151,7 @@ ESPERA_TABLA_S = 90.0
 ESPERA_ITEMS_S = 120.0
 ESPERA_TRAS_OPCION_S = 3.0
 PAUSA_S = 0.6
+INTENTOS_BUSCAR = 3  # veces que se oprime «Buscar» si el clic no se confirma y nada cambia
 MAX_PAGINAS = 300
 TOPE_SOSPECHOSO = 1000  # el pantallazo 7 del Word dice «de 1,000 entradas»
 
@@ -1911,6 +1912,35 @@ def leer_todas_las_filas(page: Page) -> tuple[list[dict], dict]:
     return list(filas.values()), info
 
 
+def _oprimir_buscar(page: Page, boton: Any, antes: dict, avisos_antes: list[str], que: str) -> None:
+    """Oprime «Buscar». Si el navegador no confirma el clic a tiempo, mira si la búsqueda
+    corrió y solo la vuelve a oprimir si no corrió.
+    El 14-12-2026, con el equipo muy cargado, Playwright se rindió esperando el clic
+    («Timeout … performing click action») y el robot se cayó, aunque el clic sí llega:
+    la búsqueda corre apenas el navegador se desocupa."""
+    for intento in range(1, INTENTOS_BUSCAR + 1):
+        try:
+            boton.click()
+            return
+        except PlaywrightTimeout as e:
+            logger.warning(
+                f"   El navegador no confirmó a tiempo el clic en «Buscar» ({que}). "
+                "Miro si la búsqueda corrió …"
+            )
+            if _esperar_cambio(
+                page, antes, avisos_antes, ESPERA_TABLA_S, f"esperando la búsqueda de {que}"
+            ):
+                logger.info("   La búsqueda sí corrió: sigo.")
+                return
+            if intento == INTENTOS_BUSCAR:
+                raise ErrorPortal(
+                    f"El portal no atendió el botón «Buscar» ({que}): lo oprimí {intento} veces "
+                    "y la tabla no cambió. Lo ya hecho quedó guardado: vuelva a correr el mismo "
+                    "comando y sigue donde iba."
+                ) from e
+            logger.info("   La búsqueda no corrió: oprimo «Buscar» otra vez.")
+
+
 def buscar(page: Page, textos: Textos, agrupador: str, codigo: str = "") -> Busqueda:
     """Agrupador (y código, si se da) → «Buscar» → todas las filas de la tabla."""
     estado = marcar_buscador(page, textos)
@@ -1946,8 +1976,8 @@ def buscar(page: Page, textos: Textos, agrupador: str, codigo: str = "") -> Busq
     )
     if boton is None:
         raise ErrorPortal("No encontré el botón «Buscar» del buscador.")
-    boton.click()
     que = f"{agrupador}{' / ' + codigo if codigo else ''}"
+    _oprimir_buscar(page, boton, antes, avisos_antes, que)
     _esperar_cambio(page, antes, avisos_antes, ESPERA_TABLA_S, f"esperando la búsqueda de {que}")
     _esperar_quieta(page)
     aviso = _avisos_nuevos(avisos_antes, avisos_visibles(page))

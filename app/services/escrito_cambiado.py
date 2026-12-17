@@ -317,7 +317,10 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     # 10-12-2026: el freno del quality gate también se vuelve a mirar con el escrito
     # nuevo, como al final del análisis (`quality_gate_adapter.frenos_sobre_el_texto_final`):
     # si el cambio quitó las citas que el gate objetó, el freno sale; lo demás que el gate
-    # encontró se queda, y sigue saliendo en «sin revisar».
+    # encontró se queda, y sigue saliendo en «sin revisar». Con «Corregir a mano» el
+    # recuadro ya salió en `escrito_a_mano` (el texto es de una persona; HUS0000580254, el
+    # mismo día): aquí queda lo de «Refinar», la nota de una sección de varios códigos y la
+    # recalificación de lo LISTO viejo (`frenos_de_hoy`).
     try:
         from app.services.quality_gate_adapter import frenos_sobre_el_texto_final
 

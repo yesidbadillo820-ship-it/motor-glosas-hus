@@ -15,7 +15,9 @@ from pathlib import Path
 
 import pytest
 
-INDEX = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(encoding="utf-8")
+RAIZ = Path(__file__).resolve().parents[2]
+INDEX = (RAIZ / "static" / "index.html").read_text(encoding="utf-8")
+CSP = (RAIZ / "static" / "csp-analizar.js").read_text(encoding="utf-8")
 
 
 def _funcion(nombre: str) -> str:
@@ -41,7 +43,7 @@ def test_la_caja_trae_lo_que_buscan_las_funciones_de_los_comentarios():
     for ident in ('id="thread-box"', 'id="thread-body"', 'id="thread-list"', 'id="thread-input"'):
         assert ident in html, ident
     assert 'id="thread-count"' in html and 'id="thread-toggle"' in html
-    assert 'onclick="enviarComentario()"' in html and 'onclick="toggleThread()"' in html
+    assert 'data-pa-accion="thread-enviar"' in html and 'data-pa-accion="thread-toggle"' in html
     # Las funciones que la usan buscan esos mismos ids.
     assert "getElementById('thread-list')" in _funcion("cargarComentarios")
     assert "getElementById('thread-input')" in _funcion("enviarComentario")
@@ -50,7 +52,8 @@ def test_la_caja_trae_lo_que_buscan_las_funciones_de_los_comentarios():
 def test_abre_cerrada_y_se_abre_con_el_teclado():
     html = _caja(42, None)
     assert 'class="thread-box thread-collapsed"' in html and 'style="display:none"' in html
-    assert 'role="button" tabindex="0"' in html and "event.key===" in html
+    assert 'role="button" tabindex="0"' in html and 'data-pa-teclado="thread"' in html
+    assert "ev.key === 'Enter'" in CSP
 
 
 def test_no_va_en_los_conceptos_del_lote_ni_sin_glosa_guardada():

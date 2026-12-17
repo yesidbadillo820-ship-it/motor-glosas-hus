@@ -117,7 +117,7 @@ class TestElMenu:
     def test_al_administrador_le_sale_con_el_costo(self):
         html = self._menu("SUPER_ADMIN", {"estado": "LISTA", "mensaje": "ok", "detalle": _DETALLE})
         assert "<b>IA de pago</b> <em>SOLO ADMINISTRADOR</em>" in html
-        assert "onclick=\"paIAEscoger('pago')\"" in html
+        assert 'data-pa-accion="ia-modo" data-pa-dato="pago"' in html
         assert "Cuesta entre US$ 0,30 y US$ 1 por glosa" in html
         assert "se pregunta antes de gastar" in html and "Vale para el próximo análisis" in html
         assert "Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta" in html

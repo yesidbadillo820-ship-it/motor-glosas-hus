@@ -37,6 +37,11 @@ CLAVE_BUENA = "UnaClaveNueva9!"
 @pytest.fixture
 def gestor_con_clave_temporal():
     """Un usuario real de la base, marcado como recién creado. Se restaura."""
+    # 11-12-2026: el arranque del motor crea las tablas y los usuarios de la base de prueba.
+    # Sin esto la prueba dependía del orden: sola, o de primera en su proceso, fallaba con
+    # «no such table: usuarios» porque nadie había arrancado el motor antes.
+    with TestClient(app):
+        pass
     db = SessionLocal()
     u = db.query(UsuarioRecord).first()
     if u is None:

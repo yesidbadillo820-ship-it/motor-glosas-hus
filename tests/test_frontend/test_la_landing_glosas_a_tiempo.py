@@ -28,9 +28,11 @@ import os
 import re
 import subprocess
 import time
+from datetime import date, timedelta
 
 import pytest
 
+from app.services.festivos_colombia import dias_habiles_entre, es_habil
 from tests.test_frontend.test_el_tema_de_halloween_se_nota import STATIC, _modulos_de_node
 from tests.test_tools import _entorno
 
@@ -45,8 +47,10 @@ try { playwright = require('playwright'); } catch (e) { console.log(JSON.stringi
 const MOTOR = process.argv[2];
 const HOST = new URL(MOTOR).host;
 const PAGINA = MOTOR + '/static/glosas-a-tiempo.html';
-async function abrir(nav, ancho, alto) {
+async function abrir(nav, ancho, alto, reloj) {
   const ctx = await nav.newContext({ viewport: { width: ancho, height: alto } });
+  // Con `reloj`, la página cree que hoy es ese día (para el aviso de lo que queda).
+  if (reloj) await ctx.clock.setFixedTime(reloj);
   const pedidos = []; const afuera = []; const respuestas = []; const fallidos = [];
   // Aquí solo se cierra la puerta a lo de afuera; lo del motor pasa derecho.
   await ctx.route('**/*', (route) => {
@@ -74,15 +78,16 @@ async function abrir(nav, ancho, alto) {
   await page.evaluate(() => document.fonts.ready);
   return { ctx, page, pedidos, afuera, errores, respuestas, fallidos };
 }
-// Los días hábiles, igual que los cuenta la página: de lunes a viernes.
-function habiles(iso, n) {
-  const p = iso.split('-').map(Number);
-  const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
-  let c = 0;
-  while (c < n) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6) c++; }
-  return d;
+// Lo que muestra el simulador para una fecha de notificación.
+async function simular(page, iso) {
+  await page.fill('#fechaGlosa', iso);
+  await page.dispatchEvent('#fechaGlosa', 'change');
+  return page.evaluate(() => ({
+    resp: document.getElementById('fechaResp').textContent,
+    grande: document.getElementById('resFecha').textContent,
+    alerta: document.getElementById('resAlerta').textContent,
+  }));
 }
-function isoDe(d) { return d.toISOString().slice(0, 10); }
 (async () => {
   let nav;
   try { nav = await playwright.chromium.launch(); }
@@ -128,14 +133,34 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
 
   // ── El simulador de plazos ──
   const base = '2026-12-04';
-  await page.fill('#fechaGlosa', base);
-  await page.dispatchEvent('#fechaGlosa', 'change');
-  salida.plazo = await page.evaluate(() => ({
-    resp: document.getElementById('fechaResp').textContent,
-    grande: document.getElementById('resFecha').textContent,
-    alerta: document.getElementById('resAlerta').textContent,
-  }));
-  salida.plazo_esperado = isoDe(habiles(base, 15));
+  salida.plazo = await simular(page, base);
+  // La alerta se mide contra el día de hoy: con el 4 de diciembre de 2026 fijo, desde
+  // el 26 de diciembre la página dice «Ese plazo ya pasó» y la prueba se caía sola.
+  // Con la fecha de hoy el plazo siempre está corriendo; con una de 2020, siempre pasó.
+  const isoDel = (desfase) => page.evaluate((n) => {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }, desfase);
+  salida.hoy = await isoDel(0);
+  salida.hace_una_semana = await isoDel(-7);
+  salida.alerta_de_hoy = (await simular(page, salida.hoy)).alerta;
+  salida.alerta_de_la_semana = (await simular(page, salida.hace_una_semana)).alerta;
+  salida.alerta_de_2020 = (await simular(page, '2020-01-06')).alerta;
+  // Cada día de 2026 a 2028 con el plazo que da la página: la prueba lo compara con
+  // la cuenta del motor (festivos_colombia), con Semana Santa y los lunes festivos.
+  salida.plazos = await page.evaluate(() => {
+    const campo = document.getElementById('fechaGlosa');
+    const grande = document.getElementById('resFecha');
+    const out = {};
+    for (const d = new Date(2026, 0, 1); d.getFullYear() < 2029; d.setDate(d.getDate() + 1)) {
+      const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      campo.value = iso;
+      campo.dispatchEvent(new Event('change'));
+      out[iso] = grande.textContent;
+    }
+    return out;
+  });
+  await simular(page, base);
 
   // ── Las pestañas del sistema ──
   salida.pestanas = await page.evaluate(() => [...document.querySelectorAll('.tab-btn')].map((b) => b.getAttribute('aria-selected')));
@@ -163,6 +188,15 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
     }));
   }
   salida.focos = focos;
+  await ctx.close();
+
+  // ── Lo que queda, con el reloj puesto el 29-12-2026: el día que vence la del 4-12 ──
+  ({ ctx, page } = await abrir(nav, 1280, 900, new Date(2026, 11, 29, 10, 0, 0)));
+  salida.con_reloj = {
+    vence_hoy: (await simular(page, '2026-12-04')).alerta,
+    queda_uno: (await simular(page, '2026-12-07')).alerta,
+    ya_paso: (await simular(page, '2026-12-03')).alerta,
+  };
   await ctx.close();
 
   // ── El celular ──
@@ -403,12 +437,73 @@ class TestLaCalculadora:
         assert total == "$ 102.000.000", total
 
 
+_MESES = (
+    "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"
+).split()
+
+
+def _fecha_de(texto: str) -> date:
+    """«mar, 29 de diciembre de 2026» → date(2026, 12, 29)."""
+    m = re.search(r"(\d{1,2}) de (\w+) de (\d{4})", texto)
+    assert m, texto
+    return date(int(m[3]), _MESES.index(m[2]) + 1, int(m[1]))
+
+
+def _mas_habiles(desde: date, n: int) -> date:
+    """La cuenta del motor: n días hábiles después de `desde`, sin festivos."""
+    d = desde
+    while n:
+        d += timedelta(days=1)
+        if es_habil(d):
+            n -= 1
+    return d
+
+
 class TestElSimuladorDePlazos:
-    def test_quince_habiles_se_cuentan_como_dias_habiles(self, en_chromium):
-        # 4 de diciembre de 2026 + 15 días hábiles = 25 de diciembre de 2026.
-        assert en_chromium["plazo_esperado"] == "2026-12-25"
-        assert "25 de diciembre de 2026" in en_chromium["plazo"]["grande"]
-        assert "días hábiles" in en_chromium["plazo"]["alerta"]
+    def test_quince_habiles_sin_los_festivos(self, en_chromium):
+        # 4 de diciembre de 2026 + 15 días hábiles: el 8 y el 25 de diciembre son
+        # festivos, así que vence el 29. Hasta el 15-12-2026 la página decía el 25.
+        assert _mas_habiles(date(2026, 12, 4), 15) == date(2026, 12, 29)
+        assert "29 de diciembre de 2026" in en_chromium["plazo"]["grande"]
+
+    def test_el_plazo_de_cada_dia_es_el_del_motor(self, en_chromium):
+        """Los 1.096 días de 2026 a 2028: Semana Santa, los lunes de la Ley 51 de
+        1983 y diciembre. La página y el motor cuentan los festivos igual."""
+        plazos = en_chromium["plazos"]
+        assert len(plazos) == 1096
+        distintos = [
+            (iso, texto, _mas_habiles(date.fromisoformat(iso), 15).isoformat())
+            for iso, texto in plazos.items()
+            if _fecha_de(texto) != _mas_habiles(date.fromisoformat(iso), 15)
+        ]
+        assert not distintos, distintos[:5]
+
+    def test_la_alerta_se_mide_contra_el_dia_de_hoy(self, en_chromium):
+        """Con la fecha de hoy le quedan días; con una de 2020 el plazo ya pasó.
+        Antes se miraba con el 4-12-2026 fijo, y la prueba se caía sola el 26-12-2026."""
+        assert "Le quedan 15 días hábiles" in en_chromium["alerta_de_hoy"]
+        assert "Ese plazo ya pasó" in en_chromium["alerta_de_2020"]
+
+    def test_lo_que_queda_se_cuenta_desde_hoy(self, en_chromium):
+        """Una glosa de hace una semana ya gastó días. Hasta el 15-12-2026 también
+        decía «Le quedan 15 días hábiles», porque se contaba desde la notificación."""
+        hoy = date.fromisoformat(en_chromium["hoy"])
+        semana = date.fromisoformat(en_chromium["hace_una_semana"])
+        quedan = dias_habiles_entre(hoy, _mas_habiles(semana, 15))
+        assert 10 <= quedan < 15
+        assert f"Le quedan {quedan} días hábiles" in en_chromium["alerta_de_la_semana"]
+
+    def test_el_ultimo_dia_y_el_penultimo_lo_dicen_claro(self, en_chromium):
+        """Con el reloj en el 29-12-2026: la del 4-12 vence ese día, la del 7-12 al
+        siguiente y la del 3-12 ya pasó (venció el 28)."""
+        r = en_chromium["con_reloj"]
+        assert r["vence_hoy"].startswith("Hoy vence el plazo para responder."), r
+        assert r["queda_uno"].startswith("Le queda 1 día hábil para responder."), r
+        assert r["ya_paso"].startswith("Ese plazo ya pasó."), r
+
+    def test_la_ayuda_ya_no_pide_sumar_festivos_a_mano(self):
+        assert "sin los festivos de Colombia" in HTML
+        assert "súmele un día" not in HTML
 
 
 class TestLasPestanas:

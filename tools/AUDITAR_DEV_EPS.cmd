@@ -826,11 +826,19 @@ def _slot_vacio() -> dict:
     return {"json": None, "fv": None, "opf": [], "pde": [], "otros": [], "fev": [], "jsons": []}
 
 
+_EXT_RIPS = (".json", ".txt")
+
+
 def _clasificar_archivo(slot: dict, p: Path) -> None:
     ext = p.suffix.lower()
     up = p.name.upper()
-    if ext == ".json" and "RIPS" in up:
-        slot["json"] = slot["json"] or p
+    if ext in _EXT_RIPS and "RIPS" in up:
+        # El RIPS en .txt (con el JSON adentro) también vale (NE-18, 16-12-2026: así
+        # venía la muestra ENV-241772). Si la carpeta trae los dos, manda el .json.
+        if ext == ".json" and slot["json"] is not None and slot["json"].suffix.lower() != ".json":
+            slot["json"] = p
+        else:
+            slot["json"] = slot["json"] or p
         slot["jsons"].append(p)
     elif ext == ".pdf" and up.startswith(("FEV", "FVS")):
         # La factura electrónica: el formato 2026 la lee aparte (bloque FEV).
@@ -869,7 +877,7 @@ def _recolectar_carpeta(carpeta: Path, patron: re.Pattern, slot: dict) -> None:
                 continue  # adorno: una entrada que no se deja mirar se salta
             nombre = e.name
             ext = os.path.splitext(nombre)[1].lower()
-            if ext not in (".json", ".pdf"):
+            if ext not in (*_EXT_RIPS, ".pdf"):
                 continue
             if patron.search(nombre) or "HUS" not in nombre.upper():
                 _clasificar_archivo(slot, Path(e.path))
@@ -926,7 +934,7 @@ def indexar_arbol(base: Path, facturas_norm: set[str], etiqueta: str = "") -> di
         # ---- clasificar archivos de esta carpeta ----
         for fn in files:
             ext = os.path.splitext(fn)[1].lower()
-            if ext not in (".json", ".pdf"):
+            if ext not in (*_EXT_RIPS, ".pdf"):
                 continue
             hallada = next(iter(_facturas_en(fn, objetivo)), None)
             if hallada is None and "HUS" not in fn.upper():
@@ -1792,7 +1800,8 @@ def elegir_paquete(slot: dict, envio: str, mes_rad: str) -> dict:
         notas.append(f"{etiqueta} tomado de otra carpeta ({_paquete(lista[0]).name})")
         return [lista[0]]
 
-    jsons = del_paquete(slot["jsons"], "JSON")
+    # El .json antes que el .txt (NE-18): el orden de los demás no cambia.
+    jsons = del_paquete(sorted(slot["jsons"], key=lambda p: p.suffix.lower() != ".json"), "JSON")
     return {
         "paquete": paq,
         "fev": del_paquete(slot["fev"], "FEV"),

@@ -15,7 +15,8 @@ Lo que se comprueba aquí, con carpetas inventadas (ninguna factura ni paciente 
 - un PDF con forma de factura y un número parecido se anota como posible error de
   digitación;
 - el inventario de los archivos de la descarga de la acreencia;
-- no toca los originales ni la base, y el resumen para el chat no trae nombres (GC-03).
+- no toca los originales ni la base, y el resumen para el chat no trae nombres (GC-03);
+- (16-12) el número que Chrome pone en «Sin confirmar 123456.crdownload» no es una factura.
 """
 
 from __future__ import annotations
@@ -435,3 +436,31 @@ def test_la_base_se_abre_en_modo_de_solo_consulta(caso):
     with pytest.raises(sqlite3.OperationalError):
         con.execute("CREATE TABLE prueba (x)")
     con.close()
+
+
+@pytest.mark.parametrize(
+    "nombre, cuenta",
+    [
+        ("Sin confirmar 150000.crdownload", False),
+        ("Unconfirmed 150000.crdownload", False),
+        ("sin confirmar 150000.CRDOWNLOAD", False),
+        ("HISTORIA 150000.xlsx.crdownload", True),
+        ("ANEXOS 150000.zip", True),
+    ],
+)
+def test_el_numero_que_pone_chrome_no_es_una_factura(nombre, cuenta):
+    """Del NAS de Comparta llegaron 281 descargas con el nombre que Chrome le pone a lo que
+    nadie confirmó. Ese número lo pone Chrome al azar: no se busca como factura."""
+    zip_ = {
+        "archivo_id": 1,
+        "origen": 5,
+        "archivo": f"ENLACE_01/{nombre}",
+        "ruta_interna": "",
+        "nombre": nombre,
+        "extension": "zip",
+        "tamano": 10,
+        "nivel": 0,
+        "es_zip": True,
+    }
+    hallados = bp.por_el_nombre([], [zip_], {"150000"}, "804006936")
+    assert bool(hallados) is cuenta

@@ -69,6 +69,8 @@ from app.utils.html_a_texto import (
     extracto_del_dictamen,
     quitar_cuadros_de_trabajo,
 )
+from app.services.tramos import _NO_EXISTE
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/glosas", tags=["glosas"])
 
@@ -555,7 +557,7 @@ def historial_paginado(
     }
 
 
-@router.get("/exportar-json")
+@router.get("/exportar-json", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_json(
     eps: Optional[str] = None,
     estado: Optional[str] = None,
@@ -627,7 +629,7 @@ def exportar_json(
     )
 
 
-@router.get("/exportar-xlsx")
+@router.get("/exportar-xlsx", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_xlsx(
     eps: Optional[str] = None,
     estado: Optional[str] = None,
@@ -2832,107 +2834,38 @@ def facturas_pendientes_agrupadas(
     return {"total_facturas": len(resultado), "facturas": resultado[:limite]}
 
 
-@router.get("/mis-asignaciones")
-def mis_asignaciones(
-    response: Response,
-    todas: bool = False,
-    vista: Optional[str] = None,
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
-):
-    """Lista las glosas asignadas al usuario actual.
+#: Lo que `_mis_asignaciones_la_urgencia_y_la_vista` le devuelve a `mis_asignaciones`.
+_SALIDAS_DE_MIS_ASIGNACIONES_1 = (
+    "glosas",
+    "score_por_id",
+    "g",
+    "motivo",
+    "score",
+)
 
-    Los SUPER_ADMIN y COORDINADOR pueden pasar `?todas=true` para ver todas.
 
-    Sprint #5 — Vistas guardadas (`?vista=...`):
-      • `urgentes`        : score_urgencia >= 85 (vence pronto + alta cuantía)
-      • `vencen_hoy`      : dias_restantes <= 1 y no terminales
-      • `aprobadas`       : workflow_state == APROBADA (faltan radicar)
-      • `requieren_soportes`: estado == REQUIERE_SOPORTES
-      • `ta_sin_contrato` : codigo_glosa empieza por TA y EPS sin contrato
-      • `alta_cuantia`    : valor_objetado >= 5_000_000
-      • `respondidas`     : workflow_state RESPONDIDA / LEVANTADA / etc.
+def _mis_asignaciones_la_urgencia_y_la_vista(
+    *,
+    ESTADOS_YA_NO_PENDIENTES,
+    db,
+    dias_de,
+    glosas,
+    le_falta_contestar,
+    vista,
+    g=_NO_EXISTE,
+) -> dict:
+    """Mis asignaciones, 1 de 1: el puntaje de urgencia de cada glosa, el orden por urgencia y
+    la vista guardada que se aplica después.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `mis_asignaciones`, con sus comentarios y en
+    el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `mis_asignaciones` lee después.
     """
-    repo = GlosaRepository(db)
-    if todas and current_user.rol in ("SUPER_ADMIN", "COORDINADOR"):
-        from app.models.db import GlosaRecord as _GR
-
-        de_quien = _GR.estado.notin_(["LEVANTADA", "CONCILIADA", "DUPLICADA_OCULTA"])
-        consulta = db.query(_GR).filter(de_quien)
-        tope = 500
-        total = consulta.count()
-        from app.repositories.glosa_repository import orden_abiertas_primero
-
-        # Revisión en contra del 24-10-2026: el mismo orden que la lista del
-        # gestor, para que el aviso «primero las que no se han respondido» sea
-        # cierto también aquí.
-        glosas = consulta.order_by(*orden_abiertas_primero()).limit(tope).all()
-    else:
-        # Si el usuario pertenece a un equipo (ej. EQUIPO_ASEGURADORAS),
-        # agrupar asignaciones de todos los miembros del equipo.
-        equipo = getattr(current_user, "equipo", None)
-        emails_equipo = repo.emails_del_mismo_equipo(equipo) if equipo else None
-        tope = 200
-        glosas = repo.listar_por_gestor(
-            current_user.email,
-            current_user.nombre,
-            limit=tope,
-            emails_equipo=emails_equipo,
-        )
-        total = repo.contar_por_gestor(current_user.email, current_user.nombre, emails_equipo)
-        from sqlalchemy import or_ as _or
-
-        de_quien = _or(
-            *repo._condiciones_de_gestor(current_user.email, current_user.nombre, emails_equipo)
-        )
-    # 24-10-2026: la lista tiene un tope; si hay más asignadas, la pantalla lo
-    # dice en vez de dar a entender que eso es todo (inventario del 24-10).
-    response.headers["X-Total-Asignadas"] = str(total)
-    response.headers["X-Tope-Asignadas"] = str(tope)
-
-    # Revisión en contra del 24-10-2026: las gemelas ya cerradas de las
-    # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
-    # del tope; si no, una glosa ya contestada salía en Pendientes.
-    glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
-    from app.repositories.glosa_repository import ESTADOS_YA_NO_PENDIENTES, le_falta_contestar
-
-    # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
-    # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
-    # ya está RESPONDIDA, otra fila duplicada antigua RADICADA no
-    # debe seguir apareciendo en pendientes — eso pasaba con
-    # glosas creadas antes del fix anti-dup (commit d8b1d53).
-    visto = {}
-    for g in glosas:
-        clave = (
-            (g.factura or "").strip().upper(),
-            (g.codigo_glosa or "").strip().upper(),
-            (getattr(g, "cups_servicio", None) or "").strip().upper(),
-            (g.etapa or "").strip().upper(),
-        )
-        prev = visto.get(clave)
-        if prev is None:
-            visto[clave] = g
-            continue
-        # Si una versión ya no está pendiente (respondida, radicada en la entidad,
-        # conciliada…), esa gana sobre la abierta. Caso contrario gana la más reciente.
-        prev_es_terminal = not le_falta_contestar(prev)
-        cur_es_terminal = not le_falta_contestar(g)
-        if cur_es_terminal and not prev_es_terminal:
-            visto[clave] = g
-        elif (cur_es_terminal == prev_es_terminal) and (
-            g.creado_en and prev.creado_en and g.creado_en > prev.creado_en
-        ):
-            visto[clave] = g
-    glosas = list(visto.values())
-
-    # 24-10-2026: los días y el color, al día de hoy y con la misma regla de
-    # Vencimientos (vencimiento_dinamico.dias_vivos). Antes se leía la columna
-    # guardada al importar, que queda congelada: una glosa vencida se veía en
-    # «Óptimo» en la bandeja y CRÍTICA en Vencimientos.
-    from app.services.recepcion_service import _semaforo
-    from app.services.vencimiento_dinamico import dias_vivos
-
-    dias_de = {g.id: dias_vivos(g) for g in glosas}
+    # Lo que no existía en `mis_asignaciones` tampoco existe aquí.
+    if g is _NO_EXISTE:
+        del g
 
     # R-UI 27-abr-2026: scoring de urgencia para priorización automática.
     # El gestor abre Mis glosas y ve PRIMERO lo que necesita atención
@@ -3044,6 +2977,131 @@ def mis_asignaciones(
             return True
 
         glosas = [g for g in glosas if _matches(g)]
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_MIS_ASIGNACIONES_1}
+
+
+@router.get("/mis-asignaciones")
+def mis_asignaciones(
+    response: Response,
+    todas: bool = False,
+    vista: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Lista las glosas asignadas al usuario actual.
+
+    Los SUPER_ADMIN y COORDINADOR pueden pasar `?todas=true` para ver todas.
+
+    Sprint #5 — Vistas guardadas (`?vista=...`):
+      • `urgentes`        : score_urgencia >= 85 (vence pronto + alta cuantía)
+      • `vencen_hoy`      : dias_restantes <= 1 y no terminales
+      • `aprobadas`       : workflow_state == APROBADA (faltan radicar)
+      • `requieren_soportes`: estado == REQUIERE_SOPORTES
+      • `ta_sin_contrato` : codigo_glosa empieza por TA y EPS sin contrato
+      • `alta_cuantia`    : valor_objetado >= 5_000_000
+      • `respondidas`     : workflow_state RESPONDIDA / LEVANTADA / etc.
+    """
+    repo = GlosaRepository(db)
+    if todas and current_user.rol in ("SUPER_ADMIN", "COORDINADOR"):
+        from app.models.db import GlosaRecord as _GR
+
+        de_quien = _GR.estado.notin_(["LEVANTADA", "CONCILIADA", "DUPLICADA_OCULTA"])
+        consulta = db.query(_GR).filter(de_quien)
+        tope = 500
+        total = consulta.count()
+        from app.repositories.glosa_repository import orden_abiertas_primero
+
+        # Revisión en contra del 24-10-2026: el mismo orden que la lista del
+        # gestor, para que el aviso «primero las que no se han respondido» sea
+        # cierto también aquí.
+        glosas = consulta.order_by(*orden_abiertas_primero()).limit(tope).all()
+    else:
+        # Si el usuario pertenece a un equipo (ej. EQUIPO_ASEGURADORAS),
+        # agrupar asignaciones de todos los miembros del equipo.
+        equipo = getattr(current_user, "equipo", None)
+        emails_equipo = repo.emails_del_mismo_equipo(equipo) if equipo else None
+        tope = 200
+        glosas = repo.listar_por_gestor(
+            current_user.email,
+            current_user.nombre,
+            limit=tope,
+            emails_equipo=emails_equipo,
+        )
+        total = repo.contar_por_gestor(current_user.email, current_user.nombre, emails_equipo)
+        from sqlalchemy import or_ as _or
+
+        de_quien = _or(
+            *repo._condiciones_de_gestor(current_user.email, current_user.nombre, emails_equipo)
+        )
+    # 24-10-2026: la lista tiene un tope; si hay más asignadas, la pantalla lo
+    # dice en vez de dar a entender que eso es todo (inventario del 24-10).
+    response.headers["X-Total-Asignadas"] = str(total)
+    response.headers["X-Tope-Asignadas"] = str(tope)
+
+    # Revisión en contra del 24-10-2026: las gemelas ya cerradas de las
+    # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
+    # del tope; si no, una glosa ya contestada salía en Pendientes.
+    glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
+    from app.repositories.glosa_repository import ESTADOS_YA_NO_PENDIENTES, le_falta_contestar
+
+    # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
+    # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
+    # ya está RESPONDIDA, otra fila duplicada antigua RADICADA no
+    # debe seguir apareciendo en pendientes — eso pasaba con
+    # glosas creadas antes del fix anti-dup (commit d8b1d53).
+    visto = {}
+    for g in glosas:
+        clave = (
+            (g.factura or "").strip().upper(),
+            (g.codigo_glosa or "").strip().upper(),
+            (getattr(g, "cups_servicio", None) or "").strip().upper(),
+            (g.etapa or "").strip().upper(),
+        )
+        prev = visto.get(clave)
+        if prev is None:
+            visto[clave] = g
+            continue
+        # Si una versión ya no está pendiente (respondida, radicada en la entidad,
+        # conciliada…), esa gana sobre la abierta. Caso contrario gana la más reciente.
+        prev_es_terminal = not le_falta_contestar(prev)
+        cur_es_terminal = not le_falta_contestar(g)
+        if cur_es_terminal and not prev_es_terminal:
+            visto[clave] = g
+        elif (cur_es_terminal == prev_es_terminal) and (
+            g.creado_en and prev.creado_en and g.creado_en > prev.creado_en
+        ):
+            visto[clave] = g
+    glosas = list(visto.values())
+
+    # 24-10-2026: los días y el color, al día de hoy y con la misma regla de
+    # Vencimientos (vencimiento_dinamico.dias_vivos). Antes se leía la columna
+    # guardada al importar, que queda congelada: una glosa vencida se veía en
+    # «Óptimo» en la bandeja y CRÍTICA en Vencimientos.
+    from app.services.recepcion_service import _semaforo
+    from app.services.vencimiento_dinamico import dias_vivos
+
+    dias_de = {g.id: dias_vivos(g) for g in glosas}
+
+    # Fase 2b: movido tal cual a `_mis_asignaciones_la_urgencia_y_la_vista`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _mis_asignaciones_1 = _mis_asignaciones_la_urgencia_y_la_vista(
+        ESTADOS_YA_NO_PENDIENTES=ESTADOS_YA_NO_PENDIENTES,
+        db=db,
+        dias_de=dias_de,
+        glosas=glosas,
+        le_falta_contestar=le_falta_contestar,
+        vista=vista,
+        g=locals().get("g", _NO_EXISTE),
+    )
+    glosas = _mis_asignaciones_1["glosas"]
+    score_por_id = _mis_asignaciones_1["score_por_id"]
+    if _mis_asignaciones_1["g"] is not _NO_EXISTE:
+        g = _mis_asignaciones_1["g"]
+    if _mis_asignaciones_1["motivo"] is not _NO_EXISTE:
+        motivo = _mis_asignaciones_1["motivo"]
+    if _mis_asignaciones_1["score"] is not _NO_EXISTE:
+        score = _mis_asignaciones_1["score"]
 
     from app.services.resolver_entidad import resolver_entidad_mostrar
 
@@ -3193,7 +3251,7 @@ def actualizar_estado(
     return {"message": "Estado actualizado", "glosa": glosa}
 
 
-@router.get("/exportar-resumen-eps.csv")
+@router.get("/exportar-resumen-eps.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_resumen_eps_csv(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
@@ -3297,7 +3355,7 @@ def exportar_resumen_eps_csv(
     )
 
 
-@router.get("/exportar-paquete-multi.zip")
+@router.get("/exportar-paquete-multi.zip", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def exportar_paquete_multi_zip(
     ids: str = Query(..., description="IDs CSV, ej '1,2,3'"),
     db: Session = Depends(get_db),
@@ -3391,7 +3449,7 @@ def exportar_paquete_multi_zip(
 TOPE_DEL_CONSOLIDADO = 1500
 
 
-@router.get("/lote/consolidado.pdf")
+@router.get("/lote/consolidado.pdf", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def descargar_consolidado_de_la_factura(
     ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 1.500)"),
     db: Session = Depends(get_db),
@@ -3492,7 +3550,7 @@ def io_consolidado(datos: bytes):
     yield datos
 
 
-@router.get("/lote/pdf-zip")
+@router.get("/lote/pdf-zip", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def exportar_pdfs_radicables_zip(
     ids: str = Query(..., description="IDs CSV, ej '1,2,3' (máx 50)"),
     db: Session = Depends(get_db),
@@ -4465,7 +4523,7 @@ def marcar_radicada(
     }
 
 
-@router.post("/{glosa_id}/carpeta-gi")
+@router.post("/{glosa_id}/carpeta-gi", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def carpeta_del_gi(
     glosa_id: int,
     consecutivo: str = Form(...),
@@ -4726,7 +4784,11 @@ def como_va_el_robot(
 _PESO_MAXIMO_DE_LA_NOTIFICACION = 20 * 1024 * 1024
 
 
-@router.post("/{glosa_id}/salud-total/archivo", response_model=ArchivoDeSaludTotalOut)
+@router.post(
+    "/{glosa_id}/salud-total/archivo",
+    response_model=ArchivoDeSaludTotalOut,
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 async def archivo_de_salud_total(
     glosa_id: int,
     notificacion: UploadFile = File(...),
@@ -4829,7 +4891,11 @@ async def subir_a_salud_total(
     return r.para_la_ventana()
 
 
-@router.post("/{glosa_id}/sanitas/excel", response_model=ExcelDeSanitasOut)
+@router.post(
+    "/{glosa_id}/sanitas/excel",
+    response_model=ExcelDeSanitasOut,
+    dependencies=[Depends(tope_por_minuto("60/minute"))],
+)
 async def excel_de_sanitas(
     glosa_id: int,
     excel: UploadFile = File(...),
@@ -5380,7 +5446,7 @@ def bulk_auto_asignar(current_user: UsuarioRecord = Depends(get_coordinador_o_ad
     raise HTTPException(status_code=409, detail=MENSAJE_AUTO_BALANCEAR_APAGADO)
 
 
-@router.post("/bulk/exportar-csv")
+@router.post("/bulk/exportar-csv", dependencies=[Depends(tope_por_minuto("30/minute"))])
 def bulk_exportar_csv(
     data: BulkIdsInput,
     db: Session = Depends(get_db),
@@ -6299,7 +6365,9 @@ def cancelar_lote(
     return {"ok": True, "lote_id": lote_id, "estado": "CANCELADO"}
 
 
-@router.get("/importar-masiva/lote/{lote_id}/exportar")
+@router.get(
+    "/importar-masiva/lote/{lote_id}/exportar", dependencies=[Depends(tope_por_minuto("30/minute"))]
+)
 def exportar_lote_csv(
     lote_id: int,
     db: Session = Depends(get_db),
@@ -6374,7 +6442,7 @@ def exportar_lote_csv(
     )
 
 
-@router.get("/importar-masiva/plantilla.csv")
+@router.get("/importar-masiva/plantilla.csv", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_plantilla_masiva():
     """IM F2: descarga plantilla CSV con headers correctos y 3 filas
     ejemplo. El usuario abre con Excel, llena las filas, exporta como
@@ -7138,7 +7206,10 @@ def estado_importacion_recepcion(
     }
 
 
-@router.get("/importar-recepcion/{rec_id}/excel-respuesta")
+@router.get(
+    "/importar-recepcion/{rec_id}/excel-respuesta",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
+)
 def descargar_excel_respuesta_recepcion(
     rec_id: int,
     db: Session = Depends(get_db),
@@ -7200,7 +7271,10 @@ def descargar_excel_respuesta_recepcion(
     )
 
 
-@router.get("/importar-recepcion/{rec_id}/excel-radicable")
+@router.get(
+    "/importar-recepcion/{rec_id}/excel-radicable",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
+)
 def descargar_excel_radicable_recepcion(
     rec_id: int,
     db: Session = Depends(get_db),
@@ -7913,32 +7987,161 @@ async def reanalizar_glosa(
     return await _reanalizar_impl(glosa_id, data, db, current_user)
 
 
-async def _reanalizar_impl(
-    glosa_id: int,
-    data: ReanalizarRequest,
-    db: Session,
-    current_user: UsuarioRecord,
-    al_esperar_el_indice=None,
-    al_leer_los_soportes=None,
+#: Lo que `_reanalizar_guardar_el_escrito` le devuelve a `_reanalizar_impl`.
+_SALIDAS_DE_REANALIZAR_2 = ("plata",)
+
+
+def _reanalizar_guardar_el_escrito(
+    *,
+    current_user,
+    data,
+    db,
+    glosa,
+    modo_pedido,
+    resultado,
+    solo_diagnostico,
+    texto_para_ia,
+    valor_anterior,
+    glosa_input=_NO_EXISTE,
 ) -> dict:
-    """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
+    """Re-analizar, 2 de 2: la plata con la misma regla de /analizar, el escrito nuevo en la
+    misma fila (sin crear otra), el veredicto con su huella, la versión y la auditoría.
 
-    `al_esperar_el_indice(segundos)`: se llama mientras el motor recorre el
-    servidor de soportes (recién arrancado puede tardar minutos), para que
-    quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
-    los soportes de la factura, que con los folios tarda 1 o 2 minutos.
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_reanalizar_impl`, con sus comentarios y en
+    el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_reanalizar_impl` lee después.
     """
-    # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
-    # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
-    # medir: `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` no lo veía.
-    from app.services import tiempos_del_analisis
+    # Lo que no existía en `_reanalizar_impl` tampoco existe aquí.
+    if glosa_input is _NO_EXISTE:
+        del glosa_input
+    # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
+    # el estado, el código y el papel de aceptación salen de aquí.
+    from app.api.routers.analizar import _plata_del_escrito
 
-    req_id = set_request_id()
-    _cronometro = tiempos_del_analisis.empezar()
-    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
-    if not glosa:
-        raise HTTPException(404, "Glosa no encontrada")
+    if solo_diagnostico:
+        plata = {
+            "dictamen_final": resultado.dictamen,
+            "val_ac": valor_anterior,
+            "tipo_final": resultado.tipo,
+            "cod_resp_acept": None,
+            "estado": glosa.estado,
+        }
+    else:
+        plata = _plata_del_escrito(
+            resultado,
+            glosa_input,
+            eps=glosa.eps or "",
+            valor_aceptado=glosa_input.valor_aceptado,
+            tabla_excel=texto_para_ia,
+            # La plata y el papel de aceptación siguen como antes, sin el texto
+            # de los soportes: lo que cambió el 18-11 es lo que lee la IA.
+            contexto_pdf="",
+            req_id=f"reanalizar-{glosa.id}",
+            db=db,
+            con_banner_tarifa=False,
+            objetado_guardado=float(glosa.valor_objetado or 0),
+            # Ya se frenó lo pedido antes de llamar a la IA
+            # (`_frenar_plata_del_reanalisis`); lo guardado no se frena.
+            frenar_lo_pedido=False,
+        )
 
+    # Sobreescribir dictamen + metadata. NO crear nueva fila.
+    from datetime import datetime, timezone as _tz
+
+    glosa.dictamen = plata["dictamen_final"]
+    estado_anterior = glosa.estado
+    if not solo_diagnostico:
+        # Cuarta revisión del 19-10: lo objetado con que se decidió la plata
+        # queda en la fila si estaba en $0, como en el anti-duplicado de
+        # /analizar. El clon de una glosa (objetado $0 y el texto copiado)
+        # quedaba ACEPTADA con $804.000 aceptados y $0 objetados, y así salía
+        # en el Excel del DGH. Un objetado guardado no se pisa: manda.
+        if float(glosa.valor_objetado or 0) <= 0 and plata["val_obj_leido"] > 0:
+            glosa.valor_objetado = plata["val_obj_leido"]
+        glosa.valor_aceptado = plata["val_ac"]
+        _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+        _codigo_nuevo = _cod.group(0) if _cod else plata["cod_resp_acept"]
+        cambiar_lo_que_no_es_el_papel(
+            glosa,
+            estado=_estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
+            codigo=_codigo_nuevo,
+        )
+    glosa.dictamen_generado_en = datetime.now(_tz.utc)
+    glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None
+    glosa.modelo_ia = resultado.modelo_ia
+    if hasattr(glosa, "score"):
+        glosa.score = resultado.score
+    glosa.actualizado_en = ahora_utc()
+    # El LISTO / NO LISTO con la huella del escrito (29-10-2026, paso 3.1).
+    from app.services import veredicto_guardado
+
+    veredicto_guardado.guardar(glosa, resultado, plata["dictamen_final"])
+    db.commit()
+    db.refresh(glosa)
+
+    # Snapshot del dictamen como nueva versión
+    try:
+        from app.api.routers.versiones import guardar_version
+
+        guardar_version(
+            db=db,
+            glosa_id=glosa.id,
+            dictamen_html=plata["dictamen_final"],
+            accion="REANALIZAR",
+            autor_email=current_user.email,
+        )
+    except Exception as _e:
+        logger.warning(f"No se pudo guardar version: {_e}")
+
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="REANALIZAR_GLOSA",
+        tabla="glosas",
+        registro_id=glosa.id,
+        campo="valor_aceptado",
+        valor_anterior=str(valor_anterior),
+        valor_nuevo=str(plata["val_ac"]),
+        detalle=(
+            f"tono={data.tono} modo={modo_pedido} estado={estado_anterior}->{glosa.estado} "
+            f"codigo={glosa.codigo_respuesta or ''}"
+        ),
+    )
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_REANALIZAR_2}
+
+
+#: Lo que `_reanalizar_el_texto_el_modo_y_la_plata` le devuelve a `_reanalizar_impl`.
+_SALIDAS_DE_REANALIZAR_1 = (
+    "GlosaInput",
+    "etapa_del_reanalisis",
+    "modo_pedido",
+    "parcial_pedida",
+    "solo_diagnostico",
+    "texto_para_ia",
+    "valor_anterior",
+    "valor_para_el_motor",
+)
+
+
+def _reanalizar_el_texto_el_modo_y_la_plata(
+    *,
+    current_user,
+    data,
+    db,
+    glosa,
+) -> dict:
+    """Re-analizar, 1 de 2: el texto que recibe la IA, lo que pidió el gestor (el modo y el
+    valor), el freno de la plata, la preferencia de la IA y la etapa con que se rehace.
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `_reanalizar_impl`, con sus comentarios y en
+    el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `_reanalizar_impl` lee después.
+    """
     # R-UI 27-abr-2026: si falta texto_glosa_original (glosa importada
     # masivamente), construirlo on-the-fly con los datos disponibles.
     # Excepción: glosas legacy con EPS/etapa inválidas no se pueden reanalizar.
@@ -8044,7 +8247,7 @@ async def _reanalizar_impl(
     )
 
     # Construir GlosaInput a partir de los campos persistidos
-    from app.models.schemas import GlosaInput
+    from app.models.schemas import GlosaInput  # noqa: F401 (sale del tramo por _SALIDAS_DE_REANALIZAR_1)
 
     # 17-11-2026 (P-221, decisión de Yesid): una glosa que la entidad ratificó
     # se rehace como ratificación, aunque tenga guardada «RESPUESTA A GLOSA»
@@ -8052,6 +8255,52 @@ async def _reanalizar_impl(
     # le cambiaba el texto de ratificada por una defensa de respuesta inicial.
     # «Auditoría previa» no es una respuesta: sigue con la etapa guardada.
     etapa_del_reanalisis = etapa_para_rehacer(glosa, solo_diagnostico=solo_diagnostico)
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_REANALIZAR_1}
+
+
+async def _reanalizar_impl(
+    glosa_id: int,
+    data: ReanalizarRequest,
+    db: Session,
+    current_user: UsuarioRecord,
+    al_esperar_el_indice=None,
+    al_leer_los_soportes=None,
+) -> dict:
+    """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
+
+    `al_esperar_el_indice(segundos)`: se llama mientras el motor recorre el
+    servidor de soportes (recién arrancado puede tardar minutos), para que
+    quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
+    los soportes de la factura, que con los folios tarda 1 o 2 minutos.
+    """
+    # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
+    # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
+    # medir: `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` no lo veía.
+    from app.services import tiempos_del_analisis
+
+    req_id = set_request_id()
+    _cronometro = tiempos_del_analisis.empezar()
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+
+    # Fase 2b: movido tal cual a `_reanalizar_el_texto_el_modo_y_la_plata`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _reanalizar_1 = _reanalizar_el_texto_el_modo_y_la_plata(
+        current_user=current_user,
+        data=data,
+        db=db,
+        glosa=glosa,
+    )
+    GlosaInput = _reanalizar_1["GlosaInput"]
+    etapa_del_reanalisis = _reanalizar_1["etapa_del_reanalisis"]
+    modo_pedido = _reanalizar_1["modo_pedido"]
+    parcial_pedida = _reanalizar_1["parcial_pedida"]
+    solo_diagnostico = _reanalizar_1["solo_diagnostico"]
+    texto_para_ia = _reanalizar_1["texto_para_ia"]
+    valor_anterior = _reanalizar_1["valor_anterior"]
+    valor_para_el_motor = _reanalizar_1["valor_para_el_motor"]
     try:
         glosa_input = GlosaInput(
             eps=glosa.eps or "",
@@ -8170,99 +8419,22 @@ async def _reanalizar_impl(
     # pero aquí eso no se guarda ni se devuelve: no llegaba a ningún lado
     # (revisado el 19-11-2026).
 
-    # La plata, con la MISMA regla de /analizar (MP-08): el valor aceptado,
-    # el estado, el código y el papel de aceptación salen de aquí.
-    from app.api.routers.analizar import _plata_del_escrito
-
-    if solo_diagnostico:
-        plata = {
-            "dictamen_final": resultado.dictamen,
-            "val_ac": valor_anterior,
-            "tipo_final": resultado.tipo,
-            "cod_resp_acept": None,
-            "estado": glosa.estado,
-        }
-    else:
-        plata = _plata_del_escrito(
-            resultado,
-            glosa_input,
-            eps=glosa.eps or "",
-            valor_aceptado=glosa_input.valor_aceptado,
-            tabla_excel=texto_para_ia,
-            # La plata y el papel de aceptación siguen como antes, sin el texto
-            # de los soportes: lo que cambió el 18-11 es lo que lee la IA.
-            contexto_pdf="",
-            req_id=f"reanalizar-{glosa.id}",
-            db=db,
-            con_banner_tarifa=False,
-            objetado_guardado=float(glosa.valor_objetado or 0),
-            # Ya se frenó lo pedido antes de llamar a la IA
-            # (`_frenar_plata_del_reanalisis`); lo guardado no se frena.
-            frenar_lo_pedido=False,
-        )
-
-    # Sobreescribir dictamen + metadata. NO crear nueva fila.
-    from datetime import datetime, timezone as _tz
-
-    glosa.dictamen = plata["dictamen_final"]
-    estado_anterior = glosa.estado
-    if not solo_diagnostico:
-        # Cuarta revisión del 19-10: lo objetado con que se decidió la plata
-        # queda en la fila si estaba en $0, como en el anti-duplicado de
-        # /analizar. El clon de una glosa (objetado $0 y el texto copiado)
-        # quedaba ACEPTADA con $804.000 aceptados y $0 objetados, y así salía
-        # en el Excel del DGH. Un objetado guardado no se pisa: manda.
-        if float(glosa.valor_objetado or 0) <= 0 and plata["val_obj_leido"] > 0:
-            glosa.valor_objetado = plata["val_obj_leido"]
-        glosa.valor_aceptado = plata["val_ac"]
-        _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
-        _codigo_nuevo = _cod.group(0) if _cod else plata["cod_resp_acept"]
-        cambiar_lo_que_no_es_el_papel(
-            glosa,
-            estado=_estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
-            codigo=_codigo_nuevo,
-        )
-    glosa.dictamen_generado_en = datetime.now(_tz.utc)
-    glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None
-    glosa.modelo_ia = resultado.modelo_ia
-    if hasattr(glosa, "score"):
-        glosa.score = resultado.score
-    glosa.actualizado_en = ahora_utc()
-    # El LISTO / NO LISTO con la huella del escrito (29-10-2026, paso 3.1).
-    from app.services import veredicto_guardado
-
-    veredicto_guardado.guardar(glosa, resultado, plata["dictamen_final"])
-    db.commit()
-    db.refresh(glosa)
-
-    # Snapshot del dictamen como nueva versión
-    try:
-        from app.api.routers.versiones import guardar_version
-
-        guardar_version(
-            db=db,
-            glosa_id=glosa.id,
-            dictamen_html=plata["dictamen_final"],
-            accion="REANALIZAR",
-            autor_email=current_user.email,
-        )
-    except Exception as _e:
-        logger.warning(f"No se pudo guardar version: {_e}")
-
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="REANALIZAR_GLOSA",
-        tabla="glosas",
-        registro_id=glosa.id,
-        campo="valor_aceptado",
-        valor_anterior=str(valor_anterior),
-        valor_nuevo=str(plata["val_ac"]),
-        detalle=(
-            f"tono={data.tono} modo={modo_pedido} estado={estado_anterior}->{glosa.estado} "
-            f"codigo={glosa.codigo_respuesta or ''}"
-        ),
+    # Fase 2b: movido tal cual a `_reanalizar_guardar_el_escrito`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _reanalizar_2 = _reanalizar_guardar_el_escrito(
+        current_user=current_user,
+        data=data,
+        db=db,
+        glosa=glosa,
+        modo_pedido=modo_pedido,
+        resultado=resultado,
+        solo_diagnostico=solo_diagnostico,
+        texto_para_ia=texto_para_ia,
+        valor_anterior=valor_anterior,
+        glosa_input=locals().get("glosa_input", _NO_EXISTE),
     )
+    if _reanalizar_2["plata"] is not _NO_EXISTE:
+        plata = _reanalizar_2["plata"]
 
     tiempos_del_analisis.tramo("guardar")
     logger.info(f"[{req_id}] Re-análisis {_cronometro.renglon()}")
@@ -8357,7 +8529,9 @@ def clonar_glosa(
     }
 
 
-@router.get("/{glosa_id}/paquete-evidencia.json")
+@router.get(
+    "/{glosa_id}/paquete-evidencia.json", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
 def descargar_paquete_evidencia(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -8538,7 +8712,7 @@ def obtener_firma_dictamen(
     }
 
 
-@router.get("/{glosa_id}/dictamen.txt")
+@router.get("/{glosa_id}/dictamen.txt", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_dictamen_txt(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -8609,7 +8783,7 @@ def descargar_dictamen_txt(
     )
 
 
-@router.get("/{glosa_id}/dictamen.pdf")
+@router.get("/{glosa_id}/dictamen.pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_dictamen_pdf_radicable(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -8820,7 +8994,7 @@ def stats_por_eps(
     }
 
 
-@router.get("/{glosa_id}/dictamen.md")
+@router.get("/{glosa_id}/dictamen.md", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_dictamen_markdown(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -10802,7 +10976,7 @@ def recomendaciones_glosa(
     }
 
 
-@router.get("/{glosa_id}/resumen-pdf")
+@router.get("/{glosa_id}/resumen-pdf", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def resumen_pdf_glosa(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -10926,7 +11100,9 @@ def resumen_pdf_glosa(
     )
 
 
-@router.get("/{glosa_id}/exportar-evidencia.zip")
+@router.get(
+    "/{glosa_id}/exportar-evidencia.zip", dependencies=[Depends(tope_por_minuto("60/minute"))]
+)
 def exportar_evidencia_zip(
     glosa_id: int,
     db: Session = Depends(get_db),

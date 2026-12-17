@@ -30,6 +30,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[2]
 INDEX = RAIZ / "static" / "index.html"
 HTML = INDEX.read_text(encoding="utf-8")
+CSP = (RAIZ / "static" / "csp-analizar.js").read_text(encoding="utf-8")
 
 PROVEEDORES = ("Groq", "Claude", "Anthropic", "Gemini", "tokens")
 
@@ -228,7 +229,7 @@ class TestLaFacturaDelTexto:
             tmp_path,
         )
         assert "¿Es la factura <b>HUS0000541440</b>?" in html
-        assert "paUsarFactura('HUS0000541440')" in html
+        assert 'data-pa-accion="usar-factura" data-pa-dato="HUS0000541440"' in html
 
 
 class TestLasPastillas:
@@ -373,9 +374,34 @@ class TestEnElCodigo:
     def panel(self):
         return HTML.split('id="p-analizar"', 1)[1].split("<!-- DASHBOARD -->", 1)[0]
 
+    def test_la_pantalla_no_tiene_manejadores_en_linea(self, panel):
+        """La CSP estricta bloquea onclick/oninput/etc. escritos en el HTML."""
+        assert not re.search(r"\son[a-z]+\s*=\s*[\"']", panel, re.I)
+        assert 'src="/static/csp-analizar.js"' in HTML
+
+    def test_los_conceptos_de_la_factura_no_tienen_manejadores_en_linea(self):
+        """Se pintan al buscar la factura: sus botones van por delegación, como el resto."""
+        assert 'data-pa-accion="cargar-concepto"' in HTML
+        assert 'data-pa-accion="modo-concepto"' in HTML
+        assert 'data-pa-cambio="valor-parcial"' in HTML
+        assert 'data-pa-accion="responder-todos-conceptos"' in HTML
+        assert 'data-pa-accion="ocultar-conceptos"' in HTML
+        assert 'data-pa-accion="ver-glosa"' in HTML
+        assert 'onclick="cargarConceptoDeFactura' not in HTML
+        assert 'onchange="setValorParcial' not in HTML
+        assert "'responder-todos-conceptos': function" in CSP
+        assert "'valor-parcial': function" in CSP
+
+    def test_el_menu_que_abre_analizar_no_tiene_onclick(self):
+        """El botón del menú lateral que lleva a esta pantalla también va por delegación."""
+        assert 'data-pa-accion="sidebar-tab" data-pa-dato="analizar"' in HTML
+        assert "sidebarTab(this,'analizar')" not in HTML
+        assert "'sidebar-tab': function" in CSP
+
     def test_la_flecha_de_la_caja_es_el_boton_de_analizar(self, panel):
         caja = panel.split('id="pa-caja"', 1)[1].split('id="pa-menu-mas"', 1)[0]
-        assert 'id="btn-analizar" onclick="paEnviar()"' in caja
+        assert 'id="btn-analizar" data-pa-accion="enviar"' in caja
+        assert "enviar: function" in CSP and "paEnviar();" in CSP
 
     def test_con_todos_los_campos_abiertos_analiza_de_una(self):
         cuerpo = HTML.split("function paEnviar(){", 1)[1].split("\n}\n", 1)[0]
@@ -384,9 +410,10 @@ class TestEnElCodigo:
     def test_la_guia_completa_ya_no_arranca_sola(self):
         assert "if(document.getElementById('pa-guia')) paGuiaArrancar();" not in HTML
         menu = HTML.split('id="pa-menu-mas"', 1)[1].split('id="pa-menu-modelo"', 1)[0]
-        assert "paGuiaArrancar();" in menu, (
+        assert 'data-pa-accion="guia"' in menu, (
             "La guía completa tiene que seguir a un clic, en el «+»."
         )
+        assert "paGuiaArrancar();" in CSP
 
     def test_el_tablero_de_la_derecha_ya_no_esta(self, panel):
         """Las cifras del mes, entidades, causales y el «Copilot» viven en
@@ -410,13 +437,8 @@ class TestEnElCodigo:
         )
 
     def test_los_atajos_del_inicio_siguen(self, panel):
-        for f in (
-            "prepararElDia()",
-            "verBorradoresAutoPilot()",
-            "verBandejaEsperaEPS()",
-            "'/importar-recepcion'",
-        ):
-            assert f in panel, f
+        for accion in ("preparar-dia", "borradores", "espera-eps", "importar-recepcion"):
+            assert f'data-pa-accion="{accion}"' in panel, accion
 
     def test_la_lectura_avanzada_de_pago_es_solo_del_administrador(self, panel):
         """G-24 (30-09): no se gasta en IA de pago hasta que el motor funcione."""
@@ -534,9 +556,11 @@ class TestLaGlosaAbiertaDesdeMisGlosas:
         )
         assert "Glosa #7 abierta" in html and "valor aceptado que se ve aquí" in html
         for paso in ("factura", "fechas", "etapa"):
-            assert "paEditar('" + paso + "')" not in html, paso
-        assert "paEditar('valor')" in html, "El valor viaja en el re-análisis (MP-08)."
-        assert "paEditar('tono')" in html, "El tono también."
+            assert 'data-pa-accion="editar" data-pa-dato="' + paso + '"' not in html, paso
+        assert 'data-pa-accion="editar" data-pa-dato="valor"' in html, (
+            "El valor viaja en el re-análisis (MP-08)."
+        )
+        assert 'data-pa-accion="editar" data-pa-dato="tono"' in html, "El tono también."
 
     def test_el_reanalisis_manda_lo_que_se_ve(self):
         cuerpo = self._reanalizar()
@@ -688,7 +712,7 @@ class TestOtraGlosaNoHeredaLaEntidad:
             "La glosa dice <b>COOSALUD</b> y la entidad elegida es <b>DISPENSARIO MEDICO</b>"
             in html
         )
-        assert "paUsarEntidad('COOSALUD')" in html
+        assert 'data-pa-accion="usar-entidad" data-pa-dato="COOSALUD"' in html
 
     def test_el_recuadro_del_contrato_se_pide_otra_vez_si_cambia_la_entidad(self):
         cuerpo = HTML.split("async function paPreviewLive(){", 1)[1].split("\n}\n", 1)[0]
@@ -697,7 +721,7 @@ class TestOtraGlosaNoHeredaLaEntidad:
         assert "paPreviewLiveDebounced()" in pintar
 
     def test_la_caja_avisa_cuando_llega_otra_glosa(self):
-        assert 'oninput="paCambioDeTexto(event); ' in HTML
+        assert "conectar('f-glosa', 'input'" in CSP and "paCambioDeTexto(ev);" in CSP
         cuerpo = HTML.split("function paCambioDeTexto(ev){", 1)[1].split("\n}\n", 1)[0]
         assert "paOlvidarLaGlosaAnterior();" in cuerpo
         limpia = HTML.split("function paOlvidarLaGlosaAnterior(){", 1)[1].split("\n}\n", 1)[0]
@@ -860,7 +884,10 @@ class TestLoPegadoConUnaGlosaAbierta:
             },
             tmp_path,
         )
-        assert "paUsarEntidad(" not in html and "paUsarFactura(" not in html
+        assert (
+            'data-pa-accion="usar-entidad"' not in html
+            and 'data-pa-accion="usar-factura"' not in html
+        )
 
     def test_el_correo_pegado_tampoco_hereda(self):
         cuerpo = HTML.split("async function paPegarCorreoEPS(){", 1)[1].split("\n}\n", 1)[0]
@@ -1047,8 +1074,9 @@ class TestAutomaticoOPensarAFondo:
     def test_sin_ia_no_se_ofrece_pensar_a_fondo(self, tmp_path):
         d = dict(self.GESTOR, estado="SIN_IA")
         html = correr("paModeloHTML(" + json.dumps(d) + ")", tmp_path)
-        assert "paIAEscoger('profundo')" in html
-        boton = html.split("paIAEscoger('profundo')", 1)[0].rsplit("<button", 1)[1]
+        clave = 'data-pa-accion="ia-modo" data-pa-dato="profundo"'
+        assert clave in html
+        boton = html.split(clave, 1)[0].rsplit("<button", 1)[1]
         assert " disabled" in boton
 
     def test_el_administrador_escoge_el_modelo(self, tmp_path):
@@ -1079,8 +1107,8 @@ class TestAutomaticoOPensarAFondo:
         )
         html = correr("paModeloHTML(" + json.dumps(d) + ")", tmp_path)
         assert "SOLO ADMINISTRADOR" in html
-        assert "paIAEscoger(null, 'openai/gpt-oss-120b')" in html
-        assert "paIAEscoger(null, 'openai/gpt-oss-20b')" not in html, (
+        assert 'data-pa-accion="ia-modelo" data-pa-dato="openai/gpt-oss-120b"' in html
+        assert 'data-pa-accion="ia-modelo" data-pa-dato="openai/gpt-oss-20b"' not in html, (
             "el que no está disponible no se ofrece"
         )
 

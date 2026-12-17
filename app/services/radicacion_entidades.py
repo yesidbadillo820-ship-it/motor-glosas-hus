@@ -742,6 +742,20 @@ def _abiertas(db, usuario, alcance: str):
     return _de_quien(db, usuario, q, alcance)
 
 
+def _de_la_lista(q, facturas: str):
+    """E3 del lote (16-12-2026): solo las glosas de la lista de facturas pegada en la
+    Bandeja (E1), con la misma lectura de la lista y el mismo filtro. Lo pegado que no
+    trae ninguna factura no muestra nada: «todas» sería radicar lo que no se pidió."""
+    from sqlalchemy import false
+
+    from app.services.bandeja_glosas import _de_las_facturas, facturas_de_la_lista
+
+    if not str(facturas or "").strip():
+        return q
+    lista = facturas_de_la_lista(facturas)
+    return _de_las_facturas(q, lista) if lista else q.filter(false())
+
+
 def _libro(db, ids: list[int]) -> dict[int, str]:
     if not ids:
         return {}
@@ -758,13 +772,15 @@ def _iso(fecha) -> Optional[str]:
     return fecha.isoformat() if fecha else None
 
 
-def resumen(db, usuario, alcance: str = "todas") -> list[dict[str, Any]]:
+def resumen(db, usuario, alcance: str = "todas", facturas: str = "") -> list[dict[str, Any]]:
     """Por entidad: abiertas, listas, lo que vale lo listo, la que vence
-    primero, su canal y su libro. Las que tienen algo listo van primero."""
+    primero, su canal y su libro. Las que tienen algo listo van primero.
+    Con `facturas` (la lista pegada en la Bandeja), solo lo de esas facturas."""
     from app.services import veredicto_guardado
     from app.services.bandeja_glosas import _entidad
 
     q, _ = _abiertas(db, usuario, alcance)
+    q = _de_la_lista(q, facturas)
     filas = q.with_entities(
         GlosaRecord.id,
         GlosaRecord.eps,
@@ -821,7 +837,7 @@ def resumen(db, usuario, alcance: str = "todas") -> list[dict[str, Any]]:
 TOPE_DEL_LOTE = 500
 
 
-def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
+def lote(db, usuario, entidad: str, alcance: str = "todas", facturas: str = "") -> dict[str, Any]:
     """Las glosas abiertas de una entidad, la que vence primero arriba.
 
     `glosas` trae las primeras TOPE_DEL_LOTE, para la tabla. `listas` trae TODAS
@@ -829,11 +845,15 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
     salen el paquete de PDF y «Mandar al libro». 10-11-2026: con más de 500
     glosas abiertas, lo LISTO de más abajo se quedaba por fuera (en la copia de
     prueba, 18 en el resumen y 10 en el paquete).
+
+    Con `facturas` (la lista pegada en la Bandeja, E3 del lote), todo es solo de esas
+    facturas: la tabla, el paquete, el correo, el libro y «Ya las radiqué».
     """
     from app.services import veredicto_guardado
     from app.services.bandeja_glosas import _de_la_entidad
 
     q, _ = _abiertas(db, usuario, alcance)
+    q = _de_la_lista(q, facturas)
     por_vencimiento = (
         GlosaRecord.fecha_vencimiento.is_(None),
         GlosaRecord.fecha_vencimiento,

@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from app.services.tramos import _NO_EXISTE
 
 logger = logging.getLogger(__name__)
 
@@ -846,103 +847,155 @@ FRASES_RETIRADAS_DEL_BANCO = (
 )
 
 
-def obtener_ejemplos_gold(
+#: Lo que `_ejemplos_gold_lo_levantado_y_lo_parecido` le devuelve a `obtener_ejemplos_gold`.
+_SALIDAS_DE_EJEMPLOS_GOLD_2 = ()
+
+
+def _ejemplos_gold_lo_levantado_y_lo_parecido(
+    *,
+    _no_sirve_para_este_caso,
+    cod_norm,
     db,
-    eps: str,
-    codigo: str,
-    max_ejemplos: int = _MAX_EJEMPLOS,
-    texto_glosa: str = "",
-    fecha_hecho=None,
-    sin_soportes: bool = False,
-    anio_del_servicio: int | None = None,
-    el_motor_pone_la_cuenta: bool = False,
-    primer_dia_del_servicio=None,
-    tipos_del_expediente: "set[str] | None" = None,
-) -> list[dict]:
-    """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
+    ejemplos,
+    eps_norm,
+    max_ejemplos,
+    texto_glosa,
+    arg=_NO_EXISTE,
+    e=_NO_EXISTE,
+) -> dict:
+    """Los ejemplos ganadores, 2 de 2: las glosas levantadas con un dictamen útil y,
+    si faltan, los más parecidos al texto de la glosa.
 
-    Prioridad (revisión 21 mayo 2026 — Yesid):
-      1. **BANCO HUS** (eps=GENERICO, codigo='XX-G*' por familia del CUPS)
-         — citas verificadas por el equipo jurídico, prelación absoluta.
-      2. PlantillaGoldRecord específica del par (eps, codigo) — battle-tested
-         (sólo si usos >= 3 evita inyectar plantillas curadas con citas
-         inventadas que la IA todavía no ha refinado).
-      3. GlosaRecord LEVANTADA histórica del par.
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `obtener_ejemplos_gold`, con sus comentarios y en el
+    mismo orden.
 
-    Antes el banco HUS era último recurso; cuando había aunque sea UNA
-    plantilla curada vieja para la EPS+código, esa ganaba y el banco
-    HUS nunca se activaba — por eso los dictámenes seguían con citas
-    inventadas como "Art. 10 Ley 1438" o "Art. 2 Ley 1122".
-
-    Cada ejemplo: {"argumento": str, "fuente": "BANCO_HUS"|"GOLD"|"HISTORICO", "id": int}
-
-    `anio_del_servicio` (05-10-2026) es el año de la primera atención del RIPS:
-    con él, las plantillas del banco nombran el plan de beneficios de ese año
-    (`con_el_plan_de_beneficios_del_anio`). Sin él, nombran los dos.
-
-    `el_motor_pone_la_cuenta` (09-10-2026): si el párrafo de tarifa que el motor
-    pega trae su propia cuenta. Sin ella, no se sirve la plantilla TA que el
-    freno de la tarifa sin cifras bloquearía.
-
-    `primer_dia_del_servicio` (28-10-2026): el de la primera atención del RIPS,
-    el mismo con que el revisor de citas juzga el escrito. Con él no se sirve el
-    ejemplo que cita una norma ya derogada ese día (`_cita_una_norma_derogada`).
-
-    `tipos_del_expediente` (04-11-2026, MG-20): los documentos de la factura; ver
-    `por_que_la_plantilla_no_aplica`.
+    Devuelve, con los mismos nombres, lo que `obtener_ejemplos_gold` lee después.
     """
-    if not db or not eps or not codigo:
-        return []
-    eps_norm = (eps or "").strip()
-    cod_norm = (codigo or "").strip().upper()
-    if not eps_norm or not cod_norm:
-        return []
+    # Lo que no existía en `obtener_ejemplos_gold` tampoco existe aquí.
+    if arg is _NO_EXISTE:
+        del arg
+    if e is _NO_EXISTE:
+        del e
+    # 2) Fallback: GlosaRecord LEVANTADA con dictamen útil
+    try:
+        from app.models.db import GlosaRecord
 
-    # 30-09-2026 (caso 5 de la prueba del auditor, POSITIVA). A una ARL no se
-    # le sirven ejemplos: la misma política del router desde el 05-08
-    # (`analizar._obtener_few_shots`), que este camino no tenía. El prompt
-    # real del caso llevaba dos plantillas del banco, las dos escritas para el
-    # régimen de salud: la CO-G01 («plan de beneficios… con cargo a la UPC…
-    # Res. 2641 de 2024») y la CO-G02 (art. 168 de la Ley 100). En modo
-    # plantilla se copian palabra por palabra, por encima de la regla ARL del
-    # prompt, y el escrito salió con el plan de beneficios. Mejor sin ejemplo
-    # que con ejemplo del régimen equivocado. Se decide igual que el bloque de
-    # régimen del prompt (`regimen_es_arl`).
-    from app.services.glosa_ia_prompts import regimen_es_arl
+        rows = (
+            db.query(GlosaRecord)
+            .filter(GlosaRecord.eps.ilike(eps_norm))
+            .filter(GlosaRecord.codigo_glosa == cod_norm)
+            .filter(GlosaRecord.estado == "LEVANTADA")
+            .filter(GlosaRecord.dictamen.isnot(None))
+            .order_by(GlosaRecord.fecha_decision_eps.desc())
+            .limit(20)
+            .all()
+        )
+        for r in rows:
+            arg = (r.dictamen or "").strip()
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
+                continue
+            # Evitar duplicados: ya tenemos uno con este texto
+            if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
+                continue
+            # Ronda 2 12-jun-2026: histórico contaminado con contrato ajeno.
+            if _contiene_contrato_ajeno(arg, eps_norm):
+                logger.warning(
+                    f"[FEW-SHOT-GOLD] histórico #{r.id} omitido: "
+                    f"cita contrato de otra EPS (glosa de {eps_norm})"
+                )
+                continue
+            ejemplos.append(
+                {
+                    "argumento": arg[:_MAX_CHARS_EJEMPLO],
+                    "fuente": "HISTORICO",
+                    "id": r.id,
+                }
+            )
+            if len(ejemplos) >= max_ejemplos:
+                break
+    except Exception as e:
+        logger.debug(f"few_shot_gold: error consultando GlosaRecord: {e}")
 
-    if regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho):
-        logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
-        return []
-
-    # 30-09-2026 (batería de prueba, B07, B08 y B32). El Dispensario, el FOMAG,
-    # el PPL y la Policía tienen su propio régimen: la CO-G01 («plan de
-    # beneficios… con cargo a la UPC… Res. 2641 de 2024») les llegaba en modo
-    # plantilla y los tres escritos salieron con el plan de beneficios. Las
-    # plantillas de cobertura del banco están escritas todas para las EPS, así
-    # que a un régimen propio no se le sirven; de las demás familias, y de los
-    # ejemplos de cualquier fuente, solo las que no razonan con el plan de
-    # beneficios, la UPC, la BDUA o el ADRES.
-    from app.services.glosa_ia_prompts import habla_del_regimen_de_salud, regimen_propio
-
-    con_regimen_propio = bool(regimen_propio(eps_norm, texto_glosa, fecha_hecho=fecha_hecho))
-
-    # 30-09-2026 (aprobado por Yesid, «Tarifas»; batería B16, B25, B29 y B31).
-    # En una glosa de tarifa, con un contrato con descuento cierto y vigente en
-    # la malla contractual, no se sirve la plantilla que el propio freno
-    # bloquearía por contradecirlo (`glosa_service._contradice_la_ficha_contractual`):
-    # la TA-G01 («EN AUSENCIA DE CONTRATO BILATERAL FORMAL… ART. 87 DEL DECRETO
-    # 2423») y la TA-G02 («SOAT PLENO… LA ENTIDAD NO HA APORTADO… TARIFA
-    # PACTADA»). En modo plantilla la IA las copiaba palabra por palabra, y el
-    # escrito salía negando el contrato que el motor tiene cargado: la regla
-    # «nunca se niega un contrato que existe» (16-09-2026) no llegaba al banco.
-    ficha_del_contrato = None
-    if cod_norm.startswith("TA"):
+    # 4) Fase 3 (jul-2026): completar por SIMILITUD BM25 al TEXTO de la glosa.
+    #    El match exacto (eps+código) de los pasos 1-3 tiene recall bajo:
+    #    si no hay histórico del par exacto, no hay ejemplo relevante. El
+    #    RAGService rankea por BM25 sobre precedentes GANADOS (LEVANTADA) de
+    #    CUALQUIER eps/código, con boost por eps/prefijo — trae el ejemplo más
+    #    parecido a ESTA glosa, no el más popular por código. Apagable:
+    #    GLOSA_FEWSHOT_BM25=0.
+    if (
+        texto_glosa
+        and len(ejemplos) < max_ejemplos
+        # No mezclar con las plantillas BANCO_HUS (modo "copiar verbatim"):
+        # meter un precedente "para estilo" al lado confunde la instrucción.
+        and not any(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
+        and os.getenv("GLOSA_FEWSHOT_BM25", "1").strip().lower() not in ("0", "false", "no")
+    ):
         try:
-            from app.services.glosa_ia_prompts import get_contrato
+            from app.services.rag_service import RAGService
 
-            ficha_del_contrato = get_contrato(eps_norm, fecha_hecho)
-        except Exception:  # noqa: BLE001 — sin la malla, como antes
-            ficha_del_contrato = None
+            _ya = {e["argumento"][:200] for e in ejemplos}
+            precedentes = RAGService().buscar_casos_similares(
+                texto_glosa=texto_glosa,
+                eps=eps_norm,
+                codigo_glosa=cod_norm,
+                db=db,
+                top_k=max_ejemplos * 3,
+                solo_exitosos=True,
+            )
+            for p in precedentes:
+                arg = (p.get("extracto_dictamen") or "").strip()
+                if len(arg) < 200 or arg[:200] in _ya or _no_sirve_para_este_caso(arg):
+                    continue
+                # Los precedentes BM25 vienen de OTRAS EPS/códigos: si citan un
+                # contrato ajeno, la IA lo arrastraría — no inyectar.
+                if _contiene_contrato_ajeno(arg, eps_norm):
+                    logger.warning(
+                        f"[FEW-SHOT-GOLD] precedente BM25 #{p.get('id')} omitido: "
+                        f"cita contrato de otra EPS (glosa de {eps_norm})"
+                    )
+                    continue
+                ejemplos.append(
+                    {
+                        "argumento": arg[:_MAX_CHARS_EJEMPLO],
+                        "fuente": "SIMILAR_BM25",
+                        "id": p.get("id"),
+                    }
+                )
+                _ya.add(arg[:200])
+                if len(ejemplos) >= max_ejemplos:
+                    break
+        except Exception as e:
+            logger.debug(f"few_shot_gold: BM25 similar no disponible: {e}")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EJEMPLOS_GOLD_2}
+
+
+#: Lo que `_ejemplos_gold_los_filtros` le devuelve a `obtener_ejemplos_gold`.
+_SALIDAS_DE_EJEMPLOS_GOLD_1 = ("_no_sirve_para_este_caso",)
+
+
+def _ejemplos_gold_los_filtros(
+    *,
+    cod_norm,
+    con_regimen_propio,
+    el_motor_pone_la_cuenta,
+    eps_norm,
+    ficha_del_contrato,
+    habla_del_regimen_de_salud,
+    primer_dia_del_servicio,
+    sin_soportes,
+) -> dict:
+    """Los ejemplos ganadores, 1 de 2: los filtros que descartan un ejemplo (contradice el
+    contrato, la tarifa bloqueada sin cifras, una norma derogada, no sirve para este caso).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `obtener_ejemplos_gold`, con sus comentarios y en el
+    mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `obtener_ejemplos_gold` lee después.
+    """
 
     def _contradice_el_contrato(arg: str) -> bool:
         if not ficha_del_contrato:
@@ -1045,6 +1098,122 @@ def obtener_ejemplos_gold(
             return True
         return False
 
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_EJEMPLOS_GOLD_1}
+
+
+def obtener_ejemplos_gold(
+    db,
+    eps: str,
+    codigo: str,
+    max_ejemplos: int = _MAX_EJEMPLOS,
+    texto_glosa: str = "",
+    fecha_hecho=None,
+    sin_soportes: bool = False,
+    anio_del_servicio: int | None = None,
+    el_motor_pone_la_cuenta: bool = False,
+    primer_dia_del_servicio=None,
+    tipos_del_expediente: "set[str] | None" = None,
+) -> list[dict]:
+    """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
+
+    Prioridad (revisión 21 mayo 2026 — Yesid):
+      1. **BANCO HUS** (eps=GENERICO, codigo='XX-G*' por familia del CUPS)
+         — citas verificadas por el equipo jurídico, prelación absoluta.
+      2. PlantillaGoldRecord específica del par (eps, codigo) — battle-tested
+         (sólo si usos >= 3 evita inyectar plantillas curadas con citas
+         inventadas que la IA todavía no ha refinado).
+      3. GlosaRecord LEVANTADA histórica del par.
+
+    Antes el banco HUS era último recurso; cuando había aunque sea UNA
+    plantilla curada vieja para la EPS+código, esa ganaba y el banco
+    HUS nunca se activaba — por eso los dictámenes seguían con citas
+    inventadas como "Art. 10 Ley 1438" o "Art. 2 Ley 1122".
+
+    Cada ejemplo: {"argumento": str, "fuente": "BANCO_HUS"|"GOLD"|"HISTORICO", "id": int}
+
+    `anio_del_servicio` (05-10-2026) es el año de la primera atención del RIPS:
+    con él, las plantillas del banco nombran el plan de beneficios de ese año
+    (`con_el_plan_de_beneficios_del_anio`). Sin él, nombran los dos.
+
+    `el_motor_pone_la_cuenta` (09-10-2026): si el párrafo de tarifa que el motor
+    pega trae su propia cuenta. Sin ella, no se sirve la plantilla TA que el
+    freno de la tarifa sin cifras bloquearía.
+
+    `primer_dia_del_servicio` (28-10-2026): el de la primera atención del RIPS,
+    el mismo con que el revisor de citas juzga el escrito. Con él no se sirve el
+    ejemplo que cita una norma ya derogada ese día (`_cita_una_norma_derogada`).
+
+    `tipos_del_expediente` (04-11-2026, MG-20): los documentos de la factura; ver
+    `por_que_la_plantilla_no_aplica`.
+    """
+    if not db or not eps or not codigo:
+        return []
+    eps_norm = (eps or "").strip()
+    cod_norm = (codigo or "").strip().upper()
+    if not eps_norm or not cod_norm:
+        return []
+
+    # 30-09-2026 (caso 5 de la prueba del auditor, POSITIVA). A una ARL no se
+    # le sirven ejemplos: la misma política del router desde el 05-08
+    # (`analizar._obtener_few_shots`), que este camino no tenía. El prompt
+    # real del caso llevaba dos plantillas del banco, las dos escritas para el
+    # régimen de salud: la CO-G01 («plan de beneficios… con cargo a la UPC…
+    # Res. 2641 de 2024») y la CO-G02 (art. 168 de la Ley 100). En modo
+    # plantilla se copian palabra por palabra, por encima de la regla ARL del
+    # prompt, y el escrito salió con el plan de beneficios. Mejor sin ejemplo
+    # que con ejemplo del régimen equivocado. Se decide igual que el bloque de
+    # régimen del prompt (`regimen_es_arl`).
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    if regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho):
+        logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
+        return []
+
+    # 30-09-2026 (batería de prueba, B07, B08 y B32). El Dispensario, el FOMAG,
+    # el PPL y la Policía tienen su propio régimen: la CO-G01 («plan de
+    # beneficios… con cargo a la UPC… Res. 2641 de 2024») les llegaba en modo
+    # plantilla y los tres escritos salieron con el plan de beneficios. Las
+    # plantillas de cobertura del banco están escritas todas para las EPS, así
+    # que a un régimen propio no se le sirven; de las demás familias, y de los
+    # ejemplos de cualquier fuente, solo las que no razonan con el plan de
+    # beneficios, la UPC, la BDUA o el ADRES.
+    from app.services.glosa_ia_prompts import habla_del_regimen_de_salud, regimen_propio
+
+    con_regimen_propio = bool(regimen_propio(eps_norm, texto_glosa, fecha_hecho=fecha_hecho))
+
+    # 30-09-2026 (aprobado por Yesid, «Tarifas»; batería B16, B25, B29 y B31).
+    # En una glosa de tarifa, con un contrato con descuento cierto y vigente en
+    # la malla contractual, no se sirve la plantilla que el propio freno
+    # bloquearía por contradecirlo (`glosa_service._contradice_la_ficha_contractual`):
+    # la TA-G01 («EN AUSENCIA DE CONTRATO BILATERAL FORMAL… ART. 87 DEL DECRETO
+    # 2423») y la TA-G02 («SOAT PLENO… LA ENTIDAD NO HA APORTADO… TARIFA
+    # PACTADA»). En modo plantilla la IA las copiaba palabra por palabra, y el
+    # escrito salía negando el contrato que el motor tiene cargado: la regla
+    # «nunca se niega un contrato que existe» (16-09-2026) no llegaba al banco.
+    ficha_del_contrato = None
+    if cod_norm.startswith("TA"):
+        try:
+            from app.services.glosa_ia_prompts import get_contrato
+
+            ficha_del_contrato = get_contrato(eps_norm, fecha_hecho)
+        except Exception:  # noqa: BLE001 — sin la malla, como antes
+            ficha_del_contrato = None
+
+    # Fase 2b: movido tal cual a `_ejemplos_gold_los_filtros`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _ejemplos_gold_1 = _ejemplos_gold_los_filtros(
+        cod_norm=cod_norm,
+        con_regimen_propio=con_regimen_propio,
+        el_motor_pone_la_cuenta=el_motor_pone_la_cuenta,
+        eps_norm=eps_norm,
+        ficha_del_contrato=ficha_del_contrato,
+        habla_del_regimen_de_salud=habla_del_regimen_de_salud,
+        primer_dia_del_servicio=primer_dia_del_servicio,
+        sin_soportes=sin_soportes,
+    )
+    _no_sirve_para_este_caso = _ejemplos_gold_1["_no_sirve_para_este_caso"]
+
     ejemplos: list[dict] = []
 
     # 1) BANCO HUS — citas jurídicas verificadas, prelación absoluta
@@ -1143,97 +1312,19 @@ def obtener_ejemplos_gold(
     except Exception as e:
         logger.debug(f"few_shot_gold: error consultando PlantillaGold: {e}")
 
-    # 2) Fallback: GlosaRecord LEVANTADA con dictamen útil
-    try:
-        from app.models.db import GlosaRecord
-
-        rows = (
-            db.query(GlosaRecord)
-            .filter(GlosaRecord.eps.ilike(eps_norm))
-            .filter(GlosaRecord.codigo_glosa == cod_norm)
-            .filter(GlosaRecord.estado == "LEVANTADA")
-            .filter(GlosaRecord.dictamen.isnot(None))
-            .order_by(GlosaRecord.fecha_decision_eps.desc())
-            .limit(20)
-            .all()
-        )
-        for r in rows:
-            arg = (r.dictamen or "").strip()
-            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
-                continue
-            # Evitar duplicados: ya tenemos uno con este texto
-            if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
-                continue
-            # Ronda 2 12-jun-2026: histórico contaminado con contrato ajeno.
-            if _contiene_contrato_ajeno(arg, eps_norm):
-                logger.warning(
-                    f"[FEW-SHOT-GOLD] histórico #{r.id} omitido: "
-                    f"cita contrato de otra EPS (glosa de {eps_norm})"
-                )
-                continue
-            ejemplos.append(
-                {
-                    "argumento": arg[:_MAX_CHARS_EJEMPLO],
-                    "fuente": "HISTORICO",
-                    "id": r.id,
-                }
-            )
-            if len(ejemplos) >= max_ejemplos:
-                break
-    except Exception as e:
-        logger.debug(f"few_shot_gold: error consultando GlosaRecord: {e}")
-
-    # 4) Fase 3 (jul-2026): completar por SIMILITUD BM25 al TEXTO de la glosa.
-    #    El match exacto (eps+código) de los pasos 1-3 tiene recall bajo:
-    #    si no hay histórico del par exacto, no hay ejemplo relevante. El
-    #    RAGService rankea por BM25 sobre precedentes GANADOS (LEVANTADA) de
-    #    CUALQUIER eps/código, con boost por eps/prefijo — trae el ejemplo más
-    #    parecido a ESTA glosa, no el más popular por código. Apagable:
-    #    GLOSA_FEWSHOT_BM25=0.
-    if (
-        texto_glosa
-        and len(ejemplos) < max_ejemplos
-        # No mezclar con las plantillas BANCO_HUS (modo "copiar verbatim"):
-        # meter un precedente "para estilo" al lado confunde la instrucción.
-        and not any(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
-        and os.getenv("GLOSA_FEWSHOT_BM25", "1").strip().lower() not in ("0", "false", "no")
-    ):
-        try:
-            from app.services.rag_service import RAGService
-
-            _ya = {e["argumento"][:200] for e in ejemplos}
-            precedentes = RAGService().buscar_casos_similares(
-                texto_glosa=texto_glosa,
-                eps=eps_norm,
-                codigo_glosa=cod_norm,
-                db=db,
-                top_k=max_ejemplos * 3,
-                solo_exitosos=True,
-            )
-            for p in precedentes:
-                arg = (p.get("extracto_dictamen") or "").strip()
-                if len(arg) < 200 or arg[:200] in _ya or _no_sirve_para_este_caso(arg):
-                    continue
-                # Los precedentes BM25 vienen de OTRAS EPS/códigos: si citan un
-                # contrato ajeno, la IA lo arrastraría — no inyectar.
-                if _contiene_contrato_ajeno(arg, eps_norm):
-                    logger.warning(
-                        f"[FEW-SHOT-GOLD] precedente BM25 #{p.get('id')} omitido: "
-                        f"cita contrato de otra EPS (glosa de {eps_norm})"
-                    )
-                    continue
-                ejemplos.append(
-                    {
-                        "argumento": arg[:_MAX_CHARS_EJEMPLO],
-                        "fuente": "SIMILAR_BM25",
-                        "id": p.get("id"),
-                    }
-                )
-                _ya.add(arg[:200])
-                if len(ejemplos) >= max_ejemplos:
-                    break
-        except Exception as e:
-            logger.debug(f"few_shot_gold: BM25 similar no disponible: {e}")
+    # Fase 2b: movido tal cual a `_ejemplos_gold_lo_levantado_y_lo_parecido`. Lo que algún camino no crea va y vuelve
+    # como no existía (`_NO_EXISTE`).
+    _ejemplos_gold_2 = _ejemplos_gold_lo_levantado_y_lo_parecido(
+        _no_sirve_para_este_caso=_no_sirve_para_este_caso,
+        cod_norm=cod_norm,
+        db=db,
+        ejemplos=ejemplos,
+        eps_norm=eps_norm,
+        max_ejemplos=max_ejemplos,
+        texto_glosa=texto_glosa,
+        arg=locals().get("arg", _NO_EXISTE),
+        e=locals().get("e", _NO_EXISTE),
+    )
 
     return ejemplos
 
@@ -1313,6 +1404,286 @@ def tiene_razon_clinica(argumento: str, sin_soportes: bool = False) -> bool:
     )
 
 
+#: Lo que `_few_shot_el_bloque_del_banco_hus` le devuelve a `bloque_few_shot_para_prompt`.
+_SALIDAS_DE_FEW_SHOT_1 = (
+    "partes",
+    "ej",
+    "i",
+)
+
+
+def _few_shot_el_bloque_del_banco_hus(
+    *,
+    con_observacion,
+    ejemplos,
+    es_pertinencia,
+    objecion,
+    sin_soportes,
+) -> dict:
+    """El bloque de ejemplos para el pedido, 1 de 1: el que se arma solo con el banco del HUS
+    (las citas verificadas, el caso de pertinencia y cada ejemplo con su resultado).
+
+    Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
+    de más de 300 renglones). Movido tal cual desde `bloque_few_shot_para_prompt` (dentro de su
+    `if solo_hus:`), con sus comentarios y en el mismo orden.
+
+    Devuelve, con los mismos nombres, lo que `bloque_few_shot_para_prompt` lee después.
+    """
+    partes = [
+        "",
+        "═══════════════════════════════════════════════════════════════════",
+        "★★★ PLANTILLA(S) JURÍDICA(S) BASE — BANCO HUS — MÁXIMA PRIORIDAD ★★★",
+        "═══════════════════════════════════════════════════════════════════",
+        (
+            "ESTAS PLANTILLAS SON LA FUENTE OFICIAL DE LA RESPUESTA. "
+            "ANULAN cualquier 'REGLA DURA' del system prompt sobre formato "
+            "estándar de P1/P2/P3. El equipo jurídico del HUS aprobó cada "
+            "palabra: citas, normas, sentencias, decretos, encabezado y cierre."
+        ),
+        # 30-09-2026 (GL-4684) — el bloque de complejidad va en el mensaje
+        # del caso, no en el system prompt, así que la frase de arriba no lo
+        # anulaba: pedía «SOLO 2 PÁRRAFOS» y un P1 «ESE HUS NO ACEPTA LA
+        # GLOSA…». Con la plantilla y la observación de la entidad, la IA
+        # cumplió todo a la vez: un párrafo propio con su encabezado y la
+        # plantilla con el suyo. Dos escritos pegados (GL-4680 y GL-4684).
+        (
+            "ANULAN TAMBIÉN el bloque «COMPLEJIDAD DETECTADA» de más arriba: "
+            "su número de párrafos, su longitud y su P1 «ESE HUS NO ACEPTA LA "
+            "GLOSA…» no valen cuando hay plantilla."
+        ),
+        # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-06). El
+        # BLOQUE 1 trae, sin contrato que citar, su propio molde: un párrafo
+        # de identificación que termina en lo objetado y la petición «POR LO
+        # EXPUESTO Y CON BASE EN…». Lo mismo que el de complejidad: si la IA
+        # sigue los dos (N01), el escrito sale con dos cierres y el motor
+        # corta el párrafo «FRENTE A LA GLOSA…». Solo se anula el molde: los
+        # datos del BLOQUE 1 siguen valiendo.
+        (
+            "ANULAN TAMBIÉN el molde del BLOQUE 1 para el párrafo de identificación "
+            "y la petición final («POR LO EXPUESTO Y CON BASE EN…, SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA.»): el encabezado y el cierre son los de la "
+            "plantilla. Los datos del BLOQUE 1 siguen valiendo."
+        ),
+        "",
+        "CÓMO USAR LA PLANTILLA (regla EXACTA):",
+        (
+            "  ① COPIA EL ENCABEZADO VERBATIM. La plantilla empieza con "
+            "'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE [X]...'. NO lo cambies "
+            "por el formato 'ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO "
+            "DE [Y] SOBRE EL CÓDIGO...' del template estándar."
+        ),
+        (
+            "     El escrito lleva UN SOLO encabezado «ESE HUS NO ACEPTA…»: el de "
+            "la plantilla. NO escribas antes de ella un párrafo propio con otro "
+            "encabezado. Caso real (GL-4680 y GL-4684): la razón clínica salió "
+            "arriba con su propio «ESE HUS NO ACEPTA LA GLOSA CL0801…», seguida "
+            "de la plantilla con el suyo, y el escrito se leyó como dos escritos "
+            "pegados."
+        ),
+        (
+            "  ② COPIA TODO EL CUERPO LEGAL VERBATIM — las citas a artículos, "
+            "decretos y sentencias son JURÍDICAMENTE VERIFICADAS. No las "
+            "reformules ni cambies los números."
+        ),
+        (
+            "  ③ COPIA EL CIERRE VERBATIM: termina en 'SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.' — "
+            "NO agregues 'mesa de conciliación', '10 días hábiles', "
+            "emails @hus.gov.co ni nada después del cierre."
+        ),
+    ]
+    if es_pertinencia and not sin_soportes:
+        partes += [
+            (
+                "  ④ EN ESTA GLOSA DE PERTINENCIA (CL), ADEMÁS, LA RAZÓN CLÍNICA DEL "
+                "CASO (decisión del auditor del HUS, 28-09-2026). La plantilla defiende "
+                "la autonomía del médico tratante, pero no contesta por qué hacía falta "
+                "ESTE servicio, que es lo que la entidad objeta:"
+            ),
+            (
+                "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
+                "UN párrafo con lo que dicen los soportes a la vista: el diagnóstico, lo "
+                "que se le hizo al paciente y por qué hacía falta el servicio objetado "
+                "(por ejemplo, por qué hacía falta la estancia);"
+            ),
+            (
+                "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
+                "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
+                "motor lo toma por el código del servicio y lo borra;"
+            ),
+            (
+                "     • nombra el documento, la página y la fecha de donde sale cada "
+                "dato, tal como aparecen en los soportes (ejemplo: 'SEGÚN LA EPICRISIS, "
+                "PÁG. 1, …');"
+            ),
+            "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+            (
+                "     • si los soportes a la vista no traen esa razón, NO la inventes: "
+                "escribe que la pertinencia del servicio se sustenta en los soportes "
+                "clínicos que obran en el expediente, nombrando solo los documentos del "
+                "bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE»; si ese bloque no "
+                "está, sin nombrar ninguno."
+            ),
+        ]
+    elif es_pertinencia:
+        # 30-09-2026 (GL-4683) — sin ningún soporte a la vista no hay razón
+        # clínica de dónde sacar, y la salida de respaldo de arriba («se
+        # sustenta en los soportes clínicos que obran en el expediente»)
+        # sería falsa. El párrafo va igual: lleva el código y el valor, y
+        # es donde se contesta la observación de la entidad
+        # (`lo_que_pide_la_entidad.instruccion_para_la_ia`).
+        from app.services.anexos_soportes import TITULO_SIN_SOPORTES
+
+        partes += [
+            (
+                "  ④ EN ESTA GLOSA DE PERTINENCIA (CL) HARÍA FALTA LA RAZÓN CLÍNICA DEL "
+                "CASO, PERO LA FACTURA NO TIENE NINGÚN SOPORTE A LA VISTA (ver el aviso "
+                f"«{TITULO_SIN_SOPORTES}»). Igual va un párrafo propio del caso:"
+            ),
+            (
+                "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), UN "
+                "párrafo corto sobre el servicio objetado;"
+            ),
+            (
+                "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                "BLOQUE 1 no trae la cifra, sin el valor). No escribas «CÓDIGO» delante "
+                "del código de la glosa: el motor lo toma por el código del servicio y "
+                "lo borra;"
+            ),
+            "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+            (
+                "     • en ese párrafo NO inventes la razón clínica, no nombres ningún "
+                "documento ni lo que dice, y no escribas que la pertinencia se sustenta "
+                "en soportes que obran en el expediente: no hay ninguno a la vista. El "
+                "motor le pide al auditor que agregue la razón clínica con la historia "
+                "clínica antes de radicar."
+            ),
+        ]
+    elif con_observacion:
+        # 13-10-2026 (batería 9c39ebc3, N01-3, N02-2 y N02-3, NO LISTO): la
+        # «única excepción» del cierre no decía cómo escribir el párrafo ni
+        # qué nombrar, la CO-G01 no tiene hueco para el producto y la IA la
+        # copió sin la cánula ni la dextrosa. La misma forma de la regla ④,
+        # que además trae el código y el valor que la plantilla nunca trae
+        # (BA-21: segundos intentos que no servían).
+        _producto = (objecion or {}).get("producto")
+        partes += [
+            (
+                "  ⑤ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO (el bloque «LO QUE LA "
+                "ENTIDAD OBJETA EN ESTE SERVICIO»). La plantilla no trae lo objetado, y el "
+                "motor exige que el escrito lo nombre:"
+            ),
+            (
+                "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
+                "UN párrafo corto que lo contesta;"
+            ),
+            (
+                "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
+                "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
+                "motor lo toma por el código del servicio y lo borra;"
+            ),
+            (
+                "     • nombra lo que objeta con las palabras de la entidad"
+                + (
+                    f": lo que objeta es el producto del renglón, «{_producto}»"
+                    if _producto
+                    else ""
+                )
+                + "; y di por qué no procede la glosa, con los hechos del caso;"
+            ),
+            "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+        ]
+        if sin_soportes:
+            partes.append(
+                "     • no escribas que un documento está, reposa o consta en el expediente: "
+                "esta factura no tiene soportes a la vista;"
+            )
+        partes.append(
+            "     • el resto de la plantilla se copia tal cual: lo objetado va en ese "
+            "párrafo, no dentro de las frases de la plantilla."
+        )
+    partes += [
+        "",
+        "ÚNICA PERSONALIZACIÓN PERMITIDA (los placeholders):",
+        "  • Reemplazar 'LA ENTIDAD PAGADORA' o '{PAGADOR}' por el nombre real del pagador (del BLOQUE 1)",
+        "  • Inyectar VALORES MONETARIOS del caso (objetado/facturado) si la plantilla deja huecos",
+        "  • Inyectar NOMBRE DEL SERVICIO / CUPS del caso si la plantilla deja huecos",
+        "  • NOMBRE DEL PACIENTE Y DOCUMENTO: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
+        "  • FECHAS DE ATENCIÓN: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
+    ]
+    if es_pertinencia:
+        partes.append(
+            "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ④, sin razón clínica inventada"
+            if sin_soportes
+            else "  • Y el párrafo de la razón clínica del caso (regla ④)"
+        )
+    elif con_observacion:
+        partes.append(
+            "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ⑤, con lo que objeta la entidad"
+        )
+    partes.append("")
+    for i, ej in enumerate(ejemplos, 1):
+        partes.append(f"--- PLANTILLA BASE #{i} (fuente: BANCO_HUS) ---")
+        partes.append(ej["argumento"])
+        partes.append("--- FIN PLANTILLA ---")
+        partes.append("")
+    partes.append(
+        "⚠ PROHIBIDO ABSOLUTO: inventar nombres de pacientes, números de "
+        "documento o fechas que NO estén en los soportes PDF o en el texto "
+        "de la glosa. Si el dato no existe, omitir la mención."
+    )
+    partes.append(
+        "⚠ PROHIBIDO ABSOLUTO: re-redactar las citas legales con palabras "
+        "propias. La plantilla DICE 'Artículo 87 del Decreto 2423 de 1996' "
+        "— NO digas 'Art. 10 Ley 1438 de 2011' ni otras citas inventadas."
+    )
+    partes.append(
+        "⚠ ⚠ ⚠ PROHIBIDO ABSOLUTO (mayo 2026, regla nueva): NO AGREGUES "
+        "NORMAS QUE NO ESTÉN LITERALMENTE EN LA PLANTILLA. El validador "
+        "del HUS marca como ERROR cualquier 'Art. X Ley Y' que no esté en "
+        "el corpus normativo cargado. La plantilla YA tiene las 2-3 normas "
+        "verificadas que necesitas — NO agregues 'Art. 10 Ley 1438', "
+        "'Art. 15 Ley 1122', 'Art. 2 Ley 1751' ni similares. Si tu instinto "
+        "es 'reforzar el argumento con más normas', RESÍSTELO: el equipo "
+        "jurídico ya seleccionó las normas óptimas."
+    )
+    partes.append(
+        "⚠ TERMINA EXACTAMENTE DONDE TERMINA LA PLANTILLA. Si la plantilla "
+        "termina en 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO "
+        "ÍNTEGRO DE LO FACTURADO.', tu respuesta termina ahí. NO agregues "
+        "párrafos 'DE ACUERDO CON EL ARTÍCULO X DE LA LEY Y' después del "
+        "cierre. NO agregues 'EN ESTE SENTIDO, SE DEBE TENER EN CUENTA QUE...' "
+        "con citas adicionales. La plantilla está completa por diseño."
+        + (
+            " En esta glosa CL, lo que agregas va ANTES del cierre: el párrafo "
+            + ("«FRENTE A LA GLOSA…»" if sin_soportes else "de la razón clínica")
+            + " (regla ④) y, si la glosa trae varias objeciones, lo que "
+            "pidan las demás reglas del caso."
+            if es_pertinencia
+            # 13-10-2026 — con la observación, la regla ⑤ dice cómo.
+            else " Lo único que va antes del cierre es el párrafo «FRENTE A LA GLOSA…» "
+            "de la regla ⑤."
+            if con_observacion
+            # 28-09-2026 — la única excepción fuera de CL: si el prompt trae la
+            # observación de la entidad, contestarla. Sin esto las dos órdenes
+            # se contradecían y la plantilla sola sale bloqueada por no
+            # contestar (ver `lo_que_pide_la_entidad`).
+            else " Única excepción: si más arriba viene «LO QUE LA ENTIDAD OBJETA EN "
+            "ESTE SERVICIO», el párrafo corto que la contesta va justo ANTES del cierre, "
+            "sin normas nuevas."
+        )
+    )
+    partes.append("═══════════════════════════════════════════════════════════════════")
+    partes.append("")
+    _lo_que_queda = locals()
+    return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_FEW_SHOT_1}
+
+
 def bloque_few_shot_para_prompt(
     ejemplos: list[dict],
     codigo: str = "",
@@ -1353,257 +1724,20 @@ def bloque_few_shot_para_prompt(
     con_observacion = _contesta_la_observacion(codigo, objecion)
 
     if solo_hus:
-        partes = [
-            "",
-            "═══════════════════════════════════════════════════════════════════",
-            "★★★ PLANTILLA(S) JURÍDICA(S) BASE — BANCO HUS — MÁXIMA PRIORIDAD ★★★",
-            "═══════════════════════════════════════════════════════════════════",
-            (
-                "ESTAS PLANTILLAS SON LA FUENTE OFICIAL DE LA RESPUESTA. "
-                "ANULAN cualquier 'REGLA DURA' del system prompt sobre formato "
-                "estándar de P1/P2/P3. El equipo jurídico del HUS aprobó cada "
-                "palabra: citas, normas, sentencias, decretos, encabezado y cierre."
-            ),
-            # 30-09-2026 (GL-4684) — el bloque de complejidad va en el mensaje
-            # del caso, no en el system prompt, así que la frase de arriba no lo
-            # anulaba: pedía «SOLO 2 PÁRRAFOS» y un P1 «ESE HUS NO ACEPTA LA
-            # GLOSA…». Con la plantilla y la observación de la entidad, la IA
-            # cumplió todo a la vez: un párrafo propio con su encabezado y la
-            # plantilla con el suyo. Dos escritos pegados (GL-4680 y GL-4684).
-            (
-                "ANULAN TAMBIÉN el bloque «COMPLEJIDAD DETECTADA» de más arriba: "
-                "su número de párrafos, su longitud y su P1 «ESE HUS NO ACEPTA LA "
-                "GLOSA…» no valen cuando hay plantilla."
-            ),
-            # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-06). El
-            # BLOQUE 1 trae, sin contrato que citar, su propio molde: un párrafo
-            # de identificación que termina en lo objetado y la petición «POR LO
-            # EXPUESTO Y CON BASE EN…». Lo mismo que el de complejidad: si la IA
-            # sigue los dos (N01), el escrito sale con dos cierres y el motor
-            # corta el párrafo «FRENTE A LA GLOSA…». Solo se anula el molde: los
-            # datos del BLOQUE 1 siguen valiendo.
-            (
-                "ANULAN TAMBIÉN el molde del BLOQUE 1 para el párrafo de identificación "
-                "y la petición final («POR LO EXPUESTO Y CON BASE EN…, SE SOLICITA EL "
-                "LEVANTAMIENTO DE LA GLOSA.»): el encabezado y el cierre son los de la "
-                "plantilla. Los datos del BLOQUE 1 siguen valiendo."
-            ),
-            "",
-            "CÓMO USAR LA PLANTILLA (regla EXACTA):",
-            (
-                "  ① COPIA EL ENCABEZADO VERBATIM. La plantilla empieza con "
-                "'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE [X]...'. NO lo cambies "
-                "por el formato 'ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO "
-                "DE [Y] SOBRE EL CÓDIGO...' del template estándar."
-            ),
-            (
-                "     El escrito lleva UN SOLO encabezado «ESE HUS NO ACEPTA…»: el de "
-                "la plantilla. NO escribas antes de ella un párrafo propio con otro "
-                "encabezado. Caso real (GL-4680 y GL-4684): la razón clínica salió "
-                "arriba con su propio «ESE HUS NO ACEPTA LA GLOSA CL0801…», seguida "
-                "de la plantilla con el suyo, y el escrito se leyó como dos escritos "
-                "pegados."
-            ),
-            (
-                "  ② COPIA TODO EL CUERPO LEGAL VERBATIM — las citas a artículos, "
-                "decretos y sentencias son JURÍDICAMENTE VERIFICADAS. No las "
-                "reformules ni cambies los números."
-            ),
-            (
-                "  ③ COPIA EL CIERRE VERBATIM: termina en 'SE SOLICITA EL "
-                "LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.' — "
-                "NO agregues 'mesa de conciliación', '10 días hábiles', "
-                "emails @hus.gov.co ni nada después del cierre."
-            ),
-        ]
-        if es_pertinencia and not sin_soportes:
-            partes += [
-                (
-                    "  ④ EN ESTA GLOSA DE PERTINENCIA (CL), ADEMÁS, LA RAZÓN CLÍNICA DEL "
-                    "CASO (decisión del auditor del HUS, 28-09-2026). La plantilla defiende "
-                    "la autonomía del médico tratante, pero no contesta por qué hacía falta "
-                    "ESTE servicio, que es lo que la entidad objeta:"
-                ),
-                (
-                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
-                    "UN párrafo con lo que dicen los soportes a la vista: el diagnóstico, lo "
-                    "que se le hizo al paciente y por qué hacía falta el servicio objetado "
-                    "(por ejemplo, por qué hacía falta la estancia);"
-                ),
-                (
-                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
-                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
-                    "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
-                    "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
-                    "motor lo toma por el código del servicio y lo borra;"
-                ),
-                (
-                    "     • nombra el documento, la página y la fecha de donde sale cada "
-                    "dato, tal como aparecen en los soportes (ejemplo: 'SEGÚN LA EPICRISIS, "
-                    "PÁG. 1, …');"
-                ),
-                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
-                (
-                    "     • si los soportes a la vista no traen esa razón, NO la inventes: "
-                    "escribe que la pertinencia del servicio se sustenta en los soportes "
-                    "clínicos que obran en el expediente, nombrando solo los documentos del "
-                    "bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE»; si ese bloque no "
-                    "está, sin nombrar ninguno."
-                ),
-            ]
-        elif es_pertinencia:
-            # 30-09-2026 (GL-4683) — sin ningún soporte a la vista no hay razón
-            # clínica de dónde sacar, y la salida de respaldo de arriba («se
-            # sustenta en los soportes clínicos que obran en el expediente»)
-            # sería falsa. El párrafo va igual: lleva el código y el valor, y
-            # es donde se contesta la observación de la entidad
-            # (`lo_que_pide_la_entidad.instruccion_para_la_ia`).
-            from app.services.anexos_soportes import TITULO_SIN_SOPORTES
-
-            partes += [
-                (
-                    "  ④ EN ESTA GLOSA DE PERTINENCIA (CL) HARÍA FALTA LA RAZÓN CLÍNICA DEL "
-                    "CASO, PERO LA FACTURA NO TIENE NINGÚN SOPORTE A LA VISTA (ver el aviso "
-                    f"«{TITULO_SIN_SOPORTES}»). Igual va un párrafo propio del caso:"
-                ),
-                (
-                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), UN "
-                    "párrafo corto sobre el servicio objetado;"
-                ),
-                (
-                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
-                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
-                    "BLOQUE 1 no trae la cifra, sin el valor). No escribas «CÓDIGO» delante "
-                    "del código de la glosa: el motor lo toma por el código del servicio y "
-                    "lo borra;"
-                ),
-                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
-                (
-                    "     • en ese párrafo NO inventes la razón clínica, no nombres ningún "
-                    "documento ni lo que dice, y no escribas que la pertinencia se sustenta "
-                    "en soportes que obran en el expediente: no hay ninguno a la vista. El "
-                    "motor le pide al auditor que agregue la razón clínica con la historia "
-                    "clínica antes de radicar."
-                ),
-            ]
-        elif con_observacion:
-            # 13-10-2026 (batería 9c39ebc3, N01-3, N02-2 y N02-3, NO LISTO): la
-            # «única excepción» del cierre no decía cómo escribir el párrafo ni
-            # qué nombrar, la CO-G01 no tiene hueco para el producto y la IA la
-            # copió sin la cánula ni la dextrosa. La misma forma de la regla ④,
-            # que además trae el código y el valor que la plantilla nunca trae
-            # (BA-21: segundos intentos que no servían).
-            _producto = (objecion or {}).get("producto")
-            partes += [
-                (
-                    "  ⑤ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO (el bloque «LO QUE LA "
-                    "ENTIDAD OBJETA EN ESTE SERVICIO»). La plantilla no trae lo objetado, y el "
-                    "motor exige que el escrito lo nombre:"
-                ),
-                (
-                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
-                    "UN párrafo corto que lo contesta;"
-                ),
-                (
-                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
-                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
-                    "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
-                    "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
-                    "motor lo toma por el código del servicio y lo borra;"
-                ),
-                (
-                    "     • nombra lo que objeta con las palabras de la entidad"
-                    + (
-                        f": lo que objeta es el producto del renglón, «{_producto}»"
-                        if _producto
-                        else ""
-                    )
-                    + "; y di por qué no procede la glosa, con los hechos del caso;"
-                ),
-                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
-            ]
-            if sin_soportes:
-                partes.append(
-                    "     • no escribas que un documento está, reposa o consta en el expediente: "
-                    "esta factura no tiene soportes a la vista;"
-                )
-            partes.append(
-                "     • el resto de la plantilla se copia tal cual: lo objetado va en ese "
-                "párrafo, no dentro de las frases de la plantilla."
-            )
-        partes += [
-            "",
-            "ÚNICA PERSONALIZACIÓN PERMITIDA (los placeholders):",
-            "  • Reemplazar 'LA ENTIDAD PAGADORA' o '{PAGADOR}' por el nombre real del pagador (del BLOQUE 1)",
-            "  • Inyectar VALORES MONETARIOS del caso (objetado/facturado) si la plantilla deja huecos",
-            "  • Inyectar NOMBRE DEL SERVICIO / CUPS del caso si la plantilla deja huecos",
-            "  • NOMBRE DEL PACIENTE Y DOCUMENTO: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
-            "  • FECHAS DE ATENCIÓN: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
-        ]
-        if es_pertinencia:
-            partes.append(
-                "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ④, sin razón clínica inventada"
-                if sin_soportes
-                else "  • Y el párrafo de la razón clínica del caso (regla ④)"
-            )
-        elif con_observacion:
-            partes.append(
-                "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ⑤, con lo que objeta la entidad"
-            )
-        partes.append("")
-        for i, ej in enumerate(ejemplos, 1):
-            partes.append(f"--- PLANTILLA BASE #{i} (fuente: BANCO_HUS) ---")
-            partes.append(ej["argumento"])
-            partes.append("--- FIN PLANTILLA ---")
-            partes.append("")
-        partes.append(
-            "⚠ PROHIBIDO ABSOLUTO: inventar nombres de pacientes, números de "
-            "documento o fechas que NO estén en los soportes PDF o en el texto "
-            "de la glosa. Si el dato no existe, omitir la mención."
+        # Fase 2b: movido tal cual a `_few_shot_el_bloque_del_banco_hus`. Lo que algún camino no crea va y vuelve
+        # como no existía (`_NO_EXISTE`).
+        _few_shot_1 = _few_shot_el_bloque_del_banco_hus(
+            con_observacion=con_observacion,
+            ejemplos=ejemplos,
+            es_pertinencia=es_pertinencia,
+            objecion=objecion,
+            sin_soportes=sin_soportes,
         )
-        partes.append(
-            "⚠ PROHIBIDO ABSOLUTO: re-redactar las citas legales con palabras "
-            "propias. La plantilla DICE 'Artículo 87 del Decreto 2423 de 1996' "
-            "— NO digas 'Art. 10 Ley 1438 de 2011' ni otras citas inventadas."
-        )
-        partes.append(
-            "⚠ ⚠ ⚠ PROHIBIDO ABSOLUTO (mayo 2026, regla nueva): NO AGREGUES "
-            "NORMAS QUE NO ESTÉN LITERALMENTE EN LA PLANTILLA. El validador "
-            "del HUS marca como ERROR cualquier 'Art. X Ley Y' que no esté en "
-            "el corpus normativo cargado. La plantilla YA tiene las 2-3 normas "
-            "verificadas que necesitas — NO agregues 'Art. 10 Ley 1438', "
-            "'Art. 15 Ley 1122', 'Art. 2 Ley 1751' ni similares. Si tu instinto "
-            "es 'reforzar el argumento con más normas', RESÍSTELO: el equipo "
-            "jurídico ya seleccionó las normas óptimas."
-        )
-        partes.append(
-            "⚠ TERMINA EXACTAMENTE DONDE TERMINA LA PLANTILLA. Si la plantilla "
-            "termina en 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO "
-            "ÍNTEGRO DE LO FACTURADO.', tu respuesta termina ahí. NO agregues "
-            "párrafos 'DE ACUERDO CON EL ARTÍCULO X DE LA LEY Y' después del "
-            "cierre. NO agregues 'EN ESTE SENTIDO, SE DEBE TENER EN CUENTA QUE...' "
-            "con citas adicionales. La plantilla está completa por diseño."
-            + (
-                " En esta glosa CL, lo que agregas va ANTES del cierre: el párrafo "
-                + ("«FRENTE A LA GLOSA…»" if sin_soportes else "de la razón clínica")
-                + " (regla ④) y, si la glosa trae varias objeciones, lo que "
-                "pidan las demás reglas del caso."
-                if es_pertinencia
-                # 13-10-2026 — con la observación, la regla ⑤ dice cómo.
-                else " Lo único que va antes del cierre es el párrafo «FRENTE A LA GLOSA…» "
-                "de la regla ⑤."
-                if con_observacion
-                # 28-09-2026 — la única excepción fuera de CL: si el prompt trae la
-                # observación de la entidad, contestarla. Sin esto las dos órdenes
-                # se contradecían y la plantilla sola sale bloqueada por no
-                # contestar (ver `lo_que_pide_la_entidad`).
-                else " Única excepción: si más arriba viene «LO QUE LA ENTIDAD OBJETA EN "
-                "ESTE SERVICIO», el párrafo corto que la contesta va justo ANTES del cierre, "
-                "sin normas nuevas."
-            )
-        )
-        partes.append("═══════════════════════════════════════════════════════════════════")
-        partes.append("")
+        partes = _few_shot_1["partes"]
+        if _few_shot_1["ej"] is not _NO_EXISTE:
+            ej = _few_shot_1["ej"]
+        if _few_shot_1["i"] is not _NO_EXISTE:
+            i = _few_shot_1["i"]
         return "\n".join(partes)
 
     # Comportamiento original: ejemplos GOLD o HISTORICO

@@ -43,6 +43,7 @@ from app.models.schemas import (
 from app.models.db import UsuarioRecord
 from app.services import prevalidador_fur as pf
 from app.services import validador_adres_service as vas
+from app.core.rate_limit import tope_por_minuto
 
 logger = logging.getLogger("motor_glosas")
 
@@ -183,7 +184,7 @@ def descargar_informe(
     )
 
 
-@router.post("/autorizaciones")
+@router.post("/autorizaciones", dependencies=[Depends(tope_por_minuto("30/minute"))])
 async def buscar_autorizaciones(
     archivos: list[UploadFile] = File(...),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),

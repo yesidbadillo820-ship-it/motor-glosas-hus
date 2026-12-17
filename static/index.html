@@ -10,6 +10,7 @@
 <!-- 30-10-2026 (PN-18): dentro de la página nueva (?embebida=1) esta página no
      pone su cabecera ni su menú. Va primero, para que no se vean ni un instante. -->
 <script src="/static/embebida.js"></script>
+<script src="/static/csp-analizar.js" defer></script>
 <title>IA GLOSAS SINAC SC — ESE HUS</title>
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="theme-color" content="#0B3D91"/>
@@ -2589,7 +2590,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   body,html{background:#fff!important;color:#000!important;font-size:10pt}
   header,.sidebar-nav,.nav-bar,.no-print,#toasts,.cp-backdrop,#chpw-backdrop,
   .modal-bg,#loading,.hdr-btn,.btn,.btn-primary,.btn-secondary,.sn-item,
-  .toast-wrap,[onclick],.refinar-panel{display:none!important}
+  .toast-wrap,[onclick],[data-pa-accion],.refinar-panel{display:none!important}
   .panel,.panel-hero,.form-card,.card-premium{box-shadow:none!important;border:1px solid #ccc!important;background:#fff!important}
   .panel{padding:0!important}
   a{color:#000!important;text-decoration:underline!important}
@@ -2599,7 +2600,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   /* 26-08-2026: los avisos de «no radicar» son lo único del sistema que SÍ
      debe imprimirse — y en rojo. Si alguien imprime un dictamen que los lleva,
      tiene que verlo antes de radicarlo. La regla de arriba oculta [onclick] y
-     .btn; esta se asegura de que el aviso no se vaya con ellos. */
+     .btn (y, desde el 16-12-2026, [data-pa-accion], los botones sin onclick
+     de la CSP); esta se asegura de que el aviso no se vaya con ellos. */
   .aviso-no-radicar{
     display:block!important;border:2px solid #dc2626!important;
     background:#fef2f2!important;color:#7f1d1d!important;font-weight:700!important;
@@ -3544,14 +3546,14 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     </div>
     <div class="login-field">
       <label for="login-pass">Contraseña</label>
-      <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"/>
+      <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password"/>
     </div>
     <div class="login-field" id="login-totp-field" style="display:none">
       <label for="login-totp">🔐 Código de su celular (6 cifras)</label>
-      <input type="text" id="login-totp" placeholder="000 000" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')doLogin()"/>
+      <input type="text" id="login-totp" placeholder="000 000" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="one-time-code"/>
       <small style="font-size:.7rem;color:var(--text3);margin-top:3px;display:block">Abra su aplicación (Google Authenticator / Authy) y escriba el código</small>
     </div>
-    <button class="btn-login" id="btn-login" onclick="doLogin()">Ingresar</button>
+    <button class="btn-login" id="btn-login" data-pa-accion="login">Ingresar</button>
     <div class="login-footer">
       <span class="sec-badge">🔒 Conexión cifrada</span>
       <span>v6.0 · IA GLOSAS SINAC SC</span>
@@ -3705,7 +3707,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <span class="sn-item-label">Inteligencia</span>
           <span class="sn-badge" id="intel-badge-side" style="display:none">0</span>
         </button>
-        <button class="sn-item active" data-tip="Analizar" onclick="sidebarTab(this,'analizar')">
+        <button class="sn-item active" data-tip="Analizar" data-pa-accion="sidebar-tab" data-pa-dato="analizar">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M9 11H15M9 15H13M17 21H7A2 2 0 0 1 5 19V5A2 2 0 0 1 7 3H14L19 8V19A2 2 0 0 1 17 21Z"/></svg>
           <span class="sn-item-label">Analizar glosa</span>
         </button>
@@ -3915,62 +3917,62 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 
           <label for="f-glosa" class="pa-solo-lector">Texto de la glosa (obligatorio)</label>
           <div class="pa-caja" id="pa-caja">
-            <textarea id="f-glosa" rows="3" placeholder="Pegue aquí la glosa de la entidad: el texto, la fila de Excel o el correo. El motor reconoce la entidad, el código y el valor, y busca los soportes de la factura en el servidor de radicación." required oninput="paCambioDeTexto(event); paPreviewLiveDebounced(); detectarEpsEnGlosa(); paPintarPastillas();" onpaste="setTimeout(detectarEpsEnGlosa, 50);" onkeydown="paTeclaEnLaCaja(event)"></textarea>
+            <textarea id="f-glosa" rows="3" placeholder="Pegue aquí la glosa de la entidad: el texto, la fila de Excel o el correo. El motor reconoce la entidad, el código y el valor, y busca los soportes de la factura en el servidor de radicación." required></textarea>
             <div class="pa-caja-pie">
               <div class="pa-caja-lado">
-                <button type="button" class="pa-redondo" id="pa-mas" aria-haspopup="menu" aria-expanded="false" aria-controls="pa-menu-mas" onclick="paMenu('pa-menu-mas', this)" title="Subir soportes, foto de la glosa, correo y más">
+                <button type="button" class="pa-redondo" id="pa-mas" aria-haspopup="menu" aria-expanded="false" aria-controls="pa-menu-mas" data-pa-accion="menu-mas" title="Subir soportes, foto de la glosa, correo y más">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
-                <button type="button" class="pa-pastilla pa-pastilla-caja" id="pa-chip-eps" onclick="paEditar('eps')" title="La entidad que glosa: cámbiela con un clic">
+                <button type="button" class="pa-pastilla pa-pastilla-caja" id="pa-chip-eps" data-pa-accion="editar-eps" title="La entidad que glosa: cámbiela con un clic">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M10 10h4M12 8v4"/></svg>
                   <span id="pa-chip-eps-txt">Entidad</span>
                   <svg class="pa-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <button type="button" class="pa-redondo" id="pa-btn-voz" onclick="paToggleVoz()" title="Dictar la glosa con la voz (Chrome o Edge)" aria-label="Dictar la glosa con la voz">
+                <button type="button" class="pa-redondo" id="pa-btn-voz" data-pa-accion="voz" title="Dictar la glosa con la voz (Chrome o Edge)" aria-label="Dictar la glosa con la voz">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
                 </button>
               </div>
               <div class="pa-caja-lado">
-                <button type="button" class="pa-modelo" id="pa-modelo" aria-haspopup="dialog" aria-expanded="false" aria-controls="pa-menu-modelo" onclick="paMenu('pa-menu-modelo', this)" title="Quién redacta la respuesta">
+                <button type="button" class="pa-modelo" id="pa-modelo" aria-haspopup="dialog" aria-expanded="false" aria-controls="pa-menu-modelo" data-pa-accion="menu-modelo" title="Quién redacta la respuesta">
                   <span class="pa-punto" id="pa-modelo-punto" aria-hidden="true"></span><span id="pa-modelo-txt">Automático</span><span class="pa-modelo-corto" id="pa-modelo-corto" aria-hidden="true"></span>
                   <svg class="pa-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </button>
-                <button type="button" class="pa-enviar" id="btn-analizar" onclick="paEnviar()" aria-label="Analizar la glosa" title="Analizar la glosa (Ctrl+Enter)">
+                <button type="button" class="pa-enviar" id="btn-analizar" data-pa-accion="enviar" aria-label="Analizar la glosa" title="Analizar la glosa (Ctrl+Enter)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </button>
               </div>
             </div>
             <div class="pa-menu" id="pa-menu-mas" role="menu" aria-label="Más opciones" hidden>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); document.getElementById('f-pdf').click();">
+              <button type="button" role="menuitem" data-pa-accion="subir-pdf">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                 <span>Subir soportes en PDF<small>Hasta 10, de 15 MB cada uno</small></span>
               </button>
-              <button type="button" role="menuitem" id="pa-menu-preguntar" onclick="paMenuCerrar(); paModoPregunta(true);">
+              <button type="button" role="menuitem" id="pa-menu-preguntar" data-pa-accion="preguntar-pdf">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5"/><path d="M14 2v6h6"/><circle cx="16.5" cy="16.5" r="3"/><path d="M21 21l-2.4-2.4"/></svg>
                 <span>Preguntarle a los PDF<small>Dónde dice algo: el archivo, la página, la fecha y el médico</small></span>
               </button>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); fotoGlosaOCR();">
+              <button type="button" role="menuitem" data-pa-accion="foto-glosa">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                 <span>Foto de la glosa<small>El motor transcribe el texto de la imagen</small></span>
               </button>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); paPegarCorreoEPS();">
+              <button type="button" role="menuitem" data-pa-accion="pegar-correo">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>
                 <span>Pegar el correo de la entidad<small>Saca la entidad, la factura y el radicado. Sin IA</small></span>
               </button>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); paAbrirCampo('cups-buscador-input');">
+              <button type="button" role="menuitem" data-pa-accion="buscar-cups">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
                 <span>Buscar un CUPS por su nombre</span>
               </button>
               <div class="pa-menu-raya" role="separator"></div>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); paGuiaArrancar();">
+              <button type="button" role="menuitem" data-pa-accion="guia">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 <span>Que el motor me pregunte dato por dato</span>
               </button>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); paCambiarModo('form');">
+              <button type="button" role="menuitem" data-pa-accion="ver-campos">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
                 <span>Ver todos los campos</span>
               </button>
-              <button type="button" role="menuitem" onclick="paMenuCerrar(); paLimpiarFormulario();">
+              <button type="button" role="menuitem" data-pa-accion="empezar-de-nuevo">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                 <span>Empezar de nuevo</span>
               </button>
@@ -3979,7 +3981,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <div id="pa-modelo-cuerpo"><div class="pa-modelo-fila"><b>Automático</b><span>El motor usa el mejor modelo de inteligencia artificial que esté funcionando. Si falla, pasa solo al respaldo.</span></div></div>
             </div>
           </div>
-          <input type="file" id="f-foto-glosa" accept="image/*" capture="environment" style="display:none" onchange="_procesarFotoGlosa(this)"/>
+          <input type="file" id="f-foto-glosa" accept="image/*" capture="environment" style="display:none"/>
 
           <!-- Lo que el motor sabe de esta glosa: lo reconocido y lo que se
                escoge. Cada pastilla se cambia con un clic. -->
@@ -4018,23 +4020,23 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div id="ficha-asistente-ia" style="display:none;margin:1rem 0"></div>
 
           <div class="pa-accesos" id="pa-accesos">
-            <button type="button" class="pa-acceso" onclick="sidebarTab(document.querySelector('.sn-item[onclick*=\'mis-glosas\']'),'mis-glosas')" title="Las glosas asignadas a usted">📋 Mis glosas</button>
-            <button type="button" class="pa-acceso" data-solo-coordinacion="1" onclick="prepararElDia()" title="Pone el texto fijo a las ratificadas y a las extemporáneas que lo esperan. Antes de hacerlo dice a cuántas.">⚡ Preparar el día</button>
-            <button type="button" class="pa-acceso" onclick="verBorradoresAutoPilot()" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
-            <button type="button" class="pa-acceso" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
-            <button type="button" class="pa-acceso" data-solo-coordinacion="1" onclick="EMBEBIDA.ir('/importar-recepcion')" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
+            <button type="button" class="pa-acceso" data-pa-accion="mis-glosas" title="Las glosas asignadas a usted">📋 Mis glosas</button>
+            <button type="button" class="pa-acceso" data-solo-coordinacion="1" data-pa-accion="preparar-dia" title="Pone el texto fijo a las ratificadas y a las extemporáneas que lo esperan. Antes de hacerlo dice a cuántas.">⚡ Preparar el día</button>
+            <button type="button" class="pa-acceso" data-pa-accion="borradores" title="Bandeja de salida del piloto automático: lo que el motor dejó esperando su aprobación. Nada sale sin su clic.">📤 Borradores del piloto automático</button>
+            <button type="button" class="pa-acceso" data-pa-accion="espera-eps" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
+            <button type="button" class="pa-acceso" data-solo-coordinacion="1" data-pa-accion="importar-recepcion" title="Subir un Excel con muchas glosas: el motor procesa cada una">📥 Importar Excel masivo</button>
           </div>
 
           <div id="pa-form-clasico" hidden>
           <div class="pa-form-cab">
             <b>Todos los campos</b>
-            <button type="button" class="pa-link" onclick="paCambiarModo('guia')">Cerrar</button>
+            <button type="button" class="pa-link" data-pa-accion="cerrar-campos">Cerrar</button>
           </div>
           <!-- BLOQUE 1 · PAGADOR + PROCESO (unificado, compacto) -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
               <label for="eps-sel" class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
-              <select id="eps-sel" required onchange="paPintarPastillas()"></select>
+              <select id="eps-sel" required></select>
             </div>
             <!-- 15-09-2026 · ESTE CAMPO ESTABA ESCONDIDO Y ES EL QUE MÁS PESA.
                  Vivía en el acordeón «Facturación (opcional)», cerrado por
@@ -4044,7 +4046,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                  tiene nada: es lo que convierte una afirmación en una prueba. -->
             <div class="field pa-field-tight">
               <label for="f-factura" class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
-              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value); paPintarPastillas();" onchange="paPintarPastillas()"/>
+              <input type="text" id="f-factura" placeholder="HUS0000487175"/>
               <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
             </div>
             <div class="pa-row-2 pa-row-etapa">
@@ -4054,25 +4056,25 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                      está elegido. Eran <div> que solo respondían al clic. -->
                 <label class="pa-lbl-tiny" id="lbl-etapa">Etapa</label>
                 <div class="etapa-btns pa-seg" role="group" aria-labelledby="lbl-etapa">
-                  <button type="button" class="etapa-btn sel" data-v="INICIAL" aria-pressed="true" onclick="setEtapa(this)">Inicial</button>
-                  <button type="button" class="etapa-btn" data-v="RATIFICACION" aria-pressed="false" onclick="setEtapa(this)">Ratificación</button>
-                  <button type="button" class="etapa-btn" data-v="RESPUESTA" aria-pressed="false" onclick="setEtapa(this)">Respuesta</button>
+                  <button type="button" class="etapa-btn sel" data-pa-accion="etapa" data-v="INICIAL" aria-pressed="true">Inicial</button>
+                  <button type="button" class="etapa-btn" data-pa-accion="etapa" data-v="RATIFICACION" aria-pressed="false">Ratificación</button>
+                  <button type="button" class="etapa-btn" data-pa-accion="etapa" data-v="RESPUESTA" aria-pressed="false">Respuesta</button>
                 </div>
                 <input type="hidden" id="etapa-v" value="INICIAL"/>
               </div>
               <div class="field pa-field-tight">
                 <label class="pa-lbl-tiny" id="lbl-tono">Tono</label>
                 <div class="etapa-btns pa-seg" role="group" aria-labelledby="lbl-tono">
-                  <button type="button" class="etapa-btn sel" data-v="conciliador" aria-pressed="true" onclick="setTono(this)" title="Conciliador — Etapa inicial, busca levantamiento sin ratificación">Conciliador</button>
-                  <button type="button" class="etapa-btn" data-v="neutral" aria-pressed="false" onclick="setTono(this)" title="Neutral — Estrictamente técnico-jurídico">Neutral</button>
-                  <button type="button" class="etapa-btn" data-v="firme" aria-pressed="false" onclick="setTono(this)" title="Firme — Ratificación / segunda respuesta más contundente">Firme</button>
+                  <button type="button" class="etapa-btn sel" data-pa-accion="tono" data-v="conciliador" aria-pressed="true" title="Conciliador — Etapa inicial, busca levantamiento sin ratificación">Conciliador</button>
+                  <button type="button" class="etapa-btn" data-pa-accion="tono" data-v="neutral" aria-pressed="false" title="Neutral — Estrictamente técnico-jurídico">Neutral</button>
+                  <button type="button" class="etapa-btn" data-pa-accion="tono" data-v="firme" aria-pressed="false" title="Firme — Ratificación / segunda respuesta más contundente">Firme</button>
                 </div>
                 <input type="hidden" id="tono-v" value="conciliador"/>
               </div>
             </div>
             <div class="pa-row-2">
-              <div class="field pa-field-tight"><label for="f-rad" class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad" onchange="paPintarPastillas()"/></div>
-              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec" onchange="paPintarPastillas()" title="Si la deja vacía, el motor la toma del libro de recepción de esa factura (PN-60)."/></div>
+              <div class="field pa-field-tight"><label for="f-rad" class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad"/></div>
+              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec" title="Si la deja vacía, el motor la toma del libro de recepción de esa factura (PN-60)."/></div>
             </div>
           </div>
 
@@ -4080,7 +4082,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div class="sb-section pa-sec-clean">
             <div class="pa-row-2">
               <div class="field pa-field-tight"><label for="f-radicado" class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
-              <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="text" inputmode="decimal" id="f-valacp" value="0" placeholder="0" onchange="paPintarPastillas()"/></div>
+              <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="text" inputmode="decimal" id="f-valacp" value="0" placeholder="0"/></div>
             </div>
           </div>
 
@@ -4094,8 +4096,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <div class="field pa-field-tight">
               <label for="f-pdf" class="pa-lbl-tiny">Soportes PDF <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">hasta 10 / 15MB c/u</span></label>
               <div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;">
-                <input type="file" id="f-pdf" multiple accept=".pdf" onchange="validarPDFs(this)" style="flex:1;min-width:160px;padding:.35rem .55rem;font-size:.72rem"/>
-                <button type="button" class="pa-tbtn" onclick="limpiarSoportesPDF()" title="Quitar todos los PDF" aria-label="Quitar todos los PDF">
+                <input type="file" id="f-pdf" multiple accept=".pdf" style="flex:1;min-width:160px;padding:.35rem .55rem;font-size:.72rem"/>
+                <button type="button" class="pa-tbtn" data-pa-accion="limpiar-pdf" title="Quitar todos los PDF" aria-label="Quitar todos los PDF">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                 </button>
               </div>
@@ -10876,11 +10878,11 @@ function _procesarComandoVoz(txt){
     nuevaGlosa(); toast('🎤 Comando','Nueva glosa iniciada','success'); return;
   }
   if(/mis\s+glosas|bandeja/.test(txt)){
-    var el = document.querySelector('.sn-item[onclick*=mis-glosas]');
+    var el = snBotonDe('mis-glosas');
     if(el) el.click(); toast('🎤 Comando','Mis glosas','success'); return;
   }
   if(/historial/.test(txt)){
-    var el = document.querySelector('.sn-item[onclick*=historial]');
+    var el = snBotonDe('historial');
     if(el) el.click(); toast('🎤 Comando','Historial','success'); return;
   }
   if(/analizar|enviar|analizalo/.test(txt)){
@@ -14153,7 +14155,7 @@ function buscarConceptosFactura(numero){
         // Linea 1 (HEADER compacto): código, OID, CUPS, valor. SIN el servicio
         // largo aqui — ese va en linea 2 propia para no destrozar el layout
         // cuando la caja vive en el sidebar angosto (~300px).
-        html += '<div style="display:flex;align-items:center;gap:.4rem;cursor:pointer;flex-wrap:wrap;" onclick="cargarConceptoDeFactura(\''+key+'\')" title="Click para cargar este concepto en el editor">';
+        html += '<div style="display:flex;align-items:center;gap:.4rem;cursor:pointer;flex-wrap:wrap;" data-pa-accion="cargar-concepto" data-pa-dato="'+key+'" title="Click para cargar este concepto en el editor">';
         html += '<span style="color:'+color+';font-weight:700;width:14px;flex-shrink:0;">'+tieneResp+'</span>';
         html += '<span style="font-family:var(--font-mono);font-weight:700;color:var(--c-teal2);flex-shrink:0;">'+esc(g.codigo_glosa)+'</span>';
         if(g.oid_dgh) html += '<span style="font-family:var(--font-mono);font-size:.7rem;color:var(--text3);flex-shrink:0;">#'+esc(g.oid_dgh)+'</span>';
@@ -14187,23 +14189,23 @@ function buscarConceptosFactura(numero){
         var btnPar = modoActual === 'aceptar_parcial' ? 'background:#b45309;color:#fff;' : 'background:#fff;color:#b45309;border:1px solid #b45309;';
         html += '<div style="display:flex;gap:.3rem;margin-left:20px;margin-top:4px;flex-wrap:wrap;align-items:center;">';
         html += '<span style="font-size:.68rem;color:var(--text3);margin-right:.3rem;">Acción:</span>';
-        html += '<button type="button" onclick="setModoConcepto(\''+key+'\',\'defender\')" style="padding:3px 8px;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:none;'+btnDef+'">⚖ Defender</button>';
-        html += '<button type="button" onclick="setModoConcepto(\''+key+'\',\'aceptar_total\')" style="padding:3px 8px;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:none;'+btnTot+'">✓ Aceptar 100%</button>';
-        html += '<button type="button" onclick="setModoConcepto(\''+key+'\',\'aceptar_parcial\',this)" style="padding:3px 8px;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:none;'+btnPar+'">◐ Aceptar parcial</button>';
+        html += '<button type="button" data-pa-accion="modo-concepto" data-pa-dato="'+key+'" data-pa-dato2="defender" style="padding:3px 8px;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:none;'+btnDef+'">⚖ Defender</button>';
+        html += '<button type="button" data-pa-accion="modo-concepto" data-pa-dato="'+key+'" data-pa-dato2="aceptar_total" style="padding:3px 8px;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:none;'+btnTot+'">✓ Aceptar 100%</button>';
+        html += '<button type="button" data-pa-accion="modo-concepto" data-pa-dato="'+key+'" data-pa-dato2="aceptar_parcial" style="padding:3px 8px;border-radius:4px;font-size:.7rem;font-weight:600;cursor:pointer;border:none;'+btnPar+'">◐ Aceptar parcial</button>';
         // Input para valor aceptado parcial (visible solo en modo aceptar_parcial)
         var valorParcial = (window._concepto_parciales && window._concepto_parciales[key]) || '';
         var showParcial = modoActual === 'aceptar_parcial' ? '' : 'display:none;';
         // Texto y no número, como la pregunta de la guía: el campo numérico se
         // comía los puntos de miles («1.200.000» quedaba «1.200000»). La cifra
         // la lee paParcialDeLaFila (revisión b del 19-10).
-        html += '<input type="text" inputmode="decimal" class="parcial-input" data-key="'+key+'" placeholder="Valor $ aceptado" value="'+escHtml(valorParcial)+'" onchange="setValorParcial(\''+key+'\',this.value)" style="padding:3px 6px;border:1px solid #f59e0b;border-radius:4px;font-size:.7rem;width:130px;'+showParcial+'"/>';
+        html += '<input type="text" inputmode="decimal" class="parcial-input" data-key="'+key+'" placeholder="Valor $ aceptado" value="'+escHtml(valorParcial)+'" data-pa-cambio="valor-parcial" data-pa-dato="'+key+'" style="padding:3px 6px;border:1px solid #f59e0b;border-radius:4px;font-size:.7rem;width:130px;'+showParcial+'"/>';
         html += '</div>';
         html += '</div>';
       });
       html += '</div>';
       html += '<div style="margin-top:.6rem;display:flex;gap:.4rem;flex-wrap:wrap;">';
-      html += '<button type="button" class="btn-secondary" style="flex:1;font-size:.75rem;" onclick="responderTodosLosConceptos()">⚡ Analizar todos ('+n+')</button>';
-      html += '<button type="button" class="btn-secondary" style="font-size:.75rem;" onclick="document.getElementById(\'f-factura-conceptos\').style.display=\'none\'">Ocultar</button>';
+      html += '<button type="button" class="btn-secondary" style="flex:1;font-size:.75rem;" data-pa-accion="responder-todos-conceptos">⚡ Analizar todos ('+n+')</button>';
+      html += '<button type="button" class="btn-secondary" style="font-size:.75rem;" data-pa-accion="ocultar-conceptos">Ocultar</button>';
       html += '</div>';
       // 01-12-2026: lo que ya está respondido no se vuelve a analizar.
       var _conRespuesta = data.glosas.filter(function(g){ return g.dictamen_generado; }).length;
@@ -14242,7 +14244,7 @@ function buscarConceptosFactura(numero){
                           + 'Última: <b>#' + dup.id + '</b> · EPS <b>' + esc(dup.eps || '?') + '</b>'
                           + ' · estado <b>' + esc(dup.estado || '?') + '</b>'
                           + ' · ' + fechaCreado
-                          + ' · <a href="#" onclick="event.preventDefault();sidebarTab(document.querySelector(\'.sn-item[data-tip=Historial]\'),\'historial\');setTimeout(function(){abrirGlosa(' + dup.id + ')},300);" style="color:#1e40af;text-decoration:underline;">Ver glosa</a>'
+                          + ' · <a href="#" data-pa-accion="ver-glosa" data-pa-dato="' + dup.id + '" style="color:#1e40af;text-decoration:underline;">Ver glosa</a>'
                           + '</div>'
                           + '<div style="margin-top:.3rem;font-size:.72rem;color:#9a3412;">'
                           + 'Si era intencional cargar nuevamente (re-análisis o concepto distinto), puede continuar normalmente.'
@@ -14631,7 +14633,10 @@ function cargarConceptoDeFactura(keyOrId){
     }
     editor.value = textoFinal;
   }
-  // Auto-seleccionar la EPS si la conocemos
+  // Auto-seleccionar la EPS si la conocemos. La del concepto en pantalla queda
+  // guardada: si la lista de entidades todavía carga, `loadContratos` la pone al
+  // terminar (16-12-2026, HUS0000582761).
+  window._entidadDelConcepto = {plan: g.eps || '', corto: g.tercero_nombre || ''};
   seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
 }
 
@@ -14849,11 +14854,11 @@ function _lotePintarProgreso(){
       titulo = 'Analizando el lote: van ' + (c.listo + c.falta_dato + c.no_listo + c.fallo + c.no_intentado) + ' de ' + L.total;
       accion = L.detener
         ? '<span class="lote-progreso-nota">Se detiene al terminar el concepto en curso…</span>'
-        : '<button type="button" class="btn-secondary" onclick="detenerLote()">⏹ Detener después de este concepto</button>';
+        : '<button type="button" class="btn-secondary" data-pa-accion="detener-lote">⏹ Detener después de este concepto</button>';
     } else {
       titulo = 'Lote terminado: ' + conDictamen + ' de ' + L.total + ' con dictamen';
       accion = faltan > 0
-        ? '<button type="button" class="btn btn-primary" onclick="seguirLote()">↻ Seguir con los que faltan (' + faltan + ')</button>'
+        ? '<button type="button" class="btn btn-primary" data-pa-accion="seguir-lote">↻ Seguir con los que faltan (' + faltan + ')</button>'
         : '';
     }
     var partes = [];
@@ -14867,7 +14872,7 @@ function _lotePintarProgreso(){
       + '<div class="lote-progreso-barra" aria-hidden="true"><span style="width:' + Math.round(100 * (L.total - c.cola - c.analizando) / Math.max(1, L.total)) + '%"></span></div>'
       + '<div class="lote-progreso-cuentas">' + (partes.join(' · ') || '&nbsp;') + '</div>'
       + accion;
-    var boton = caja.querySelector('button[onclick="responderTodosLosConceptos()"]');
+    var boton = caja.querySelector('button[data-pa-accion="responder-todos-conceptos"]');
     if(boton) boton.disabled = !!L.activo;
   }catch(e){}
 }
@@ -14923,6 +14928,108 @@ function seguirLote(){
   });
   if(!faltan.length) return;
   _correrLote(faltan, (window._lote_resultados || []).slice());
+}
+
+// ═══ La lista de la Bandeja, una glosa tras otra (E2 del lote, 16-12-2026) ═══
+// Yesid, 16-12-2026: que el motor «lea el excel, identifique el problema de cada glosa,
+// encuentre la solución y radique por lote». En la Bandeja se pega la lista de facturas
+// (E1) y «Analizar estas N» manda aquí sus glosas: cada una se abre como con «Responder»
+// (`responderGlosa`) y corre su «Analizar todos», el de siempre, sin preguntar en cada
+// una: ya se preguntó una vez en la Bandeja. Lo que ya está respondido se trae como
+// está, sin IA. La que no abre o no trae conceptos se salta, y el letrero lo dice.
+// «Detener» para al terminar la glosa que va: ninguna queda a medias. Lo propuso Claude.
+var _COLA_ESPERA_MS = 30000;
+function _colaEsperarConceptos(ms){
+  var hasta = Date.now() + (ms || _COLA_ESPERA_MS);
+  return new Promise(function(listo){
+    (function mirar(){
+      var lista = window._factura_conceptos || [];
+      if(lista.length || Date.now() > hasta) listo(lista);
+      else setTimeout(mirar, 200);
+    })();
+  });
+}
+function _colaPintar(){
+  var C = window._cola;
+  var caja = document.getElementById('cola-letrero');
+  if(!C){ if(caja && caja.remove) caja.remove(); return; }
+  if(!caja){
+    caja = document.createElement('div');
+    caja.id = 'cola-letrero';
+    caja.setAttribute('role', 'status');
+    caja.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;max-width:380px;padding:10px 14px;'
+      + 'border-radius:10px;background:#0f172a;color:#fff;font-size:.85rem;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+    document.body.appendChild(caja);
+  }
+  var n = C.ids.length;
+  var fallas = C.fallas.map(function(f){ return escHtml((f.factura || ('glosa #' + f.id)) + ': ' + f.motivo); });
+  caja.innerHTML = C.activa
+    ? '<b>Lista de la Bandeja:</b> glosa ' + Math.min(C.i + 1, n) + ' de ' + n
+      + (C.factura ? ' (' + escHtml(C.factura) + ')' : '') + '. '
+      + (C.detener ? 'Se detiene al terminar esta.'
+        : '<button type="button" onclick="detenerLaCola()" style="margin-left:6px">Detener</button>')
+    : '<b>Terminó la lista:</b> ' + C.hechas.length + ' de ' + n + ' analizadas'
+      + (C.detener && C.hechas.length + C.fallas.length < n ? ' (se detuvo)' : '') + '.'
+      + (fallas.length ? '<br>Sin analizar: ' + fallas.join('; ') + '.' : '')
+      + ' <button type="button" onclick="cerrarLaCola()" style="margin-left:6px">Cerrar</button>';
+}
+function detenerLaCola(){
+  var C = window._cola;
+  if(!C || !C.activa) return;
+  C.detener = true;
+  _colaPintar();
+}
+function cerrarLaCola(){
+  if(window._cola && window._cola.activa) return;
+  window._cola = null;
+  _colaPintar();
+}
+async function analizarLaCola(ids){
+  if((window._cola && window._cola.activa) || (window._lote && window._lote.activo)){
+    toast('Ya hay un análisis corriendo', 'Espere a que termine o deténgalo para analizar la lista.', 'warning');
+    return false;
+  }
+  var C = window._cola = { ids: (ids || []).slice(0, 300), i: 0, activa: true, detener: false,
+                           hechas: [], fallas: [], factura: '' };
+  try{
+    for(; C.i < C.ids.length && !C.detener; C.i++){
+      var id = C.ids[C.i];
+      C.factura = '';
+      _colaPintar();
+      try{
+        window._factura_conceptos = [];
+        window._glosa_id_actual = null;
+        // Si la glosa no abre, responderGlosa avisa con un alert(), que
+        // dejaría la lista parada hasta un clic: aquí el aviso va a la lista.
+        var _alertaDeSiempre = window.alert, _loQueDijo = '';
+        window.alert = function(m){ _loQueDijo = String(m == null ? '' : m); };
+        try{ await responderGlosa(id); } finally { window.alert = _alertaDeSiempre; }
+        if(window._glosa_id_actual !== id){
+          C.fallas.push({ id: id, factura: '',
+                          motivo: 'no se pudo abrir' + (_loQueDijo ? ' (' + _loQueDijo + ')' : '') });
+          continue;
+        }
+        C.factura = (document.getElementById('f-factura') || {}).value || '';
+        _colaPintar();
+        var lista = await _colaEsperarConceptos();
+        if(!lista.length){
+          C.fallas.push({ id: id, factura: C.factura, motivo: 'no trae conceptos; analícela sola' });
+          continue;
+        }
+        if(await responderTodosLosConceptos({ sinPreguntar: true })) C.hechas.push(id);
+        else C.fallas.push({ id: id, factura: C.factura, motivo: '«Analizar todos» no corrió' });
+      }catch(e){
+        C.fallas.push({ id: id, factura: C.factura, motivo: (e && e.message) || String(e) });
+      }
+    }
+  } finally {
+    C.activa = false;
+    _colaPintar();
+    if(window.EMBEBIDA && EMBEBIDA.activa){
+      EMBEBIDA.avisar('cola', { total: C.ids.length, hechas: C.hechas.length, fallas: C.fallas.length });
+    }
+  }
+  return true;
 }
 
 // ═══ «Analizar todos» trae lo que ya está respondido (01-12-2026) ═══
@@ -15011,12 +15118,16 @@ function _loteItemGuardado(g, x){
   };
 }
 
-async function responderTodosLosConceptos(){
+// 16-12-2026 (E2 del lote): `opciones.sinPreguntar` lo usa la lista de la Bandeja
+// (`analizarLaCola`), que ya preguntó una vez por todas las facturas. Devuelve true si
+// el lote corrió y false si no se analizó nada.
+async function responderTodosLosConceptos(opciones){
+  opciones = opciones || {};
   var conceptos = window._factura_conceptos || [];
-  if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
+  if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return false; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
+    return false;
   }
   // Sin saber qué está guardado no se analiza nada: la IA cambiaría la respuesta de
   // la médica por la suya.
@@ -15026,12 +15137,12 @@ async function responderTodosLosConceptos(){
   }catch(e){
     toast('No se analizó nada', 'No se pudo leer lo que ya está respondido en la factura ('
       + ((e && e.message) || e) + '). Sin eso, la IA podría cambiar la respuesta de la médica. Intente de nuevo.', 'error');
-    return;
+    return false;
   }
   // Otro clic mientras se leía: el primero ya arrancó.
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
-    return;
+    return false;
   }
   var partes = _lotePartir(conceptos, guardadas);
   var _analisis = _loteAgrupar(partes.analizar.slice()).length;
@@ -15050,7 +15161,7 @@ async function responderTodosLosConceptos(){
     aviso += 'No se analiza ninguno con IA.';
   }
   if(partes.traer.length) aviso += '\n\nPara volver a analizar uno con IA, ábralo en la lista y use «Analizar».';
-  if(!confirm(aviso)) return;
+  if(!opciones.sinPreguntar && !confirm(aviso)) return false;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -15074,7 +15185,7 @@ async function responderTodosLosConceptos(){
     return _loteItemGuardado(g, x);
   });
   // Arrancamos secuencialmente (evita saturar IA)
-  _correrLote(partes.analizar, previos);
+  return _correrLote(partes.analizar, previos).then(function(){ return true; });
 }
 
 async function procesarConceptosSecuencial(conceptos, idx, total, previos){
@@ -15139,6 +15250,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var g = conceptos[i];
     var n = g._lote_n || (i + 1);
     var key = g.concepto_id != null ? ('c'+g.concepto_id) : ('g'+g.id);
+    // 16-12-2026 (HUS0000582761): sin la lista de entidades, el concepto se analizaba
+    // como «OTRA / SIN DEFINIR» (ver `loadContratos`).
+    if(window._contratosCargando){ try{ await window._contratosCargando; }catch(_){} }
     cargarConceptoDeFactura(key);
     var editor = document.getElementById('f-glosa');
     var gemelos = g._gemelos || [];
@@ -15363,11 +15477,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
     out += '<div style="margin-top:.8rem;padding-top:.8rem;border-top:1px solid #bae6fd;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">';
-    out += '<button type="button" onclick="imprimirLoteConsolidado()" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
+    out += '<button type="button" data-pa-accion="imprimir-lote" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
     if(glosaPadreId && !faltaron.length && !_noListos){
-      out += '<button type="button" id="btn-marcar-respondida" onclick="'
-        + (window._faltanDatosLote.length ? 'confirmarDatosLoteYMarcar' : 'marcarFacturaRespondida')
-        + '('+glosaPadreId+',\''+facturaActual+'\',this)" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
+      out += '<button type="button" id="btn-marcar-respondida" data-pa-accion="lote-marcar-respondida" data-pa-dato="'+glosaPadreId+'" data-pa-dato2="'+escHtml(String(facturaActual || ''))+'" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
     } else if(glosaPadreId){
       // Un clic la sacaría de pendientes con conceptos sin contestar. Y, desde
       // el 06-10-2026 (decisión de Yesid), tampoco con conceptos «NO LISTO
@@ -15417,11 +15529,11 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
         out += '    <div style="display:flex;flex-wrap:wrap;gap:.4rem;">';
         // 01-12-2026: Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi
         // no crees? y quita refinar mejor». La respuesta de la médica, sin IA (MG-26).
-        out += '      <button type="button" onclick="abrirRespuestaDGH('+r.glosa_id+',\'lote-'+j+'\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA." style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">📋 Respuesta de DGH</button>';
-        out += '      <button type="button" onclick="toggleChatGlosa('+r.glosa_id+',this)" style="padding:.5rem .9rem;background:#0f172a;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">💬 Conversar</button>';
+        out += '      <button type="button" data-pa-accion="abrir-respuesta-dgh" data-pa-dato="'+r.glosa_id+'" data-pa-dato2="lote-'+j+'" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA." style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">📋 Respuesta de DGH</button>';
+        out += '      <button type="button" data-pa-accion="toggle-chat-glosa" data-pa-dato="'+r.glosa_id+'" style="padding:.5rem .9rem;background:#0f172a;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">💬 Conversar</button>';
         // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
-        out += '      <button type="button" onclick="abrirCorregirAMano('+r.glosa_id+',\'lote-'+j+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito." style="padding:.5rem .9rem;background:#334155;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✍ Corregir a mano</button>';
-        out += '      <button type="button" onclick="escucharDictamen(\'lote-body-'+j+'\',this)" style="padding:.5rem .9rem;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">🔊 Escuchar</button>';
+        out += '      <button type="button" data-pa-accion="abrir-corregir-amano" data-pa-dato="'+r.glosa_id+'" data-pa-dato2="lote-'+j+'" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito." style="padding:.5rem .9rem;background:#334155;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✍ Corregir a mano</button>';
+        out += '      <button type="button" data-pa-accion="escuchar-dictamen" data-pa-dato="lote-body-'+j+'" style="padding:.5rem .9rem;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">🔊 Escuchar</button>';
         out += '      <div id="lote-refinar-status-'+j+'" style="font-size:.72rem;color:var(--text3);min-height:1em;"></div>';
         out += '    </div>';
         out += '  </div>';
@@ -16523,7 +16635,7 @@ function ejecutarCpItemCombinado(i){
   if(!a) return;
   if(a.tab){
     cerrarCommandPalette();
-    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]');
+    var btn = snBotonDe(a.tab);
     if(btn) btn.click();
   } else if(a.accion){
     a.accion();
@@ -16535,7 +16647,7 @@ function ejecutarCpItem(i){
   if(a.tab){
     cerrarCommandPalette();
     // Buscar y clickear el botón correspondiente en sidebar
-    var btn = document.querySelector('.sn-item[onclick*="'+a.tab+'"]');
+    var btn = snBotonDe(a.tab);
     if(btn) btn.click();
   } else if(a.accion){
     a.accion();
@@ -18003,9 +18115,32 @@ function aplicarPermisosDelMenu(){
 // de «Contratos y tarifas» desde el 26-10-2026 (MG-13). El buscador rápido, los
 // enlaces directos (/#tarifas) y los atajos pasan por aquí.
 var PANEL_ALIAS = {tarifas: 'contratos'};
+
+// 16-12-2026: desde el PR #1533 (la CSP), un botón del menú puede abrir su
+// pantalla con data-pa-accion="sidebar-tab" y data-pa-dato="<pantalla>" en vez
+// de onclick="sidebarTab(this,'<pantalla>')". Cada parte buscaba el botón por
+// el texto de su onclick: con «Analizar glosa» ya cambiado, el menú del gestor
+// dejó de plegarse y el buscador rápido no lo abría. Estas dos lo encuentran de
+// las dos formas, y por el nombre exacto de la pantalla.
+function snPantallaDe(btn){
+  if(!btn || !btn.getAttribute) return '';
+  if(btn.getAttribute('data-pa-accion') === 'sidebar-tab') return btn.getAttribute('data-pa-dato') || '';
+  var m = (btn.getAttribute('onclick') || '').match(/sidebarTab\(this,\s*'([^']+)'\)/);
+  return m ? m[1] : '';
+}
+
+function snBotonDe(id){
+  if(!id || !document.querySelectorAll) return null;
+  var botones = document.querySelectorAll('.sn-item');
+  for(var k = 0; k < botones.length; k++){
+    if(snPantallaDe(botones[k]) === id) return botones[k];
+  }
+  return null;
+}
+
 function irAPanel(id){
   var destino = PANEL_ALIAS[id] || id;
-  var btn = document.querySelector('.sn-item[onclick*="\'' + destino + '\'"]');
+  var btn = snBotonDe(destino);
   if(!btn){
     // 11-11-2026: un panel sin botón en el menú de esta página («Normas», que es
     // pestaña de «Tarifas y normas» en la página nueva) se abre igual.
@@ -18049,12 +18184,7 @@ function intelIrA(id){ navReporte(id); }
 
 function navReporte(id){
   // Marca el .sn-item correcto del sidebar y navega (sidebarTab gestiona todo)
-  var target = null;
-  document.querySelectorAll('.sn-item').forEach(function(b){
-    var oc = b.getAttribute('onclick') || '';
-    if(oc.indexOf("'" + id + "'") >= 0) target = b;
-  });
-  sidebarTab(target, id);
+  sidebarTab(snBotonDe(id), id);
 }
 function pintarRepTabbars(){
   // 10-11-2026: dentro de la página nueva no se pintan. Ella tiene su menú y sus
@@ -20038,7 +20168,7 @@ function _elimTecla(ev){ if(ev.key === 'Escape') _elimCerrar(); }
 function irALaPapelera(factura){
   var caja = document.getElementById('pap-buscar');
   if(caja) caja.value = factura || '';
-  sidebarTab(document.querySelector('.sn-item[onclick*="papelera"]'), 'papelera');
+  sidebarTab(snBotonDe('papelera'), 'papelera');
 }
 
 function _elimPorQueNo(estado, detalle){
@@ -20336,6 +20466,7 @@ async function responderGlosa(id){
     var epsSel = document.getElementById('eps-sel');
     if(epsSel && g.eps){
       epsSel.value = 'OTRA / SIN DEFINIR';
+      window._entidadDelConcepto = {plan: g.eps || '', corto: g.tercero_nombre || ''};
       seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
     }
 
@@ -20469,7 +20600,7 @@ async function responderGlosa(id){
             bannerStale = '<div style="margin:0 0 .8rem 0;padding:.65rem 1rem;background:#fef9c3;border:1px solid #ca8a04;border-radius:8px;color:#78350f;font-size:.78rem;line-height:1.5;display:flex;gap:.6rem;align-items:flex-start">'
               + '<span style="font-size:1.1rem">⚠️</span>'
               + '<div style="flex:1"><b>Dictamen posiblemente obsoleto.</b> ' + (g.dictamen_stale_motivo || '').replace(/[<>]/g,'') + '</div>'
-              + '<button class="btn-sm" style="background:#ca8a04;color:#fff;border:0;padding:.35rem .8rem;border-radius:6px;font-weight:600;cursor:pointer" onclick="reanalizarConIA(' + g.id + ')">Re-analizar</button>'
+              + '<button type="button" class="btn-sm" style="background:#ca8a04;color:#fff;border:0;padding:.35rem .8rem;border-radius:6px;font-weight:600;cursor:pointer" data-pa-accion="reanalizar" data-pa-dato="' + g.id + '">Re-analizar</button>'
               + '</div>';
           }
           // De qué glosa es la tarjeta: si se rehace cuando el gestor ya pasó a
@@ -20484,12 +20615,12 @@ async function responderGlosa(id){
             + '<div style="font-size:.72rem;color:var(--text3);margin-top:.15rem">' + fechaCreado + (modeloUsado ? ' · ' + modeloUsado : '') + '</div>'
             + '</div>'
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
-            + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirRespuestaDGH(' + g.id + ',\'previo\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>')
+            + '<button type="button" class="btn-sm btn-primary" data-pa-accion="reanalizar" data-pa-dato="' + g.id + '" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
+            + (_esRequiereSoportes ? '' : '<button type="button" class="btn-sm ghost" data-pa-accion="abrir-respuesta-dgh" data-pa-dato="' + g.id + '" data-pa-dato2="previo" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>')
             // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA. No con el
             // escrito de los conceptos: cada uno se corrige en su renglón (01-12-2026).
-            + (_esRequiereSoportes || _escritoDeFuera ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
+            + (_esRequiereSoportes || _escritoDeFuera ? '' : '<button type="button" class="btn-sm ghost" data-pa-accion="abrir-corregir-amano" data-pa-dato="' + g.id + '" data-pa-dato2="previo" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
+            + (_esRequiereSoportes ? '' : '<button type="button" class="btn-sm ghost" data-pa-accion="copiar-dictamen-actual" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
             + '</div>'
             + '</div>'
             + (_escritoDeFuera ? '<div class="refinar-status" style="margin:0 0 .6rem 0">La glosa no tenía el escrito a la mano: este es el de ' + escHtml(g.escrito_fuente) + ', el mismo de la Bandeja. Cada concepto se corrige en su renglón.</div>' : '')
@@ -20515,9 +20646,8 @@ async function responderGlosa(id){
                 if(enVezDelBoton){
                   return '<div style="margin-top:1rem;padding:.7rem 1rem;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;color:#065f46;font-size:.8rem;font-weight:600">' + enVezDelBoton + '</div>';
                 }
-                var fact = (g.factura || '').replace(/'/g, "\\'");
                 return '<div style="margin-top:1rem;padding:14px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:10px;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap">'
-                  + '<button type="button" onclick="marcarFacturaRespondida(' + g.id + ',\'' + fact + '\',this)" style="padding:.55rem 1.1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3)">✅ Marcar factura como RESPONDIDA</button>'
+                  + '<button type="button" data-pa-accion="marcar-respondida" data-pa-dato="' + g.id + '" data-pa-dato2="' + escHtml(String(g.factura || '')) + '" style="padding:.55rem 1.1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3)">✅ Marcar factura como RESPONDIDA</button>'
                   + '<span style="font-size:.78rem;color:#065f46;flex:1;min-width:200px">Se moverá a la bandeja <b>Respondidas</b> en Mis glosas. El dictamen ya está guardado.</span>'
                   + '</div>';
               })()
@@ -20595,7 +20725,7 @@ function _errorEnResultado(titulo, motivo, reintento, glosaId){
   // repitiendo lo mismo, se corrige primero (revisión del 19-10).
   tarjeta.innerHTML = '<div class="res-error-titulo">⚠ ' + escHtml(titulo) + '</div>'
     + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
-    + (reintento ? '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="' + reintento + '">↻ Volver a intentar</button></div>' : '');
+    + (reintento ? '<div class="res-error-acciones"><button type="button" class="btn btn-primary" data-pa-accion="' + escHtml(reintento) + '" data-pa-dato="' + escHtml(String(glosaId || '')) + '">↻ Volver a intentar</button></div>' : '');
   area.insertBefore(tarjeta, area.firstChild);
 }
 
@@ -20859,7 +20989,7 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
       // «Volver a intentar» manda lo que digan las pastillas en ese momento,
       // no la plata de este intento (revisión b del 19-10).
       _errorEnResultado(_titulo, _motivo + '. El dictamen anterior sigue vigente. «Volver a intentar» manda lo que digan las pastillas en ese momento.',
-        'paReintentarReanalisis(' + _id + ')', glosaId);
+        'reintentar-reanalisis', glosaId);
     }
     if(typeof toast === 'function') toast('Error', 'No se pudo re-analizar la glosa #' + glosaId + ': ' + _motivo, 'error');
   }finally{
@@ -20901,7 +21031,7 @@ function paDictamenRehechoFuera(glosaId){
   aviso.setAttribute('role', 'status');
   aviso.innerHTML = '<b>✓ El dictamen de la glosa #' + id + ' se regeneró y quedó guardado.</b> '
     + 'El que estaba aquí era el anterior. Para ver o copiar el nuevo, ábrala (lo que tiene en la caja se reemplaza): '
-    + '<button type="button" class="btn-sm ghost" onclick="responderGlosa(' + id + ')">Abrir la glosa #' + id + '</button>';
+    + '<button type="button" class="btn-sm ghost" data-pa-accion="responder-glosa" data-pa-dato="' + id + '">Abrir la glosa #' + id + '</button>';
   vieja.parentNode.replaceChild(aviso, vieja);
 }
 
@@ -21154,9 +21284,9 @@ function paGuiaRender(){
       // El resumen dice lo que de verdad se va a mandar: lo de los campos.
       hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(paDatosDeLosCampos());
       caja.innerHTML =
-        '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaLanzar()">Analizar con IA</button>' +
-        '<div class="pa-pie"><button type="button" class="pa-link" onclick="paGuiaAtras()">Corregir el último dato</button>'
-        + '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button></div>';
+        '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-lanzar">Analizar con IA</button>' +
+        '<div class="pa-pie"><button type="button" class="pa-link" data-pa-accion="guia-atras">Corregir el último dato</button>'
+        + '<button type="button" class="pa-link" data-pa-accion="guia-cerrar">Cancelar</button></div>';
       hilo.scrollTop = hilo.scrollHeight;
       return;
     }
@@ -21180,15 +21310,15 @@ function paGuiaControl(p){
   // PN-60 (19-11-2026): las fechas se pueden saltar otra vez; sin la de
   // recepción, el motor la toma del libro de recepción.
   if(p.opcional){
-    saltar = '<button type="button" class="pa-link" onclick="paGuiaResponder(null)">Seguir sin este dato</button>';
+    saltar = '<button type="button" class="pa-link" data-pa-accion="guia-responder-null">Seguir sin este dato</button>';
   } else if(PA_GUIA.modo === 'faltan' && p.tipo === 'factura'){
     // Sin factura se puede analizar, como desde el formulario; pero se dice
     // lo que se pierde (15-09: es lo que enciende los soportes).
-    saltar = '<button type="button" class="pa-link" onclick="paGuiaSaltar()">Seguir sin la factura</button>';
+    saltar = '<button type="button" class="pa-link" data-pa-accion="guia-saltar">Seguir sin la factura</button>';
   }
   var atras = (lineal && PA_GUIA.i > 0)
-    ? '<button type="button" class="pa-link" onclick="paGuiaAtras()">Atrás</button>' : '';
-  var cerrar = '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button>';
+    ? '<button type="button" class="pa-link" data-pa-accion="guia-atras">Atrás</button>' : '';
+  var cerrar = '<button type="button" class="pa-link" data-pa-accion="guia-cerrar">Cancelar</button>';
   var pie = '<div class="pa-pie">' + saltar + atras + cerrar + '</div>';
   function _val(id){ var e = document.getElementById(id); return e ? (e.value || '') : ''; }
   function _attr(v){ return escHtml(String(v || '')).replace(/"/g, '&quot;'); }
@@ -21196,7 +21326,7 @@ function paGuiaControl(p){
     var sel = document.getElementById('eps-sel');
     var ops = sel ? sel.innerHTML : '<option value="">(no se pudieron cargar las entidades)</option>';
     return '<select id="pg-eps" class="pa-input" aria-label="Entidad">' + ops + '</select>'
-         + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-eps\').value)">Continuar</button>' + pie;
+         + '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-responder-eps">Continuar</button>' + pie;
   }
   if(p.tipo === 'etapa'){
     // La que dice el texto, o la que ya está: se ve marcada, el gestor confirma (MP-03).
@@ -21206,7 +21336,7 @@ function paGuiaControl(p){
       var nota = (v === delTexto) ? ' <span class="pa-op-nota">· lo dice la glosa</span>' : '';
       return '<button type="button" class="pa-op' + (v === marcada ? ' pa-op-sugerida' : '') + '"'
         + (v === marcada ? ' aria-current="true"' : '')
-        + ' onclick="paGuiaResponder(\'' + v + '\')">' + rotulo + nota + '</button>';
+        + ' data-pa-accion="guia-responder-valor" data-pa-dato="' + _attr(v) + '">' + rotulo + nota + '</button>';
     };
     return '<div class="pa-ops">'
       + _op('INICIAL', 'Respuesta inicial')
@@ -21219,9 +21349,9 @@ function paGuiaControl(p){
   }
   if(p.tipo === 'tono'){
     return '<div class="pa-ops">'
-      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'conciliador\')">Conciliador</button>'
-      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'neutral\')">Neutral, solo técnico</button>'
-      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'firme\')">Firme</button>'
+      + '<button type="button" class="pa-op" data-pa-accion="guia-responder-valor" data-pa-dato="conciliador">Conciliador</button>'
+      + '<button type="button" class="pa-op" data-pa-accion="guia-responder-valor" data-pa-dato="neutral">Neutral, solo técnico</button>'
+      + '<button type="button" class="pa-op" data-pa-accion="guia-responder-valor" data-pa-dato="firme">Firme</button>'
       + '</div>' + pie;
   }
   if(p.tipo === 'fechas'){
@@ -21229,7 +21359,7 @@ function paGuiaControl(p){
       + '<label class="pa-lbl-tiny">Radicación de la factura<input type="date" id="pg-rad" class="pa-input" value="' + _attr(_val('f-rad')) + '"/></label>'
       + '<label class="pa-lbl-tiny">Recepción de la glosa<input type="date" id="pg-rec" class="pa-input" value="' + _attr(_val('f-rec')) + '"/></label>'
       + '</div>'
-      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({rad:document.getElementById(\'pg-rad\').value,rec:document.getElementById(\'pg-rec\').value})">Continuar</button>' + pie;
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-responder-fechas">Continuar</button>' + pie;
   }
   if(p.tipo === 'factura'){
     // Si el texto trae un solo número de factura del HUS, se ofrece escrito:
@@ -21239,7 +21369,7 @@ function paGuiaControl(p){
       + '<label class="pa-lbl-tiny">N.º de factura<input type="text" id="pg-fac" class="pa-input" placeholder="HUS0000541440" value="' + _attr(fac) + '"/></label>'
       + '<label class="pa-lbl-tiny">N.º de radicado <span class="pa-opc">opcional</span><input type="text" id="pg-radic" class="pa-input" value="' + _attr(_val('f-radicado')) + '"/></label>'
       + '</div>'
-      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({factura:document.getElementById(\'pg-fac\').value,radicado:document.getElementById(\'pg-radic\').value})">Continuar</button>' + pie;
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-responder-factura">Continuar</button>' + pie;
   }
   if(p.tipo === 'valor'){
     // Texto y no número: el campo numérico se comía los puntos de miles.
@@ -21252,16 +21382,16 @@ function paGuiaControl(p){
     // Borrar la cifra y dar «Continuar» es «no se aceptó nada» (0): antes se
     // quedaba el valor anterior. «Seguir sin este dato» sí deja lo que había.
     return '<input type="text" inputmode="decimal" id="pg-val" class="pa-input" placeholder="0" aria-label="Valor aceptado" value="' + _attr(escrito) + '"/>'
-      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-val\').value || \'0\')">Continuar</button>' + pie;
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-responder-valor-campo">Continuar</button>' + pie;
   }
   if(p.tipo === 'texto'){
     return '<textarea id="pg-txt" class="pa-input" rows="7" placeholder="Pegue aquí el texto de la glosa…" aria-label="Texto de la glosa">' + escHtml(_val('f-glosa')) + '</textarea>'
-      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-txt\').value)">Continuar</button>' + pie;
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-responder-texto">Continuar</button>' + pie;
   }
   // soportes: se reusa el input de archivos de siempre, sin moverlo de sitio.
-  return '<button type="button" class="pa-op pa-btn-ancho" onclick="document.getElementById(\'f-pdf\').click()">Elegir los PDF</button>'
+  return '<button type="button" class="pa-op pa-btn-ancho" data-pa-accion="guia-elegir-pdf">Elegir los PDF</button>'
     + '<div id="pg-pdf-info" class="pa-ayuda"></div>'
-    + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(\'ok\')">Continuar</button>' + pie;
+    + '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="guia-responder-ok">Continuar</button>' + pie;
 }
 
 // Cada respuesta se escribe en el campo de siempre. Si el gestor la salta,
@@ -21668,6 +21798,17 @@ function etiquetaEntidad(nombre){
   return NOMBRE_VISIBLE_ENTIDAD[String(nombre || '').toUpperCase().trim()] || nombre;
 }
 async function loadContratos(){
+  // 16-12-2026 (HUS0000582761, glosa #10113). El CL0101, primer concepto de «Analizar
+  // todos», salió con «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA» y los otros 22 con la
+  // entidad. Al abrir la factura desde la Bandeja (/?responder=<id>) el concepto se
+  // carga mientras esto todavía arma la lista: el desplegable solo tiene «OTRA / SIN
+  // DEFINIR», `seleccionarEntidadEnDesplegable` no encuentra con qué y el primer
+  // análisis se va sin entidad. Ahora quien va a leer la entidad («Analizar todos» y
+  // «Analizar») espera esta carga, y al terminar se vuelve a poner la entidad del
+  // concepto en pantalla (`window._entidadDelConcepto`). Si hay dos cargas a la vez,
+  // manda la última.
+  var _listo, _esta = new Promise(function(r){ _listo = r; });
+  window._contratosCargando = _esta;
   try{
     var r=await fetch('/contratos/',{headers:authH()});
     var data=await r.json();
@@ -21720,11 +21861,21 @@ async function loadContratos(){
       var s = par[0], v = par[1];
       if(v && Array.prototype.some.call(s.options, function(o){ return o.value === v; })) s.value = v;
     });
+    // 16-12-2026: el concepto que se cargó mientras se armaba la lista se queda con
+    // su entidad. Lo que ya estaba escogido no se toca.
+    var _pendiente = window._entidadDelConcepto;
+    if(_pendiente && (!sel.value || sel.value === 'OTRA / SIN DEFINIR')){
+      seleccionarEntidadEnDesplegable(_pendiente.plan, _pendiente.corto);
+    }
     // La guía conversacional copia este desplegable en su primer paso. Si
     // ya está pintada y todavía va en ese paso, se repinta para que las
     // entidades aparezcan sin que el gestor tenga que recargar.
     try{ if(PA_GUIA && PA_GUIA.arrancada && PA_GUIA.i === 0) paGuiaRender(); }catch(e){}
   }catch(e){ avisarNoCargo('los contratos', e); }
+  finally{
+    if(window._contratosCargando === _esta) window._contratosCargando = null;
+    _listo();
+  }
 }
 
 // ─── ANALIZAR AL ESTILO CLAUDE (19-10-2026) ──────────────────────────────
@@ -21899,6 +22050,7 @@ function paOlvidarLaGlosaAnterior(){
   var fp = document.getElementById('f-pdf');
   if(fp && fp.files && fp.files.length){ try{ fp.value = ''; }catch(e){} if(typeof validarPDFs === 'function') validarPDFs(fp); }
   window._conceptoEnCurso = null;
+  window._entidadDelConcepto = null;
   window._conceptoClaveActual = null;
   window._concepto_modo_actual = null;
   window._concepto_valor_parcial = 0;
@@ -22123,10 +22275,10 @@ function paMostrarAvisos(avisos){
   hilo.innerHTML = h;
   var fechas = avisos.some(function(a){ return /fecha/i.test(a.txt); });
   paso.innerHTML =
-    '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="PA_SALTADOS._avisos = true; paEnviar();">Está bien así: analizar</button>' +
+    '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="avisos-analizar">Está bien así: analizar</button>' +
     '<div class="pa-pie">' +
-      (fechas ? '<button type="button" class="pa-link" onclick="paEditar(\'fechas\')">Corregir las fechas</button>' : '') +
-      '<button type="button" class="pa-link" onclick="paGuiaCerrar(); document.getElementById(\'f-glosa\').focus();">Corregir el texto</button>' +
+      (fechas ? '<button type="button" class="pa-link" data-pa-accion="avisos-corregir-fechas">Corregir las fechas</button>' : '') +
+      '<button type="button" class="pa-link" data-pa-accion="avisos-corregir-texto">Corregir el texto</button>' +
     '</div>';
   caja.hidden = false;
 }
@@ -22152,13 +22304,12 @@ function paAvisarPdfDeLaAbierta(glosaId, yaConfirmado){
   if(!caja || !hilo || !paso) return;
   PA_GUIA = { i:0, datos:{}, arrancada:true, modo:'avisos' };
   var id = parseInt(glosaId, 10) || 0;
-  var seguir = id ? ('reanalizarConIA(' + id + ', ' + (yaConfirmado ? 'true' : 'false') + ');') : 'paEnviar();';
   hilo.innerHTML = '<div class="pa-burbuja pa-bot pa-actual">Re-analizar rehace la glosa con el texto guardado y no lee los PDF que se suban aquí; para que lea este PDF, use «Nueva glosa».'
     + '<span class="pa-ayuda">«Nueva glosa» limpia la caja: pegue el concepto y vuelva a subir el PDF con «+».</span></div>';
   paso.innerHTML =
-    '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="PA_SALTADOS._pdfNoSeLee = true; paGuiaCerrar(); ' + seguir + '">Re-analizar sin leer el PDF</button>' +
-    '<div class="pa-pie"><button type="button" class="pa-link" onclick="paGuiaCerrar(); nuevaGlosa();">Nueva glosa</button>' +
-    '<button type="button" class="pa-link" onclick="paGuiaCerrar()">Cancelar</button></div>';
+    '<button type="button" class="btn btn-primary pa-btn-ancho" data-pa-accion="avisar-pdf-reanalizar" data-pa-dato="' + id + '" data-pa-dato2="' + (yaConfirmado ? '1' : '0') + '">Re-analizar sin leer el PDF</button>' +
+    '<div class="pa-pie"><button type="button" class="pa-link" data-pa-accion="avisar-pdf-nueva">Nueva glosa</button>' +
+    '<button type="button" class="pa-link" data-pa-accion="avisar-pdf-cancelar">Cancelar</button></div>';
   caja.hidden = false;
   var b = paso.querySelector('button'); if(b) b.focus();
 }
@@ -22354,9 +22505,10 @@ function paSoportesDelServidor(f){
 }
 
 // ─── Las pastillas ──────────────────────────────────────────────────────
-function _paPastilla(onclick, contenido, clase, titulo){
-  if(!onclick) return '<span class="pa-pastilla' + (clase ? ' ' + clase : '') + '">' + contenido + '</span>';
-  return '<button type="button" class="pa-pastilla' + (clase ? ' ' + clase : '') + '" onclick="' + onclick + '"'
+function _paPastilla(accion, contenido, clase, titulo, dato){
+  if(!accion) return '<span class="pa-pastilla' + (clase ? ' ' + clase : '') + '">' + contenido + '</span>';
+  return '<button type="button" class="pa-pastilla' + (clase ? ' ' + clase : '') + '" data-pa-accion="' + accion + '"'
+    + (dato === undefined || dato === null ? '' : ' data-pa-dato="' + escHtml(String(dato)) + '"')
     + (titulo ? ' title="' + escHtml(titulo) + '"' : '') + '>' + contenido + '</button>';
 }
 
@@ -22370,7 +22522,7 @@ function paPastillasHTML(d){
   // Una pregunta a los PDF (MP-09) no usa la entidad: no se ofrece cambiarla.
   if(d.eps_en_texto && !fija && !d.pregunta){
     var otra = _paArg(d.eps_en_texto);
-    h.push('<button type="button" class="pa-pastilla pa-falta pa-choque" onclick="paUsarEntidad(\'' + otra + '\')">'
+    h.push('<button type="button" class="pa-pastilla pa-falta pa-choque" data-pa-accion="usar-entidad" data-pa-dato="' + otra + '">'
       + '<span>La glosa dice <b>' + escHtml(d.eps_en_texto) + '</b> y la entidad elegida es <b>' + escHtml(d.eps || '') + '</b> <i>· clic para usar ' + escHtml(d.eps_en_texto) + '</i></span></button>');
   }
   if(fija && d.pregunta){
@@ -22394,42 +22546,42 @@ function paPastillasHTML(d){
   if(d.factura && d.factura_de_la_pregunta){
     h.push(_paPastilla('', ic.factura + '<span>Factura <b>' + escHtml(d.factura) + '</b> <i>· la que nombra la pregunta</i></span>', 'pa-bien', ''));
   } else if(d.factura){
-    h.push(_paPastilla(fija ? '' : "paEditar('factura')", ic.factura + '<span>Factura <b>' + escHtml(d.factura) + '</b></span>', fija ? 'pa-bien pa-fija' : 'pa-bien', fija ? '' : 'Cambiar la factura'));
+    h.push(_paPastilla(fija ? '' : 'editar', ic.factura + '<span>Factura <b>' + escHtml(d.factura) + '</b></span>', fija ? 'pa-bien pa-fija' : 'pa-bien', fija ? '' : 'Cambiar la factura', 'factura'));
     var s = d.soportes || {};
     var fac = _paArg(d.factura);
     if(s.estado === 'buscando'){
       h.push(_paPastilla('', ic.carpeta + '<span>Buscando sus soportes en el servidor…</span>', '', ''));
     } else if(s.estado === 'error'){
-      h.push(_paPastilla("paReintentarSoportes('" + fac + "')", ic.carpeta + '<span>No se pudo mirar el servidor de radicación <i>· volver a intentar</i></span>', 'pa-falta', 'Volver a intentar'));
+      h.push(_paPastilla('reintentar-soportes', ic.carpeta + '<span>No se pudo mirar el servidor de radicación <i>· volver a intentar</i></span>', 'pa-falta', 'Volver a intentar', fac));
     } else if(s.estado === 'listo' && s.total > 0){
       var tipos = (s.tipos || []).map(function(t){ return PA_TIPOS_SOPORTE[t] || t; }).slice(0, 4).join(', ');
-      h.push(_paPastilla("_verSoportesDetalle('" + fac + "')", ic.carpeta + '<span><b>' + s.total + '</b> soporte' + (s.total === 1 ? '' : 's') + ' en el servidor' + (tipos ? ' <i>(' + escHtml(tipos) + ')</i>' : '') + '</span>', 'pa-bien', 'El motor los lee solos al analizar. Clic para ver cuáles son.'));
+      h.push(_paPastilla('ver-soportes-detalle', ic.carpeta + '<span><b>' + s.total + '</b> soporte' + (s.total === 1 ? '' : 's') + ' en el servidor' + (tipos ? ' <i>(' + escHtml(tipos) + ')</i>' : '') + '</span>', 'pa-bien', 'El motor los lee solos al analizar. Clic para ver cuáles son.', fac));
     } else if(s.estado === 'listo'){
       var _sinSoportes = s.construyendo ? 'El índice del servidor se está armando: todavía no se sabe' : 'El servidor no tiene soportes de esta factura';
       // Con la glosa abierta, re-analizar no lee lo que se sube con «+»: no se ofrece.
       if(fija) h.push(_paPastilla('', ic.carpeta + '<span>' + _sinSoportes + '</span>', 'pa-falta pa-fija', ''));
-      else h.push(_paPastilla("document.getElementById('f-pdf').click()", ic.carpeta + '<span>' + _sinSoportes + ' <i>· súbalos con «+»</i></span>', 'pa-falta', ''));
+      else h.push(_paPastilla('abrir-pdf', ic.carpeta + '<span>' + _sinSoportes + ' <i>· súbalos con «+»</i></span>', 'pa-falta', ''));
     }
   } else if(fija){
     // Sin factura guardada: nada que ofrecer, el re-análisis no la recibe.
   } else if(d.factura_sugerida && !d.pregunta){
     var sug = _paArg(d.factura_sugerida);
-    h.push(_paPastilla("paUsarFactura('" + sug + "')", ic.factura + '<span>¿Es la factura <b>' + sug + '</b>? <i>Clic para usarla</i></span>', 'pa-falta', 'Es el número de factura que trae el texto'));
+    h.push(_paPastilla('usar-factura', ic.factura + '<span>¿Es la factura <b>' + sug + '</b>? <i>Clic para usarla</i></span>', 'pa-falta', 'Es el número de factura que trae el texto', sug));
   } else if(d.pregunta){
     // Para preguntar basta con los PDF subidos; sin ellos ni factura, la
     // flecha no tiene dónde buscar.
     if(!(d.pdfs || []).length){
-      h.push(_paPastilla("document.getElementById('f-pdf').click()", ic.factura + '<span>Sin PDF ni factura <i>· súbalos con «+» o escriba la factura en la pregunta</i></span>', 'pa-falta', 'Subir soportes en PDF'));
+      h.push(_paPastilla('abrir-pdf', ic.factura + '<span>Sin PDF ni factura <i>· súbalos con «+» o escriba la factura en la pregunta</i></span>', 'pa-falta', 'Subir soportes en PDF'));
     }
   } else if(d.texto){
-    h.push(_paPastilla("paEditar('factura')", ic.factura + '<span>Sin factura <i>· el motor solo mira el servidor de radicación si el texto trae una factura que el servidor reconozca</i></span>', 'pa-falta', ''));
+    h.push(_paPastilla('editar', ic.factura + '<span>Sin factura <i>· el motor solo mira el servidor de radicación si el texto trae una factura que el servidor reconozca</i></span>', 'pa-falta', '', 'factura'));
   }
   // Una pregunta a los PDF (MP-09) no usa fechas, etapa, valor ni tono: solo
   // la factura (abre los soportes del servidor) y los PDF.
   if(d.pregunta){
     (d.pdfs || []).forEach(function(nombre, i){
       h.push('<span class="pa-pastilla pa-bien">' + ic.clip + '<span>' + escHtml(nombre) + '</span>'
-        + '<button type="button" class="pa-pastilla-x" onclick="paQuitarPdf(' + i + ')" aria-label="Quitar ' + _paArg(nombre) + '">×</button></span>');
+        + '<button type="button" class="pa-pastilla-x" data-pa-accion="quitar-pdf" data-pa-dato="' + i + '" aria-label="Quitar ' + _paArg(nombre) + '">×</button></span>');
     });
     return h.join('');
   }
@@ -22437,36 +22589,36 @@ function paPastillasHTML(d){
   if(fija){
     h.push(_paPastilla('', ic.fecha + '<span>Radicada <b>' + (_paFecha(d.f_rad) || '—') + '</b> · recibida <b>' + (_paFecha(d.f_rec) || '—') + '</b></span>', 'pa-fija', ''));
   } else if(d.f_rad && d.f_rec){
-    h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>Radicada <b>' + _paFecha(d.f_rad) + '</b> · recibida <b>' + _paFecha(d.f_rec) + '</b></span>', '', 'Cambiar las fechas'));
+    h.push(_paPastilla('editar', ic.fecha + '<span>Radicada <b>' + _paFecha(d.f_rad) + '</b> · recibida <b>' + _paFecha(d.f_rec) + '</b></span>', '', 'Cambiar las fechas', 'fechas'));
   } else {
-    h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>' + (d.f_rad || d.f_rec ? 'Falta una fecha' : 'Faltan las fechas') + ' <i>· deciden si llegó a tiempo</i></span>', 'pa-falta', ''));
+    h.push(_paPastilla('editar', ic.fecha + '<span>' + (d.f_rad || d.f_rec ? 'Falta una fecha' : 'Faltan las fechas') + ' <i>· deciden si llegó a tiempo</i></span>', 'pa-falta', '', 'fechas'));
   }
   // Etapa, valor aceptado y tono: siempre a la vista, con lo que va a salir.
   // RESPUESTA no es una segunda respuesta: es la de siempre (23-11-2026).
   var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Respuesta a la glosa'};
-  h.push(_paPastilla(fija ? '' : "paEditar('etapa')", '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', fija ? 'pa-fija' : '', fija ? '' : 'Cambiar la etapa'));
+  h.push(_paPastilla(fija ? '' : 'editar', '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', fija ? 'pa-fija' : '', fija ? '' : 'Cambiar la etapa', 'etapa'));
   var valor = Number(d.valor || 0);
   // Con la glosa abierta, /reanalizar recibe el modo y el valor desde el
   // 19-10 (MP-08, «P-79 - debe respectar»): la pastilla dice lo que se manda.
   if(d.modo === 'aceptar_total'){
     // Marcado en la lista de conceptos: analizar() manda la aceptación total
     // de este concepto. La pastilla no puede decir «se defiende todo».
-    h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>todo el concepto</b> <i>· marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
+    h.push(_paPastilla('ir-a-conceptos', '<span>Acepta: <b>todo el concepto</b> <i>· marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
   } else if(d.modo === 'aceptar_parcial'){
     // La cifra de la cajita que no se deja leer no viaja: se dice, no «$ 80».
     var parcialTxt = d.parcial === null ? 'la cifra no se deja leer' : _paPesos(d.parcial);
-    h.push(_paPastilla("paIrAConceptos()", '<span>Acepta: <b>' + parcialTxt + '</b> <i>· parcial, marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
+    h.push(_paPastilla('ir-a-conceptos', '<span>Acepta: <b>' + parcialTxt + '</b> <i>· parcial, marcado en la lista de conceptos</i></span>', 'pa-falta', 'Se cambia en la lista de conceptos de la factura'));
   } else if(d.valor === null){
-    h.push(_paPastilla("paEditar('valor')", '<span>Acepta: <b>no se deja leer «' + escHtml(d.valor_escrito || '') + '»</b> <i>· corríjalo</i></span>', 'pa-falta', 'Cambiar el valor aceptado'));
+    h.push(_paPastilla('editar', '<span>Acepta: <b>no se deja leer «' + escHtml(d.valor_escrito || '') + '»</b> <i>· corríjalo</i></span>', 'pa-falta', 'Cambiar el valor aceptado', 'valor'));
   } else {
-    h.push(_paPastilla("paEditar('valor')", '<span>Acepta: <b>' + _paPesos(valor) + '</b>' + (valor > 0 ? '' : ' <i>· se defiende todo</i>') + '</span>', '', 'Cambiar el valor aceptado'));
+    h.push(_paPastilla('editar', '<span>Acepta: <b>' + _paPesos(valor) + '</b>' + (valor > 0 ? '' : ' <i>· se defiende todo</i>') + '</span>', '', 'Cambiar el valor aceptado', 'valor'));
   }
   var tonos = {conciliador:'Conciliador', neutral:'Neutral', firme:'Firme'};
-  h.push(_paPastilla("paEditar('tono')", '<span>Tono: <b>' + escHtml(tonos[d.tono] || d.tono || 'Conciliador') + '</b></span>', '', 'Cambiar el tono'));
+  h.push(_paPastilla('editar', '<span>Tono: <b>' + escHtml(tonos[d.tono] || d.tono || 'Conciliador') + '</b></span>', '', 'Cambiar el tono', 'tono'));
   // Los PDF que subió el gestor, cada uno con su ×.
   (d.pdfs || []).forEach(function(nombre, i){
     h.push('<span class="pa-pastilla pa-bien">' + ic.clip + '<span>' + escHtml(nombre) + '</span>'
-      + '<button type="button" class="pa-pastilla-x" onclick="paQuitarPdf(' + i + ')" aria-label="Quitar ' + _paArg(nombre) + '">×</button></span>');
+      + '<button type="button" class="pa-pastilla-x" data-pa-accion="quitar-pdf" data-pa-dato="' + i + '" aria-label="Quitar ' + _paArg(nombre) + '">×</button></span>');
   });
   return h.join('');
 }
@@ -22616,12 +22768,12 @@ function paSaludo(){
 // a tiempo se da por aceptada, art. 57 de la Ley 1438 de 2011).
 function paVencimientosHTML(d){
   if(d === null || d === undefined){
-    return { clase:'pa-vence-ambar', html:'⚠ No se pudo revisar si hay glosas por vencer · <button type="button" onclick="paVencimientos()">Volver a intentar</button>' };
+    return { clase:'pa-vence-ambar', html:'⚠ No se pudo revisar si hay glosas por vencer · <button type="button" data-pa-accion="venc-reintentar">Volver a intentar</button>' };
   }
   var c = d.conteos || {};
   var u = d.umbrales || {};
   var vencidas = c.VENCIDA || 0, criticas = c.CRITICA || 0, pronto = (c.ALTA || 0) + (c.PREVENTIVO || 0);
-  var ver = ' · <button type="button" onclick="paVerVencimientos()">Ver</button>';
+  var ver = ' · <button type="button" data-pa-accion="venc-ver">Ver</button>';
   // Con punto de miles («3.600», no «3600»), como el saludo.
   function n(k, uno, varios){ return '<b>' + (typeof fmtNum === 'function' ? fmtNum(k) : k) + '</b> ' + (k === 1 ? uno : varios); }
   // 12-11-2026: dice de quién es la cuenta (la de la pantalla «Vencimientos», a
@@ -22792,7 +22944,7 @@ function paModeloHTML(d){
     var sel = ia.modo === modo;
     return '<button type="button" class="pa-modelo-op' + (sel ? ' pa-sel' : '') + '" aria-pressed="' + sel + '"'
       + (sinIA && modo === 'profundo' ? ' disabled' : '')
-      + ' onclick="paIAEscoger(\'' + modo + '\')"><b>' + titulo + '</b>' + (extra ? ' <em>' + extra + '</em>' : '')
+      + ' data-pa-accion="ia-modo" data-pa-dato="' + modo + '"><b>' + titulo + '</b>' + (extra ? ' <em>' + extra + '</em>' : '')
       + '<span>' + desc + '</span></button>';
   };
   var estado = d ? escHtml(d.mensaje || '')
@@ -22808,7 +22960,7 @@ function paModeloHTML(d){
   var pagoSel = ia.modo === 'pago';
   h += '<div class="pa-modelo-fila"><b>IA de pago</b> <em>SOLO ADMINISTRADOR</em><div class="pa-modelo-ops">'
     + '<button type="button" class="pa-modelo-op' + (pagoSel ? ' pa-sel' : '') + '" aria-pressed="' + pagoSel + '"'
-    + (det.pago_disponible ? '' : ' disabled') + ' onclick="paIAEscoger(\'pago\')"><b>Que escriba la IA de pago</b><span>'
+    + (det.pago_disponible ? '' : ' disabled') + ' data-pa-accion="ia-modo" data-pa-dato="pago"><b>Que escriba la IA de pago</b><span>'
     + (det.pago_disponible
       ? PA_IA_PARA_QUE + ' La respuesta la escribe Claude. Cuesta ' + PA_IA_COSTO + ', y se pregunta antes de gastar. '
         + 'Vale para el próximo análisis. Con texto fijo (extemporánea, ratificada) no usa IA y no cuesta.'
@@ -22816,11 +22968,11 @@ function paModeloHTML(d){
     + '</span></button></div></div>';
   // El modelo, solo el administrador (regla del 06-10).
   h += '<div class="pa-modelo-fila"><b>Modelo</b> <em>SOLO ADMINISTRADOR</em><div class="pa-modelo-ops">';
-  h += '<button type="button" class="pa-modelo-op' + (!ia.modelo ? ' pa-sel' : '') + '" aria-pressed="' + (!ia.modelo) + '" onclick="paIAEscoger(null, \'\')"><b>La cadena</b><span>El principal y, si falla, el respaldo.</span></button>';
+  h += '<button type="button" class="pa-modelo-op' + (!ia.modelo ? ' pa-sel' : '') + '" aria-pressed="' + (!ia.modelo) + '" data-pa-accion="ia-modelo" data-pa-dato=""><b>La cadena</b><span>El principal y, si falla, el respaldo.</span></button>';
   (det.cadena || []).forEach(function(m){
     if(m.disponible === false) return;
     var sel = ia.modelo === m.id;
-    h += '<button type="button" class="pa-modelo-op' + (sel ? ' pa-sel' : '') + '" aria-pressed="' + sel + '" onclick="paIAEscoger(null, \'' + _paArg(m.id) + '\')"><b>'
+    h += '<button type="button" class="pa-modelo-op' + (sel ? ' pa-sel' : '') + '" aria-pressed="' + sel + '" data-pa-accion="ia-modelo" data-pa-dato="' + escHtml(String(m.id || '')) + '"><b>'
       + escHtml(m.nombre) + '</b><span>Primero este; el resto de la cadena queda de respaldo.</span></button>';
   });
   h += '</div></div>';
@@ -23000,15 +23152,15 @@ function paPastillaPreguntaHTML(texto, estado){
   if(estado.activa && _paTieneCodigoDeGlosa(texto)){
     // El modo está puesto, pero en la caja hay una glosa con su código: la
     // flecha la analiza. Se dice, para que nadie crea que va a preguntar.
-    return _paPastilla('paModoPregunta(false)', PA_IC_PREGUNTA + '<span><b>Pregunta a los soportes:</b> escriba la pregunta encima <i>· con un código de glosa, la flecha analiza la glosa</i></span>',
+    return _paPastilla('modo-pregunta-no', PA_IC_PREGUNTA + '<span><b>Pregunta a los soportes:</b> escriba la pregunta encima <i>· con un código de glosa, la flecha analiza la glosa</i></span>',
       'pa-pregunta', 'Clic para dejar de preguntarle a los PDF.');
   }
   if(estado.activa){
-    return _paPastilla('paModoPregunta(false)', PA_IC_PREGUNTA + '<span><b>Pregunta a los soportes</b> <i>· es una glosa</i></span>',
+    return _paPastilla('modo-pregunta-no', PA_IC_PREGUNTA + '<span><b>Pregunta a los soportes</b> <i>· es una glosa</i></span>',
       'pa-bien pa-pregunta', 'La flecha le pregunta a los PDF. Clic si lo que escribió es una glosa para responder.');
   }
   if(!estado.apagada && paEsPregunta(texto)){
-    return _paPastilla('paModoPregunta(false)', PA_IC_PREGUNTA + '<span>Esto parece una pregunta a los soportes <i>· es una glosa</i></span>',
+    return _paPastilla('modo-pregunta-no', PA_IC_PREGUNTA + '<span>Esto parece una pregunta a los soportes <i>· es una glosa</i></span>',
       'pa-pregunta', 'La flecha le va a preguntar a los PDF. Clic si es una glosa para responder.');
   }
   return '';
@@ -23116,7 +23268,7 @@ function _paPuestoSubido(x, subidos){
 
 function _paBotonPagina(i, pag){
   return (i >= 0 && pag > 0)
-    ? '<button type="button" class="btn-sm ghost" onclick="paVerPaginaSubida(' + i + ',' + pag + ')">Ver la página ' + pag + '</button>'
+    ? '<button type="button" class="btn-sm ghost" data-pa-accion="ver-pagina-subida" data-pa-dato="' + i + '" data-pa-dato2="' + pag + '">Ver la página ' + pag + '</button>'
     : '';
 }
 
@@ -23204,7 +23356,7 @@ function paRespuestaSoportesHTML(d, op){
   var sello = PA_SELLO_SOPORTES[estado] || PA_SELLO_SOPORTES.sin_respuesta;
   h += '<div class="pa-resp-cab"><span class="pa-resp-titulo">Lo que dicen los soportes</span>'
     + '<span class="sds-estado ' + sello[0] + '">' + sello[1] + '</span>'
-    + '<button type="button" class="pa-resp-cerrar" onclick="paCerrarRespuestaPdf()">Cerrar</button></div>';
+    + '<button type="button" class="pa-resp-cerrar" data-pa-accion="cerrar-respuesta-pdf">Cerrar</button></div>';
   if(op.pregunta) h += '<div class="pa-resp-pregunta">' + _paE(op.pregunta) + '</div>';
   var frase = d.respuesta || PA_FRASE_SOPORTES[estado]
     || (docs.length ? 'No se pudo contestar.' : 'No hubo ningún PDF para leer.');
@@ -23311,7 +23463,7 @@ function paPreguntaErrorHTML(motivo){
   return '<div class="res-error" role="alert">'
     + '<div class="res-error-titulo">⚠ No se pudo preguntarle a los soportes</div>'
     + '<div class="res-error-motivo">' + _paE(motivo || 'El servidor no explicó el error.') + '</div>'
-    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="paPreguntarALosSoportes()">↻ Volver a intentar</button></div>'
+    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" data-pa-accion="preguntar-soportes">↻ Volver a intentar</button></div>'
     + '<div class="res-error-nota">La pregunta y los PDF siguen ahí: puede corregirlos antes de volver a intentar.</div>'
     + '</div>';
 }
@@ -23319,11 +23471,11 @@ function paPreguntaErrorHTML(motivo){
 function paPreguntaSinFuentesHTML(){
   return '<section class="pa-resp-pdf">'
     + '<div class="pa-resp-cab"><span class="pa-resp-titulo">¿En qué PDF busco?</span>'
-    + '<button type="button" class="pa-resp-cerrar" onclick="paCerrarRespuestaPdf()">Cerrar</button></div>'
+    + '<button type="button" class="pa-resp-cerrar" data-pa-accion="cerrar-respuesta-pdf">Cerrar</button></div>'
     + '<p class="pa-resp-frase">Para preguntarle a los soportes, súbalos con «+» → «Subir soportes en PDF», o escriba el número de la factura (por ejemplo HUS0000541440) para que el motor busque sus soportes en el servidor de radicación.</p>'
     + '<div class="pa-resp-acciones">'
-    + '<button type="button" class="btn-sm btn-primary" onclick="document.getElementById(\'f-pdf\').click()">Subir soportes en PDF</button>'
-    + '<button type="button" class="btn-sm ghost" onclick="paEditar(\'factura\')">Escribir la factura</button>'
+    + '<button type="button" class="btn-sm btn-primary" data-pa-accion="abrir-pdf">Subir soportes en PDF</button>'
+    + '<button type="button" class="btn-sm ghost" data-pa-accion="editar" data-pa-dato="factura">Escribir la factura</button>'
     + '</div></section>';
 }
 
@@ -24056,7 +24208,7 @@ function renderPreviewAuditoria(data){
   html += '<div style="font-size:.7rem;font-weight:800;color:var(--text3);letter-spacing:.06em;text-transform:uppercase">🔍 Pre-auditoría · Sin tokens · Determinístico</div>';
   html += '<div style="font-size:1.05rem;font-weight:700;color:var(--text);margin-top:.2rem">Análisis de inconsistencias de la EPS contra los datos del sistema</div>';
   html += '</div>';
-  html += '<button onclick="ocultarPreviewAuditoria()" class="btn btn-ghost" style="font-size:1rem;padding:.3rem .65rem">×</button>';
+  html += '<button type="button" data-pa-accion="cerrar-preview-auditoria" class="btn btn-ghost" style="font-size:1rem;padding:.3rem .65rem">×</button>';
   html += '</div>';
   // Score grande
   html += '<div style="display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;background:' + bg + ';padding:1rem 1.3rem;border-radius:10px;border:2px solid ' + color + '">';
@@ -24348,6 +24500,9 @@ async function analizar(modoOverride){
       return reanalizarConIA(idActivo, true, plataAbierta);
     }
   }
+  // 16-12-2026: con la lista de entidades a medio cargar, el desplegable dice
+  // «OTRA / SIN DEFINIR» aunque el concepto tenga la suya (ver `loadContratos`).
+  if(window._contratosCargando){ try{ await window._contratosCargando; }catch(_){} }
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
   if(!eps){
@@ -24597,9 +24752,9 @@ function mostrarErrorAnalisis(titulo, motivo, otroValor){
     + '<div class="res-error-titulo">⚠ ' + escHtml(titulo || 'No se pudo analizar la glosa') + '</div>'
     + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
     + (otroValor
-        ? '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="paPedirOtroValor()">↻ Volver a intentar con otro valor</button></div>'
+        ? '<div class="res-error-acciones"><button type="button" class="btn btn-primary" data-pa-accion="error-otro-valor">↻ Volver a intentar con otro valor</button></div>'
           + '<div class="res-error-nota">No se guardó nada. Con la misma cifra daría lo mismo: el botón le pregunta otra vez el valor aceptado y sigue con el análisis.</div>'
-        : '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="analizar()">↻ Volver a intentar</button></div>'
+        : '<div class="res-error-acciones"><button type="button" class="btn btn-primary" data-pa-accion="reintentar-analizar">↻ Volver a intentar</button></div>'
           + '<div class="res-error-nota">Los datos del formulario siguen ahí: puede corregirlos antes de volver a intentar.</div>')
     + '</div>';
 }
@@ -24686,7 +24841,7 @@ function renderAccionIA(d){
   }catch(e){ cruceDudoso = false; }
   var btnAplicar = '';
   if(aceptar > 0 && !cruceDudoso){
-    btnAplicar = '<button onclick="aplicarRecomendacionIA(' + aceptar + ',\'' + accion + '\')" ' +
+    btnAplicar = '<button type="button" data-pa-accion="aplicar-recomendacion" data-pa-dato="' + aceptar + '" data-pa-dato2="' + escHtml(accion) + '" ' +
       'class="btn btn-primary" style="margin-top:.8rem;background:' + meta.border + '">' +
       'Aplicar recomendación (' + fmt(aceptar) + ')</button>';
   } else if(aceptar > 0 && cruceDudoso){
@@ -24786,7 +24941,7 @@ function renderConfianzaPanel(c){
       +'<div style="width:'+pct+'%;height:100%;background:'+color+';transition:width .5s;"></div>'
     +'</div>'
     +'</div>'
-    +'<button class="btn-sm ghost" onclick="document.getElementById(\''+detalleId+'\').style.display = document.getElementById(\''+detalleId+'\').style.display === \'block\' ? \'none\' : \'block\';" style="font-size:.72rem;">Ver desglose</button>'
+    +'<button type="button" class="btn-sm ghost" data-pa-accion="toggle-detalle" data-pa-dato="'+detalleId+'" style="font-size:.72rem;">Ver desglose</button>'
     +'</div>'
     + faltantesStr
     +'<div id="'+detalleId+'" style="display:none;margin-top:.7rem;padding-top:.7rem;border-top:1px dashed '+border+';">'
@@ -25583,7 +25738,7 @@ async function cargarGanadoresHistoricos(eps, codigo){
             + '<div style="font-size:.7rem;color:var(--text3);line-height:1.5;white-space:pre-wrap;word-break:break-word">' + preview + '</div>'
             + '<div style="margin-top:.35rem">'
             + '<button class="btn btn-ghost" style="padding:.2rem .55rem;font-size:.68rem" '
-            + 'onclick="copiarGanadorHistorico(' + it.glosa_id + ')">📋 Copiar dictamen</button>'
+            + 'data-pa-accion="copiar-ganador" data-pa-dato="' + it.glosa_id + '">📋 Copiar dictamen</button>'
             + '</div></div>';
     }
     html += '</div>';
@@ -25642,7 +25797,7 @@ function renderAuditorForensePanel(d){
     + '</div>'
     + '<div style="display:flex;gap:.5rem;align-items:flex-start;">'
     +   '<textarea id="' + rndId + '-q" placeholder="Ej: necesito buscar si en los soportes se encuentra la BACILOSCOPIA COLORACION ACIDO ALCOHOL-RESISTENTE [ZIEHL-NEELSEN]" rows="2" style="flex:1;font-size:.78rem;padding:.5rem;border:1px solid var(--border);border-radius:6px;resize:vertical;"></textarea>'
-    +   '<button class="btn btn-primary" onclick="auditarForense(\'' + escJs(factura) + '\',\'' + rndId + '\')" style="white-space:nowrap;font-size:.78rem;">'
+    +   '<button type="button" class="btn btn-primary" data-pa-accion="auditar-forense" data-pa-dato="' + escHtml(String(factura || '')) + '" data-pa-dato2="' + rndId + '" style="white-space:nowrap;font-size:.78rem;">'
     +     '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14" style="vertical-align:middle;margin-right:.25rem;"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zM11.5 9.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/></svg>'
     +     'Auditar'
     +   '</button>'
@@ -25687,8 +25842,8 @@ async function auditarForense(factura, rndId){
     var bloque = afAvisoOmitidos(data)
       + '<div style="background:#fafaf9;border:1px solid #d6d3d1;border-radius:8px;padding:1rem 1.2rem;font-family:Georgia,serif;line-height:1.55;color:#1c1917;">' + (data.html || '') + '</div>';
     var btnCopy = '<div style="margin-top:.5rem;display:flex;gap:.4rem;">'
-      + '<button class="btn-sm" onclick="copiarAuditoriaForense(\'' + rndId + '\')">📋 Copiar texto</button>'
-      + '<button class="btn-sm" onclick="descargarAuditoriaForense(\'' + rndId + '\',\'' + escJs(factura) + '\')">💾 Descargar HTML</button>'
+      + '<button type="button" class="btn-sm" data-pa-accion="copiar-auditoria" data-pa-dato="' + rndId + '">📋 Copiar texto</button>'
+      + '<button type="button" class="btn-sm" data-pa-accion="descargar-auditoria" data-pa-dato="' + rndId + '" data-pa-dato2="' + escHtml(String(factura || '')) + '">💾 Descargar HTML</button>'
       + '</div>';
     outEl.innerHTML = meta + bloque + btnCopy;
   }catch(e){
@@ -25749,7 +25904,7 @@ function renderAutoPilotPanel(ap){
     +'<div style="font-weight:700;color:'+colorDeLetra(ap.color||'#4b5563')+';font-size:.95rem;">'+escHtml(ap.label||'')+'</div>'
     +'<div style="font-size:.72rem;color:var(--text3);">Umbral aplicado: '+Math.round((ap.umbral_aplicado||0.9)*100)+'%' + conceptosStr + valorStr + '</div>'
     +'</div>'
-    +'<button class="btn-sm ghost" onclick="document.getElementById(\''+detId+'\').style.display = document.getElementById(\''+detId+'\').style.display === \'block\' ? \'none\' : \'block\';" style="font-size:.72rem;">Ver detalle</button>'
+    +'<button type="button" class="btn-sm ghost" data-pa-accion="toggle-detalle" data-pa-dato="'+detId+'" style="font-size:.72rem;">Ver detalle</button>'
     +'</div>'
     +'<div id="'+detId+'" style="display:none;margin-top:.7rem;padding-top:.7rem;border-top:1px dashed '+border+';font-size:.78rem;line-height:1.5;">'
     + (ap.razones_pro_envio_auto && ap.razones_pro_envio_auto.length ? '<div style="margin-bottom:.4rem;"><b style="color:#16a34a;">A favor del envío automático:</b><ul style="margin:.2rem 0 0 1.1rem;padding:0;">' + ap.razones_pro_envio_auto.map(function(r){ return '<li>'+escHtml(r)+'</li>'; }).join('') + '</ul></div>' : '')
@@ -26433,16 +26588,16 @@ function renderResult(d, destino){
     +'<div class="refinar-panel" id="refinar-inline" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)">'
     +'  <div class="refinar-hdr"><b>Refinar con IA</b><span class="refinar-sub">Diga qué cambiar: tono, longitud, citar otra norma…</span></div>'
     +'  <div class="refinar-chips">'
-    +'    <button class="refinar-chip" onclick="setRefinarInline(\'Acorta el segundo párrafo a máximo 3 líneas\')">Acortar 2º párrafo</button>'
-    +'    <button class="refinar-chip" onclick="setRefinarInline(\'Usa un tono más firme y contundente\')">Tono más firme</button>'
-    +'    <button class="refinar-chip" onclick="setRefinarInline(\'Agrega cita al Decreto 4747 de 2007 artículo 20\')">Citar Dec. 4747</button>'
-    +'    <button class="refinar-chip" onclick="setRefinarInline(\'Agrega la Sentencia T-760 de 2008 como fundamento\')">Citar T-760</button>'
-    +'    <button class="refinar-chip" onclick="setRefinarInline(\'Simplifica el lenguaje técnico sin perder la base jurídica\')">Simplificar</button>'
+    +'    <button type="button" class="refinar-chip" data-pa-accion="refinar-chip" data-pa-dato="Acorta el segundo párrafo a máximo 3 líneas">Acortar 2º párrafo</button>'
+    +'    <button type="button" class="refinar-chip" data-pa-accion="refinar-chip" data-pa-dato="Usa un tono más firme y contundente">Tono más firme</button>'
+    +'    <button type="button" class="refinar-chip" data-pa-accion="refinar-chip" data-pa-dato="Agrega cita al Decreto 4747 de 2007 artículo 20">Citar Dec. 4747</button>'
+    +'    <button type="button" class="refinar-chip" data-pa-accion="refinar-chip" data-pa-dato="Agrega la Sentencia T-760 de 2008 como fundamento">Citar T-760</button>'
+    +'    <button type="button" class="refinar-chip" data-pa-accion="refinar-chip" data-pa-dato="Simplifica el lenguaje técnico sin perder la base jurídica">Simplificar</button>'
     +'  </div>'
     +'  <textarea id="refinar-inline-msg" placeholder="Escriba la instrucción (por ejemplo: acorte la conclusión, cite también la Ley 1751 de 2015, art. 17, o use un tono más conciliador)…" rows="2"></textarea>'
     +'  <div class="refinar-actions">'
     +'    <label class="bulk-chk"><input type="checkbox" id="refinar-inline-guardar" checked/> Guardar al aplicar</label>'
-    +'    <button class="btn btn-primary btn-sm" onclick="aplicarRefinarInline()">Refinar</button>'
+    +'    <button type="button" class="btn btn-primary btn-sm" data-pa-accion="aplicar-refinar">Refinar</button>'
     +'  </div>'
     +'  <div id="refinar-inline-status" class="refinar-status"></div>'
     +'</div>';
@@ -26476,19 +26631,19 @@ function renderResult(d, destino){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
     // 07-10-2026: con un dato pendiente, antes de marcarla se pide confirmar
     // que se completó (`confirmarDatosYMarcar`).
-    respondida = '<button type="button" id="btn-indiv-respondida" class="btn btn-sm res-btn-respondida" onclick="'
-      + (qgFaltan.length ? 'confirmarDatosYMarcar' : 'marcarFacturaRespondida')
-      + '('+CURRENT_GLOSA_ID+',\''+facturaActual+'\',this)" title="Pasa a la bandeja Respondidas en Mis glosas. El dictamen ya quedó guardado.">✅ Marcar respondida</button>';
+    respondida = '<button type="button" id="btn-indiv-respondida" class="btn btn-sm res-btn-respondida" data-pa-accion="marcar-respondida" data-pa-modo="'
+      + (qgFaltan.length ? 'confirmar' : 'marcar')
+      + '" data-pa-dato="'+CURRENT_GLOSA_ID+'" data-pa-dato2="'+escHtml(String(facturaActual || ''))+'" title="Pasa a la bandeja Respondidas en Mis glosas. El dictamen ya quedó guardado.">✅ Marcar respondida</button>';
   }
   var veredicto = '<div class="res-veredicto res-veredicto-'+_estadoVer+'" role="region" aria-label="Veredicto del escrito">'
     + '<div class="res-veredicto-fila">'
     +   '<span class="res-veredicto-sello">'+_selloVer+'</span>'
     +   (_cuantosVer ? '<span class="res-veredicto-cuantos">'+_cuantosVer+'</span>' : '')
     +   '<span class="res-veredicto-acciones">'
-    +     '<button class="btn btn-primary btn-pdf-radicable" onclick="imprimirDictamen()">🖨 Imprimir / PDF radicable</button>'
-    +     '<button class="btn btn-ghost" onclick="copiarDictamen(event)" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>'
+    +     '<button type="button" class="btn btn-primary btn-pdf-radicable" data-pa-accion="imprimir-dictamen">🖨 Imprimir / PDF radicable</button>'
+    +     '<button type="button" class="btn btn-ghost" data-pa-accion="copiar-dictamen" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>'
     +     respondida
-    +     '<button class="btn btn-ghost" onclick="nuevaGlosa()">Nueva glosa</button>'
+    +     '<button type="button" class="btn btn-ghost" data-pa-accion="nueva-glosa">Nueva glosa</button>'
     +   '</span>'
     + '</div>'
     + '</div>'
@@ -26509,24 +26664,24 @@ function renderResult(d, destino){
   var herramientas = renderGanadoresHistoricosPlaceholder(d.eps, d.codigo_glosa)
     + renderAuditorForensePanel(d)
     +'<div class="res-actions">'
-    +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
-    +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirRespuestaDGH('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>' : '')
+    +'<button type="button" class="btn btn-ghost" data-pa-accion="validar-prerradicacion">🛡️ Validar</button>'
+    +(_idDeLaGlosa ? '<button type="button" class="btn btn-ghost" data-pa-accion="abrir-respuesta-dgh" data-pa-dato="'+_idDeLaGlosa+'" data-pa-dato2="inline-'+_idDeLaGlosa+'" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>' : '')
     // 26-11-2026 (P-256; Yesid: «haga las dos»): el gestor corrige el escrito él
     // mismo, sin IA.
-    +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirCorregirAMano('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>' : '')
-    +'<button class="btn btn-ghost" onclick="verHistorialVersiones()">📜 Versiones</button>'
+    +(_idDeLaGlosa ? '<button type="button" class="btn btn-ghost" data-pa-accion="abrir-corregir-amano" data-pa-dato="'+_idDeLaGlosa+'" data-pa-dato2="inline-'+_idDeLaGlosa+'" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>' : '')
+    +'<button type="button" class="btn btn-ghost" data-pa-accion="ver-versiones">📜 Versiones</button>'
     // 12-11-2026: las plantillas Gold las guarda coordinación (punto 11 de la
     // prueba de «Analizar»): el gestor ya no ve el botón.
-    +((USER_ROL==='SUPER_ADMIN'||USER_ROL==='COORDINADOR') ? '<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()" title="La IA la usará como ejemplo para este código y esta entidad">⭐ Guardar como Gold</button>' : '')
+    +((USER_ROL==='SUPER_ADMIN'||USER_ROL==='COORDINADOR') ? '<button type="button" class="btn btn-ghost" data-pa-accion="guardar-gold" title="La IA la usará como ejemplo para este código y esta entidad">⭐ Guardar como Gold</button>' : '')
     +'</div>'
     +'<div id="validar-result" class="validar-result" style="display:none"></div>'
     + panelRefinar
     + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '')
     + (typeof cajaDeComentarios === 'function' ? cajaDeComentarios(_idDeLaGlosa, destino) : '');
   var pestanas = '<div class="res-pestanas">'
-    + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" onkeydown="resTeclaPestana(event)">'
-    +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" onclick="resCambiarPestana(this)">Por qué este veredicto</button>'
-    +   '<button type="button" role="tab" class="res-pestana" aria-selected="false" tabindex="-1" data-panel="herramientas" onclick="resCambiarPestana(this)">Herramientas</button>'
+    + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" data-pa-teclado="pestanas">'
+    +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" data-pa-accion="res-pestana">Por qué este veredicto</button>'
+    +   '<button type="button" role="tab" class="res-pestana" aria-selected="false" tabindex="-1" data-panel="herramientas" data-pa-accion="res-pestana">Herramientas</button>'
     + '</div>'
     + '<div class="res-pestana-panel" role="tabpanel" data-panel="porque">'+porque+'</div>'
     + '<div class="res-pestana-panel" role="tabpanel" data-panel="herramientas" hidden>'+herramientas+'</div>'
@@ -26616,15 +26771,14 @@ function resTeclaPestana(e){
 function cajaDeComentarios(glosaId, destino){
   if(!glosaId || destino) return '';
   return '<div class="thread-box thread-collapsed" id="thread-box">'
-    + '<div class="thread-hdr" role="button" tabindex="0" aria-controls="thread-body" onclick="toggleThread()"'
-    +   ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleThread();}">'
+    + '<div class="thread-hdr" role="button" tabindex="0" aria-controls="thread-body" data-pa-accion="thread-toggle" data-pa-teclado="thread">'
     +   '💬 Comentarios del equipo <span class="thread-count" id="thread-count">0</span>'
     +   '<span class="thread-toggle" id="thread-toggle" aria-hidden="true">▾</span></div>'
     + '<div class="thread-body" id="thread-body" style="display:none">'
     +   '<div class="thread-list" id="thread-list" aria-live="polite"></div>'
     +   '<div class="thread-compose">'
     +     '<textarea id="thread-input" rows="2" placeholder="Escriba un comentario para el equipo…" aria-label="Comentario para el equipo"></textarea>'
-    +     '<button type="button" class="btn btn-primary btn-sm" onclick="enviarComentario()">Enviar</button>'
+    +     '<button type="button" class="btn btn-primary btn-sm" data-pa-accion="thread-enviar">Enviar</button>'
     +   '</div>'
     + '</div></div>';
 }
@@ -26672,9 +26826,9 @@ async function cargarComentarios(glosaId){
       var mencion = c.mencion ? '<span class="thread-mencion">@'+escHtml(c.mencion)+'</span>' : '';
       var actions = '';
       if(!c.resuelto){
-        actions += '<button class="thread-act" onclick="resolverComentario('+glosaId+','+c.id+')" title="Marcar resuelto">✓</button>';
+        actions += '<button type="button" class="thread-act" data-pa-accion="thread-resolver" data-pa-dato="'+glosaId+'" data-pa-dato2="'+c.id+'" title="Marcar resuelto">✓</button>';
       }
-      actions += '<button class="thread-act" onclick="eliminarComentario('+glosaId+','+c.id+')" title="Eliminar">✕</button>';
+      actions += '<button type="button" class="thread-act" data-pa-accion="thread-eliminar" data-pa-dato="'+glosaId+'" data-pa-dato2="'+c.id+'" title="Eliminar">✕</button>';
       return '<div class="thread-item'+resuelto+'">' +
         '<div class="thread-meta">' +
           '<span class="thread-autor rol-'+rolCls+'">'+escHtml(c.autor_nombre||c.autor_email)+'</span>' +
@@ -27185,7 +27339,7 @@ function despuesDelCambio(clave, glosaId, d, aviso){
     if(st){ st.className = 'refinar-status'; st.innerHTML = veredicto; }
   } else if(caja){
     caja.innerHTML = '<div class="refinar-hdr"><b>Corregir a mano</b></div>' + veredicto
-      + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+      + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" data-pa-accion="cerrar-corregir-amano" data-pa-dato="' + escHtml(String(clave)) + '">Cerrar</button></div>';
   }
   var franja = document.querySelector('#result-area .res-veredicto');
   if(franja && franja.scrollIntoView) franja.scrollIntoView({behavior:'smooth', block:'start'});
@@ -27258,8 +27412,8 @@ function _loteVeredictoAlDia(){
   caja.innerHTML = '<div class="veredicto-cambio veredicto-cambio-listo"><b>✓ Con los cambios, ningún concepto dice «NO LISTO PARA RADICAR».</b>'
     + (window._faltanDatosLote.length ? ' Antes de radicar, complete lo que falta en ' + window._faltanDatosLote.length + ' concepto(s).' : '')
     + (puedeMarcar
-      ? ' <button type="button" id="btn-marcar-respondida-al-dia" onclick="confirmarDatosLoteYMarcar(' + parseInt(padre.id, 10)
-        + ',\'' + String(padre.factura || '').replace(/[^A-Za-z0-9_-]/g, '') + '\',this)" style="margin-left:.4rem;padding:.4rem .8rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer;">✅ Marcar factura como RESPONDIDA</button>'
+      ? ' <button type="button" id="btn-marcar-respondida-al-dia" data-pa-accion="lote-marcar-respondida" data-pa-dato="' + parseInt(padre.id, 10)
+        + '" data-pa-dato2="' + String(padre.factura || '').replace(/[^A-Za-z0-9_-]/g, '') + '" style="margin-left:.4rem;padding:.4rem .8rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer;">✅ Marcar factura como RESPONDIDA</button>'
       : '')
     + '</div>';
 }
@@ -27309,7 +27463,7 @@ async function _respuestaDGHEnviar(glosaId, clave, archivo, aplicar){
     if(!r.ok){
       caja.innerHTML = '<div class="refinar-hdr"><b>📋 Respuesta de DGH</b></div>'
         + '<div class="refinar-status err">' + escHtml(_detalleDelError(d, r.status)) + '</div>'
-        + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+        + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" data-pa-accion="cerrar-corregir-amano" data-pa-dato="' + escHtml(String(clave)) + '">Cerrar</button></div>';
       return;
     }
     caja.innerHTML = pintarRespuestaDGH(d, clave);
@@ -27348,9 +27502,9 @@ function pintarRespuestaDGH(d, clave){
   }
   html += '<div class="refinar-actions">';
   if(!d.aplicado && d.se_pegan > 0){
-    html += '<button type="button" class="btn btn-primary btn-sm" onclick="_respuestaDGHGuardar(\'' + clave + '\')">Guardar en ' + d.se_pegan + ' renglón(es)</button>';
+    html += '<button type="button" class="btn btn-primary btn-sm" data-pa-accion="dgh-guardar" data-pa-dato="' + escHtml(String(clave)) + '">Guardar en ' + d.se_pegan + ' renglón(es)</button>';
   }
-  html += '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+  html += '<button type="button" class="btn btn-ghost btn-sm" data-pa-accion="cerrar-corregir-amano" data-pa-dato="' + escHtml(String(clave)) + '">Cerrar</button></div>';
   return html;
 }
 
@@ -27441,8 +27595,8 @@ async function abrirCorregirAMano(glosaId, clave, textoPrevio){
             + '<div class="amano-normas-aviso" id="amano-normas-aviso-' + clave + '" role="status" aria-live="polite"></div>'
           : '')
       + '<div class="refinar-actions">'
-      +   '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cancelar</button>'
-      +   '<button type="button" class="btn btn-primary btn-sm" onclick="guardarCorregirAMano(' + parseInt(glosaId, 10) + ',\'' + clave + '\',this)">Guardar el escrito</button>'
+      +   '<button type="button" class="btn btn-ghost btn-sm" data-pa-accion="cerrar-corregir-amano" data-pa-dato="' + escHtml(String(clave)) + '">Cancelar</button>'
+      +   '<button type="button" class="btn btn-primary btn-sm" data-pa-accion="guardar-corregir-amano" data-pa-dato="' + parseInt(glosaId, 10) + '" data-pa-dato2="' + escHtml(String(clave)) + '">Guardar el escrito</button>'
       + '</div>'
       + '<div class="refinar-status" id="amano-status-' + clave + '"></div>';
     var ta = document.getElementById('amano-texto-' + clave);
@@ -27593,7 +27747,7 @@ async function guardarCorregirAMano(glosaId, clave, btn){
         cajaModal.innerHTML = '<div class="refinar-hdr"><b>Corregir a mano</b></div>'
           + '<div class="refinar-status ok">✓ Corregido a mano y guardado.</div>'
           + pintarVeredictoDelCambio(d)
-          + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'modal\')">Cerrar</button></div>';
+          + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" data-pa-accion="cerrar-corregir-amano" data-pa-dato="modal">Cerrar</button></div>';
       }
     } else if(clave === 'previo'){
       cerrarCorregirAMano('previo');
@@ -28585,7 +28739,7 @@ document.addEventListener('keydown', function(ev){
     if(chk){ chk.checked = !chk.checked; try{chk.dispatchEvent(new Event('change',{bubbles:true}));}catch(_){} }
   } else if((ev.key === 'Enter' || ev.key === 'e') && idx >= 0){
     ev.preventDefault();
-    var btn = rows[idx].querySelector('button[onclick*="responderGlosa"], button[onclick*="verDetalleGlosa"]');
+    var btn = rows[idx].querySelector('button[onclick*="responderGlosa"], button[data-pa-accion="responder-glosa"], button[onclick*="verDetalleGlosa"]');
     if(btn) btn.click();
     else {
       var dataId = rows[idx].getAttribute('data-id');
@@ -28843,8 +28997,8 @@ function _draftCheckRestore(){
         '<div style="font-weight:600;color:var(--text);font-size:.85rem">Borrador no enviado</div>'+
         '<div style="font-size:.75rem;color:var(--text3)">Hay un dictamen en progreso de hace '+haceTxt+'. ¿Quiere restaurarlo?</div>'+
       '</div>'+
-      '<button class="btn btn-sm" onclick="_draftRestoreClick()" style="background:var(--c-teal2);color:#fff;border:0">Restaurar</button>'+
-      '<button class="btn btn-sm btn-ghost" onclick="_draftDismissClick()">Descartar</button>'+
+      '<button type="button" class="btn btn-sm" data-pa-accion="draft-restaurar" style="background:var(--c-teal2);color:#fff;border:0">Restaurar</button>'+
+      '<button type="button" class="btn btn-sm btn-ghost" data-pa-accion="draft-descartar">Descartar</button>'+
     '</div>';
     // 19-10-2026: el aviso va encima de la caja, donde se restaura. En el
     // resultado escondía el saludo y bajaba la pantalla como si hubiera un
@@ -35686,13 +35840,11 @@ function aplicarRestriccionesRol(){
   // 1) Ocultar items del sidebar que no estén permitidos
   var items = document.querySelectorAll('.sn-item');
   items.forEach(function(btn){
-    var onclickStr = btn.getAttribute('onclick') || '';
-    // Ignorar botones externos (importar recepción, pre-auditoría) — van a URLs
-    if(onclickStr.indexOf("window.location.href='/importar") >= 0) return;
-    if(onclickStr.indexOf("window.location.href='/preauditoria") >= 0) return;
-    var match = onclickStr.match(/sidebarTab\(this,'([^']+)'\)/);
-    if(!match) return;
-    var tab = match[1];
+    // Los botones externos (importar recepción, pre-auditoría) van a otra
+    // página y no tienen pantalla aquí. Desde el 16-12-2026 la pantalla se lee
+    // con snPantallaDe: un botón sin onclick (CSP) tampoco se salta el permiso.
+    var tab = snPantallaDe(btn);
+    if(!tab) return;
     if(!AUDITOR_TABS_PERMITIDAS[tab]){
       btn.style.display = 'none';
     }
@@ -35734,9 +35886,7 @@ function aplicarRestriccionesRol(){
 var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', 'historial', 'consulta-normativa', 'mi-dia'];
 
 function _snPantallaDe(btn){
-  var oc = btn.getAttribute('onclick') || '';
-  var m = oc.match(/sidebarTab\(this,'([^']+)'\)/);
-  return m ? m[1] : '';
+  return snPantallaDe(btn);
 }
 
 function _snMasGuardado(){
@@ -39769,7 +39919,7 @@ function _spotComandos(query){
       icon:'⏰', label:'Ver glosas alertas / vencidas',
       sub:'Abre el panel Alertas',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'alertas\'"]');
+        var btn = snBotonDe('alertas');
         if(btn){ cerrarSpotlight(); btn.click(); }
       }
     });
@@ -39781,7 +39931,7 @@ function _spotComandos(query){
       icon:'📊', label:'Mi desempeño del mes',
       sub:'Abre el panel personal con KPIs propios',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'mi-desempeno\'"]');
+        var btn = snBotonDe('mi-desempeno');
         if(btn){ cerrarSpotlight(); btn.click(); }
       }
     });
@@ -39793,7 +39943,7 @@ function _spotComandos(query){
       icon:'⚡', label:'Mando ejecutivo',
       sub:'KPIs, alertas y rankings en una sola vista (coord/admin)',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'mando\'"]');
+        var btn = snBotonDe('mando');
         if(btn){ cerrarSpotlight(); btn.click(); }
         else toast('No disponible','Solo coord/admin','warning');
       }
@@ -39806,7 +39956,7 @@ function _spotComandos(query){
       icon:'🏖️', label:'Configurar vacaciones / licencia',
       sub:'Delegue sus asignaciones a un colega por un tiempo',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'usuarios\'"]');
+        var btn = snBotonDe('usuarios');
         if(btn){ cerrarSpotlight(); btn.click(); }
       }
     });
@@ -39821,7 +39971,7 @@ function _spotComandos(query){
       icon:'🆕', label:'Nueva glosa (panel Analizar)',
       sub:'Limpia el formulario y abre Analizar',
       run:function(){
-        var btn = document.querySelector('.sn-item[onclick*="\'analizar\'"]');
+        var btn = snBotonDe('analizar');
         if(btn){
           cerrarSpotlight();
           btn.click();
@@ -41567,6 +41717,11 @@ function preAudModal(titulo, cuerpo){
   EMBEBIDA.alRecibir('responder', function(d){
     var id = parseInt(d.id, 10);
     if(id && typeof responderGlosa === 'function') responderGlosa(id);
+  });
+  // E2 del lote (16-12-2026): «Analizar estas N» de la lista pegada en la Bandeja.
+  EMBEBIDA.alRecibir('cola', function(d){
+    var ids = (d.ids || []).map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x > 0; });
+    if(ids.length && typeof analizarLaCola === 'function') analizarLaCola(ids);
   });
   // El tema de temporada sigue al de afuera (si allá se quita, aquí también).
   EMBEBIDA.alCambiarTemporada = function(clave){

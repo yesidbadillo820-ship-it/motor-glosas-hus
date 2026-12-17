@@ -20,6 +20,7 @@ canónico sigue, pero solo cuando el tema calce.
 from __future__ import annotations
 
 from app.services.glosa_service import _glosa_es_de_pertinencia
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_PPL = "TA0601 — TAC DE ABDOMEN NO PERTINENTE PARA EL DIAGNÓSTICO REGISTRADO."
 
@@ -70,11 +71,8 @@ def _condicion_del_texto_fijo() -> str:
     `tipo_glosa`. La condición estaba a 1.371, y cada argumento nuevo de la
     llamada la corría: con el de P-60 quedaba a 1.462, y con el de P-71 se salía
     de la ventana aunque la condición siguiera igual."""
-    import inspect
 
-    from app.services.glosa_service import GlosaService
-
-    src = inspect.getsource(GlosaService.analizar)
+    src = fuente_del_analisis()
     i = src.index('tipo_glosa = "TA_TARIFA"')
     j = src.rindex("argumento_fijo = generar_texto_injustificada(", 0, i)
     return src[src.rindex("elif (", 0, j) : i]

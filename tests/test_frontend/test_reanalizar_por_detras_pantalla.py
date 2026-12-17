@@ -126,7 +126,7 @@ class TestCuandoNoLlegaElResultado:
 
         (err,) = r["errores"]
         assert "El dictamen anterior sigue vigente" in err["motivo"]
-        assert err["reintento"] == "paReintentarReanalisis(1)"
+        assert err["reintento"] == "reintentar-reanalisis"
 
     def test_un_error_por_dentro_no_afirma_que_el_escrito_sigue(self, tmp_path):
         """Pudo fallar después de guardar: no se sabe."""

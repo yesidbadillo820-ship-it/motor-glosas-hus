@@ -30,6 +30,9 @@ QUÉ HACE, con lo que ya guardaron las etapas 1, 2 y 5:
     El grupo no cambia: estar en el archivo de la Clínica no prueba que se haya enviado con
     la acreencia (GC-07). El resumen dice cuántas hay de cada tipo y la plata, en todas y
     en las que hay que buscar (B, C y D).
+    Desde la versión 2026-12-16, lo que se bajó del NAS de Comparta (un origen con «NAS» en
+    la ruta) no cuenta como archivo de la Clínica, porque es de Comparta. Lo que trae lo
+    dice `que_trae_el_origen.py`.
  5. Entrega:
     - `08_CRUCE_DEMANDA_FACTURAS_SOPORTES/GLOSADAS_CON_Y_SIN_SOPORTES_<fecha>.xlsx`, con la
       hoja Todas, una hoja por grupo y la hoja Archivo_de_la_Clinica;
@@ -65,7 +68,7 @@ import buscar_pendientes as bp  # noqa: E402
 import leer_soportes as ls  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-12-10"
+VERSION = "2026-12-16"
 
 # (letra, nombre del grupo, hoja del Excel, qué hacer para buscarla)
 GRUPOS = (
@@ -456,8 +459,11 @@ def main(argv: list[str] | None = None) -> int:
         mirar = set(rl.origenes_de_la_acreencia(origenes) or raices)
         _lista, por_factura, lugares, vacios = ls.objetivos(con, facturas, rel, con_81, False)
         # El archivo de facturación de la Clínica (09-12): sus PDF con solo el número de la
-        # factura, fuera de la descarga de la acreencia. No cambian el grupo (GC-07).
-        pdfs_clinica = rl.pdfs_con_solo_el_numero(docs, con_81, frozenset(mirar))
+        # factura, fuera de la descarga de la acreencia. No cambian el grupo (GC-07). Lo del
+        # NAS de Comparta (16-12) no es de la Clínica: lo dice QUE_TRAE_EL_ORIGEN_AUDITORIA.
+        pdfs_clinica = rl.pdfs_con_solo_el_numero(
+            docs, con_81, frozenset(mirar | set(rl.origenes_del_nas(origenes)))
+        )
         origenes_clinica = sorted({d["origen"] for ds in pdfs_clinica.values() for d in ds})
         clinica, lugares_clinica = ls.documentos_de(con, pdfs_clinica)
         folios_clinica = ls.folios_de(con, sorted({d for ds in clinica.values() for d in ds}))

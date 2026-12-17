@@ -1182,6 +1182,13 @@ def ubicar_para_la_pantalla(
         citas += [
             _cita(d, None, pista_en_el_hev(d, leidos)) for d in documentos if not hallazgos.get(d)
         ]
+    return ubicacion_con(citas, radicados)
+
+
+def ubicacion_con(citas: list[dict], radicados: dict) -> dict:
+    """La ubicación de `ubicar_para_la_pantalla` con esas citas y lo que se leyó de Y:.
+    También la arma `autorizacion_del_rips` (SO21), con sus propias citas."""
+    leidos = list(radicados.get("leidos") or [])
     en_el_servidor = int(radicados.get("en_el_servidor") or 0)
     # Los PDF de la factura en Y: (leídos o no), para «Solo se nombra lo de Y:»
     # (`ubicaciones_sin_hallar`); None si no se sabe.
@@ -1330,8 +1337,10 @@ def _inicio_de_frase(texto: str, hasta: int) -> int:
 
 def _nombres_del_documento(documento: str) -> tuple[str, ...]:
     """Cómo se puede nombrar el documento en el escrito: su nombre sin artículo y
-    sus títulos del catálogo («EPICRISIS», «RESUMEN DE EGRESO»…)."""
-    return (_sin_articulo(documento),) + tuple(
+    sus títulos del catálogo («EPICRISIS», «RESUMEN DE EGRESO»…). El nombre va como
+    la frase con que se compara (`_comparable`): «LA AUTORIZACIÓN NÚMERO 5251-313608762»
+    (`autorizacion_del_rips`) tiene un guion."""
+    return (_comparable(_sin_articulo(documento)),) + tuple(
         _sin_tildes(t) for t in DOCUMENTOS_DE_LA_PANTALLA.get(documento, ())
     )
 
@@ -1751,6 +1760,19 @@ def _por_que_no_se_hallo(ubicacion: dict) -> str:
     motivo = ubicacion.get("motivo")
     if not en_el_servidor and not motivo:
         partes.append("La factura no tiene PDF en el servidor de radicación.")
+    # 16-12-2026 (Yesid: «cuando no se encuentre por ningun lado o archivo diga esta
+    # peticion de soporte no se encuentra por ningun archivo»): en cuántos se buscó.
+    con_texto = int(ubicacion.get("pdf_leidos") or 0) - sin_texto
+    if con_texto > 0:
+        partes.append(
+            (
+                "Se buscó en el único PDF radicado de la factura."
+                if en_el_servidor == 1
+                else f"Se buscó en los {con_texto} PDF radicados de la factura."
+            )
+            if con_texto == en_el_servidor
+            else f"Se buscó en {con_texto} de los {en_el_servidor} PDF radicados de la factura."
+        )
     if sin_texto:
         partes.append(
             "1 de los PDF radicados es escaneado y no da página."

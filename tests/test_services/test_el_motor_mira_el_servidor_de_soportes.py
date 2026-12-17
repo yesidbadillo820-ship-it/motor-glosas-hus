@@ -78,7 +78,10 @@ class TestElNumeroDeFacturaSeRescataDelTexto:
         usa. Lo que se vigila sigue igual: dentro del análisis, la factura se
         rescata antes de leer los soportes, y la rescatada es la que se lee."""
         fuente = Path("app/api/routers/analizar.py").read_text(encoding="utf-8")
-        analizar = fuente[fuente.index("async def _analizar_impl(") :]
+        from tests.el_analisis import fuente_con_sus_tramos
+
+        # Desde la Fase 2b (parte 4, 11-12-2026) `_analizar_impl` está partida en tramos.
+        analizar = fuente_con_sus_tramos("app.api.routers.analizar._analizar_impl")
         i_rescate = analizar.index("_factura_del_texto = _factura_que_reconoce_el_servidor")
         i_uso = analizar.index("await _sumar_los_soportes_del_servidor(")
         assert i_rescate < i_uso

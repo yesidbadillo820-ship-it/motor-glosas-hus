@@ -32,7 +32,6 @@ escritos están copiados tal cual del Excel (`escritos_de_la_bateria_al_limite_7
 
 from __future__ import annotations
 
-import inspect
 
 import pytest
 
@@ -54,6 +53,7 @@ from tests.test_services.test_la_quinta_corrida_de_la_bateria_al_limite import (
     _sin_el_ofrecimiento,
 )
 from tests.test_services.test_la_segunda_corrida_de_la_bateria_al_limite import _secciones
+from tests.el_analisis import fuente_del_analisis
 
 _CITA_177 = "«LAS ENTIDADES PROMOTORAS DE SALUD SON LAS ENTIDADES RESPONSABLES DE LA AFILIACIÓN…»"
 _REGIMEN = (
@@ -243,7 +243,7 @@ class TestLaGlosaDeTarifaYaNoRecibeEl177:
         """El aviso de aseguradora sin contrato se lo ordenaba siempre (M071 de la tanda 1
         de la masiva: «…AL CATÁLOGO INSTITUCIONAL., Y DE CONFORMIDAD CON EL CÓDIGO
         CIVIL…»). Ahora va con la misma condición que el aviso con contrato."""
-        src = inspect.getsource(gs.GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("ALERTA CRÍTICA: ASEGURADORA SOAT")
         delante = src[max(0, i - 3000) : i]
         assert "_puntos_sin = [" in delante

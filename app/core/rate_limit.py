@@ -7,6 +7,11 @@ circulares (main importa los routers, los routers importan el limiter).
 
 from __future__ import annotations
 
+import itertools
+from typing import Callable
+
+from fastapi import HTTPException, Request
+from limits import parse as _leer_tope
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -61,3 +66,46 @@ def _limit_key_user_or_ip(request) -> str:
 # Instancia única — la importan main.py (para registrar handler y middleware)
 # y los routers que decoran endpoints con @limiter.limit("X/minute").
 limiter = Limiter(key_func=_limit_key_user_or_ip)
+
+
+_numeros_de_tope = itertools.count(1)
+
+
+def tope_por_minuto(tope: str) -> Callable[[Request], None]:
+    """Tope por minuto, por persona, para una ruta que arma un archivo para bajar.
+
+    11-12-2026 (Fase 3.4 de la auditoría de Yesid, lo que faltó). El plan pedía «límites
+    por costo en rutas de IA y exportación», y la señal de la sección 7, «todas las de IA y
+    exportación». El 07-12 se pusieron las 13 de IA; las que arman un Excel, un PDF, un
+    ZIP o un CSV seguían sin tope, y una pestaña en bucle podía tener el motor, que corre
+    en un solo proceso, armando archivos sin parar.
+
+    Se pone en la ruta como dependencia:
+    ``@router.get(..., dependencies=[Depends(tope_por_minuto("10/minute"))])``. No va como
+    ``@limiter.limit(...)``, porque ese decorador envuelve la función, y con las
+    anotaciones diferidas (``from __future__ import annotations``, que usan 12 de los 21
+    archivos con exportaciones) FastAPI ya no las resuelve y el motor no arranca (así le
+    pasó a cinco archivos el 08-12). Cuenta en el mismo almacén que ``limiter``, con la
+    misma llave (la persona con sesión, o la dirección sin ella), y ``limiter.reset()`` lo
+    borra igual. Cada ruta lleva su propia cuenta.
+    """
+    limite = _leer_tope(tope)
+    numero = next(_numeros_de_tope)
+
+    def _tope(request: Request) -> None:
+        if not limiter.enabled:
+            return
+        ruta = getattr(request.scope.get("route"), "path", "") or f"tope-{numero}"
+        llave = _limit_key_user_or_ip(request)
+        if not limiter.limiter.hit(limite, "descarga", request.method, ruta, llave):
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    "Se pidió este archivo muchas veces seguidas. Espere un minuto y vuelva a "
+                    "intentar."
+                ),
+                headers={"Retry-After": "60"},
+            )
+
+    _tope.tope = tope  # type: ignore[attr-defined]  # lo lee la prueba de las exportaciones
+    return _tope

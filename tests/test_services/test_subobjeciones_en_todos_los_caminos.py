@@ -20,10 +20,10 @@ respondida con la plantilla fija del Dispensario.
 
 from __future__ import annotations
 
-import inspect
 
-from app.services.glosa_service import GlosaService, _glosa_es_del_tema_dmbug
+from app.services.glosa_service import _glosa_es_del_tema_dmbug
 from app.services.subconceptos_glosa import detectar_subconceptos
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_4_OBJECIONES = (
     "TA0801 GLOSA POR TARIFA. SE OBJETA VALOR DE HABITACIÓN UNIPERSONAL "
@@ -46,7 +46,7 @@ class TestLaDeteccionAlcanzaTodosLosCaminos:
     """Estaba dentro de la rama de IA: los caminos de texto fijo no la veían."""
 
     def test_se_detecta_antes_de_elegir_el_camino(self):
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i_det = src.index("[SUBCONCEPTOS]")
         # 07-10-2026: la ratificación se arma con `_ratificacion_con_la_cuenta`
         # (el texto del área, con la cuenta del motor en las de tarifa).
@@ -57,7 +57,7 @@ class TestLaDeteccionAlcanzaTodosLosCaminos:
         )
 
     def test_el_aviso_de_conceptos_sin_responder_sigue_enganchado(self):
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_subconceptos_actuales" in src
 
 
@@ -66,7 +66,7 @@ class TestElTextoFijoNoTapaLasDemasObjeciones:
     mudas las otras — aunque el tema de la primera calce."""
 
     def test_la_condicion_exige_una_sola_objecion(self):
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("_glosa_es_del_tema_dmbug(texto_base)")
         bloque = src[i : i + 500]
         assert "len(self._subconceptos_actuales) < 2" in bloque

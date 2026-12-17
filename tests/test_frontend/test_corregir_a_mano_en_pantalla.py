@@ -57,21 +57,33 @@ ESC = _funcion("function escHtml(v)")
 class TestDondeEstaElBoton:
     def test_en_cada_concepto_del_lote(self):
         lote = _funcion("async function procesarConceptosSecuencial")
-        assert "abrirCorregirAMano('+r.glosa_id+',\\'lote-'+j+'\\')" in lote
+        assert (
+            'data-pa-accion="abrir-corregir-amano" data-pa-dato="\'+r.glosa_id+\'" '
+            "data-pa-dato2=\"lote-'+j+'\"" in lote
+        )
         assert "id=\"amano-lote-'+j+'\"" in lote
         assert "id=\"lote-veredicto-'+j+'\"" in lote
         assert 'id="lote-veredicto-al-dia"' in lote
 
     def test_en_la_pestana_herramientas_del_resultado(self):
         render = _funcion("function renderResult(")
-        assert "abrirCorregirAMano('+_idDeLaGlosa+',\\'inline-'+_idDeLaGlosa+'\\')" in render
+        assert (
+            'data-pa-accion="abrir-corregir-amano" data-pa-dato="\'+_idDeLaGlosa+\'" '
+            "data-pa-dato2=\"inline-'+_idDeLaGlosa+'\"" in render
+        )
         assert "id=\"amano-inline-'+_idDeLaGlosa+'\"" in render
         # 01-12-2026: Yesid: «quita refinar mejor». En su lugar, «📋 Respuesta de DGH».
         assert 'onclick="toggleRefinarInline(this)"' not in render
-        assert "abrirRespuestaDGH('+_idDeLaGlosa+',\\'inline-'+_idDeLaGlosa+'\\')" in render
+        assert (
+            'data-pa-accion="abrir-respuesta-dgh" data-pa-dato="\'+_idDeLaGlosa+\'" '
+            "data-pa-dato2=\"inline-'+_idDeLaGlosa+'\"" in render
+        )
 
     def test_en_la_tarjeta_del_dictamen_ya_generado(self):
-        assert "abrirCorregirAMano(' + g.id + ',\\'previo\\')" in HTML
+        assert (
+            'data-pa-accion="abrir-corregir-amano" data-pa-dato="\' + g.id + \'" data-pa-dato2="previo"'
+            in HTML
+        )
         assert 'id="dictamen-previo-veredicto"' in HTML and 'id="amano-previo"' in HTML
 
     def test_en_la_ventana_de_historial(self):
@@ -212,7 +224,10 @@ class TestLaTarjetaDelLote:
     def test_si_el_ultimo_no_listo_quedo_listo_ofrece_marcar_la_factura(self):
         r = self._correr_lote([{"n": 1, "codigo": "TA0201", "bloqueado": False}], al_pintar=1)
         assert "ningún concepto dice" in r["caja"]
-        assert "confirmarDatosLoteYMarcar(41,'HUS0000577566',this)" in r["caja"]
+        assert (
+            'data-pa-accion="lote-marcar-respondida" data-pa-dato="41" data-pa-dato2="HUS0000577566"'
+            in r["caja"]
+        )
         assert r["sinMarcar"] == "none"
 
     def test_si_un_listo_quedo_no_listo_esconde_el_boton(self):

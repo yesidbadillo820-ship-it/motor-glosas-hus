@@ -525,6 +525,10 @@ def _columna(cols: dict[str, int], *nombres: str, empieza: str = "", menos: str 
     return None
 
 
+# Cuántas facturas se nombran en el informe del control, una por renglón.
+_DETALLE_MAXIMO = 30
+
+
 def llenar_control(
     control: Path,
     tipo: str,
@@ -565,30 +569,40 @@ def llenar_control(
         )
     pedidas = set(nums)
     vistas: set[str] = set()
-    llenadas = ya_tenian = de_otro = 0
+    llenadas = 0
+    # P-197 (Yesid, 09-12-2026, G-73): lo que otro ya llenó se queda como está (las
+    # tres de MUTUAL con el GI-19-5650-2026), y las de otro gestor no se tocan (OT-10).
+    # El informe dice cuáles son y qué traen, no solo cuántas.
+    ya_tenian: list[tuple[str, str]] = []
+    de_otro: list[tuple[str, str, str]] = []
     for r in range(2, ws.max_row + 1):
         num = numero(ws.cell(r, c_fac).value)
         if num not in pedidas:
             continue
         vistas.add(num)
-        if (
-            c_resp
-            and responsable
-            and responsable.upper() not in str(ws.cell(r, c_resp).value or "").upper()
-        ):
-            de_otro += 1
+        dueno = str(ws.cell(r, c_resp).value or "").strip() if c_resp else ""
+        if c_resp and responsable and responsable.upper() not in dueno.upper():
+            actual = ws.cell(r, c_cons).value
+            de_otro.append(
+                (num, dueno or "sin responsable", "" if vacia(actual) else str(actual).strip())
+            )
             continue
         celda = ws.cell(r, c_cons)
         if vacia(celda.value):
             celda.value = consecutivo
             llenadas += 1
         else:
-            ya_tenian += 1
+            ya_tenian.append((num, str(celda.value).strip()))
     inf.decir(f"   {llenadas} fila(s) llenadas con {consecutivo}")
     if ya_tenian:
-        inf.decir(f"   {ya_tenian} ya tenian algo en el consecutivo: se dejaron como estaban")
+        inf.decir(f"   {len(ya_tenian)} ya tenian algo en el consecutivo: se dejaron como estaban")
+        for num, valor in ya_tenian[:_DETALLE_MAXIMO]:
+            inf.decir(f"     HUS{num}: ya trae {valor}")
     if de_otro:
-        inf.decir(f"   {de_otro} son de otro responsable: no se tocaron")
+        inf.decir(f"   {len(de_otro)} son de otro responsable: no se tocaron")
+        for num, dueno, actual in de_otro[:_DETALLE_MAXIMO]:
+            trae = f" (ya trae {actual})" if actual else ""
+            inf.decir(f"     HUS{num}: a nombre de {dueno}{trae}")
     no_estan = [n for n in nums if n not in vistas]
     if no_estan:
         inf.decir("   No estan en esa hoja: " + ", ".join(f"HUS{n}" for n in no_estan))

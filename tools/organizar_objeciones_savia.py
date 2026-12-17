@@ -63,6 +63,7 @@ from _cruce_dgh import (  # noqa: E402
     avisar_a_la_pantalla,
     OMITIDO_TOTAL,
     anotar_omitido,
+    completar_codigo_de_cuatro,
     avisos_de_omitidos,
     es_renglon_de_total,
     escribir_reporte_cruce,
@@ -244,9 +245,8 @@ def codigo_dispensario(
     cod = (motivo or "").strip().upper()
     if mapa and cod in mapa:
         return mapa[cod]
-    if re.fullmatch(r"[A-Z]{2}\d{2}", cod):
-        return cod + sufijo
-    return cod
+    # La misma regla de SALUD TOTAL (P-81), en el motor común.
+    return completar_codigo_de_cuatro(cod, sufijo)
 
 
 # ─── CROTIPOBJ: tipo de objeción por factura ─────────────────────────────────

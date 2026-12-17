@@ -19,6 +19,7 @@ from app.api.deps import get_usuario_actual
 from app.core.tz import ahora_utc
 from app.database import get_db
 from app.models.db import GlosaRecord, UsuarioRecord
+from app.core.rate_limit import tope_por_minuto
 
 
 router = APIRouter(prefix="/dictamen-pdf", tags=["dictamen-pdf"])
@@ -46,7 +47,7 @@ def _strip_html(text: str) -> str:
     return text.strip()
 
 
-@router.get("/{glosa_id}")
+@router.get("/{glosa_id}", dependencies=[Depends(tope_por_minuto("60/minute"))])
 def descargar_pdf_dictamen(
     glosa_id: int,
     db: Session = Depends(get_db),

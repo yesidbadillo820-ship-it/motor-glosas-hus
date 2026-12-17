@@ -47,13 +47,18 @@ def _correr(js: str) -> str:
 
 class TestDondeEstaElBoton:
     def test_en_los_cuatro_lugares_de_refinar(self):
-        assert "abrirRespuestaDGH('+r.glosa_id+',\\'lote-'+j+'\\')" in _funcion(
-            "async function procesarConceptosSecuencial"
+        assert (
+            'data-pa-accion="abrir-respuesta-dgh" data-pa-dato="\'+r.glosa_id+\'" '
+            "data-pa-dato2=\"lote-'+j+'\"" in _funcion("async function procesarConceptosSecuencial")
         )
-        assert "abrirRespuestaDGH('+_idDeLaGlosa+',\\'inline-'+_idDeLaGlosa+'\\')" in _funcion(
-            "function renderResult("
+        assert (
+            'data-pa-accion="abrir-respuesta-dgh" data-pa-dato="\'+_idDeLaGlosa+\'" '
+            "data-pa-dato2=\"inline-'+_idDeLaGlosa+'\"" in _funcion("function renderResult(")
         )
-        assert "abrirRespuestaDGH(' + g.id + ',\\'previo\\')" in HTML
+        assert (
+            'data-pa-accion="abrir-respuesta-dgh" data-pa-dato="\' + g.id + \'" data-pa-dato2="previo"'
+            in HTML
+        )
         assert "abrirRespuestaDGH(CURRENT_GLOSA_ID,'modal')" in HTML
 
     def test_ningun_boton_abre_refinar(self):

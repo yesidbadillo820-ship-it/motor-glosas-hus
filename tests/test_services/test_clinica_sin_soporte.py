@@ -18,6 +18,7 @@ Cuando SÍ hay soportes la regla no aplica: ahí el motor los leyó.
 from __future__ import annotations
 
 from app.services.glosa_service import _afirma_hechos_clinicos_sin_soporte as _afirma
+from tests.el_analisis import fuente_del_analisis
 
 DICTAMEN_COMPENSAR = (
     "ESE HUS NO ACEPTA LA GLOSA AU0401. EN PRIMER LUGAR, EL HISTORIAL MÉDICO "
@@ -86,11 +87,8 @@ class TestLoQueNoDebeDisparar:
 
 class TestElAvisoEstaEnchufado:
     def test_el_dictamen_lo_agrega(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         # 08-09-2026: la decisión de CUÁL aviso va se toma una sola vez en
         # `_avisos_de_soportes_no_leidos` (para que nunca salgan los dos), y
         # este bloque solo pinta el de cero soportes cuando le tocó.

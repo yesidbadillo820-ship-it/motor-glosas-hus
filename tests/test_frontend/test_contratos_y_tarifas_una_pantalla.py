@@ -190,18 +190,23 @@ def test_el_buscador_y_el_enlace_directo_a_tarifas_llevan_a_la_pantalla_unica():
     existe y decían «Panel no disponible»."""
     i = HTML.index("var PANEL_ALIAS")
     j = HTML.index("function sidebarTab(", i)
+    # 16-12-2026: el botón del menú se busca por su pantalla con snBotonDe (la
+    # CSP, #1538), que lee el onclick o el data-pa-dato de cada .sn-item.
     r = _node(
-        "var selectores = [], hechos = [], hay = true;"
-        "var document = {querySelector: function(q){ selectores.push(q);"
-        " return hay ? {click: function(){ hechos.push('click'); }} : null; }};"
-        "function sidebarTab(b, id){ hechos.push('sidebarTab:' + id); }"
+        "var hechos = [], hay = true;"
+        "function boton(p){ return {pantalla: p,"
+        " getAttribute: function(n){ return n === 'onclick' ? \"sidebarTab(this,'\" + p + \"')\" : null; },"
+        " click: function(){ hechos.push('click:' + p); }}; }"
+        "var document = {querySelectorAll: function(q){"
+        " return hay && q === '.sn-item' ? [boton('contratos'), boton('historial')] : []; }};"
+        "function sidebarTab(b, id){ hechos.push('sidebarTab:' + b.pantalla + '>' + id); }"
         + HTML[i:j]
         + "var a = irAPanel('tarifas'), b = irAPanel('historial'); hay = false;"
         "var c = irAPanel('no-existe');"
-        "console.log(JSON.stringify({selectores: selectores, hechos: hechos, r: [a, b, c]}));"
+        "console.log(JSON.stringify({hechos: hechos, r: [a, b, c]}));"
     )
-    assert "'contratos'" in r["selectores"][0]
-    assert r["hechos"] == ["sidebarTab:tarifas", "click"]
+    # «Ir a: Tarifas» abre el botón de Contratos con la pestaña de Tarifas.
+    assert r["hechos"] == ["sidebarTab:contratos>tarifas", "click:historial"]
     assert r["r"] == [True, True, False]
     # Y todos los caminos pasan por ahí.
     assert "if(irAPanel(paneles[k])) cerrarSpotlight();" in HTML
@@ -284,7 +289,7 @@ def test_recargar_contratos_no_le_borra_la_eps_a_la_glosa_de_analizar():
     contrato) rehacían el desplegable de EPS de Analizar y el filtro de
     Historial: la glosa se iba con «OTRA / SIN DEFINIR» sin que nadie lo viera."""
     r = _node(
-        _SELECT_FALSO + "var cajas = {'eps-sel': new Sel(), 'h-eps': new Sel(),"
+        _SELECT_FALSO + "var window = {}; var cajas = {'eps-sel': new Sel(), 'h-eps': new Sel(),"
         " 'contratos-grid': {innerHTML: ''}, 'n-contratos': {textContent: ''}};"
         "var document = {getElementById: function(id){ return cajas[id]; }};"
         "function authH(){ return {}; } function avisarNoCargo(){}"

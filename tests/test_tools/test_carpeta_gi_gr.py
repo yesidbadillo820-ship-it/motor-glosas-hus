@@ -285,6 +285,50 @@ def test_el_control_se_llena_en_una_copia_y_solo_lo_suyo(pc, capsys):
     assert "1 son de otro responsable" in salida
 
 
+def test_lo_que_otro_ya_lleno_se_queda_y_el_informe_dice_cual(pc, capsys):
+    """P-197 (Yesid, 09-12-2026, G-73): «Se quedan con el GI-19-5650-2026. No se
+    sobrescribe lo que otro ya llenó». Como las tres de MUTUAL del control de octubre:
+    a nombre de KAREN ORTIZ y ya con el GI-19-5650-2026. Ni esas ni una suya que ya
+    trae otro consecutivo se tocan, y el informe dice cuáles son y qué traen."""
+    ruta = pc["documentos"] / "10 OCTUBRE.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "INICIAL"
+    ws.append(
+        ["RESPONSABLE", "EMPRESA", "NUMERO DE FACTURA"]
+        + [f"C{i}" for i in range(4, 20)]
+        + ["CONSECUTIVO GI"]
+    )
+    for resp, fac, cons in [
+        ("YESID", "HUS0000554729", None),
+        ("KAREN ORTIZ", "HUS0000572027", "GI-19-5650-2026"),
+        ("KAREN ORTIZ", "HUS0000569939", None),
+        ("YESID", "HUS0000555612", "GI-33-5000-2026"),
+    ]:
+        ws.append([resp, "MUTUAL SER", fac] + [None] * 16 + [cons])
+    wb.save(ruta)
+    for fac in ("572027", "569939"):
+        _pdf(pc["descargas"] / f"HUS0000{fac}.pdf", f"tramite {fac}")
+    codigo = _correr(
+        pc, "--consecutivo", GI, "--entidad", "MUTUAL SER",
+        "--facturas", "HUS0000554729", "HUS0000572027", "HUS0000569939", "HUS0000555612",
+        "--control", str(ruta),
+    )  # fmt: skip
+    salida = capsys.readouterr().out
+    assert codigo == 0
+    copia = openpyxl.load_workbook(pc["documentos"] / f"10 OCTUBRE_{GI}.xlsx")["INICIAL"]
+    gi = {copia.cell(r, 3).value: copia.cell(r, 20).value for r in range(2, 6)}
+    assert gi == {
+        "HUS0000554729": GI,
+        "HUS0000572027": "GI-19-5650-2026",
+        "HUS0000569939": None,
+        "HUS0000555612": "GI-33-5000-2026",
+    }
+    assert "HUS555612: ya trae GI-33-5000-2026" in salida
+    assert "HUS572027: a nombre de KAREN ORTIZ (ya trae GI-19-5650-2026)" in salida
+    assert "HUS569939: a nombre de KAREN ORTIZ\n" in salida
+
+
 def test_el_gr_va_en_la_hoja_ratificada(pc):
     control = _control(pc["documentos"] / "10 OCTUBRE.xlsx")
     _pdf(pc["descargas"] / "HUS0000552338.pdf", "tramite 552338")

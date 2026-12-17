@@ -16,8 +16,12 @@ cosas que no estaban bien. Las tres quedaron arregladas y probadas:
      lee en «lo que corrigió el motor»;
    - lo que el motor no arregla sigue frenando, con el motivo al día;
    - pasa lo mismo con la nota de la sección cuando hay varios códigos;
-   - y con «Corregir a mano» y «Refinar»: si el escrito nuevo ya no trae la cita que el gate
-     objetó, el freno sale. Antes se quedaba siempre, marcado «sin revisar».
+   - y con «Refinar» y al recalificar lo LISTO viejo: si el escrito nuevo ya no trae la cita
+     que el gate objetó, el freno sale. Antes se quedaba siempre, marcado «sin revisar».
+   - Con «Corregir a mano» el recuadro sale siempre: lo fusionó otra sesión el mismo 10-12
+     (HUS0000580254), porque el texto es de una persona. Las dos cosas encajan: el recuadro
+     sale primero, y lo de este arreglo solo alcanza ahí la nota de una sección de varios
+     códigos.
 2. **El gate no recibía el texto de la glosa.** Frenaba como «cita falsa» el escrito que copia
    la glosa entre comillas. El resto del motor ya lo acepta desde la decisión P-66 de Yesid
    (09-12: «citarla tal cual no es inventar»). Ahora el gate también la recibe. Lo inventado
@@ -73,8 +77,8 @@ Visto de paso, sin tocarlo:
     (P-66).
 - `app/services/glosa_service.py`: paso (5) antes del NO LISTO, el freno del gate sobre el
   texto final.
-- `app/services/escrito_cambiado.py` (`revisar`, el de «Corregir a mano» y «Refinar»): el mismo
-  paso con el escrito nuevo.
+- `app/services/escrito_cambiado.py` (`revisar`, el de «Corregir a mano», «Refinar» y la
+  recalificación): el mismo paso con el escrito nuevo.
 - `tools/medir_quality_gate.py`:
   - `citas_del_motivo` (solo las graves), `avisos_del_motivo` y `clave_de_la_cita`;
   - los CUPS en su lista;
@@ -82,7 +86,7 @@ Visto de paso, sin tocarlo:
 - Pruebas:
   - `tests/test_services/test_el_freno_del_gate_habla_del_texto_final.py` (22 casos, entre
     ellos el análisis completo del código principal y de la sección de varios códigos, y
-    «Corregir a mano»; sin el paso (5) fallan 3, y sin el de `revisar`, 1);
+    «Refinar»; sin el paso (5) fallan 3, y sin el de `revisar`, 1);
   - `tests/test_tools/test_medir_quality_gate.py` (casos nuevos; el caso «media» cambia
     porque un aviso no es un freno).
 - `docs/QUALITY_GATE_F6.md`: lo que mostró la medición del 10-12 y lo que se arregló.

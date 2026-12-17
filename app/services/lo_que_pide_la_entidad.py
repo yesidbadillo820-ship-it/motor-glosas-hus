@@ -468,6 +468,71 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     return reclamo
 
 
+# ── La «Glosa Calculada» de SANITAS (16-12-2026, HUS0000585496) ──────────────
+# El sistema de SANITAS escribe en la observación de cada renglón la misma ficha:
+#
+#   «Glosa Calculada Afiliado - Tipo y Numero de Identificacion del Afiliado: (CC,
+#    <documento>, <nombre del paciente>), Fecha Atencion: (10/10/2026),
+#    Procedimiento: (461301), Validacion: (PRESTACION NO SE ENCUENTRA CONTRATADA)»
+#
+# Lo único que dice qué objeta es la «Validacion». Con la ficha entera, el freno le
+# pedía al escrito trece «palabras propias» —CALCULADA, AFILIADO, TIPO, NUMERO,
+# IDENTIFICACION, FECHA y el nombre del paciente—, y 21 de los 22 escritos de la
+# HUS0000585496 salieron «Responde a otra cosa». Al mismo tiempo, el escrito que
+# defendía el plan de beneficios contra «NO SE ENCUENTRA CONTRATADA» no contestaba lo
+# que SANITAS objetó, y el aviso no lo decía. Y el nombre del paciente le llegaba a la
+# IA como «lo que la entidad objeta». Ahora:
+# - con «Validacion», la objeción es esa frase, y el escrito tiene que nombrar dos de
+#   sus palabras (o todas, si tiene menos). Las de enlace y los verbos de estar no
+#   cuentan: «SE ENCUENTRA» sale en cualquier escrito. Aquí no se descartan las de
+#   relleno (`_PALABRAS_DE_RELLENO`): en «NO SE ENCUENTRA CONTRATADA», «CONTRATADA»
+#   es justo lo que la entidad alega;
+# - sin «Validacion» (la SO2103 trae solo la ficha), la observación no dice nada
+#   propio: manda la causal, como con «SE GLOSA ESTANCIA», y la ficha no se mira.
+_GLOSA_CALCULADA = re.compile(r"^\s*GLOSA\s+CALCULADA\b", re.IGNORECASE)
+# La frase va entre paréntesis; una observación cortada no trae el que cierra.
+_VALIDACION = re.compile(r"\bVALIDACI[OÓ]N\s*:\s*\(\s*(?P<frase>[^()]*?)\s*(?:\)|$)", re.IGNORECASE)
+# Las de cuatro letras o más que no dicen qué se objeta (las de menos no cuentan nunca).
+_ENLACES_DE_LA_VALIDACION = frozenset(
+    """PARA ESTA ESTE ESTAS ESTOS ESTAN ENTRE SOBRE COMO SEGUN DESDE HASTA ENCUENTRA
+    ENCUENTRAN EXISTE EXISTEN TIENE TIENEN CUENTA CUENTAN""".split()
+)
+
+
+def validacion_de_la_glosa_calculada(observacion: str) -> str | None:
+    """La frase de la «Validacion» de una Glosa Calculada de SANITAS; "" si la ficha no
+    la trae; None si la observación no es una Glosa Calculada."""
+    if not _GLOSA_CALCULADA.match(observacion or ""):
+        return None
+    m = _VALIDACION.search(observacion)
+    return re.sub(r"\s+", " ", m.group("frase")).strip(" -–—.,;:") if m else ""
+
+
+def _por_validacion(validacion: str, cabeza: str) -> dict:
+    """El reclamo de la «Validacion» de SANITAS: sus palabras, sin las de enlace ni las
+    que ya dicen la causal y el servicio del renglón."""
+    palabras_cabeza = re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(cabeza))
+    claves: list[str] = []
+    vistas: set[str] = set()
+    for palabra in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(validacion)):
+        formas = _formas(palabra)
+        if palabra in _ENLACES_DE_LA_VALIDACION or formas & vistas:
+            continue
+        if _ya_estaba_antes(palabra, palabras_cabeza):
+            continue
+        claves.append(palabra)
+        vistas |= formas
+    if not claves:
+        return {}
+    return {
+        "formula": "la validación de SANITAS",
+        "objeto": validacion,
+        "claves": claves,
+        "origen": "observacion",
+        "minimo": min(2, len(claves)),
+    }
+
+
 def lo_que_echa_de_menos(texto_glosa: str) -> dict:
     """Qué reclama la entidad, con sus palabras. Diccionario vacío si no se sabe.
 
@@ -489,6 +554,15 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
         return {}
     observacion, cabeza = observacion_de_la_entidad(texto)
     if observacion:
+        validacion = validacion_de_la_glosa_calculada(observacion)
+        if validacion is not None:
+            # SANITAS: solo la «Validacion» dice qué objeta (ver arriba). Sin ella,
+            # manda la causal, que va antes del valor; la ficha trae al paciente.
+            if validacion:
+                reclamo = _por_formula(validacion) or _por_validacion(validacion, cabeza)
+                if reclamo:
+                    return reclamo
+            return _por_formula(cabeza)
         reclamo = _por_formula(observacion) or _por_observacion(observacion, cabeza)
         if reclamo:
             return reclamo

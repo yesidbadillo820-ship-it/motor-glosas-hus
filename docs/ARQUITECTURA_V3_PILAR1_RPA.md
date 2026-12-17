@@ -292,6 +292,16 @@ que Yesid la radicó con la grabadora abierta el 27-11-2026. El ✓ guardado pas
 «Reiniciar glosa», y el robot nunca lo oprime. En RATIFICADAS es al revés: la respuesta
 ya existe, y el PDF va antes (`responder_glosas_fomag.py`).
 
+Desde el 16-12-2026 (la HUS0000585876), el robot hace tres cosas más:
+
+- espera a que el renglón quede guardado (el ✓ pasa a «Reiniciar glosa» y se va
+  «Procesando Información») antes de subir el PDF, y lo reintenta si Horus todavía dice
+  «Aun no existe una respuesta!»;
+- sigue desde un renglón que ya está guardado, si lo guardado es lo del motor (código,
+  plata y escrito);
+- solo da la factura por radicada si GUARDAR RESPUESTA trae el aviso «Respuesta guardada
+  con éxito.» y la factura sale de PENDIENTES.
+
 **Lo que el motor le entrega.**
 
 | Puerta | Llave | Qué trae |

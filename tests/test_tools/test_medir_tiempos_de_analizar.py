@@ -844,10 +844,20 @@ class TestPorQueSePidioEscribirOtraVez:
         assert "escribir otra vez" not in texto
 
     def test_el_motor_sigue_escribiendo_ese_renglon(self):
-        """Si alguien cambia ese mensaje, la cuenta dejaría de salir sin que nada falle."""
+        """Si alguien cambia ese mensaje, la cuenta dejaría de salir sin que nada falle.
+
+        Se mira el árbol, no el texto: desde la Fase 2b (11-12-2026) el formateador escribe en
+        un solo texto las dos partes del mensaje, y lo que sale en el registro es lo mismo."""
+        import ast
+
         servicio = (RAIZ / "app" / "services" / "glosa_service.py").read_text(encoding="utf-8")
-        assert 'f"[VALIDACION-IA] Defectos detectados en primera "' in servicio
-        assert 'f"respuesta: {resumen_defectos(_defectos)}"' in servicio
+        mensajes = [
+            ast.unparse(n)
+            for n in ast.walk(ast.parse(servicio))
+            if isinstance(n, ast.JoinedStr)
+            and "[VALIDACION-IA] Defectos detectados en primera respuesta: " in ast.unparse(n)
+        ]
+        assert any("{resumen_defectos(_defectos)}" in m for m in mensajes), mensajes
 
 
 class TestLosDeReanalizar:
@@ -2604,11 +2614,17 @@ class TestPorDondeLlego:
 
         from app.api.routers import analizar
 
-        assert "concepto_que_nombra_el_texto" in inspect.getsource(analizar._persistir_y_responder)
+        from tests.el_analisis import fuente_con_sus_tramos
+
+        # Desde la Fase 2b (11-12-2026) `_persistir_y_responder` está partida en tramos.
+        assert "concepto_que_nombra_el_texto" in fuente_con_sus_tramos(
+            "app.api.routers.analizar._persistir_y_responder"
+        )
         assert "concepto_que_nombra_el_texto" in inspect.getsource(
             analizar._factura_del_concepto_del_libro
         )
-        impl = inspect.getsource(analizar._analizar_impl)
+        # Desde la Fase 2b (parte 4, 11-12-2026) `_analizar_impl` está partida en tramos.
+        impl = fuente_con_sus_tramos("app.api.routers.analizar._analizar_impl")
         assert impl.index("_factura_del_concepto_del_libro(") < impl.index(
             "_sumar_los_soportes_del_servidor("
         )
@@ -2631,7 +2647,7 @@ class TestPorDondeLlego:
             encoding="utf-8"
         )
         botones = set(
-            re.findall(r'class="etapa-btn[^"]*" data-v="([A-Z]+)"[^>]*onclick="setEtapa', pagina)
+            re.findall(r'class="etapa-btn[^"]*" data-pa-accion="etapa" data-v="([A-Z]+)"', pagina)
         )
         assert botones == medir.ETAPAS_DE_LA_PAGINA
 

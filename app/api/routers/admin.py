@@ -18,6 +18,7 @@ from app.models.db import (
 )
 from app.api.deps import get_admin
 from app.repositories.audit_repository import AuditRepository
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -518,7 +519,7 @@ def mantenimiento_purgar(
     return ejecutar_mantenimiento_completo(db, dry_run=dry_run)
 
 
-@router.get("/usuarios/exportar.csv")
+@router.get("/usuarios/exportar.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def admin_exportar_usuarios_csv(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
@@ -592,7 +593,7 @@ def admin_exportar_usuarios_csv(
     )
 
 
-@router.get("/snapshot.json")
+@router.get("/snapshot.json", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def admin_snapshot_json(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
@@ -755,7 +756,7 @@ def admin_diagnostico_bd(
     }
 
 
-@router.get("/glosas/exportar.csv")
+@router.get("/glosas/exportar.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def admin_exportar_glosas_csv(
     eps: Optional[str] = None,
     estado: Optional[str] = None,
@@ -4149,7 +4150,7 @@ def admin_glosas_prioritarias(
     }
 
 
-@router.get("/reporte-mensual.csv")
+@router.get("/reporte-mensual.csv", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def admin_reporte_mensual_csv(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),
@@ -5159,7 +5160,7 @@ def admin_system_info(
     }
 
 
-@router.get("/backup-db.json")
+@router.get("/backup-db.json", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def descargar_backup_db(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_admin),

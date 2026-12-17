@@ -465,6 +465,47 @@ class TestAlConfirmarElPortal:
         fila = db.query(AuditLogRecord).filter_by(accion="CARPETA_GI").one()
         assert "Lo verificó" in fila.detalle and "Del robot" not in fila.detalle
 
+    def test_si_dijo_no_quedo_y_despues_la_radico_el_robot_dice_el_robot(
+        self, db, gestor, carpetas, tmp_path
+    ):
+        """17-12-2026, HUS0000585876 (FOMAG): Yesid oprimió «No quedó», la glosa volvió a la
+        cola y el robot la radicó (trabajo #73). El motor anotó «Lo verificó <Yesid>… el
+        robot no la pudo confirmar», porque el «No quedó» lo dejó en `verificado_por`. La
+        radicó el robot, y así se dice. Quien dijo que no quedó queda en el motivo."""
+        libro, rid = self._dudosa(db, gestor)
+        svc.resolver_verificacion(db, rid, False, gestor.email)
+        fila = db.get(RadicacionEpsRecord, rid)
+        assert fila.estado == RAD_PENDIENTE
+        assert fila.verificado_por is None and fila.verificado_en is None
+        assert fila.ultimo_error.startswith(
+            "Verificado a mano: no quedó radicada. Vuelve a la cola. Lo dijo "
+        )
+        assert gestor.email in fila.ultimo_error
+        # La corrida dudosa terminó en el PC; la ventana la vuelve a pedir, el PC la toma y
+        # Horus confirma.
+        for corrida in db.query(TrabajoBotRecord).all():
+            corrida.estado = "TERMINADO"
+        db.commit()
+        r = rv.pedir_al_robot(db, libro, gestor, GI)
+        _el_pc_la_toma(db, r["trabajo_id"])
+        tomada = svc.reclamar_una(db, "FOMAG", equipo="PC-CARTERA")
+        assert tomada["radicacion_id"] == rid
+        svc.marcar_en_portal(db, rid)
+        pantallazo = tmp_path / "evidencias" / "HUS580849_20261217_082101.png"
+        pantallazo.parent.mkdir(parents=True)
+        pantallazo.write_bytes(PNG)
+        svc.confirmar_radicada(
+            db, rid, "FOMAG-17803868", str(pantallazo), hashlib.sha256(PNG).hexdigest()
+        )
+        db.refresh(libro)
+        assert libro.numero_radicado == GI
+        assert libro.radicado_observacion.startswith("Radicada por el robot en Horus (FOMAG) el ")
+        assert "Lo verificó" not in libro.radicado_observacion
+        assert "radicado FOMAG-17803868" in libro.radicado_observacion
+        carpeta = db.query(AuditLogRecord).filter_by(accion="CARPETA_GI").one()
+        assert "Del robot de Horus (FOMAG)" in carpeta.detalle
+        assert "Lo verificó" not in carpeta.detalle
+
     def test_si_ya_la_marco_radicada_con_su_gi_no_se_repite(
         self, db, gestor, carpetas, monkeypatch
     ):

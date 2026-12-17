@@ -548,6 +548,9 @@ class TestTarifasYNormasSonDosPestanas:
             "var PANEL_ALIAS = {tarifas: 'contratos'};"
             "var document = {querySelector: function(){ return null; },"
             " getElementById: function(id){ return id === 'p-normas' ? {} : null; }};"
+            # 16-12-2026: irAPanel busca el botón con snBotonDe (la CSP, #1538).
+            + _funcion("snPantallaDe")
+            + _funcion("snBotonDe")
             + _funcion("irAPanel")
             + "console.log(JSON.stringify([irAPanel('normas'), irAPanel('no-existe'), abiertos]));"
         )

@@ -26,6 +26,7 @@ import pytest
 
 from test_la_bandeja_recuerda_donde_estaba import arrancar_el_motor_de_la_bandeja
 from test_la_pagina_se_recarga_sola import _guion_en_el_navegador
+from una_vez_por_corrida import una_vez_por_corrida
 
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "tools"))
@@ -844,6 +845,7 @@ const salida = { errores: [] };
 
 
 @pytest.fixture(scope="module")
+@una_vez_por_corrida
 def salida(motor):
     return _guion_en_el_navegador(motor, _GUION, "temas_animados.js")
 

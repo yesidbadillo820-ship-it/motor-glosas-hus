@@ -33,6 +33,7 @@ from app.services import armar_paquete, radicar_marcas
 from app.services import asistente_radicacion as asistente
 from app.services import informe_radicacion_y as svc
 from app.services import paquete_radicacion as paquetes
+from app.core.rate_limit import tope_por_minuto
 
 router = APIRouter(prefix="/radicacion-y", tags=["radicacion-y"])
 
@@ -387,7 +388,11 @@ def asistente_facturas(
     return datos
 
 
-@router.get("/asistente/facturas/excel", summary="Ese mismo listado, en Excel")
+@router.get(
+    "/asistente/facturas/excel",
+    summary="Ese mismo listado, en Excel",
+    dependencies=[Depends(tope_por_minuto("10/minute"))],
+)
 def asistente_excel(
     hallazgo: str = Query(..., pattern=_HALLAZGO),
     filtros: asistente.Filtros = Depends(_filtros),
@@ -670,6 +675,7 @@ def _el_pedido(pedido: str) -> dict:
 @router.get(
     "/asistente/paquete/informe",
     summary="El informe de validación de un pedido de varias facturas (Excel)",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
 )
 def paquete_informe(
     pedido: str = Query(..., max_length=40),
@@ -687,6 +693,7 @@ def paquete_informe(
 @router.get(
     "/asistente/paquete/todo",
     summary="Los comprimidos y las validaciones de un pedido, en un solo ZIP",
+    dependencies=[Depends(tope_por_minuto("30/minute"))],
 )
 def paquete_todo(
     pedido: str = Query(..., max_length=40),

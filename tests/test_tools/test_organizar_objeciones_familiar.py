@@ -251,7 +251,35 @@ class TestCadaGlosaASuRenglon:
 
     def test_si_el_nombre_no_decide_desempata_la_cantidad(self, tmp_path):
         """METAMIZOL x2 del 08-10: CEFAZOLINA (1 un.) y DIPIRONA (2 un.) dan el
-        mismo valor; el nombre no conoce el sinónimo, la cantidad sí decide."""
+        mismo valor; el nombre no conoce el sinónimo, la cantidad sí decide.
+
+        09-12-2026 (P-16): METAMIZOL = DIPIRONA ya está en la lista de nombres
+        equivalentes, y ahí decide el nombre (lo prueba la de abajo). Para seguir
+        probando la cantidad, el DGH lo llama aquí por su marca, que la lista no tiene."""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "POS-CEFAZOLINA-COLFF003-0-62", 1292),
+                _fila(F, "POS-METAMIZOL-COLFF004-0-176", 1292, cant="2 (UN: 176)"),
+            ],
+        )
+        dgh = _dgh(
+            [
+                (F, "20197845-3", "CEFAZOLINA AMP X 1 G", 1, 3400),
+                (F, "20007276-2", "NOVALGINA AMP X 2.5 G/5 ML", 2, 3400),
+            ]
+        )
+        trazas: list[dict] = []
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
+        assert [f["SLNSERPRO"] for f in filas] == ["20197845-3", "20007276-2"]
+        assert trazas[1]["confianza"] == "MEDIA", "el nombre no coincide: no es ALTA"
+        assert "con esa cantidad" in trazas[1]["motivos"]
+        assert trazas[1]["aviso"] == "", "un sinónimo no es una alerta"
+
+    def test_con_la_lista_de_equivalentes_decide_el_nombre(self, tmp_path):
+        """P-16 (Yesid, 09-12-2026, G-73): METAMIZOL = DIPIRONA está en la lista de
+        nombres equivalentes. El mismo caso del 08-10 ya no espera a la cantidad:
+        el nombre decide, con ALTA y sin alerta."""
         objeciones = _leer(
             tmp_path,
             [
@@ -268,9 +296,30 @@ class TestCadaGlosaASuRenglon:
         trazas: list[dict] = []
         filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
         assert [f["SLNSERPRO"] for f in filas] == ["20197845-3", "20007276-2"]
-        assert trazas[1]["confianza"] == "MEDIA", "el nombre no coincide: no es ALTA"
-        assert "con esa cantidad" in trazas[1]["motivos"]
-        assert trazas[1]["aviso"] == "", "un sinónimo no es una alerta"
+        assert trazas[1]["confianza"] == "ALTA"
+        assert trazas[1]["aviso"] == ""
+
+    def test_con_la_lista_la_salina_normal_cruza_por_el_nombre(self, tmp_path):
+        """P-16: SODIO CLORURO = SOLUCION SALINA. La jeringa vale lo mismo, pero el
+        nombre ya señala la salina."""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "Materiales e Insumos-JERINGA DESECHABLE 10 ML", 1520, cant=4),
+                _fila(F, "POS-SODIO CLORURO-COLFF004-0-176", 1520),
+            ],
+        )
+        dgh = _dgh(
+            [
+                (F, "FMQ0178-2", "JERINGA DESECHABLE 10 ML", 4, 4000),
+                (F, "29523-4", "SOLUCION SALINA NORMAL BOLSA X 250 ML", 1, 4000),
+            ]
+        )
+        trazas: list[dict] = []
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
+        assert [f["SLNSERPRO"] for f in filas] == ["FMQ0178-2", "29523-4"]
+        assert trazas[1]["confianza"] == "ALTA"
+        assert trazas[1]["aviso"] == ""
 
     def test_el_que_gano_por_valor_no_le_quita_el_renglon_a_uno_firme(self, tmp_path):
         """Si ni la cantidad ayuda, va al renglón que da ese valor y está libre."""
@@ -310,12 +359,16 @@ class TestCadaGlosaASuRenglon:
 
     def test_sinonimo_resuelto_por_la_cantidad_no_va_a_revisar(self, tmp_path):
         """SODIO CLORURO = SOLUCIÓN SALINA: la jeringa vale lo mismo pero es de
-        4 unidades; la salina, de 1 como la glosa. MEDIA, sin alerta."""
+        4 unidades; la salina, de 1 como la glosa. MEDIA, sin alerta.
+
+        09-12-2026 (P-16): SODIO CLORURO = SOLUCION SALINA ya está en la lista de
+        nombres equivalentes. Para seguir probando un sinónimo que la lista no tiene,
+        FAMILIAR lo llama aquí «SUERO FISIOLOGICO»."""
         objeciones = _leer(
             tmp_path,
             [
                 _fila(F, "Materiales e Insumos-JERINGA DESECHABLE 10 ML", 1520, cant=4),
-                _fila(F, "POS-SODIO CLORURO-COLFF004-0-176", 1520),
+                _fila(F, "POS-SUERO FISIOLOGICO-COLFF004-0-176", 1520),
             ],
         )
         dgh = _dgh(

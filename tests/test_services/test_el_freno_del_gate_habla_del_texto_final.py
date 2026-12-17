@@ -384,7 +384,12 @@ def test_lo_inventado_entre_comillas_sigue_frenando_en_el_gate():
     assert "GRAVE" in post.checks["citas"].razon
 
 
-# ── «Corregir a mano» y «Refinar»: con el escrito nuevo, lo mismo ─────────────
+# ── «Refinar» y la recalificación de lo LISTO viejo: con el escrito nuevo, lo mismo ──
+# Los dos pasan por `escrito_cambiado.revisar`. Con «Corregir a mano» (y la respuesta de
+# DGH o `pegar_escritos_en_el_motor.py`) el recuadro sale antes, en
+# `escrito_a_mano.dictamen_con_el_escrito`: el texto es de una persona y el gate revisa
+# lo que escribe la IA (10-12-2026, HUS0000580254, `sin_el_recuadro_no_aprobado`; su
+# prueba es `test_el_gate_y_la_ley_estatutaria.py`). Ahí `revisar` lo ve ya sin recuadro.
 
 
 def _glosa_guardada():
@@ -403,7 +408,7 @@ def _glosa_guardada():
     )
 
 
-def test_corregido_a_mano_sin_la_cita_el_freno_sale():
+def test_refinado_sin_la_cita_el_freno_sale():
     from app.services import escrito_cambiado as ec
 
     freno = qga.recuadro_no_aprobado(_gate(_revision(citas=["CUPS 730102"])))
@@ -415,7 +420,7 @@ def test_corregido_a_mano_sin_la_cita_el_freno_sale():
     assert MOTIVO_QUALITY_GATE_NO_APROBO not in r.sin_revisar
 
 
-def test_corregido_a_mano_con_la_cita_el_freno_se_queda_sin_revisar():
+def test_refinado_con_la_cita_el_freno_se_queda_sin_revisar():
     from app.services import escrito_cambiado as ec
 
     freno = qga.recuadro_no_aprobado(_gate(_revision(citas=["CUPS 730102"])))

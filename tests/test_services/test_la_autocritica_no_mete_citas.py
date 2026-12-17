@@ -81,11 +81,12 @@ def test_una_cita_entre_comillas_no_sube_la_calificacion():
 def test_el_encabezado_de_groq_solo_deja_citar_las_clausulas_literales():
     import app.services.glosa_service as gs
 
+    # Desde la Fase 2b (11-12-2026) el encabezado es una constante del módulo: la función lo
+    # armaba igual en cada llamada. Se mira el texto mismo, y que la función lo use.
     fuente = inspect.getsource(gs.GlosaService._llamar_groq_con_retry)
-    # Las frases van partidas en varios renglones del código: se juntan.
-    fuente = re.sub(r'"\s*\n\s*f?"', "", fuente)
-    assert "CITALAS TEXTUALMENTE" not in fuente
-    assert "CLÁUSULAS LITERALES DEL CONTRATO" in fuente
+    assert "_ANTI_COPIA_PREFIX" in fuente
+    assert "CITALAS TEXTUALMENTE" not in gs._ANTI_COPIA_PREFIX
+    assert "CLÁUSULAS LITERALES DEL CONTRATO" in gs._ANTI_COPIA_PREFIX
 
 
 # ── 3. La autocrítica, con el motor completo ─────────────────────────────

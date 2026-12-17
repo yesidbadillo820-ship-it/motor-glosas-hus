@@ -995,7 +995,7 @@ def _celda(fila, idx: int):
     return None
 
 
-def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
+def _elegir_codigo_en_celda(page: Page, celda, codigo: str, nombre: str = "Cod Rta2 RAT") -> bool:
     """Selecciona `codigo` en el dropdown de `celda` y VERIFICA que quede pegado.
     Maneja <select> nativo y dropdowns custom (mat-select/overlay). Prueba varios
     métodos de click y reintenta. Si falla, vuelca el HTML de la celda."""
@@ -1095,8 +1095,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
             page.wait_for_timeout(300)
         if opcion is None:
             logger.info(
-                f"    dropdown Cod Rta2 RAT: no apareció la opción {codigo} "
-                f"(intento {intento + 1}/3)"
+                f"    dropdown {nombre}: no apareció la opción {codigo} (intento {intento + 1}/3)"
             )
             _screenshot_debug(page, f"dropdown_sin_{codigo}_{intento}")
             try:
@@ -1108,7 +1107,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
         if _click_opcion(opcion):
             return True
         logger.info(
-            f"    dropdown Cod Rta2 RAT: clickié {codigo} pero la celda sigue "
+            f"    dropdown {nombre}: clickié {codigo} pero la celda sigue "
             f"vacía (intento {intento + 1}/3)"
         )
         try:
@@ -1121,7 +1120,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
     try:
         html = celda.evaluate("el => el.outerHTML")
         (_dir_debug() / "celda_cod_rta2.html").write_text(html, encoding="utf-8")
-        logger.info("    [diag] celda Cod Rta2 RAT → debug_screenshots/celda_cod_rta2.html")
+        logger.info(f"    [diag] celda {nombre} → debug_screenshots/celda_cod_rta2.html")
         logger.info(f"    [diag] HTML (recorte): {' '.join(html.split())[:400]}")
     except Exception:
         pass  # adorno: si falla, no pasa nada (solo es el volcado de diagnóstico)

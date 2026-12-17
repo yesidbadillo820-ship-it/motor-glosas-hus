@@ -500,6 +500,7 @@ y la barra de arriba siguen igual.
 
 | Botón o elemento | Qué hace |
 |---|---|
+| **Pegar facturas** | Desde el 16-12-2026. Se pega la columna de facturas de un Excel, tal cual (HUS0000585496, HUS585496 o 585496; una por renglón o separadas por coma o espacio; hasta 300), y la bandeja muestra solo esas, con las pestañas y los filtros de siempre. Una franja arriba dice cuántas salen en esa pestaña, cuántas están en otra pestaña o con otro filtro (con **Ver en «Todas»**) y cuáles no están en la bandeja (con **Copiar las que no están**). **Quitar la lista** vuelve a mostrar todas. La lista queda en la dirección de la página: al volver de «Analizar», sigue puesta. Desde la misma franja, **Analizar estas N** abre en «Analizar», una tras otra, las glosas de esa pestaña y corre en cada una «Analizar todos», sin preguntar en cada una: lo que ya tiene respuesta se trae como está, sin la IA. Abajo a la derecha sale un letrero con cómo va, con **Detener** (para al terminar la glosa que va), y al final dice cuáles no se pudieron analizar y por qué. Puede tardar varios minutos por glosa. Después, **Radicar estas por entidad** abre «Radicar respuestas por entidad» (4.13) con solo las facturas de la lista. |
 | **Bajar la lista** | Baja la lista que se está viendo, con los filtros puestos, para abrirla en Excel. |
 | **Analizar una glosa nueva** | Abre «Analizar glosa» en blanco. |
 | **Las pestañas** | Cada una es un filtro, con su número al lado: **Abiertas**, **Vencidas**, **Vencen en ≤ 3 días**, **Listas para radicar**, **No listas**, **Sin calificar**, **Para aprobar** (desde el 23-11-2026: los escritos que dejó listos el piloto automático, ver abajo), **Ratificadas** (la entidad sostuvo la glosa: sigue la mesa de conciliación), **Cerradas** y **Todas**. Desde el 20-11-2026 se ven las cinco que más se usan (Abiertas, Vencidas, Vencen pronto, Listas y Sin calificar) y las demás salen con **Más (5) ▾**; la que está escogida se ve siempre, y «Para aprobar» también, cuando tiene algo. |
@@ -1263,6 +1264,23 @@ todos los roles.
    casilla). Aclárelos con la entidad antes de subir el archivo a DGH: si los
    corrige, arme el archivo otra vez con el corregido. El archivo no se cambia:
    lleva todos sus renglones con sus valores.
+9. **Avisos de la tarjeta del resultado** (desde el 09-12-2026). Ninguno cambia el archivo:
+   - **«El total NO CUADRA»** (P-04): lo que trae la entidad suma una cosa y el archivo
+     para el DGH otra. Dice cuánto faltan o sobran. Si un aviso de arriba lo explica
+     (una doble glosa juntada, el tope del copago), está bien; si no, falta o sobra un
+     renglón.
+   - **Otras hojas con datos** (P-19): el Excel de la entidad trae más de una hoja con
+     datos, y el bot toma las glosas de una sola. Revise las otras.
+   - **Celdas combinadas hacia abajo** (P-19): una factura combinada solo vale en su
+     primera fila.
+   - En **EMSSANAR**, el PDF cuyos renglones no suman lo que dice su encabezado («NO
+     CUADRA») y el PDF repetido de la misma factura, que no se toma dos veces.
+   - Los nombres equivalentes (P-16): el cruce sabe que SODIO CLORURO = SOLUCIÓN SALINA,
+     PARACETAMOL = ACETAMINOFÉN, METAMIZOL = DIPIRONA y COLECALCIFEROL = VITAMINA D3. Una
+     pareja nueva entra solo con la aprobación de Yesid.
+   - Cuando dos servicios distintos de la factura valen lo mismo y el nombre se parece
+     igual a los dos (la bolsa de 100 ml y la de 500 ml), el cruce ya no escoge el
+     primero: lo completa y lo deja en «Para revisar» (regla 6).
 
 **Las reglas fijas del área, que el motor aplica y comprueba en cada archivo:**
 
@@ -2120,6 +2138,13 @@ hoy con esa entidad sale escrito. Detalle en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZ
 | **Enviar una prueba al buzón** (en la caja del correo) | El correo de todas las facturas, con «[PRUEBA]», solo a glosasydevoluciones@. No radica nada. |
 | **Enviar a FAMISANAR (N facturas)** | Un solo correo a la entidad con un PDF por factura. Cada factura queda radicada con el GI y se arma la carpeta del GI. Solo con `GLOSAS_CORREO_MODO=real`. |
 | **Ya las radiqué: marcarlas con un GI** | Desde el 01-12-2026. Para lo que usted ya radicó por fuera del motor: en el portal sin robot, en físico o con un correo que mandó usted. Escoja las facturas (hasta 30 por vez), escriba el GI y la fecha, suba la evidencia (el pantallazo del portal o del correo, el recibido) y confirme. Cada una queda radicada con el GI, como «Marcar radicada», y se baja la carpeta del GI con el PDF de cada factura y la evidencia. **No envía nada.** Si una no pasa los frenos (NO LISTO, ya radicada, de otra entidad o sin respuesta), no se marca ninguna y la ventana dice cuál y por qué. |
+
+**Con la lista pegada en la Bandeja** (desde el 16-12-2026): el botón **Radicar estas
+por entidad** de la franja de la lista abre esta pantalla con solo esas facturas. Arriba
+sale «Solo las facturas de la lista pegada en la Bandeja», y cada entidad cuenta y trae
+solo lo de esas facturas: la tabla, el paquete, el correo, el libro y «Ya las radiqué».
+**Ver todas las facturas** quita la lista. Si ninguna factura de la lista tiene glosas
+abiertas, la pantalla lo dice.
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
 del libro. Desde el 17-11-2026 la ficha se busca por el **NIT del pagador** que trae

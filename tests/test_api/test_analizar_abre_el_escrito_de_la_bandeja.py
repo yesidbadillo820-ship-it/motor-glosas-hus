@@ -154,6 +154,6 @@ class TestLaPantalla:
     def test_no_ofrece_corregir_a_mano_el_escrito_de_los_conceptos(self):
         f = _responder_glosa()
         assert (
-            "_esRequiereSoportes || _escritoDeFuera ? '' : '<button class=\"btn-sm ghost\" onclick=\"abrirCorregirAMano("
+            '_esRequiereSoportes || _escritoDeFuera ? \'\' : \'<button type="button" class="btn-sm ghost" data-pa-accion="abrir-corregir-amano"'
             in f
         )

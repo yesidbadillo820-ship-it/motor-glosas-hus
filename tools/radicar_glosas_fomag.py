@@ -74,6 +74,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
+from urllib.parse import urlsplit
 
 _AQUI = Path(__file__).resolve().parent
 if str(_AQUI) not in sys.path:
@@ -230,13 +231,6 @@ def emparejar(horus: list[RenglonDeHorus], motor: list[dict]) -> list[tuple[Reng
     Cualquier duda levanta `RequierePersona` con el renglón que no cuadró."""
     if not horus:
         raise RequierePersona("El formulario de Horus no muestra renglones para contestar.")
-    ya = [h for h in horus if h.contestado]
-    if ya:
-        raise RequierePersona(
-            f"Horus ya tiene {len(ya)} renglón(es) contestado(s) en esta factura "
-            f"(el {_que(ya[0])} dice «{ya[0].contestado}»). El robot no escribe encima: "
-            "mírela en Horus."
-        )
     libres = list(range(len(motor)))
     pares: list[tuple[RenglonDeHorus, dict]] = []
     for h in horus:
@@ -288,6 +282,24 @@ def emparejar(horus: list[RenglonDeHorus], motor: list[dict]) -> list[tuple[Reng
             raise RequierePersona(
                 f"El renglón {_que(h)}: {m.get('motivo') or 'no tiene escrito o código en el motor'}."
             )
+    # 16-12-2026, HUS0000585876: el ✓ guardó el renglón y el PDF no entró. Un renglón que
+    # ya trae el código del motor puede ser ese, y el robot sigue desde ahí si lo guardado
+    # es lo del motor (`_ya_guardado_con_lo_del_motor`). Con otro código, no se toca. Si la
+    # casilla no deja leer ningún código (un número de Horus, o nada), aquí no se decide:
+    # `_ya_guardado_con_lo_del_motor` compara el renglón completo.
+    otros = [
+        (h, m)
+        for h, m in pares
+        if _codigos_de_respuesta(h.contestado)
+        and str(m.get("codigo_respuesta") or "").upper() not in _codigos_de_respuesta(h.contestado)
+    ]
+    if otros:
+        h, m = otros[0]
+        raise RequierePersona(
+            f"Horus ya tiene {len(otros)} renglón(es) contestado(s) con otra respuesta en esta "
+            f"factura (el {_que(h)} dice «{h.contestado}», y el motor tiene "
+            f"{m.get('codigo_respuesta')}). El robot no escribe encima: mírela en Horus."
+        )
     return pares
 
 
@@ -729,18 +741,275 @@ def _poner_pesos(page, celda, valor: int, nombre: str) -> None:
         raise RuntimeError(f"«{nombre}» quedó en {actual} y debía quedar en {valor}.")
 
 
+#: Un código de respuesta (RE9901, RE9602…) en el texto de una opción.
+_CODIGO_RE = re.compile(r"\bRE\d{4}\b", re.IGNORECASE)
+
+#: Las opciones de una lista que se abre aparte (Vuetify en Horus; Angular Material).
+_OPCIONES = (
+    ".v-menu__content [role=option], .v-menu__content .v-list-item, "
+    "[role=listbox] [role=option], mat-option"
+)
+
+
+def _opciones_a_la_vista(page) -> list[str]:
+    """El texto de las opciones que la lista abierta muestra, para decir qué ofreció."""
+    try:
+        textos = page.evaluate(
+            """(sel) => Array.from(document.querySelectorAll(sel))
+                .filter((e) => e.offsetParent !== null)
+                .map((e) => (e.innerText || '').trim().replace(/\\s+/g, ' '))
+                .filter(Boolean)""",
+            _OPCIONES,
+        )
+    except Exception:  # noqa: BLE001  # adorno: es solo para el mensaje; sin él, el error dice que no vio opciones
+        return []
+    vistas: list[str] = []
+    for t in textos or []:
+        if t not in vistas:
+            vistas.append(t[:60])
+    return vistas[:12]
+
+
+def _escoger_escribiendo(page, celda, codigo: str) -> tuple[bool, list[str]]:
+    """Escribe el código en la casilla de la lista y escoge la opción que lo trae.
+
+    16-12-2026, HUS0000585876: la «Cod. rta1» de Horus es un autocompletar de
+    Vuetify. Al abrirse pinta solo los primeros códigos de la lista, y los demás
+    salen al bajar o al escribir. El robot abría la lista, no veía RE9901 y se
+    rendía. Escribiendo el código, la lista lo trae arriba.
+
+    Devuelve si quedó escogido y, si no, las opciones que mostró la lista: con lo
+    escrito, o sin nada escrito si con lo escrito no salió ninguna."""
+    from responder_glosas_fomag import _primer_visible
+
+    caja = _primer_visible(celda.locator("input:not([type=hidden]):not([type=checkbox])"))
+    if caja is None:
+        return False, []
+    try:
+        caja.click(timeout=3000)
+        caja.fill("")
+        caja.type(codigo, delay=40)
+    except Exception:  # noqa: BLE001  # adorno: si no deja escribir, se prueba abrir la lista con un clic (lo de antes)
+        return False, []
+    opcion = None
+    fin = time.time() + 8
+    while time.time() < fin and opcion is None:
+        opcion = _primer_visible(page.locator(_OPCIONES).filter(has_text=codigo))
+        if opcion is None:
+            page.wait_for_timeout(250)
+    if opcion is None:
+        vistas = _opciones_a_la_vista(page)
+        if not any(_CODIGO_RE.search(v) for v in vistas):
+            # Con lo escrito no salió nada («No data available»): sin escribir, la
+            # lista dice qué códigos ofrece Horus para este renglón.
+            try:
+                caja.fill("")
+                page.wait_for_timeout(600)
+                vistas = _opciones_a_la_vista(page) or vistas
+            except Exception:  # noqa: BLE001  # adorno: solo para decir qué ofrecía la lista
+                pass
+        try:
+            page.keyboard.press("Escape")
+        except Exception:  # noqa: BLE001  # adorno: cierra la lista antes de seguir
+            pass
+        return False, vistas
+    for forzar in (False, True):
+        try:
+            opcion.click(timeout=3000, force=forzar)
+            break
+        except Exception:  # noqa: BLE001  # adorno: si el clic normal no entra, se prueba forzado; abajo se mira lo escogido
+            continue
+    page.wait_for_timeout(500)
+    return codigo.upper() in _valor_del_desplegable(celda).upper(), []
+
+
+#: Lo que se espera a que Horus llene la lista «Cod. rta1» después de abrirla (la
+#: mitad, después de escribir). Las pruebas la bajan.
+ESPERA_DE_LA_LISTA_S = 16
+
+#: 16-12-2026, HUS0000585876, el ensayo de las 14:22: ni el clic ni lo escrito
+#: hicieron que la lista «Cod. rta1» mostrara una opción. Esa lista es un componente
+#: de Vuetify 2, y Vue deja el componente en `__vue__` de su elemento. De ahí se lee
+#: qué códigos trae, sin depender de que el menú se pinte, y se escoge con
+#: `selectItem`, que es lo mismo que hace el clic en una opción. Si Horus envuelve
+#: la lista en un componente suyo, `__vue__` es el de afuera: se busca hacia adentro
+#: el que tiene la lista.
+_JS_LISTA_VUE = r"""(c, [cod, escoger]) => {
+  const raiz = c.querySelector('.v-autocomplete, .v-select');
+  if (!raiz) return {vue: false, razon: 'la casilla no tiene una lista de Vuetify'};
+  const cola = raiz.__vue__ ? [raiz.__vue__] : [];
+  let vm = null;
+  for (let n = 0; cola.length && n < 300; n++) {
+    const v = cola.shift();
+    if (v && typeof v.selectItem === 'function' && v.$el === raiz) { vm = v; break; }
+    if (v && v.$children) cola.push(...v.$children);
+  }
+  if (!vm) return {vue: false, razon: raiz.__vue__
+    ? 'el componente de la casilla no es una lista de Vuetify'
+    : 'la casilla no trae su componente de Vue'};
+  const leer = (f) => { try { const x = f(); return x == null ? '' : String(x); } catch (e) { return ''; } };
+  const texto = (it) => (it !== null && typeof it === 'object')
+    ? (leer(() => vm.getText(it)) + ' ' + leer(() => vm.getValue(it))).replace(/\s+/g, ' ').trim()
+    : String(it);
+  const lista = (vm.computedItems && vm.computedItems.length ? vm.computedItems : vm.items) || [];
+  const textos = lista.map(texto);
+  const patron = new RegExp('\\b' + cod.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+  const i = textos.findIndex((t) => patron.test(t));
+  if (escoger && i >= 0) vm.selectItem(lista[i]);
+  // 16-12-2026, el ensayo de las 14:57: Vuetify cambia el valor (`internalValue`) en el
+  // acto, pero pasa lo escogido a `selectedItems` en el ciclo siguiente. Leído en el
+  // mismo instante, `selectedItems` seguía vacío. Cuenta lo uno o lo otro, y el valor
+  // puede ser el código o un número de Horus: se busca su código en la lista.
+  const valor = vm.internalValue !== undefined ? vm.internalValue : vm.lazyValue;
+  const valores = valor == null ? [] : (Array.isArray(valor) ? valor : [valor]);
+  const esElCodigo = (v) => (v !== null && typeof v === 'object')
+    ? patron.test(texto(v))
+    : patron.test(String(v)) || lista.some((it) => patron.test(texto(it))
+        && typeof it === 'object' && it !== null && leer(() => vm.getValue(it)) === String(v));
+  return {
+    vue: true, n: lista.length, esta: i >= 0,
+    muestra: textos.slice(0, 8).map((t) => t.slice(0, 60)),
+    cargando: !!vm.loading, apagada: !!vm.isDisabled, solo_lectura: !!vm.isReadonly,
+    escogido: (vm.selectedItems || []).some((it) => patron.test(texto(it)))
+      || valores.some(esElCodigo),
+  };
+}"""
+
+
+def _lista_vue(celda, codigo: str, escoger: bool = False) -> dict:
+    """Lo que trae la lista de Vuetify de la casilla, leído de su componente de Vue."""
+    try:
+        estado = celda.evaluate(_JS_LISTA_VUE, [codigo, escoger])
+    except Exception as e:  # noqa: BLE001  # la casilla se redibujó o la página cambió: cuenta como «sin componente», y lo dice
+        return {"vue": False, "razon": f"no se pudo leer la lista ({type(e).__name__})"}
+    return estado if isinstance(estado, dict) else {"vue": False, "razon": "la lista no contestó"}
+
+
+def _como_esta_la_lista(estado: dict) -> str:
+    """La lista en pocas palabras: cuántos códigos trae y si está cargando o apagada."""
+    if not estado.get("vue"):
+        return str(estado.get("razon") or "sin componente de Vue")
+    partes = [f"{estado.get('n', 0)} códigos"]
+    for clave, dicho in (
+        ("cargando", "cargando"),
+        ("apagada", "apagada"),
+        ("solo_lectura", "solo de lectura"),
+    ):
+        if estado.get(clave):
+            partes.append(dicho)
+    return ", ".join(partes)
+
+
+class _LoQuePideHorus:
+    """Las llamadas de Horus a su servidor mientras el robot abre la lista.
+
+    Solo el método, la ruta (sin lo que va después del «?» y sin números largos) y la
+    respuesta: dicen si la lista de códigos no llegó porque Horus falló al pedirla."""
+
+    def __init__(self, page):
+        self.page = page
+        self.vistas: list[str] = []
+
+    def __enter__(self):
+        try:
+            self.page.on("response", self._anotar)
+        except Exception:  # noqa: BLE001  # adorno: sin esto el error solo no dice las llamadas
+            pass
+        return self
+
+    def __exit__(self, *_):
+        try:
+            self.page.remove_listener("response", self._anotar)
+        except Exception:  # noqa: BLE001  # adorno: la página pudo cerrarse
+            pass
+
+    def _anotar(self, respuesta) -> None:
+        try:
+            if respuesta.request.resource_type not in ("xhr", "fetch"):
+                return
+            ruta = re.sub(r"\d{5,}", "…", urlsplit(respuesta.url).path)[-70:]
+            self.vistas.append(f"{respuesta.request.method} {ruta} → {respuesta.status}")
+        except Exception:  # noqa: BLE001  # adorno: una respuesta rara no detiene el robot
+            pass
+
+
+def _escoger_en_la_lista_vue(page, celda, codigo: str) -> tuple[bool, dict, list[str]]:
+    """Escoge el código leyendo la lista «Cod. rta1» desde su componente de Vue.
+
+    Hace lo de una persona, en orden, y después de cada paso lee la lista:
+    1. abre la lista (si Horus la pide a su servidor al abrirla, ahí la pide) y espera;
+    2. si no trae el código, lo escribe (por si Horus busca en su servidor lo escrito);
+    3. si tampoco, escribe solo sus números (por si la lista los trae sin «RE»).
+    Con el código en la lista, lo escoge como el clic en la opción. No oprime Escape:
+    con la lista cerrada, en un cuadro de Vuetify Escape puede cerrar el formulario.
+    Devuelve si quedó escogido, lo último que se leyó de la lista y las llamadas de
+    Horus a su servidor."""
+    from responder_glosas_fomag import _primer_visible
+
+    estado = _lista_vue(celda, codigo)
+    if not estado.get("vue"):
+        return False, estado, []
+    activador = _primer_visible(celda.locator("[role=combobox], .v-input__slot")) or celda
+    caja = _primer_visible(celda.locator("input:not([type=hidden]):not([type=checkbox])"))
+    numeros = re.sub(r"\D", "", codigo)
+    pasos: list[tuple[str, str, float]] = [("abrir", "", ESPERA_DE_LA_LISTA_S)]
+    if caja is not None:
+        pasos.append(("escribir", codigo, ESPERA_DE_LA_LISTA_S / 2))
+        if numeros and numeros != codigo:
+            pasos.append(("escribir", numeros, ESPERA_DE_LA_LISTA_S / 2))
+    with _LoQuePideHorus(page) as horus:
+        for paso, texto, espera in pasos:
+            try:
+                if paso == "abrir":
+                    activador.click(timeout=3000)
+                else:
+                    caja.fill("")
+                    caja.type(texto, delay=40)
+            except Exception:  # noqa: BLE001  # adorno: si el clic o lo escrito no entra, igual se lee la lista
+                pass
+            fin = time.time() + espera
+            while True:
+                estado = _lista_vue(celda, codigo)
+                lista_llena = estado.get("n") and not estado.get("cargando")
+                if estado.get("esta") or lista_llena or not estado.get("vue"):
+                    break
+                if time.time() >= fin:
+                    break
+                page.wait_for_timeout(400)
+            if estado.get("esta") or not estado.get("vue"):
+                break
+        if estado.get("esta"):
+            estado = _lista_vue(celda, codigo, escoger=True)
+            # Lo escogido se pone al día en el ciclo siguiente de Vue: se vuelve a leer.
+            fin = time.time() + 3
+            while not estado.get("escogido") and time.time() < fin:
+                page.wait_for_timeout(300)
+                estado = _lista_vue(celda, codigo)
+        elif caja is not None:
+            try:
+                caja.fill("")  # que no quede lo escrito en la casilla
+            except Exception:  # noqa: BLE001  # adorno: el formulario no se guarda sin el código
+                pass
+        return bool(estado.get("escogido")), estado, list(horus.vistas)
+
+
 def _elegir_codigo(page, celda, codigo: str) -> None:
     """El código en «Cod. rta1», y que se vea escogido.
 
-    Con una lista normal (`<select>`) se escoge su opción. Con la de Angular
-    (la de Horus) se usa la del robot de RATIFICADAS, que abre la lista y hace
-    clic. Esa da por escogido el código si lo ve en el texto de la casilla, y en
-    una lista normal ese texto trae todas las opciones: por eso la normal va
-    aparte, y al final siempre se mira lo escogido."""
+    Con una lista normal (`<select>`) se escoge su opción. Con la de Horus (un
+    autocompletar de Vuetify) se lee la lista desde su componente y se escoge ahí
+    (`_escoger_en_la_lista_vue`). Si la casilla no trae componente de Vue, se
+    escribe el código para que la lista lo traiga y se escoge; si así no sale, se
+    usa la del robot de RATIFICADAS, que abre la lista y hace clic. Esa da por
+    escogido el código si lo ve en el texto de la casilla, y en una lista normal
+    ese texto trae todas las opciones: por eso la normal va aparte, y al final
+    siempre se mira lo escogido."""
     from responder_glosas_fomag import _elegir_codigo_en_celda
 
     if celda is None:
         raise RuntimeError("El renglón no tiene la casilla «Cod. rta1».")
+    vistas: list[str] = []
+    escogido_en_vue = False
     lista = celda.locator("select")
     if lista.count() > 0:
         opciones = lista.first.locator("option")
@@ -756,9 +1025,51 @@ def _elegir_codigo(page, celda, codigo: str) -> None:
             raise RequierePersona(f"La lista «Cod. rta1» de Horus no tiene el código {codigo}.")
         lista.first.select_option(value=valor)
     else:
-        _elegir_codigo_en_celda(page, celda, codigo)
+        escogido_en_vue, estado, llamadas = _escoger_en_la_lista_vue(page, celda, codigo)
+        if estado.get("vue"):
+            logger.info(
+                f"    lista «Cod. rta1» de Horus: {_como_esta_la_lista(estado)}"
+                + (f"; quedó {codigo}" if escogido_en_vue else "")
+            )
+            if not escogido_en_vue and estado.get("esta"):
+                raise RuntimeError(
+                    f"La lista «Cod. rta1» de Horus trae {codigo}, pero al escogerlo no "
+                    f"quedó escogido ({_como_esta_la_lista(estado)})."
+                )
+            if not escogido_en_vue and estado.get("n"):
+                raise RequierePersona(
+                    f"La lista «Cod. rta1» de Horus no trae el código {codigo} para este "
+                    f"renglón. Muestra: {'; '.join(estado.get('muestra') or [])}."
+                )
+            if not escogido_en_vue:
+                pedidas = "; ".join(llamadas[-8:]) if llamadas else "ninguna"
+                raise RuntimeError(
+                    f"No pude dejar {codigo} en «Cod. rta1»: Horus no trajo ningún código en "
+                    f"esa lista ({_como_esta_la_lista(estado)}). El robot abrió la lista, "
+                    f"esperó y escribió el código. Lo que Horus le pidió a su servidor "
+                    f"mientras tanto: {pedidas}."
+                )
+        else:
+            escogido, vistas = _escoger_escribiendo(page, celda, codigo)
+            if not escogido and not vistas:
+                _elegir_codigo_en_celda(page, celda, codigo, nombre="Cod. rta1")
+    if escogido_en_vue:
+        if codigo.upper() not in _valor_del_desplegable(celda).upper():
+            # Lo escogido lo guarda Horus en su componente; la casilla lo pinta aparte.
+            logger.info(f"    «Cod. rta1»: la lista dice {codigo} y la casilla todavía no lo pinta")
+        return
     if codigo.upper() not in _valor_del_desplegable(celda).upper():
-        raise RuntimeError(f"No pude dejar {codigo} en «Cod. rta1».")
+        if any(_CODIGO_RE.search(v) for v in vistas):
+            # La lista cargó y no trae el código: qué responder lo decide una persona.
+            raise RequierePersona(
+                f"La lista «Cod. rta1» de Horus no trae el código {codigo} para este "
+                f"renglón. Muestra: {'; '.join(vistas)}."
+            )
+        if vistas:
+            lo_que_ofrece = " La lista de Horus mostró: " + "; ".join(vistas) + "."
+        else:
+            lo_que_ofrece = " La lista de Horus no mostró ninguna opción."
+        raise RuntimeError(f"No pude dejar {codigo} en «Cod. rta1».{lo_que_ofrece}")
 
 
 def _llenar_renglon(page, form: Formulario, h: RenglonDeHorus, m: dict) -> None:
@@ -816,6 +1127,18 @@ _REINICIAR = re.compile(
 #: Lo que se espera cada aviso. Las pruebas las bajan para no esperar.
 ESPERA_DEL_ADJUNTO_S = 30
 ESPERA_DEL_GUARDADO_S = 15
+#: 16-12-2026, HUS0000585876: después del ✓, lo que se espera a que el renglón quede
+#: guardado en la pantalla de Horus (el ✓ pasa a «Reiniciar glosa» y se va «Procesando
+#: Información») antes de subir el PDF. Las pruebas la bajan.
+ESPERA_DEL_RENGLON_S = 30
+#: Lo que se espera, después de GUARDAR RESPUESTA, a que se cierre el formulario y salga
+#: «Respuesta guardada con éxito.». Las pruebas la bajan.
+ESPERA_DE_GUARDAR_RESPUESTA_S = 45
+_RE_NO_EXISTE = re.compile(r"no\s+existe", re.IGNORECASE)
+_RE_PROCESANDO = re.compile(r"procesando", re.IGNORECASE)
+#: El aviso de GUARDAR RESPUESTA («Respuesta guardada con éxito.»). No es el del ✓, que dice
+#: «Respuesta a glosa guardada con éxito!».
+_RE_RESPUESTA_GUARDADA = re.compile(r"respuesta\s+guardada\s+con\s+[eé]xito", re.IGNORECASE)
 
 
 def lo_que_dice_horus(page) -> list[str]:
@@ -923,6 +1246,201 @@ def _subir_el_pdf(page, celda, pdf: Path) -> tuple[str, list[str]]:
     return SIN_AVISO, avisos
 
 
+def _renglon_guardado(fila, idx_guardar: int) -> bool:
+    """¿El renglón ya está guardado en Horus? Guardado, el ✓ pasa a ser «Reiniciar glosa»
+    (una flecha en círculo): pantallazos de Yesid del 27-11 y del 16-12-2026."""
+    from responder_glosas_fomag import _celda
+
+    celda = _celda(fila, idx_guardar)
+    if celda is None:
+        return False
+    try:
+        html = str(celda.evaluate("(c) => c.outerHTML") or "")
+    except Exception:  # noqa: BLE001  # la celda se redibujó: se vuelve a mirar en la siguiente vuelta
+        return False
+    return bool(_REINICIAR.search(html)) and "check" not in html.lower()
+
+
+def _esperar_que_quede_guardado(page, fila, idx_guardar: int) -> None:
+    """Después del ✓, que Horus termine de guardar el renglón antes de subir el PDF.
+
+    16-12-2026, HUS0000585876: Horus dijo «Respuesta a glosa guardada con exito!», y el
+    robot subió el PDF enseguida, mientras Horus todavía decía «Procesando Información».
+    Horus contestó «Aun no existe una respuesta!». El renglón sí quedó guardado (el ✓
+    pasó a «Reiniciar glosa»), pero sin el PDF. Ahora se espera a que salga «Reiniciar
+    glosa» y se vaya «Procesando», y un segundo más."""
+    fin = time.time() + ESPERA_DEL_RENGLON_S
+    while True:
+        procesando = any(_RE_PROCESANDO.search(t) for t in lo_que_dice_horus(page))
+        if _renglon_guardado(fila, idx_guardar) and not procesando:
+            page.wait_for_timeout(1000)
+            return
+        if time.time() >= fin:
+            raise RuntimeError(
+                "Horus dijo que guardó el renglón, pero el ✓ no pasó a «Reiniciar glosa» en "
+                f"{ESPERA_DEL_RENGLON_S} segundos: no se subió el PDF ni se oprimió GUARDAR "
+                "RESPUESTA."
+            )
+        page.wait_for_timeout(400)
+
+
+def _sin_tildes_ni_espacios(texto: Any) -> str:
+    return " ".join(_sin_tildes(str(texto or "")).upper().split())
+
+
+_RE_CODIGO_DE_RESPUESTA = re.compile(r"\bRE\d{4}\b", re.IGNORECASE)
+
+
+def _codigos_de_respuesta(texto: Any) -> set[str]:
+    """Los códigos de respuesta (RE9901, RE9602…) que trae un texto."""
+    return {c.upper() for c in _RE_CODIGO_DE_RESPUESTA.findall(str(texto or ""))}
+
+
+def el_escrito_dice_el_codigo(texto: Any, codigo: str) -> bool:
+    """¿El cuadro del escrito dice «CÓDIGO RESPUESTA: <codigo>»? Se lee solo esa celda del
+    cuadro, nunca las frases del argumento (como `codigo_de_respuesta.del_cuadro_del_escrito`)."""
+    patron = r"\bCODIGO (?:DE )?RESPUESTA ?:? ?" + re.escape(str(codigo or "").upper()) + r"\b"
+    return bool(codigo) and re.search(patron, _sin_tildes_ni_espacios(texto)) is not None
+
+
+def mismo_escrito_guardado(leido: Any, esperado: Any) -> bool:
+    """El escrito que muestra el renglón guardado es el del motor.
+
+    Horus lo muestra en la celda sin los saltos de línea, y a veces en mayúsculas: se
+    compara sin tildes, sin mayúsculas y con los espacios juntos. Si Horus lo corta, vale
+    el comienzo, siempre que tenga 200 letras o más."""
+    a = _sin_tildes_ni_espacios(leido).rstrip(".… ")
+    b = _sin_tildes_ni_espacios(esperado)
+    if not a:
+        return False
+    return a == b.rstrip(".… ") or (len(a) >= 200 and b.startswith(a))
+
+
+def _pesos_de_la_casilla(celda) -> Optional[int]:
+    """La plata que muestra la casilla: la de su campo, o su texto si no tiene campo."""
+    if celda is None:
+        return None
+    try:
+        campo = celda.locator("input")
+        if campo.count() > 0:
+            del_campo = pesos(campo.first.input_value())
+            if del_campo is not None:
+                return del_campo
+        return pesos(celda.inner_text())
+    except Exception:  # noqa: BLE001  # sin leerla, no se da por buena: quien llama lo dice
+        return None
+
+
+#: El escrito que muestra la casilla del renglón guardado. Se mira su texto sin el lápiz ni
+#: otros botones o íconos, lo que tenga un campo (si Horus lo muestra en un cuadro de
+#: texto apagado) y el letrero que sale al pasar el ratón (si lo muestra cortado).
+_JS_ESCRITO_DE_LA_CASILLA = r"""(c) => {
+  const k = c.cloneNode(true);
+  k.querySelectorAll('button, i, svg, mat-icon, .v-icon, textarea, input, script, style')
+    .forEach((e) => e.remove());
+  const vistos = [k.textContent || ''];
+  for (const e of c.querySelectorAll('textarea, input')) {
+    if (e.type !== 'hidden' && e.type !== 'file' && e.value) vistos.push(e.value);
+  }
+  for (const e of [c, ...c.querySelectorAll('[title]')]) {
+    const t = e.getAttribute && e.getAttribute('title');
+    if (t) vistos.push(t);
+  }
+  return vistos;
+}"""
+
+
+def _ya_guardado_con_lo_del_motor(page, form: Formulario, h: RenglonDeHorus, m: dict) -> bool:
+    """¿El renglón ya está guardado en Horus con la respuesta del motor?
+
+    16-12-2026, HUS0000585876: el ✓ guardó el renglón y el PDF no entró. Al volver a
+    mandarla, el robot paraba al ver «Reiniciar glosa». Ahora, si lo guardado es lo del
+    motor (el código, la plata y el escrito), sigue desde ahí: el PDF y GUARDAR
+    RESPUESTA. Si es otra cosa, para sin tocar nada: no escribe encima ni reinicia."""
+    from responder_glosas_fomag import _celda
+
+    fila = form.filas[h.posicion]
+    if not _renglon_guardado(fila, form.idx["guardar"]):
+        return False
+    aceptado, no_acepta = valores_del_renglon(h, m)
+    codigo = str(m["codigo_respuesta"])
+    distinto: list[str] = []
+    celda_codigo = _celda(fila, form.idx["cod_rta1"])
+    leido = _valor_del_desplegable(celda_codigo)
+    codigos = _codigos_de_respuesta(leido)
+    sin_leer_el_codigo = False
+    if codigo.upper() in codigos or _lista_vue(celda_codigo, codigo).get("escogido"):
+        pass
+    elif codigos:
+        distinto.append(f"el código es {', '.join(sorted(codigos))} y no {codigo}")
+    else:
+        # 16-12-2026: en el pantallazo de Yesid (4:01 p. m.), la casilla «Cod. rta1» del
+        # renglón guardado casi no se ve. Si no deja leer ningún código, se decide abajo.
+        sin_leer_el_codigo = True
+    for clave, valor, nombre in (
+        ("acepta", aceptado, "lo aceptado"),
+        ("no_acepta", no_acepta, "lo no aceptado"),
+    ):
+        if (_pesos_de_la_casilla(_celda(fila, form.idx[clave])) or 0) != valor:
+            distinto.append(f"{nombre} no es {a_texto(valor)}")
+    celda_detalle = _celda(fila, form.idx["detalle"])
+    try:
+        vistos = (
+            celda_detalle.evaluate(_JS_ESCRITO_DE_LA_CASILLA) if celda_detalle is not None else []
+        )
+    except Exception:  # noqa: BLE001  # sin leerlo, no se da por bueno
+        vistos = []
+    if not any(mismo_escrito_guardado(v, m["texto"]) for v in (vistos or [])):
+        distinto.append("el escrito no es el del motor")
+    if sin_leer_el_codigo:
+        # Horus no guarda un renglón sin «Cod. rta1», y el robot solo oprime el ✓ con el
+        # código del motor escogido. Si lo guardado es el escrito del motor, con su plata, y
+        # el cuadro del escrito dice el código, ese renglón lo guardó el robot con ese código.
+        if not distinto and el_escrito_dice_el_codigo(m["texto"], codigo):
+            logger.warning(
+                f"    no pude leer el código de «Cod. rta1» del renglón {_que(h)} (la casilla "
+                f"dice «{leido or 'nada'}»). Lo guardado es el escrito del motor, con su plata, "
+                f"y el escrito dice CÓDIGO RESPUESTA: {codigo}."
+            )
+        else:
+            distinto.append(f"no pude leer el código de «Cod. rta1» (dice «{leido or 'nada'}»)")
+    if distinto:
+        raise RequierePersona(
+            f"El renglón {_que(h)} ya está guardado en Horus con otra respuesta "
+            f"({'; '.join(distinto)}). El robot no escribe encima ni lo reinicia: mírelo "
+            "en Horus."
+        )
+    return True
+
+
+def _subir_el_pdf_del_renglon(page, form: Formulario, h: RenglonDeHorus, pdf: Path):
+    """El PDF del renglón ya guardado, una sola vez.
+
+    17-12-2026, HUS0000585876 (trabajo #73): con el renglón guardado, Horus contestó «Aun no
+    existe una respuesta!» al PDF. El robot siguió con GUARDAR RESPUESTA, y la respuesta
+    quedó en Horus con ese PDF (lo miró Yesid: «el pdf es el mismo que enviamos del
+    motor»). Con el renglón guardado, ese aviso no quiere decir que el PDF no entró, y
+    subirlo otra vez lo podría dejar dos veces. Antes (16-12, #1543) se reintentaba, pero
+    con el mismo archivo, y el navegador no lo contaba como un cambio: no hacía nada."""
+    from responder_glosas_fomag import _celda
+
+    return _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf)
+
+
+def _sigue_en_pendientes(page, forma: str) -> bool:
+    """¿La factura sigue en PENDIENTES? Contestada con GUARDAR RESPUESTA, Horus la saca de
+    ahí (lo vio Yesid el 27-11-2026, cuando la radicó con la grabadora abierta)."""
+    from responder_glosas_fomag import filtrar_por_factura
+
+    _a_la_grilla(page)
+    if not filtrar_por_factura(page, forma, timeout_s=ESPERA_GRILLA_S):
+        return False
+    return (
+        _fila_de_la_grilla(page, forma) is not None
+        or _boton_de_la_fila_exacta(page, forma) is not None
+    )
+
+
 def _guardar_el_renglon(page, fila, idx_guardar: int) -> None:
     """El ✓ del renglón. Tiene que salir «Respuesta guardada con éxito»."""
     from responder_glosas_fomag import _celda, _primer_visible
@@ -934,11 +1452,7 @@ def _guardar_el_renglon(page, fila, idx_guardar: int) -> None:
     celda = _celda(fila, idx_guardar)
     if celda is None:
         raise RuntimeError("No encontré el ✓ de Guardar del renglón.")
-    try:
-        html = str(celda.evaluate("(c) => c.outerHTML") or "")
-    except Exception:  # noqa: BLE001
-        html = ""
-    if _REINICIAR.search(html) and "check" not in html.lower():
+    if _renglon_guardado(fila, idx_guardar):
         raise RequierePersona(
             "El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa», y el "
             "robot no lo oprime nunca. Mírela en Horus."
@@ -989,20 +1503,39 @@ def como_quedo_el_renglon(form: "Formulario", h: "RenglonDeHorus") -> str:
 
 
 def _guardar_la_respuesta(page) -> None:
-    """GUARDAR RESPUESTA, y que el formulario se cierre."""
+    """GUARDAR RESPUESTA: que el formulario se cierre y que Horus diga «Respuesta guardada
+    con éxito.».
+
+    16-12-2026: antes bastaba con que el formulario se cerrara. Ahora también tiene que
+    salir el aviso, nuevo (no uno que ya estuviera), y quien llama mira después que la
+    factura haya salido de PENDIENTES."""
     from responder_glosas_fomag import _primer_visible
 
     sel = "button:has-text('GUARDAR RESPUESTA'), button:has-text('Guardar Respuesta')"
     boton = _primer_visible(page.locator(sel))
     if boton is None:
         raise RuntimeError("No encontré el botón GUARDAR RESPUESTA.")
+    antes = tuple(lo_que_dice_horus(page))
     boton.click()
-    fin = time.time() + 45
+    vistos: list[str] = []
+    cerrado = False
+    fin = time.time() + ESPERA_DE_GUARDAR_RESPUESTA_S
     while time.time() < fin:
-        if _primer_visible(page.locator(sel)) is None:
+        for t in lo_que_dice_horus(page):
+            if t not in vistos and t not in antes:
+                vistos.append(t)
+        cerrado = _primer_visible(page.locator(sel)) is None
+        if cerrado and any(_RE_RESPUESTA_GUARDADA.search(t) for t in vistos):
             return
-        page.wait_for_timeout(500)
-    raise RuntimeError("Oprimí GUARDAR RESPUESTA y el formulario no se cerró.")
+        page.wait_for_timeout(250)
+    if not cerrado:
+        raise RuntimeError(
+            "Oprimí GUARDAR RESPUESTA y el formulario no se cerró. " + lo_que_dijo(vistos)
+        )
+    raise RuntimeError(
+        "Oprimí GUARDAR RESPUESTA y el formulario se cerró, pero Horus no dijo «Respuesta "
+        "guardada con éxito.». " + lo_que_dijo(vistos)
+    )
 
 
 def _pantallazo(page, carpeta: Path, nombre: str) -> Optional[Path]:
@@ -1058,17 +1591,27 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
     pares = emparejar(form.renglones, renglones)
     logger.info(f"  {len(pares)} renglón(es) de Horus, todos con su respuesta en el motor.")
 
-    from responder_glosas_fomag import _celda
-
     try:
         for n, (h, m) in enumerate(pares, start=1):
-            _llenar_renglon(page, form, h, m)
-            avisar()  # ← lo siguiente ya guarda en Horus
-            try:
-                _guardar_el_renglon(page, form.filas[h.posicion], form.idx["guardar"])
-            except Exception:
-                logger.warning(f"    después del ✓: {como_quedo_el_renglon(form, h)}")
-                raise
+            fila_de_horus = form.filas[h.posicion]
+            venia_guardado = _ya_guardado_con_lo_del_motor(page, form, h, m)
+            if venia_guardado:
+                # 16-12-2026, HUS0000585876: el ✓ ya lo guardó una corrida anterior, y le
+                # faltó el PDF. Se sigue desde ahí, sin reiniciar ni escribir encima.
+                logger.info(
+                    f"    el renglón {_que(h)} ya está guardado en Horus con la respuesta del "
+                    "motor: sigo con el PDF."
+                )
+                avisar()  # ← lo siguiente ya guarda en Horus
+            else:
+                _llenar_renglon(page, form, h, m)
+                avisar()  # ← lo siguiente ya guarda en Horus
+                try:
+                    _guardar_el_renglon(page, fila_de_horus, form.idx["guardar"])
+                    _esperar_que_quede_guardado(page, fila_de_horus, form.idx["guardar"])
+                except Exception:
+                    logger.warning(f"    después del ✓: {como_quedo_el_renglon(form, h)}")
+                    raise
             # 27-11-2026, la HUS0000580849. En el piloto (trabajo #51, 14:59) el robot subía
             # el PDF antes del ✓, como en RATIFICADAS: Horus contestó «Aun no existe una
             # respuesta!», volvió a pintar el renglón y se perdió lo escrito. Después Yesid
@@ -1076,15 +1619,25 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
             # lo que funcionó fue: el ✓ («Respuesta a glosa guardada con éxito!»), el PDF
             # («Adjunto cargado con éxito!») y GUARDAR RESPUESTA. En PENDIENTES la respuesta
             # nace con el ✓; en RATIFICADAS ya existe, y allá el PDF va antes.
-            subido, dijo = _subir_el_pdf(
-                page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf
-            )
-            if subido == NO_LO_RECIBIO:
+            subido, dijo = _subir_el_pdf_del_renglon(page, form, h, pdf)
+            aun_no_existe = any(_RE_NO_EXISTE.search(a) for a in dijo)
+            if subido == NO_LO_RECIBIO and aun_no_existe:
+                # El renglón ya está guardado (lo espera `_esperar_que_quede_guardado`, o
+                # venía guardado): el 17-12-2026 este aviso salió y la respuesta quedó con
+                # su PDF (`_subir_el_pdf_del_renglon`).
+                logger.warning(
+                    f"    Horus dijo «Aun no existe una respuesta!» al subir el PDF del renglón "
+                    f"{_que(h)}{', que ya venía guardado' if venia_guardado else ''}. Con la "
+                    "HUS0000585876 (17-12-2026) dijo lo mismo y la respuesta quedó con su PDF: "
+                    "sigo."
+                )
+                _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_aun_no_existe")
+            elif subido == NO_LO_RECIBIO:
                 raise RuntimeError(
                     "Horus no recibió el PDF del renglón después del ✓, y no se oprimió "
                     f"GUARDAR RESPUESTA. {lo_que_dijo(dijo)}"
                 )
-            if subido == SIN_AVISO:
+            elif subido == SIN_AVISO:
                 _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_sin_adjunto")
             logger.info(
                 f"    renglón {n}/{len(pares)} guardado ({_que(h)}, {m['codigo_respuesta']})"
@@ -1092,6 +1645,12 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
 
         prueba = _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}")
         _guardar_la_respuesta(page)
+        # 16-12-2026: solo queda radicada si Horus la sacó de PENDIENTES.
+        if _sigue_en_pendientes(page, en_horus["forma"]):
+            raise RuntimeError(
+                "Oprimí GUARDAR RESPUESTA y Horus dijo «Respuesta guardada con éxito.», pero "
+                f"la factura {en_horus['forma']} sigue en PENDIENTES."
+            )
     except (RequierePersona, SesionNoDisponible):
         _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_fallo")
         raise
@@ -1137,13 +1696,23 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
         "Esto es lo que el robot escribiría en Horus. No se guardó nada.",
         "",
     ]
+    ya_guardados: set[int] = set()
     for n, (h, m) in enumerate(pares, start=1):
-        _llenar_renglon(page, form, h, m)
         aceptado, no_acepta = valores_del_renglon(h, m)
         renglon = (
             f"{_que(h)} → {m['codigo_respuesta']} · acepta {a_texto(aceptado)} · no acepta "
             f"{a_texto(no_acepta)}"
         )
+        if _ya_guardado_con_lo_del_motor(page, form, h, m):
+            # 16-12-2026: guardado por una corrida anterior, con lo del motor.
+            ya_guardados.add(h.posicion)
+            logger.info(
+                f"  · {renglon} · ya está guardado en Horus con la respuesta del motor: el "
+                "robot subirá el PDF y oprimirá GUARDAR RESPUESTA."
+            )
+            lo_que_va += [f"── Renglón {n} (ya guardado en Horus): {renglon}", m["texto"], ""]
+            continue
+        _llenar_renglon(page, form, h, m)
         logger.info(f"  · {renglon} · escrito de {len(m['texto'])} letras")
         lo_que_va += [f"── Renglón {n}: {renglon}", m["texto"], ""]
     lleno = _pantallazo(page, evidencias, f"ENSAYO_FOMAG_{corta(factura)}")
@@ -1155,7 +1724,8 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
     _buscar_factura(page, factura)
     _abrir_formulario(page, en_horus["forma"])
     despues = _leer_formulario(page)
-    quedo = [h for h in despues.renglones if h.contestado]
+    # Los que ya estaban guardados antes del ensayo no cuentan: el ensayo no los tocó.
+    quedo = [h for h in despues.renglones if h.contestado and h.posicion not in ya_guardados]
     _pantallazo(page, evidencias, f"ENSAYO_FOMAG_{corta(factura)}_al_volver")
     _a_la_grilla(page)
 
@@ -1172,6 +1742,14 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
             "oprimido el ✓. Avísele a Claude antes del piloto."
         )
         return 1
+    if ya_guardados:
+        # 17-12-2026, el ensayo de la HUS0000585876 (trabajo #72) decía «Horus no tenía nada
+        # guardado», y el renglón venía guardado del día anterior.
+        logger.info(
+            f"  Al volver a abrirla, el ensayo no había guardado nada: los {len(ya_guardados)} "
+            "renglón(es) que ya estaban guardados siguen como estaban. Listo para el piloto."
+        )
+        return 0
     logger.info("  Al volver a abrirla, Horus no tenía nada guardado. Listo para el piloto.")
     return 0
 

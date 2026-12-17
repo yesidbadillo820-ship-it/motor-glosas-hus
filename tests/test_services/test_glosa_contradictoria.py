@@ -12,6 +12,7 @@ y nunca lo dijo.
 from __future__ import annotations
 
 from app.services.glosa_service import _contradiccion_no_prestado_vs_tarifa as _contra
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_SALUD_MIA = (
     "SALUD MIA — FA0302: COBRO DE SERVICIO NO PRESTADO. TA0801: TARIFA "
@@ -53,11 +54,8 @@ class TestUnaSolaObjecionNoEsContradiccion:
 
 class TestElAvisoEstaEnchufado:
     def test_el_dictamen_lo_agrega(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         assert "_contradiccion_no_prestado_vs_tarifa(" in src
         i = src.index("_contradiccion_no_prestado_vs_tarifa(texto_base")
         bloque = src[max(0, i - 600) : i + 1800]
@@ -66,11 +64,8 @@ class TestElAvisoEstaEnchufado:
 
     def test_no_decide_por_el_auditor(self):
         """Como los demás avisos: señala el hecho, no cambia la respuesta."""
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("_contradiccion_no_prestado_vs_tarifa(texto_base")
         bloque = src[i : i + 1800]
         assert "dictamen = dictamen + (" in bloque

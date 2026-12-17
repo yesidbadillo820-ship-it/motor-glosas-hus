@@ -30,6 +30,7 @@ from app.services.exportar_dgh import (
     generar_excel_dgh,
     respondidas_entre,
 )
+from app.core.rate_limit import tope_por_minuto
 
 #: Cuántas glosas van en el archivo (01-12-2026): la pantalla lo dice al bajarlo.
 ENCABEZADO_GLOSAS_EN_EL_ARCHIVO = "X-Glosas-En-El-Archivo"
@@ -81,7 +82,7 @@ def _parse_date(s: Optional[str]) -> Optional[datetime]:
         return None
 
 
-@router.get("/dgh")
+@router.get("/dgh", dependencies=[Depends(tope_por_minuto("10/minute"))])
 def exportar_formato_dgh(
     eps: Optional[str] = Query(None, description="Filtra por EPS (subcadena)"),
     estado: Optional[str] = Query(None, description="Filtra por estado exacto"),

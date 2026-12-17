@@ -38,6 +38,11 @@ TEXTO_TA = (
     "El servicio se prestó y la entidad no dice qué valor reconoce ni cómo lo calculó."
 )
 TEXTO_FA = "ESE HUS NO ACEPTA LA GLOSA FA0105 por $ 4.700. La glucometría se ordenó."
+#: Como el escrito de la HUS0000585876 en Horus (16-12-2026): empieza con el cuadro.
+TEXTO_CON_CUADRO = (
+    "CÓDIGO GLOSA: TA0201 | VALOR OBJETADO: $ 117.300 | CÓDIGO RESPUESTA: RE9901 GLOSA NO "
+    "ACEPTADA - SUBSANADA EN SU TOTALIDAD\n\n" + TEXTO_TA
+)
 
 
 def _del_motor(
@@ -195,10 +200,41 @@ class TestElEmparejamiento:
             rgf.emparejar(horus, motor)
 
     def test_el_que_ya_esta_contestado_en_horus_no_se_escribe_encima(self):
-        horus = [_de_horus(0, "TA0201", "890282", 117300, contestado="RE9901 - El prestador")]
+        horus = [
+            _de_horus(0, "TA0201", "890282", 117300, contestado="RE9602 - Glosa injustificada")
+        ]
         motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
         with pytest.raises(radicador_comun.RequierePersona, match="no escribe encima"):
             rgf.emparejar(horus, motor)
+
+    def test_el_contestado_con_el_codigo_del_motor_se_empareja(self):
+        """16-12-2026, HUS0000585876: el ✓ guardó el renglón y el PDF no entró. Ese renglón
+        trae el código del motor, y el robot sigue desde ahí si lo guardado es lo del motor."""
+        horus = [_de_horus(0, "TA0201", "890282", 117300, contestado="RE9901 - El prestador")]
+        motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
+        assert rgf.emparejar(horus, motor) == [(horus[0], motor[0])]
+
+    def test_el_contestado_sin_codigo_legible_se_compara_despues(self):
+        """Si «Cod. rta1» no deja leer ningún código (un número de Horus), no se decide
+        aquí: el robot compara después el renglón guardado completo."""
+        horus = [_de_horus(0, "TA0201", "890282", 117300, contestado="3")]
+        motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
+        assert rgf.emparejar(horus, motor) == [(horus[0], motor[0])]
+
+    @pytest.mark.parametrize(
+        ("texto", "codigo", "dice"),
+        [
+            (TEXTO_CON_CUADRO, "RE9901", True),
+            (TEXTO_CON_CUADRO, "RE9602", False),
+            ("codigo respuesta re9901 glosa no aceptada", "RE9901", True),
+            ("CÓDIGO DE RESPUESTA\nRE9901", "RE9901", True),
+            (TEXTO_TA, "RE9901", False),
+            ("La entidad dice que el código RE9901 no aplica.", "RE9901", False),
+            (TEXTO_CON_CUADRO, "", False),
+        ],
+    )
+    def test_el_escrito_dice_el_codigo_solo_en_su_cuadro(self, texto, codigo, dice):
+        assert rgf.el_escrito_dice_el_codigo(texto, codigo) is dice
 
     def test_dos_candidatos_con_escritos_distintos_no_se_adivina(self):
         horus = [_de_horus(0, "TA0201", "", 58650)]
@@ -492,6 +528,9 @@ const CFG = __CFG__;
 window.__log = [];
 const servidor = {};         // lo que Horus guardó, por factura
 for (const f in CFG.facturas) servidor[f] = (CFG.facturas[f].guardados || {});
+// 16-12-2026: contestada con GUARDAR RESPUESTA, la factura sale de PENDIENTES; y el ✓ puede
+// tardar en dejar guardado el renglón (`tardaEnGuardar`, en milisegundos).
+const contestadas = {}, guardando = {};
 let abierta = null, borrador = [], renglonDelCuadro = -1;
 function avisar(t){ const a = document.getElementById('aviso'); a.textContent = t; a.classList.remove('oculto');
   clearTimeout(window.__t); window.__t = setTimeout(() => a.classList.add('oculto'), 1200); }
@@ -501,7 +540,7 @@ function mostrarGrilla(){ document.getElementById('formulario').classList.add('o
 function filtrar(){
   const q = document.getElementById('nf').value.trim().toUpperCase();
   const tb = document.getElementById('filas_grilla'); tb.innerHTML = '';
-  for (const f in CFG.facturas) { if (!q || !f.includes(q)) continue;
+  for (const f in CFG.facturas) { if (!q || !f.includes(q) || contestadas[f]) continue;
     const d = CFG.facturas[f];
     const tr = document.createElement('tr');
     tr.innerHTML = '<td>900006037</td><td>2026-11-09</td><td>2026-11-09</td><td>OSCAR</td><td>' + d.radicado
@@ -521,15 +560,23 @@ function abrir(f){
     const tr = document.createElement('tr');
     tr.innerHTML = '<td>CC - 0000</td><td>' + r.servicio + '</td><td>' + r.desc + '</td><td>' + r.valor + '</td><td>'
       + r.cod + '</td><td>...</td><td>...</td><td>' + r.detalle + '</td><td>' + r.valor + '</td>'
-      + '<td><select><option value=""></option><option value="RE9901">RE9901 - El prestador informa que la glosa</option>'
-      + '<option value="RE9602">RE9602 - Glosa injustificada</option></select></td>'
+      + (CFG.listaVuetify || CFG.listaVue ? '<td class="codrta1"></td>'
+         : '<td><select><option value=""></option><option value="RE9901">RE9901 - El prestador informa que la glosa</option>'
+           + '<option value="RE9602">RE9602 - Glosa injustificada</option></select></td>')
       + '<td><select></select></td><td><select></select></td>'
       + '<td><button class="edit">✏</button></td>'
       + '<td><input class="acepta"></td><td><input class="noacepta"></td><td></td>'
       + '<td><button class="clip">📎</button><input type="file" class="oculto"></td>'
       + '<td><button class="check">✓</button></td>';
+    if (CFG.listaVuetify) listaVuetify(i, tr, r);
+    if (CFG.listaVue) listaVue(i, tr, r);
     const sel = tr.querySelector('select');
-    if (g) { sel.value = g.codigo; sel.disabled = true; ponerReiniciar(i, tr); }
+    // Guardado, Horus muestra en el renglón el código, la plata y el escrito (16-12-2026).
+    if (g) { sel.value = g.codigo; sel.disabled = true; ponerReiniciar(i, tr);
+      if (g.acepta != null) tr.querySelector('.acepta').value = g.acepta;
+      if (g.noAcepta != null) tr.querySelector('.noacepta').value = g.noAcepta;
+      if (g.detalle) { const s = document.createElement('span'); s.textContent = g.detalle;
+        tr.querySelector('.edit').before(s); } }
     sel.onchange = () => { borrador[i].codigo = sel.value;
       if (sel.value && !CFG.sinAutollenar) { tr.querySelector('.noacepta').value = r.valor; } };
     tr.querySelector('.edit').onclick = () => abrirCuadro(i);
@@ -537,14 +584,97 @@ function abrir(f){
     // PDF antes, Horus contesta «Aun no existe una respuesta!» y vuelve a pintar el renglón,
     // y se pierde lo escrito.
     tr.querySelector('input[type=file]').onchange = (e) => {
-      if (!servidor[abierta][i]) { avisar('Aun no existe una respuesta!'); limpiar(i, tr); return; }
+      // 16-12-2026: si el ✓ todavía está guardando, Horus dice lo mismo, pero no borra nada.
+      if (!servidor[abierta][i]) { avisar('Aun no existe una respuesta!'); if (!guardando[i]) limpiar(i, tr); return; }
       if (CFG.rechazaElAdjunto) { avisar(CFG.rechazaElAdjunto); return; }
       servidor[abierta][i].archivo = e.target.files[0].name; window.__log.push('📎');
+      // 17-12-2026, HUS0000585876: con el renglón guardado, Horus dijo «Aun no existe una
+      // respuesta!», y la respuesta quedó con su PDF (`aunNoExistePeroLoGuarda`).
+      if (CFG.aunNoExistePeroLoGuarda) { avisar('Aun no existe una respuesta!'); return; }
       if (!CFG.sinAvisoDeAdjunto) avisar('Adjunto cargado con éxito!'); };
     const chk = tr.querySelector('.check');
     if (chk) chk.onclick = () => guardarFila(i, tr);
     tb.appendChild(tr);
   });
+}
+// 16-12-2026, HUS0000585876, el ensayo de las 14:22: el menú de la lista no pinta nada,
+// ni con el clic ni con lo escrito. La lista es un componente de Vuetify 2, y Vue lo deja
+// en `__vue__` de su elemento: ahí están sus códigos (`items`) y `selectItem`, que es lo
+// que hace el clic en una opción. Este menú nunca se abre.
+//   alAbrir: Horus pide los códigos a su servidor al abrir la casilla (llegan después);
+//   alEscribir: los busca en su servidor con lo que se escribe (2 letras o más);
+//   envuelta: Horus envuelve la lista en un componente suyo (`__vue__` es el de afuera);
+//   conId: el valor de cada código es un número de Horus, no el código.
+// El ensayo de las 14:57 enseñó cómo cambia lo escogido en Vuetify 2: `selectItem` pone
+// el valor (`internalValue`) en el acto, y `selectedItems` y la casilla se ponen al día
+// en el ciclo siguiente, cuando corre su vigilante. Así lo hace esta lista.
+function listaVue(i, tr, r){
+  const td = tr.querySelector('td.codrta1');
+  td.innerHTML = '<div class="v-input v-autocomplete v-select"><div class="v-input__control">'
+    + '<div role="combobox" aria-haspopup="listbox" aria-expanded="false" class="v-input__slot">'
+    + '<div class="v-select__slot"><div class="v-select__selections"><input type="text" autocomplete="off">'
+    + '</div></div></div></div></div>';
+  const raiz = td.querySelector('.v-autocomplete'), caja = td.querySelector('input');
+  const cfg = CFG.listaVue;
+  const todos = cfg.codigos.map((c, n) => ({text: c, value: cfg.conId ? 100 + n : c.split(' ')[0]}));
+  const vm = {
+    $el: raiz, items: [], loading: false, isDisabled: false, isReadonly: false, selectedItems: [],
+    lazyValue: null, get internalValue(){ return this.lazyValue; },
+    getText(it){ return it.text; }, getValue(it){ return it.value; },
+    selectItem(it){
+      this.lazyValue = this.getValue(it); window.__escogidos = (window.__escogidos || 0) + 1;
+      borrador[i].codigo = it.text.split(' ')[0];
+      if (!CFG.sinAutollenar) tr.querySelector('.noacepta').value = r.valor;
+      setTimeout(() => {
+        this.selectedItems = [it];
+        const sel = td.querySelector('.v-select__selections');
+        sel.querySelectorAll('.v-select__selection').forEach((e) => e.remove());
+        const d = document.createElement('div'); d.className = 'v-select__selection'; d.textContent = it.text;
+        sel.insertBefore(d, caja); caja.value = ''; }, 60); },
+  };
+  if (cfg.alAbrir) {
+    td.querySelector('[role=combobox]').addEventListener('click', () => {
+      vm.loading = true; setTimeout(() => { vm.loading = false; vm.items = todos; }, cfg.alAbrir); });
+  } else if (cfg.alEscribir) {
+    caja.addEventListener('input', () => { const q = caja.value.trim().toUpperCase();
+      vm.items = q.length >= 2 ? todos.filter((t) => t.text.toUpperCase().includes(q)) : []; });
+  } else { vm.items = todos; }
+  raiz.__vue__ = cfg.envuelta ? {$el: raiz, $children: [vm]} : vm;
+}
+// 16-12-2026, HUS0000585876: en Horus la «Cod. rta1» es un autocompletar de Vuetify
+// (v-autocomplete). Al abrirlo pinta solo los primeros códigos; los demás salen al bajar
+// o al escribir. Sin coincidencias dice «No data available».
+function listaVuetify(i, tr, r){
+  const td = tr.querySelector('td.codrta1');
+  td.innerHTML = '<div class="v-input v-autocomplete v-select"><div class="v-input__control">'
+    + '<div role="combobox" aria-haspopup="listbox" aria-expanded="false" class="v-input__slot">'
+    + '<div class="v-select__slot"><div class="v-select__selections"><input type="text" autocomplete="off">'
+    + '</div></div></div></div></div>';
+  const slot = td.querySelector('[role=combobox]'), caja = td.querySelector('input');
+  const codigos = CFG.listaVuetify.codigos, primeros = CFG.listaVuetify.primeros || 8;
+  let menu = document.getElementById('menu-vuetify');
+  if (!menu) { menu = document.createElement('div'); menu.id = 'menu-vuetify';
+    menu.className = 'v-menu__content'; menu.style.cssText = 'position:fixed;top:60px;left:10px;background:#fff;display:none';
+    document.body.appendChild(menu); }
+  function pintar(){
+    const q = caja.value.trim().toUpperCase();
+    const hay = codigos.filter((c) => c.toUpperCase().includes(q)).slice(0, primeros);
+    menu.innerHTML = '<div role="listbox">' + (hay.length
+      ? hay.map((c) => '<div class="v-list-item" role="option">' + c + '</div>').join('')
+      : '<div class="v-list-item">No data available</div>') + '</div>';
+    menu.querySelectorAll('[role=option]').forEach((o) => { o.onclick = () => escoger(o.textContent); });
+    menu.style.display = 'block'; slot.setAttribute('aria-expanded', 'true'); }
+  function escoger(texto){
+    const sel = td.querySelector('.v-select__selections');
+    sel.querySelectorAll('.v-select__selection').forEach((e) => e.remove());
+    const d = document.createElement('div'); d.className = 'v-select__selection'; d.textContent = texto;
+    sel.insertBefore(d, caja); caja.value = ''; menu.style.display = 'none';
+    slot.setAttribute('aria-expanded', 'false');
+    borrador[i].codigo = texto.split(' ')[0];
+    if (!CFG.sinAutollenar) tr.querySelector('.noacepta').value = r.valor; }
+  slot.onclick = pintar; caja.oninput = pintar;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { menu.style.display = 'none';
+    slot.setAttribute('aria-expanded', 'false'); } });
 }
 // 27-11-2026, el pantallazo de Yesid: guardado el renglón, el ✓ pasa a ser «Reiniciar glosa».
 // Oprimirlo borra la respuesta: es la trampa para que el robot nunca lo haga.
@@ -568,16 +698,24 @@ function guardarFila(i, tr){
   const b = borrador[i];
   b.acepta = tr.querySelector('.acepta').value; b.noAcepta = tr.querySelector('.noacepta').value;
   if (!b.codigo || !b.detalle || !b.noAcepta) { avisar('Debe diligenciar los datos obligatorios!'); return; }
-  servidor[abierta][i] = Object.assign({}, b); window.__log.push('✓');
+  window.__log.push('✓');
   avisar('Respuesta a glosa guardada con éxito!');
-  tr.querySelector('select').disabled = true; ponerReiniciar(i, tr);
+  const f = abierta;
+  const guardar = () => { servidor[f][i] = Object.assign({}, b);
+    tr.querySelector('select').disabled = true; ponerReiniciar(i, tr); };
+  // 16-12-2026, HUS0000585876: Horus dijo que guardó, pero el renglón quedó guardado un
+  // rato después («Procesando Información»); el PDF de antes no entró.
+  if (CFG.tardaEnGuardar) { guardando[i] = true;
+    setTimeout(() => { delete guardando[i]; guardar(); }, CFG.tardaEnGuardar); }
+  else guardar();
 }
 function guardarRespuesta(){
   const n = CFG.facturas[abierta].renglones.length;
   if (Object.keys(servidor[abierta]).length !== n) { avisar('Hay renglones sin contestar'); return; }
   if (Object.values(servidor[abierta]).some(r => !r.archivo)) { avisar('Falta el soporte'); return; }
   window.__log.push('GUARDAR RESPUESTA'); window.__respuesta = servidor[abierta];
-  mostrarGrilla(); avisar('Respuesta guardada con éxito.');
+  if (!CFG.sigueEnPendientes) contestadas[abierta] = true;
+  mostrarGrilla(); if (!CFG.sinAvisoAlGuardar) avisar('Respuesta guardada con éxito.');
 }
 </script></body></html>"""
 
@@ -653,6 +791,12 @@ def horus(navegador, tmp_path, monkeypatch):
         # Los avisos de mentira salen al instante: las esperas de Horus (30 y 15 s) sobran.
         monkeypatch.setattr(rgf, "ESPERA_DEL_ADJUNTO_S", 2)
         monkeypatch.setattr(rgf, "ESPERA_DEL_GUARDADO_S", 3)
+        # La lista de mentira carga en menos de 2 s: la espera de Horus (16 s) sobra.
+        monkeypatch.setattr(rgf, "ESPERA_DE_LA_LISTA_S", 4)
+        # El renglón de mentira queda guardado en menos de 3 s, y GUARDAR RESPUESTA
+        # contesta al instante: las esperas de Horus (30 y 45 s) sobran.
+        monkeypatch.setattr(rgf, "ESPERA_DEL_RENGLON_S", 6)
+        monkeypatch.setattr(rgf, "ESPERA_DE_GUARDAR_RESPUESTA_S", 4)
         return page
 
     return abrir
@@ -711,6 +855,88 @@ class TestEnElHorusDeMentira:
         }
         assert (con_el_motor / "HUS0000580849.pdf").read_bytes().startswith(b"%PDF")
 
+    def test_la_lista_de_horus_que_solo_pinta_los_primeros_codigos(self, horus, con_el_motor):
+        """16-12-2026, HUS0000585876: el ensayo falló con «No pude dejar RE9901 en
+        «Cod. rta1»». La lista de Horus (Vuetify) pinta solo los primeros códigos y
+        RE9901 va al final: el robot ahora lo escribe para que la lista lo traiga."""
+        codigos = [f"RE{n:04d} - Código {n}" for n in range(101, 3001, 100)] + [
+            "RE9901 - El prestador informa que la glosa no procede"
+        ]
+        page = horus(listaVuetify={"codigos": codigos, "primeros": 8})
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        guardado = page.evaluate("window.__respuesta")["0"]
+        assert (guardado["codigo"], guardado["noAcepta"]) == ("RE9901", "117300")
+
+    def test_si_horus_no_trae_el_codigo_lo_dice_y_no_guarda_nada(self, horus, con_el_motor):
+        codigos = ["RE9502 - Glosa extemporánea", "RE9602 - Glosa injustificada"]
+        page = horus(listaVuetify={"codigos": codigos})
+        with pytest.raises(radicador_comun.RequierePersona) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert "no trae el código RE9901" in str(e.value)
+        assert "RE9502 - Glosa extemporánea" in str(e.value)
+        assert "RE9602 - Glosa injustificada" in str(e.value)
+        assert page.evaluate("window.__log") == []
+
+    _CODIGOS_DE_HORUS = [f"RE{n:04d} - Código {n}" for n in range(101, 3001, 100)] + [
+        "RE9901 - El prestador informa que la glosa no procede"
+    ]
+
+    def test_la_lista_que_no_se_pinta_se_lee_de_su_componente(self, horus, con_el_motor):
+        """16-12-2026, HUS0000585876, el ensayo de las 14:22: la lista «Cod. rta1» no
+        mostró ninguna opción, ni con el clic ni con lo escrito. El robot ahora lee la
+        lista desde su componente de Vue y escoge ahí, como el clic en la opción."""
+        page = horus(listaVue={"codigos": self._CODIGOS_DE_HORUS})
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        guardado = page.evaluate("window.__respuesta")["0"]
+        assert (guardado["codigo"], guardado["noAcepta"]) == ("RE9901", "117300")
+        assert page.evaluate("window.__escogidos") == 1
+
+    @pytest.mark.parametrize(
+        "como",
+        [{"alAbrir": 1500}, {"alEscribir": True}, {"envuelta": True}, {"conId": True}],
+        ids=[
+            "la_pide_al_abrirla",
+            "la_busca_con_lo_escrito",
+            "envuelta_en_otro_componente",
+            "el_valor_es_un_numero_de_horus",
+        ],
+    )
+    def test_la_lista_que_horus_llena_tarde_o_envuelve(self, horus, con_el_motor, como):
+        page = horus(listaVue={"codigos": self._CODIGOS_DE_HORUS, **como})
+        rgf.radicar(page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None)
+        assert page.evaluate("window.__respuesta")["0"]["codigo"] == "RE9901"
+
+    def test_si_la_lista_llega_vacia_lo_dice_y_no_guarda_nada(self, horus, con_el_motor):
+        """Si Horus no trae ningún código, no hay qué escoger: el robot para, dice
+        cuántos trajo y qué le pidió Horus a su servidor, y no guarda nada."""
+        page = horus(listaVue={"codigos": []})
+        with pytest.raises(RuntimeError) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert "Horus no trajo ningún código" in str(e.value)
+        assert "(0 códigos)" in str(e.value)
+        assert page.evaluate("window.__log") == []
+
+    def test_si_la_lista_no_trae_el_codigo_dice_lo_que_trae(self, horus, con_el_motor):
+        codigos = ["RE9502 - Glosa extemporánea", "RE9602 - Glosa injustificada"]
+        page = horus(listaVue={"codigos": codigos})
+        with pytest.raises(radicador_comun.RequierePersona) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert "no trae el código RE9901" in str(e.value)
+        assert "RE9502 - Glosa extemporánea" in str(e.value)
+        assert page.evaluate("window.__log") == []
+
     def test_dos_renglones_cada_uno_con_su_escrito(self, horus, con_el_motor):
         dos = {"radicado": "17590465", "valor": "$ 122.000", "renglones": [_GLUCO, _UNA]}
         page = horus(facturas={"HUS580849": dos})
@@ -760,6 +986,144 @@ class TestEnElHorusDeMentira:
                 page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
             )
         assert page.evaluate("window.__log") == []
+
+    def test_el_pdf_espera_a_que_horus_tenga_guardado_el_renglon(self, horus, con_el_motor):
+        """16-12-2026, 15:58, HUS0000585876 (GI-33-5883-2026). Después del ✓, Horus dijo
+        «Respuesta a glosa guardada con exito!», pero seguía en «Procesando Información». El
+        robot subió el PDF enseguida, y Horus contestó «Aun no existe una respuesta!». El
+        renglón quedó guardado sin el PDF, y no se oprimió GUARDAR RESPUESTA. Ahora el robot
+        espera a que el ✓ pase a «Reiniciar glosa» antes de subir el PDF."""
+        page = horus(tardaEnGuardar=2500)
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert page.evaluate("window.__log") == ["✓", "📎", "GUARDAR RESPUESTA"]
+        assert page.evaluate("window.__respuesta")["0"]["archivo"] == "HUS0000580849.pdf"
+
+    _GUARDADO_POR_EL_MOTOR = {
+        "radicado": "17590465",
+        "valor": "$ 117.300",
+        "renglones": [_UNA],
+        "guardados": {
+            "0": {"codigo": "RE9901", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "117300"}
+        },
+    }
+
+    def test_sigue_desde_el_renglon_ya_guardado_con_lo_del_motor(self, horus, con_el_motor):
+        """La segunda corrida de la HUS0000585876: el renglón ya está guardado con el código,
+        la plata y el escrito del motor, y le falta el PDF. El robot no lo reinicia ni escribe
+        encima: sube el PDF y oprime GUARDAR RESPUESTA."""
+        page = horus(facturas={"HUS580849": self._GUARDADO_POR_EL_MOTOR})
+        avisos: list[int] = []
+        radicado, _ = rgf.radicar(
+            page,
+            _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]),
+            lambda: avisos.append(1),
+        )
+        assert radicado == "FOMAG-17590465"
+        assert avisos == [1]  # lo siguiente guarda en Horus: el motor queda avisado
+        assert page.evaluate("window.__log") == ["📎", "GUARDAR RESPUESTA"]
+        assert page.evaluate("window.__respuesta")["0"] == {
+            "codigo": "RE9901",
+            "detalle": TEXTO_TA,
+            "acepta": "0",
+            "noAcepta": "117300",
+            "archivo": "HUS0000580849.pdf",
+        }
+
+    def test_sin_el_aviso_de_guardar_respuesta_no_queda_radicada(self, horus, con_el_motor):
+        """Que se cierre el formulario no basta: tiene que salir «Respuesta guardada con
+        éxito.». Sin el aviso queda dudosa, para que alguien la mire en Horus."""
+        page = horus(sinAvisoAlGuardar=True)
+        with pytest.raises(RuntimeError, match="no dijo «Respuesta guardada con éxito.»"):
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert page.evaluate("window.__log") == ["✓", "📎", "GUARDAR RESPUESTA"]
+
+    def test_si_la_factura_sigue_en_pendientes_no_queda_radicada(self, horus, con_el_motor):
+        """Contestada, Horus saca la factura de PENDIENTES. Si sigue ahí, queda dudosa."""
+        page = horus(sigueEnPendientes=True)
+        with pytest.raises(RuntimeError, match="sigue en PENDIENTES"):
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+
+    def _guardado(self, **renglon):
+        return {**self._GUARDADO_POR_EL_MOTOR, "guardados": {"0": renglon}}
+
+    def test_sigue_aunque_no_se_lea_el_codigo_si_el_escrito_es_el_del_motor(
+        self, horus, con_el_motor, caplog
+    ):
+        """En el pantallazo de Yesid (16-12-2026, 4:01 p. m.), «Cod. rta1» del renglón
+        guardado casi no se ve. Si el robot no lee ningún código ahí, pero lo guardado es el
+        escrito del motor con su plata, y el cuadro del escrito dice RE9901, sigue y lo dice."""
+        guardado = self._guardado(
+            codigo="", detalle=TEXTO_CON_CUADRO, acepta="0", noAcepta="117300"
+        )
+        page = horus(facturas={"HUS580849": guardado})
+        caplog.set_level("INFO", logger="radicador.fomag")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_CON_CUADRO)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert page.evaluate("window.__log") == ["📎", "GUARDAR RESPUESTA"]
+        assert "no pude leer el código de «Cod. rta1»" in caplog.text
+        assert "el escrito dice CÓDIGO RESPUESTA: RE9901" in caplog.text
+
+    @pytest.mark.parametrize(
+        ("renglon", "motivo"),
+        [
+            (
+                {"codigo": "", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "117300"},
+                "no pude leer el código de «Cod. rta1»",
+            ),
+            (
+                {"codigo": "RE9901", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "1000"},
+                "lo no aceptado no es $117.300",
+            ),
+            (
+                {"codigo": "RE9901", "detalle": TEXTO_TA, "acepta": "117300", "noAcepta": "117300"},
+                "lo aceptado no es $0",
+            ),
+            (
+                {"codigo": "RE9602", "detalle": TEXTO_TA, "acepta": "0", "noAcepta": "117300"},
+                "con otra respuesta",
+            ),
+        ],
+        ids=[
+            "sin_codigo_ni_cuadro",
+            "otra_plata_no_aceptada",
+            "otra_plata_aceptada",
+            "otro_codigo",
+        ],
+    )
+    def test_el_renglon_guardado_con_otra_cosa_no_se_toca(
+        self, horus, con_el_motor, renglon, motivo
+    ):
+        page = horus(facturas={"HUS580849": self._guardado(**renglon)})
+        with pytest.raises(radicador_comun.RequierePersona, match="no escribe encima") as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        assert motivo in str(e.value)
+        assert page.evaluate("window.__log") == []
+
+    def test_el_ensayo_con_el_renglon_ya_guardado_no_lo_toca(
+        self, horus, con_el_motor, tmp_path, caplog
+    ):
+        """El ensayo de la segunda corrida dice que el renglón ya está guardado con lo del
+        motor, no escribe nada y no lo cuenta como algo que el ensayo dejó guardado."""
+        page = horus(facturas={"HUS580849": self._GUARDADO_POR_EL_MOTOR})
+        caplog.set_level("INFO", logger="radicador.fomag")
+        datos = _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)])
+        assert rgf.ensayar(page, datos, tmp_path / "ensayo", None) == 0
+        assert "ya está guardado en Horus con la respuesta del motor" in caplog.text
+        # 17-12-2026, el ensayo #72: decía «Horus no tenía nada guardado».
+        assert "Horus no tenía nada guardado" not in caplog.text
+        assert "el ensayo no había guardado nada" in caplog.text
+        assert page.evaluate("window.__log") == [] and page.evaluate("window.__respuesta") is None
 
     def test_la_factura_que_no_esta_en_pendientes_va_a_una_persona(self, horus, con_el_motor):
         page = horus(facturas={"HUS999999": {"radicado": "1", "valor": "$ 1", "renglones": [_UNA]}})
@@ -822,6 +1186,35 @@ class TestEnElHorusDeMentira:
         assert "no vi el aviso «Adjunto cargado». Horus no mostró ningún aviso." in caplog.text
         assert "La casilla «Archivo» dice: «📎»." in caplog.text
         assert list(con_el_motor.glob("FOMAG_HUS580849_sin_adjunto_*.png"))
+
+    @pytest.mark.parametrize("venia_guardado", [True, False], ids=["venia_guardado", "en_esta"])
+    def test_el_aun_no_existe_con_el_renglon_guardado_sigue(
+        self, horus, con_el_motor, caplog, venia_guardado
+    ):
+        """17-12-2026, HUS0000585876 (trabajo #73): con el renglón guardado, Horus contestó
+        «Aun no existe una respuesta!» al PDF. El robot siguió con GUARDAR RESPUESTA, la
+        factura salió de PENDIENTES y la respuesta quedó con su PDF: «el pdf es el mismo
+        que enviamos del motor» (Yesid). Con el renglón guardado ese aviso no para al
+        robot, y el PDF se sube una sola vez, para que no quede dos veces."""
+        cfg = {"aunNoExistePeroLoGuarda": True}
+        if venia_guardado:
+            cfg["facturas"] = {
+                "HUS580849": self._guardado(
+                    codigo="RE9901", detalle=TEXTO_TA, acepta="0", noAcepta="117300"
+                )
+            }
+        page = horus(**cfg)
+        caplog.set_level("INFO", logger="radicador.fomag")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert "Horus dijo «Aun no existe una respuesta!» al subir el PDF" in caplog.text
+        assert ("que ya venía guardado" in caplog.text) is venia_guardado
+        log = page.evaluate("window.__log")
+        assert log.count("📎") == 1 and log[-1] == "GUARDAR RESPUESTA"
+        assert page.evaluate("window.__respuesta")["0"]["archivo"] == "HUS0000580849.pdf"
+        assert list(con_el_motor.glob("FOMAG_HUS580849_aun_no_existe_*.png"))
 
     def test_lo_que_falla_antes_del_aviso_sigue_sin_quedar_dudoso(self, horus, con_el_motor):
         """El pantallazo no cambia lo que queda: si falla antes del primer ✓, no se envió

@@ -1,0 +1,333 @@
+LEEME - Robot de radicación COOSALUD, portal nuevo (ctamedicas.coosalud.com)
+Versión del robot: 15-12-2026 (v9). NO es el portal de glosas VCO (vco.ctamedicas.com).
+
+v9 (15-12-2026): EL ROBOT ESCOGE LA SEDE EN LA LISTA NUEVA DE «CARGAR PAQUETE».
+Ese día el portal puso en «Sede (código de habilitación)» una lista con las dos
+sedes del HUS, sin ninguna escogida, y el robot fallaba con «no veo la sede
+680010079201». Yesid, 15-12-2026: «COLOCARON AHORA UNA NUEVA OPCION ENTONCES
+MODIFICAR EL BOT PARA QUE SELECCIONE LA QUE DEBE Y RADIQUE».
+- La lista trae la 680010079201 (HOSPITAL UNIVERSITARIO DE SANTANDER) y la
+  680010079203 (Unidad Ambulatoria de Rehabilitación).
+- La sede de cada factura es la que dice su RIPS (el codPrestador de los
+  servicios, que es el código de habilitación de la sede). Si el RIPS no lo
+  dice, va a la 680010079201, como todo lo que se radicó hasta ese día.
+- El robot abre la lista, escoge la sede, y antes de oprimir «Enviar paquete»
+  comprueba en el panel «Envío» que quedó esa. Si quedó otra, no envía.
+- Espera hasta 30 segundos a que la página pinte la lista (antes miraba una
+  sola vez, al instante).
+- No adivina: la factura cuyo RIPS trae servicios de las dos sedes, o de una
+  sede que el portal no ofrece, queda en REVISAR para que el equipo decida.
+
+v8 (14-12-2026): CADA ACUSE QUEDA SOLO EN LA CARPETA DE SU ENV.
+Yesid, 14-12-2026: «organizar los [...] DESCARGAS DE ACUSE en sus respectivas
+carpetas como se habia acordado, dejandolos solo asi», con el ejemplo
+KARIN\ENV-239688-\Acuse_HUS587764.pdf, al lado de IMG y RIPS.
+- La opción 6 (ORGANIZAR ACUSES), y el modo TODO al final de cada vuelta, ya no
+  copian el acuse: lo pasan a su ENV, y sale de DESCARGAS DE ACUSE.
+- No pisa nada. Se quedan en DESCARGAS, para revisar, los acuses de una
+  factura que tiene en su ENV otro acuse distinto, que está en dos ENV (si el
+  registro no dice cuál) o cuya carpeta no se encontró.
+- Si en el ENV ya estaba el mismo acuse (las copias de antes de la v8), el de
+  DESCARGAS se guarda en la carpeta Salida, ACUSES_QUITADOS_DE_DESCARGAS.
+- Todo queda en la lista ORGANIZAR_ACUSES_*.csv (columnas Desde y Hacia).
+
+v7 (11-12-2026): TODO EN UN SOLO COMANDO, y no para hasta que no quede nada.
+Yesid, 11-12-2026: «que hago todos esos paso en un solo comando» y «que no se
+detenga [...] apenas termina vuelva otra vez a leer todo hasta que ya todo
+salga okay».
+- Doble clic en RADICAR_COOSALUD_TODO.cmd (sesión normal, NO como
+  administrador), o la opción [0] del menú. Hace solo, en este orden:
+  1. Corrige las carpetas en el servidor (lo de la opción 7).
+  2. Hace el piloto de 1 factura y le pregunta: S para seguir (G-31).
+  3. Si son más de 30 facturas, abre las otras ventanas (una por cada 30, hasta
+     4), de a una: abre la siguiente cuando usted ya entró al portal en la
+     anterior (correo, clave y el código de 6 números). Cada una trabaja sus
+     carpetas ENV y se cierra sola al terminar.
+  4. Si una factura falla, sigue con la otra. Al final de cada vuelta pasa los
+     acuses a su ENV (opción 6), deja la lista REVISAR en Excel para el equipo y
+     un ZIP (CORRIDA_COOSALUD.zip, en la carpeta Salida) para mandarle a Claude.
+  5. Vuelve a leer todas las carpetas a los 2 minutos (5 si no avanzó nada) y
+     manda lo que el equipo ya corrigió y repite lo que falló. Para solo cuando
+     no queda nada por enviar, ni acuses por bajar, ni carpetas por corregir
+     (dice «TODO LISTO»). Se para antes con Ctrl+C; lo hecho queda anotado.
+- LO QUE NO SE MANDÓ NO SE REPITE MIENTRAS SU CARPETA SIGA IGUAL: la factura
+  con «Avisos de soportes» o con un archivo de otra factura queda con la huella
+  de su carpeta (HUELLAS_DE_REVISAR.csv). Mandarla otra vez daría lo mismo y
+  cada intento gasta unos 20 segundos (hubo 574 intentos el 11-12-2026). En
+  cuanto el equipo pone, quita, cambia o renombra un archivo de esa carpeta, se
+  manda sola. Para intentarlas igual: --reintentar-revisar.
+- En la lista REVISAR salen con «La carpeta sigue igual que el …».
+- Lo propuso Claude y Yesid lo aprobó el 11-12-2026 («si me sirve asi»): una
+  ventana por cada 30 facturas, las esperas de 2 y 5 minutos, y el ZIP en la
+  carpeta Salida.
+
+v6 (11-12-2026): arregla solo lo que antes dejaba en REVISAR por el nombre.
+Yesid, 11-12-2026: «me las renombre me las deje listas para enviar».
+- EL LETRERO NUEVO DEL PORTAL: esa mañana el portal cambió «Facturas completas»
+  por «Facturas para enviar». La v5 no veía el número y dejaba todo en REVISAR
+  («el portal dice None factura(s) completa(s)»). La v6 lee los dos letreros, y
+  si el portal lo cambia otra vez, lo dice claro.
+- El prefijo con las mismas letras en otro orden se corrige: OFP -> OPF,
+  PED -> PDE (con el NIT incompleto 90000603 -> 900006037 de una vez). En la
+  lista del portal no hay dos prefijos con las mismas letras, así que no se
+  adivina. Una letra distinta (TAB_) NO se corrige: sigue en REVISAR.
+- El PDF que es la factura y no se llama FEV_ (HUS601282.pdf, el fv0900006037…
+  de la DIAN, o con el número mal escrito como HUS599093.pdf en la carpeta
+  HUS599053) pasa a FEV_900006037_HUSnnn.pdf, SOLO si por dentro trae el
+  número de esa factura y el CUFE (o «factura electrónica de venta») y no es
+  una nota crédito o débito. Si por dentro es otra factura, lo dice («revise el
+  número de la carpeta o del archivo»). Si está escaneado, sigue en REVISAR.
+- El XML, el RIPS y el CUV con otro nombre (ad0900…xml de la DIAN,
+  ResultadosMSPS_HUSnnn_…_CUV.json del Ministerio, HUSnnn_RIPS.json) se
+  reconocen por dentro. Los de la carpeta de la factura se renombran; los de la
+  carpeta RIPS del ENV se dejan como están y se suben con el nombre bueno. Si
+  hay dos CUV, usa el que el Ministerio validó; si hay dos distintos válidos, no
+  adivina: REVISAR.
+- El CUV en PDF (CUV_900006037_HUSnnn.pdf): el portal lo recibe en JSON. Si el
+  JSON está, el PDF se quita del servidor; si no está, REVISAR.
+- Si la factura YA tiene su FEV_ y hay otro PDF que por dentro también es esa
+  factura (HUS599093.pdf en la carpeta HUS599053, el fv0900006037… de la DIAN
+  en la HUS601641), el de más se quita del servidor. Solo si la FEV_ también se
+  confirma por dentro; si no, REVISAR dice por qué.
+- No se toma por la factura: un PDF que nombra varias facturas, el CUV del
+  Ministerio impreso, el acuse XML de la DIAN, ni el XML, el RIPS o el CUV de
+  una nota crédito o débito (traen el número de la factura, pero no son suyos).
+- El piloto ya no para en la sexta factura que no se manda (por avisos o por
+  un archivo de otra factura): sigue hasta la primera que el portal reciba.
+- Todo queda en CORRECCIONES_EN_PRIME*.csv, lo quitado en QUITADOS_DE_PRIME, y
+  la opción 8 lo deshace. Lo que falta de verdad (el XML, el RIPS o el CUV que no
+  están en ninguna parte) no se inventa: sigue en REVISAR.
+
+v5 (10-12-2026, noche): para dejarlo solo toda la noche sin que se quede pegado.
+- POR QUÉ SE QUEDABA PEGADO EN «ENVIAR PAQUETE»: al primer clic el portal
+  muestra el recuadro «Avisos de soportes: Estas facturas tienen avisos en sus
+  soportes. Puedes enviarlas así...» y espera un segundo clic. La v4 esperaba
+  20 minutos sin verlo. La v5 lo lee al momento y NO manda esa factura: queda
+  en REVISAR con el texto del aviso (Yesid, 10-12-2026: «revisar los avisos y
+  corregirlos»). Tampoco acepta la pregunta del navegador si habla de avisos.
+- Mientras espera «Enviar paquete», mira la página y lo que el navegador
+  manda al portal. Si en 90 segundos no pasa nada, lo dice y sigue: si no
+  salió nada lo repite una vez; si no sabe si salió, espera 20 segundos, la
+  busca en el portal y solo si no está la manda otra vez.
+- CORRIGE LOS NOMBRES EN \\prime antes de mandar (Yesid: «si que los corrija
+  tan en //prime»): .PDF -> .pdf; el NIT con dígito (9000060374,
+  900006037-4) u otro NIT (920000) -> 900006037; minúsculas, espacios,
+  «(1)» o «- copia» de Windows, doble .pdf.pdf, el NIT que falta. Lo que no
+  se entiende sin adivinar (sin prefijo, un prefijo que no está en la lista,
+  el número de otra factura) no se toca: queda en REVISAR.
+- QUITA LAS COPIAS HUSnnn.pdf (solo el número) cuando la factura tiene su
+  FEV_, y los repetidos idénticos («FEV_..._HUS1 (1).pdf» igual a la FEV).
+  No se borran: se guardan en la carpeta de salida, en QUITADOS_DE_PRIME.
+  Si la factura NO tiene FEV_, la copia HUSnnn.pdf no se quita (puede ser la
+  única factura que hay) y queda en REVISAR.
+- Cada cambio queda en CORRECCIONES_EN_PRIME*.csv (antes, después y por
+  qué). La opción 8 los deshace todos. Lo que ya tiene acuse (radicado) y las
+  carpetas con una nota de que no van no se tocan.
+- MIRA POR DENTRO antes de mandar (Yesid: «colocaron un hus56454.xml pero
+  dentro de ese viene es la hus54541»): el número de la factura dentro del
+  XML y del RIPS, que el CUV diga que el Ministerio validó el RIPS, que el
+  RIPS sea del NIT 900006037, que cada PDF abra, y que el PDF no hable de
+  otra factura HUS sin nombrar la suya. Lo de otra factura no se manda:
+  queda en REVISAR con lo que encontró. Los PDF de más de 8 MB (historias
+  escaneadas) no se leen por dentro.
+- Opción 7, CORREGIR LAS CARPETAS: hace las correcciones sin abrir el portal y
+  deja INCONSISTENCIAS_<fecha>.csv con lo que hay que arreglar a mano (mira el
+  XML, el RIPS y el CUV; los PDF los mira al mandar). Opción 8: DESHACER LAS
+  CORRECCIONES. Salir pasa a ser la 9.
+- PARA LA NOCHE: el PC no se suspende mientras el robot trabaja (sin cambiar
+  la configuración de Windows). Tres errores seguidos ya no lo paran: espera
+  5 minutos y sigue (luego 15 y 30); para solo si siguen después de casi una
+  hora. Si el portal cierra la sesión, avisa la hora y espera hasta 14 horas
+  a que usted entre otra vez (no puede entrar solo: pide el código del
+  correo). Si el Excel tiene abierto el registro, el renglón se escribe en
+  REGISTRO_RADICACION_..._EXCEL_LO_TENIA_ABIERTO.csv, que el robot también
+  lee. Al terminar hace una RONDA FINAL: baja los acuses que quedaron
+  validando y repite una vez lo que falló (antes lo busca en el portal).
+- El piloto ya no para si la primera factura queda en REVISAR sin mandarse
+  (por ejemplo, por avisos): sigue con la siguiente. Desde el 11-12-2026 no
+  tiene tope (antes paraba en la sexta): busca la primera que el portal
+  reciba, y cada 10 sin mandar lo dice en pantalla.
+- Espera 30 segundos la validación de cada envío (120 en la opción 4); lo que
+  no alcanzó a validar baja su acuse en la ronda final.
+- La opción 4 manda hasta 10 facturas por envío (antes 30). Si un paquete
+  trae avisos, las manda una por una para que salgan las que están bien.
+- Con 4 ventanas, el Excel de «Mis facturas» ya no se daña por lo que otra
+  ventana acaba de radicar (eso hacía buscar todo una por una, «Sin
+  resultados»).
+
+v4 (10-12-2026, después de las 4 ventanas):
+- Lee las notas que el equipo escribe en el nombre de las carpetas (lo que va
+  después del número del ENV, como «ENV-239690-VENCE 7-12-dev. la
+  factura-sacar del envio» o «ENV-239798-V», y cualquier carpeta que haya
+  entre la ENV y la factura, menos IMG). La v3 no las leía, y de carpetas con
+  nota salieron 18 facturas (9 de la que dice «sacar del envio»).
+- La nota que dice que no va (SACAR, QUITAR, RETIRAR, ANULAR, NO ENVIAR, NO
+  RADICAR, NO VA...) no se manda nunca. Si de verdad va, el equipo le quita la
+  nota al nombre de la carpeta (que quede ENV-número) y se vuelve a correr.
+- Cualquier otra nota («V», «OK-C», «V-REFACTURACION»...) se manda solo si
+  usted dice que va. El robot lo pregunta UNA vez, al arrancar la opción 3 o 4:
+  escriba los números de las que sí van (por ejemplo 1,3), T para todas o
+  solo Enter para ninguna. Lo que conteste queda en NOTAS_AUTORIZADAS.txt (en
+  la carpeta de salida) y las otras ventanas ya no preguntan. Ese archivo se
+  puede corregir a mano: vale el último renglón de cada nota (SI o NO, una
+  tabulación y la nota).
+- Justo antes de mandar cada factura mira que su carpeta siga igual. Si la
+  movieron, le cambiaron el nombre o le quitaron un archivo mientras corría,
+  no la manda (queda en REVISAR).
+- Cada ventana usa su propia carpeta tmp. En la v3 todas usaban la misma, y
+  una ventana borraba la copia .pdf que otra ya había escogido. Entonces el
+  portal decía «No se pudo preparar el paquete: un archivo elegido ya no se
+  puede leer» y el robot se quedaba hasta 20 minutos esperando en «Enviar
+  paquete» (HUS587651). Ahora lee ese aviso al momento, vuelve a escoger los
+  archivos y lo intenta una vez más (antes la busca en el portal, para no
+  mandarla dos veces). Si falla otra vez, queda en ERROR sin enviar, y en la
+  próxima corrida se vuelve a intentar.
+
+v3 (10-12-2026, ya con el piloto real bien): varias ventanas a la vez sin
+mandar dos veces la misma factura. Cada carpeta ENV tiene su ventana fija (sale
+del nombre de la carpeta), el robot no deja abrir dos ventanas con el mismo
+número, y antes de cada envío lee lo que mandaron las otras. El «faltan … min»
+ya no cuenta la entrada al portal ni la espera del piloto.
+
+Cambios de la tarde del 10-12-2026, después de las primeras corridas reales:
+- Entra al detalle de la factura por la dirección del enlace. En el portal
+  real el clic en «Ver» no entraba, porque el renglón entero es un enlace (así
+  se cayó el primer simulacro).
+- Los PDF con la extensión en mayúscula (.PDF) ya no van a REVISAR.
+- Compara la huella SHA-256 de cada archivo del acuse con la del archivo de la
+  carpeta.
+- Usa el Excel de «Mis facturas» para no buscar una por una las facturas que
+  todavía no están en el portal.
+
+=====================================================================
+QUÉ HACE, FACTURA POR FACTURA
+=====================================================================
+1. Busca las carpetas de factura (HUSnnn) dentro de la carpeta que usted le
+   da: un ENV, un gestor (KARIN, LILIANA, SOFIA, FACTURAS DEVUELTAS) o
+   COOSALUD completo.
+2. Revisa en «Mis facturas» que la factura no esté ya radicada ni en
+   validación, para no radicarla dos veces. Para eso baja el Excel de «Mis
+   facturas» (lo vuelve a bajar cada 20 minutos). Solo se fía de él si trae
+   todas las facturas que el registro ya sabe que están en el portal, y la de
+   prueba; si no, busca cada factura en el portal (más lento, igual de
+   seguro). Lo que el robot ya mandó alguna vez se busca siempre.
+3. La carga en «Cargar paquete», igual que la prueba manual de Yesid del
+   10-12-2026: el XML, el JSON de RIPS, el CUV y los PDF tipificados
+   (PREFIJO_900006037_HUSnnn.pdf). Comprueba que el portal la vea completa y
+   oprime «Enviar paquete».
+4. Espera el resultado y baja el acuse (Acuse_HUSnnn.pdf) a:
+   \\prime\RADICACION_2026\12. DICIEMBRE  2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE ACUSE
+   Luego compara la huella SHA-256 que el acuse trae de cada archivo con la
+   del archivo de la carpeta. HUELLAS IGUALES: lo radicado es exactamente lo
+   que está en la carpeta. HUELLAS DISTINTAS: dice qué archivo cambió, cuál no
+   llegó y cuál no está en la carpeta.
+5. Anota todo en REGISTRO_RADICACION.csv (se abre con Excel): número de
+   radicación (RAD-...), estado, motivo del rechazo y los archivos subidos.
+6. La opción 6 (ORGANIZAR ACUSES) pasa cada acuse a la carpeta de su ENV, al
+   lado de IMG y RIPS (v8). No pisa nada: en DESCARGAS DE ACUSE solo quedan los
+   que hay que revisar.
+
+=====================================================================
+LO QUE NO ENVÍA (queda en el registro como REVISAR)
+=====================================================================
+- Le falta el XML, el JSON de RIPS o el CUV.
+- Tiene un PDF fuera de la norma de nombres del portal que el robot no puede
+  corregir sin adivinar (por ejemplo «RESUMEN DE ATENCION.pdf», sin prefijo,
+  un prefijo con otra letra como TAB_, un PDF escaneado, o con el número de
+  otra factura). El portal lo guardaría, pero no lo cuenta como soporte. Se
+  renombra y se vuelve a correr el robot. Lo que la v6 arregla sola está
+  arriba.
+- El PDF que solo lleva el número (HUSnnn.pdf) no se sube si la factura ya
+  tiene su FEV_: es la copia sin tipificar, y desde la v5 se quita del
+  servidor (queda guardada en QUITADOS_DE_PRIME).
+- Ojo: los PDF con la extensión en mayúscula (.PDF), el NIT con dígito y los
+  espacios SÍ se envían. Desde la v5 el robot corrige el nombre en la carpeta
+  (opción 8 para deshacerlo); con --sin-corregir sube una copia corregida y en
+  la carpeta no cambia nada.
+- (v5) El XML, el RIPS o un PDF traen por dentro otra factura, el CUV dice que
+  el Ministerio no validó el RIPS, o el portal mostró «Avisos de soportes».
+- Su carpeta tiene una nota en el nombre (v4): la que dice que no va, nunca;
+  las demás, hasta que usted diga que esa nota va.
+- La carpeta cambió mientras corría el robot (la movieron, la renombraron o le
+  quitaron un archivo).
+
+=====================================================================
+CÓMO SE CORRE (sesión normal, NO como administrador)
+=====================================================================
+Doble clic en RADICAR_COOSALUD.cmd. La primera vez instala lo que falte
+(Playwright, pypdf y openpyxl, unos 45 MB).
+  [0] TODO EN UNO: SÍ ENVÍA. Es lo mismo que RADICAR_COOSALUD_TODO.cmd (ver
+      v7 arriba): corrige, piloto, las demás ventanas y vueltas hasta que no
+      quede nada.
+  [1] REVISAR CARPETAS: no abre el portal. Cuenta las facturas y dice cuáles
+      hay que revisar. Es rápido.
+  [2] SIMULACRO: no envía nada. Se abre el navegador; usted entra con su
+      correo, su clave y el código de 6 números que llega al correo. El robot
+      prueba la búsqueda y el acuse con HUS587764 y arma la primera factura
+      sin enviarla. Si algo falla, mande las fotos de la carpeta CAPTURAS.
+  [3] PILOTO Y MASIVO, FACTURA POR FACTURA: SÍ ENVÍA. Radica 1 factura, baja
+      su acuse y le pregunta. Abra el PDF y, si está bien, escriba S y Enter.
+  [4] Igual que la 3, pero después del piloto manda juntas las facturas de
+      cada ENV (más rápido). Cada factura sigue teniendo su propio acuse.
+  [5] SOLO BAJAR ACUSES: no envía nada.
+  [6] ORGANIZAR ACUSES: no abre el portal.
+
+=====================================================================
+SI SE CORTA
+=====================================================================
+Vuelva a correrlo y sigue donde quedó: lo que ya tiene acuse se salta, y lo
+que se envió sin acuse se busca en el portal antes de enviar nada. Si el
+navegador se cierra, el robot lo abre otra vez solo (hasta 3 veces).
+
+=====================================================================
+VARIAS VENTANAS A LA VEZ (hasta 4)
+=====================================================================
+Abra RADICAR_COOSALUD.cmd una vez por ventana, escoja la misma opción y diga
+cuántas ventanas son y el número de esa ventana. Cada ventana trabaja
+carpetas ENV enteras, distintas de las otras, y pide entrar al portal por
+separado. El piloto lo hace la ventana 1.
+Antes, cierre la ventana que esté corriendo sola (la «1 de 1»): esa hace todas
+las facturas, y el robot no la deja correr junto a otras.
+Si hay notas nuevas, la primera ventana que abra las pregunta: contéstelas ahí
+ANTES de abrir la siguiente, y así las otras ya no preguntan. Si otra ventana
+arranca antes de que usted conteste, esa también pregunta: conteste lo mismo.
+
+=====================================================================
+INFORME DE LAS FACTURAS CON ARCHIVOS DE OTRA FACTURA
+=====================================================================
+Lo pidió Yesid el 10-12-2026: «sacame un informe de las que estan mal que
+dentro de sus archivos tienen otra factura». Se corre en la carpeta del
+robot, con la sesión normal (sin administrador):
+    py -3 informe_otra_factura_coosalud.py
+Solo lee: no cambia nada en \\prime ni en el registro, y se puede correr con
+las ventanas del robot trabajando. Mira todas las carpetas de factura,
+también las ya radicadas:
+- el XML, el RIPS y el CUV, por dentro;
+- los PDF con el número de otra factura en el nombre, y si por dentro son de
+  su factura (solo el nombre está mal) o de la otra;
+- los PDF que el robot encontró hablando de otra factura (los vuelve a leer:
+  si el equipo ya los corrigió, no salen).
+Deja en la carpeta de salida el Word con el membrete de SINAC
+(INFORME_OTRA_FACTURA_COOSALUD_<fecha>.docx), con una tabla por gestor y qué
+hacer con cada archivo, y el detalle en OTRA_FACTURA_COOSALUD_<fecha>.csv.
+El Word lo arma la habilidad oficios-sinac de C:\motor-glosas\repo; si no
+la encuentra, deja solo el CSV. Con --pdfs lee también todos los PDF de las
+facturas ya mandadas: tarda mucho, son miles.
+
+=====================================================================
+DÓNDE QUEDA CADA COSA
+=====================================================================
+- Acuses: en la carpeta de su ENV, al lado de IMG y RIPS. Se bajan a
+  COOSALUD\DESCARGAS DE ACUSE y la opción 6 los pasa a su ENV; en DESCARGAS
+  solo quedan los que hay que revisar. Los que ya estaban iguales en su ENV:
+  ACUSES_QUITADOS_DE_DESCARGAS, en la carpeta de salida.
+- Registro, fotos, la lista de ORGANIZAR y el Excel de Mis facturas que bajó
+  el robot (MIS_FACTURAS_ddmmaaaa_hhmmss.xlsx):
+  D:\USUARIO CARTERA\Documents\RADICACION COOSALUD 10-12-2026
+- El resultado de las huellas: en la columna Detalle del registro y en la
+  columna Huellas de la lista de ORGANIZAR.
+- La clave no la guarda el robot: usted entra a mano en la ventana.
+
+Código y pruebas: tools/radicar_coosalud_portal.py y
+tests/test_tools/test_radicar_coosalud_portal.py (réplica del portal en
+tests/test_tools/replica_portal_coosalud.py).

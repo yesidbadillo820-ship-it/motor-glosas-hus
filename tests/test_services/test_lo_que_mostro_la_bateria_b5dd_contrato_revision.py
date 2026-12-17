@@ -39,7 +39,6 @@ R-10 · Dos reglas copiadas (el patrón de los códigos de causal y la cuenta de
 
 from __future__ import annotations
 
-import inspect
 import json
 from datetime import date
 from pathlib import Path
@@ -638,9 +637,10 @@ class TestUnaSolaRegla:
         assert am.porcentaje_pactado(None) is None
 
     def test_el_bloque_1_lee_los_codigos_con_el_mismo_patron(self):
-        import app.services.glosa_ia_prompts as gip
+        from tests.el_analisis import fuente_con_sus_tramos
 
-        fuente = inspect.getsource(gip.build_user_prompt)
+        # Desde la Fase 2b (11-12-2026) build_user_prompt está partida en tramos: se lee entera.
+        fuente = fuente_con_sus_tramos("app.services.glosa_ia_prompts.build_user_prompt")
         assert "_RE_CODIGO_DE_CAUSAL.finditer(texto_up)" in fuente
         assert r"(TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX)\s*\d{2,4}" not in fuente
 

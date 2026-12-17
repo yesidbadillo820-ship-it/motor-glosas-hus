@@ -188,6 +188,18 @@ class TestSoloCambioLaApariencia:
         )
         if en_git.returncode != 0 or not en_git.stdout.strip():
             pytest.skip("no se pudo leer index.html de git")
-        assert _markup_del_menu(HTML) == _markup_del_menu(en_git.stdout), (
+
+        # 16-12-2026: el botón de «Analizar glosa» pasó su manejador a
+        # `data-pa-accion`/`data-pa-dato` para la CSP (PR #1533). Los dos lados se
+        # comparan como si siguiera con su `onclick` original, tenga git la forma
+        # vieja o la nueva: lo demás del menú no cambió.
+        def _sin_la_csp(markup: str) -> str:
+            return markup.replace(
+                'data-pa-accion="sidebar-tab" data-pa-dato="analizar"',
+                "onclick=\"sidebarTab(this,'analizar')\"",
+            )
+
+        actual = _sin_la_csp(_markup_del_menu(HTML))
+        assert actual == _sin_la_csp(_markup_del_menu(en_git.stdout)), (
             "el menú lateral cambió de markup: este trabajo era solo de apariencia (CSS)"
         )

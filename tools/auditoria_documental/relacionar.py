@@ -1151,6 +1151,29 @@ def origenes_de_la_acreencia(origenes: dict[int, tuple[Path, str]]) -> list[int]
     return [o for o, (_raiz, pista) in origenes.items() if "FUPD" in pista]
 
 
+# El NAS de Comparta (16-12-2026): lo que Yesid bajó del enlace compartido del NAS de
+# Comparta entra a la base como un origen más. Es de Comparta, no de la Clínica: sus PDF con
+# solo el número de la factura no son del archivo de facturación de la Clínica (GC-07).
+_DEL_NAS = re.compile(r"(?:^|[_ .-])NAS(?:[_ .-]|$)", re.IGNORECASE)
+
+
+def es_del_nas(ruta) -> bool:
+    """Si la ruta de un origen es lo que se bajó del NAS de Comparta: el nombre de su carpeta
+    lleva «NAS» como palabra («D:\\download_2026-12-16_NAS_COMPARTA_ENLACE_01»), o lo lleva la
+    de arriba si la carpeta es la de un enlace («E:\\NAS_COMPARTA\\ENLACE_01»). No cuenta dentro
+    de otra palabra («CANASTA»), ni más arriba en la ruta."""
+    partes = [p for p in re.split(r"[\\/]+", str(ruta).rstrip("\\/")) if p]
+    mirar = partes[-1:]
+    if mirar and re.fullmatch(r"ENLACE[_ -]?\d+", mirar[0], re.IGNORECASE):
+        mirar = partes[-2:]
+    return any(_DEL_NAS.search(p) for p in mirar)
+
+
+def origenes_del_nas(origenes: dict[int, tuple[Path, str]]) -> list[int]:
+    """Los orígenes que son lo que se bajó del NAS de Comparta."""
+    return [o for o, (raiz, _pista) in origenes.items() if es_del_nas(raiz)]
+
+
 def en_juego(f: dict, recurso: dict | None) -> int:
     """Lo que está en juego de una factura: el menor entre lo reclamado y el saldo que
     registra Comparta en la sábana del recurso (título − pagos), que es la regla con que

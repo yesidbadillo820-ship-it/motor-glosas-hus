@@ -24,6 +24,7 @@ partes del prompt lo contradecían, y ganaba la orden más concreta:
 from __future__ import annotations
 
 from app.services.glosa_ia_prompts import _REGLA_ARL_ESTRATEGICA, _es_pagador_arl
+from tests.el_analisis import fuente_del_analisis
 
 GLOSA_ARL = (
     "POSITIVA COMPAÑÍA DE SEGUROS — GLOSA CO0102: SERVICIO NO CUBIERTO POR EL "
@@ -111,11 +112,8 @@ class TestElPromptYaNoSeContradice:
         assert "LEY 1751" in p
 
     def test_el_aviso_de_aseguradora_no_ordena_citar_ley_100_a_una_arl(self):
-        import inspect
 
-        from app.services.glosa_service import GlosaService
-
-        src = inspect.getsource(GlosaService.analizar)
+        src = fuente_del_analisis()
         i = src.index("ALERTA CRÍTICA: ASEGURADORA SOAT")
         # 13-11-2026: la ventana pasó de 1.200 a 3.000 letras. Entre la orden de la
         # ARL y el aviso entró la condición del art. 177 también para el aviso sin
