@@ -260,10 +260,77 @@ class TestElSimedPartioRenglones:
             (4, "OTRO"),
         ]
 
-    def test_dos_maneras_de_repartir_con_escritos_distintos_no_se_adivina(self):
+    def test_dos_maneras_de_repartir_las_desempata_el_orden_del_motor(self):
+        """17-12-2026: de las dos maneras que cuadran con la plata, una sola va en el orden
+        del motor (el del detalle del DGH, que es el del SIMED)."""
         escritos = _escritos((200, "A"), (200, "B"))
+        pares = rad.emparejar([_ob(1, 100), _ob(2, 100), _ob(3, 200)], escritos)
+        assert [(o.num, e.detalle) for o, e in pares] == [(1, "A"), (2, "A"), (3, "B")]
+
+    def test_si_ninguna_manera_va_en_el_orden_no_se_adivina(self):
+        escritos = _escritos((100, "A"), (100, "B"))
         with pytest.raises(rc.RequierePersona, match="no se sabe qué va"):
-            rad.emparejar([_ob(1, 100), _ob(2, 100), _ob(3, 200)], escritos)
+            rad.emparejar([_ob(1, 60), _ob(2, 100), _ob(3, 40)], escritos)
+
+    def test_la_hus0000583503_del_dispensario(self, caplog):
+        """17-12-2026, el ensayo de la HUS0000583503 (trabajo #74): el SIMED mostró 16
+        objeciones (la #4 no está) y el motor tenía 13 renglones. El TA0801 de $ 16.152 va
+        en las #12 a #15 ($ 4.038 cada una), y los dos renglones de $ 1.418.516, con
+        escritos distintos, en la #7 y la #8 en el orden del motor."""
+        simed = [
+            (1, 849931),
+            (2, 27901),
+            (3, 890703),
+            (5, 1418514),
+            (6, 1329858),
+            (7, 1418516),
+            (8, 1418516),
+            (9, 730070),
+            (10, 157524),
+            (11, 440032),
+            (12, 4038),
+            (13, 4038),
+            (14, 4038),
+            (15, 4038),
+            (16, 21873),
+            (17, 160330),
+        ]
+        motor = [
+            (849931, "CL0101"),
+            (27901, "TA0101 PRIMERO"),
+            (890703, "TA0101 SEGUNDO"),
+            (1418514, "TA5801 PRIMERO"),
+            (1329858, "TA5801 SEGUNDO"),
+            (1418516, "TA5801 TERCERO"),
+            (1418516, "TA5801 CUARTO"),
+            (730070, "TA5801 QUINTO"),
+            (157524, "TA5801 SEXTO"),
+            (440032, "TA5801 SEPTIMO"),
+            (16152, "TA0801 PRIMERO"),
+            (21873, "TA0201"),
+            (160330, "TA0801 SEGUNDO"),
+        ]
+        caplog.set_level("INFO", logger="radicador")
+        pares = rad.emparejar([_ob(n, v) for n, v in simed], _escritos(*motor))
+        assert [(o.num, e.detalle) for o, e in pares] == [
+            (1, "CL0101"),
+            (2, "TA0101 PRIMERO"),
+            (3, "TA0101 SEGUNDO"),
+            (5, "TA5801 PRIMERO"),
+            (6, "TA5801 SEGUNDO"),
+            (7, "TA5801 TERCERO"),
+            (8, "TA5801 CUARTO"),
+            (9, "TA5801 QUINTO"),
+            (10, "TA5801 SEXTO"),
+            (11, "TA5801 SEPTIMO"),
+            (12, "TA0801 PRIMERO"),
+            (13, "TA0801 PRIMERO"),
+            (14, "TA0801 PRIMERO"),
+            (15, "TA0801 PRIMERO"),
+            (16, "TA0201"),
+            (17, "TA0801 SEGUNDO"),
+        ]
+        assert "una sola va en el orden del motor" in caplog.text
 
     def test_si_los_totales_no_cuadran_dice_las_dos_listas(self):
         escritos = _escritos((38300, "A"))

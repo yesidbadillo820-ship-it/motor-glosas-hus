@@ -1134,9 +1134,6 @@ ESPERA_DEL_RENGLON_S = 30
 #: Lo que se espera, después de GUARDAR RESPUESTA, a que se cierre el formulario y salga
 #: «Respuesta guardada con éxito.». Las pruebas la bajan.
 ESPERA_DE_GUARDAR_RESPUESTA_S = 45
-#: Las veces que se sube el PDF si Horus contesta «Aun no existe una respuesta!» con el
-#: renglón ya guardado.
-VECES_DEL_PDF = 3
 _RE_NO_EXISTE = re.compile(r"no\s+existe", re.IGNORECASE)
 _RE_PROCESANDO = re.compile(r"procesando", re.IGNORECASE)
 #: El aviso de GUARDAR RESPUESTA («Respuesta guardada con éxito.»). No es el del ✓, que dice
@@ -1417,26 +1414,17 @@ def _ya_guardado_con_lo_del_motor(page, form: Formulario, h: RenglonDeHorus, m: 
 
 
 def _subir_el_pdf_del_renglon(page, form: Formulario, h: RenglonDeHorus, pdf: Path):
-    """El PDF del renglón ya guardado. Si Horus contesta «Aun no existe una respuesta!»,
-    espera a que se quite el aviso y lo vuelve a subir, hasta `VECES_DEL_PDF` veces."""
+    """El PDF del renglón ya guardado, una sola vez.
+
+    17-12-2026, HUS0000585876 (trabajo #73): con el renglón guardado, Horus contestó «Aun no
+    existe una respuesta!» al PDF. El robot siguió con GUARDAR RESPUESTA, y la respuesta
+    quedó en Horus con ese PDF (lo miró Yesid: «el pdf es el mismo que enviamos del
+    motor»). Con el renglón guardado, ese aviso no quiere decir que el PDF no entró, y
+    subirlo otra vez lo podría dejar dos veces. Antes (16-12, #1543) se reintentaba, pero
+    con el mismo archivo, y el navegador no lo contaba como un cambio: no hacía nada."""
     from responder_glosas_fomag import _celda
 
-    subido, dijo = NO_LO_RECIBIO, []
-    for vez in range(1, VECES_DEL_PDF + 1):
-        subido, dijo = _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf)
-        if subido != NO_LO_RECIBIO or not any(_RE_NO_EXISTE.search(a) for a in dijo):
-            return subido, dijo
-        if vez == VECES_DEL_PDF:
-            break
-        logger.info(
-            f"    Horus todavía no tiene la respuesta del renglón para el PDF (vez {vez} de "
-            f"{VECES_DEL_PDF}): espero y lo vuelvo a subir."
-        )
-        fin = time.time() + 10
-        while time.time() < fin and any(_RE_NO_EXISTE.search(t) for t in lo_que_dice_horus(page)):
-            page.wait_for_timeout(300)
-        page.wait_for_timeout(2000 * vez)
-    return subido, dijo
+    return _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf)
 
 
 def _sigue_en_pendientes(page, forma: str) -> bool:
@@ -1606,7 +1594,8 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
     try:
         for n, (h, m) in enumerate(pares, start=1):
             fila_de_horus = form.filas[h.posicion]
-            if _ya_guardado_con_lo_del_motor(page, form, h, m):
+            venia_guardado = _ya_guardado_con_lo_del_motor(page, form, h, m)
+            if venia_guardado:
                 # 16-12-2026, HUS0000585876: el ✓ ya lo guardó una corrida anterior, y le
                 # faltó el PDF. Se sigue desde ahí, sin reiniciar ni escribir encima.
                 logger.info(
@@ -1631,12 +1620,24 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
             # («Adjunto cargado con éxito!») y GUARDAR RESPUESTA. En PENDIENTES la respuesta
             # nace con el ✓; en RATIFICADAS ya existe, y allá el PDF va antes.
             subido, dijo = _subir_el_pdf_del_renglon(page, form, h, pdf)
-            if subido == NO_LO_RECIBIO:
+            aun_no_existe = any(_RE_NO_EXISTE.search(a) for a in dijo)
+            if subido == NO_LO_RECIBIO and aun_no_existe:
+                # El renglón ya está guardado (lo espera `_esperar_que_quede_guardado`, o
+                # venía guardado): el 17-12-2026 este aviso salió y la respuesta quedó con
+                # su PDF (`_subir_el_pdf_del_renglon`).
+                logger.warning(
+                    f"    Horus dijo «Aun no existe una respuesta!» al subir el PDF del renglón "
+                    f"{_que(h)}{', que ya venía guardado' if venia_guardado else ''}. Con la "
+                    "HUS0000585876 (17-12-2026) dijo lo mismo y la respuesta quedó con su PDF: "
+                    "sigo."
+                )
+                _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_aun_no_existe")
+            elif subido == NO_LO_RECIBIO:
                 raise RuntimeError(
                     "Horus no recibió el PDF del renglón después del ✓, y no se oprimió "
                     f"GUARDAR RESPUESTA. {lo_que_dijo(dijo)}"
                 )
-            if subido == SIN_AVISO:
+            elif subido == SIN_AVISO:
                 _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_sin_adjunto")
             logger.info(
                 f"    renglón {n}/{len(pares)} guardado ({_que(h)}, {m['codigo_respuesta']})"
@@ -1741,6 +1742,14 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
             "oprimido el ✓. Avísele a Claude antes del piloto."
         )
         return 1
+    if ya_guardados:
+        # 17-12-2026, el ensayo de la HUS0000585876 (trabajo #72) decía «Horus no tenía nada
+        # guardado», y el renglón venía guardado del día anterior.
+        logger.info(
+            f"  Al volver a abrirla, el ensayo no había guardado nada: los {len(ya_guardados)} "
+            "renglón(es) que ya estaban guardados siguen como estaban. Listo para el piloto."
+        )
+        return 0
     logger.info("  Al volver a abrirla, Horus no tenía nada guardado. Listo para el piloto.")
     return 0
 
