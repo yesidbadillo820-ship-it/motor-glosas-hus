@@ -60,20 +60,45 @@ reiteradas. No salía ninguna glosa reiterada por subsanar. Falta saber si las
 104 están levantadas o si la EPS no ha contestado: eso es lo que sale con el
 comando.
 
+**No eran las de Socorro: es el ISABU (17-12).** El auditor aclaró: «solo lo
+vamos hacer con las del isabu». Lo de las 104 de Socorro queda como estaba,
+esperando su decisión.
+
+**Lo que ya se sabía del ISABU, con los informes del 24-11.** Antes de que se
+cargara nada, SANITAS ya había decidido algunos registros:
+
+| | Levantadas | Ratificadas |
+|---|---|---|
+| Glosas | 40, por $8.140.477 | 37, por $1.688.814 |
+| Devoluciones | 163, por $14.577.881 | 46 (44 facturas), por $15.169.151 |
+
+Además dio una devolución por aceptada, por respuesta fuera de término
+(RE2201, $2.633.062). Todo lo demás no tenía decisión, y se respondió el
+07-12. Lo que la EPS haya decidido después no se ve desde el chat.
+
+**Los comandos del ISABU que se le dieron** (sesión normal), sin fechas y de a
+100, que es como SIIFA le contesta mejor al ISABU (nota del 24-11):
+- Glosas: `siifa_reporte_seguimientos.py --ips ISABU --tipo GLOSA` y después
+  `siifa_estado_tramite.py`. Son unas 2.600: de 10 a 30 minutos.
+- Devoluciones: lo mismo con `--tipo DEVOLUCION`. Son unos 52.000 registros:
+  unas 2 horas y media, y el 24-11 tardó más. Se le dijo que es mejor de
+  noche.
+- Se le recomendó empezar por las glosas: son las únicas con segundo turno
+  en SIIFA. Una devolución ratificada no se puede volver a responder ahí.
+
 #### PENDIENTE
-- Que el auditor corra el comando y suba dos archivos: el `ESTADO_...xlsx` que
-  salga y `CARGAR_SOCORRO_23OCT.xlsx`, que tiene la lista de las 104 en la
-  hoja YA_CARGADAS_CAMBIO_TEXTO. La carpeta del chat que lo armó se perdió;
-  la copia está en `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO`.
-- Con eso, cruzar las 104 y decirle cuántas levantó la EPS, cuántas ratificó
-  y cuántas siguen sin decisión.
-- Si se refería a otras respuestas y no a las 104, hacer lo mismo con la
-  entidad que diga: el comando sirve igual cambiando el nombre de la IPS.
+- Que el auditor corra los comandos del ISABU y suba los `ESTADO_...xlsx`.
+- Con eso, cruzarlos con lo que se cargó el 07-12 y decirle, por EPS, cuántas
+  levantó, cuántas ratificó y cuántas siguen sin decisión, con su valor.
+- Saber cuáles respuestas del ISABU quiere cambiar. No lo ha dicho.
+- Socorro: las 104 glosas que la clínica ahora acepta siguen sin decisión.
+  Su lista está en `CARGAR_SOCORRO_23OCT.xlsx`, hoja YA_CARGADAS_CAMBIO_TEXTO,
+  en `D:\USUARIO CARTERA\Documents\SIIFA\SOCORRO`.
 
 #### LO QUE SIGUE
-- Con el cruce, mostrarle el valor de cada grupo para que decida con la
-  clínica: nota crédito, conciliación o subsanación.
-- Si decide aceptar en la subsanación, primero un piloto de 1: no se sabe si
+- Para las glosas del ISABU que salgan ratificadas: armar la subsanación con
+  el texto que él diga, y correr el piloto de 1.
+- Si decide aceptar en una subsanación, primero un piloto de 1: no se sabe si
   SIIFA recibe ahí un código de aceptación.
 
 #### CHANGELOG
