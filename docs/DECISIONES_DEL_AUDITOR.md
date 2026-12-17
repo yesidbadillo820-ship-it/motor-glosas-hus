@@ -11846,6 +11846,33 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
 
   *(17-12-2026 · chat de ese día · `bitacora/2026-12-17_0925_nueva-eps-glosas-su-excel-con-las-8-columnas-de-la-hoja2.md`)*
 
+### 5.21 Investigador de vínculos, como Maltego (desde el 17-12-2026)
+
+Herramienta general de investigación con información pública (`INVESTIGADOR_DE_VINCULOS.py`).
+No es del Motor de Glosas: se entrega por el chat y no está en el repositorio. El detalle
+está en `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-maltego.md`.
+
+- **IV-01 · Sirve para lo mismo que Maltego, no solo para salud.** Yesid, 17-12-2026:
+  «pero hacerlo para el mismo proposito que tiene maltego» y «pero que siga la misma
+  linea de maltego no se enfoque en salud». → *Sin preguntar:* dominios, IP, correos,
+  páginas, organizaciones y personas, con fuentes públicas de cualquier tema.
+  *(17-12-2026 · chat de ese día)*
+- **IV-02 · Se agrega todo lo que se pueda investigar dentro de la ley.** Yesid,
+  17-12-2026: «todo lo que puedas agragar agregalo, redes sociales todo» y «agrega todo lo
+  que puedas dentro de lo legal pero investigable». → *Sin preguntar:* cada fuente pública
+  y legal que responda se agrega. *Lo propuso Claude:* lo que va contra la Ley 1581 de 2012
+  o las reglas de las redes no se agrega (revisar por debajo en qué redes tiene cuenta
+  alguien, las páginas de «olvidé mi clave», copiar perfiles, datos de pacientes).
+  *(17-12-2026 · chat de ese día)*
+- **IV-03 · La herramienta no abre páginas: lo que traen las consultas queda adentro del
+  mapa.** Yesid, 17-12-2026, primero: «no quiero que se abra en otras pestañas»; y cuando
+  la versión .3 le abrió una página en una ventana al lado: «me saca otra pagina y la idea
+  es que no me arroje paginas». → *Sin preguntar:* una consulta nueva entra solo si trae su
+  resultado como puntos o en la ficha. *Lo propuso Claude:* los botones de páginas de
+  afuera no se borraron: quedan detrás de una casilla que arranca apagada cada vez
+  («Páginas de afuera»).
+  *(17-12-2026 · chat de ese día)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:

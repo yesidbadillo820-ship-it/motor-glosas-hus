@@ -144,7 +144,8 @@ botones.
 
 **Versión 2026-12-17.3: las páginas, en una sola ventana al lado (17-12, 15:39).** Yesid ya
 usaba la .2 en su PC. Agregó a una persona (las consultas de SECOP y RUES respondieron) y
-abrió YouTube. Escribió: «no quiero que se abra en otras pestañas». Huella: empieza por `c4335c7a2f0b`.
+abrió YouTube. Escribió: «no quiero que se abra en otras pestañas». Huella: empieza por
+`c4335c7a2f0b`.
 - **Esas páginas no se dejan mostrar dentro de otro programa.** Se revisaron sus cabeceras:
   Google, DuckDuckGo, YouTube, TikTok, RUES, Rama Judicial, Procuraduría, Contraloría,
   VirusTotal, urlscan.io y OpenStreetMap lo prohíben. Por eso no van en un recuadro de la
@@ -168,10 +169,60 @@ abrió YouTube. Escribió: «no quiero que se abra en otras pestañas». Huella:
   - cerrar la ventana y volver a abrir;
   - la persona escrita como «1».
 
+**Versión 2026-12-17.4: no abre páginas; todo queda adentro del mapa (17-12).** Con la .3,
+Yesid investigó un correo y la ventana de al lado le abrió Have I Been Pwned. Escribió: «me
+saca otra pagina y la idea es que no me arroje paginas». Huella: empieza por `d4e863362643`.
+Trae 35 consultas automáticas. Decisiones IV-01 a IV-03 de `docs/DECISIONES_DEL_AUDITOR.md`.
+- **Los botones que abren páginas de afuera vienen apagados.** Se prenden con la casilla
+  «Páginas de afuera» del panel izquierdo, que arranca apagada cada vez. Apagada, la
+  herramienta no abre ninguna página.
+- **Ocho consultas nuevas que traen el resultado adentro**, de fuentes públicas sin clave,
+  probadas en vivo:
+  - IP: puertos abiertos, programas y fallas de seguridad conocidas (Shodan InternetDB), y
+    otros dominios en la misma IP (HackerTarget, que deja pocas consultas gratis al día);
+  - sistema autónomo: las redes que anuncia (RIPEstat);
+  - dominio: si su sitio sufrió filtraciones de datos (Have I Been Pwned), y lo que se ha
+    visto de su página en los últimos 30 días: subdominios, IP y títulos (urlscan.io);
+  - correo: si aparece en filtraciones de datos conocidas (XposedOrNot). Muestra el
+    servicio, el año y qué tipo de datos se filtró, nunca los datos. Es lo que Yesid buscaba
+    en Have I Been Pwned, que para un correo pide una clave de pago;
+  - organización y frase: resumen, datos y sitio oficial en la enciclopedia (DuckDuckGo, con
+    Wikipedia);
+  - organización: código LEI, matriz y filiales (GLEIF), con el NIT o con el LEI. GLEIF a
+    veces trae la matrícula mercantil en lugar del NIT. Por eso solo se toma como NIT un
+    número de empresa (9 cifras que empiezan por 8 o 9) con el dígito correcto.
+- **Avisos para no leer de más:**
+  - compartir IP (HackerTarget y Shodan) no prueba una relación;
+  - el resumen de la enciclopedia puede ser de otra con un nombre parecido;
+  - una falla conocida (CVE) no prueba que se pueda aprovechar.
+- **Si una fuente corta la conexión, se intenta una vez más.** En la prueba le pasó a
+  DuckDuckGo.
+- **Lo que no se pudo traer adentro, y por qué:**
+  - buscadores, redes sociales y consultas oficiales (Rama Judicial, Procuraduría,
+    Contraloría, Policía): no tienen una consulta abierta para programas. Piden captcha,
+    cuenta o clave de pago, y no se dejan mostrar dentro de otra página. Quedan en los
+    botones apagados;
+  - ubicar una dirección en el mapa: OpenStreetMap (Nominatim y Photon) no respondió de
+    forma estable desde el contenedor.
+- **Cómo se probó:**
+  - 58 pruebas sin internet (12 nuevas);
+  - seis daños a propósito en lo nuevo, más los cinco de antes: las pruebas notaron los
+    once;
+  - en vivo respondieron las ocho consultas nuevas, con datos públicos (1.1.1.1, AS27820,
+    adobe.com, ecopetrol.com.co, bancolombia.com, Ecopetrol, Bancolombia, ICBF) y el correo
+    de prueba test@example.com;
+  - en Chromium, en modo claro y oscuro, también con las fuentes de verdad:
+    - no se abrió ninguna ventana;
+    - el navegador no le pidió nada a internet por su cuenta;
+    - la casilla arranca apagada, y al prenderla salen los botones;
+    - en una pantalla de 1366 × 768 la página cabe sin barra de desplazamiento;
+  - **no probado:** en Windows.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar el programa en
-  Descargas y correrlo. Abre el navegador; la ventana negra queda abierta mientras se usa.
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .4 en
+  Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
+  esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 
   ```
   cd C:\motor-glosas\repo
@@ -184,11 +235,14 @@ abrió YouTube. Escribió: «no quiero que se abra en otras pestañas». Huella:
 
 - Con lo que diga Yesid al usarlo:
   - si alguna fuente no responde desde el PC (proxy, puerto 43), arreglarlo;
-  - qué consultas le faltan.
+  - qué consultas le faltan;
+  - si quiere revisar correos en Have I Been Pwned o usar VirusTotal, que piden clave, se
+    pueden agregar con la clave de él (guardada en su PC, nunca en el repositorio).
 - Si va a quedar para el área, pasarlo a un repositorio con sus pruebas. No es del Motor de
   Glosas; dónde vive lo decide Yesid.
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1, .2 y .3), entregado por el
-  chat, con sus 46 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .4),
+  entregado por el chat, con sus 58 pruebas en el borrador del chat.
+- `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-03.
