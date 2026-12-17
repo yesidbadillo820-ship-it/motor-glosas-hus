@@ -598,6 +598,30 @@ def test_si_el_excel_esta_abierto_lo_deja_al_lado_y_lo_dice(mod, tmp_path, monke
     assert len(avisos) == 1 and ruta.name in avisos[0] and otra.name in avisos[0]
 
 
+def test_la_letra_invisible_del_escaneo_no_tumba_el_excel(mod, tmp_path):
+    """17-12-2026: la corrida de las 205 facturas de la verificación de glosas leyó todo y
+    se cayó al escribir el Excel (IllegalCharacterError, hoja AUTORIZACIONES PDE): el texto
+    de un PDE escaneado traía una letra de control que Excel no deja escribir. Cada celda
+    se limpia: se quita esa letra y el texto se corta en 32.000."""
+    openpyxl = pytest.importorskip("openpyxl")
+    sucio = "AUTORIZACI\x0bN 331960519\x01 de\x1f la hoja\x00 3"
+    assert mod.celda(sucio) == "AUTORIZACIN 331960519 de la hoja 3"
+    assert mod.celda("a" * 40000) == "a" * 32000
+    assert mod.celda(1500000) == 1500000 and mod.celda(None) is None
+    assert mod.celda("tabulador\tsalto\nretorno\r") == "tabulador\tsalto\nretorno\r"  # sí van
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    mod._hoja(wb, "AUTORIZACIONES PDE", ["Factura", "Qué\x07 autoriza"], [14, 70],
+              [["HUS700001", sucio], ["HUS700002", 3]])  # fmt: skip
+    ruta = mod.guardar_libro(wb, tmp_path / "con_letra_invisible.xlsx")
+    ws = openpyxl.load_workbook(ruta)["AUTORIZACIONES PDE"]
+    assert [[c.value for c in f] for f in ws.iter_rows()] == [
+        ["Factura", "Qué autoriza"],
+        ["HUS700001", "AUTORIZACIN 331960519 de la hoja 3"],
+        ["HUS700002", 3],
+    ]
+
+
 # --------------------------- el tipo y el número de documento ----------------
 # Yesid, 16-12-2026: «QUE EL TIPO DE DOCUMENTO Y EL DOCUMENTO SEA EL MISMO EN TODOS LOS
 # SOPORTES EN SUS PDF Y EN LOS JSON». Las formas de escribirlo son las de los soportes

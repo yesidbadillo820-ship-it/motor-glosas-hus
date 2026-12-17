@@ -1,7 +1,7 @@
 LEEME - Robot de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 16-12-2026 (6).
-Versión de la verificación de glosas (opción 6): 16-12-2026 (1).
-Guía armada el 16-12-2026.
+Versión del robot: 17-12-2026 (7).
+Versión de la verificación de glosas (opción 6): 17-12-2026 (2).
+Guía armada el 17-12-2026.
 
 =====================================================================
 QUÉ ES
@@ -78,7 +78,7 @@ LO QUE VA EN LA CARPETA DEL ROBOT (todos juntos)
                                            y las esperas
   verificar_glosas_nueva_eps.py            la opción 6: verifica las
                                            facturas del Excel
-                                           NUEVA_EPS_GLOSAS en \\Prime
+                                           NUEVA EPS GLOSAS en \\Prime
   _dinero.py                               el lector de pesos del motor: el
                                            mismo para todos los robots
   cups_soat_homologacion.json.gz           el catálogo CUPS del motor, y
@@ -160,7 +160,7 @@ Opción 6, VERIFICAR GLOSAS: ver la sección que sigue.
 VERIFICAR LAS GLOSAS DE UN EXCEL (opción 6)
 =====================================================================
 La opción 6 no radica ni abre el portal. Lo pidió Yesid el 16-12-2026
-(NE-21): toma el Excel NUEVA_EPS_GLOSAS, busca cada factura de su hoja
+(NE-21): toma el Excel NUEVA EPS GLOSAS, busca cada factura de su hoja
 FACTURAS en las carpetas de radicación de \\Prime y le revisa los 8
 puntos que él escribió en la Hoja2:
   1. el número de autorización del PDE y el tipo de afiliado;
@@ -196,34 +196,50 @@ administrador:
 
     py verificar_glosas_nueva_eps.py
 
-  Sin --excel "ruta del Excel", busca NUEVA_EPS_GLOSAS*.xlsx en
-  Documentos, Descargas y el Escritorio. Si halla varios, pregunta
-  cuál.
+  Sin --excel "ruta del Excel", busca el Excel NUEVA EPS GLOSAS (con
+  espacios, con _ o con -) en Documentos, Descargas y el Escritorio,
+  también en D:\USUARIO CARTERA. Si halla varios, pregunta cuál.
 
-Cuánto tarda: la primera vez, con unas 200 facturas, de 1 a 3 horas,
-porque lee cada PDF por la red y lo escaneado con OCR. La ventana dice
-cuánto falta. Lo leído queda guardado: si se corta, la siguiente vez
-sigue donde iba, y volver a correrla tarda minutos.
+Cuánto tarda: el 17-12-2026, en el PC de cartera, las 205 facturas del
+Excel de Yesid tardaron unos 15 minutos la primera vez: leer los 1.406
+PDF, lo escaneado con OCR, tomó 12, y revisarlas, 1. Con la red lenta
+tarda más. La ventana dice cuánto falta. Lo leído queda guardado: si
+se corta, la siguiente vez sigue donde iba, y volver a correrla tarda
+unos minutos.
 Una factura que no se halló no se busca otra vez en la corrida
 siguiente. Para buscarla de nuevo (por ejemplo, si ya la subieron a
 \\Prime), agregue --buscar-de-nuevo.
 
 Lo que deja, en D:\USUARIO CARTERA\Documents\VERIFICACION GLOSAS NUEVA EPS\
 (en un PC sin esa carpeta, en Documentos\VERIFICACION GLOSAS NUEVA EPS\):
-  VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx
-      la hoja VERIFICACIÓN trae una fila por factura, en el orden del
-      Excel, con una columna por punto: rojo (algo no cuadra), amarillo
-      (para mirar), verde (sin hallazgos) o gris (no se halló en
-      \\Prime). Detrás van HALLAZGOS, MIRAR A OJO, ESTANCIA, las
-      autorizaciones, los servicios del RIPS, TIPOS DE SOPORTE,
-      TIPIFICACIÓN, DOMICILIARIA Y FMQ, NO HALLADAS y un LEEME que dice
-      cómo se revisó cada punto. Con --limite, el nombre termina en
-      _PRUEBA.
+  <su Excel>_VERIFICADO_<DDMMAAAA>.xlsx
+      lo que pidió Yesid el 17-12-2026 (NE-22): una COPIA de su Excel,
+      con las mismas hojas y las mismas facturas, y en la hoja FACTURAS
+      8 columnas más, una por punto, cada una con la frase de la Hoja2
+      por título. Cada celda empieza por lo que se halló (SÍ, NO, POR
+      MIRAR…) y lleva color: verde (bien), rojo (no cuadra), amarillo
+      (mírelo usted), gris (la factura no se halló en \\Prime) o sin
+      color (es un dato). La hoja LEEME VERIFICACIÓN dice cuántas hay
+      en cada caso, y lo que se halló que no es de la Hoja2 (por
+      ejemplo, un CUV que falta). Su Excel no se toca, y una celda que
+      usted ya haya llenado no se cambia.
+  DETALLE_VERIFICACION_GLOSAS_NUEVA_EPS_<DDMMAAAA>.xlsx
+      el respaldo: de dónde salió cada dato. La hoja VERIFICACIÓN trae
+      una fila por factura con las mismas 8 columnas. Detrás van
+      HALLAZGOS, MIRAR A OJO, ESTANCIA, las autorizaciones, los
+      servicios del RIPS, TIPOS DE SOPORTE, TIPIFICACIÓN,
+      DOMICILIARIA Y FMQ, NO HALLADAS y un LEEME que dice cómo se
+      revisó cada punto.
+  Con --limite, los dos nombres terminan en _PRUEBA.
   indice_paquetes_prime.json y cache_lectura_nueva_eps.json
       dónde está cada factura y lo ya leído. No los borre: con ellos
       la siguiente corrida sigue donde iba.
 La máquina no decide si la glosa procede: dice lo que hay en los
 soportes, con el archivo y la hoja, para que la auditoría decida.
+Versión 2 (17-12-2026): el texto que el escáner deja con letras
+invisibles ya no tumba el Excel al final (tampoco el de la opción 1:
+versión 7 del robot). Antes, la corrida de las 205 se cayó en el
+último paso por eso; lo leído había quedado guardado.
 
 =====================================================================
 DÓNDE QUEDA TODO
