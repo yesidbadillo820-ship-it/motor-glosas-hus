@@ -67,6 +67,28 @@ Yesid corrió el cruce con la hoja ESCANER y pegó la salida en el chat. Tardó 
   función, `renglones_de_radicacion`. El cruce hace lo mismo que antes, y sus 62 pruebas
   siguen pasando.
 
+**Las fechas de corte (17-12, en la tarde; versión 2026-12-17.2).** El chat de los GI corrió
+la revisión del cruce de las 13:45 (`REVISION_RADICACION_20261217_140255.txt`; nota
+`2026-12-17_1400_…` en la rama `claude/invoice-audit-bot-qa2koy`), y Yesid la subió a este
+chat. Las 92 glosadas con dos fechas tenían la primera el día 1 del mes (01/11/2019,
+01/12/2019 o 01/01/2020), de 3 hojas con la columna «FECHA RADICA», y en 90 el ESCANER traía
+la otra. El chat de los GI lo tenía en LO QUE SIGUE; Yesid, aquí: «Arréglelo aquí».
+- Una columna de radicación o de recepción es de corte si en esa hoja trae al menos 5 fechas
+  y al menos el 80 % caen el día 1 del mes (`es_fecha_de_corte`). Sus fechas van aparte
+  («corte») y no cuentan como radicación ni como recepción.
+- Estado nuevo: «solo con una fecha de corte (día 1 del mes)», después de «recibida, sin fecha
+  de radicación».
+- El Excel la trae en `Glosadas`, `Sin_la_81`, `Renglones` y `Hojas_de_radicacion`. El
+  resumen dice cuántas hojas tienen fecha de corte y cuántas glosadas radicadas tienen una
+  además.
+- Las carpetas de evidencia (también 2026-12-17.2) la muestran aparte en la ficha y en el
+  índice.
+- 3 pruebas del cruce y 1 de las carpetas, con un informe de mentira: «FECHA RADICA» el día 1
+  en sus 5 renglones, una hoja con solo 2 fechas el día 1 (que siguen como radicación) y una
+  con el corte en la recepción. 15 daños a propósito: los notaron todos, después de sumar la
+  hoja con el corte en la recepción. Los 42 de las carpetas se siguen notando.
+- **No probado:** con el NAS de verdad. Lo dirá el cruce otra vez.
+
 #### PENDIENTE
 
 - **Yesid:** correr completo el bloque 3 (PowerShell, sesión normal, sin administrador).
@@ -104,3 +126,9 @@ Yesid corrió el cruce con la hoja ESCANER y pegó la salida en el chat. Tardó 
   Hace lo mismo; la versión sigue siendo 2026-12-17.
 - (17-12, en la tarde) `docs/AUDITORIA_GUANE_COMPARTA.md`: «Lo que mostró el cruce de
   radicación (17-12, 09:24; preliminar)» y la fila del origen 5.
+- (17-12, en la tarde) `radicacion_comparta.py` versión 2026-12-17.2: las fechas de corte
+  (`es_fecha_de_corte`, `CORTE_DESDE`, `CORTE_PARTE`, el estado `SOLO_CORTE`) y su columna en
+  el Excel y en el resumen.
+- (17-12, en la tarde) `tests/test_tools/test_radicacion_comparta_auditoria.py`: 3 pruebas de
+  las fechas de corte; `_con_la_radicacion` acepta otros archivos.
+- (17-12, en la tarde) `docs/AUDITORIA_GUANE_COMPARTA.md`: «Las fechas de corte».

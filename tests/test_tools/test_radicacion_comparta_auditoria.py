@@ -14,6 +14,8 @@ Lo que se comprueba aquí, con carpetas inventadas (ninguna factura ni paciente 
 - de cada glosada dice si Comparta la radicó, cuándo, con qué consecutivo, y si tiene más
   de una fecha;
 - con el libro de conciliación, si la hoja ESCANER dice la misma fecha;
+- (17-12, con la revisión del cruce de verdad) una columna con casi todas sus fechas el día 1
+  del mes es una fecha de corte: va aparte y no cuenta como radicación;
 - el resumen para el chat solo trae cifras y cabe en la pantalla (GC-03);
 - no escribe en la base ni en los orígenes, y sin el bloque 3 no sigue.
 """
@@ -103,15 +105,50 @@ def _zip(archivos: dict[str, bytes]) -> bytes:
     return salida.getvalue()
 
 
-def _con_la_radicacion(tmp_path: Path) -> tuple[Path, Path]:
+def _informe_de_corte() -> bytes:
+    """Como las 3 hojas de Comparta que mostró la revisión del 17-12: la columna «FECHA
+    RADICA» trae el día 1 del mes en todos sus renglones (el mes del informe). La 150000 dos
+    veces, la 139632 (que no está en otra hoja con el NIT de la Clínica), la 139700 y la
+    CGU183132. La hoja POCAS trae el día 1 en solo dos renglones: con tan pocos no se
+    decide, y cuentan como radicación. En la hoja RECIBIDAS_MES el corte está en la fecha de
+    recepción, y la de radicación es de verdad."""
+    return _libro_como_excel(
+        {
+            "CORTE": [
+                ["NIT", "Factura", "FECHA RADICA"],
+                [804006936, 150000, dt.date(2020, 1, 1)],
+                [804006936, 150000, dt.date(2019, 12, 1)],
+                [804006936, 139632, dt.date(2020, 1, 1)],
+                [804006936, 139700, dt.date(2020, 1, 1)],
+                [804006936, "CGU183132", dt.date(2019, 12, 1)],
+            ],
+            "POCAS": [
+                ["NIT", "Factura", "FECHA RADICACION"],
+                [804006936, 139700, dt.date(2019, 11, 1)],
+                [804006936, "CGU183132", dt.date(2019, 11, 1)],
+            ],
+            "RECIBIDAS_MES": [
+                ["NIT", "Factura", "FECHA RECEPCION", "FECHA RADICACION"],
+                [804006936, 150000, dt.date(2021, 9, 1), dt.date(2021, 9, 24)],
+                [804006936, 139632, dt.date(2021, 9, 1), None],
+                [804006936, 139700, dt.date(2019, 5, 1), dt.date(2019, 5, 3)],
+                [804006936, "CGU183132", dt.date(2020, 7, 1), dt.date(2020, 7, 15)],
+                [804006936, 150000, dt.date(2021, 9, 1), dt.date(2021, 9, 30)],
+            ],
+        }
+    )
+
+
+def _con_la_radicacion(tmp_path: Path, mas: dict[str, bytes] | None = None) -> tuple[Path, Path]:
     """La carpeta inventada del NAS con las hojas de radicación, pasada por las etapas 1, 2
-    y 5 y por el bloque 3 (QUE_TRAE_EL_ORIGEN)."""
+    y 5 y por el bloque 3 (QUE_TRAE_EL_ORIGEN). Con `mas`, otros archivos en el NAS."""
     destino, tessdata, nas = _con_el_nas(
         tmp_path,
         {
             "RADICACION_IPS_2021.xlsx": _radicacion(),
             "RADICADAS_SIN_NIT.xlsx": _sin_nit(),
             "radicacion_2021.zip": _zip({"radicacion_2021.csv": _CSV}),
+            **(mas or {}),
         },
     )
     assert _correr(destino, tessdata, "--demas") == 0
@@ -562,3 +599,83 @@ def test_un_numero_de_excel_va_sin_decimales():
     assert rad._texto_de_celda("n", b"44463.75", {}) == "44463.75"  # una fecha con hora
     assert rad._texto_de_celda("s", b"0", {0: "CGU183132"}) == "CGU183132"
     assert rad._texto_de_celda("t", b"A &amp; B", {}) == "A & B"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Las fechas de corte (17-12-2026)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def test_una_columna_de_fechas_de_corte_no_cuenta_como_radicacion(tmp_path, ocr):
+    """La revisión del cruce de verdad (17-12) mostró 92 glosadas con una primera
+    «radicación» el día 1 del mes, de 3 hojas con «FECHA RADICA», y la hoja ESCANER con su
+    otra fecha en 90. Esa columna es la fecha de corte de un informe: va aparte."""
+    destino, _nas = _con_la_radicacion(tmp_path, {"INFORME_CORTE.xlsx": _informe_de_corte()})
+    texto, hojas = _radicacion_de(destino)
+    g = _de(hojas, "Glosadas", "150000")
+    assert g["lo que dicen las hojas de radicación"] == rad.RADICADA
+    assert g["radicación de Comparta (la primera)"] == "24/09/2021", "no el 01/12/2019"
+    assert g["otras fechas de radicación"] == "30/09/2021"
+    # La recepción del 01/09/2021 es de una columna de corte: no es su recepción.
+    assert g["recepción de Comparta (la primera)"] == "20/09/2021"
+    assert g["otras fechas de recepción"] in (None, "")
+    corte = "fecha de corte de un informe (día 1 del mes; no es la radicación)"
+    assert g[corte] == "01/12/2019 · 01/01/2020 · 01/09/2021"
+    # La 139632 solo tenía un renglón sin NIT; ahora tiene uno de la Clínica, pero solo con
+    # la fecha de corte: no es «radicada».
+    p = _de(hojas, "Glosadas", "139632")
+    assert p["lo que dicen las hojas de radicación"] == rad.SOLO_CORTE
+    assert p["radicación de Comparta (la primera)"] in (None, "")
+    assert p[corte] == "01/01/2020 · 01/09/2021"
+    # En la hoja POCAS el día 1 sale solo dos veces: no se decide, y cuenta como radicación.
+    sin = {str(f["factura"]): f for f in hojas["Sin_la_81"]}
+    assert "01/11/2019" in sin["139700"]["otras fechas de radicación"]
+    assert sin["139700"][corte] == "01/05/2019 · 01/01/2020"
+    h = {x["hoja"]: x for x in hojas["Hojas_de_radicacion"]}
+    assert h["CORTE"]["fecha de corte (día 1 del mes), no la del día"] == rad.RADICACION
+    assert h["RECIBIDAS_MES"]["fecha de corte (día 1 del mes), no la del día"] == rad.RECEPCION
+    assert h["POCAS"]["fecha de corte (día 1 del mes), no la del día"] in (None, "")
+    del_informe = [
+        r
+        for r in hojas["Renglones"]
+        if r["archivo"] == "INFORME_CORTE.xlsx" and r["hoja"] == "CORTE"
+    ]
+    assert len(del_informe) == 5
+    assert all(r["fecha de radicación"] in (None, "") for r in del_informe)
+    assert {r["fecha de corte (día 1 del mes; no es la radicación)"] for r in del_informe} == {
+        "01/01/2020",
+        "01/12/2019",
+    }
+    lineas = texto.splitlines()
+    assert (
+        "  fecha de corte (día 1 del mes), no la del día: la radicación en 1 hoja · la recepción"
+        " en 1 hoja"
+    ) in lineas
+    assert "  con una fecha de corte además (no cuenta como radicación): 1" in lineas
+    assert "  por año: 2021: 1" in lineas, "las fechas de corte no cuentan en los años"
+    fila = next(x for x in lineas if x.startswith(f"  {rad.SOLO_CORTE}"))
+    assert fila.split()[-2:] == ["1", "$51.500"]
+    assert [x for x in lineas if len(x) > 98 and not x.startswith("ORIGEN 3: ")] == []
+
+
+def test_una_fecha_de_corte():
+    d = dt.date
+    assert rad.es_fecha_de_corte([d(2020, 1, 1)] * 5)
+    assert not rad.es_fecha_de_corte([d(2020, 1, 1)] * 4), "con tan pocas no se decide"
+    assert rad.es_fecha_de_corte([d(2020, 1, 1)] * 4 + [d(2020, 1, 15)]), "el 80 %"
+    assert not rad.es_fecha_de_corte([d(2020, 1, 1)] * 3 + [d(2020, 1, 15), d(2020, 2, 3)])
+    assert not rad.es_fecha_de_corte([d(2020, 1, n) for n in range(2, 12)])
+    assert not rad.es_fecha_de_corte([])
+
+
+def test_lo_que_dicen_las_hojas_con_una_fecha_de_corte():
+    d = dt.date(2020, 1, 1)
+
+    def de(**fechas):
+        renglon = {"radicacion": None, "recepcion": None, "corte": None, **fechas}
+        return {"clinica": [renglon], "sin_nit": [], "otra": []}
+
+    assert rad.estado_de(de(corte=d)) == rad.SOLO_CORTE
+    assert rad.estado_de(de(corte=d, recepcion=d)) == rad.SOLO_RECIBIDA
+    assert rad.estado_de(de(corte=d, radicacion=d)) == rad.RADICADA
+    assert rad.estado_de(de()) == rad.SIN_FECHA
