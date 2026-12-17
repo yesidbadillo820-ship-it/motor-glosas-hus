@@ -142,6 +142,32 @@ botones.
     botón abre la dirección correcta y queda en el registro;
   - **no probado:** en Windows con estas consultas nuevas.
 
+**Versión 2026-12-17.3: las páginas, en una sola ventana al lado (17-12, 15:39).** Yesid ya
+usaba la .2 en su PC. Agregó a una persona (las consultas de SECOP y RUES respondieron) y
+abrió YouTube. Escribió: «no quiero que se abra en otras pestañas». Huella: empieza por `c4335c7a2f0b`.
+- **Esas páginas no se dejan mostrar dentro de otro programa.** Se revisaron sus cabeceras:
+  Google, DuckDuckGo, YouTube, TikTok, RUES, Rama Judicial, Procuraduría, Contraloría,
+  VirusTotal, urlscan.io y OpenStreetMap lo prohíben. Por eso no van en un recuadro de la
+  herramienta.
+- **Ahora se abren en una sola ventana de consulta**, a la derecha de la pantalla, que se
+  reutiliza en cada clic. Si se cierra, el siguiente clic abre otra.
+- **La herramienta pregunta antes de salir** de su página (otra página, recargar o cerrar)
+  cuando hay puntos en el mapa. Así ninguna página de afuera ni un clic equivocado se lleva una
+  investigación sin guardar.
+- **El registro anota el dato que de verdad sale.** En la pantalla de Yesid, la persona tenía
+  «1» como valor y el nombre en «Nombre». La consulta mandó el nombre, pero el registro decía
+  «mandó: 1». Ya no.
+- **Una persona se escribe con su nombre.** La casilla dice «Nombre completo», la de «Nombre
+  (opcional)» se esconde, y un número no se acepta como persona. Cada tipo muestra un ejemplo.
+- **Cómo se probó:**
+  - 46 pruebas sin internet;
+  - en Chromium: una sola ventana nueva para dos clics, con la segunda página en la misma
+    ventana;
+  - una página de afuera que intenta llevarse la herramienta: el navegador pregunta y la
+    herramienta sigue en su sitio;
+  - cerrar la ventana y volver a abrir;
+  - la persona escrita como «1».
+
 #### PENDIENTE
 
 - **Yesid** (PowerShell, sesión normal, sin administrador): guardar el programa en
@@ -164,5 +190,5 @@ botones.
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 y .2), entregado por el
-  chat, con sus 44 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1, .2 y .3), entregado por el
+  chat, con sus 46 pruebas en el borrador del chat.
