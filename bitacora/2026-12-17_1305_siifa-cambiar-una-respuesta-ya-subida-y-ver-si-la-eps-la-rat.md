@@ -86,7 +86,27 @@ Además dio una devolución por aceptada, por respuesta fuera de término
 - Se le recomendó empezar por las glosas: son las únicas con segundo turno
   en SIIFA. Una devolución ratificada no se puede volver a responder ahí.
 
+**Lo que quiere cambiar son las devoluciones del ISABU (17-12).** Se le
+preguntó si eran las glosas o las devoluciones, y contestó: «Las
+devoluciones». Se le dijo:
+- **Las devoluciones ya subidas no se pueden cambiar en SIIFA y no tienen
+  segundo turno.** El manual oficial del Módulo 3 termina el trámite en la
+  decisión de la EPS (`docs/CONTEXTO_SIIFA.md`).
+- **Las que no se han subido sí pueden ir con otra respuesta.** El 09-12 eran
+  384, de 187 facturas, por $122.012.823: 377 de MUTUAL SER, 4 de SANITAS y 3
+  de EPS SURA. Son las 379 del archivo de NUEVAS que no entraron y 5 que
+  llegaron después. Se le dio el comando para ver cuáles siguen sin responder
+  (`--ips ISABU --tipo DEVOLUCION --sin-respuesta`), y se le dijo que no
+  cargue el archivo de NUEVAS si las quiere con otro texto.
+- **Las que la EPS ratifique se arreglan por fuera de SIIFA:** la respuesta
+  nueva va directo a la EPS. Ya hay 46 ratificadas por SANITAS, de 44
+  facturas, por $15.169.151 (41 por red, 4 por afiliación y 1 por radicación).
+  Están en la hoja RATIFICADAS del Excel del ISABU del 09-12.
+- No se sabe si la mesa de ayuda de SIIFA puede anular una respuesta. Se le
+  dio el contacto para que lo pregunte.
+
 #### PENDIENTE
+- Que el auditor diga cuáles devoluciones quiere cambiar y con qué texto.
 - Que el auditor corra los comandos del ISABU y suba los `ESTADO_...xlsx`.
 - Con eso, cruzarlos con lo que se cargó el 07-12 y decirle, por EPS, cuántas
   levantó, cuántas ratificó y cuántas siguen sin decisión, con su valor.
