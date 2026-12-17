@@ -116,9 +116,84 @@ hacer otras cosas porque fui muy claro con lo que pedi al principio».
 - **Para la próxima:** cuando pregunte por el estado de lo que se subió, va la
   respuesta y un solo comando. Sin preguntas de vuelta y sin tareas de más.
 
+**El informe del estado de las devoluciones del ISABU (17-12).** El auditor
+corrió el comando y subió `ESTADO_DEV_ISABU_17DIC.xlsx` y su
+`CARGAR_ISABU_DEVOLUCIONES_07DIC.xlsx`. Pidió: «hacer el informe de el estado
+en que estan en siffa cuales fueron ratificadas y cuales levantadas que sea un
+informe corto pero detallado y entendible».
+
+Lo que se subió el 07-12 son 51.984 registros de 561 facturas, por
+$115.272.441: los 51.983 del archivo del 24-11 y el piloto de las nuevas.
+Todos tienen RE9601 con fecha 07-12-2026. Al 17-12 están así, contando cada
+factura una vez:
+
+| Estado | Facturas | Valor |
+|---|---|---|
+| Levantada | 163 | $14.577.881 |
+| Ratificada | 44 | $15.169.151 |
+| Aceptación tácita (RE2201) | 1 | $2.633.062 |
+| Sin decisión de la EPS | 353 | $82.892.347 |
+| **Total** | **561** | **$115.272.441** |
+
+- **La EPS no ha decidido nada desde el 07-12.** Las 208 facturas con
+  decisión son de SANITAS, y esas decisiones ya estaban en el informe del
+  24-11, registro por registro y con el mismo texto. Son las 210 de la hoja
+  YA_DECIDIDAS_POR_LA_EPS.
+- En cada factura decidida, SANITAS decidió una sola copia, o dos cuando la
+  factura tiene dos devoluciones. Las demás copias siguen sin decisión. Por
+  eso el informe cuenta por factura.
+- Por EPS: SANITAS tiene 519 facturas (311 sin decisión), EPS SURA 41 y
+  MUTUAL SER 1, estas dos sin decisión.
+- El bot del estado marca las 51.774 que esperan como «Respuesta del hospital
+  registrada fuera de los 5 días del art. 6.2 … no se alega el 6.3». Se
+  formularon entre el 13-01 y el 13-11-2026. El informe lo explica en palabras
+  llanas.
+- El bot del estado pone la factura de aceptación tácita (ISFE7137699) junto
+  con las ratificadas: allá salen 47 registros de 45 facturas, por
+  $17.802.213. El informe la pone aparte.
+- **Las 379 nuevas del 07-12 siguen sin respuesta en SIIFA.** Además
+  llegaron 12 devoluciones nuevas, y hay 1 que alguien respondió el
+  10-07-2026, por fuera de estos cargues. Con eso, los 52.376 del informe
+  cuadran. Se le recordó que la cuenta de cobro cuenta las 379 como subidas.
+- Las 3 devoluciones de «registro previo» (16093708, 17769641 y 14028195)
+  tienen RE9601 y fecha 07-12, lo mismo que se mandó. El informe de estado no
+  trae el texto.
+
+**Lo que se entregó:** `ESTADO_SIIFA_DEVOLUCIONES_ISABU_17DIC.docx`, de 4
+hojas, sin membrete y en Bookman Old Style, como el informe del ISABU del
+07-12 (G-36). No va al repositorio; queda en la carpeta de trabajo del chat.
+- La hoja 1 es el resumen: el cuadro por estado, el cuadro por EPS y lo que
+  hay que tener en cuenta.
+- El anexo 1 trae las 44 ratificadas y la de aceptación tácita.
+- El anexo 2 trae las 163 levantadas, y al final dice de dónde salen las
+  cifras.
+- El motivo de cada factura va en palabras cortas. Los textos de la EPS traen
+  la cédula del paciente, y no se copiaron.
+
+**El mismo informe en Excel (17-12).** El auditor: «saqueme el informe en
+excel». Se entregó `ESTADO_SIIFA_DEVOLUCIONES_ISABU_17DIC.xlsx`, con tres
+hojas:
+- RESUMEN: los dos cuadros del Word y sus notas, con los totales en fórmula;
+- RATIFICADAS: las 44, y aparte la de aceptación tácita;
+- LEVANTADAS: las 163.
+
+Al recalcularlo no dio ningún error en sus 15 fórmulas. Otro script comprobó
+que da las mismas cifras y las mismas facturas que el Word.
+
+**Cómo se comprobó.** Un script aparte, que no usa el que sacó las cifras,
+volvió a contar todo desde los Excel:
+- dio los mismos 51.984 registros, las mismas 561 facturas y los mismos
+  valores por estado;
+- encontró 0 decisiones nuevas desde el 24-11;
+- las 44 ratificadas, las 163 levantadas y la tácita están en el Word, cada
+  una con su valor en la misma fila;
+- el Word no tiene ninguna otra factura, ni cédulas ni la marca «_x000D_».
+
 #### PENDIENTE
 - Si el auditor quiere cambiar devoluciones que no se hayan subido, que diga
   cuáles y con qué texto. No se le vuelve a preguntar.
+- ISABU: las 379 nuevas del 07-12 siguen sin cargar, y la cuenta de cobro
+  del 09-12 las cuenta.
 - Que el auditor corra los comandos del ISABU y suba los `ESTADO_...xlsx`.
 - Con eso, cruzarlos con lo que se cargó el 07-12 y decirle, por EPS, cuántas
   levantó, cuántas ratificó y cuántas siguen sin decisión, con su valor.
