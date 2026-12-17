@@ -8021,7 +8021,7 @@ def _reanalizar_guardar_el_escrito(
     texto_para_ia,
     valor_anterior,
     glosa_input=_NO_EXISTE,
-    modo_borrador: bool = False,
+    modo_borrador: bool,
 ) -> dict:
     """Re-analizar, 2 de 2: la plata con la misma regla de /analizar, el escrito nuevo en la
     misma fila (sin crear otra), el veredicto con su huella, la versión y la auditoría.
@@ -8035,6 +8035,10 @@ def _reanalizar_guardar_el_escrito(
     estado no cambia (no pasa a RESPONDIDA) y no se guardan la versión ni la auditoría. El
     agente confirma todo en una sola transacción, o lo deshace entero. Sin el modo, todo
     sigue como antes.
+
+    `modo_borrador` es obligatorio (sin valor por defecto), como piden las funciones
+    partidas (`tests/test_services/test_las_funciones_partidas_con_llamadas_escritas.py`): lo
+    pasa siempre `_reanalizar_impl`, que sí lo trae en False.
 
     Devuelve, con los mismos nombres, lo que `_reanalizar_impl` lee después.
     """
