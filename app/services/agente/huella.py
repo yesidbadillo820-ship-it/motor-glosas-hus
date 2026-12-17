@@ -130,7 +130,7 @@ def _comparable(valor: Any) -> Any:
         try:
             return datetime.strptime(texto[:26], formato).isoformat(timespec="seconds")
         except ValueError:
-            continue
+            continue  # adorno: no es una fecha con ese formato; se prueba el siguiente
     try:
         return round(float(texto), 4)
     except ValueError:
