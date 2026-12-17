@@ -140,6 +140,15 @@ pantalla:
 Se le mandó la versión 2026-12-17.4, que toma el nombre del mes anterior más cercano. Si ya
 existe en diciembre una carpeta del Dispensario que sirva, la usa.
 
+Yesid subió después el ZIP del piloto, con la hoja SERVIDOR: las 80 carpetas de entidad de
+octubre a diciembre. Se simuló la versión 4 sobre esos nombres:
+- las carpetas que se crean quedan con el nombre del mes anterior: «COOSALUD» en noviembre
+  (octubre), «SALUD TOTAL EPS» en noviembre (octubre), «DISPENSARIO MEDICO BGA» en diciembre
+  (noviembre), «ASMETSALUD» y «DUSAKAWI» en diciembre (octubre);
+- con la versión 3 habrían sido «SALUD TOTAL», «DISPENSARIO MEDICO» y «ASMET SALUD», que
+  no son los de los meses recientes;
+- las demás van a carpetas que ya existen, todas en «RESPUESTA GLOSA INICIAL».
+
 **Cómo se probó** (aquí, con un PC y un servidor armados a propósito y los dos controles
 reales que subió):
 - el ensayo no toca nada;
