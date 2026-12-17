@@ -256,8 +256,9 @@ ver dónde estaban se le dio un comando que solo busca, con el Python del motor.
   El bot del GI había armado la carpeta a las 16:21: por eso no entraron a SOPORTES.
 - El robot de VCO solo guarda `HUS…_cierre.png` cuando el portal muestra «¡Usted ha cerrado
   una cuenta!». Se miró en el código del 11-11 y en el de hoy, y `radicar_glosas_coosalud.py`
-  usa la misma función. O sea que **las dos se cerraron en VCO el 11-11**, y la fecha del
-  control está bien.
+  usa la misma función. De ahí se dedujo que las dos se cerraron en VCO el 11-11 y que la
+  fecha del control está bien. *Para la 570220 eso no quedó probado: ver «Lo que mostraron
+  los pantallazos», más abajo.*
 - También salieron:
   - los reportes `reporte_559276_1111.csv` (16:37) y `reporte_570220_1111.csv`, y
     `log_570220_1111.txt` (16:50), en `_AGRUPADO\02_COOSALUD\CONSOLIDADOS COOSALUD
@@ -287,6 +288,33 @@ la carpeta en la misma ruta que en su PC:
 
 El PDF del GI en el servidor sigue con 806 páginas.
 
+**La subida de los dos pantallazos (17-12, 11:15).** Yesid copió los dos a SOPORTES y corrió
+la subida. La pantalla dice «version 2026-12-17.5», así que ya tiene la versión 5 en
+Descargas. Lo que salió:
+- el control sigue con 886 facturas con consecutivo: 886 YA ESTA LLENA y 9 SIN GI;
+- el GI-33-5701 salió SE COMPLETA, con «2 copiados; se volvio a leer cada archivo»;
+- la carpeta del servidor queda con el PDF (806 páginas) y los pantallazos de las 808
+  facturas.
+
+**Lo que mostraron los pantallazos.** Yesid pegó en el chat las dos imágenes. La primera
+trae datos del paciente, que no se copian aquí.
+- `HUS559276_cierre.png`: el aviso «¡Usted ha cerrado una cuenta!» sobre la cuenta, con
+  sus 2 glosas en RESPONDIDA, de $ 254.500 y $ 43.010. Suman $ 297.510, como en la nota del
+  11-11. **Cerrada el 11-11 a las 16:30: comprobado.**
+- `HUS570220_cierre.png`: **no muestra el aviso.** Muestra la Bolsa de respuesta cargando
+  y sin filas. La tomó el robot: la página tiene la misma medida que la otra.
+  - El robot del 11-11 (versión `4c20a5f3`) solo guarda ese archivo cuando ve el aviso a
+    la vista. El aviso salió, pero el pantallazo cogió la página siguiente.
+  - El reporte de las 16:50 pesa 131 bytes. Con el formato de ese robot, la única fila de
+    ese tamaño es «NO_EN_BOLSA … no está ni en la Bolsa ni En Pausa (¿ya cerrada?)». Lo
+    mismo da el de la 559276, de las 16:37.
+  - Pero ese robot también dice NO_EN_BOLSA si la lista no muestra la fila en 60
+    segundos, aunque sea porque no cargó.
+  - *Muy probable, sin comprobar en el portal:* que la 570220 se cerró a las 16:34. Lo
+    decide VCO: si la HUS570220 sale en la Bolsa o en En Pausa, sigue abierta.
+- Ese pantallazo quedó en SOPORTES del GI-33-5701, en el PC y en el servidor. Si Yesid
+  confirma en VCO, un pantallazo de allá puede ir al lado o en su lugar: lo decide él.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
@@ -294,13 +322,16 @@ El PDF del GI en el servidor sigue con 806 páginas.
 - ~~La corrida completa~~: hecha a las 10:32, con la versión 3 (arriba).
 - ~~Que Yesid corra `ARREGLAR_CARPETA_5784.py`~~: hecho a las 10:57 (arriba).
 - ~~La búsqueda de los pantallazos de la HUS0000559276 y la HUS0000570220~~: hecha
-  (arriba). Las dos se cerraron en VCO el 11-11.
-- Que Yesid copie los dos pantallazos a SOPORTES del GI-33-5701 y corra la subida con
-  `--completar`, y que pegue la pantalla. Debe decir SE COMPLETA y «2 copiados».
+  (arriba).
+- ~~Que Yesid copie los dos pantallazos a SOPORTES y los suba~~: hecho a las 11:15 (arriba).
+- **Que Yesid busque la HUS570220 en VCO, en la Bolsa y en En Pausa.**
+  - Si no sale, quedó cerrada.
+  - Si sale, sigue abierta. Se contesta con el código que él escoja (P-09). La fecha del
+    control se corrige con su visto bueno, porque ya es una celda llena (P-197).
 - El PDF del GI-33-5701 tiene 806 páginas, en el PC y en el servidor. Cambiarlo por uno de
   808 sería reemplazar un archivo del servidor: lo decide Yesid.
-- Que reemplace `MIS_GI_PENDIENTES.py` en Descargas por la versión 2026-12-17.5 antes de
-  volver a correrlo (para las carpetas que faltan o las 9 sin GI).
+- ~~Que reemplace `MIS_GI_PENDIENTES.py` por la versión 2026-12-17.5~~: hecho (la corrida
+  de las 11:15 ya es la 5).
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
   Se pueden armar con `tools/carpeta_gi_gr.py`.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Va en las dos.
@@ -313,8 +344,8 @@ El PDF del GI en el servidor sigue con 806 páginas.
 #### LO QUE SIGUE
 
 1. ~~El arreglo de la carpeta del GI-33-5784~~: hecho a las 10:57.
-2. Las 2 facturas del GI-33-5701 sin archivo en la carpeta: buscar su respuesta y
-   completarla.
+2. ~~Las 2 facturas del GI-33-5701 sin archivo en la carpeta~~: subidas a las 11:15. Falta
+   confirmar en VCO que la HUS570220 quedó cerrada.
 3. Si el trabajo se repite el mes que viene, volver el programa un bot del repositorio, con
    sus pruebas. Lo que trae de la bitácora (CONOCIDO) iría a un archivo aparte del PC. La
    carpeta de la entidad se buscaría sin mirar los espacios desde el principio.
