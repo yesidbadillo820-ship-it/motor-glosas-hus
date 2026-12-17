@@ -224,14 +224,43 @@ Lo que se le entregó en el chat:
   único cambio que trae es el de Salud Total en noviembre: ahora va a «SALUDTOTAL». Las
   cuatro pruebas de siempre siguen igual.
 
+Por qué corrió la versión 3: el mensaje con la 4 salió hacia las 10:32 (el commit de la
+bitácora es de las 10:32:10) y la corrida empezó a las 10:32:38. No le había llegado.
+
+**El arreglo de la carpeta del 5784 (17-12, 10:57).** Yesid corrió el ensayo y después
+`--aplicar`, y pegó la pantalla:
+- el control del servidor, leído de nuevo, sigue con las **886 de 886** facturas con su GI,
+  su fecha y su medio;
+- **13 de las 14 carpetas** traen un archivo por cada factura de su GI. La del GI-33-5701
+  tiene 807 archivos y le faltan la **HUS0000559276** y la **HUS0000570220**;
+- la carpeta del GI-33-5784 se copió a `11. NOVIEMBRE\SALUDTOTAL\RESPUESTA GLOSA INICIAL`.
+  Antes se comprobó que sus 4 archivos eran iguales a los del PC. Se volvió a leer cada uno
+  y se borró la repetida «SALUD TOTAL». En noviembre queda una sola carpeta de Salud Total.
+
+Las dos de COOSALUD son las mismas que quedaron abiertas el 11-11 (nota
+`2026-11-09_1431_…`):
+- esa noche la 559276 no tenía ningún rastro;
+- la 570220 dio error en VCO: el portal no ofrecía el código RE9502.
+
+La nota decía que, cuando se cerraran, se volviera a correr el bot del GI para que
+entraran a SOPORTES y al PDF. No se corrió. El 17-12, el programa les encontró en el PC un
+pantallazo de cierre de VCO con fecha del 11-11, y de ahí salió la fecha del control.
+*Sin comprobar:* dónde están esos pantallazos y a qué hora se tomaron. Para eso se le dio
+un comando que solo busca, con el Python del motor. Busca en Documentos, en Descargas y en
+las dos carpetas de los robots del repositorio, y dice además cómo se llaman los archivos
+de la carpeta del GI.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
 - ~~El piloto en el servidor real~~: hecho a las 10:23 (arriba).
 - ~~La corrida completa~~: hecha a las 10:32, con la versión 3 (arriba).
-- Que Yesid corra `ARREGLAR_CARPETA_5784.py`, primero el ensayo y después `--aplicar`, y
-  pegue la pantalla. El ensayo dice además cuáles son las 2 facturas del GI-33-5701 que no
-  tienen archivo en la carpeta.
+- ~~Que Yesid corra `ARREGLAR_CARPETA_5784.py`~~: hecho a las 10:57 (arriba).
+- Que Yesid pegue la salida de la búsqueda de los pantallazos de la HUS0000559276 y la
+  HUS0000570220. Con eso se pasan a SOPORTES del GI-33-5701 en su PC, con el nombre que
+  llevan los demás, y se completa la del servidor con `--completar`, que solo agrega. El
+  PDF del GI en el servidor tiene 806 páginas: cambiarlo por uno de 808 sería reemplazar
+  un archivo del servidor, y eso lo decide él.
 - Que reemplace `MIS_GI_PENDIENTES.py` en Descargas por la versión 2026-12-17.5 antes de
   volver a correrlo (para las carpetas que faltan o las 9 sin GI).
 - Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
@@ -245,7 +274,7 @@ Lo que se le entregó en el chat:
 
 #### LO QUE SIGUE
 
-1. El arreglo de la carpeta del GI-33-5784 y la revisión de su pantalla en el chat.
+1. ~~El arreglo de la carpeta del GI-33-5784~~: hecho a las 10:57.
 2. Las 2 facturas del GI-33-5701 sin archivo en la carpeta: buscar su respuesta y
    completarla.
 3. Si el trabajo se repite el mes que viene, volver el programa un bot del repositorio, con
