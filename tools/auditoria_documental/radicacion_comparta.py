@@ -20,7 +20,11 @@ QUÉ HACE:
 3. Separa los renglones de la Clínica (su NIT, con o sin el dígito de verificación) de los
    de otra IPS con el mismo número de factura. Si la hoja no trae NIT, el renglón queda
    aparte, para revisarlo.
-4. De cada glosada (8.1) dice si Comparta la recibió y la radicó, en qué fecha y con qué
+4. Una columna de fechas con casi todas el día 1 del mes es la fecha de corte de un informe
+   (el mes), no el día de la radicación: va aparte y no cuenta como radicación. El
+   17-12-2026 eran 3 hojas con «FECHA RADICA», y en 90 de sus 92 glosadas la hoja ESCANER
+   traía la otra fecha.
+5. De cada glosada (8.1) dice si Comparta la recibió y la radicó, en qué fecha y con qué
    consecutivo. Con `--conciliacion`, dice también si la fecha que anotó la Clínica en la
    hoja ESCANER es la misma de la recepción o de la radicación de Comparta.
 
@@ -74,7 +78,7 @@ import que_trae_el_origen as qo  # noqa: E402
 import relacionar as rl  # noqa: E402
 import sellos_radicacion as ss  # noqa: E402
 
-VERSION = "2026-12-17"
+VERSION = "2026-12-17.2"
 
 # Las columnas que importan en una hoja de radicación, por su título.
 FACTURA = "factura"
@@ -94,11 +98,29 @@ NO_LEIDO = "no se pudo volver a leer"
 # una sola fila y las cifras suman al total.
 RADICADA = "radicada por Comparta"
 SOLO_RECIBIDA = "recibida, sin fecha de radicación"
+SOLO_CORTE = "solo con una fecha de corte (día 1 del mes)"
 SIN_FECHA = "en una hoja de radicación, sin fecha legible"
 SOLO_SIN_NIT = "solo en renglones sin NIT: revisar"
 SOLO_OTRA_IPS = "solo con el NIT de otra IPS"
 NO_APARECE = "no aparece en las hojas de radicación"
-ESTADOS = (RADICADA, SOLO_RECIBIDA, SIN_FECHA, SOLO_SIN_NIT, SOLO_OTRA_IPS, NO_APARECE)
+ESTADOS = (
+    RADICADA,
+    SOLO_RECIBIDA,
+    SOLO_CORTE,
+    SIN_FECHA,
+    SOLO_SIN_NIT,
+    SOLO_OTRA_IPS,
+    NO_APARECE,
+)
+
+# Una columna de fechas es de corte (el mes de un informe), y no del día de la radicación, si
+# trae al menos CORTE_DESDE fechas y casi todas (CORTE_PARTE) caen el día 1 del mes. En una
+# columna de radicaciones de verdad, el día 1 es uno de cada 22 días hábiles. Lo mostró la
+# revisión del 17-12-2026: 92 glosadas con una primera «radicación» el 01/11/2019, el
+# 01/12/2019 o el 01/01/2020, de 3 hojas con la columna «FECHA RADICA», y en 90 de ellas la
+# hoja ESCANER traía su otra fecha.
+CORTE_DESDE = 5
+CORTE_PARTE = 0.8
 
 # La fecha de Comparta frente a la de la hoja ESCANER de la Clínica.
 LA_MISMA = "la misma fecha"
@@ -261,6 +283,20 @@ def fecha_de_celda(valor, con_dia_primero: bool = True) -> dt.date | None:
     if m and m[2] in _MESES:
         return _fecha(int(m[3]), _MESES[m[2]], int(m[1]))
     return None
+
+
+def es_fecha_de_corte(fechas: list[dt.date]) -> bool:
+    """Si las fechas de una columna son de corte: al menos CORTE_DESDE, y casi todas el día
+    1 del mes."""
+    return len(fechas) >= CORTE_DESDE and (
+        sum(1 for f in fechas if f.day == 1) >= CORTE_PARTE * len(fechas)
+    )
+
+
+def _fechas_de_la_columna(filas: dict[int, dict], i: int, primero: bool) -> list[dt.date]:
+    """Las fechas que se leen en la columna `i` de esos renglones."""
+    fechas = (fecha_de_celda(str(celdas.get(i, "")).strip(), primero) for celdas in filas.values())
+    return [f for f in fechas if f]
 
 
 def _numero(valor) -> str:
@@ -519,6 +555,12 @@ def cruzar(
                 if str(filas[n].get(i, "")).strip()
             ]
             primero = dia_primero(escritas)
+            de_corte = [
+                clase
+                for clase in (RADICACION, RECEPCION)
+                if col[clase] is not None
+                and es_fecha_de_corte(_fechas_de_la_columna(filas, col[clase], primero))
+            ]
             cuantos = Counter()
             for n, numeros in sorted(h["pedidos"].items()):
                 celdas = filas.get(n)
@@ -535,6 +577,10 @@ def cruzar(
                 if celdas is None:
                     de = NO_LEIDO
                 cuantos[de] += 1
+                fechas = {c: fecha_de_celda(celda(c), primero) for c in (RECEPCION, RADICACION)}
+                corte = next((fechas[c] for c in de_corte if fechas[c]), None)
+                for c in de_corte:
+                    fechas[c] = None
                 for numero in sorted(numeros):
                     renglones.append(
                         {
@@ -546,10 +592,11 @@ def cruzar(
                             "de": de,
                             "nit": _numero(celda(NIT)),
                             "factura": celda(FACTURA),
-                            "recepcion": fecha_de_celda(celda(RECEPCION), primero),
+                            "recepcion": fechas[RECEPCION],
                             "recepcion_texto": celda(RECEPCION),
-                            "radicacion": fecha_de_celda(celda(RADICACION), primero),
+                            "radicacion": fechas[RADICACION],
                             "radicacion_texto": celda(RADICACION),
+                            "corte": corte,
                             "consecutivo": celda(CONSECUTIVO),
                             "texto": _renglon_para_ver(celdas, titulos, de_fecha, primero)
                             if celdas
@@ -567,6 +614,7 @@ def cruzar(
                     "titulos": titulos,
                     "columnas": col,
                     "forma": _forma_de_las_fechas(escritas),
+                    "corte": de_corte,
                     "pedidos": len(h["pedidos"]),
                     "cuantos": cuantos,
                     "error": error,
@@ -630,6 +678,8 @@ def estado_de(x: dict | None) -> str:
             return RADICADA
         if any(r["recepcion"] for r in x["clinica"]):
             return SOLO_RECIBIDA
+        if any(r.get("corte") for r in x["clinica"]):
+            return SOLO_CORTE
         return SIN_FECHA
     if x["sin_nit"]:
         return SOLO_SIN_NIT
@@ -683,6 +733,7 @@ def armar_filas(
         radicaciones = sorted({r["radicacion"] for r in mios if r["radicacion"]})
         recepciones = sorted({r["recepcion"] for r in mios if r["recepcion"]})
         consecutivos = sorted({r["consecutivo"] for r in mios if r["consecutivo"]})
+        cortes = sorted({r["corte"] for r in mios if r.get("corte")})
         mostrar = mios or (x or {}).get("sin_nit") or []
         cruce_rec = cruce_rad = None
         if escaner is not None:
@@ -699,6 +750,7 @@ def armar_filas(
                 "radicaciones": radicaciones,
                 "recepciones": recepciones,
                 "consecutivos": consecutivos,
+                "cortes": cortes,
                 "archivos": len({r["clave"] for r in mios}),
                 "cruce_rec": cruce_rec,
                 "cruce_rad": cruce_rad,
@@ -713,6 +765,7 @@ def armar_filas(
                     " · ".join(f"{d:%d/%m/%Y}" for d in radicaciones[1:]),
                     recepciones[0].strftime("%d/%m/%Y") if recepciones else "",
                     " · ".join(f"{d:%d/%m/%Y}" for d in recepciones[1:]),
+                    " · ".join(f"{d:%d/%m/%Y}" for d in cortes),
                     " · ".join(consecutivos),
                     len(mios),
                     len({r["clave"] for r in mios}),
@@ -743,6 +796,7 @@ TITULOS = [
     "otras fechas de radicación",
     "recepción de Comparta (la primera)",
     "otras fechas de recepción",
+    "fecha de corte de un informe (día 1 del mes; no es la radicación)",
     "consecutivo de radicación",
     "renglones de la Clínica",
     "en cuántos archivos distintos",
@@ -816,6 +870,15 @@ def armar_resumen(
             f" {rc._miles(con[RECEPCION])} · consecutivo: {rc._miles(con[CONSECUTIVO])} ·"
             f" NIT: {rc._miles(con[NIT])}"
         )
+        cortes = Counter(c for h in hojas for c in h.get("corte") or ())
+        if cortes:
+            L.append(
+                "  fecha de corte (día 1 del mes), no la del día: "
+                + " · ".join(
+                    f"la {c[9:]} en {rc._miles(n)} hoja{'s' if n > 1 else ''}"
+                    for c, n in sorted(cortes.items())
+                )
+            )
         de = Counter()
         for h in hojas:
             de.update(h["cuantos"])
@@ -889,6 +952,12 @@ def armar_resumen(
             f" {rc._miles(sum(1 for x in rad if len(x['radicaciones']) > 1))} · con más de un"
             f" consecutivo: {rc._miles(sum(1 for x in rad if len(x['consecutivos']) > 1))}"
         )
+        con_corte = sum(1 for x in rad if x["cortes"])
+        if con_corte:
+            L.append(
+                "  con una fecha de corte además (no cuenta como radicación):"
+                f" {rc._miles(con_corte)}"
+            )
         tramos = Counter(
             _tramo((x["radicaciones"][0] - x["recepciones"][0]).days)
             if x["recepciones"]
@@ -958,6 +1027,8 @@ def armar_resumen(
     L.append("  - Una glosada que no aparece no prueba que no se radicó (GC-06): puede estar")
     L.append("    en una hoja sin títulos, en una que falta leer o en un archivo que no se bajó.")
     L.append("  - Un renglón sin NIT puede ser de otra IPS con el mismo número: va aparte.")
+    L.append("  - Una columna con casi todas sus fechas el día 1 del mes se toma como fecha de")
+    L.append("    corte de un informe, no como el día de la radicación: va aparte.")
     L.append("  - Las columnas se reconocen por las palabras de su título: se revisa a mano una")
     L.append("    muestra, en la hoja Hojas_de_radicacion del Excel.")
     return "\n".join(L) + "\n"
@@ -1017,6 +1088,7 @@ def exportar(
                 "lo que dice la celda de recepción",
                 "fecha de radicación",
                 "lo que dice la celda de radicación",
+                "fecha de corte (día 1 del mes; no es la radicación)",
                 "consecutivo de radicación",
                 "lo que dice el renglón",
             ],
@@ -1034,6 +1106,7 @@ def exportar(
                     r["recepcion_texto"],
                     f"{r['radicacion']:%d/%m/%Y}" if r["radicacion"] else "",
                     r["radicacion_texto"],
+                    f"{r['corte']:%d/%m/%Y}" if r.get("corte") else "",
                     r["consecutivo"],
                     r["texto"],
                 ]
@@ -1057,6 +1130,7 @@ def exportar(
                 "columna del consecutivo",
                 "columna del NIT",
                 "cómo van las fechas",
+                "fecha de corte (día 1 del mes), no la del día",
                 "renglones con una factura reclamada",
                 "de la Clínica",
                 "de otra IPS",
@@ -1076,6 +1150,7 @@ def exportar(
                     _titulo_de(h, CONSECUTIVO),
                     _titulo_de(h, NIT),
                     h["forma"],
+                    " · ".join(h.get("corte") or ()),
                     h["pedidos"],
                     h["cuantos"][DE_LA_CLINICA],
                     h["cuantos"][DE_OTRA_IPS],

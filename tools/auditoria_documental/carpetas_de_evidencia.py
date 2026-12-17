@@ -28,8 +28,9 @@ QUÉ HACE, de cada glosada (con --todas, de cada factura reclamada):
      RADICACION_DE_COMPARTA_AUDITORIA: los renglones con el NIT de la Clínica, con la fecha
      de radicación, la de recepción y el consecutivo. Los renglones con el mismo número y
      el NIT de otra IPS no son de esta factura: no van en la carpeta, solo se cuentan (el
-     17-12-2026 eran 62.030 de 77.481). Con --conciliacion, también la fecha que anotó la
-     Clínica en su hoja ESCANER.
+     17-12-2026 eran 62.030 de 77.481). Una fecha de corte (una columna con casi todas sus
+     fechas el día 1 del mes) va aparte y no cuenta como radicación. Con --conciliacion,
+     también la fecha que anotó la Clínica en su hoja ESCANER.
 2. Le arma una carpeta en
    10_INFORMES_POR_FACTURA\\EVIDENCIA_POR_FACTURA_<fecha>\\<grupo>\\<factura>, con:
    - la copia de cada PDF distinto y de cada archivo con su número, una sola vez aunque esté
@@ -97,7 +98,7 @@ import que_trae_el_origen as qo  # noqa: E402
 import radicacion_comparta as rd  # noqa: E402
 import relacionar as rl  # noqa: E402
 
-VERSION = "2026-12-17"
+VERSION = "2026-12-17.2"
 
 CARPETA = "10_INFORMES_POR_FACTURA"
 TOPE_MB = 500  # un archivo más grande no se copia: la ficha dice dónde está
@@ -516,6 +517,7 @@ def radicacion_de(x: dict, del_escaner: list[tuple] | None, con_escaner: bool) -
         "radicaciones": radicaciones,
         "recepciones": recepciones,
         "consecutivos": sorted({e["consecutivo"] for e in clinica if e["consecutivo"]}),
+        "cortes": sorted({e["corte"] for e in clinica if e.get("corte")}),
         "escaner": rd.frente_al_escaner(radicaciones, del_escaner) if con_escaner else None,
         "escaner_recepcion": (
             rd.frente_al_escaner(recepciones, del_escaner) if con_escaner else None
@@ -537,6 +539,10 @@ def _la_radicacion(rad: dict, x: dict) -> list[str]:
         L.append(f"  fecha de recepción: {_fechas(rad['recepciones'])}")
     if rad["consecutivos"]:
         L.append(f"  consecutivo de radicación: {' · '.join(rad['consecutivos'])}")
+    if rad["cortes"]:
+        L.append(f"  fecha de corte de un informe de Comparta: {_fechas(rad['cortes'])}")
+        L.append("    (su columna trae casi todas las fechas el día 1 del mes: no es el día en que")
+        L.append("    se radicó, y no cuenta como radicación)")
     esc = rad["escaner"]
     if esc is not None:
         if esc["estado"] == rd.NO_ESTA:
@@ -714,6 +720,7 @@ TITULOS = [
     "fecha de radicación de Comparta",
     "consecutivo de radicación",
     "fecha de recepción de Comparta",
+    "fecha de corte de un informe (día 1 del mes; no es la radicación)",
     "fecha de la hoja ESCANER (Clínica)",
     "ESCANER frente a la radicación",
     "renglones de otra IPS con el mismo número (no van)",
@@ -738,13 +745,14 @@ TITULOS = [
 def _de_la_radicacion(rad: dict | None) -> list:
     """Las columnas de la radicación en el índice (vacías si no se usó el NAS)."""
     if rad is None:
-        return ["", "", "", "", "", "", ""]
+        return ["", "", "", "", "", "", "", ""]
     esc = rad["escaner"]
     return [
         rad["estado"],
         _fechas(rad["radicaciones"]),
         " · ".join(rad["consecutivos"]),
         _fechas(rad["recepciones"]),
+        _fechas(rad["cortes"]),
         "" if esc is None else esc["texto"] or esc["estado"],
         "" if esc is None else rd._dias(esc),
         rad["de_otra_ips"],

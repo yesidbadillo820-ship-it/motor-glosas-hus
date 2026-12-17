@@ -121,3 +121,6 @@ como evidencia, y les habría dado carpeta a facturas que no tienen más que eso
   versión 2026-12-17, porque la primera no se llegó a fusionar.
 - (17-12, en la tarde) `tests/test_tools/test_carpetas_de_evidencia_auditoria.py`: 20 pruebas
   (5 nuevas); el NAS de prueba lleva las hojas de radicación de las pruebas del cruce.
+- (17-12, en la tarde) `carpetas_de_evidencia.py` versión 2026-12-17.2: la fecha de corte de un
+  informe va aparte en la ficha y en el índice, y no cuenta como radicación (ver la nota de la
+  radicación). Una prueba más: 21.

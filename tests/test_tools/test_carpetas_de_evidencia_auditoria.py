@@ -17,7 +17,9 @@ Lo que se comprueba aquí, con carpetas inventadas (ninguna factura ni paciente 
 - (17-12, con el cruce de radicación de Yesid: 62.030 de 77.481 renglones eran de otra IPS)
   la radicación de Comparta va en la ficha, solo con los renglones con el NIT de la Clínica;
   los de otra IPS no van ni dan carpeta, y los sin NIT van aparte, para revisar; con
-  --conciliacion, la fecha de la hoja ESCANER; y si al bloque 3 le faltan hojas, se dice.
+  --conciliacion, la fecha de la hoja ESCANER; y si al bloque 3 le faltan hojas, se dice;
+- la fecha de corte de un informe (una columna con casi todas sus fechas el día 1 del mes) va
+  aparte en la ficha y en el índice, y no cuenta como radicación.
 """
 
 from __future__ import annotations
@@ -40,7 +42,14 @@ import radicacion_comparta as rd  # noqa: E402
 
 from .test_leer_soportes_auditoria import _pdf_de_paginas, _png  # noqa: E402
 from .test_que_trae_el_origen_auditoria import _con_el_nas, _correr  # noqa: E402
-from .test_radicacion_comparta_auditoria import _CSV, _radicacion, _sin_nit, _zip  # noqa: E402
+from .test_radicacion_comparta_auditoria import (  # noqa: E402
+    _CSV,
+    _con_la_radicacion,
+    _informe_de_corte,
+    _radicacion,
+    _sin_nit,
+    _zip,
+)
 from .test_relacionar_auditoria import _foto  # noqa: E402
 from .test_sellos_radicacion_auditoria import _libro as _libro_de_conciliacion  # noqa: E402
 
@@ -532,3 +541,23 @@ def test_el_piloto_arma_una_y_dice_cuanto_seria_con_todas(auditoria):
         "  4 archivos pasan de 0 MB: no se copiarían, y la ficha diría dónde están"
         in texto.splitlines()
     )
+
+
+def test_la_fecha_de_corte_va_aparte_en_la_ficha(tmp_path, ocr):
+    """Con el informe de Comparta que trae el día 1 del mes en toda su columna «FECHA
+    RADICA»: la ficha da las fechas de radicación sin esas, y las dice aparte."""
+    destino, _nas = _con_la_radicacion(tmp_path, {"INFORME_CORTE.xlsx": _informe_de_corte()})
+    _texto, raiz, filas = _carpetas(destino)
+    g = _parte(_ficha(raiz, "A_Con_soportes", "150000"), "LA RADICACIÓN, SEGÚN LAS HOJAS DE")
+    assert "  fecha de radicación: 24/09/2021 · 30/09/2021" in g.splitlines()
+    assert "  fecha de recepción: 20/09/2021" in g.splitlines()
+    assert "  fecha de corte de un informe de Comparta: 01/12/2019 · 01/01/2020 · 01/09/2021" in g
+    assert "  renglones con el NIT de la Clínica: 7" in g, "los del informe también se muestran"
+    p = _parte(_ficha(raiz, "A_Con_soportes", "139632"), "LA RADICACIÓN, SEGÚN LAS HOJAS DE")
+    assert f"  lo que dicen: {rd.SOLO_CORTE}" in p
+    assert "fecha de radicación:" not in p
+    f = _de(filas, "150000")
+    assert f["fecha de radicación de Comparta"] == "24/09/2021 · 30/09/2021"
+    corte = "fecha de corte de un informe (día 1 del mes; no es la radicación)"
+    assert f[corte] == "01/12/2019 · 01/01/2020 · 01/09/2021"
+    assert _de(filas, "139632")["radicación, según las hojas de Comparta"] == rd.SOLO_CORTE

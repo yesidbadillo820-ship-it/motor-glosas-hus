@@ -1892,6 +1892,21 @@ segundo lugar y ninguna en el primero, van con el mes primero. Si no, con el dí
 como se escribe aquí. Lo que no es una fecha entre 2000 y 2030 no se adivina: queda el texto
 de la celda.
 
+**Las fechas de corte (versión 2026-12-17.2, del 17-12 en la tarde).** La revisión del cruce
+de las 13:45 mostró 92 glosadas con una primera «radicación» el día 1 del mes: el 01/11/2019,
+el 01/12/2019 o el 01/01/2020. Salían de 3 hojas con la columna «FECHA RADICA», y en 90 de
+ellas la hoja ESCANER traía su otra fecha. Yesid pidió arreglarlo en este chat: «Arréglelo
+aquí». Desde esta versión, una columna de radicación o de recepción es la fecha de corte de un
+informe (el mes) si en esa hoja trae al menos 5 fechas y al menos el 80 % caen el día 1 del mes.
+Entonces:
+- no cuenta como radicación ni como recepción, ni en los años ni en las fechas más comunes;
+- va aparte en el Excel: en `Glosadas` y `Sin_la_81` («fecha de corte de un informe…»), en
+  `Renglones` y en `Hojas_de_radicacion`;
+- una glosada que con el NIT de la Clínica solo tiene esa fecha queda como «solo con una
+  fecha de corte (día 1 del mes)»;
+- con menos de 5 fechas no se decide, porque una radicación de verdad también puede caer el
+  día 1.
+
 **Qué entrega:**
 - `RADICACION_DE_COMPARTA_<fecha>.xlsx` en `08_CRUCE_DEMANDA_FACTURAS_SOPORTES`, con estas
   hojas:
@@ -2037,8 +2052,10 @@ versión 2026-12-17). Es el `INFORME_POR_FACTURA` de GC-05, y va en `10_INFORMES
      - **la radicación de Comparta:** si la radicó, la fecha de radicación y la de recepción,
        el consecutivo, y cada renglón con el NIT de la Clínica, con el archivo y la hoja de
        Comparta donde está y su huella SHA-256. Esos archivos no se copian, porque son hojas
-       de cientos de miles de renglones: la ficha dice dónde están. Con `--conciliacion`,
-       también la fecha de la hoja ESCANER de la Clínica y si es la misma;
+       de cientos de miles de renglones: la ficha dice dónde están. La fecha de corte de un
+       informe (una columna con casi todas sus fechas el día 1 del mes) va aparte y no cuenta
+       como radicación. Con `--conciliacion`, también la fecha de la hoja ESCANER de la Clínica
+       y si es la misma;
      - los demás renglones de las hojas de cálculo del NAS (en esas no se mira el NIT, y la
        ficha lo dice);
      - lo reclamado, lo que está en juego, lo que dijo Comparta en el recurso y el grupo en
