@@ -51,8 +51,14 @@ SOAT como ejemplo de cómo debe quedar.
     Si X: no existe en el PC, se busca la misma carpeta en Z:.
 
   Busca por nombre, por fecha (enero a marzo de 2026) y por dentro de los Excel
-  (facturas 381744, 414638, 420099 y 445477, y el acta AC000639). Se probó con
-  PowerShell 7 sobre una carpeta armada a propósito, no en el PC.
+  (facturas 381744, 414638, 420099 y 445477, y el acta AC000639). No cuenta lo
+  armado el 18-12 (la carpeta y el ZIP «ACTAS 709 Y 720 DISPENSARIO MEDICO») ni
+  la carpeta donde deja su resultado: sin eso, las actas armadas salían como
+  «encontradas». Se probó con PowerShell 7 sobre una carpeta armada a propósito,
+  con la entrega del 18-12 copiada en Documents y el ZIP en Downloads; no en el PC.
+- **Los avales son correos**, así que no están en el disco sino en el buzón de
+  quien concilió en enero y febrero. En el chat se dieron los textos para
+  buscarlos en el correo, y los textos para pedirlos si no aparecen.
 - **Lo más probable es que los originales sí estén en el PC**:
   - la 720 la subió Yesid a un chat en julio
     («ACTA_SINAC_N_720__ESE_HUS__DISPENSARIO_MEDICO.xlsm», ver
