@@ -786,16 +786,28 @@ conexiones.
   y en el servidor a las 11:53 (arriba).
 - **Las 5 sin GI ($ 26.816.754, vencidas):** que Yesid diga si alguna se contestó por fuera.
   Si no, quedan sin respuesta.
-- **Las 4 carpetas que faltan (5781, 5782, 5794 y 5795).** Se arman con «Ya las radiqué:
-  marcarlas con un GI», en la pestaña «Por entidad» de «Radicar respuestas a glosas» (menú 3 · Enviar; guía 4.13), porque no envía nada. Va una
-  factura por vez, con el GI y la fecha del control y la evidencia:
-  - PPL 577048: GI-33-5782, 01/12. Evidencia: el PDF y un ZIP con los CSV de SIAIS, porque
-    no admite CSV;
-  - POSITIVA 573099: GI-33-5794, 01/12. Evidencia: el `ESTADO DE GLOSA INICIAL` y el Excel
-    de respuestas;
-  - BOLÍVAR y SEGUROS DEL ESTADO no tienen constancia del envío: lo decide Yesid.
+- **Las 4 carpetas que faltan (5781, 5782, 5794 y 5795).** Yesid pidió el 18-12 «Armar PPL y
+  POSITIVA», que son las que tienen evidencia. Se arman con **«Marcar radicada» de la Bandeja**
+  (G-58), no con «Ya las radiqué» de «Por entidad»:
+  - «Ya las radiqué» (`radicar_por_entidad.lo_que_frena`) no deja pasar un escrito NO LISTO, y
+    necesita el PDF radicable del escrito. Estas dos se contestaron por fuera del motor;
+  - «Marcar radicada» acepta la glosa sin respuesta en el motor, con un motivo (PN-69). Después
+    pide el GI y la evidencia (`/glosas/{id}/carpeta-gi`), y arma `Documentos\<GI>`;
+  - ni la PPL («… LA PREVISORA S.A. PPL 2024», sin «FOMAG») ni POSITIVA tienen robot en el motor
+    (`radicacion_eps._PISTAS_PORTAL`), así que esa ventana no envía nada.
 
-  Si la ventana no las deja pasar (NO LISTO o sin respuesta), se mira con lo que diga.
+  Qué va en cada una:
+  - PPL 577048: GI-33-5782-2026, fecha 01/12/2026. Evidencia: `HUS0000577048.pdf` y los CSV
+    de SIAIS, en un ZIP, porque la ventana no recibe CSV;
+  - POSITIVA 573099: GI-33-5794-2026, fecha 01/12/2026. Evidencia: `ESTADO DE GLOSA INICIAL
+    HUS573099.pdf` y `RESPUESTAS_POSITIVA_HUS0000573099.xlsx`. Si el estado del portal dice
+    otra fecha, se avisa antes de seguir, porque el control dice 01/12;
+  - en «N° de radicado de la entidad» va el número del portal, si la evidencia lo trae. Si no,
+    el GI, como hace el motor con el correo cuando la entidad no da número. Esto lo propuso
+    Claude;
+  - después se suben con `MIS_GI_PENDIENTES.py --sin-control --solo GI-33-5782-2026
+    GI-33-5794-2026`, primero el ensayo.
+  - BOLÍVAR y SEGUROS DEL ESTADO no tienen constancia del envío: lo decide Yesid.
 - La HUS0000581265 de SANITAS (de MARICELA ROJAS en el control, GI-25-5864 del 14-12) salió
   otra vez el 17-12 en el correo del GI-33-5785. Que Yesid vea si SANITAS recibió dos
   respuestas para esa factura.
