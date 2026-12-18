@@ -29,6 +29,18 @@ y todo queda anotado. Lo que cambia para el área:
 Lo que NO cambia: el agente sigue sin enviar, sin radicar y sin dejar nada RESPONDIDA. La
 procedencia de la glosa (si la entidad tiene o no razón) todavía no la dice: es la Fase 2.
 
+De paso, el 18-12: **una prueba del robot del SIMED que dependía del reloj.** La batería de
+esta fase salió ROJA por una sola prueba, que no es del agente:
+`test_con_la_subida_de_antes_sale_el_mensaje_del_trabajo_76`. Ya había fallado el 17-12 en la
+batería de la Fase 0. La prueba imitaba un cargador que arranca 1,2 segundos tarde. Con la
+máquina ocupada por la batería, el robot puso el archivo después de esos 1,2 segundos. Para
+entonces el cargador ya escuchaba, y la subida salió bien cuando la prueba esperaba la
+falla del trabajo #76. Lo dice la misma falla: la función devolvió vacío, y eso solo
+pasa si el botón se dejó oprimir. Ahora el cargador de mentiras despierta con el primer
+archivo que le ponen. Ese archivo no le llega y el segundo sí, que es lo mismo que pasó en
+el PC, sin depender de la hora. La otra prueba del cargador tardío tenía la misma carrera y
+quedó igual. Las 10 pasan, también con la máquina cargada a propósito.
+
 #### PENDIENTE
 
 - Probar el flujo completo con una glosa real en el PC (criterio de salida de la Fase 1),
@@ -62,3 +74,6 @@ procedencia de la glosa (si la entidad tiene o no razón) todavía no la dice: e
 - `app/api/routers/agente_trabajos.py` (nuevo) y su registro en `app/arranque/rutas.py`.
 - Pruebas: `tests/test_services/test_agente_fase1_nucleo.py`,
   `tests/test_api/test_agente_trabajos.py`.
+- `tests/test_tools/test_simed_sube_el_pdf.py` (18-12): el cargador «tarde» ya no es
+  `setTimeout(iniciar, 1200)` sino `_ARRANCA_TARDE` (despierta con el primer `change`
+  del campo, `{once: true}`). Ninguna prueba depende ya de esos 1,2 s.
