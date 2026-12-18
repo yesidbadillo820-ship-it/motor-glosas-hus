@@ -76,21 +76,22 @@ chat ya no hacen falta.
 - **El error que encontraron:** dos columnas se llamaban «Factura», la del número y la de la marca
   ✓ o ✗, y eso ya estaba en el Excel que se entregó por el chat. La de la marca se llama ahora
   «Factura y detalle», y el Excel del chat se volvió a mandar corregido.
+- **El PR #1571:** la batería dio VERDE (41.452 pruebas pasan; cobertura 88,59 %). Yesid lo fusionó
+  el 18-12.
+
+**Con la herramienta, de verdad (18-12, 09:54).** Yesid la corrió en el PC con `--copia-en`, y dio
+lo mismo que la corrida de las 08:59, en cada respuesta y peso por peso:
+- con la 8.1, SÍ 397, SÍ con la Clínica 127, EN PARTE 1.046 + 95, POR REVISAR 1 y NO SE
+  ENCONTRÓ 75: son las 1.741 glosadas y suman los $325.304.839 en juego;
+- sin la 8.1, YA RECONOCIDA 61 y DEPENDE DE LOS PAGOS 2.593: suman $238.075.202, lo que falta
+  para los $585.828.601 reclamados.
+
+Los 17 hallazgos dieron lo mismo que el 17-12. Los dos Excel quedaron en E: «igual, por su huella».
 
 #### PENDIENTE
 
-- **Yesid, después de fusionar el PR** (PowerShell, sesión normal, sin administrador):
-
-  ```
-  cd C:\motor-glosas\repo
-  .\tools\autodeploy_motor_local.cmd YA
-  .\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --copia-en "E:\NAS_COMPARTA\SOPORTES"
-  ```
-
-  Pegar en el chat el RESUMEN_PARA_EL_CHAT_MATRICES, para revisar que las cifras de lo que se
-  puede subsanar sean las de la corrida de las 08:59.
-- **Antes, de lo de ayer:** correr el comando que quita la copia de D: (en la guía) y pegar la
-  última línea.
+- **De lo de ayer:** correr el comando que quita la copia de D: (en la guía) y pegar la última
+  línea.
 
 #### LO QUE SIGUE
 
@@ -104,7 +105,8 @@ chat ya no hacen falta.
 - `docs/DECISIONES_DEL_AUDITOR.md`: GC-14.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`:
   - la sección «Lo que se puede subsanar, factura por factura», con «En el motor, y fácil de leer»;
-  - el comando de las matrices con `--copia-en`.
+  - el comando de las matrices con `--copia-en`;
+  - «Con la herramienta, de verdad (18-12, 09:54)», después de fusionar el PR #1571.
 - `tools/auditoria_documental/subsanar_factura_por_factura.py` (nuevo, versión 2026-12-18).
 - `tools/auditoria_documental/matrices_de_la_auditoria.py` (versión 2026-12-18):
   - `MATRICES["subsanar"]` y la opción `--copia-en`;

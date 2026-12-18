@@ -2391,6 +2391,27 @@ Las cifras salen en el RESUMEN_PARA_EL_CHAT_MATRICES. Con los datos de verdad de
 - Las pruebas encontraron un error en el Excel que se entregó por el chat: dos columnas se llamaban
   «Factura», la del número y la de la marca. Se arregló llamando a la segunda «Factura y detalle».
 
+**Con la herramienta, de verdad (18-12, 09:54).** Yesid la corrió en el PC después de fusionar el
+PR #1571, con `--copia-en`. Tomó las mismas seis fuentes del 17-12 y dio lo mismo que la corrida de
+las 08:59, en cada respuesta y peso por peso:
+- **con la 8.1:**
+  - SÍ, 397 ($27.008.491);
+  - SÍ con el archivo de la Clínica, 127 ($20.509.607);
+  - EN PARTE, 1.046 con prueba de recibo ($267.242.041) y 95 con solo la factura ($4.564.700);
+  - POR REVISAR, 1 ($30.900);
+  - NO SE ENCONTRÓ, 75 ($5.949.100).
+
+  Son las 1.741 glosadas, y suman los $325.304.839 en juego.
+- **sin la 8.1:**
+  - YA RECONOCIDA, 61 ($8.372.770 reclamados);
+  - DEPENDE DE LOS PAGOS, 2.593 ($229.702.432).
+
+  Son las 2.654 restantes, y suman los $238.075.202 que faltaban para los $585.828.601 reclamados.
+
+Ninguna factura quedó en las razones 2, 3 y 11.
+
+Los 17 hallazgos dieron lo mismo que el 17-12, y los dos Excel quedaron en E: «igual, por su huella».
+
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
 Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».
