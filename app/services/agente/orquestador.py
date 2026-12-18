@@ -44,6 +44,7 @@ from app.services.agente import (
     planificador,
     procedencia,
     repositorio,
+    verificador,
 )
 from app.services.agente.ejecutor import Ejecutor
 from app.services.agente.estado import EstadoTrabajo
@@ -391,6 +392,7 @@ def _nota_para_revision(
     veredicto: dict[str, Any],
     previa: Optional[str],
     inventadas: int = 0,
+    bloqueos: int = 0,
 ) -> str:
     nota = (
         "Agente de bandeja: respuesta preparada para revisión humana "
@@ -406,6 +408,8 @@ def _nota_para_revision(
         nota += " El motor no alcanzó a calificarlo; revíselo antes de liberarlo."
     if inventadas:
         nota += f" OJO: el borrador cita {inventadas} artículo(s) que no existen."
+    if bloqueos:
+        nota = f"NO LIBERAR TODAVÍA ({bloqueos} bloqueo(s) del verificador). " + nota
     return _con_la_nota_de_antes(nota, previa)
 
 
@@ -459,6 +463,11 @@ def _guardar_borrador(
     ajenos = huella.bloquear_y_comparar(ctx.db, g, retrato)
     if ajenos:
         return {"guardado": False, "campos_cambiados": ajenos}
+    # MG-25 (Fase 3): el agente nunca deja plata aceptada que no estaba. Si el borrador
+    # trae más de lo aceptado antes, se queda lo de antes (el verificador lo dice).
+    borrador = dict(borrador)
+    if float(borrador.get("valor_aceptado") or 0) > float(retrato.get("valor_aceptado") or 0):
+        borrador["valor_aceptado"] = retrato.get("valor_aceptado")
     cambiados = huella.poner(g, borrador)
     g.estado = _estado_para_revision(retrato.get("estado"))
     g.workflow_state = ESTADO_CUARENTENA
@@ -603,6 +612,8 @@ class _EnCurso:
     procedencia: Optional[Procedencia] = None
     normativa: Optional[dict[str, Any]] = None
     ids: dict[str, list[int]] = field(default_factory=dict)
+    factura: Any = None
+    tarifa: Optional[dict[str, Any]] = None
 
     def pasar(self, nuevo: EstadoTrabajo) -> None:
         repositorio.pasar(self.trabajo, nuevo, self.transiciones)
@@ -695,10 +706,10 @@ async def _preparar(
     t.pasar(EstadoTrabajo.VALIDANDO)
     t.leida = await t.ejecutor.correr("leer_glosa")
     t.pasar(EstadoTrabajo.PLANIFICANDO)
-    factura = await t.ejecutor.correr("leer_factura")
+    t.factura = await t.ejecutor.correr("leer_factura")
     motivo = await t.ejecutor.correr("analizar_motivo_eps")
-    evidencia.de_la_glosa(t.registro, t.leida, factura)
-    t.plan = planificador.armar_plan(t.leida, factura, motivo)
+    evidencia.de_la_glosa(t.registro, t.leida, t.factura)
+    t.plan = planificador.armar_plan(t.leida, t.factura, motivo)
     if not t.plan.datos_suficientes:
         return _datos_insuficientes(t)
 
@@ -714,7 +725,7 @@ async def _preparar(
     # auditor igual sabe si la glosa llegó tarde o qué contrato regía.
     oportunidad = await t.ejecutor.correr("revisar_oportunidad")
     contrato = await t.ejecutor.correr("buscar_contrato")
-    tarifa = await t.ejecutor.correr("buscar_tarifa")
+    tarifa = t.tarifa = await t.ejecutor.correr("buscar_tarifa")
     t.normativa = await t.ejecutor.correr("buscar_normativa", causales=list(t.leida.causales))
     precedente = await t.ejecutor.correr("buscar_precedente")
     t.ids = evidencia.de_las_fuentes(
@@ -761,6 +772,20 @@ async def _preparar(
     )
     inventadas = (await t.ejecutor.correr("verificar_citas")).get("no_existen") or []
     t.verificacion["citas_que_no_existen"] = inventadas
+    # Fase 3: lo que impide liberar el borrador y lo que hay que mirar (sin IA).
+    t.verificacion.update(
+        verificador.verificar(
+            borrador=borrador,
+            glosa=t.leida,
+            factura=t.factura,
+            validacion=t.verificacion,
+            citas_inventadas=inventadas,
+            valores_conocidos=[
+                (t.tarifa or {}).get(k)
+                for k in ("valor_facturado", "valor_pactado", "valor_reconocido")
+            ],
+        )
+    )
     veredicto = {
         "estado": t.verificacion.get("veredicto") or "SIN_CALIFICAR",
         "motivos": int(t.verificacion.get("motivos") or 0),
@@ -793,7 +818,12 @@ async def _preparar(
     # Etapa 8: el guardado, con la única herramienta que escribe.
     t.pasar(EstadoTrabajo.VERIFICANDO)
     nota = _nota_para_revision(
-        t.revision, leidos, veredicto, retrato.get("nota_workflow"), inventadas=len(inventadas)
+        t.revision,
+        leidos,
+        veredicto,
+        retrato.get("nota_workflow"),
+        inventadas=len(inventadas),
+        bloqueos=len(t.verificacion.get("bloqueos") or []),
     )
     t.ejecutor.permitir_escritura = True
     try:
@@ -805,7 +835,8 @@ async def _preparar(
     if not guardado.get("guardado"):
         return _cambio_durante_el_analisis(t, list(guardado.get("campos_cambiados") or []))
 
-    riesgo = "alto" if inventadas else _riesgo(veredicto)
+    bloqueos = list(t.verificacion.get("bloqueos") or [])
+    riesgo = "alto" if (inventadas or bloqueos) else _riesgo(veredicto)
     repositorio.registrar_bitacora(
         db,
         g,

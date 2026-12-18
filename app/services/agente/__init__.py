@@ -22,6 +22,10 @@ Se construye por fases (sección 22 del prompt). Este paquete crece con ellas:
   el contrato, la tarifa, las normas vigentes y los precedentes (`fuentes`), dice si la
   glosa parece procedente y por qué (`procedencia`) y arma los argumentos por fuerza
   (`argumentos`). Después de la IA, busca en el borrador artículos que no existen.
+- Fase 3: el verificador y el cuestionario. Antes de guardar, el verificador separa lo
+  que impide liberar el borrador (bloqueos) de lo que hay que mirar (advertencias); el
+  agente nunca deja plata aceptada (MG-25). Lo que falta sale como cuestionario numerado,
+  y el auditor lo contesta en `/agente/trabajos/{id}/responder-faltantes`.
 
 Módulos:
 - `config`: el modo del agente y sus límites.
@@ -40,6 +44,8 @@ Módulos:
 - `fuentes`: plazo, contrato, tarifa, normas, precedentes y citas (Fase 2).
 - `procedencia`: si la glosa parece procedente y por qué; nunca acepta (MG-25).
 - `argumentos`: la matriz de argumentos, por fuerza, con su prueba y su contraargumento.
+- `verificador`: bloqueos y advertencias del borrador, sin IA (Fase 3).
+- `faltantes`: contestar el cuestionario de un trabajo y volver a preparar (Fase 3).
 - `orquestador`: el caso de uso (tomar, revisar soportes, preparar, dejar en revisión).
 
 Reglas que no se negocian (sección 1 del prompt): el agente nunca envía correos, nunca

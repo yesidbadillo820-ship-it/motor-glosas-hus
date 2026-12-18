@@ -191,6 +191,27 @@ se miran a la radicación de la factura, y el resultado lo dice.
 Pruebas: `tests/test_services/test_agente_fase2_procedencia.py` (incluye norma
 derogada, contrato ajeno y cita inventada).
 
+## Fase 3: el verificador y el cuestionario de faltantes (17-12-2026)
+
+- **El verificador** (`verificador.py`) mira el borrador antes de guardarlo, sin
+  IA. **Bloquea** (el borrador queda en la bandeja de aprobación para corregirlo,
+  pero no se puede liberar): la calificación NO LISTO del motor, un artículo que
+  no existe, el valor objetado mal dicho y un borrador que acepta plata.
+  **Advierte**: cifras que no salen de la glosa, un número de documento o de
+  teléfono, y un escrito sin citas con página en causales que se prueban con la
+  historia clínica. La nota del flujo empieza por «NO LIBERAR TODAVÍA» cuando hay
+  bloqueos, y el resultado dice `borrador_listo = false`.
+- **MG-25 en el guardado:** si el borrador trae más plata aceptada que la que
+  había, el agente deja la de antes.
+- **El cuestionario:** lo que falta sale numerado (primero lo que bloquea). El
+  auditor lo contesta en `POST /agente/trabajos/{id}/responder-faltantes` (corre
+  por detrás): el trabajo pasa a OMITIDO con las respuestas (sin el nombre del
+  paciente), se le quita la espera de 24 horas y la glosa se vuelve a preparar.
+- **Sin reparaciones automáticas** (lo propuso Claude): otra llamada a la IA para
+  corregir cuesta en cada glosa, y ese gasto lo decide Yesid.
+
+Pruebas: `tests/test_services/test_agente_fase3_verificador.py`.
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y
