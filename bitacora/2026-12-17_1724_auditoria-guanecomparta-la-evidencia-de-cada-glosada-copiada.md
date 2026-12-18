@@ -55,18 +55,18 @@ ENVIO LA CLINICA», y enseguida «esto damelo en excel».
 - **Lo nuevo:** de las 605 glosadas sin fecha en la hoja ESCANER, 601 traen «NO REPORTA» y 4
   tienen la fecha mal escrita.
 
+**El informe, actualizado (18-12).** Yesid pidió «Actualizar el informe». Se entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261218.docx` (14 páginas, con la fecha del día por
+GC-10), con la ruta nueva de las carpetas, las matrices y los dos Excel como hechos, el plan sin
+las matrices y lo de H14, H16 y las 601 «NO REPORTA». El detalle está en la guía, en «El informe
+del 18-12». Cada cambio se comprobó en el Word y en su vista en PDF.
+
 #### PENDIENTE
 
 - **Yesid:** correr el comando que quita la copia de D: (en la guía) y pegar la última línea:
   LISTO, OJO o NO SE BORRO NADA.
-- **El informe del 17-12, cuando Yesid lo pida:**
-  - poner la ruta nueva de las carpetas en el punto 9 de lo esencial, en el apartado 5.10 y en
-    el anexo B;
-  - dar por hechas en el anexo B las matrices, el Excel de factura por factura y el Excel por
-    origen;
-  - quitar del plan el punto 9 (armar las matrices) y poner en su lugar mirar las 4 aceptadas
-    de más (H16);
-  - sumar lo de H14 (los $3.021.437 de la sábana del recurso) y lo de H16 (las 61 aceptadas).
+- **Yesid:** guardar el informe del 18-12 en `11_INFORMES_CONSOLIDADOS` en lugar del del 17-12,
+  y llenar `[nombre]` y `[destinatario]` en la portada.
 
 #### LO QUE SIGUE
 
@@ -80,4 +80,5 @@ ENVIO LA CLINICA», y enseguida «esto damelo en excel».
 - `docs/DECISIONES_DEL_AUDITOR.md`: GC-12 (con la copia de D: que se quita) y GC-13.
 - `docs/AUDITORIA_GUANE_COMPARTA.md`:
   - la sección «La copia de la evidencia en `E:\NAS_COMPARTA\SOPORTES`», con los dos comandos;
-  - la sección «La evidencia por origen, en Excel».
+  - la sección «La evidencia por origen, en Excel»;
+  - el párrafo «El informe del 18-12» y la fila «6 a 11» del estado.

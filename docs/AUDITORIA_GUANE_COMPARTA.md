@@ -43,7 +43,7 @@ antes de calificar, no de memoria.
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
 | Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`), **corrido a las 09:24, preliminar:** Comparta radicó 1.061 de las 1.741 glosadas ($268.215.412 de $325.304.839), y a esa hora el bloque 3 seguía sin leer las mismas 467 hojas. Abajo, en «El NAS de Comparta como origen 5». |
-| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 17-12 reúne todo hasta ese día y reemplaza a los anteriores.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 18-12 reúne todo hasta ese día y reemplaza a los anteriores.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -900,6 +900,18 @@ chat y no se guardaron ahí. Se armó con esta guía y las notas, y se entregó
 
 Cada número se buscó en sus fuentes antes de entregarlo. Detalle en
 `bitacora/2026-12-17_1621_auditoria-guane-comparta-el-informe-ejecutivo-del-17-12.md`.
+
+**El informe del 18-12.** Yesid pidió actualizarlo («Actualizar el informe»), y se entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261218.docx`, de 14 páginas, que reemplaza al del 17-12
+(GC-10). Cambia en esto:
+- las carpetas de evidencia están en `E:\NAS_COMPARTA\SOPORTES` (GC-12), en el punto 9 de lo
+  esencial, en el apartado 5.10 y en el anexo B;
+- el anexo B da por hechas las matrices, el Excel de factura por factura y el Excel por origen
+  (GC-13);
+- el plan ya no trae armar las matrices, y en su lugar trae mirar las 4 aceptadas de más (H16);
+- suma lo de H14 (en la sábana del recurso, lo glosado y lo reclamado difieren solo en
+  $3.021.437), lo de H16 (las 61 aceptadas) y las 601 «NO REPORTA» de la hoja ESCANER, con sus
+  fuentes en el anexo A.
 
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
