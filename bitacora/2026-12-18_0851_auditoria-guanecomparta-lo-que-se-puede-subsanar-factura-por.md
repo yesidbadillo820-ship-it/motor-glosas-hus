@@ -21,10 +21,21 @@ un programa y lo corre.
 - En la prueba se arregló que el programa no corría en Python 3.11: tenía tildes dentro de las
   llaves de un texto con variables.
 
+**Todas las reclamadas.** Yesid pidió enseguida: «y tambien quiero todas las facturas no solo las
+que hablan de la glosa 18.1» (la 8.1). Se le dio otro comando, con el programa
+`subsanar_todas_las_facturas_20261218.py`, que trae las 4.395.
+- En las que no tienen la 8.1 la resolución no habla de soportes. Salen como «YA RECONOCIDA EN
+  EL RECURSO», «DEPENDE DE LOS PAGOS» o «POR REVISAR SU GLOSA».
+- Cada una va con lo que dicen las dos sábanas, su PDF, su radicación y sus archivos.
+- Se probó con el caso inventado, que trae dos con la 8.1 y dos sin ella. No sacó ningún nombre
+  de paciente.
+
 #### PENDIENTE
 
-- **Yesid:** correr el comando y pegar en el chat el resumen que sale en pantalla, para revisar
-  que las cifras cuadren con el informe del 18-12.
+- **Yesid:** correr el comando de las 4.395 (el de solo las glosadas ya no hace falta) y pegar en
+  el chat el resumen que sale en pantalla. Con eso se revisa que las cifras cuadren con el informe
+  del 18-12: 4.395 reclamadas por $585.828.601, 1.741 con la 8.1 ($325.304.839 en juego), 61
+  aceptadas por $7.701.420 y $230.373.782 no aceptados en las que no tienen la 8.1.
 - **Antes, de lo de ayer:** correr el comando que quita la copia de D: (en la guía) y pegar la
   última línea.
 

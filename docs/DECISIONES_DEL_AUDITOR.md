@@ -10323,6 +10323,17 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
     - el 18-12 lo sacó un programa dado por el chat, que quedó en
       `13_HERRAMIENTAS_Y_SCRIPTS\subsanar_factura_por_factura_20261218.py`. Usa el cruce de
       `matrices_de_la_auditoria.py`. Falta pasarlo a `tools\MATRICES_AUDITORIA.cmd`, con su prueba.
+  - **Todas las facturas, no solo las de la 8.1.** El mismo día pidió: «y tambien quiero todas las
+    facturas no solo las que hablan de la glosa 18.1» (la 8.1).
+    - → *Sin preguntar:* el Excel trae las 4.395 reclamadas.
+    - *Lo aplicó Claude:* en las que no tienen la 8.1 la resolución no habla de soportes. Salen
+      con su motivo:
+      - «YA RECONOCIDA EN EL RECURSO»;
+      - «DEPENDE DE LOS PAGOS», porque Comparta las da por pagadas o le queda un saldo menor;
+      - «POR REVISAR SU GLOSA».
+
+      Cada una va con lo que dicen las dos sábanas, su PDF, su radicación y sus archivos. Lo saca
+      `13_HERRAMIENTAS_Y_SCRIPTS\subsanar_todas_las_facturas_20261218.py`.
   *(18-12-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
   - Yesid aprobó hacerlas después del informe: «Sí, después del informe».

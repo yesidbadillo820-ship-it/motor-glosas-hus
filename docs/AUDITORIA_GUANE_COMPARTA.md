@@ -2331,6 +2331,20 @@ los orígenes. Se probó con el caso inventado de las pruebas de las matrices, t
 lo deja PowerShell (UTF-8 con BOM), y no sacó ningún nombre de paciente. Falta correrlo con los
 datos de verdad, y después pasarlo a la herramienta, con su prueba.
 
+**Todas las reclamadas (18-12).** Yesid pidió «todas las facturas no solo las que hablan de la
+glosa 18.1» (la 8.1), y el Excel trae las 4.395. En las 2.654 que no tienen la 8.1 la resolución
+no habla de soportes. Salen con su motivo:
+- **YA RECONOCIDA EN EL RECURSO:** Comparta la aceptó en el recurso. Falta ver si ya se pagó.
+- **DEPENDE DE LOS PAGOS:** Comparta la da por pagada, o le queda un saldo menor que lo
+  reclamado. Se controvierte con la cartera de la Clínica, no con soportes.
+- **POR REVISAR SU GLOSA:** sin aceptación y sin diferencia de pagos que lo explique.
+
+Cada una lleva lo que dicen las dos sábanas, su PDF, su radicación y sus archivos. El RESUMEN
+trae una tabla para las de la 8.1 y otra para las demás: con lo reclamado, lo aceptado y lo no
+aceptado. El programa es
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\subsanar_todas_las_facturas_20261218.py`, y
+reemplaza al de solo las glosadas. Se probó con el caso inventado, que trae dos de cada clase.
+
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
 Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».
