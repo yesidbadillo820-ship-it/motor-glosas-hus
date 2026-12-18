@@ -39,7 +39,12 @@ def _json(texto: Optional[str], vacio: Any) -> Any:
 
 
 def _fecha(valor) -> Optional[str]:
-    return valor.isoformat() if valor is not None else None
+    """Con su zona. La base del PC la devuelve sin ella, y la pantalla leía la hora UTC
+    como hora de Colombia (18-12-2026: «03:11 p. m.» para un trabajo de las 10:11 a. m.,
+    el mismo caso que `veredicto_guardado.leer` arregló el 01-12-2026)."""
+    from app.core.tz import a_utc
+
+    return a_utc(valor).isoformat() if valor is not None else None
 
 
 def _trabajo_visible(db, usuario, trabajo_id: int) -> AgenteTrabajoRecord:

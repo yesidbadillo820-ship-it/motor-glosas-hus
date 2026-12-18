@@ -77,6 +77,14 @@ class NoSePuede(ValueError):
         self.detalle = detalle
 
 
+def _con_zona(valor) -> Optional[str]:
+    """La hora con su zona (18-12-2026): la base del PC la devuelve sin ella y la pantalla
+    la mostraba como hora de Colombia, cinco horas corrida."""
+    from app.core.tz import a_utc
+
+    return a_utc(valor).isoformat() if valor is not None else None
+
+
 def _ahora() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -382,7 +390,7 @@ def _fila(
         "factura": g.factura,
         "codigo_glosa": g.codigo_glosa,
         "valor_objetado": float(g.valor_objetado or 0),
-        "vence": g.fecha_vencimiento.isoformat() if g.fecha_vencimiento else None,
+        "vence": _con_zona(g.fecha_vencimiento),
         "estado": estado,
         "motivo": motivo[:500],
         "borrador_sin_liberar": (g.workflow_state or "") == ESTADO_CUARENTENA,
@@ -421,11 +429,11 @@ def tablero(db, usuario: Any, lote_id: int) -> dict[str, Any]:
         "entidad": lote.entidad,
         "estado": lote.estado,
         "creado_por": lote.creado_por,
-        "creado_en": lote.creado_en.isoformat() if lote.creado_en else None,
-        "actualizado_en": lote.actualizado_en.isoformat() if lote.actualizado_en else None,
+        "creado_en": _con_zona(lote.creado_en),
+        "actualizado_en": _con_zona(lote.actualizado_en),
         "excel": lote.excel_nombre,
         "gi": lote.gi,
-        "enviado_en": lote.enviado_en.isoformat() if lote.enviado_en else None,
+        "enviado_en": _con_zona(lote.enviado_en),
         "resultado": lote.resultado,
         "glosas": filas,
         "total": len(filas),
@@ -458,7 +466,7 @@ def mis_lotes(db, usuario: Any, limite: int = 20) -> list[dict[str, Any]]:
             "estado": x.estado,
             "glosas": len(_ids(x)),
             "creado_por": x.creado_por,
-            "creado_en": x.creado_en.isoformat() if x.creado_en else None,
+            "creado_en": _con_zona(x.creado_en),
             "gi": x.gi,
         }
         for x in filas

@@ -8,8 +8,8 @@ GET /notificaciones/mias
   - plantillas Gold nuevas de sus EPS
 
 GET /notificaciones/badge
-  Versión ultra-liviana que solo devuelve el número total —
-  ideal para llamar cada 30s sin saturar la BD.
+  Solo el número total. Cuenta lo mismo que /mias, así que no es liviana: desde el
+  18-12-2026 el número de cada persona se guarda un minuto (`_CAMPANITA`).
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_usuario_actual
+from app.core.memoria_corta import Guardado, llave_de_la_base
 from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.services.notificaciones_usuario import notificaciones_de
@@ -59,10 +60,31 @@ def contadores_notificaciones(
     }
 
 
+#: 18-12-2026: el número de la campanita de cada persona, guardado un minuto. Aunque
+#: solo muestra un número, `notificaciones_de` cuenta todo (vencidas, por vencer, listas,
+#: menciones, plantillas), y cada pantalla abierta lo pide cada 60 s, haya contestado la
+#: anterior o no. El 18-12-2026, a las 9:21 y a las 10:38, cinco o seis de estas tenían
+#: tomadas las conexiones a la base, de 67 a 162 s cada una (registro del PC). Ahora se
+#: cuenta como mucho una vez por minuto por persona, y si otra pantalla de la misma
+#: persona pregunta mientras se cuenta, se lleva el número anterior sin esperar.
+CAMPANITA_SEGUNDOS = 60.0
+_CAMPANITA = Guardado("la campanita", CAMPANITA_SEGUNDOS)
+
+
 @router.get("/badge")
 def badge(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
-    r = notificaciones_de(db, current_user)
-    return {"total": r.get("total", 0), "generado_en": r.get("generado_en")}
+    llave = (
+        llave_de_la_base(db),
+        current_user.id,
+        (current_user.email or "").strip().lower(),
+        (current_user.rol or "").strip().upper(),
+    )
+
+    def contar() -> dict:
+        r = notificaciones_de(db, current_user)
+        return {"total": r.get("total", 0), "generado_en": r.get("generado_en")}
+
+    return _CAMPANITA.obtener(llave, contar, servir_viejo=True, soltar=db.rollback)

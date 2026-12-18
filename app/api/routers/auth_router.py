@@ -60,7 +60,7 @@ def _anotar_la_entrada(
 
 @router.post("/token", response_model=TokenResponse)
 @limiter.limit("5/minute")
-async def login_for_access_token(
+def login_for_access_token(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     totp: Optional[str] = Form(None),
@@ -151,7 +151,7 @@ def _validar_password_fuerte(password: str) -> Optional[str]:
 
 @router.post("/auth/cambiar-password")
 @limiter.limit("10/minute")
-async def cambiar_password(
+def cambiar_password(
     request: Request,
     payload: CambiarPasswordRequest,
     db: Session = Depends(get_db),
@@ -215,7 +215,7 @@ async def cambiar_password(
 
 @router.post("/auth/olvide-mi-clave", response_model=RespuestaPedidoDeClave)
 @limiter.limit("5/minute")
-async def olvide_mi_clave(
+def olvide_mi_clave(
     request: Request,
     payload: PedidoDeClaveNueva,
     db: Session = Depends(get_db),

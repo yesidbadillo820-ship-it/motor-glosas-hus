@@ -993,7 +993,6 @@ _ARRANQUE_EPOCH = time.localtime()
 _ARRANQUE_DEL_PROCESO = time.strftime("%Y-%m-%d %H:%M:%S", _ARRANQUE_EPOCH)
 
 
-@router.get("/version")
 def info_version():
     """R64 P1: información de versión PÚBLICA (sin auth).
 
@@ -1058,6 +1057,33 @@ def info_version():
         if _ARRANQUE_EPOCH
         else None,
     }
+
+
+# 18-12-2026: la pregunta de la versión, sin hilo y leída como mucho cada 30 s.
+# Cada pantalla abierta la hace cada 30 segundos (static/version-nueva.js). El 18-12-2026
+# hizo fila 51 veces en el PC, hasta 70 s, detrás de las consultas que tenían tomados los
+# hilos del motor, aunque no toca la base. Ahora es `async` (no usa hilo) y el commit se
+# vuelve a leer del disco como mucho cada 30 s: el aviso de versión nueva tarda lo mismo.
+_LA_VERSION = None
+
+
+def _version_guardada():
+    global _LA_VERSION
+    if _LA_VERSION is None:
+        from app.core.memoria_corta import Guardado
+
+        _LA_VERSION = Guardado("la versión del motor", 30.0)
+    return _LA_VERSION
+
+
+@router.get("/version")
+async def version_del_motor():
+    """`info_version`, contestada sin hilo y leída del disco como mucho cada 30 s.
+    Lo que lleva vivo el proceso se cuenta en cada pregunta."""
+    datos = _version_guardada().obtener("version", info_version)
+    if _ARRANQUE_EPOCH:
+        datos["proceso_lleva_segundos"] = round(time.time() - time.mktime(_ARRANQUE_EPOCH), 0)
+    return datos
 
 
 @router.get("/test-suite-status")

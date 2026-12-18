@@ -54,8 +54,28 @@ from app.services import preauditoria_service as svc
 from app.services.codigo_auditor import codigo_de_usuario, codigo_desde_nombre
 from app.services.oficio_devolucion_pdf import generar_pdf_oficio_devolucion
 from app.core.rate_limit import tope_por_minuto
+from app.core.memoria_corta import Guardado, llave_de_la_base
 
 router = APIRouter(prefix="/preauditoria", tags=["preauditoria"])
+
+# ── Lo que Pre-auditoría guarda un rato (18-12-2026, app/core/memoria_corta.py) ──────
+#
+# El 18-12-2026 el registro del PC mostró, a las 9:06, doce de las quince conexiones a
+# la base tomadas solo por Pre-auditoría (estadísticas, pendientes de facturación y
+# resumen de fuentes, varias copias de cada una), el resumen de fuentes con 65 s a las
+# 9:07 y dos consolidados con 129 s a las 10:38. Cada vez que se abre o se refresca la
+# pantalla se pide todo, y cada pedido recorre de nuevo las fuentes (unas 190.000 filas
+# de radicación). Ahora se cuenta una vez y se guarda: lo de las fuentes hasta el
+# próximo cargue; lo demás, hasta el próximo cambio confirmado en Pre-auditoría (las
+# tablas `preaud_*`) o, a lo sumo, el tiempo de cada uno. Si varias pantallas piden lo
+# mismo a la vez, se cuenta una sola vez.
+_FUENTES = ("preaud_fuente_radicacion", "preaud_fuente_dgreport")
+_RESUMEN_DE_FUENTES = Guardado("pre-auditoría: resumen de fuentes", 300.0, tablas=_FUENTES)
+_PENDIENTES_DE_FACTURACION = Guardado(
+    "pre-auditoría: pendientes de facturación", 120.0, prefijos=("preaud_",)
+)
+_CONSOLIDADO = Guardado("pre-auditoría: consolidado", 60.0, prefijos=("preaud_",))
+_ESTADISTICAS = Guardado("pre-auditoría: estadísticas", 120.0, prefijos=("preaud_",))
 
 
 # ------------------------------------------------------------------
@@ -375,6 +395,17 @@ def resumen_fuentes(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
+    """Lo que hay cargado de cada fuente. Se guarda hasta el próximo cargue (ver
+    `_RESUMEN_DE_FUENTES`)."""
+    ve_aviso = _es_admin_o_coordinador(current_user)
+    return _RESUMEN_DE_FUENTES.obtener(
+        (llave_de_la_base(db), ve_aviso),
+        lambda: _resumen_fuentes_sin_guardar(db, ve_aviso),
+        soltar=db.rollback,
+    )
+
+
+def _resumen_fuentes_sin_guardar(db: Session, ve_aviso: bool) -> dict:
     n_rad = db.query(sa_func.count(RadicacionCuentaRecord.id)).scalar() or 0
     n_envios = db.query(sa_func.count(sa_func.distinct(RadicacionCuentaRecord.envio))).scalar() or 0
     n_dg = db.query(sa_func.count(DgReportRecord.id)).scalar() or 0
@@ -384,11 +415,7 @@ def resumen_fuentes(
     # factura electrónica» sin CUFE y sin fecha de correo, que es lo que deja
     # un archivo equivocado subido en la caja 2. Es un recorrido de la fuente
     # completa, así que no se le hace a quien no va a ver el aviso.
-    sin_soporte = (
-        svc.fe_sin_soporte(db)
-        if _es_admin_o_coordinador(current_user)
-        else {"total": 0, "archivos": []}
-    )
+    sin_soporte = svc.fe_sin_soporte(db) if ve_aviso else {"total": 0, "archivos": []}
     return {
         "radicacion_facturas": n_rad,
         "radicacion_envios": n_envios,
@@ -459,6 +486,16 @@ def pendientes_facturacion(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
+    """La alerta de lo que Facturación no ha entregado. Se guarda hasta el próximo
+    cambio en Pre-auditoría o dos minutos (ver `_PENDIENTES_DE_FACTURACION`)."""
+    return _PENDIENTES_DE_FACTURACION.obtener(
+        (llave_de_la_base(db), page, per_page),
+        lambda: _pendientes_facturacion_sin_guardar(db, page, per_page),
+        soltar=db.rollback,
+    )
+
+
+def _pendientes_facturacion_sin_guardar(db: Session, page: int, per_page: int) -> dict:
     """Facturas que Facturación ya generó pero TODAVÍA no ha entregado a
     Pre-auditoría — la alerta de los 12 días hábiles (23-09-2026, reunión
     con Facturación). Ordenadas de la más atrasada a la más reciente.
@@ -1068,6 +1105,39 @@ def consolidado(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
+    """Una fila por factura, con sus filtros. Se guarda hasta el próximo cambio en
+    Pre-auditoría o un minuto (ver `_CONSOLIDADO`)."""
+    filtros = dict(
+        q=q,
+        oficio_id=oficio_id,
+        envio=envio,
+        auditor=auditor,
+        resultado=resultado,
+        estado=estado,
+        solo_reincidentes=solo_reincidentes,
+        page=page,
+        per_page=per_page,
+    )
+    return _CONSOLIDADO.obtener(
+        (llave_de_la_base(db), tuple(sorted(filtros.items()))),
+        lambda: _consolidado_sin_guardar(db, **filtros),
+        soltar=db.rollback,
+    )
+
+
+def _consolidado_sin_guardar(
+    db: Session,
+    *,
+    q: Optional[str],
+    oficio_id: Optional[int],
+    envio: Optional[str],
+    auditor: Optional[str],
+    resultado: Optional[str],
+    estado: Optional[str],
+    solo_reincidentes: bool,
+    page: int,
+    per_page: int,
+) -> dict:
     consulta = db.query(FacturaPreauditoriaRecord)
     if oficio_id:
         consulta = consulta.filter(FacturaPreauditoriaRecord.oficio_actual_id == oficio_id)
@@ -1730,6 +1800,14 @@ def estadisticas(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
+    """Las cifras de la pestaña Estadísticas. Se guardan hasta el próximo cambio en
+    Pre-auditoría o dos minutos (ver `_ESTADISTICAS`)."""
+    return _ESTADISTICAS.obtener(
+        llave_de_la_base(db), lambda: _estadisticas_sin_guardar(db), soltar=db.rollback
+    )
+
+
+def _estadisticas_sin_guardar(db: Session) -> dict:
     """Las cifras de la pestaña Estadísticas y de las tarjetas de arriba.
 
     Desde el 10-11-2026 las tarjetas la piden después de cada cosa que las

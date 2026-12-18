@@ -5345,7 +5345,7 @@ async def _analizar_impl(
 
 
 @router.post("/analizar/copiar-al-grupo", response_model=CopiaAlGrupoOut)
-async def copiar_respuesta_al_grupo(
+def copiar_respuesta_al_grupo(
     payload: CopiaAlGrupoIn,
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
     db: Session = Depends(get_db),
@@ -5367,7 +5367,7 @@ async def copiar_respuesta_al_grupo(
 
 
 @router.post("/analizar/preview")
-async def preview_glosa(
+def preview_glosa(
     request: Request,
     payload: dict,
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -5603,7 +5603,7 @@ _RADICADO_DEL_CORREO = re.compile(
 
 
 @router.post("/analizar/extraer-correo")
-async def extraer_de_correo(
+def extraer_de_correo(
     request: Request,
     payload: dict,
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -5691,7 +5691,7 @@ def _construir_texto_glosa(codigo: str, valores: dict, motivo: str) -> str:
 
 
 @router.get("/analizar/score-breakdown/{glosa_id}")
-async def score_breakdown(
+def score_breakdown(
     glosa_id: int,
     current_user: UsuarioRecord = Depends(get_usuario_actual),
     db: Session = Depends(get_db),

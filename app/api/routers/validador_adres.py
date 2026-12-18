@@ -76,7 +76,7 @@ def _guardar(archivo: UploadFile, destino: Path, con_carpetas: bool = False) -> 
 
 
 @router.post("/validar", response_model=ValidacionAdresIniciadaOut)
-async def validar_soportes(
+def validar_soportes(
     tareas: BackgroundTasks,
     archivos: list[UploadFile] = File(...),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -185,7 +185,7 @@ def descargar_informe(
 
 
 @router.post("/autorizaciones", dependencies=[Depends(tope_por_minuto("30/minute"))])
-async def buscar_autorizaciones(
+def buscar_autorizaciones(
     archivos: list[UploadFile] = File(...),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):

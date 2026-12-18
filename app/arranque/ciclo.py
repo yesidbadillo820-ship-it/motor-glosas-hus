@@ -2068,6 +2068,16 @@ async def _arranque_la_base_y_los_primeros_campos() -> dict:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 18-12-2026: 100 puestos para atender a la vez, no los 40 de anyio
+    # (app/core/puestos.py). Con 40, cuando las conexiones a la base se acababan,
+    # hasta la página de Inicio hacía fila.
+    try:
+        from app.core.puestos import abrir_puestos
+
+        logger.info(f"[ARRANQUE] {abrir_puestos()} puestos para atender a la vez")
+    except Exception as e:  # noqa: BLE001 — sin esto el motor igual arranca, con 40
+        logger.warning(f"[ARRANQUE] No se pudieron abrir más puestos: {type(e).__name__}")
+
     # Fase 2b: movido tal cual a `_arranque_la_base_y_los_primeros_campos`. Lo que algún camino no crea va y vuelve
     # como no existía (`_NO_EXISTE`).
     _arranque_1 = await _arranque_la_base_y_los_primeros_campos()

@@ -85,10 +85,17 @@ def verificar(
     advertencias: list[str] = []
 
     if v.get("veredicto") == "NO_LISTO":
-        bloqueos.append(
-            f"El motor calificó el borrador NO LISTO ({v.get('motivos', 0)} motivo(s)): "
-            "corrija lo que dice la ficha antes de liberarlo."
-        )
+        textos = [str(t) for t in (v.get("motivos_texto") or []) if t]
+        if textos:
+            bloqueos.append(
+                f"El motor calificó el borrador NO LISTO: {'; '.join(textos)}. Corríjalo en "
+                "«Corregir a mano»; si el escrito está bien así, use «Aprobar igual»."
+            )
+        else:
+            bloqueos.append(
+                f"El motor calificó el borrador NO LISTO ({v.get('motivos', 0)} motivo(s)): "
+                "corrija lo que dice la ficha antes de liberarlo."
+            )
     for cita in citas_inventadas or []:
         bloqueos.append(
             f"Cita el artículo {cita.get('articulo')} de {cita.get('norma')}, que no existe."

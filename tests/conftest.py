@@ -171,6 +171,21 @@ def _resumen_de_la_bandeja_sin_guardar():
 
 
 @pytest.fixture(autouse=True)
+def _memoria_corta_sin_guardar():
+    """18-12-2026: la campanita, Pre-auditoría y la versión guardan sus resultados un
+    rato (`app/core/memoria_corta.py`), y las páginas se arman una vez
+    (`app/core/estaticos.py`). Una prueba no puede heredar lo que guardó otra, sobre otra
+    base: cada una empieza sin nada guardado."""
+    m = sys.modules.get("app.core.memoria_corta")
+    if m is not None and hasattr(m, "olvidar_todo"):
+        m.olvidar_todo()
+    e = sys.modules.get("app.core.estaticos")
+    if e is not None and hasattr(e, "_paginas"):
+        e._paginas.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _soportes_sin_recordar():
     """03-12-2026: `pdf_service` recuerda el texto de cada archivo que leyó (por la huella
     de sus bytes) mientras el proceso esté vivo, para no leer los mismos soportes en cada

@@ -173,7 +173,7 @@ def test_la_vista_previa_lo_muestra_y_no_multiplica_por_cien():
     from app.api.routers.analizar import preview_glosa
 
     async def correr(texto):
-        return await preview_glosa(
+        return preview_glosa(
             request=None, payload={"texto": texto, "eps": "ASMET SALUD"}, current_user=None, db=None
         )
 
