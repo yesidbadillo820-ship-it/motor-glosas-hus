@@ -732,7 +732,7 @@ conexiones.
   `PARA SUBIR AL CHAT.zip`, que trae el plan sin pacientes. Así se ve cuáles son, con qué
   GI y qué dice el motor de las 7.
 - **Las 4 carpetas que faltan (5781, 5782, 5794 y 5795).** Se arman con «Ya las radiqué:
-  marcarlas con un GI», en «Radicar por entidad» (guía 3.x), porque no envía nada. Va una
+  marcarlas con un GI», en la pestaña «Por entidad» de «Radicar respuestas a glosas» (menú 3 · Enviar; guía 4.13), porque no envía nada. Va una
   factura por vez, con el GI y la fecha del control y la evidencia:
   - PPL 577048: GI-33-5782, 01/12. Evidencia: el PDF y un ZIP con los CSV de SIAIS, porque
     no admite CSV;
