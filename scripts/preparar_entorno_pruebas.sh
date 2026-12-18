@@ -190,10 +190,18 @@ else
     if navegador_bajado "$MODULOS"; then
       echo "   El navegador ya está bajado: no se toca apt-get."
     elif [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
-      echo "   Falta el navegador: bajándolo con sus bibliotecas del sistema…"
+      echo "   Falta el navegador: sus bibliotecas del sistema (como administrador) y el navegador (como este usuario)…"
       SUDO=""
       [ "$(id -u)" -ne 0 ] && SUDO="sudo"
-      $SUDO "$NODE_BIN" "$MODULOS/playwright/cli.js" install --with-deps chromium || true
+      # 18-12-2026: las dos cosas por separado. Con `sudo ... install --with-deps` el
+      # navegador también se bajaba como administrador y quedaba en la carpeta del
+      # administrador (/root/.cache/ms-playwright). Las pruebas, que corren como el
+      # usuario del CI, lo buscaban en la suya (/home/runner/.cache) y no lo hallaban:
+      # «Executable doesn't exist», y las cuatro partes del CI en rojo antes de la
+      # primera prueba. Pasó en la primera corrida de verdad del CI después de meses
+      # sin minutos (PR #1572, corrida 50348107490).
+      $SUDO "$NODE_BIN" "$MODULOS/playwright/cli.js" install-deps chromium || true
+      "$NODE_BIN" "$MODULOS/playwright/cli.js" install chromium || true
     else
       echo "   Falta el navegador: bajándolo (aquí no se pueden instalar las bibliotecas del sistema)…"
       "$NODE_BIN" "$MODULOS/playwright/cli.js" install chromium || true
