@@ -2000,6 +2000,62 @@ class AgenteTrabajoRecord(Base):
     aprobacion_payload_hash = Column(String(64))
 
 
+class AgentePasoRecord(Base):
+    """Un paso de un trabajo del agente: qué herramienta corrió, con qué, qué salió y cuánto
+    tardó (17-12-2026, Fase 1 del agente, sección 5.3 del prompt maestro).
+
+    Lo escribe `app/services/agente/ejecutor.py`, que solo corre herramientas registradas.
+    Sin datos de pacientes: los argumentos van como huella y resumen (ids y códigos), y el
+    resultado como conteos.
+    """
+
+    __tablename__ = "agente_pasos"
+    __table_args__ = (Index("ix_agente_pasos_trabajo_id", "trabajo_id"),)
+
+    id = Column(Integer, primary_key=True)
+    trabajo_id = Column(Integer, nullable=False)
+    orden = Column(Integer, nullable=False)
+    herramienta = Column(String(60), nullable=False)
+    argumentos_hash = Column(String(64))
+    argumentos_resumen = Column(String(500))
+    resultado_resumen = Column(Text)
+    # ok | error | tiempo | negado
+    estado = Column(String(20), nullable=False)
+    duracion_ms = Column(Integer)
+    tokens_entrada = Column(Integer)
+    tokens_salida = Column(Integer)
+    error_codigo = Column(String(60))
+    error_mensaje = Column(String(500))
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgenteEvidenciaRecord(Base):
+    """Una prueba que el agente encontró, con su fuente (17-12-2026, Fase 1 del agente,
+    sección 5.4 del prompt maestro).
+
+    La valida `app/services/agente/evidencia.py`: tipo conocido, fuente dicha, cita de
+    máximo 500 letras y sin el nombre del paciente. Ningún nombre de archivo: el documento
+    va por su tipo y su página.
+    """
+
+    __tablename__ = "agente_evidencias"
+    __table_args__ = (Index("ix_agente_evidencias_trabajo_id", "trabajo_id"),)
+
+    id = Column(Integer, primary_key=True)
+    trabajo_id = Column(Integer, nullable=False)
+    # soporte | norma | contrato | tarifa | precedente | calculo | hecho_glosa
+    tipo = Column(String(20), nullable=False)
+    fuente = Column(String(200), nullable=False)
+    referencia = Column(String(200))
+    pagina = Column(Integer)
+    articulo = Column(String(100))
+    cita_textual = Column(String(500))
+    afirmacion_que_sustenta = Column(String(500))
+    vigente_hasta = Column(Date)
+    verificada = Column(Integer, nullable=False, server_default="0")
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+
+
 # ══════════════════════════════════════════════════════════════════════════
 #  V3 · PILAR 1 — LIBRO DE RADICACIÓN EN LOS PORTALES DE LAS EPS
 #  (arquitectura aprobada: docs/ARQUITECTURA_V3_PILAR1_RPA.md)

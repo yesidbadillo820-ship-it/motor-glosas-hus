@@ -75,16 +75,28 @@ function iniciar() {{
     }}, 300);
   }});
 }}
-setTimeout(iniciar, {demora});
+{arranque}
 </script>
 </body></html>"""
+
+#: Cómo arranca el cargador. «Tarde» es lo del trabajo #76: el primer archivo que le ponen
+#: no le llega, porque el cargador todavía no escucha; el segundo, sí. Hasta el 18-12-2026
+#: esto se imitaba con 1,2 s de demora, y la prueba dependía del reloj: en la máquina
+#: cargada por la batería, el robot ponía el archivo después de esos 1,2 s, el cargador ya
+#: escuchaba y la prueba fallaba (17-12 y 18-12, las dos veces en la misma prueba). Con el
+#: cargador que despierta con el primer archivo, el caso es el mismo y no depende de la carga.
+_ARRANCA_YA = "setTimeout(iniciar, 0);"
+_ARRANCA_TARDE = (
+    "document.querySelector('.fileupload-buttonbar input[type=file]')"
+    ".addEventListener('change', () => setTimeout(iniciar, 0), {once: true});"
+)
 
 
 def _pagina(
     *,
     cargador: str = _CARGADOR,
     subidos: str = "",
-    demora: int = 0,
+    cargador_tarde: bool = False,
     rechaza: bool = False,
     no_sube: bool = False,
     campo_de_mas: str = "",
@@ -94,7 +106,7 @@ def _pagina(
     return _PAGINA.format(
         cargador=cargador,
         subidos=subidos,
-        demora=demora,
+        arranque=_ARRANCA_TARDE if cargador_tarde else _ARRANCA_YA,
         rechaza="true" if rechaza else "false",
         no_sube="true" if no_sube else "false",
         campo_de_mas=campo_de_mas,
@@ -134,7 +146,7 @@ def test_el_cargador_que_tarda_en_arrancar_recibe_el_pdf_otra_vez(
     """El campo de archivos ya se ve, pero el cargador todavía no escucha: el primer
     archivo no entra a la lista. El robot lo vuelve a poner, en vez de oprimir un
     «Iniciar subida» apagado."""
-    pagina_real.set_content(_pagina(demora=1200))
+    pagina_real.set_content(_pagina(cargador_tarde=True))
     caplog.set_level("INFO", logger="radicador")
     assert rad.subir_el_pdf(pagina_real, pagina_real, pdf) == "subido"
     assert "puse HUS0000583503.pdf otra vez" in caplog.text
@@ -146,7 +158,7 @@ def test_con_la_subida_de_antes_sale_el_mensaje_del_trabajo_76(pagina_real, pdf)
     mismo mensaje del trabajo #76 (y el robot confirmaba la objeción igual)."""
     import responder_glosas_simed as de_antes
 
-    pagina_real.set_content(_pagina(demora=1200))
+    pagina_real.set_content(_pagina(cargador_tarde=True))
     motivo = de_antes.subir_soportes_modal(pagina_real, pagina_real, [pdf])
     assert motivo.startswith(
         "«Iniciar subida» no se dejó oprimir: Locator.click: Timeout 5000ms exceeded"

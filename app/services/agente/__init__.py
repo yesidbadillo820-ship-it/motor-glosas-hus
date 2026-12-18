@@ -13,12 +13,25 @@ Se construye por fases (sección 22 del prompt). Este paquete crece con ellas:
   como estaba si algo falla, y el re-análisis en modo borrador, sin RESPONDIDA a mitad
   de camino. `app/services/agente_bandeja.py` queda como fachada de compatibilidad.
 
+- Fase 1: el núcleo. Cada paso es una herramienta registrada que corre el ejecutor y
+  queda anotada (`agente_pasos`); las pruebas se guardan con su fuente
+  (`agente_evidencias`); el plan sale sin IA; el resultado para Cartera es uno solo
+  (`ResultadoAgente`); un trabajo se puede consultar después (`/agente/trabajos/{id}`).
+
 Módulos:
 - `config`: el modo del agente y sus límites.
 - `estado`: los estados del trabajo y las transiciones válidas.
-- `modelos`: los contratos (lo que falta, los argumentos, el resultado).
+- `modelos`: los contratos (lo que falta, los argumentos, el resultado, lo que leen las
+  herramientas, el plan y la evidencia).
 - `huella`: el retrato de la glosa y la comprobación de que nadie la cambió.
 - `repositorio`: la tabla de trabajos y la bitácora del piloto.
+- `herramientas`: el registro de herramientas y las de lectura.
+- `ejecutor`: corre las herramientas registradas y anota cada paso.
+- `evidencia`: las pruebas con su fuente, sin datos del paciente.
+- `planificador`: el plan, sin IA.
+- `informe`: el resultado para Cartera.
+- `privacidad`: lo que nunca se guarda (rutas, archivos, el paciente).
+- `consulta`: ver un trabajo después de que corrió.
 - `orquestador`: el caso de uso (tomar, revisar soportes, preparar, dejar en revisión).
 
 Reglas que no se negocian (sección 1 del prompt): el agente nunca envía correos, nunca

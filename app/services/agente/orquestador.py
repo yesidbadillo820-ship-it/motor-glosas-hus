@@ -27,14 +27,25 @@ el tipo de error, no su texto (A7: el texto puede traer rutas o nombres de archi
 
 from __future__ import annotations
 
-import re
 import threading
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
 from app.models.db import AgenteTrabajoRecord, GlosaRecord, UsuarioRecord
-from app.services.agente import config, huella, repositorio
+from app.services.agente import (
+    config,
+    evidencia,
+    herramientas,
+    huella,
+    informe,
+    planificador,
+    repositorio,
+)
+from app.services.agente.ejecutor import Ejecutor
 from app.services.agente.estado import EstadoTrabajo
+from app.services.agente.modelos import GlosaLeida, Plan
+from app.services.agente.privacidad import nombra_al_paciente, sin_rutas, tiene_ruta_o_archivo
 from app.services.auto_pilot_worker import ESTADO_CUARENTENA
 
 ACTOR_AGENTE = repositorio.ACTOR_AGENTE
@@ -63,16 +74,14 @@ _MENSAJE_EN_CURSO = "Ya hay un trabajo preparando esta glosa. Espere a que termi
 #: de estos en las últimas `config.HORAS_DE_ESPERA`, «siguiente» no vuelve a tomar la glosa.
 _ESPERA_SIN_SOPORTES = "SIN_SOPORTES"
 _ESPERA_SIN_RESPUESTA = "SIN_RESPUESTA"
-_CODIGOS_DE_ESPERA = (_ESPERA_SIN_SOPORTES, _ESPERA_SIN_RESPUESTA)
+_ESPERA_DATOS = "DATOS_INSUFICIENTES"
+_CODIGOS_DE_ESPERA = (_ESPERA_SIN_SOPORTES, _ESPERA_SIN_RESPUESTA, _ESPERA_DATOS)
 
 _ESTADOS_YA_RESPONDIDA = frozenset({"RESPONDIDA", "ENVIADA"})
 #: El candado de este proceso: la primera barrera. La que vale entre procesos es la fila
 #: activa de `agente_trabajos` (`repositorio.reclamar`).
 _EN_CURSO: set[int] = set()
 _EN_CURSO_CERROJO = threading.Lock()
-
-#: Una ruta de Windows (C:\\…, \\\\servidor\\…) o de Linux (/home/…) dentro de un mensaje.
-_RUTA = re.compile(r"(?:[A-Za-z]:\\|\\\\)[^\s'\"«»]+|(?<![\w.])/(?:[\w.-]+/)+[\w.-]*")
 
 
 # ─── La glosa: qué se puede preparar ─────────────────────────────────────────────
@@ -331,36 +340,14 @@ def _resultado_base(glosa: GlosaRecord, pasos: list[dict]) -> dict[str, Any]:
     }
 
 
-def _sin_rutas(texto: str) -> str:
-    return _RUTA.sub("[ruta]", texto or "")
-
-
 def _mensaje_del_error(exc: BaseException) -> tuple[str, int]:
     """(mensaje saneado, código HTTP) de un error del análisis (A7)."""
     from fastapi import HTTPException
 
     if isinstance(exc, HTTPException):
-        return _sin_rutas(str(exc.detail))[:500], int(exc.status_code)
+        return sin_rutas(str(exc.detail))[:500], int(exc.status_code)
     logger.error(f"[AGENTE-BANDEJA] falló el análisis ({type(exc).__name__})")
     return "No se pudo preparar la respuesta de la glosa.", 500
-
-
-def _veredicto_del_borrador(glosa: GlosaRecord) -> dict[str, Any]:
-    """La calificación del motor sobre el borrador (A4): LISTO, NO_LISTO o SIN_CALIFICAR,
-    cuántos motivos y lo que falta (sin el texto de los motivos, que puede citar el
-    escrito)."""
-    from app.services import veredicto_guardado
-
-    try:
-        leido = veredicto_guardado.leer(glosa) or {}
-    except Exception as exc:  # noqa: BLE001 — sin calificación se dice, no se oculta
-        logger.warning(f"[AGENTE-BANDEJA] no se pudo leer el veredicto ({type(exc).__name__})")
-        leido = {}
-    return {
-        "estado": str(leido.get("estado") or veredicto_guardado.SIN_CALIFICAR),
-        "motivos": len(leido.get("motivos") or []),
-        "faltan": [str(f)[:200] for f in (leido.get("faltan") or [])][:10],
-    }
 
 
 def _riesgo(veredicto: dict[str, Any]) -> str:
@@ -413,20 +400,85 @@ def _nota_para_revision(
     return _con_la_nota_de_antes(nota, previa)
 
 
-def _resumen(salida: dict[str, Any]) -> dict[str, Any]:
-    """Lo que se guarda del resultado en `agente_trabajos.resultado_json`: estados y
-    conteos, sin textos (los avisos y los faltantes pueden nombrar archivos)."""
+def _resumen(salida: dict[str, Any], paciente: Optional[str] = None) -> dict[str, Any]:
+    """Lo que se guarda del resultado en `agente_trabajos.resultado_json`: el estado, el
+    resumen para Cartera, lo que falta y los conteos. Sin el escrito, sin los avisos
+    (pueden nombrar archivos) y sin un faltante que nombre al paciente o un archivo."""
+    resultado = salida.get("resultado") or {}
     soportes = salida.get("soportes") or {}
+    faltantes, omitidos = [], 0
+    for falta in resultado.get("faltantes") or []:
+        texto = f"{falta.get('descripcion', '')} {falta.get('donde_conseguirlo', '')}"
+        if nombra_al_paciente(texto, paciente) or tiene_ruta_o_archivo(texto):
+            omitidos += 1
+            continue
+        faltantes.append(falta)
     return {
         "estado": salida.get("estado"),
         "glosa_id": salida.get("glosa_id"),
+        "resumen": resultado.get("resumen", ""),
+        "siguiente_paso": resultado.get("siguiente_paso", ""),
+        "veredicto": resultado.get("veredicto"),
+        "faltantes": faltantes,
+        "faltantes_omitidos": omitidos,
         "soportes_total": soportes.get("total") if isinstance(soportes, dict) else None,
         "soportes_leidos": salida.get("soportes_leidos"),
-        "veredicto": (salida.get("veredicto") or {}).get("estado"),
         "avisos": len(salida.get("avisos") or []),
-        "faltan": len(salida.get("faltan") or []),
+        "evidencias": len(resultado.get("evidencia") or []),
         "campos_cambiados": list(salida.get("campos_cambiados") or []),
     }
+
+
+# ─── Las herramientas que viven aquí ─────────────────────────────────────────────
+
+
+def _herramienta_revisar_soportes(ctx: herramientas.Contexto) -> dict[str, Any]:
+    # Busca `revisar_soportes` en este módulo al correr (las pruebas la cambian).
+    return revisar_soportes(ctx.db, ctx.glosa)
+
+
+def _guardar_borrador(
+    ctx: herramientas.Contexto, *, retrato: dict, borrador: dict, nota: str
+) -> dict[str, Any]:
+    """La única herramienta que escribe en la glosa (sección 7.6). Con el borrador ya fuera
+    de la sesión: toma la fila, la compara con el retrato (A2) y, si nadie la tocó, pone el
+    borrador, el estado de antes y la bandeja de aprobación. No hace commit: el orquestador
+    guarda la glosa, la bitácora, el trabajo, los pasos y la evidencia de una vez."""
+    g = ctx.glosa
+    ajenos = huella.bloquear_y_comparar(ctx.db, g, retrato)
+    if ajenos:
+        return {"guardado": False, "campos_cambiados": ajenos}
+    cambiados = huella.poner(g, borrador)
+    g.estado = _estado_para_revision(retrato.get("estado"))
+    g.workflow_state = ESTADO_CUARENTENA
+    g.nota_workflow = nota
+    return {"guardado": True, "campos_cambiados": [], "campos": len(cambiados)}
+
+
+for _h in (
+    herramientas.Herramienta(
+        nombre="revisar_soportes",
+        descripcion="El estado del índice de soportes y lo que tiene de la factura.",
+        funcion=_herramienta_revisar_soportes,
+        resumir=lambda r: {
+            "estado": r.get("estado"),
+            "total": r.get("total"),
+            "exigidos": r.get("exigidos"),
+            "tipos": list(r.get("tipos") or [])[:20],
+        },
+    ),
+    herramientas.Herramienta(
+        nombre="guardar_borrador",
+        descripcion="Deja el borrador en la bandeja de aprobación, sin pisar a nadie.",
+        funcion=_guardar_borrador,
+        efecto="escritura",
+        resumir=lambda r: {
+            "guardado": r.get("guardado"),
+            "campos_cambiados": list(r.get("campos_cambiados") or []),
+        },
+    ),
+):
+    herramientas.registrar(_h)
 
 
 # ─── El caso de uso ──────────────────────────────────────────────────────────────
@@ -515,6 +567,77 @@ def _cerrar_por_error(db, trabajo_id: int) -> None:
         )
 
 
+@dataclass
+class _EnCurso:
+    """Lo que lleva un trabajo mientras corre: la glosa, el ejecutor con sus pasos, la
+    evidencia y lo que se va sabiendo (lo que leyó, el plan, los soportes, la
+    calificación del borrador)."""
+
+    db: Any
+    glosa: GlosaRecord
+    usuario: Any
+    trabajo: AgenteTrabajoRecord
+    pasos: list[dict]
+    base: dict[str, Any]
+    actor: str
+    paciente: Optional[str]
+    retrato: dict[str, Any]
+    ejecutor: Ejecutor
+    registro: evidencia.Registro
+    transiciones: list[dict] = field(default_factory=list)
+    leida: Optional[GlosaLeida] = None
+    plan: Optional[Plan] = None
+    revision: Optional[dict[str, Any]] = None
+    verificacion: Optional[dict[str, Any]] = None
+
+    def pasar(self, nuevo: EstadoTrabajo) -> None:
+        repositorio.pasar(self.trabajo, nuevo, self.transiciones)
+
+
+def _terminar(
+    t: _EnCurso,
+    salida: dict[str, Any],
+    *,
+    faltan_del_motor: Optional[list[str]] = None,
+    confianza: Optional[float] = None,
+    riesgo: str = "",
+    error_codigo: Optional[str] = None,
+    error_mensaje: Optional[str] = None,
+) -> dict[str, Any]:
+    """Arma el resultado para Cartera (`informe.armar`), pasa a la sesión los pasos y la
+    evidencia, cierra el trabajo y guarda todo en un solo commit."""
+    resultado = informe.armar(
+        trabajo_id=t.trabajo.id,
+        glosa_id=t.base["glosa_id"],
+        estado=salida["estado"],
+        mensaje=salida.get("mensaje", ""),
+        glosa=t.leida,
+        plan=t.plan,
+        revision=t.revision,
+        verificacion=t.verificacion,
+        faltan_del_motor=faltan_del_motor,
+        confianza=confianza,
+        riesgo=riesgo,
+        pasos=t.ejecutor.para_la_respuesta(),
+    )
+    datos = resultado.model_dump(mode="json")
+    datos["evidencia"] = t.registro.para_la_respuesta()
+    salida["resultado"] = datos
+    t.ejecutor.volcar(t.db)
+    t.registro.volcar(t.db, t.trabajo.id)
+    repositorio.cerrar(
+        t.trabajo,
+        pasos=t.transiciones,
+        resultado=_resumen(salida, t.paciente),
+        confianza=confianza,
+        riesgo=riesgo,
+        error_codigo=error_codigo,
+        error_mensaje=error_mensaje,
+    )
+    t.db.commit()
+    return salida
+
+
 async def _preparar(
     db,
     g: GlosaRecord,
@@ -523,42 +646,70 @@ async def _preparar(
     pasos: list[dict],
     base: dict[str, Any],
 ) -> dict[str, Any]:
-    actor = _actor(usuario)
-    transiciones: list[dict] = []
     retrato = huella.tomar_retrato(g)
     trabajo.estado_glosa_previo = retrato.get("estado")
     trabajo.workflow_previo = retrato.get("workflow_state")
     trabajo.nota_workflow_previo = retrato.get("nota_workflow")
     trabajo.huella_inicial = huella.huella(retrato)
-    repositorio.pasar(trabajo, EstadoTrabajo.VALIDANDO, transiciones)
-    repositorio.pasar(trabajo, EstadoTrabajo.PLANIFICANDO, transiciones)
-    repositorio.pasar(trabajo, EstadoTrabajo.RECOPILANDO, transiciones)
+    paciente = getattr(g, "paciente", None)
+    contexto = herramientas.Contexto(db=db, glosa=g, usuario=usuario, trabajo_id=trabajo.id)
+    t = _EnCurso(
+        db=db,
+        glosa=g,
+        usuario=usuario,
+        trabajo=trabajo,
+        pasos=pasos,
+        base=base,
+        actor=_actor(usuario),
+        paciente=paciente,
+        retrato=retrato,
+        ejecutor=Ejecutor(contexto),
+        registro=evidencia.Registro(paciente=paciente),
+    )
 
-    revision = revisar_soportes(db, g)
-    pasos.append({"paso": _PASO_SOPORTES, **revision})
-    if revision.get("estado") != "listo" or not revision.get("total"):
-        return _sin_expediente(db, g, trabajo, transiciones, base, revision, actor)
+    # Etapa 0 y 1 (sección 8): la glosa, la factura y lo que alega la entidad, sin IA.
+    t.pasar(EstadoTrabajo.VALIDANDO)
+    t.leida = await t.ejecutor.correr("leer_glosa")
+    t.pasar(EstadoTrabajo.PLANIFICANDO)
+    factura = await t.ejecutor.correr("leer_factura")
+    motivo = await t.ejecutor.correr("analizar_motivo_eps")
+    evidencia.de_la_glosa(t.registro, t.leida, factura)
+    t.plan = planificador.armar_plan(t.leida, factura, motivo)
+    if not t.plan.datos_suficientes:
+        return _datos_insuficientes(t)
 
-    repositorio.pasar(trabajo, EstadoTrabajo.ANALIZANDO, transiciones)
-    # El trabajo se guarda antes de la IA (la glosa no se ha tocado): mientras corre, los
-    # demás procesos ven en qué va.
+    # Etapa 2: los soportes. Sin índice listo, o sin soportes, no hay IA (A3).
+    t.pasar(EstadoTrabajo.RECOPILANDO)
+    t.revision = await t.ejecutor.correr("revisar_soportes")
+    pasos.append({"paso": _PASO_SOPORTES, **t.revision})
+    evidencia.de_los_soportes(t.registro, t.revision)
+    t.plan = planificador.con_los_soportes(t.plan, t.revision)
+    if t.revision.get("estado") != "listo" or not t.revision.get("total"):
+        return _sin_expediente(t)
+
+    # Etapa 6: la redacción, con el análisis completo del motor en modo borrador. El
+    # trabajo y sus pasos se guardan antes de la IA (la glosa no se ha tocado): mientras
+    # corre, los demás procesos ven en qué va.
+    t.pasar(EstadoTrabajo.ANALIZANDO)
+    t.ejecutor.volcar(db)
     db.commit()
-
     try:
-        from app.api.routers.glosas import ReanalizarRequest, _reanalizar_impl
-
-        peticion = ReanalizarRequest(tono="conciliador", modo_respuesta="defender")
-        resultado = await _reanalizar_impl(g.id, peticion, db, usuario, modo_borrador=True)
+        resultado = await t.ejecutor.correr("redactar_dictamen")
     except Exception as exc:  # noqa: BLE001 — se registra y se le dice al auditor
         db.rollback()
-        return _fallo_del_analisis(db, g, trabajo, transiciones, base, revision, actor, exc)
+        return _fallo_del_analisis(t, exc)
 
-    resultado = resultado if isinstance(resultado, dict) else {}
-    # El borrador que dejó el re-análisis en la fila, SIN guardar.
+    # Etapa 7: la calificación del borrador, que todavía está en la fila sin guardar.
     borrador = huella.tomar_retrato(g)
     dictamen = g.dictamen
     escrito_real = not _sin_dictamen_real(dictamen)
-    veredicto = _veredicto_del_borrador(g)
+    t.verificacion = await t.ejecutor.correr("validar_dictamen")
+    evidencia.de_las_citas(t.registro, t.verificacion)
+    veredicto = {
+        "estado": t.verificacion.get("veredicto") or "SIN_CALIFICAR",
+        "motivos": int(t.verificacion.get("motivos") or 0),
+        "faltan": list(t.verificacion.get("faltan") or []),
+    }
     modelo = str(g.modelo_ia or resultado.get("modelo_ia") or "")
     confianza = _confianza(borrador.get("confianza_score"))
     # A1/A2: el borrador sale de la sesión. Se vuelve a poner abajo solo si es un escrito
@@ -579,24 +730,23 @@ async def _preparar(
             "veredicto": veredicto["estado"],
         }
     )
-    repositorio.pasar(trabajo, EstadoTrabajo.REDACTANDO, transiciones)
+    t.pasar(EstadoTrabajo.REDACTANDO)
     if not escrito_real:
-        return _sin_respuesta(
-            db, g, trabajo, transiciones, base, revision, actor, retrato, veredicto, modelo
-        )
+        return _sin_respuesta(t, veredicto, modelo)
 
-    repositorio.pasar(trabajo, EstadoTrabajo.VERIFICANDO, transiciones)
-    ajenos = huella.bloquear_y_comparar(db, g, retrato)
-    if ajenos:
-        return _cambio_durante_el_analisis(
-            db, g, trabajo, transiciones, base, revision, actor, ajenos
+    # Etapa 8: el guardado, con la única herramienta que escribe.
+    t.pasar(EstadoTrabajo.VERIFICANDO)
+    nota = _nota_para_revision(t.revision, leidos, veredicto, retrato.get("nota_workflow"))
+    t.ejecutor.permitir_escritura = True
+    try:
+        guardado = await t.ejecutor.correr(
+            "guardar_borrador", retrato=retrato, borrador=borrador, nota=nota
         )
+    finally:
+        t.ejecutor.permitir_escritura = False
+    if not guardado.get("guardado"):
+        return _cambio_durante_el_analisis(t, list(guardado.get("campos_cambiados") or []))
 
-    huella.poner(g, borrador)
-    g.estado = _estado_para_revision(retrato.get("estado"))
-    g.workflow_state = ESTADO_CUARENTENA
-    nota = _nota_para_revision(revision, leidos, veredicto, retrato.get("nota_workflow"))
-    g.nota_workflow = nota
     riesgo = _riesgo(veredicto)
     repositorio.registrar_bitacora(
         db,
@@ -604,19 +754,19 @@ async def _preparar(
         decision="CANDIDATA",
         regla=(
             "Agente de bandeja: revisó "
-            f"{revision.get('total', 0)} soportes ({revision.get('exigidos', 0)} exigidos por "
-            f"la causal; el motor leyó {leidos if leidos is not None else 'n/d'}) y dejó el "
+            f"{t.revision.get('total', 0)} soportes ({t.revision.get('exigidos', 0)} exigidos "
+            f"por la causal; el motor leyó {leidos if leidos is not None else 'n/d'}) y dejó el "
             "escrito listo para revisión humana. Calificación del motor: "
             f"{veredicto['estado'].replace('_', ' ')} ({veredicto['motivos']} motivo(s)). "
             "No se envió ni se radicó."
         ),
-        actor=actor,
-        tipos=revision.get("tipos"),
+        actor=t.actor,
+        tipos=t.revision.get("tipos"),
         confianza=confianza,
         riesgo=riesgo,
         modelo=modelo,
     )
-    repositorio.pasar(trabajo, EstadoTrabajo.ESPERANDO_APROBACION, transiciones)
+    t.pasar(EstadoTrabajo.ESPERANDO_APROBACION)
     salida = {
         **base,
         "estado": "lista_para_revision",
@@ -625,7 +775,7 @@ async def _preparar(
         "confianza": confianza,
         "riesgo": riesgo,
         "veredicto": {"estado": veredicto["estado"], "motivos": veredicto["motivos"]},
-        "soportes": revision,
+        "soportes": t.revision,
         "soportes_leidos": leidos,
         "soportes_en_el_indice": en_indice,
         "avisos": avisos,
@@ -633,12 +783,10 @@ async def _preparar(
     }
     if veredicto["estado"] == "NO_LISTO":
         salida["mensaje"] += " El motor la calificó NO LISTO: revísela antes de liberarla."
-    repositorio.cerrar(
-        trabajo, pasos=transiciones, resultado=_resumen(salida), confianza=confianza, riesgo=riesgo
+    _terminar(t, salida, faltan_del_motor=veredicto["faltan"], confianza=confianza, riesgo=riesgo)
+    _despues_de_guardar(
+        db, base["glosa_id"], dictamen, t.actor, usuario, t.revision, leidos, modelo
     )
-    db.commit()
-
-    _despues_de_guardar(db, base["glosa_id"], dictamen, actor, usuario, revision, leidos, modelo)
     pasos.append(
         {
             "paso": _PASO_REVISION,
@@ -650,8 +798,28 @@ async def _preparar(
     return salida
 
 
-def _sin_expediente(db, g, trabajo, transiciones, base, revision, actor) -> dict[str, Any]:
+def _datos_insuficientes(t: _EnCurso) -> dict[str, Any]:
+    """Faltan datos mínimos de la glosa (Etapa 1): no se llama a la IA."""
+    faltan = [f.descripcion for f in t.plan.faltantes if f.bloquea]
+    repositorio.registrar_bitacora(
+        t.db,
+        t.glosa,
+        decision="OMITIDA",
+        regla=("Faltan datos mínimos de la glosa: el agente no llama a la IA. " + " ".join(faltan)),
+        actor=t.actor,
+    )
+    t.pasar(EstadoTrabajo.ESPERANDO_DATOS)
+    salida = {
+        **t.base,
+        "estado": "datos_insuficientes",
+        "mensaje": "A la glosa le faltan datos para analizarla: " + " ".join(faltan),
+    }
+    return _terminar(t, salida, error_codigo=_ESPERA_DATOS)
+
+
+def _sin_expediente(t: _EnCurso) -> dict[str, Any]:
     """El índice no está listo o la factura no tiene soportes: no se llama a la IA (A3)."""
+    revision = t.revision or {}
     estado_indice = revision.get("estado")
     if estado_indice == "construyendo":
         estado = "soportes_en_construccion"
@@ -680,68 +848,56 @@ def _sin_expediente(db, g, trabajo, transiciones, base, revision, actor) -> dict
             "leer el expediente."
         )
     repositorio.registrar_bitacora(
-        db, g, decision="OMITIDA", regla=regla, actor=actor, tipos=revision.get("tipos")
+        t.db, t.glosa, decision="OMITIDA", regla=regla, actor=t.actor, tipos=revision.get("tipos")
     )
-    repositorio.pasar(trabajo, EstadoTrabajo.ESPERANDO_DATOS, transiciones)
-    salida = {**base, "estado": estado, "mensaje": mensaje, "soportes": revision}
-    repositorio.cerrar(
-        trabajo,
-        pasos=transiciones,
-        resultado=_resumen(salida),
-        # Solo la falta de soportes de ESTA factura hace esperar a «siguiente»; un índice
-        # que se arma o un servidor caído son de todas las glosas.
-        error_codigo=_ESPERA_SIN_SOPORTES if estado == "sin_soportes" else None,
+    t.pasar(EstadoTrabajo.ESPERANDO_DATOS)
+    salida = {**t.base, "estado": estado, "mensaje": mensaje, "soportes": revision}
+    # Solo la falta de soportes de ESTA factura hace esperar a «siguiente»; un índice que
+    # se arma o un servidor caído son de todas las glosas.
+    return _terminar(
+        t, salida, error_codigo=_ESPERA_SIN_SOPORTES if estado == "sin_soportes" else None
     )
-    db.commit()
-    return salida
 
 
-def _fallo_del_analisis(
-    db, g, trabajo, transiciones, base, revision, actor, exc: BaseException
-) -> dict[str, Any]:
+def _fallo_del_analisis(t: _EnCurso, exc: BaseException) -> dict[str, Any]:
     """El análisis falló: nada de lo suyo quedó guardado (modo borrador + rollback)."""
     mensaje, status = _mensaje_del_error(exc)
     repositorio.registrar_bitacora(
-        db,
-        g,
+        t.db,
+        t.glosa,
         decision="ERROR",
         regla=f"El agente no pudo preparar la respuesta: {mensaje}"[:1800],
-        actor=actor,
-        tipos=revision.get("tipos"),
+        actor=t.actor,
+        tipos=(t.revision or {}).get("tipos"),
     )
-    repositorio.pasar(trabajo, EstadoTrabajo.ERROR, transiciones)
-    salida = {**base, "estado": "error", "status": status, "mensaje": mensaje}
-    repositorio.cerrar(
-        trabajo,
-        pasos=transiciones,
-        resultado=_resumen(salida),
+    t.pasar(EstadoTrabajo.ERROR)
+    salida = {**t.base, "estado": "error", "status": status, "mensaje": mensaje}
+    return _terminar(
+        t,
+        salida,
         error_codigo=f"HTTP_{status}" if status != 500 else type(exc).__name__,
         error_mensaje=mensaje,
     )
-    db.commit()
-    return salida
 
 
-def _sin_respuesta(
-    db, g, trabajo, transiciones, base, revision, actor, retrato, veredicto, modelo
-) -> dict[str, Any]:
+def _sin_respuesta(t: _EnCurso, veredicto: dict[str, Any], modelo: str) -> dict[str, Any]:
     """El motor no dejó un escrito real: la glosa queda como está guardada (A1)."""
-    cambiada = huella.comparar(g, retrato)
+    cambiada = huella.comparar(t.glosa, t.retrato)
     repositorio.registrar_bitacora(
-        db,
-        g,
+        t.db,
+        t.glosa,
         decision="SIN_RESPUESTA",
         regla=(
             "El motor no dejó un escrito real (quedó pendiente de soportes o un letrero). "
             "El agente no la pasa a aprobación humana y no guardó nada en la glosa."
         ),
-        actor=actor,
-        tipos=revision.get("tipos"),
+        actor=t.actor,
+        tipos=(t.revision or {}).get("tipos"),
         modelo=modelo,
     )
-    repositorio.pasar(trabajo, EstadoTrabajo.ESPERANDO_DATOS, transiciones)
+    t.pasar(EstadoTrabajo.ESPERANDO_DATOS)
     salida = {
-        **base,
+        **t.base,
         "estado": "sin_respuesta",
         "mensaje": (
             "El motor no produjo un escrito real; la glosa sigue para revisión manual, como estaba."
@@ -751,34 +907,27 @@ def _sin_respuesta(
     if cambiada:
         # No la cambió el agente (no guardó nada): alguien más la tocó mientras corría la IA.
         salida["campos_cambiados"] = cambiada
-    repositorio.cerrar(
-        trabajo,
-        pasos=transiciones,
-        resultado=_resumen(salida),
-        error_codigo=_ESPERA_SIN_RESPUESTA,
+    return _terminar(
+        t, salida, faltan_del_motor=veredicto["faltan"], error_codigo=_ESPERA_SIN_RESPUESTA
     )
-    db.commit()
-    return salida
 
 
-def _cambio_durante_el_analisis(
-    db, g, trabajo, transiciones, base, revision, actor, campos: list[str]
-) -> dict[str, Any]:
+def _cambio_durante_el_analisis(t: _EnCurso, campos: list[str]) -> dict[str, Any]:
     """Alguien cambió la glosa mientras corría la IA: el agente no guarda su borrador (A2)."""
     repositorio.registrar_bitacora(
-        db,
-        g,
+        t.db,
+        t.glosa,
         decision="BLOQUEADA",
         regla=(
             f"La glosa cambió mientras el motor la analizaba ({', '.join(campos)}): el "
             "agente no pisa lo que hizo una persona y no guardó su borrador."
         ),
-        actor=actor,
-        tipos=revision.get("tipos"),
+        actor=t.actor,
+        tipos=(t.revision or {}).get("tipos"),
     )
-    repositorio.pasar(trabajo, EstadoTrabajo.BLOQUEADO, transiciones)
+    t.pasar(EstadoTrabajo.BLOQUEADO)
     salida = {
-        **base,
+        **t.base,
         "estado": "cambio_durante_el_analisis",
         "mensaje": (
             "Alguien cambió la glosa mientras el motor la analizaba. El agente no guardó su "
@@ -786,14 +935,7 @@ def _cambio_durante_el_analisis(
         ),
         "campos_cambiados": campos,
     }
-    repositorio.cerrar(
-        trabajo,
-        pasos=transiciones,
-        resultado=_resumen(salida),
-        error_codigo="CAMBIO_DURANTE_EL_ANALISIS",
-    )
-    db.commit()
-    return salida
+    return _terminar(t, salida, error_codigo="CAMBIO_DURANTE_EL_ANALISIS")
 
 
 def _despues_de_guardar(db, glosa_id, dictamen, actor, usuario, revision, leidos, modelo) -> None:

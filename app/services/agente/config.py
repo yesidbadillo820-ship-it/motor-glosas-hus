@@ -30,6 +30,11 @@ TOPE_NOTA = 500
 #: Cuántas glosas de la bandeja mira el agente para escoger la siguiente.
 CANDIDATAS = 80
 
+#: Lo más que corre un trabajo: pasos (herramientas) por trabajo (sección 3.12 del prompt
+#: maestro: «un número máximo de pasos»). El flujo de la Fase 1 usa siete; el resto es
+#: margen para los reintentos de las lecturas.
+TOPE_PASOS = 12
+
 #: Cuántas horas espera «siguiente» para volver a tomar una glosa que terminó sin escrito
 #: real o sin soportes en el índice. Lo propuso Claude: como el agente ya no deja nada en
 #: la glosa cuando el motor no escribe (A1), sin esta espera «siguiente» la volvería a

@@ -130,6 +130,40 @@ con más glosas. Lo que cambió:
 Las pruebas están en `tests/test_services/test_agente_fase0_auditoria.py`, una
 o más por hallazgo.
 
+## Fase 1: el núcleo del agente (17-12-2026)
+
+El agente trabaja por pasos; cada paso es una herramienta del registro
+(`app/services/agente/herramientas.py`) y lo corre el ejecutor (`ejecutor.py`):
+
+| Paso | Herramienta | Efecto |
+|---|---|---|
+| 1 | `leer_glosa` | lectura |
+| 2 | `leer_factura` | lectura |
+| 3 | `analizar_motivo_eps` | lectura |
+| 4 | `revisar_soportes` | lectura |
+| 5 | `redactar_dictamen` (re-análisis en modo borrador) | borrador |
+| 6 | `validar_dictamen` | lectura |
+| 7 | `guardar_borrador` | escritura (la única) |
+
+- **El plan** (`planificador.py`) sale sin IA: si faltan el código de causal, el
+  texto de la entidad o el valor, el trabajo termina en `datos_insuficientes` sin
+  llamar a la IA. Dice qué soporte pide la causal y si el índice lo tiene.
+- **La evidencia** (`evidencia.py`, tabla `agente_evidencias`): lo que objeta la
+  entidad, si los conceptos cuadran con la glosa, los documentos de la factura y
+  lo que cita el escrito, con página. Nunca el paciente ni nombres de archivo.
+- **Los pasos** (tabla `agente_pasos`): herramienta, huella y resumen de los
+  argumentos, resumen de lo que salió, estado, duración y tipo de error.
+- **El resultado para Cartera** (`informe.py`): la respuesta de «preparar» trae
+  `resultado` (`ResultadoAgente`, sección 13 del prompt maestro) con resumen,
+  faltantes, evidencia, verificación, pasos y qué sigue. Siempre dice «No se envió
+  ni se radicó nada».
+- **Consultar un trabajo después:** `GET /agente/trabajos/{id}` y
+  `GET /agente/trabajos/{id}/evidencias` (`consulta.py`). Los ve el gestor de la
+  glosa y coordinación.
+
+Pruebas: `tests/test_services/test_agente_fase1_nucleo.py` y
+`tests/test_api/test_agente_trabajos.py`.
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y
