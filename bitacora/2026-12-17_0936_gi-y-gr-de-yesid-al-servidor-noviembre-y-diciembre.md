@@ -726,6 +726,21 @@ sigue con 22 radicadas con GI suyo, sin la 577048 ni la 573099. Falta el paso de
 «Marcar radicada» con el GI y la evidencia, que es el que arma `Documentos\<GI>`. El control
 no cambió: 890 con GI y 5 sin GI.
 
+**PPL y POSITIVA, en el servidor (18-12, 13:24).** Yesid hizo «Marcar radicada» de las dos
+en la Bandeja, con el GI como número y la fecha 01/12/2026. El motor quedó con 24 radicadas
+con GI suyo. Después corrió `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo
+GI-33-5782-2026 GI-33-5794-2026` y subió al chat los dos ZIP de las carpetas y el del plan.
+- **GI-33-5782-2026 (PPL), completa.** Quedó nueva en `12. DICIEMBRE\PPL\RESPUESTA GLOSA
+  INICIAL`, con 3 archivos, y se volvió a leer cada uno:
+  - el `GI-33-5782-2026.pdf`, con la carátula «1 factura, 11 folios». HUS0000577048: objetado
+    $ 4.791.295, aceptado $ 0 y no aceptado $ 4.791.295;
+  - en SOPORTES, el `HUS0000577048.pdf` y el ZIP con los reportes de SIAIS del 01-12.
+- **GI-33-5794-2026 (POSITIVA), incompleta.** Quedó nueva en `12. DICIEMBRE\POSITIVA\RESPUESTA
+  GLOSA INICIAL`, pero con un solo archivo: el Excel `RESPUESTAS_POSITIVA_HUS0000573099.xlsx`.
+  - No va el `ESTADO DE GLOSA INICIAL HUS573099.pdf`, que es la constancia.
+  - Tampoco hay `GI-33-5794-2026.pdf`, porque el Excel no entra en el PDF del GI y no había
+    otro archivo.
+
 *De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
 las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
 uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
@@ -814,6 +829,14 @@ conexiones.
     Claude;
   - después se suben con `MIS_GI_PENDIENTES.py --sin-control --solo GI-33-5782-2026
     GI-33-5794-2026`, primero el ensayo.
+  - ~~PPL~~: completa en el servidor (13:24).
+  - **POSITIVA, por completar:**
+    1. abrir el `ESTADO DE GLOSA INICIAL HUS573099.pdf`; si muestra la respuesta del 01-12,
+       agregarlo con «Carpeta del GI» de la ficha (GI-33-5794-2026), que arma también el PDF
+       del GI;
+    2. subir lo nuevo con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo
+       GI-33-5794-2026 --completar GI-33-5794-2026`;
+    3. si el estado del portal dice otra fecha, o no está, decide Yesid.
   - BOLÍVAR y SEGUROS DEL ESTADO no tienen constancia del envío: lo decide Yesid.
 - La HUS0000581265 de SANITAS (de MARICELA ROJAS en el control, GI-25-5864 del 14-12) salió
   otra vez el 17-12 en el correo del GI-33-5785. Que Yesid vea si SANITAS recibió dos
