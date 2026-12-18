@@ -123,7 +123,22 @@ def dejar_radicada(
         detalle=detalle,
     )
     logger.info(f"Glosa {glosa.id} marcada RADICADA (N° {numero}) por {usuario.email}")
+    _con_sus_fichas(db, glosa, usuario.email, usuario.rol)
     return workflow_anterior
+
+
+def _con_sus_fichas(db: Any, glosa: Any, email: str, rol: str, **datos: Any) -> None:
+    """Las otras fichas de la misma glosa quedan radicadas con ella (18-12-2026,
+    HUS0000576726: `fichas_de_la_misma_glosa`). Va después de radicar esta, aparte: si
+    algo falla aquí, la glosa sigue radicada y se dice en el registro del motor."""
+    try:
+        from app.services.fichas_de_la_misma_glosa import cerrar_las_de_la_misma_glosa
+
+        if cerrar_las_de_la_misma_glosa(db, glosa, usuario_email=email, usuario_rol=rol, **datos):
+            db.commit()
+    except Exception:  # noqa: BLE001 — la radicación de esta glosa ya quedó guardada
+        logger.exception(f"[RADICACION] glosa {glosa.id}: no se cerraron sus fichas hermanas")
+        db.rollback()
 
 
 def corregir_las_marcadas_a_mano(db: Any) -> int:
@@ -942,6 +957,15 @@ def confirmar_radicada(
         f"[RADICACION] glosa={fila.glosa_id} RADICADA en {fila.portal} "
         f"radicado={fila.radicado_numero}"
     )
+    if glosa is not None:
+        _con_sus_fichas(
+            db,
+            glosa,
+            fila.actor or ACTOR_BOT,
+            "ROBOT",
+            numero=glosa.numero_radicado or fila.radicado_numero,
+            observacion=glosa.radicado_observacion or glosa.nota_workflow or "",
+        )
     if glosa is not None:
         # 27-11-2026: si la pidió la ventana de «Marcar radicada» con un GI, queda
         # radicada con el GI y se arma su carpeta (G-58). Nunca tumba la confirmación.
