@@ -30,6 +30,37 @@ que hablan de la glosa 18.1» (la 8.1). Se le dio otro comando, con el programa
 - Se probó con el caso inventado, que trae dos con la 8.1 y dos sin ella. No sacó ningún nombre
   de paciente.
 
+**La corrida de verdad y la versión fácil de leer (18-12, GC-15).** Yesid subió cuatro Excel:
+- el índice de las carpetas;
+- los dos de lo que se puede subsanar, de las 08:54 (solo las glosadas) y de las 08:59 (las 4.395);
+- el de la evidencia por origen.
+
+Pidió: «revise el excel y hazmo mas complejo mas intuitivo mas facil de leer entender».
+- **El de las 08:59 cuadra con el informe:**
+  - 1.741 con la 8.1, que tienen $325.304.839 en juego, se reparten así:
+    - SÍ, 397 ($27.008.491);
+    - SÍ con el archivo de la Clínica, 127 ($20.509.607);
+    - EN PARTE, 1.141 ($271.806.741): 1.046 recibidas por Comparta y 95 con solo la factura;
+    - POR REVISAR, 1;
+    - NO SE ENCONTRÓ, 75 ($5.949.100);
+  - 2.654 sin la 8.1:
+    - 61 ya reconocidas ($7.701.420 de $8.372.770);
+    - 2.593 que dependen de los pagos ($229.702.432);
+    - en total, $230.373.782 sin aceptar.
+- **Se rehízo aquí mismo,** con los mismos datos, como `SUBSANAR_FACTURA_POR_FACTURA_20261218_FACIL.xlsx`.
+  - Se entregó por el chat; no se cambió ninguna cifra.
+  - Trae la portada con el semáforo, una fila corta por factura con las marcas ✓ y ✗ y el enlace a
+    la carpeta, y las hojas por respuesta, de la de más plata a la de menos.
+  - Se revisó en una vista en PDF.
+- **Lo que mostró:**
+  - 40 glosadas suman $222.781.680, el 68 % de lo que está en juego con la 8.1;
+  - la afiliación aparece en 602 de las 1.741, la factura en 1.626, la historia en 448 y el contrato
+    en ninguna;
+  - la única «POR REVISAR» la nombra un documento que parece de otra IPS.
+- **Privacidad (GC-03):** los cuatro Excel traen datos del caso, como facturas, valores y nombres de
+  archivo. Quedan solo en el espacio de trabajo de esta sesión y no van al repositorio. El programa que
+  rehízo el Excel tampoco va, porque se escribió para esos datos.
+
 #### PENDIENTE
 
 - **Yesid:** correr el comando de las 4.395 (el de solo las glosadas ya no hace falta) y pegar en
@@ -43,7 +74,8 @@ que hablan de la glosa 18.1» (la 8.1). Se le dio otro comando, con el programa
 
 - Con el resumen de verdad, revisar una muestra de cada respuesta a mano y, si hace falta,
   ajustar las razones.
-- Pasar este programa y el del Excel por origen a `matrices_de_la_auditoria.py`, con su prueba
+- Pasar este programa, el del Excel por origen y el formato fácil de leer (GC-15) a
+  `matrices_de_la_auditoria.py`, con su prueba, para que salgan así con `tools\MATRICES_AUDITORIA.cmd`
   (lo propone Claude).
 
 #### CHANGELOG

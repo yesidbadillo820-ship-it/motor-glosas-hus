@@ -10335,6 +10335,22 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
       Cada una va con lo que dicen las dos sábanas, su PDF, su radicación y sus archivos. Lo saca
       `13_HERRAMIENTAS_Y_SCRIPTS\subsanar_todas_las_facturas_20261218.py`.
   *(18-12-2026 · chat de ese día)*
+- **GC-15 · Los Excel de esta auditoría, fáciles de leer (18-12-2026).**
+  - Sus palabras, al subir el de lo que se puede subsanar: «revise el excel y hazmo mas complejo mas
+    intuitivo mas facil de leer entender».
+  - → *Sin preguntar:* el Excel de lo que se puede subsanar lleva:
+    - una portada (INICIO) con las cifras grandes y un semáforo de colores por respuesta, con un
+      enlace a la hoja de cada una;
+    - por factura, lo esencial primero: la respuesta con su color, el porqué en una línea y la
+      prueba con el nombre del archivo;
+    - una marca ✓ o ✗ por cada punto que la resolución dice que falta, con la letra del origen
+      (A acreencia, C Clínica, N NAS, R recurso);
+    - un enlace que abre la carpeta de evidencia en E:;
+    - el detalle largo y las rutas completas al final;
+    - las hojas PUNTO_POR_PUNTO, POR_GRUPO_Y_AÑO, DONDE_ESTA_LA_PLATA, COMO_LEER y FUENTES.
+  - *Lo propone Claude, sin confirmar:* que los demás Excel de factura por factura de esta
+    auditoría salgan igual.
+  *(18-12-2026 · chat de ese día · `SUBSANAR_FACTURA_POR_FACTURA_20261218_FACIL.xlsx`, entregado por el chat)*
 - **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
   - Yesid aprobó hacerlas después del informe: «Sí, después del informe».
   - Se arman con un solo comando, `tools\MATRICES_AUDITORIA.cmd`, que junta los Excel que ya
