@@ -377,6 +377,39 @@ las fechas y las horas no son folios, el folio va con todas sus cifras y lo leí
 «Folio: 369» y «FOLIO N° 369» (`extractor_folios`,
 `tests/test_services/test_el_folio_no_es_la_fecha.py`).
 
+## Fase 7: lo que faltaba del prompt maestro (18-12-2026)
+
+Yesid preguntó «de lo que le había pedido ya está todo hecho?», y frente al prompt maestro
+faltaban cinco cosas. Ya están:
+
+1. **El tono se configura** (sección 11). Antes el código del agente decía «conciliador».
+   Ahora sale de `AGENTE_TONO` (`conciliador`, `neutral` o `firme`, los tres del motor); sin
+   ella, del mismo tono con que re-analiza el motor. En una ratificación el motor ya escribe
+   firme. Lo que no se configura es que el agente defienda: aceptar es de una persona
+   (MG-25), y por eso `config.MODO_RESPUESTA` queda en `defender`.
+2. **La clave de idempotencia** (sección 18). Las rutas que crean un trabajo reciben la
+   cabecera `Idempotency-Key`. El mismo pedido, con la misma clave, devuelve el mismo
+   trabajo: no toma otra glosa ni gasta otra vez la IA.
+   - La pantalla «Agente de IA» guarda la clave hasta que el motor contesta. Si no alcanzó a
+     contestar y la persona vuelve a pedir, va la misma clave.
+   - La clave es de cada persona: la de otra no le devuelve nada.
+   - Va en `agente_trabajos.clave_idempotencia`, con su índice único
+     (`ux_agente_trabajos_clave`) y su migración (`agente_clave_18122026`).
+3. **`POST /agente/glosas/{glosa_id}/analizar`** (sección 17). Hace lo mismo que
+   `POST /agente/bandeja/preparar/{glosa_id}`, por detrás y con los mismos permisos. La
+   pantalla usa la nueva; las dos de siempre siguen.
+4. **Los tokens de cada paso** (sección 3.13). El paso que escribe el borrador guarda los
+   tokens de Claude que gastó: los suma el mismo punto que anota cada llamada en `ai_calls`
+   (`app/core/cuenta_de_tokens.py`). Groq todavía no deja su cuenta ahí: un paso que solo usó
+   Groq queda sin dato, no en cero.
+5. **El redactor recibe lo que el agente comprobó** (sección 11). Antes de redactar, el
+   agente arma sus argumentos con lo que leyó (plazo, contrato, tarifa, soportes, normas
+   vigentes, precedentes) y se los pasa al análisis, del más fuerte al más débil, para que
+   el escrito no los contradiga (`argumentos.para_el_redactor`, hasta 2.500 letras). Van al
+   final del pedido a la IA y solo cuando pide el agente: el análisis de siempre no cambia.
+
+Pruebas: `tests/test_services/test_agente_fase7.py`.
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y

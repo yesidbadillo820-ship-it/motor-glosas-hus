@@ -309,6 +309,13 @@
     opts = opts || {};
     var cabeceras = {};
     if (sesion.token) cabeceras.Authorization = 'Bearer ' + sesion.token;
+    // 18-12-2026 (Fase 7 del agente): las cabeceras propias de un pedido, como la clave
+    // de idempotencia con que se pide un trabajo al agente.
+    if (opts.cabeceras) {
+      Object.keys(opts.cabeceras).forEach(function (k) {
+        cabeceras[k] = opts.cabeceras[k];
+      });
+    }
     var init = { method: opts.method || 'GET', headers: cabeceras };
     if (opts.body !== undefined) {
       if (typeof FormData !== 'undefined' && opts.body instanceof FormData) init.body = opts.body;

@@ -1965,6 +1965,15 @@ class AgenteTrabajoRecord(Base):
             sqlite_where=text("activo = 1"),
             postgresql_where=text("activo = 1"),
         ),
+        # Fase 7 (18-12-2026): una clave de idempotencia por persona y pedido.
+        Index(
+            "ux_agente_trabajos_clave",
+            "usuario_id",
+            "clave_idempotencia",
+            unique=True,
+            sqlite_where=text("clave_idempotencia IS NOT NULL"),
+            postgresql_where=text("clave_idempotencia IS NOT NULL"),
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -1998,6 +2007,10 @@ class AgenteTrabajoRecord(Base):
     aprobado_en = Column(DateTime(timezone=True))
     aprobacion_token_hash = Column(String(64))
     aprobacion_payload_hash = Column(String(64))
+    # Fase 7 (18-12-2026), al final porque la migración la agrega al final: la clave con que la pantalla pidió el trabajo (cabecera
+    # `Idempotency-Key`). Repetir el mismo pedido con la misma clave devuelve este
+    # trabajo, no crea otro (sección 18 del prompt maestro).
+    clave_idempotencia = Column(String(100))
 
 
 class AgentePasoRecord(Base):

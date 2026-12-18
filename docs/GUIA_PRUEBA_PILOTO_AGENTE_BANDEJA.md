@@ -467,3 +467,15 @@ Si algo cambió desde que se armó el tablero (otro escrito, una glosa que se ra
 quedó lista), el motor no envía nada y pide «Actualizar» para ver el tablero de ahora.
 Si la entidad no contesta por correo, el lote deja los escritos listos y la pantalla
 dice que se radique por su canal en «Radicar respuestas».
+
+## 10. El tono y los pedidos repetidos (Fase 7, 18-12-2026)
+
+- **El tono del escrito del agente** se escoge en el PC con la variable `AGENTE_TONO`, en el
+  `.env` del motor: `conciliador`, `neutral` o `firme`, los mismos tres de «Analizar glosa».
+  Sin ella, el agente escribe con el tono de siempre del motor. En una ratificación el
+  motor ya escribe firme. El agente siempre defiende: aceptar es de una persona (MG-25).
+- **Si la pantalla se queda sin respuesta** y se vuelve a oprimir «Tomar la siguiente
+  glosa» o «Preparar esta glosa», el motor devuelve el mismo trabajo, no toma otra glosa ni
+  gasta otra vez la IA. Dice «Ese pedido ya se hizo» o «Ese pedido ya está corriendo».
+- En cada trabajo, el paso que escribe el borrador dice cuántos tokens de Claude gastó.
+  Los de Groq todavía no se cuentan.

@@ -273,14 +273,23 @@ def _resumen_motivo(m: MotivoEps) -> dict:
 TIEMPO_MAX_REDACTAR_S = 900.0
 
 
-async def redactar_dictamen(ctx: Contexto) -> dict:
+async def redactar_dictamen(ctx: Contexto, plan: str = "") -> dict:
     """El análisis completo del motor en modo borrador (`_reanalizar_impl`): deja el
-    escrito en la fila de la sesión, sin guardarlo ni dejar la glosa RESPONDIDA."""
-    from app.api.routers.glosas import ReanalizarRequest, _reanalizar_impl
+    escrito en la fila de la sesión, sin guardarlo ni dejar la glosa RESPONDIDA.
 
-    peticion = ReanalizarRequest(tono="conciliador", modo_respuesta="defender")
+    Fase 7: con el tono configurado (`config.tono()`) y con `plan`, lo que el agente ya
+    comprobó (`argumentos.para_el_redactor`), que va al pedido a la IA."""
+    from app.api.routers.glosas import ReanalizarRequest, _reanalizar_impl
+    from app.services.agente import config
+
+    peticion = ReanalizarRequest(tono=config.tono(), modo_respuesta=config.MODO_RESPUESTA)
     resultado = await _reanalizar_impl(
-        ctx.glosa.id, peticion, ctx.db, ctx.usuario, modo_borrador=True
+        ctx.glosa.id,
+        peticion,
+        ctx.db,
+        ctx.usuario,
+        modo_borrador=True,
+        plan_del_agente=(plan or "").strip() or None,
     )
     return resultado if isinstance(resultado, dict) else {}
 
@@ -291,6 +300,7 @@ def _resumen_redaccion(r: dict) -> dict:
         "soportes_en_el_indice": r.get("soportes_en_el_indice"),
         "avisos": len(r.get("avisos") or []),
         "modelo": str(r.get("modelo_ia") or "")[:60],
+        "tono": str(r.get("tono") or "")[:20],
     }
 
 

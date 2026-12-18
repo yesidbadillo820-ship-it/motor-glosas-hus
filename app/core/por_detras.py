@@ -70,7 +70,8 @@ RUTAS_PESADAS = {
 # agente una detrás de otra (puede tardar mucho más).
 RUTAS_SIEMPRE_POR_DETRAS = {
     "POST": re.compile(
-        r"^/agente/(?:bandeja/(?:siguiente|preparar/\d+)|trabajos/\d+/responder-faltantes"
+        r"^/agente/(?:bandeja/(?:siguiente|preparar/\d+)|glosas/\d+/analizar"
+        r"|trabajos/\d+/responder-faltantes"
         r"|lotes-por-entidad/\d+/preparar)$"
     ),
 }

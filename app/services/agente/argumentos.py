@@ -154,3 +154,38 @@ def armar(
         )
     salida.sort(key=lambda a: _ORDEN[a.fuerza])
     return salida
+
+
+# ─── Lo que recibe el redactor (Fase 7, 18-12-2026) ──────────────────────────────
+
+#: Lo más largo del bloque que va al prompt del redactor: cada letra cuesta tokens.
+TOPE_PARA_EL_REDACTOR = 2500
+
+_ENCABEZADO_PARA_EL_REDACTOR = (
+    "LO QUE EL AGENTE YA COMPROBÓ CON LAS FUENTES DEL MOTOR, del argumento más fuerte al "
+    "más débil. Úselo y no lo contradiga; no agregue hechos que no estén aquí o en los "
+    "soportes. El precedente solo refuerza: nunca va solo."
+)
+
+
+def para_el_redactor(lista: list[Argumento]) -> str:
+    """El plan de la defensa para el prompt del redactor (sección 11 del prompt maestro:
+    el prompt lleva «hechos probados… evidencia citada, plan de argumentos»).
+
+    Son las tesis de `armar`, que salen de lo que el agente comprobó con las fuentes del
+    motor (plazo, contrato, tarifa, soportes, normas vigentes, precedentes): fechas,
+    contratos, valores y normas, sin datos del paciente. Se corta en renglones enteros si
+    pasa del tope. Vacío si no hay ninguna: el redactor escribe como siempre."""
+    renglones = [
+        f"{i}. {' '.join(str(a.tesis or '').split())} (fuerza {a.fuerza})"
+        for i, a in enumerate(lista or [], start=1)
+        if str(a.tesis or "").strip()
+    ]
+    if not renglones:
+        return ""
+    texto = _ENCABEZADO_PARA_EL_REDACTOR
+    for renglon in renglones:
+        if len(texto) + 1 + len(renglon) > TOPE_PARA_EL_REDACTOR:
+            break
+        texto += "\n" + renglon
+    return texto if texto != _ENCABEZADO_PARA_EL_REDACTOR else ""

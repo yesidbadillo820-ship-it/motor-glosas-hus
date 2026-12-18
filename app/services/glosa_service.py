@@ -24850,6 +24850,13 @@ class GlosaService:
         except Exception as _e:
             logger.debug(f"Calibración no inyectada: {_e}")
 
+        # 18-12-2026 (Fase 7 del agente, sección 11 del prompt maestro): lo que el agente
+        # ya comprobó, del argumento más fuerte al más débil. Solo cuando pide el agente;
+        # el análisis de siempre no cambia.
+        _plan_del_agente = str(getattr(data, "plan_del_agente", None) or "").strip()
+        if _plan_del_agente:
+            user_prompt = user_prompt + "\n\n" + _plan_del_agente
+
         # ═══════════════════════════════════════════════════════════
         #  R-CEREBRO #5: Ruteo dinámico Haiku/Sonnet/Opus + auto-
         #  escalación a Claude para CASOS COMPLEJOS (ronda 16).

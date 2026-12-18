@@ -1,0 +1,80 @@
+### Agente de IA, Fase 7: lo que faltaba del prompt maestro (18-12)
+
+Yesid, el 18-12: «de lo que le habia pedido ya esta todo echo?». Se revisó el «PROMPT
+MAESTRO — AGENTE DE IA DEL MOTOR DE GLOSAS HUS» contra el código y faltaban cinco cosas.
+Las cinco quedaron hechas en la rama `opencode/agente-fase-7`, encima de la de velocidad
+(`opencode/motor-mas-rapido`):
+
+1. **El tono se configura.** El código del agente decía «conciliador» fijo, y el prompt
+   pide lo contrario (sección 11). Ahora sale de `AGENTE_TONO` en el `.env` del PC
+   (`conciliador`, `neutral` o `firme`, los tres de «Analizar glosa»). Si no está, el agente
+   usa el mismo tono con que re-analiza el motor. En una ratificación el motor ya escribe
+   firme. Lo que no se configura es que el agente defienda: aceptar es de una persona
+   (MG-25). Cada trabajo anota en su paso de redacción con qué tono escribió.
+2. **La clave de idempotencia** (sección 18). Antes, si la pantalla no alcanzaba a recibir
+   la respuesta y la persona volvía a oprimir «Tomar la siguiente glosa», el agente tomaba
+   *otra* glosa y gastaba otra vez la IA. Ahora la pantalla manda una clave con cada pedido
+   y la guarda hasta que el motor contesta. Un pedido repetido devuelve el mismo trabajo:
+   «Ese pedido ya se hizo» o «Ese pedido ya está corriendo». La clave es de cada persona:
+   la de otra no le devuelve nada.
+3. **`POST /agente/glosas/{glosa_id}/analizar`**, el nombre que pide el prompt (sección
+   17). Hace lo mismo que «preparar», por detrás y con los mismos permisos. La pantalla
+   usa la nueva, y las de siempre siguen.
+4. **Los tokens de cada paso** (sección 3.13). El paso que escribe el borrador guarda los
+   tokens de Claude que gastó. Los cuenta el mismo punto que ya anota cada llamada a
+   Claude en `ai_calls`. Groq todavía no deja su cuenta ahí: un paso que solo usó Groq
+   queda sin dato, no en cero, porque cero diría que no gastó nada.
+5. **El redactor recibe lo que el agente comprobó** (sección 11). Antes de redactar, el
+   agente arma sus argumentos con lo que leyó: plazo, contrato, tarifa, soportes, normas
+   vigentes y precedentes. Se los pasa al análisis del motor, del más fuerte al más
+   débil, para que el escrito no los contradiga. Van al final del pedido a la IA, hasta
+   2.500 letras, y solo cuando pide el agente: el análisis de siempre no cambia (lo prueba
+   el análisis completo con la IA de mentira, con y sin plan).
+
+Las pruebas son 35 (`tests/test_services/test_agente_fase7.py`). Con las de las fases 0
+a 6, la del esquema de la base y las de la velocidad: 261 de 261. El contrato congelado de
+«analizar» se volvió a grabar: el único cambio es el campo nuevo `plan_del_agente` del
+`GlosaInput`, que solo llena el agente.
+
+#### PENDIENTE
+
+- La batería completa de esta rama y su PR, cuando el de velocidad esté listo (G-77).
+- P-342 (reparaciones automáticas del agente) y P-341 (`AGENTE_MODO=completo`): las decide
+  Yesid. El primer lote real (Dispensario, 18-12) dejó 8 de 13 frenadas por el motor.
+- Que Groq también deje su cuenta en `ai_calls`, para que los tokens de cada paso salgan
+  completos cuando escribe Groq.
+
+#### LO QUE SIGUE
+
+- Probar en el PC, con el motor desplegado: un lote pequeño con el agente, mirar en el
+  trabajo el paso «redactar_dictamen» (tono y tokens) y comparar el escrito con uno de
+  antes.
+- Si Yesid quiere otro tono para el agente, va `AGENTE_TONO=firme` (o `neutral`) en el
+  `.env` del PC.
+
+#### CHANGELOG
+
+- `app/services/agente/config.py`: `TONOS`, `MODO_RESPUESTA` (MG-25) y `tono()` con
+  `AGENTE_TONO`. `herramientas.redactar_dictamen(ctx, plan="")` usa los dos y pasa el plan
+  al re-análisis; `_resumen_redaccion` anota el tono.
+- `app/core/cuenta_de_tokens.py` (nuevo): la cuenta de tokens de un trabajo (`ContextVar`).
+  `gasto_de_claude.anotar` suma ahí cada llamada que contesta; `ejecutor.Ejecutor.correr`
+  abre una cuenta por paso y guarda `tokens_entrada` y `tokens_salida`.
+- Idempotencia: `agente_trabajos.clave_idempotencia` + índice único parcial
+  `ux_agente_trabajos_clave` (persona y clave) en el modelo y en la migración
+  `alembic/versions/agente_clave_18122026_clave_de_idempotencia.py`;
+  `repositorio.reclamar(..., clave=)` y `repositorio.el_de_la_clave`;
+  `orquestador._lo_ya_pedido`, `preparar_glosa(..., clave=)` y
+  `preparar_siguiente(..., clave=)`.
+- `app/api/routers/agente_bandeja.py`: cabecera `Idempotency-Key` en las dos rutas y
+  `router_glosas` con `POST /agente/glosas/{glosa_id}/analizar` (la misma función que
+  «preparar»); incluida en `app/arranque/rutas.py` y en `RUTAS_SIEMPRE_POR_DETRAS`.
+- `static/v2/v2-base.js`: `api()` acepta `opts.cabeceras`. `static/v2/v2-agente.js`: una
+  clave por pedido, guardada hasta que el motor contesta, y la ruta nueva.
+- `app/services/agente/argumentos.py`: `para_el_redactor`. `orquestador._preparar` arma el
+  plan antes de redactar. `GlosaInput.plan_del_agente` (`app/models/schemas.py`),
+  `_reanalizar_impl(..., plan_del_agente=)` (`app/api/routers/glosas.py`) y el bloque al
+  final del pedido en `glosa_service._el_pedido_de_la_ia`.
+- `tests/golden/contrato_de_analizar.json`: grabado otra vez (solo el campo nuevo).
+- Documentos: `docs/PLAN_AGENTE_BANDEJA.md` (Fase 7),
+  `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md` (sección 10), `PROYECTO.md` (módulo 19).

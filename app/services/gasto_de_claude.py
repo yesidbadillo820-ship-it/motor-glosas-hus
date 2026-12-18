@@ -168,6 +168,16 @@ def anotar(payload: dict, respuesta: Any, latencia_ms: int) -> None:
         if not isinstance(uso, dict):
             return
         modelo = str(payload.get("model") or datos.get("model") or "")
+        # 18-12-2026 (Fase 7 del agente): la cuenta del trabajo que la pidió, si hay una
+        # abierta. Antes de escribir la fila: si la base falla, la cuenta queda.
+        from app.core.cuenta_de_tokens import sumar
+
+        sumar(
+            int(uso.get("input_tokens") or 0)
+            + int(uso.get("cache_creation_input_tokens") or 0)
+            + int(uso.get("cache_read_input_tokens") or 0),
+            int(uso.get("output_tokens") or 0),
+        )
         from app.core.logging_utils import glosa_id_var, user_email_var
         from app.database import SessionLocal
         from app.models.db import AICallRecord
