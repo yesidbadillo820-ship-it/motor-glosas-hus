@@ -36,16 +36,43 @@ la práctica lo propuso Claude en el informe:
 - antes de radicar una entidad, el día anterior se hace un ensayo general;
 - lo que falle va en un solo PR con su prueba, y se vuelve a probar con el mismo caso.
 
+**El #1573 (Fase 7 del agente) lo fusionó Yesid a las 2:19 p. m.** (commit `ce79943a6`).
+
+**Prueba 2, hecha (18-12, en la tarde).** Yesid corrió `.\tools\POR_VENCER.cmd --gestor YESID`:
+- **No le vence nada en los próximos 10 días hábiles.** Las 4.388 suyas que siguen contra el
+  reloj ya pasaron su plazo.
+- **4.384 son viejas** y solo se cuentan: 3.999 de COOSALUD ($ 13.141.963.175), 349 del
+  Dispensario y 30 de la Clínica Chicamocha. Lo más probable, sin comprobar, es que sean lotes
+  contestados por fuera del motor (VCO y SIMED) que nunca se marcaron. Inflan Inicio y
+  POR_VENCER. Decidir qué se hace con ellas le toca a Yesid.
+- **4 vencieron en los últimos 10 días hábiles** ($ 20.147.303). Cruzadas con lo que se halló
+  en el disco el 17-12 (`bitacora/2026-12-17_1116_…`):
+
+| Factura | Entidad | Valor | En el motor | Lo que hay en el disco | Qué es |
+|---|---|---|---|---|---|
+| HUS0000576726 | FAMISANAR | $ 87.100 | LISTO, respondida, 6 de 6 | constancia del correo del 02-12, 2:30 p. m., en `GI-33-5803-2026\SOPORTES` | los nombres son los que deja «Marcar radicada», y el motor la sigue contando: **es lo primero que se prueba** (sin comprobar si es falla o un envío anterior al control de envíos) |
+| HUS0000570942 | SEGUROS DEL ESTADO | $ 12.654.362 | LISTO, 136 de 136 | PDF del 01-12 | no se sabe si se subió a SIS |
+| HUS0000572027 | MUTUAL SER | $ 3.986.934 | LISTO, 0 de 32 | el robot del 06-11 dejó «error» y «sin_confirmacion» | lo probable es que no haya quedado |
+| HUS0000580908 | CAPRESOCA | $ 3.418.907 | sin escrito, 0 de 42 | nada | falta todo |
+
+«0 de 32» en la de MUTUAL SER no quiere decir que salga vacía: el escrito está en la factura
+y no en cada renglón, y en ese caso el robot y el MASIVO ponen el escrito de la factura en
+todos los renglones (`respuesta_del_concepto.escritos_de_los_renglones`).
+
 #### PENDIENTE
 
 - **Prueba 1 (19-12):** la medición de `[CONEXIONES]`, `QueuePool` y `[VIGIA]` después de 2 o
   3 horas de trabajo. No debe salir ningún «QueuePool», y si sale «[CONEXIONES]» debe decir
   «de 40».
-- **Prueba 2:** `.\tools\POR_VENCER.cmd --gestor YESID` para escoger la próxima entidad. De ahí
-  salen el ensayo general, el lote pequeño del agente y el robot en ensayo (pruebas 3 a 5).
-- Confirmar si la HUS0000578311 (FAMISANAR) y la HUS0000582761 (Dispensario) se radicaron por
-  fuera del motor. Si se radicaron, marcarlas en el motor; si no, van primero.
-- El #1573 (Fase 7 del agente), en verde, por fusionar.
+- **El paso siguiente de la prueba 2,** de solo lectura:
+  `.\tools\POR_VENCER.cmd --factura HUS0000576726 HUS0000570942 HUS0000572027 HUS0000580908 HUS0000578311 HUS0000582761`.
+  Dice cuáles tiene el motor como radicadas en el control de envíos. Con eso se cierra
+  también si la HUS0000578311 y la HUS0000582761 se radicaron por fuera.
+- **Prueba 3, con la HUS0000576726:** si el envío del 02-12 está en el control de envíos y la
+  glosa sigue contra el reloj, es una falla del motor y se arregla con su prueba en esta rama.
+- **Prueba 4, con la HUS0000580908 (CAPRESOCA):** el agente responde la entidad completa
+  cuando la Fase 7 esté en el PC.
+- **La HUS0000570942:** que Yesid diga si la subió a SIS el 01-12.
 - Las decisiones P-341 y P-342 del agente.
 
 #### LO QUE SIGUE
