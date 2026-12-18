@@ -21,6 +21,7 @@ tanto, el borrador con bloqueos queda para que la persona lo corrija.
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Optional
 
@@ -49,12 +50,21 @@ def _pesos(numero: str) -> float:
 
 
 def _conocidos(glosa: GlosaLeida, factura: Optional[FacturaLeida], extra: list) -> set[int]:
+    """Los pesos enteros que el escrito puede nombrar sin inventar.
+
+    Con centavos valen las dos formas en que el motor escribe la plata: truncada
+    («$1.234.567», `dictamen_directo._formato_pesos`) y redondeada («$ 1.234.568»,
+    `copy_calido._pesos`). Del escrito solo se lee la parte entera (`_CIFRA`)."""
     valores = [glosa.valor_objetado, glosa.valor_aceptado]
     if factura is not None:
         valores += [c.valor_objetado for c in factura.conceptos]
         valores += [factura.total_objetado_conceptos, factura.valor_factura or 0]
     valores += [v for v in extra if isinstance(v, (int, float))]
-    return {round(float(v)) for v in valores if v}
+    enteros: set[int] = set()
+    for v in valores:
+        if v:
+            enteros.update({math.floor(float(v)), math.ceil(float(v))})
+    return enteros
 
 
 def verificar(

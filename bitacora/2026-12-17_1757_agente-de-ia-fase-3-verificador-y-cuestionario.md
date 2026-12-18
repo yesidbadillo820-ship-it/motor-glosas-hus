@@ -12,6 +12,12 @@ el área:
     historia clínica.
   El borrador igual queda en la bandeja de aprobación para que la persona lo corrija,
   pero la nota empieza por **«NO LIBERAR TODAVÍA»** y la respuesta dice qué corregir.
+- **Una glosa con centavos no frena un escrito bueno** (18-12). El motor escribe la plata
+  de dos formas: truncada («$1.234.567», en el escrito directo) o redondeada
+  («$ 1.234.568», en los avisos). El verificador acepta las dos. Antes solo comparaba
+  contra el valor redondeado, y una glosa de $ 1.234.567,89 escrita truncada habría
+  salido como «valor objetado mal dicho». Una cifra que no es ninguna de las dos sigue
+  frenando.
 - **El agente nunca deja plata aceptada (MG-25).** Si el análisis trae algo aceptado que
   no estaba, el agente deja lo de antes y lo dice.
 - **Lo que falta sale como cuestionario numerado**, primero lo que bloquea. El auditor lo
@@ -38,6 +44,8 @@ con bloqueos queda para que la persona lo corrija con «Corregir a mano».
 #### CHANGELOG
 
 - `app/services/agente/verificador.py` (nuevo): bloqueos y advertencias del borrador.
+  `_conocidos` admite el valor truncado y el redondeado de cada cifra con centavos
+  (`math.floor` y `math.ceil`), con su prueba (18-12).
 - `app/services/agente/faltantes.py` (nuevo): `responder` (ESPERANDO_DATOS → OMITIDO,
   respuestas saneadas, sin la espera de 24 horas, y vuelve a preparar).
 - `app/api/routers/agente_trabajos.py`: `POST /agente/trabajos/{id}/responder-faltantes`
@@ -46,4 +54,4 @@ con bloqueos queda para que la persona lo corrija con «Corregir a mano».
   aceptado (MG-25); la nota con «NO LIBERAR TODAVÍA».
 - `informe.py`: bloqueos y advertencias en lo que falta, `borrador_listo` y el
   `cuestionario`; `modelos.ResultadoAgente.cuestionario`.
-- Pruebas: `tests/test_services/test_agente_fase3_verificador.py` (12).
+- Pruebas: `tests/test_services/test_agente_fase3_verificador.py` (15).
