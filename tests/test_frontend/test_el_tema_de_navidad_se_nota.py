@@ -317,7 +317,7 @@ def test_adentro_la_campana_y_el_robot_no_llevan_el_fondo_de_la_noche():
         s
         for r in _reglas()
         for s in r.get("selectores", [])
-        if "#hdr-notif-btn" in s or "#hdr-asistente-btn" in s
+        if "#hdr-notif-btn" in s or "#hdr-lote-entidad-btn" in s
     ]
     assert pintan, "la hoja ya no pinta la campana ni el robot"
     for s in pintan:
@@ -1165,7 +1165,7 @@ async function abrir(ctx) {
   await page.evaluate(() => {
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app').classList.add('show');
-    for (const id of ['hdr-asistente-btn', 'hdr-progreso-btn', 'td-fab', 'fb-fab', 'asist-fab', 'pa-ia-badge']) {
+    for (const id of ['hdr-lote-entidad-btn', 'hdr-progreso-btn', 'td-fab', 'fb-fab', 'asist-fab', 'pa-ia-badge']) {
       const b = document.getElementById(id); if (b) b.style.display = 'flex';
     }
     document.getElementById('hdr-user').textContent = 'COORDINADOR DE PRUEBA';
@@ -1347,7 +1347,7 @@ const sinDisfraz = `(() => {
   salida.adentro = await fm.evaluate(() => {
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app').classList.add('show');
-    for (const id of ['hdr-asistente-btn', 'fb-fab']) { const b = document.getElementById(id); if (b) b.style.display = 'flex'; }
+    for (const id of ['hdr-lote-entidad-btn', 'fb-fab']) { const b = document.getElementById(id); if (b) b.style.display = 'flex'; }
     const rgb = (c) => String(c).match(/[\d.]+/g).map(Number);
     const luz = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
       return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
@@ -1357,7 +1357,7 @@ const sinDisfraz = `(() => {
       return { fondo, contraste: Math.round(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)) * 100) / 100 };
     };
     return { embebida: document.documentElement.classList.contains('embebida'),
-      campana: boton('hdr-notif-btn'), robot: boton('hdr-asistente-btn'), vecino: boton('fb-fab') };
+      campana: boton('hdr-notif-btn'), lote: boton('hdr-lote-entidad-btn'), vecino: boton('fb-fab') };
   });
   await cm.close();
   // Con menos movimiento.
@@ -1398,10 +1398,11 @@ def test_en_el_navegador_no_hay_ramas_y_los_botones_son_de_noche(en_la_cabecera)
 
 
 def test_en_el_navegador_adentro_la_campana_y_el_robot_se_ven(en_la_cabecera):
-    """02-12-2026: dentro de la página nueva van como sus vecinos y se leen."""
+    """02-12-2026: dentro de la página nueva van como sus vecinos y se leen. Desde el
+    18-12-2026 (G-81), en el lugar del robot va «Responder una entidad completa»."""
     a = en_la_cabecera["adentro"]
     assert a["embebida"], "la página no quedó dentro del marco"
-    for nombre in ("campana", "robot"):
+    for nombre in ("campana", "lote"):
         assert a[nombre]["fondo"] == a["vecino"]["fondo"], (nombre, a)
         assert a[nombre]["contraste"] >= 4.5, (nombre, a)
 

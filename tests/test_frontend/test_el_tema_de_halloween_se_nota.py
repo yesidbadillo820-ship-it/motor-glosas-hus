@@ -1170,7 +1170,7 @@ async function abrir(ctx) {
   await page.evaluate(() => {
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('app').classList.add('show');
-    for (const id of ['hdr-asistente-btn', 'hdr-progreso-btn', 'td-fab', 'fb-fab', 'asist-fab', 'pa-ia-badge']) {
+    for (const id of ['hdr-lote-entidad-btn', 'hdr-progreso-btn', 'td-fab', 'fb-fab', 'asist-fab', 'pa-ia-badge']) {
       const b = document.getElementById(id); if (b) b.style.display = 'flex';
     }
     document.getElementById('hdr-user').textContent = 'COORDINADOR DE PRUEBA';

@@ -528,3 +528,101 @@ def test_la_pantalla_envia_lo_que_el_gestor_vio_y_pregunta_antes():
     assert "prompt(" not in js
     css = (RAIZ / "static" / "v2" / "v2.css").read_text(encoding="utf-8")
     assert ".ag-lote-campos" in css
+
+
+def test_el_tablero_trae_el_ultimo_trabajo_de_cada_glosa_en_una_consulta(client, db):
+    """El tablero dice el último trabajo del agente de cada glosa. Con hasta 300 glosas, se
+    busca en una sola consulta (pilar 3), no una por glosa."""
+    from sqlalchemy import event
+
+    a, b = _abiertas_de_famisanar(db, 2, con_escrito=True)
+    for gid in (a.id, a.id, b.id):
+        db.add(
+            AgenteTrabajoRecord(
+                glosa_id=gid,
+                usuario_email=YO.email,
+                estado="CERRADO",
+                activo=0,
+                iniciado_en=datetime.now(timezone.utc),
+            )
+        )
+    db.commit()
+    ultimos = {
+        gid: max(t.id for t in db.query(AgenteTrabajoRecord).filter_by(glosa_id=gid))
+        for gid in (a.id, b.id)
+    }
+    assert lote._ultimos_trabajos(db, [a.id, b.id, 999999]) == ultimos
+    tab = _armar(client, _famisanar(db)).json()
+    assert {f["glosa_id"]: f["trabajo_id"] for f in tab["glosas"]} == ultimos
+
+    consultas: list[str] = []
+
+    def contar(conn, cursor, sql, *_):
+        if "agente_trabajos" in sql:
+            consultas.append(sql)
+
+    motor = db.get_bind()
+    event.listen(motor, "before_cursor_execute", contar)
+    try:
+        lote.tablero(db, YO, tab["lote_id"])
+    finally:
+        event.remove(motor, "before_cursor_execute", contar)
+    assert len(consultas) == 1, consultas
+
+
+def test_los_ultimos_lotes_dicen_quien_los_armo(client, db):
+    _abiertas_de_famisanar(db, 1, con_escrito=True)
+    _armar(client, _famisanar(db))
+    r = client.get(URL, params={"limite": 5})
+    assert r.status_code == 200, r.text
+    (uno,) = r.json()["lotes"]
+    assert uno["creado_por"] == YO.email and uno["estado"] == lote.ARMADO
+
+
+def test_la_pantalla_vuelve_a_su_lote_y_no_falla_si_ya_esta_en_otra():
+    """Si el gestor se fue a otra pantalla mientras el agente preparaba, al terminar no sale
+    un error (no hay dónde pintar) y al volver a «Agente de IA» encuentra su último lote."""
+    js = (RAIZ / "static" / "v2" / "v2-agente.js").read_text(encoding="utf-8")
+
+    def cuerpo(nombre: str) -> str:
+        c = js[js.index(f"function {nombre}(") :]
+        return c[: c.index("\n  }\n")]
+
+    pintar = cuerpo("pintarLote")
+    assert pintar.index("if (!caja) return;") < pintar.index("caja.innerHTML")
+    mios = cuerpo("cargarMisLotes")
+    assert "api('/agente/lotes-por-entidad?limite=5')" in mios
+    assert "LOTE_ABIERTO[ultimo.estado]" in mios and "!V2.esCoordinacion()" in mios
+    assert "api('/agente/lotes-por-entidad/' + encodeURIComponent(id))" in cuerpo("abrirLote")
+    assert "cargarMisLotes(cont, true);" in cuerpo("mostrar")
+
+
+def test_en_la_barra_el_robot_se_cambio_por_responder_una_entidad_completa():
+    """Yesid, 18-12-2026, con la captura de «Mis glosas»: «quisiera que se quitara ese boton
+    y mejor quede ese de responder una entidad completa». El robot de «Lo urgente de hoy»
+    sale de la barra de la página de siempre; en su lugar va el botón que lleva a «Agente de
+    IA» de la página nueva. «Lo urgente de hoy» no se pierde: la tecla A y el buscador de
+    acciones (Ctrl K) lo siguen abriendo (PN-04: no se pierde lo que se usa)."""
+    html = (RAIZ / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'id="hdr-asistente-btn"' not in html
+    boton = html[html.index('<button id="hdr-lote-entidad-btn"') :]
+    boton = boton[: boton.index("</button>")]
+    assert 'onclick="irAResponderEntidad()"' in boton
+    assert 'aria-label="Responder una entidad completa"' in boton
+    assert "Responder una entidad completa</span>" in boton
+    ir = html[html.index("function irAResponderEntidad(") :]
+    ir = ir[: ir.index("\n}\n")]
+    assert "EMBEBIDA.ir('/#/agente')" in ir
+    mostrar = html[html.index("function mostrarBotonLoteEntidad(") :]
+    mostrar = mostrar[: mostrar.index("\n}\n")]
+    assert "'VIEWER'" in mostrar, "Consulta no tiene «Agente de IA»: no ve el botón."
+    assert "mostrarBotonLoteEntidad();" in html[html.index("async function initApp(") :]
+    # «Lo urgente de hoy» sigue a mano.
+    assert "abrirAsistenteDrawer();" in html[html.index("e.key === 'a' || e.key === 'A'") :][:120]
+    assert 'titulo:"Lo urgente de hoy"' in html and "abrirAsistenteDrawer()}}" in html
+    accion = html[html.index('titulo:"Responder una entidad completa"') :]
+    assert "noConsulta:true" in accion[:200] and "irAResponderEntidad()" in accion[:300]
+    assert "if(a.noConsulta &&" in html
+    # La página nueva lleva «/#/agente» a su pantalla (static/v2/v2-embebidas.js).
+    puente = (RAIZ / "static" / "v2" / "v2-embebidas.js").read_text(encoding="utf-8")
+    assert "u.hash.indexOf('#/') === 0 ? u.hash" in puente

@@ -429,7 +429,10 @@ respuesta con el agente y a mano.
 
 Para no ir factura por factura (lo pidió Yesid el 18-12-2026, G-81). Está arriba en la
 misma pantalla **Agente de IA**, en el recuadro «Responder una entidad completa». La usan
-el gestor (con sus facturas) y coordinación.
+el gestor (con sus facturas) y coordinación. También se llega con el botón **«Responder
+una entidad completa»** de la barra de arriba de «Mis glosas», «Vencimientos» y las demás
+pantallas de siempre, donde antes estaba el robot de «Lo urgente de hoy». Ese cajón se
+sigue abriendo con la tecla A o desde el buscador de acciones (Ctrl K).
 
 1. **Escoger la entidad.** La lista trae las entidades con glosas abiertas, con cuántas
    tiene cada una, y SANITAS siempre («con el Excel que mandó»).
@@ -454,6 +457,11 @@ el gestor (con sus facturas) y coordinación.
    PDF por factura, las facturas quedan radicadas con ese GI y baja el ZIP del GI. Las
    NO LISTO y las sin calificar solo van si se marca «Incluir las NO LISTO» («Enviar
    igual», G-79).
+
+Debajo de la entidad salen los **últimos lotes** (coordinación ve los de todos, con quién
+los armó); cada uno se abre con un clic. Si el gestor se fue a otra pantalla mientras el
+agente preparaba, al volver a «Agente de IA» le aparece abierto su último lote sin
+enviar.
 
 Si algo cambió desde que se armó el tablero (otro escrito, una glosa que se radicó o
 quedó lista), el motor no envía nada y pide «Actualizar» para ver el tablero de ahora.

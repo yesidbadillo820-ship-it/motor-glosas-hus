@@ -305,7 +305,10 @@ EXCEL PARA ENVIAR A SANITAS - CREA EL CORREO Y LO ENVIA - SACA EL ZIP CON LA EVI
 [...] asi de esta manera el gestor no tendria que estar haciendolo uno a uno las
 facturas». Vive en `app/services/agente/lote_por_entidad.py`, las rutas en
 `app/api/routers/agente_lotes_por_entidad.py` (`/agente/lotes-por-entidad`) y la sección
-«Responder una entidad completa» de la pantalla «Agente de IA».
+«Responder una entidad completa» de la pantalla «Agente de IA». Ese mismo día Yesid pidió que
+el robot de «Lo urgente de hoy» saliera de la barra de las pantallas de siempre y que en su
+lugar quedara el botón «Responder una entidad completa» (`static/index.html`); el cajón de
+«Lo urgente de hoy» sigue con la tecla A y en el buscador de acciones (Ctrl K).
 
 1. **Armar** (sin IA, sin tocar ninguna glosa). El gestor escoge la entidad. Si la entidad
    contesta con su Excel (hoy SANITAS, `900006037.xlsx`), sube el que mandó: el lote trae
@@ -322,7 +325,9 @@ facturas». Vive en `app/services/agente/lote_por_entidad.py`, las rutas en
    prepara, una detrás de otra, las glosas que no tienen escrito. Lo que ya tiene escrito
    no gasta IA. Lo hecho queda anotado después de cada glosa: si el motor se reinicia o
    el gestor oprime «Detener», el lote sigue donde iba la próxima vez (mandamiento 6). Dos
-   clics no lo preparan dos veces.
+   clics no lo preparan dos veces. Si el gestor se va a otra pantalla, al volver a «Agente
+   de IA» le aparece su último lote sin enviar, y la lista de los últimos lotes abre los
+   demás.
 4. **Enviar a la entidad** (un clic del gestor, con el GI). Antes de tocar nada revisa que
    cada escrito sea el que el gestor vio en el tablero (su huella), que nada haya cambiado
    de estado desde entonces, que todo sea del gestor y que el verificador no frene un

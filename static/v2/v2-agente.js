@@ -111,7 +111,7 @@
       '<label for="ag-lote-entidad">Entidad</label><select id="ag-lote-entidad" class="input"><option value="">Cargando las entidades…</option></select>' +
       '<label for="ag-lote-excel">El Excel que mandó la entidad (solo si lo pide)</label><input id="ag-lote-excel" type="file" accept=".xlsx">' +
       '<button type="button" class="btn-primary" id="ag-lote-armar">Armar el lote</button>' +
-      '</div><div id="ag-lote" aria-live="polite"></div></section>' +
+      '</div><div id="ag-lote-mios" class="ag-pista"></div><div id="ag-lote" aria-live="polite"></div></section>' +
       '<div class="v2-panel ag-lanzar"><label for="ag-glosa">Preparar una glosa por su número</label>' +
       '<input id="ag-glosa" class="input" inputmode="numeric" placeholder="Número de la glosa (id)">' +
       '<button type="button" class="btn-secondary" id="ag-preparar">Preparar esta glosa</button>' +
@@ -144,6 +144,7 @@
       armarLote(cont, this);
     };
     cargarEntidades(cont);
+    cargarMisLotes(cont, true);
     cargar(cont);
     if (V2.esCoordinacion()) cargarMetricas(cont);
   }
@@ -658,6 +659,56 @@
       });
   }
 
+  // Los últimos lotes (coordinación ve los de todos, con quién lo armó). Al entrar a la
+  // pantalla, el gestor ve otra vez su último lote abierto: si se fue a otra pantalla
+  // mientras el agente preparaba, aquí lo encuentra (mandamiento 6).
+  var LOTE_ABIERTO = { ARMADO: 1, PREPARANDO: 1, PREPARADO: 1 };
+  function cargarMisLotes(cont, reabrir) {
+    var caja = cont.querySelector('#ag-lote-mios');
+    if (!caja) return;
+    api('/agente/lotes-por-entidad?limite=5')
+      .then(function (d) {
+        var lotes = (d && d.lotes) || [];
+        if (!lotes.length) {
+          caja.innerHTML = '';
+          return;
+        }
+        caja.innerHTML =
+          'Últimos lotes: ' +
+          lotes
+            .map(function (l) {
+              return '<button type="button" class="btn-ghost" data-agl-abrir="' + l.lote_id + '">#' + l.lote_id + ' ' + esc(l.entidad) +
+                ' · ' + esc(l.estado) + (V2.esCoordinacion() && l.creado_por ? ' · ' + esc(l.creado_por) : '') + '</button>';
+            })
+            .join(' ');
+        caja.querySelectorAll('[data-agl-abrir]').forEach(function (b) {
+          b.onclick = function () {
+            abrirLote(cont, b.getAttribute('data-agl-abrir'));
+          };
+        });
+        var ultimo = lotes[0];
+        if (reabrir && !V2.esCoordinacion() && LOTE_ABIERTO[ultimo.estado] && !cont.querySelector('#ag-lote').innerHTML) {
+          abrirLote(cont, ultimo.lote_id);
+        }
+      })
+      .catch(function () {
+        caja.innerHTML = '';
+      });
+  }
+
+  function abrirLote(cont, id) {
+    var caja = cont.querySelector('#ag-lote');
+    if (!caja) return;
+    caja.innerHTML = V2.cargando('Abriendo el lote #' + esc(String(id)) + '…');
+    api('/agente/lotes-por-entidad/' + encodeURIComponent(id))
+      .then(function (tab) {
+        pintarLote(cont, tab);
+      })
+      .catch(function (e) {
+        caja.innerHTML = '<div class="ag-caja ag-rojo">' + esc(e.message) + '</div>';
+      });
+  }
+
   function armarLote(cont, boton) {
     var entidad = cont.querySelector('#ag-lote-entidad').value;
     if (!entidad) return V2.aviso('Escoja la entidad.', 'aviso');
@@ -671,6 +722,7 @@
     api('/agente/lotes-por-entidad', { method: 'POST', body: forma })
       .then(function (tab) {
         pintarLote(cont, tab);
+        cargarMisLotes(cont, false);
       })
       .catch(function (e) {
         caja.innerHTML = '<div class="ag-caja ag-rojo">' + esc(e.message) + '</div>';
@@ -688,7 +740,9 @@
   }
 
   function pintarLote(cont, tab) {
+    // Si la persona ya está en otra pantalla, no hay dónde pintar: no es un error.
     var caja = cont.querySelector('#ag-lote');
+    if (!caja) return;
     var c = tab.cuentas || {};
     var abierto = tab.estado !== 'ENVIADO' && tab.estado !== 'CANCELADO';
     var costo = tab.costo || {};
@@ -716,7 +770,11 @@
         (costo.tope_mes_usd ? '. Este mes van ' + usd(costo.gastado_mes_usd) + ' de ' + usd(costo.tope_mes_usd) : '') +
         '. Las que ya tienen escrito no gastan IA.</p>';
     }
-    html += '<div class="ag-botones">' + botones.join('') + '</div><div id="ag-lote-avance" class="ag-avance" role="status"></div>';
+    html += '<div class="ag-botones">' + botones.join('') + '</div><div id="ag-lote-avance" class="ag-avance" role="status">' +
+      (tab.estado === 'PREPARANDO'
+        ? 'El agente está preparando este lote: van ' + V2.num(tab.preparadas) + ' de ' + V2.num(tab.total) + '. «Actualizar» dice cómo va.'
+        : '') +
+      '</div>';
     html += '<div class="v2-panel"><table class="v2-tabla v2-tabla-densa"><thead><tr><th>Factura</th><th>Causal</th><th class="v2-num">Objetado</th><th>Estado</th><th>Por qué</th><th></th></tr></thead><tbody>' +
       tab.glosas
         .map(function (f) {
@@ -750,6 +808,7 @@
     var base = '/agente/lotes-por-entidad/' + tab.lote_id;
     var otraVez = function (r) {
       pintarLote(cont, r);
+      cargarMisLotes(cont, false);
     };
     var fallo = function (e) {
       boton.disabled = false;

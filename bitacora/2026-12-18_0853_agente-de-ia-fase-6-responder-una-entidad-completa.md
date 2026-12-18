@@ -28,6 +28,17 @@ ayer con salud mia». Va encima de la Fase 5. Lo que cambia para el área:
   verificador frena un borrador del agente, no sale nada y la pantalla pide «Actualizar».
 - **Los borradores del agente se liberan con ese mismo clic**, con la aprobación de la
   Fase 4 anotada (quién, cuándo, qué huella).
+- **El lote no se pierde.** Debajo de la entidad salen los últimos lotes (coordinación ve
+  los de todos, con quién los armó). Si el gestor se va a otra pantalla mientras el agente
+  prepara, al volver le aparece abierto su último lote sin enviar. Antes, al terminar,
+  habría salido un aviso de error sin sentido, porque la sección ya no estaba en pantalla.
+
+- **El robot de la barra se cambió por «Responder una entidad completa».** Yesid, con la
+  captura de «Mis glosas» (9:04 a. m.): «quisiera que se quitara ese boton y mejor quede
+  ese de responder una entidad completa». El robot de «Lo urgente de hoy» (el del «99+» y
+  el anillo rojo) ya no está en la barra de arriba de las pantallas de siempre; en su lugar
+  va ese botón, que abre «Agente de IA». Consulta no lo ve. «Lo urgente de hoy» se sigue
+  abriendo con la tecla A y desde el buscador de acciones (Ctrl K).
 
 Lo propuso Claude y se lo dijo a Yesid: el envío es un clic del gestor, nunca solo; y las
 NO LISTO y las sin calificar solo van si el gestor marca «Incluir las NO LISTO» («Enviar
@@ -78,10 +89,19 @@ bitácoras de las fases 3 a 5 la siguen nombrando P-340.
   de `tools/agente_lotes.py`).
 - `app/services/envio_de_la_respuesta.py`: `enviar_el_paquete` recibe `excel` y
   `aunque_no_listo` y se los pasa a `_enviar`.
-- `static/v2/v2-agente.js` y `static/v2/v2.css`: el recuadro, el tablero y el envío;
-  avisos de «listo» en verde (`ok`) y cifras con `v2-num`.
-- Pruebas: `tests/test_services/test_agente_fase6_lote_por_entidad.py` (24, contra el
-  servidor de correo falso) y la prueba de guardia de la Fase 1, que ahora deja al lote
-  usar el envío del motor.
+- `static/v2/v2-agente.js` y `static/v2/v2.css`: el recuadro, el tablero y el envío, los
+  últimos lotes (`cargarMisLotes`, `abrirLote`) y la guarda de `pintarLote` cuando la
+  sección ya no está; avisos de «listo» en verde (`ok`) y cifras con `v2-num`.
+- `static/index.html`: el botón `hdr-lote-entidad-btn` («Responder una entidad completa»,
+  `irAResponderEntidad` con `EMBEBIDA.ir('/#/agente')`) en el lugar de `hdr-asistente-btn`;
+  sus estilos; `mostrarBotonLoteEntidad` (consulta no lo ve); en el buscador de acciones,
+  «Responder una entidad completa» (`noConsulta`) y «Lo urgente de hoy».
+  `static/tema-navidad.css` y las pruebas de los disfraces y de la página única miran el
+  botón nuevo donde miraban el robot.
+- El tablero busca el último trabajo del agente de todas sus glosas en una sola consulta
+  (`_ultimos_trabajos`), no una por glosa (pilar 3); `mis_lotes` trae `creado_por`.
+- Pruebas: `tests/test_services/test_agente_fase6_lote_por_entidad.py` (27, contra el
+  servidor de correo falso; una cuenta las consultas del tablero) y la prueba de guardia
+  de la Fase 1, que ahora deja al lote usar el envío del motor.
 - Docs: `docs/PLAN_AGENTE_BANDEJA.md` (Fase 6), `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md`
   (sección 9), `PROYECTO.md` y G-81 en `docs/DECISIONES_DEL_AUDITOR.md`.

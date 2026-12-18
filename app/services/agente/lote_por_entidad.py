@@ -307,6 +307,22 @@ def _ultimo_trabajo(db, glosa_id: int) -> Optional[AgenteTrabajoRecord]:
     )
 
 
+def _ultimos_trabajos(db, ids: list[int]) -> dict[int, int]:
+    """El número del último trabajo del agente de cada glosa, en UNA consulta (el tablero
+    trae hasta 300 glosas: una consulta por glosa sería el N+1 que prohíbe el pilar 3)."""
+    from sqlalchemy import func
+
+    if not ids:
+        return {}
+    filas = (
+        db.query(AgenteTrabajoRecord.glosa_id, func.max(AgenteTrabajoRecord.id))
+        .filter(AgenteTrabajoRecord.glosa_id.in_(ids))
+        .group_by(AgenteTrabajoRecord.glosa_id)
+        .all()
+    )
+    return {int(gid): int(tid) for gid, tid in filas if gid is not None and tid is not None}
+
+
 def _tiene_respuesta(db, g: GlosaRecord) -> bool:
     """¿La glosa ya tiene lo que se radica? Su escrito, o la respuesta de sus conceptos
     (PN-82, como en el PDF radicable: SANITAS contesta renglón por renglón y el escrito de
@@ -324,7 +340,9 @@ def _tiene_respuesta(db, g: GlosaRecord) -> bool:
         return False
 
 
-def _fila(db, g: GlosaRecord, avance: Optional[dict]) -> dict[str, Any]:
+def _fila(
+    db, g: GlosaRecord, avance: Optional[dict], trabajo_id: Optional[int] = None
+) -> dict[str, Any]:
     """Una glosa del tablero: dónde está y por qué. Sin el nombre del paciente."""
     from app.services import envio_de_la_respuesta as er
     from app.services import veredicto_guardado
@@ -359,7 +377,6 @@ def _fila(db, g: GlosaRecord, avance: Optional[dict]) -> dict[str, Any]:
     else:
         estado = "SIN_CALIFICAR"
         motivo = "El escrito no tiene calificación del motor: revíselo antes de enviarlo."
-    trabajo = _ultimo_trabajo(db, g.id)
     return {
         "glosa_id": g.id,
         "factura": g.factura,
@@ -372,7 +389,7 @@ def _fila(db, g: GlosaRecord, avance: Optional[dict]) -> dict[str, Any]:
         "por_preparar": not tiene_escrito and orquestador._por_que_no(g) is None,
         "huella": huella.del_contenido(g) if tiene_escrito else None,
         "preparacion": (avance or {}).get("estado"),
-        "trabajo_id": trabajo.id if trabajo else None,
+        "trabajo_id": trabajo_id,
     }
 
 
@@ -383,7 +400,8 @@ def tablero(db, usuario: Any, lote_id: int) -> dict[str, Any]:
     ids = _ids(lote)
     avance = _avance(lote)
     glosas = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids)).all()}
-    filas = [_fila(db, glosas[i], avance.get(str(i))) for i in ids if i in glosas]
+    trabajos = _ultimos_trabajos(db, ids)
+    filas = [_fila(db, glosas[i], avance.get(str(i)), trabajos.get(i)) for i in ids if i in glosas]
     cuentas = Counter(f["estado"] for f in filas)
     por_preparar = sum(1 for f in filas if f["por_preparar"])
     listas = [f for f in filas if f["estado"] == "LISTO"]
@@ -439,6 +457,7 @@ def mis_lotes(db, usuario: Any, limite: int = 20) -> list[dict[str, Any]]:
             "entidad": x.entidad,
             "estado": x.estado,
             "glosas": len(_ids(x)),
+            "creado_por": x.creado_por,
             "creado_en": x.creado_en.isoformat() if x.creado_en else None,
             "gi": x.gi,
         }

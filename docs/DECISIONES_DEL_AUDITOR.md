@@ -1704,6 +1704,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   clic, me lo dice»): (1) el envío es un clic del gestor para todo el lote, nunca solo,
   y manda exactamente lo que el gestor vio en el tablero; (2) las NO LISTO y las sin
   calificar solo van si el gestor marca «Incluir las NO LISTO» («Enviar igual», G-79).
+  - *Ese mismo día, con la captura de «Mis glosas»:* «quisiera que se quitara ese boton y
+    mejor quede ese de responder una entidad completa». → El robot de «Lo urgente de hoy»
+    (con «99+») sale de la barra de arriba de las pantallas de siempre, y en su lugar va
+    el botón «Responder una entidad completa», que abre «Agente de IA». Consulta no lo ve.
+    Lo propuso Claude, para no perder lo que se usa (PN-04): «Lo urgente de hoy» se sigue
+    abriendo con la tecla A y desde el buscador de acciones (Ctrl K).
 
   *(18-12-2026 · chat de las fases del agente · rama
   `opencode/agente-fase-6-lote-por-entidad`)*

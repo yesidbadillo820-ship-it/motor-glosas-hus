@@ -1745,6 +1745,8 @@ body.v2-con-marco #v2-reportar { display: none; }
 .ag-lote-envio label { display: block; margin: 6px 0; }
 .ag-lote-envio .ag-pregunta { max-width: 280px; }
 .ag-lote .v2-tabla { width: 100%; }
+#ag-lote-mios { margin: 2px 0 10px; }
+#ag-lote-mios button { min-height: 28px; padding: 2px 8px; margin: 2px 2px 2px 0; }
 @media (max-width: 720px) {
   .ag-lote-campos { grid-template-columns: minmax(0, 1fr); }
   .ag-lote-campos label, .ag-lote-campos select, .ag-lote-campos input[type="file"], .ag-lote-campos button { grid-row: auto; }
