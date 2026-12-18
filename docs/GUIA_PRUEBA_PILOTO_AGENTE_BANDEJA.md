@@ -397,7 +397,11 @@ el menú **2 · Responder → Agente de IA** (con la etiqueta «En prueba»). La
    glosa. Tarda minutos: la pantalla dice cuánto lleva y se puede seguir en otra.
 2. **Abrir el trabajo.** En «Por aprobar» sale el trabajo. «Abrir» muestra el resumen,
    lo que falta, lo que impide liberarlo (en rojo) y lo que hay que mirar (en ámbar), el
-   borrador completo, los pasos y la evidencia.
+   borrador completo, los pasos y la evidencia. El título del escrito dice de quién es:
+   - «El borrador del agente», si es el mismo que dejó el agente;
+   - «El borrador del agente, cambiado después», si alguien lo cambió después;
+   - «El escrito que la glosa tiene ahora», si el trabajo no guardó la huella de un
+     borrador.
 3. **Si espera datos,** se contesta el cuestionario ahí mismo y el agente vuelve a
    preparar la glosa.
 4. **Aprobar y liberar.** Aprueba exactamente el borrador que se ve. Si alguien lo cambió

@@ -414,3 +414,15 @@ def test_la_pantalla_no_radica_sin_aprobar_y_no_pinta_el_escrito_como_html():
     assert "prompt(" not in js
     html = (RAIZ / "static" / "v2.html").read_text(encoding="utf-8")
     assert '<script src="/static/v2/v2-agente.js"></script>' in html
+
+
+def test_la_pantalla_dice_si_el_escrito_es_el_que_dejo_el_agente():
+    """Solo se llama «borrador del agente» lo que tiene la huella que guardó el trabajo: si
+    alguien lo cambió después, se dice; si no hay huella, no se afirma quién lo escribió."""
+    js = (RAIZ / "static" / "v2" / "v2-agente.js").read_text(encoding="utf-8")
+    cuerpo = js[js.index("function tituloDelEscrito(") :]
+    cuerpo = cuerpo[: cuerpo.index("\n  }\n")]
+    assert "!res.borrador_huella" in cuerpo and "El escrito que la glosa tiene ahora" in cuerpo
+    assert "res.borrador_huella !== a.huella" in cuerpo and "cambiado después" in cuerpo
+    assert "<h3>El borrador del agente</h3>" in cuerpo
+    assert "tituloDelEscrito(res, a)" in js and "<h3>El borrador</h3>" not in js

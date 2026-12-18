@@ -12,6 +12,10 @@ cambia para el área:
   - Cada trabajo se abre en una ventana con el resumen, lo que falta, lo que impide
     liberarlo y lo que hay que mirar. También trae el borrador completo, los pasos y la
     evidencia.
+  - El título del escrito dice de quién es. Dice «El borrador del agente» solo si el
+    escrito es el mismo que dejó el agente, comparado por su huella. Si alguien lo cambió
+    después, dice «cambiado después». Si el trabajo no guardó esa huella, dice solo «El
+    escrito que la glosa tiene ahora», sin afirmar quién lo escribió. Se agregó el 18-12.
   - Si espera datos, el cuestionario se contesta ahí mismo y el agente vuelve a preparar
     la glosa.
 - **Los botones son de la persona.** «Aprobar y liberar» aprueba el borrador que se ve.

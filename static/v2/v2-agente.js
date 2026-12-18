@@ -316,11 +316,11 @@
       (esperaDatos ? cuestionario(res) : lista('Lo que falta', faltan, 'gris')) +
       '<div class="ag-botones">' + botones.join('') + '</div>' +
       '<div id="ag-resultado" role="status"></div>' +
-      '<h3>El borrador</h3>' +
+      tituloDelEscrito(res, a) +
       (a.borrador.dictamen
         ? '<pre class="ag-escrito" id="ag-escrito"></pre><div class="ag-pista">Código de respuesta: ' + esc(a.borrador.codigo_respuesta || '—') +
           ' · Aceptado: ' + V2.cop(a.borrador.valor_aceptado) + ' · Huella: <code>' + esc(String(a.huella).slice(0, 12)) + '…</code></div>'
-        : V2.vacio('Este trabajo no dejó un borrador.', 'Si espera datos, conteste el cuestionario y el agente vuelve a prepararlo.')) +
+        : V2.vacio('La glosa no tiene escrito.', 'Si espera datos, conteste el cuestionario y el agente vuelve a prepararlo.')) +
       '<details><summary>Los pasos (' + t.pasos.length + ')</summary><table class="v2-tabla v2-tabla-densa"><tbody>' +
       t.pasos.map(function (p) {
         return '<tr><td>' + p.orden + '</td><td>' + esc(p.herramienta) + '</td><td>' + esc(p.estado) + '</td><td class="num">' +
@@ -347,6 +347,21 @@
         responder(cont, v, id, contestar);
       };
     }
+  }
+
+  // Qué escrito se ve. Se aprueba siempre lo que está a la vista (`a.huella`). Si es el
+  // mismo borrador que dejó el agente, se dice, y si alguien lo cambió después, también.
+  // Si el trabajo no guardó la huella de un borrador (no dejó ninguno, o es de antes de la
+  // Fase 5), solo se dice que es el escrito de la glosa, sin afirmar quién lo escribió.
+  function tituloDelEscrito(res, a) {
+    if (!a.borrador.dictamen || !res.borrador_huella) return '<h3>El escrito que la glosa tiene ahora</h3>';
+    if (res.borrador_huella !== a.huella) {
+      return (
+        '<h3>El borrador del agente, cambiado después</h3><p class="ag-pista">Alguien cambió el escrito después de que ' +
+        'el agente lo dejó. Lo que se ve es lo que tiene ahora, y es lo que se aprueba. «Ver lo que cambió» muestra las diferencias.</p>'
+      );
+    }
+    return '<h3>El borrador del agente</h3>';
   }
 
   function cuestionario(res) {
