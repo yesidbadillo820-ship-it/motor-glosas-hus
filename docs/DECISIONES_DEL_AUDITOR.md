@@ -1714,6 +1714,22 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(18-12-2026 · chat de las fases del agente · rama
   `opencode/agente-fase-6-lote-por-entidad`)*
 
+- **G-82 · Primero las pruebas con casos reales: nada se le dice «listo» sin probarlo en el
+  PC.** Yesid, 18-12-2026: «quiero un informe de todo lo que e pedido y de lo que se ha
+  realizado bien detallado y que mejoras han dado al motor que a servido y que sigue igual y
+  vamos a empezar con pruebas porque me dices siempre ya esta y mando a radicar una eps y ese
+  dia me toca hacer mil PR porque nada quedo listo».
+  → *Sin preguntar:* el informe del 18-12 (`INFORME_MOTOR_GLOSAS_18122026.docx`, con el
+  membrete) separa lo probado con casos reales en el PC de lo que solo pasó la batería, y
+  trae el plan de pruebas.
+  Lo propuso Claude en ese informe, y vale mientras Yesid no diga otra cosa: (1) no se le
+  dice «listo» a nada sin una prueba con un caso real en el PC, y el caso que pasa se graba
+  en el juego dorado; (2) antes de radicar una entidad, el día anterior se hace un ensayo
+  general: analizar, revisar los LISTO y los NO LISTO y armar el paquete sin enviarlo; (3) lo
+  que falle va en un solo PR con su prueba, y se vuelve a probar con el mismo caso.
+
+  *(18-12-2026 · chat de la Fase 7 del agente · rama `opencode/pruebas-con-casos-reales`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
