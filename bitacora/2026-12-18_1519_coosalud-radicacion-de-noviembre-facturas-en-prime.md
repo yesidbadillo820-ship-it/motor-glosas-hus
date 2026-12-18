@@ -67,6 +67,21 @@ y pidió: «primero necesito identificar si todas esas facturas estan en
   ARREGLAR al principio (las 23, con qué pasa y qué hacer). Las demás hojas son RESUMEN, TODAS,
   NO_ESTAN, EN_DOS_O_MAS y SOLO_EN_PRIME.
 
+**El Excel sencillo (18-12).** Yesid pidió «un resumen de las que si estan y de la que no estan y
+de lo que se evidencio pero de forma mas sencilla». Se entregó
+`RESUMEN_FACTURAS_PRIME_COOSALUD_NOVIEMBRE_18122026.xlsx`, armado con el mismo cruce y sin volver a
+leer `\\prime`. Trae cuatro hojas:
+- **RESUMEN:**
+  - tres cifras grandes: el total, 2.914 por $10.279.990.220; las que sí están, 2.910 por
+    $10.271.141.948; y las que no están, 4 por $8.848.272;
+  - lo que se evidenció: 2.891 completas, 19 por arreglar y 4 que no están;
+  - una tabla por gestora: KARIN 1.026, LILIANA 977 y SOFIA 911, con sus 4 que no están;
+  - cómo se revisó.
+- **NO_ESTAN**, **POR_ARREGLAR** y **SI_ESTAN**, con pocas columnas: factura, consecutivo (ENV),
+  valor, gestora, lo que se evidenció y qué hacer.
+- «Completa» quiere decir una sola carpeta, en su ENV, con FEV, XML, RIPS y CUV. Esa regla la
+  propuso Claude, y no mira los archivos por dentro.
+
 #### PENDIENTE
 
 - **El equipo:**
