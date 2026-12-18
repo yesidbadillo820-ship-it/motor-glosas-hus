@@ -14768,6 +14768,27 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   → *09-12-2026 (G-73). Yesid: «F: nada que decidir hoy». Se corre en el PC la lectura
   con --tope 45000 (solo lee).*
 
+- **P-340 · ¿El agente de IA repara solo un borrador con bloqueos (otra llamada a la IA)?**
+  El verificador de la Fase 3 del agente separa lo que impide liberar el borrador (la
+  calificación NO LISTO, un artículo que no existe, el valor objetado mal dicho, plata
+  aceptada) de lo que solo hay que mirar. El prompt maestro (sección 12) pide «reparaciones
+  acotadas»: volver a llamar a la IA con los bloqueos para que los corrija. Cada reparación es
+  otra llamada a la IA por glosa. *Mientras tanto:* no hay reparaciones automáticas; el
+  borrador queda en la bandeja de aprobación con «NO LIBERAR TODAVÍA» y la persona lo corrige
+  con «Corregir a mano». *Decide Yesid:* si se reparan solas y con cuántos intentos, porque es
+  gasto de IA (mandamientos 4 y 9). *(17-12-2026 · lo propuso Claude ·
+  `bitacora/2026-12-17_1757_agente-de-ia-fase-3-verificador-y-cuestionario.md`)*
+
+- **P-341 · ¿Se prende el modo completo del agente de IA en el PC (`AGENTE_MODO=completo`)?**
+  Con él, y solo con una aprobación de radicar vigente (un token de un solo uso que vence en
+  10 minutos), el agente le pide el robot al PC por el mismo camino del botón «🤖 Radicar» de
+  «Marcar radicada» (FOMAG, SIMED, DUSAKAWI y GENESIS), con el GI del día que da la persona.
+  Es una acción hacia afuera: radica ante la entidad. *Mientras tanto:* el modo asistido, el
+  de siempre: el agente prepara, verifica y arma la lista de chequeo, y a «Radicar» contesta
+  «no disponible» con los pasos de «Marcar radicada». *Decide Yesid:* si se prende, desde
+  cuándo y para qué entidades. *(17-12-2026 · lo propuso Claude ·
+  `bitacora/2026-12-17_1817_agente-de-ia-fase-4-aprobacion-y-radicacion.md`)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
