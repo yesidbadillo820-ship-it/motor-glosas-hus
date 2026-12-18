@@ -58,8 +58,14 @@ Importa por el autodespliegue del PC: un rojo que sí corrió (no el del cobro) 
 la pasada automática de cada 5 minutos NO aplique lo fusionado. Con `YA` se aplica
 igual. Quedó arreglado aquí: las bibliotecas del sistema se piden como administrador y
 el navegador se baja como el usuario que corre las pruebas. El arreglo tiene su prueba,
-que falla con el script de antes. Falta verlo en verde en GitHub: el CI de este PR lo
-dirá.
+que falla con el script de antes.
+
+Con eso corrieron en GitHub las pruebas completas, por primera vez desde septiembre, y
+salieron dos más que solo caían allá. Dependían del orden en que el disco lista los
+archivos, y la causa de fondo era el reconocimiento de la auditoría. Quedó ordenando por
+nombre, como NTFS en el PC; el detalle está en la bitácora de la velocidad (#1572). El
+18-12 el CI de GitHub pasó completo en verde en el #1572 y en este PR, y Yesid fusionó el
+#1572 a las 2:00 p. m.
 
 #### PENDIENTE
 
@@ -68,10 +74,10 @@ dirá.
   Yesid. El primer lote real (Dispensario, 18-12) dejó 8 de 13 frenadas por el motor.
 - Que Groq también deje su fila en `ai_calls` (hoy solo Claude, porque es la que cuesta
   plata y tiene tope del mes). Los tokens de cada paso del agente ya cuentan los dos.
-- Ver el CI de GitHub de este PR. Con el navegador arreglado, por primera vez desde
-  septiembre corren allá las 41.000 pruebas. Si alguna cae solo allá, se arregla de raíz.
-  Mientras el CI siga rojo de verdad, el autodespliegue solo aplica con `YA`. Cada
-  corrida gasta minutos de GitHub, que volvieron el 18-12.
+- Desde el 18-12 el CI de GitHub corre de verdad y la regla «Proteger motor-glosas» se
+  cumple: sin sus 4 revisiones en verde, GitHub no deja fusionar. Cada PR y cada fusión
+  gastan minutos de GitHub. Una prueba que solo caiga allá se arregla de raíz, como las
+  de este día.
 
 #### LO QUE SIGUE
 
