@@ -139,9 +139,10 @@ const CORREOS = [
   C('m7', 6, 'Aviso', 'Factura HUS400007 devuelta: devolución por RIPS', []),
   C('m9', 7, 'Factura HUS4000091 glosada', 'glosa total', [], { contenido: 'HUS400009 en el anexo' }),
   C('m10', 8, 'Comunicado', 'Buenos días, adjunto factura HUS400010', []),
+  C('m12', 9, 'NOTIFICACION DEVOLUCIONES', 'Área de glosas y devoluciones: se devuelve la factura HUS400012', []),
 ];
 const FILAS = ['FACTURA', 'HUS329323', 'HUS400001', 'HUS400002', 'HUS400003', 'HUS400004', 'HUS400005', 'HUS400006',
-  'HUS400007', 'HUS400008', 'ABC123', 'HUS000000', 'HUS400009', 'HUS400010', 'hus400011 '];
+  'HUS400007', 'HUS400008', 'ABC123', 'HUS000000', 'HUS400009', 'HUS400010', 'hus400011 ', 'HUS400012'];
 let ok = 0;
 const prueba = (nombre, fn) => { fn(); ok++; console.log('OK  ' + nombre); };
 
@@ -184,9 +185,10 @@ prueba('buscar todas: sigue sola, el 500 permanente queda ERROR al tercer intent
   r = w.fila('HUS000000'); assert.strictEqual(r[1], 'NO ES UNA FACTURA');
   r = w.fila('HUS400009'); assert.strictEqual(r[1], 'SÍ'); assert.match(r[7], /^no está en el asunto/, 'HUS4000091 no es la HUS400009');
   r = w.fila('HUS400010'); assert.strictEqual(r[3], 'NO DICE GLOSA NI DEVOLUCIÓN');
+  r = w.fila('HUS400012'); assert.strictEqual(r[3], 'DEVOLUCIÓN', 'si el texto nombra las dos, decide el asunto');
   r = w.fila('hus400011 '); assert.deepStrictEqual([r[1], r[2]], ['NO', 0], 'minúsculas y espacio se limpian');
   const a = w.hojas.find(h => h.nombre === 'AVANCE').d;
-  assert.deepStrictEqual(a.slice(2, 8).map(x => x[1]), [14, 14, 1, 8, 3, 3]);
+  assert.deepStrictEqual(a.slice(2, 8).map(x => x[1]), [15, 15, 1, 9, 3, 3]);
   assert.ok(w.hojas[0].d.slice(1).every(x => x[1] !== ''), 'todas revisadas');
 });
 

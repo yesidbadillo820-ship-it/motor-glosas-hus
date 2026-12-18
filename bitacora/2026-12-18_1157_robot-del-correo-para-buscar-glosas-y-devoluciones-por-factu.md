@@ -34,16 +34,43 @@ queda en `tools/robot_correo_glosas/` (Codigo.gs, appsscript.json, LEEME.txt y p
 que solo esté dentro de un PDF escaneado (imagen) Gmail no la ve y saldría NO; de cada factura se
 abren los 3 correos más recientes y los demás solo se cuentan.
 
+**Corrida real (18-12, misma tarde).** Primero Yesid pegó el código en PowerShell; en lo que
+mostró solo hubo errores, porque PowerShell no entiende JavaScript. Después lo pegó en Apps
+Script. El piloto corrió a las 12:05 (9 segundos) y pasó el control de la cuenta. «buscarTodas»
+revisó las 10.535 facturas de 12:06 a 12:35, sin ningún error. Fueron varias vueltas: la
+primera, en el editor, hizo 1.728 y dejó 8.797 para las siguientes.
+- **817 con correo y 9.718 sin correo.** Los remitentes del correo más reciente:
+  coosalud.com (644), auditoriaeps.com (149), hus.gov.co (20, reenvíos internos),
+  aplisalud.com (3) y uno sin dato.
+- **Qué dice el correo:** 697 DEVOLUCIÓN, 111 GLOSA, 5 «RECIBIDO» (no dice ninguna de las dos),
+  3 con correos que no dicen lo mismo y 1 que Gmail no dejó abrir (403).
+- En los «Reporte Glosas y Devoluciones» de Coosalud el tipo salió del nombre del adjunto:
+  «DEVOLUCION HUS…» en 538 y «GLOSAS HUS…» en 105.
+- **89 de los 91 «no dice cuál» tenían un asunto con una sola de las dos** (87 «NOTIFICACION
+  DEVOLUCIONES» o parecidos, 2 de glosa/objeción): el texto junto a la factura nombraba las dos.
+  En el Excel se resolvieron con el asunto (columna TIPO FINAL, marcada «el asunto del correo»).
+  Lo propuso Claude. La causa se arregló en el robot: ahora manda lo más cercano a la factura
+  que diga una sola de las dos (adjunto, texto, asunto, cuerpo).
+- 28 quedaron en la hoja REVISAR, con el porqué:
+  - los 20 reenvíos del HUS;
+  - asuntos que no parecen una notificación: 5 «RECIBIDO», 3 de pacientes con incapacidad de
+    pago, 2 de Supersalud y 1 de respuesta de glosa;
+  - los de correos que no dicen lo mismo y el 403;
+  - dos correos viejos. El de la HUS505469 es de 2022. El de la HUS574577 es de 2024, y en
+    ese mismo correo las otras facturas son HUS275295, HUS276617 y HUS276945.
+
+Se le entregó `CORREO_GLOSAS_DEVOLUCIONES_10535_FACTURAS_18122026.xlsx`, con estas hojas:
+RESUMEN, CON CORREO, REVISAR, SIN CORREO, CÓMO LEER y DEL ROBOT (ORIGINAL), que es la copia sin
+tocar. Se comprobó que CON + SIN suman las 10.535 facturas distintas, iguales a las del original.
+
 #### PENDIENTE
-- La prueba real: que Yesid corra el piloto de 10 facturas en la cuenta del HUS y compare 1 o 2
-  con la búsqueda a mano. Solo así se sabe si la cuenta deja usar Apps Script con el correo (si
-  sale «Esta aplicación está bloqueada», hay que pedírselo a Sistemas).
-- Cuando termine, si Yesid sube el Excel descargado: el informe (en Word con el membrete, si lo
-  pide) y la revisión de los «GLOSA Y DEVOLUCIÓN (el correo no dice cuál)».
+- Que Yesid revise a mano las 28 de la hoja REVISAR. Un NO solo quiere decir que ningún correo
+  de este buzón nombra la factura: pudo llegar por un portal, a otro correo, en un PDF escaneado o
+  en un ZIP.
 
 #### LO QUE SIGUE
-- Leer el resultado del piloto y ajustar lo que la realidad muestre (por ejemplo, cómo escriben
-  las EPS la factura en el asunto o en el nombre del adjunto).
+- Si se vuelve a usar el robot, pegar la versión nueva de `tools/robot_correo_glosas/Codigo.gs`,
+  que es la que decide con el asunto.
 
 #### CHANGELOG
 - `tools/robot_correo_glosas/Codigo.gs`: robot de Apps Script (solo lectura) que busca cada
@@ -58,3 +85,8 @@ abren los 3 correos más recientes y los demás solo se cuentan.
 - `tools/robot_correo_glosas/prueba.js`: 10 pruebas sintéticas con Node que simulan Gmail, la
   hoja y los disparadores. VERDE: `node tools/robot_correo_glosas/prueba.js
   tools/robot_correo_glosas/Codigo.gs`. La batería de Python no la corre.
+- `Codigo.gs`, después de la corrida real: el tipo lo da la primera de estas fuentes que nombre
+  una sola de las dos, en este orden: el nombre del adjunto, el texto junto a la factura, el
+  asunto y el cuerpo. Antes, si el texto junto a la factura nombraba las dos, quedaba «no dice
+  cuál» aunque el asunto dijera «NOTIFICACION DEVOLUCIONES». Lleva la prueba de la HUS400012,
+  que falla con la versión anterior.

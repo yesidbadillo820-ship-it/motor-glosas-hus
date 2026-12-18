@@ -179,8 +179,11 @@ function leer_(c, n) {
   if (m) donde.push('texto del correo');
   conFactura.forEach(x => donde.push('adjunto: ' + x));
   const cerca = m ? texto.substr(Math.max(0, m.index - 300), 600) : '';
-  const tipo = clase_(conFactura.join(' ')) || clase_(cerca) || clase_(asunto + ' ' + texto.slice(0, 5000)) ||
-    'NO DICE GLOSA NI DEVOLUCIÓN';
+  // Manda lo más cercano a la factura que diga solo una de las dos: el nombre del adjunto, el
+  // texto junto a la factura, el asunto y por último el cuerpo. (18-12: 89 de 91 «no dice
+  // cuál» tenían un asunto como «NOTIFICACION DEVOLUCIONES».)
+  const opciones = [clase_(conFactura.join(' ')), clase_(cerca), clase_(asunto), clase_(texto.slice(0, 5000))];
+  const tipo = opciones.find(x => x && x !== AMBAS) || opciones.find(x => x) || 'NO DICE GLOSA NI DEVOLUCIÓN';
   return {
     fecha: new Date(Number(c.internalDate)), de: h.from || '', asunto, tipo,
     donde: donde.join('; ') || 'no está en el asunto, el texto ni el nombre de los adjuntos: Gmail la halló por dentro (seguramente en un adjunto)',
@@ -188,9 +191,11 @@ function leer_(c, n) {
   };
 }
 
+const AMBAS = 'GLOSA Y DEVOLUCIÓN (el correo no dice cuál)';
+
 function clase_(s) {
   const g = /GLOSA|OBJECI/i.test(s), d = /DEVOLU/i.test(s);
-  return g && d ? 'GLOSA Y DEVOLUCIÓN (el correo no dice cuál)' : g ? 'GLOSA' : d ? 'DEVOLUCIÓN' : '';
+  return g && d ? AMBAS : g ? 'GLOSA' : d ? 'DEVOLUCIÓN' : '';
 }
 
 function decodificar_(d) {
