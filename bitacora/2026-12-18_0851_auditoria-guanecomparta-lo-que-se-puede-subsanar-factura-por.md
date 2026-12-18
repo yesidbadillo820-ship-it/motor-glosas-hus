@@ -111,7 +111,8 @@ PDF. El detalle está en la guía, en «El mismo informe, con lo que se puede su
 - Con el resumen de verdad, revisar una muestra de cada respuesta a mano y, si hace falta,
   ajustar las razones.
 - Pasar también el Excel por origen (GC-13) a `matrices_de_la_auditoria.py`, con su prueba
-  (lo propone Claude). Lo de subsanar ya está.
+  (lo propone Claude). Lo de subsanar ya está. Yesid dijo «Por ahora no» el 18-12: no se hace
+  hasta que lo pida.
 
 #### CHANGELOG
 

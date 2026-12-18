@@ -74,7 +74,8 @@ del 18-12». Cada cambio se comprobó en el Word y en su vista en PDF.
 - Si las carpetas se vuelven a armar (por ejemplo, después de bajar otra vez la hoja del NAS que
   no se deja leer), copiar la nueva con el mismo comando, cambiando las fechas.
 - Pasar el programa del Excel por origen a `matrices_de_la_auditoria.py`, con su prueba, para que
-  salga con `tools\MATRICES_AUDITORIA.cmd` (lo propone Claude).
+  salga con `tools\MATRICES_AUDITORIA.cmd` (lo propone Claude). Yesid dijo «Por ahora no» el
+  18-12: no se hace hasta que lo pida.
 
 #### CHANGELOG
 
