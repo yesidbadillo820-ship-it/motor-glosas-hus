@@ -7,10 +7,27 @@ del agente; sección 16 del prompt maestro).
   el cuestionario de un trabajo que espera datos, y la glosa se vuelve a preparar. Corre
   siempre por detrás (`RUTAS_SIEMPRE_POR_DETRAS`) y gasta un cupo de IA, como «preparar».
 
-Las dos primeras son lecturas cortas: no corren por detrás. Las ve quien puede ver la glosa (su gestor y
-coordinación); la regla está en el servicio (`app/services/agente/consulta.py`), la ruta
-solo responde.
+La aprobación humana y la radicación (Fase 4, `app/services/agente/aprobacion.py` y
+`app/services/agente/radicacion.py`):
+
+- `GET …/{trabajo_id}/aprobacion`: el borrador completo, su huella, el verificador de ahora,
+  lo que falta y qué se puede hacer.
+- `POST …/{trabajo_id}/aprobar`: aprueba lo que se vio (su huella) y entrega el token de un
+  solo uso, que vence en pocos minutos.
+- `POST …/{trabajo_id}/liberar`: con ese token, el clic de siempre de la bandeja de
+  borradores: la glosa queda RESPONDIDA a nombre de quien aprobó.
+- `POST …/{trabajo_id}/rechazar`: con el motivo; la glosa vuelve a revisión manual.
+- `POST …/{trabajo_id}/preparar-radicacion`: la lista de chequeo y el PDF radicable. No radica.
+- `POST …/{trabajo_id}/radicar`: con el token y el GI, solo en modo completo y donde hay robot
+  que escribe la respuesta; si no, `no_disponible` con el paso a mano.
+- `POST …/{trabajo_id}/seguimiento`: cómo va la radicación; cuando la entidad la tiene, el
+  trabajo queda RADICADO.
+
+Ninguna llama a la IA ni corre por detrás. Todas las ve quien puede ver la glosa (su gestor y
+coordinación); la regla está en los servicios, la ruta solo recibe, valida y responde.
 """
+
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -19,21 +36,28 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_auditor_o_superior
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.services.agente import consulta, faltantes
+from app.services.agente import aprobacion, consulta, faltantes, radicacion
 from app.services.rate_limit_ia import consumir_cupo_ia
 
 router = APIRouter(prefix="/agente/trabajos", tags=["agente-trabajos"])
 
 
-def _o_error(funcion, *args):
+def _o_error(funcion, *args, **kwargs):
     try:
-        return funcion(*args)
+        return funcion(*args, **kwargs)
     except consulta.TrabajoNoEncontrado:
         raise HTTPException(404, "Ese trabajo del agente no existe.") from None
     except consulta.SinPermiso:
         raise HTTPException(
             403, "Ese trabajo es de una glosa de otra persona: lo ve su gestor o coordinación."
         ) from None
+    except aprobacion.TokenInvalido as exc:
+        raise HTTPException(403, exc.mensaje) from None
+    except aprobacion.NoSePuede as exc:
+        detalle = {"mensaje": exc.mensaje, "codigo": exc.codigo}
+        if exc.detalle:
+            detalle["detalle"] = exc.detalle
+        raise HTTPException(409, detalle) from None
 
 
 @router.get("/{trabajo_id:int}", summary="Ver un trabajo del agente")
@@ -92,3 +116,102 @@ async def responder_faltantes(
         ) from None
     except faltantes.NoEsperaDatos:
         raise HTTPException(409, "Ese trabajo no está esperando datos.") from None
+
+
+# ─── Fase 4: la aprobación humana y la radicación ────────────────────────────────
+
+
+class Aprobar(BaseModel):
+    accion: Literal["liberar_borrador", "radicar"]
+    huella: str = Field(..., min_length=64, max_length=64, description="La del escrito que vio")
+    igual: bool = Field(False, description="«Aprobar igual» (G-79), con bloqueos a la vista")
+
+
+class ConToken(BaseModel):
+    token: str = Field(..., min_length=10, max_length=200)
+
+
+class Rechazar(BaseModel):
+    motivo: str = Field(..., min_length=3, max_length=400)
+
+
+class Radicar(ConToken):
+    gi: str = Field(..., min_length=5, max_length=40, description="El GI del día")
+
+
+@router.get("/{trabajo_id:int}/aprobacion", summary="Lo que se aprueba de un trabajo del agente")
+def para_aprobar(
+    trabajo_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(aprobacion.para_aprobar, db, current_user, trabajo_id)
+
+
+@router.post("/{trabajo_id:int}/aprobar", summary="Aprobar un trabajo del agente (token de un uso)")
+def aprobar(
+    trabajo_id: int,
+    datos: Aprobar,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(
+        aprobacion.aprobar,
+        db,
+        current_user,
+        trabajo_id,
+        accion=datos.accion,
+        huella_vista=datos.huella,
+        igual=datos.igual,
+    )
+
+
+@router.post("/{trabajo_id:int}/liberar", summary="Liberar el borrador aprobado")
+def liberar(
+    trabajo_id: int,
+    datos: ConToken,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(aprobacion.liberar, db, current_user, trabajo_id, datos.token)
+
+
+@router.post("/{trabajo_id:int}/rechazar", summary="Rechazar el borrador del agente")
+def rechazar(
+    trabajo_id: int,
+    datos: Rechazar,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(aprobacion.rechazar, db, current_user, trabajo_id, datos.motivo)
+
+
+@router.post(
+    "/{trabajo_id:int}/preparar-radicacion",
+    summary="Lista de chequeo y PDF radicable, sin radicar",
+)
+def preparar_radicacion(
+    trabajo_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(radicacion.preparar, db, current_user, trabajo_id)
+
+
+@router.post("/{trabajo_id:int}/radicar", summary="Radicar con una aprobación (modo completo)")
+def radicar(
+    trabajo_id: int,
+    datos: Radicar,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(radicacion.radicar, db, current_user, trabajo_id, datos.token, datos.gi)
+
+
+@router.post("/{trabajo_id:int}/seguimiento", summary="Cómo va la radicación del trabajo")
+def seguimiento(
+    trabajo_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(radicacion.seguimiento, db, current_user, trabajo_id)

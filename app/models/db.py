@@ -2056,6 +2056,48 @@ class AgenteEvidenciaRecord(Base):
     creado_en = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class AgenteAprobacionRecord(Base):
+    """Una aprobación (o un rechazo) de una persona sobre un trabajo del agente
+    (17-12-2026, Fase 4 del agente, sección 5.5 del prompt maestro).
+
+    La crea `app/services/agente/aprobacion.py`. El token se le entrega una sola vez a
+    quien aprueba y aquí queda solo su huella (`token_hash`); vence en pocos minutos, sirve
+    una vez y está atado a la huella del contenido exacto que se aprobó (`payload_hash`):
+    si el escrito cambia en una letra, la aprobación ya no sirve.
+
+    `estado`: aprobada (con su token vivo), usada, rechazada. Sin datos de pacientes.
+    """
+
+    __tablename__ = "agente_aprobaciones"
+    __table_args__ = (
+        Index("ix_agente_aprobaciones_trabajo_id", "trabajo_id"),
+        Index("ux_agente_aprobaciones_token_hash", "token_hash", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    trabajo_id = Column(Integer, nullable=False)
+    glosa_id = Column(Integer, nullable=False)
+    # liberar_borrador | radicar | enviar_correo
+    accion = Column(String(30), nullable=False)
+    # aprobada | usada | rechazada
+    estado = Column(String(20), nullable=False, server_default="aprobada")
+    aprobado_por = Column(String(200))
+    rol = Column(String(50))
+    aprobado_en = Column(DateTime(timezone=True), server_default=func.now())
+    payload_hash = Column(String(64))
+    token_hash = Column(String(64))
+    expira_en = Column(DateTime(timezone=True))
+    usada_en = Column(DateTime(timezone=True))
+    # Cuántos bloqueos del verificador había a la vista al aprobar.
+    con_bloqueos = Column(Integer, nullable=False, server_default="0")
+    # 1 si la persona aprobó con «Aprobar igual» (G-79): sigue aunque el verificador o los
+    # frenos de calidad del libro de radicación frenen el escrito.
+    igual = Column(Integer, nullable=False, server_default="0")
+    motivo_rechazo = Column(String(500))
+    # Qué pasó al usarla: liberada, en el libro de radicación, no disponible…
+    resultado = Column(String(500))
+
+
 # ══════════════════════════════════════════════════════════════════════════
 #  V3 · PILAR 1 — LIBRO DE RADICACIÓN EN LOS PORTALES DE LAS EPS
 #  (arquitectura aprobada: docs/ARQUITECTURA_V3_PILAR1_RPA.md)

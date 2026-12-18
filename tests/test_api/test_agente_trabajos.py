@@ -1,8 +1,11 @@
 """Rutas para ver un trabajo del agente (17-12-2026, Fase 1 del agente):
-`GET /agente/trabajos/{id}` y `GET /agente/trabajos/{id}/evidencias`.
+`GET /agente/trabajos/{id}` y `GET /agente/trabajos/{id}/evidencias`, y las de la
+aprobación y la radicación (Fase 4).
 
 Las ve quien puede ver la glosa (su gestor y coordinación); un auditor que no es el
 gestor recibe 403; un trabajo que no existe, 404. Lo que devuelven no trae al paciente.
+Un usuario sin rol de auditor no aprueba, ni libera, ni radica (prueba 114 del prompt
+maestro), y lo que no se puede hacer se contesta en español, con su código.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from app.models.db import (
 GESTORA = "gestora@hus.gov.co"
 OTRA = "otra@hus.gov.co"
 COORDINACION = "coordinacion@hus.gov.co"
+VISOR = "visor@hus.gov.co"
 
 
 def _token(correo: str) -> dict:
@@ -64,6 +68,9 @@ def entorno(tmp_path):
                 rol="COORDINADOR",
                 activo=1,
                 must_change_password=0,
+            ),
+            UsuarioRecord(
+                email=VISOR, nombre="Visor", rol="VIEWER", activo=1, must_change_password=0
             ),
         ]
     )
@@ -179,3 +186,66 @@ def test_un_trabajo_que_no_existe(entorno):
 
 def test_sin_sesion_no_hay_trabajo(entorno):
     assert entorno.cliente.get(f"/agente/trabajos/{entorno.trabajo_id}").status_code == 401
+
+
+# ─── Fase 4: aprobar, liberar, rechazar, preparar y radicar ─────────────────────
+
+
+def _rutas_de_la_fase_4(trabajo_id: int) -> list[tuple[str, str, dict]]:
+    base = f"/agente/trabajos/{trabajo_id}"
+    token = {"token": "x" * 40}
+    return [
+        ("get", f"{base}/aprobacion", {}),
+        ("post", f"{base}/aprobar", {"accion": "liberar_borrador", "huella": "0" * 64}),
+        ("post", f"{base}/liberar", token),
+        ("post", f"{base}/rechazar", {"motivo": "No sirve."}),
+        ("post", f"{base}/preparar-radicacion", {}),
+        ("post", f"{base}/radicar", {**token, "gi": "GI-33-5882-2026"}),
+        ("post", f"{base}/seguimiento", {}),
+    ]
+
+
+def test_sin_rol_de_auditor_no_se_aprueba_ni_se_libera_ni_se_radica(entorno):
+    for metodo, ruta, cuerpo in _rutas_de_la_fase_4(entorno.trabajo_id):
+        pedir = getattr(entorno.cliente, metodo)
+        r = pedir(ruta, headers=_token(VISOR), **({"json": cuerpo} if metodo == "post" else {}))
+        assert r.status_code == 403, (ruta, r.text)
+        r = pedir(ruta, headers=_token(OTRA), **({"json": cuerpo} if metodo == "post" else {}))
+        assert r.status_code == 403, (ruta, r.text)
+
+
+def test_la_vista_de_aprobacion_sin_el_paciente(entorno):
+    r = entorno.cliente.get(
+        f"/agente/trabajos/{entorno.trabajo_id}/aprobacion", headers=_token(GESTORA)
+    )
+    assert r.status_code == 200, r.text
+    datos = r.json()
+    assert len(datos["huella"]) == 64
+    assert datos["acciones"]["liberar_borrador"]["puede"] is True
+    assert "PEREZ" not in r.text
+
+
+def test_lo_que_no_se_puede_se_dice_en_espanol_con_su_codigo(entorno):
+    base = f"/agente/trabajos/{entorno.trabajo_id}"
+    r = entorno.cliente.post(
+        f"{base}/aprobar",
+        json={"accion": "liberar_borrador", "huella": "0" * 64},
+        headers=_token(GESTORA),
+    )
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"]["codigo"] == "CAMBIO_EL_ESCRITO"
+    assert "escrito cambió" in r.json()["detail"]["mensaje"]
+    r = entorno.cliente.post(f"{base}/liberar", json={"token": "x" * 40}, headers=_token(GESTORA))
+    assert r.status_code == 403 and "acción" in r.json()["detail"]
+    r = entorno.cliente.post(
+        f"{base}/radicar",
+        json={"token": "x" * 40, "gi": "GI-33-5882-2026"},
+        headers=_token(GESTORA),
+    )
+    assert r.status_code == 409 and "liberar" in r.json()["detail"]["mensaje"]
+    r = entorno.cliente.post(
+        f"{base}/aprobar",
+        json={"accion": "enviar_correo", "huella": "0" * 64},
+        headers=_token(GESTORA),
+    )
+    assert r.status_code == 422

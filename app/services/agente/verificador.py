@@ -131,3 +131,22 @@ def verificar(
             "con la historia clínica."
         )
     return {"bloqueos": bloqueos, "advertencias": advertencias}
+
+
+def revisar_ahora(db, glosa, usuario) -> dict[str, list[str]]:
+    """El verificador sobre lo que la glosa tiene guardado ahora (Fase 4).
+
+    Lo corre la aprobación: entre el trabajo y el clic la persona pudo corregir el escrito
+    a mano, y se aprueba lo que hay, no lo que había. Usa las mismas lecturas del trabajo
+    (la glosa, sus conceptos, la calificación del motor y las citas), sin IA y sin guardar
+    nada. Lo aceptado que está guardado no frena: si cambió, lo cambió una persona."""
+    from app.services.agente import fuentes, herramientas
+
+    ctx = herramientas.Contexto(db=db, glosa=glosa, usuario=usuario)
+    return verificar(
+        borrador={"dictamen": glosa.dictamen, "valor_aceptado": glosa.valor_aceptado},
+        glosa=herramientas.leer_glosa(ctx),
+        factura=herramientas.leer_factura(ctx),
+        validacion=herramientas.validar_dictamen(ctx),
+        citas_inventadas=fuentes.verificar_citas(ctx).get("no_existen") or [],
+    )

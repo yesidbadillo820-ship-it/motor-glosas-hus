@@ -11,6 +11,12 @@ puede hacer una persona (aprobar, rechazar, radicar con aprobación) piden
 Lo propuso Claude: desde ESPERANDO_DATOS el trabajo puede volver a PLANIFICANDO cuando
 el auditor aporta lo que faltaba (la ruta `responder-faltantes` de la Fase 3), o
 terminar en OMITIDO; el prompt no decía cómo salía de ese estado.
+
+Lo propuso Claude (Fase 4): entre ESPERANDO_APROBACION y LISTO_PARA_RADICAR el trabajo va
+y viene según lo que encuentre «preparar radicación» (`app/services/agente/radicacion.py`):
+LISTO cuando la lista de chequeo pasa entera, de vuelta a ESPERANDO si un cambio posterior
+del escrito la rompe. El prompt solo dejaba llegar a LISTO desde VERIFICANDO, y el paquete
+se prepara después, cuando la persona lo pide. Ninguno de los dos estados radica nada.
 """
 
 from __future__ import annotations
@@ -64,8 +70,10 @@ TRANSICIONES: dict[EstadoTrabajo, frozenset[EstadoTrabajo]] = {
         {E.ESPERANDO_APROBACION, E.ESPERANDO_DATOS, E.LISTO_PARA_RADICAR, E.BLOQUEADO}
     ),
     E.ESPERANDO_DATOS: frozenset({E.PLANIFICANDO, E.OMITIDO}),
-    E.ESPERANDO_APROBACION: frozenset({E.APROBADO_PARA_RADICAR, E.BLOQUEADO, E.OMITIDO}),
-    E.LISTO_PARA_RADICAR: frozenset({E.APROBADO_PARA_RADICAR, E.BLOQUEADO}),
+    E.ESPERANDO_APROBACION: frozenset(
+        {E.APROBADO_PARA_RADICAR, E.BLOQUEADO, E.OMITIDO, E.LISTO_PARA_RADICAR}
+    ),
+    E.LISTO_PARA_RADICAR: frozenset({E.APROBADO_PARA_RADICAR, E.BLOQUEADO, E.ESPERANDO_APROBACION}),
     E.APROBADO_PARA_RADICAR: frozenset({E.RADICADO, E.ERROR}),
 }
 

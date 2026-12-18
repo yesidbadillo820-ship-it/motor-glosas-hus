@@ -212,6 +212,58 @@ derogada, contrato ajeno y cita inventada).
 
 Pruebas: `tests/test_services/test_agente_fase3_verificador.py`.
 
+## Fase 4: la aprobación humana y la radicación asistida (17-12-2026)
+
+El agente ya no se queda en «lo dejé en la bandeja». Una persona aprueba lo que ve y el
+motor hace lo aprobado **por los clics de siempre**, nunca por un atajo:
+
+1. **Ver** (`GET /agente/trabajos/{id}/aprobacion`): el borrador completo, su huella
+   (SHA-256 del escrito, el código de respuesta, lo aceptado, la factura, la causal y lo
+   objetado), el verificador corrido **ahora** (la persona pudo corregir a mano), lo que
+   falta y qué se puede hacer.
+2. **Aprobar** (`POST …/aprobar`, con la huella que vio): si el escrito sigue igual, si el
+   verificador no frena (o la persona escoge «Aprobar igual», G-79) y si es el último
+   trabajo de la glosa, el motor entrega un **token de un solo uso** que vence en
+   **10 minutos**. Se guarda solo su huella, nunca el token (tabla
+   `agente_aprobaciones`).
+3. **Liberar** (`POST …/liberar`, con el token): el mismo clic de la bandeja de
+   borradores (`auto_pilot_worker.liberar`): la glosa queda RESPONDIDA a nombre de
+   quien aprobó, con su fila LIBERADA_POR_HUMANO. El trabajo pasa a
+   APROBADO_PARA_RADICAR.
+4. **Rechazar** (`POST …/rechazar`, con el motivo): el trabajo queda BLOQUEADO
+   (RECHAZADO_POR_HUMANO) y la glosa vuelve a revisión manual con el clic de siempre
+   (`auto_pilot_worker.devolver`). Un motivo que nombra al paciente no se guarda.
+5. **Preparar la radicación** (`POST …/preparar-radicacion`): la lista de chequeo con
+   los escudos de siempre (escrito real, verificador, frenos de calidad de hoy,
+   liberada por una persona, renglones donde el robot escribe, todavía sin radicar) y
+   el PDF radicable armado en memoria, con su huella. No radica ni guarda archivos. Si
+   todo lo que depende del escrito pasa, el trabajo queda LISTO_PARA_RADICAR.
+6. **Radicar** (`POST …/radicar`, con el token y el GI del día): solo con
+   `AGENTE_MODO=completo` y solo donde el robot escribe la respuesta en el portal
+   (FOMAG, SIMED, DUSAKAWI, GENESIS). Le pide el robot al PC por el mismo camino del
+   botón «🤖 Radicar» de «Marcar radicada» (`robot_desde_la_ventana.pedir_al_robot`): el
+   libro de radicación con sus escudos y su clave única contra radicar dos veces, una
+   glosa por vez y el pantallazo del portal como comprobante. En modo asistido (el de
+   siempre) o en una entidad sin ese robot, contesta **`no_disponible`** con el motivo
+   y los pasos exactos de «Marcar radicada».
+7. **Seguimiento** (`POST …/seguimiento`): cuando la entidad ya tiene la glosa radicada
+   (el portal confirmó o una persona la marcó), el trabajo queda RADICADO con el número,
+   la fecha y la huella del comprobante. Si una persona la radicó sin pasar por el
+   agente, el trabajo que esperaba se cierra (OMITIDO, RADICADA_POR_FUERA).
+
+Lo que **no** hace (y por qué): el agente no envía correos (`enviar_correo` no se
+ofrece: el correo sale de «Marcar radicada» con el GI que da una persona), no radica en
+COOSALUD ni Mutual Ser (allá el robot cierra lo que cargó el bot de respuestas, en
+paquete, desde «Radicar respuestas») y nunca hace un cargue masivo: una glosa por
+aprobación.
+
+Lo propuso Claude: los 10 minutos del token; que entre ESPERANDO_APROBACION y
+LISTO_PARA_RADICAR el trabajo vaya y venga según la última preparación; y que la
+aprobación se pida sobre el último trabajo de la glosa.
+
+Pruebas: `tests/test_services/test_agente_fase4_aprobacion.py` y las rutas en
+`tests/test_api/test_agente_trabajos.py`.
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y

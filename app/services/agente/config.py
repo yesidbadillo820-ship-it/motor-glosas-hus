@@ -6,8 +6,11 @@
   nunca ejecuta una radicación;
 - `completo`: además puede radicar, solo con una aprobación humana válida (Fase 4).
 
-En la Fase 0 los tres hacen lo mismo que el piloto: ninguno radica. El modo queda
-anotado en cada trabajo para que las fases siguientes lo respeten.
+Desde la Fase 4 el modo cuenta en un solo sitio: `app/services/agente/radicacion.py`.
+Solo en `completo`, y con una aprobación de radicar vigente, el agente le pide el robot al
+PC por el mismo camino del botón «🤖 Radicar» de «Marcar radicada» (el libro de
+radicación con sus escudos y su clave única). En `piloto` y `asistido` contesta «no
+disponible» y dice el paso a mano. El modo queda anotado en cada trabajo.
 """
 
 from __future__ import annotations
@@ -42,6 +45,11 @@ TOPE_PASOS = 20
 #: (`/agente/bandeja/preparar/{id}`) no espera.
 HORAS_DE_ESPERA = 24
 
+#: Cuántos minutos sirve el token de una aprobación (sección 5.5 del prompt maestro: «expira
+#: en pocos minutos»). Lo propuso Claude: diez alcanzan para aprobar y usar en la misma
+#: pantalla; si vence, se vuelve a aprobar, con el escrito a la vista.
+MINUTOS_DE_UNA_APROBACION = 10
+
 
 def modo() -> str:
     """El modo del agente: el de `AGENTE_MODO` si es uno de los tres, si no el de
@@ -53,6 +61,11 @@ def modo() -> str:
 def vence_un_trabajo() -> timedelta:
     """Cuánto puede durar un trabajo activo antes de darlo por caído."""
     return timedelta(minutes=MINUTOS_DE_UN_TRABAJO)
+
+
+def vence_una_aprobacion() -> timedelta:
+    """Cuánto sirve el token de una aprobación."""
+    return timedelta(minutes=MINUTOS_DE_UNA_APROBACION)
 
 
 def espera() -> timedelta:
