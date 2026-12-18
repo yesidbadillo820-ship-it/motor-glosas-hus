@@ -1938,6 +1938,166 @@ class AutoPilotBitacoraRecord(Base):
     modelo_utilizado = Column(String(100))
 
 
+class AgenteTrabajoRecord(Base):
+    """Un trabajo del agente de IA sobre una glosa (17-12-2026, Fase 0 del agente).
+
+    Yesid lo pidió el 17-12-2026 con el «PROMPT MAESTRO — AGENTE DE IA DEL MOTOR DE
+    GLOSAS HUS» y la auditoría del piloto (PR #1547). Aquí vive el estado del TRABAJO del
+    agente (`app/services/agente/estado.py`); el de la glosa sigue en `historial`: un
+    solo origen de verdad para cada cosa.
+
+    Hallazgo A10 de la auditoría: el candado del piloto vivía en la memoria de un solo
+    proceso. Ahora una glosa no puede tener dos trabajos activos a la vez, ni desde dos
+    procesos: lo asegura el índice único parcial `ux_agente_trabajos_glosa_activa`, sobre
+    los trabajos con `activo = 1`.
+
+    Sin datos de pacientes: solo ids, conteos, tipos de soporte y mensajes saneados.
+    """
+
+    __tablename__ = "agente_trabajos"
+    __table_args__ = (
+        Index("ix_agente_trabajos_glosa_id", "glosa_id"),
+        Index("ix_agente_trabajos_estado", "estado"),
+        Index(
+            "ux_agente_trabajos_glosa_activa",
+            "glosa_id",
+            unique=True,
+            sqlite_where=text("activo = 1"),
+            postgresql_where=text("activo = 1"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    glosa_id = Column(Integer, nullable=False)
+    usuario_id = Column(Integer)
+    usuario_email = Column(String(200))
+    # piloto | asistido | completo (`app/services/agente/config.py`).
+    modo = Column(String(20), nullable=False, server_default="asistido")
+    # `EstadoTrabajo` de `app/services/agente/estado.py`.
+    estado = Column(String(40), nullable=False, server_default="RECIBIDO")
+    # 1 mientras el trabajo corre; 0 cuando terminó, como sea que haya terminado.
+    activo = Column(Integer, nullable=False, server_default="1")
+    # El retrato de la glosa antes de tocarla (`app/services/agente/huella.py`).
+    estado_glosa_previo = Column(String(50))
+    workflow_previo = Column(String(50))
+    nota_workflow_previo = Column(Text)
+    huella_inicial = Column(String(64))
+    actualizado_en_glosa = Column(DateTime(timezone=True))
+    # Resúmenes, sin datos de pacientes.
+    plan_json = Column(Text)
+    resultado_json = Column(Text)
+    confianza = Column(Float)
+    riesgo = Column(String(10))
+    iniciado_en = Column(DateTime(timezone=True), server_default=func.now())
+    terminado_en = Column(DateTime(timezone=True))
+    actualizado_en = Column(DateTime(timezone=True), server_default=func.now())
+    error_codigo = Column(String(60))
+    error_mensaje = Column(String(500))
+    # La aprobación humana (Fase 4): nunca el token en claro, solo su huella.
+    aprobado_por = Column(String(200))
+    aprobado_en = Column(DateTime(timezone=True))
+    aprobacion_token_hash = Column(String(64))
+    aprobacion_payload_hash = Column(String(64))
+
+
+class AgentePasoRecord(Base):
+    """Un paso de un trabajo del agente: qué herramienta corrió, con qué, qué salió y cuánto
+    tardó (17-12-2026, Fase 1 del agente, sección 5.3 del prompt maestro).
+
+    Lo escribe `app/services/agente/ejecutor.py`, que solo corre herramientas registradas.
+    Sin datos de pacientes: los argumentos van como huella y resumen (ids y códigos), y el
+    resultado como conteos.
+    """
+
+    __tablename__ = "agente_pasos"
+    __table_args__ = (Index("ix_agente_pasos_trabajo_id", "trabajo_id"),)
+
+    id = Column(Integer, primary_key=True)
+    trabajo_id = Column(Integer, nullable=False)
+    orden = Column(Integer, nullable=False)
+    herramienta = Column(String(60), nullable=False)
+    argumentos_hash = Column(String(64))
+    argumentos_resumen = Column(String(500))
+    resultado_resumen = Column(Text)
+    # ok | error | tiempo | negado
+    estado = Column(String(20), nullable=False)
+    duracion_ms = Column(Integer)
+    tokens_entrada = Column(Integer)
+    tokens_salida = Column(Integer)
+    error_codigo = Column(String(60))
+    error_mensaje = Column(String(500))
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgenteEvidenciaRecord(Base):
+    """Una prueba que el agente encontró, con su fuente (17-12-2026, Fase 1 del agente,
+    sección 5.4 del prompt maestro).
+
+    La valida `app/services/agente/evidencia.py`: tipo conocido, fuente dicha, cita de
+    máximo 500 letras y sin el nombre del paciente. Ningún nombre de archivo: el documento
+    va por su tipo y su página.
+    """
+
+    __tablename__ = "agente_evidencias"
+    __table_args__ = (Index("ix_agente_evidencias_trabajo_id", "trabajo_id"),)
+
+    id = Column(Integer, primary_key=True)
+    trabajo_id = Column(Integer, nullable=False)
+    # soporte | norma | contrato | tarifa | precedente | calculo | hecho_glosa
+    tipo = Column(String(20), nullable=False)
+    fuente = Column(String(200), nullable=False)
+    referencia = Column(String(200))
+    pagina = Column(Integer)
+    articulo = Column(String(100))
+    cita_textual = Column(String(500))
+    afirmacion_que_sustenta = Column(String(500))
+    vigente_hasta = Column(Date)
+    verificada = Column(Integer, nullable=False, server_default="0")
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgenteAprobacionRecord(Base):
+    """Una aprobación (o un rechazo) de una persona sobre un trabajo del agente
+    (17-12-2026, Fase 4 del agente, sección 5.5 del prompt maestro).
+
+    La crea `app/services/agente/aprobacion.py`. El token se le entrega una sola vez a
+    quien aprueba y aquí queda solo su huella (`token_hash`); vence en pocos minutos, sirve
+    una vez y está atado a la huella del contenido exacto que se aprobó (`payload_hash`):
+    si el escrito cambia en una letra, la aprobación ya no sirve.
+
+    `estado`: aprobada (con su token vivo), usada, rechazada. Sin datos de pacientes.
+    """
+
+    __tablename__ = "agente_aprobaciones"
+    __table_args__ = (
+        Index("ix_agente_aprobaciones_trabajo_id", "trabajo_id"),
+        Index("ux_agente_aprobaciones_token_hash", "token_hash", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    trabajo_id = Column(Integer, nullable=False)
+    glosa_id = Column(Integer, nullable=False)
+    # liberar_borrador | radicar | enviar_correo
+    accion = Column(String(30), nullable=False)
+    # aprobada | usada | rechazada
+    estado = Column(String(20), nullable=False, server_default="aprobada")
+    aprobado_por = Column(String(200))
+    rol = Column(String(50))
+    aprobado_en = Column(DateTime(timezone=True), server_default=func.now())
+    payload_hash = Column(String(64))
+    token_hash = Column(String(64))
+    expira_en = Column(DateTime(timezone=True))
+    usada_en = Column(DateTime(timezone=True))
+    # Cuántos bloqueos del verificador había a la vista al aprobar.
+    con_bloqueos = Column(Integer, nullable=False, server_default="0")
+    # 1 si la persona aprobó con «Aprobar igual» (G-79): sigue aunque el verificador o los
+    # frenos de calidad del libro de radicación frenen el escrito.
+    igual = Column(Integer, nullable=False, server_default="0")
+    motivo_rechazo = Column(String(500))
+    # Qué pasó al usarla: liberada, en el libro de radicación, no disponible…
+    resultado = Column(String(500))
+
+
 # ══════════════════════════════════════════════════════════════════════════
 #  V3 · PILAR 1 — LIBRO DE RADICACIÓN EN LOS PORTALES DE LAS EPS
 #  (arquitectura aprobada: docs/ARQUITECTURA_V3_PILAR1_RPA.md)

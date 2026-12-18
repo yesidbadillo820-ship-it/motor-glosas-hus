@@ -13,8 +13,8 @@ REM  Despues muestra el menu del robot:
 REM    1 revisar carpetas, 2 simulacro, 5 solo acuses y 6 organizar: NO envian;
 REM    3 y 4: SI ENVIAN. Primero 1 factura (piloto), y el robot pregunta
 REM      antes de seguir con las demas (G-31).
-REM  Los acuses se bajan a COOSALUD\DESCARGAS DE ACUSE; la opcion 6 los copia
-REM  a la carpeta de cada ENV, al lado de IMG y RIPS.
+REM  Los acuses se bajan a COOSALUD\DESCARGAS DE ACUSE; la opcion 6 los pasa
+REM  a la carpeta de cada ENV, al lado de IMG y RIPS, y salen de DESCARGAS (v8).
 REM
 REM  Tiene que estar en la misma carpeta que radicar_coosalud_portal.py.
 REM ====================================================================

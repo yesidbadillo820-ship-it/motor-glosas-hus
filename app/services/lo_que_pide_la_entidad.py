@@ -417,7 +417,68 @@ def _ya_estaba_antes(palabra: str, cabeza: list[str]) -> bool:
     return False
 
 
+# ── La observación con las palabras pegadas (17-12-2026, HUS0000581265, SANITAS) ─────
+# El auditor de SANITAS escribe a veces la observación sin un solo espacio:
+#
+#   «seobjetatacdetoraxnojustfparaescalonamientoxenpteconductaqxdefinidatoracostomia…»
+#
+# Leída por palabras, eso era UNA palabra de más de cien letras, y el freno le pedía al
+# escrito que la nombrara: ningún escrito podía. Los cuatro renglones CL y SO de la
+# HUS0000581265 quedaron «Responde a otra cosa» con la respuesta que el hospital dio en
+# DGH, y lo mismo le pasaba a cualquier escrito de la IA. Partirla en palabras sería
+# adivinar dónde termina cada una («JUSTF», «PTE» y «QXD» son abreviaturas). Por eso se
+# mira al revés: cuáles palabras propias del escrito están dentro de la observación
+# pegada (de cinco letras o más, sin las de relleno ni las de la causal y el servicio).
+# «TORACOSTOMIA» y «CERRADA» están; «HEMONEUMOTORAX» no. Como en las observaciones con
+# espacios, con tres basta; si la observación es corta, con dos.
+_LETRAS_PEGADAS = 30  # ninguna palabra tiene treinta letras: es texto pegado
+_LETRAS_DEL_ESCRITO = 5  # con menos, «PARA» o «CASO» están dentro de cualquier cosa
+_PEGADA_LARGA = 60  # desde ahí la observación trae más de tres palabras propias
+
+
+def _pegada(observacion: str) -> str:
+    """Las letras de la observación, sin espacios ni signos, si viene pegada; "" si no."""
+    normal = _normalizar(observacion)
+    if not re.search(r"[A-ZÑ]{%d,}" % _LETRAS_PEGADAS, normal):
+        return ""
+    return re.sub(r"[^A-ZÑ]", "", normal)
+
+
+def _por_observacion_pegada(observacion: str, pegada: str, cabeza: str) -> dict:
+    """El reclamo de la observación pegada: sin la lista de palabras (no se sabe dónde
+    termina cada una); el escrito se compara contra las letras (`claves_que_nombra`)."""
+    return {
+        "formula": "la observación de la entidad",
+        "objeto": observacion,
+        "claves": [],
+        "pegada": pegada,
+        "cabeza": re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(cabeza)),
+        "origen": "observacion",
+        "minimo": 3 if len(pegada) >= _PEGADA_LARGA else 2,
+    }
+
+
+def _las_del_escrito_en_la_pegada(dictamen: str, reclamo: dict) -> list[str]:
+    """Las palabras propias del escrito que están dentro de la observación pegada, una vez
+    cada una y en el orden en que las dice el escrito."""
+    pegada = str(reclamo.get("pegada") or "")
+    cabeza = list(reclamo.get("cabeza") or [])
+    nombradas: list[str] = []
+    vistas: set[str] = set()
+    for palabra in re.findall(r"[A-ZÑ]{%d,}" % _LETRAS_DEL_ESCRITO, _normalizar(dictamen)):
+        formas = _formas(palabra)
+        if formas & _FORMAS_DE_RELLENO or formas & vistas or _ya_estaba_antes(palabra, cabeza):
+            continue
+        if any(len(f) >= _LETRAS_DEL_ESCRITO and f in pegada for f in formas):
+            nombradas.append(palabra)
+            vistas |= formas
+    return nombradas
+
+
 def _por_observacion(observacion: str, cabeza: str) -> dict:
+    pegada = _pegada(observacion)
+    if pegada:
+        return _por_observacion_pegada(observacion, pegada, cabeza)
     palabras_cabeza = re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(cabeza))
     claves = [
         p for p in _palabras_que_importan(observacion) if not _ya_estaba_antes(p, palabras_cabeza)
@@ -645,6 +706,9 @@ def claves_que_nombra(dictamen: str, reclamo: dict) -> list[str]:
     pedazo: «INTERNA» no está dentro de «INTERNACIÓN»."""
     if not reclamo:
         return []
+    if reclamo.get("pegada"):
+        # La observación sin espacios: las palabras del escrito que están dentro de ella.
+        return _las_del_escrito_en_la_pegada(dictamen, reclamo)
     formas = _formas_del_texto(dictamen)
     return [c for c in reclamo.get("claves") or [] if _formas(c) & formas]
 
@@ -657,7 +721,7 @@ def el_escrito_contesta(dictamen: str, reclamo: dict) -> bool:
     completo, no de calificar la redacción. Con la observación, la mitad (ver
     el encabezado del módulo).
     """
-    if not reclamo or not reclamo.get("claves"):
+    if not reclamo or not (reclamo.get("claves") or reclamo.get("pegada")):
         return True  # sin reclamo reconocido no hay nada que exigir
     minimo = max(1, int(reclamo.get("minimo") or 1))
     return len(claves_que_nombra(dictamen, reclamo)) >= minimo
@@ -682,6 +746,14 @@ def por_que_no_contesta(dictamen: str, reclamo: dict) -> str:
     if reclamo.get("origen") != "observacion":
         return f"La entidad reclama «{objeto}» y el escrito no lo nombra ni una vez."
     nombradas = claves_que_nombra(dictamen, reclamo)
+    if reclamo.get("pegada"):
+        # Sin la lista de palabras de la entidad: se dice cuáles nombró y cuántas faltan.
+        cuales = f" ({', '.join(nombradas)})" if nombradas else ""
+        return (
+            f"La entidad objeta «{objeto}», con las palabras pegadas, y el escrito no lo "
+            f"contesta: nombra {len(nombradas)} de sus palabras{cuales} y hacen falta "
+            f"{reclamo.get('minimo')}."
+        )
     faltan = [c for c in reclamo["claves"] if c not in nombradas]
     return (
         f"La entidad objeta «{objeto}» y el escrito no lo contesta: de las palabras "
@@ -765,6 +837,14 @@ def _lo_que_le_preguntaron(reclamo: dict) -> str:
             if reclamo.get("producto")
             else ""
         )
+        # 17-12-2026 (HUS0000581265): la de SANITAS que llega sin un solo espacio.
+        pegada = (
+            "La entidad la escribió con las palabras pegadas, sin espacios: leela palabra "
+            "por palabra («SEOBJETATACDETORAX» es «SE OBJETA TAC DE TÓRAX») y contestala "
+            "nombrando esas palabras.\n"
+            if reclamo.get("pegada")
+            else ""
+        )
         return (
             "═══ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO — CONTESTÁ ESTO ═══\n"
             # Es texto de la entidad: se muestra como lo que ella alega, nunca como
@@ -774,6 +854,7 @@ def _lo_que_le_preguntaron(reclamo: dict) -> str:
             "ESA ES LA OBJECIÓN. El código de la glosa dice de qué familia es; esta frase "
             "dice qué discute la entidad en este servicio. No la cambies por otra parecida "
             "ni contestes solo el código.\n"
+            + pegada
             + producto
             + "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
             "entidad: si dice que algo está incluido en el paquete, el escrito dice si está "

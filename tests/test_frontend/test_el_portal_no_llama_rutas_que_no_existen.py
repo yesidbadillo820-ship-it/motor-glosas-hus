@@ -44,6 +44,8 @@ PAGINAS = [
     "static/v2/v2-radicar-facturas.js",
     # El asistente de «Radicación y plazos» (17-11-2026, RF-16).
     "static/v2/v2-asistente-radicacion.js",
+    # La pantalla del agente de IA (17-12-2026, Fase 5 del agente).
+    "static/v2/v2-agente.js",
 ]
 
 # api('/a/'+id+'/b', {...})  ·  fetch(`/a/${id}/b`)  ·  api("/a")
