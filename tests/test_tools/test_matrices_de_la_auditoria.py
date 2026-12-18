@@ -37,6 +37,7 @@ import que_trae_el_origen as qo  # noqa: E402
 import radicacion_comparta as rd  # noqa: E402
 import relacionar as rl  # noqa: E402
 import sellos_radicacion as sr  # noqa: E402
+import subsanar_factura_por_factura as sb  # noqa: E402
 
 from .test_carpetas_de_evidencia_auditoria import _ACTA  # noqa: E402
 from .test_leer_soportes_auditoria import _png  # noqa: E402
@@ -129,6 +130,9 @@ def test_salen_las_cinco_matrices_y_el_de_factura_por_factura(todo):
         if clave == "evidencia":
             assert hojas[0] == "RESUMEN"
             continue
+        if clave == "subsanar":
+            assert hojas[:2] == ["INICIO", "0_TODAS"] and hojas[-1] == "FUENTES"
+            continue
         assert hojas[0] == "Léame" and hojas[-1] == "Fuentes"
         fuentes = {f["fuente"]: f for f in _hoja(ruta, "Fuentes")}
         assert set(fuentes) == set(mt.FUENTES)
@@ -136,6 +140,7 @@ def test_salen_las_cinco_matrices_y_el_de_factura_por_factura(todo):
             assert f["archivo"] != "NO ESTÁ" and len(f["huella SHA-256"]) == 64
     assert "LO QUE SE ENTREGA" in resumen
     assert "MATRIZ_MAESTRA_FACTURAS_" in resumen and "EVIDENCIA_FACTURA_POR_FACTURA_" in resumen
+    assert "SUBSANAR_FACTURA_POR_FACTURA_" in resumen and "LO QUE SE PUEDE SUBSANAR" in resumen
     assert "NO ESTÁ" not in resumen
     bitacora = (todo / "00_CONTROL_Y_BITACORA" / "BITACORA_PROCESAMIENTO.md").read_text(
         encoding="utf-8"
@@ -143,6 +148,7 @@ def test_salen_las_cinco_matrices_y_el_de_factura_por_factura(todo):
     assert "Matrices de la auditoría" in bitacora
     copias = list((todo / "13_HERRAMIENTAS_Y_SCRIPTS").glob("matrices_de_la_auditoria_*.py"))
     assert copias
+    assert list((todo / "13_HERRAMIENTAS_Y_SCRIPTS").glob("subsanar_factura_por_factura_*.py"))
 
 
 def test_la_maestra_trae_cada_reclamada_con_su_id_y_lo_de_cada_fuente(todo):
@@ -405,3 +411,174 @@ def test_el_bot_de_windows_busca_el_python_del_motor_y_conserva_crlf():
     assert "tools\\auditoria_documental\\matrices_de_la_auditoria.py %*" in texto
     assert "sesion normal" in texto.lower()
     assert "pause" in texto
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Lo que se puede subsanar, factura por factura (GC-14 y GC-15, 18-12-2026)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def _subsanar(destino: Path) -> dict[str, dict]:
+    """La hoja 0_TODAS del Excel de lo que se puede subsanar, por factura."""
+    return {str(f["Factura"]): f for f in _hoja(_excel(destino, "subsanar"), "0_TODAS", 3)}
+
+
+def test_lo_que_se_puede_subsanar_trae_todas_con_su_razon_y_su_archivo(todo):
+    assert _correr(todo)[0] == 0
+    filas = _subsanar(todo)
+    assert set(filas) == {"139632", "150000", "139700", "CGU-183132"}
+    f = filas["139632"]
+    assert f["¿Se puede subsanar?"] == "SÍ" and f["Glosa"] == "8.1"
+    assert (
+        f["En pocas palabras"] == "Soportes de la atención en el PDF que se envió con la acreencia"
+    )
+    assert f["La prueba: archivo y lo que trae"].startswith(
+        "«D07_804006936_139632.pdf» (acreencia)"
+    )
+    assert (
+        "Se evidencia que el archivo «D07_804006936_139632.pdf», de la descarga de la acreencia,"
+        in f["Detalle: todo lo que se evidencia"]
+    )
+    assert (
+        "Con eso se puede controvertir lo que dice la resolución"
+        in f["Detalle: todo lo que se evidencia"]
+    )
+    assert f["Historia clínica"] == "✓ A·N" and f["Autorización"] == "✓ A·N"
+    assert f["RIPS"] == "✗" and f["Contrato"] == "✗"
+    # La 150000 no tiene PDF en la acreencia: sus soportes están en el NAS de Comparta.
+    g = filas["150000"]
+    assert g["¿Se puede subsanar?"] == "SÍ"
+    assert g["En pocas palabras"] == "Comparta tiene en su NAS el PDF con los soportes"
+    assert g["Historia clínica"] == "✓ N" and g["Factura y detalle"] == "✓ N"
+    assert "aparece radicada el 24/09/2021" in g["Detalle: todo lo que se evidencia"]
+    # Las que no tienen la 8.1 no se discuten por soportes.
+    assert filas["CGU-183132"]["¿Se puede subsanar?"] == "YA RECONOCIDA"
+    assert (
+        filas["CGU-183132"]["En pocas palabras"]
+        == "Comparta la reconoció en el recurso: $2.413.535"
+    )
+    h = filas["139700"]
+    assert h["¿Se puede subsanar?"] == "DEPENDE DE LOS PAGOS" and h["Glosa"] == "sin la 8.1"
+    assert h["Historia clínica"] == "—" and h["Factura y detalle"] == "—"
+    assert (
+        "Su PDF está en la descarga de la acreencia: «D07_804006936_139700.pdf»."
+        in h["Detalle: todo lo que se evidencia"]
+    )
+    # Va de la de mejor prueba a la que no tiene nada.
+    orden = [f["Factura"] for f in _hoja(_excel(todo, "subsanar"), "0_TODAS", 3)]
+    assert orden == ["139632", "150000", "CGU-183132", "139700"]
+
+
+def test_lo_que_se_puede_subsanar_tiene_portada_semaforo_y_enlaces(todo, tmp_path):
+    copia = tmp_path / "E" / "NAS_COMPARTA" / "SOPORTES"
+    assert mt.main(["--destino", str(todo), "--copia-en", str(copia)]) == 0
+    wb = openpyxl.load_workbook(_excel(todo, "subsanar"))
+    ws = wb["INICIO"]
+    assert ws["A5"].value == "4" and ws["B5"].value == "2" and ws["F5"].value == "2"
+    # La tabla de las de la 8.1: una fila por razón, el total en fórmulas y el enlace a su hoja.
+    assert ws["B12"].value == "SÍ" and ws["B12"].fill.fgColor.rgb.endswith("C6EFCE")
+    assert ws["C14"].value == "=SUM(C12:C13)" and ws["D14"].value == "=SUM(D12:D13)"
+    assert ws["G12"].hyperlink.location == "'1_SI'!A1"
+    assert set(wb.sheetnames) >= {"1_SI", "7_YA_RECONOCIDA", "8_DEPENDE_DE_LOS_PAGOS", "PUNTO_POR_PUNTO",
+                                   "POR_GRUPO_Y_AÑO", "DONDE_ESTA_LA_PLATA", "COMO_LEER"}  # fmt: skip
+    # «Abrir carpeta» abre la carpeta de evidencia donde quedó la copia (GC-12).
+    todas = wb["0_TODAS"]
+    titulos = [c.value for c in todas[3]]
+    col = titulos.index("Carpeta de evidencia") + 1
+    celda = todas.cell(4, col)
+    assert celda.value == "Abrir carpeta"
+    assert celda.hyperlink.target.startswith(str(copia / "EVIDENCIA_POR_FACTURA_"))
+    marca = todas.cell(4, titulos.index("Historia clínica") + 1)
+    assert marca.fill.fgColor.rgb.endswith("E2EFDA")
+    wb.close()
+    # Los dos Excel de factura por factura quedan también allá, iguales por su huella.
+    for clave in ("evidencia", "subsanar"):
+        origen = _excel(todo, clave)
+        copiado = copia / origen.name
+        assert (
+            hashlib.sha256(copiado.read_bytes()).digest()
+            == hashlib.sha256(origen.read_bytes()).digest()
+        )
+    resumen = sorted((todo / "00_CONTROL_Y_BITACORA").glob("RESUMEN_PARA_EL_CHAT_MATRICES_*.txt"))[
+        -1
+    ]
+    assert resumen.read_text(encoding="utf-8").count("igual, por su huella") == 2
+
+
+def test_sin_copia_el_enlace_va_a_la_carpeta_de_resultados(todo):
+    assert _correr(todo)[0] == 0
+    wb = openpyxl.load_workbook(_excel(todo, "subsanar"))
+    todas = wb["0_TODAS"]
+    titulos = [c.value for c in todas[3]]
+    celda = todas.cell(4, titulos.index("Carpeta de evidencia") + 1)
+    assert celda.hyperlink.target.startswith(
+        str(todo / "10_INFORMES_POR_FACTURA" / "EVIDENCIA_POR_FACTURA_")
+    )
+    wb.close()
+
+
+def test_si_no_se_puede_copiar_lo_dice_y_sigue(todo, tmp_path):
+    estorbo = tmp_path / "no_es_carpeta"
+    estorbo.write_text("x", encoding="utf-8")
+    assert mt.main(["--destino", str(todo), "--copia-en", str(estorbo / "SOPORTES")]) == 0
+    resumen = sorted((todo / "00_CONTROL_Y_BITACORA").glob("RESUMEN_PARA_EL_CHAT_MATRICES_*.txt"))[
+        -1
+    ]
+    assert resumen.read_text(encoding="utf-8").count("OJO: no se pudo copiar") == 2
+
+
+def _x(con_81=True, rad="", sello="", nas="", otros="", aceptado=0, reclamado=100, en_juego=100):
+    return {
+        "con_81": con_81,
+        "rad": {"lo que dicen las hojas de radicación": rad},
+        "sello": {"sello": sello},
+        "nas": {
+            "lo que hay en este origen": nas,
+            "otros archivos con su número en el nombre": otros,
+        },
+        "aceptado": aceptado,
+        "reclamado": reclamado,
+        "en_juego": en_juego,
+    }
+
+
+_HISTORIA = {"historia clínica": "pág. 2"}
+_SOLO_FACTURA = {"factura": "pág. 1"}
+
+
+@pytest.mark.parametrize(
+    "x, pdfs, esperada",
+    [
+        (_x(rad=mt.RADICADA), [(sb.ACREENCIA, "r", "a.pdf", _HISTORIA)], 1),
+        (_x(), [(sb.RECURSO, "r", "a.pdf", {"epicrisis": "pág. 1"})], 2),
+        (_x(), [(sb.NAS, "r", "a.pdf", _HISTORIA), (sb.CLINICA, "r", "b.pdf", _HISTORIA)], 3),
+        (_x(rad=mt.RADICADA), [(sb.ACREENCIA, "r", "a.pdf", _SOLO_FACTURA), (sb.CLINICA, "r", "b.pdf", _HISTORIA)], 4),
+        (_x(rad=mt.RADICADA), [(sb.ACREENCIA, "r", "a.pdf", _SOLO_FACTURA)], 5),
+        (_x(sello=mt.SELLOS[1]), [], 5),
+        (_x(nas="su PDF, solo la factura"), [], 5),
+        (_x(nas="la nombra el texto de un documento (no una lista)"), [], 6),
+        (_x(otros="AUTORIZACION 1.png (un archivo png)"), [], 6),
+        (_x(rad="solo con el NIT de otra IPS"), [(sb.ACREENCIA, "r", "a.pdf", _SOLO_FACTURA)], 7),
+        (_x(rad="solo en renglones sin NIT: revisar"), [], 8),
+        (_x(con_81=False, aceptado=50), [], 9),
+        (_x(con_81=False, en_juego=0), [], 10),
+        (_x(con_81=False), [], 11),
+    ],
+)  # fmt: skip
+def test_la_razon_de_cada_factura_va_de_la_mas_fuerte_a_la_mas_debil(x, pdfs, esperada):
+    assert sb.razon(x, mt, pdfs) == esperada
+
+
+def test_lee_lo_que_trae_cada_pdf_y_el_nombre_de_su_archivo():
+    assert sb.clases("factura: pág. 1 · historia clínica: págs. 2-3 · RIPS: PDF 1, pág. 4") == {
+        "factura": "pág. 1",
+        "historia clínica": "págs. 2-3",
+        "RIPS": "PDF 1, pág. 4",
+    }
+    assert sb.clases("") == {}
+    assert sb.partes("a.pdf | b.pdf || c.pdf") == ["a.pdf", "b.pdf", "c.pdf"]
+    assert (
+        sb.nombre_del_archivo("S.1.zip → DOCS/FACTURAS 2019/D07_1_139632.pdf") == "D07_1_139632.pdf"
+    )
+    assert sb.nombre_del_archivo("SOPORTES/139632.pdf (copia del origen 1)") == "139632.pdf"
+    assert sb.nombre_del_archivo("SoportesDetalle\\D07.2\\D07_1_171701.pdf") == "D07_1_171701.pdf"

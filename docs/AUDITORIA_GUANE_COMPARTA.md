@@ -2345,6 +2345,52 @@ aceptado. El programa es
 `D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\subsanar_todas_las_facturas_20261218.py`, y
 reemplaza al de solo las glosadas. Se probó con el caso inventado, que trae dos de cada clase.
 
+**En el motor, y fácil de leer (18-12, GC-15).** Yesid pidió que fuera «mas intuitivo mas facil de
+leer entender» y después «Meterlo al motor». Desde la versión 2026-12-18 de las matrices, el Excel
+lo saca `tools\MATRICES_AUDITORIA.cmd`, con `tools/auditoria_documental/subsanar_factura_por_factura.py`,
+y ya no hacen falta los programas dados por el chat. Trae:
+- **la hoja INICIO:** las cifras grandes y un semáforo de colores por respuesta, con el total en
+  fórmulas y un enlace a la hoja de cada una;
+- **la hoja 0_TODAS, y una hoja por respuesta,** ordenadas de la de más plata a la de menos;
+- **por factura, en una fila, lo esencial primero:**
+  - la respuesta con su color;
+  - el porqué, en una línea;
+  - la prueba, con el nombre del archivo y lo que trae;
+- **por cada punto de la resolución, una marca:** ✓ se encontró, ✗ no, — no aplica. La letra dice
+  dónde: A el PDF de la acreencia, C el archivo de la Clínica, N el NAS de Comparta, R el recurso;
+- **«Abrir carpeta»:** un enlace a la carpeta de evidencia;
+- **el detalle largo y las rutas completas,** al final de la fila;
+- **PUNTO_POR_PUNTO, POR_GRUPO_Y_AÑO, DONDE_ESTA_LA_PLATA, COMO_LEER y FUENTES,** esta última con
+  el archivo y la huella de cada fuente.
+
+Con `--copia-en "E:\NAS_COMPARTA\SOPORTES"` deja también allá este Excel y el de factura por
+factura, comprobados por su huella, y los enlaces de «Abrir carpeta» apuntan a esa carpeta (GC-12).
+Si E: no está conectado, lo dice en el resumen y sigue.
+
+Las cifras salen en el RESUMEN_PARA_EL_CHAT_MATRICES. Con los datos de verdad del 18-12
+(corrida de las 08:59) cuadraban con el informe:
+- **con la 8.1 (en juego):**
+  - SÍ, 397 ($27.008.491);
+  - SÍ con el archivo de la Clínica, 127 ($20.509.607);
+  - EN PARTE, 1.141;
+  - POR REVISAR, 1;
+  - NO SE ENCONTRÓ, 75;
+- **sin la 8.1:**
+  - YA RECONOCIDA, 61 ($7.701.420 aceptados);
+  - DEPENDE DE LOS PAGOS, 2.593.
+
+**Cómo se probó:**
+- Se sumaron 19 pruebas a `tests/test_tools/test_matrices_de_la_auditoria.py`:
+  - la razón de cada factura, con un caso por cada una de las 11;
+  - lo que trae cada PDF y el nombre de su archivo;
+  - con el caso inventado, las cuatro reclamadas con su razón, su archivo, sus marcas y su orden;
+  - la portada con su semáforo y sus fórmulas;
+  - los enlaces, con copia y sin copia;
+  - la copia comprobada por su huella, y qué pasa si no se puede copiar.
+- Se le hicieron 13 daños a propósito, y las pruebas los notaron todos.
+- Las pruebas encontraron un error en el Excel que se entregó por el chat: dos columnas se llamaban
+  «Factura», la del número y la de la marca. Se arregló llamando a la segunda «Factura y detalle».
+
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
 Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».
@@ -2447,8 +2493,12 @@ demás herramientas:
 ```
 cd C:\motor-glosas\repo
 .\tools\autodeploy_motor_local.cmd YA
-.\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+.\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --copia-en "E:\NAS_COMPARTA\SOPORTES"
 ```
+
+Desde el 18-12 saca también `SUBSANAR_FACTURA_POR_FACTURA_<fecha>.xlsx`, lo que se puede subsanar
+de las 4.395 reclamadas (arriba, en «Lo que se puede subsanar, factura por factura»). Con
+`--copia-en`, los dos Excel de factura por factura quedan también en E:, con las carpetas.
 
 ## Qué sale del PC y qué no (GC-03)
 

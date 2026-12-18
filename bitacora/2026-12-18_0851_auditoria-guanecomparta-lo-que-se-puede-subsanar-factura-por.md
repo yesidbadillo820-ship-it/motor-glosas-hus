@@ -61,12 +61,34 @@ Pidió: «revise el excel y hazmo mas complejo mas intuitivo mas facil de leer e
   archivo. Quedan solo en el espacio de trabajo de esta sesión y no van al repositorio. El programa que
   rehízo el Excel tampoco va, porque se escribió para esos datos.
 
+**En el motor (18-12, «Meterlo al motor»).** Lo que se puede subsanar sale ahora con
+`tools\MATRICES_AUDITORIA.cmd`, con el formato fácil de leer (GC-15), y los programas dados por el
+chat ya no hacen falta.
+- **El programa:** `tools/auditoria_documental/subsanar_factura_por_factura.py`, versión 2026-12-18.
+  Lo llama `matrices_de_la_auditoria.py`, que pasa a la versión 2026-12-18 y suma:
+  - `SUBSANAR_FACTURA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`;
+  - sus cifras en el resumen;
+  - la copia del programa en `13_HERRAMIENTAS_Y_SCRIPTS`;
+  - la opción `--copia-en`, que deja los dos Excel de factura por factura junto a las carpetas
+    de E: (comprobados por su huella) y hace que «Abrir carpeta» apunte allá.
+- **Las pruebas:** se sumaron 19 a las de las matrices, y ahora son 38. Se le hicieron 13 daños a
+  propósito, y las pruebas los notaron todos.
+- **El error que encontraron:** dos columnas se llamaban «Factura», la del número y la de la marca
+  ✓ o ✗, y eso ya estaba en el Excel que se entregó por el chat. La de la marca se llama ahora
+  «Factura y detalle», y el Excel del chat se volvió a mandar corregido.
+
 #### PENDIENTE
 
-- **Yesid:** correr el comando de las 4.395 (el de solo las glosadas ya no hace falta) y pegar en
-  el chat el resumen que sale en pantalla. Con eso se revisa que las cifras cuadren con el informe
-  del 18-12: 4.395 reclamadas por $585.828.601, 1.741 con la 8.1 ($325.304.839 en juego), 61
-  aceptadas por $7.701.420 y $230.373.782 no aceptados en las que no tienen la 8.1.
+- **Yesid, después de fusionar el PR** (PowerShell, sesión normal, sin administrador):
+
+  ```
+  cd C:\motor-glosas\repo
+  .\tools\autodeploy_motor_local.cmd YA
+  .\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --copia-en "E:\NAS_COMPARTA\SOPORTES"
+  ```
+
+  Pegar en el chat el RESUMEN_PARA_EL_CHAT_MATRICES, para revisar que las cifras de lo que se
+  puede subsanar sean las de la corrida de las 08:59.
 - **Antes, de lo de ayer:** correr el comando que quita la copia de D: (en la guía) y pegar la
   última línea.
 
@@ -74,11 +96,19 @@ Pidió: «revise el excel y hazmo mas complejo mas intuitivo mas facil de leer e
 
 - Con el resumen de verdad, revisar una muestra de cada respuesta a mano y, si hace falta,
   ajustar las razones.
-- Pasar este programa, el del Excel por origen y el formato fácil de leer (GC-15) a
-  `matrices_de_la_auditoria.py`, con su prueba, para que salgan así con `tools\MATRICES_AUDITORIA.cmd`
-  (lo propone Claude).
+- Pasar también el Excel por origen (GC-13) a `matrices_de_la_auditoria.py`, con su prueba
+  (lo propone Claude). Lo de subsanar ya está.
 
 #### CHANGELOG
 
 - `docs/DECISIONES_DEL_AUDITOR.md`: GC-14.
-- `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección «Lo que se puede subsanar, factura por factura».
+- `docs/AUDITORIA_GUANE_COMPARTA.md`:
+  - la sección «Lo que se puede subsanar, factura por factura», con «En el motor, y fácil de leer»;
+  - el comando de las matrices con `--copia-en`.
+- `tools/auditoria_documental/subsanar_factura_por_factura.py` (nuevo, versión 2026-12-18).
+- `tools/auditoria_documental/matrices_de_la_auditoria.py` (versión 2026-12-18):
+  - `MATRICES["subsanar"]` y la opción `--copia-en`;
+  - `copiar_y_comprobar`;
+  - `armar_resumen(…, extra)`.
+- `tests/test_tools/test_matrices_de_la_auditoria.py`: 19 pruebas nuevas.
+- `tools/MATRICES_AUDITORIA.cmd`: el Excel nuevo y `--copia-en`, en su ayuda.

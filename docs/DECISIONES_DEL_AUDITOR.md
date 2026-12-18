@@ -10320,9 +10320,10 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
       7. solo la factura o papeles administrativos;
       8. nada;
     - no copia frases de las páginas (GC-03): solo nombres de archivo y páginas;
-    - el 18-12 lo sacó un programa dado por el chat, que quedó en
-      `13_HERRAMIENTAS_Y_SCRIPTS\subsanar_factura_por_factura_20261218.py`. Usa el cruce de
-      `matrices_de_la_auditoria.py`. Falta pasarlo a `tools\MATRICES_AUDITORIA.cmd`, con su prueba.
+    - el 18-12 lo sacó primero un programa dado por el chat, que usa el cruce de
+      `matrices_de_la_auditoria.py`. Ese mismo día Yesid pidió «Meterlo al motor», y desde la
+      versión 2026-12-18 de las matrices lo saca `tools\MATRICES_AUDITORIA.cmd`, con
+      `tools/auditoria_documental/subsanar_factura_por_factura.py`.
   - **Todas las facturas, no solo las de la 8.1.** El mismo día pidió: «y tambien quiero todas las
     facturas no solo las que hablan de la glosa 18.1» (la 8.1).
     - → *Sin preguntar:* el Excel trae las 4.395 reclamadas.
@@ -10332,8 +10333,7 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
       - «DEPENDE DE LOS PAGOS», porque Comparta las da por pagadas o le queda un saldo menor;
       - «POR REVISAR SU GLOSA».
 
-      Cada una va con lo que dicen las dos sábanas, su PDF, su radicación y sus archivos. Lo saca
-      `13_HERRAMIENTAS_Y_SCRIPTS\subsanar_todas_las_facturas_20261218.py`.
+      Cada una va con lo que dicen las dos sábanas, su PDF, su radicación y sus archivos.
   *(18-12-2026 · chat de ese día)*
 - **GC-15 · Los Excel de esta auditoría, fáciles de leer (18-12-2026).**
   - Sus palabras, al subir el de lo que se puede subsanar: «revise el excel y hazmo mas complejo mas
@@ -10348,6 +10348,11 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
     - un enlace que abre la carpeta de evidencia en E:;
     - el detalle largo y las rutas completas al final;
     - las hojas PUNTO_POR_PUNTO, POR_GRUPO_Y_AÑO, DONDE_ESTA_LA_PLATA, COMO_LEER y FUENTES.
+  - **En el motor.** Al preguntarle si lo metía al motor para que saliera siempre así, escogió
+    «Meterlo al motor». Desde la versión 2026-12-18 de las matrices sale así con
+    `tools\MATRICES_AUDITORIA.cmd`. Con `--copia-en "E:\NAS_COMPARTA\SOPORTES"` también deja una
+    copia de los dos Excel de factura por factura junto a las carpetas, y el enlace de «Abrir
+    carpeta» apunta allá (GC-12).
   - *Lo propone Claude, sin confirmar:* que los demás Excel de factura por factura de esta
     auditoría salgan igual.
   *(18-12-2026 · chat de ese día · `SUBSANAR_FACTURA_POR_FACTURA_20261218_FACIL.xlsx`, entregado por el chat)*
