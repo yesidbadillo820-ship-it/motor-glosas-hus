@@ -496,6 +496,115 @@ MEDICO\RESPUESTA GLOSA INICIAL\GI-33-5881-2026`, junto al 5808. Se le dio el com
   --sin-control --solo …`. Para el mes cuenta la fecha del control: si la PPL pasa a
   01/12, su carpeta va a diciembre.
 
+**18-12-2026: «Seguir con los GI».**
+
+*Por qué no corrió la corrección del 17-12.* A las 12:57 `CORREGIR_583503_Y_577048.py` dijo
+«No se ve la carpeta RESPUESTA GLOSAS (GI-GR-DEV) de 2026 ni por Z: ni por \\Prime». El PC
+no veía el servidor en ese momento, y no se tocó nada. Ese mismo día, el servidor de
+soportes contestaba «Expiró la contraseña para esta cuenta» (bitácora 2026-12-17_1642). Si
+Windows pide la clave de Z:, puede ser lo mismo, y la renueva Sistemas.
+
+*Lo que hicieron otras sesiones el 17-12 con sus facturas* (bitácoras 1116, 1424, 1509 y
+1642):
+- **HUS0000582761 (Dispensario):** el robot la radicó en el SIMED a las 2:57 p. m. con el
+  GI-33-5881-2026, con «Radicar igual». A las 11 a. m. seguía pendiente en el SIMED, así que
+  con el GI-33-5796 no salió nada.
+- **HUS0000578311 (FAMISANAR):** salió por correo desde el motor a las 14:01 con el
+  GI-33-5882-2026, con «Enviar igual».
+- **HUS0000585496 (SANITAS):** salió por correo a las 4:32 p. m. con el GI-33-5785-2026,
+  junto con la HUS0000581265. Yesid pidió ese GI: «que salga con ese mismo».
+- Cada vez que se radica una factura con un GI, el motor rehace `<GI>.pdf` y aparta el de
+  antes como `<GI> (anterior AAAAMMDD HHMMSS).pdf` (`carpeta_del_gi.armar_el_pdf`). Así
+  quedaron las carpetas 5881, 5882 y 5785 del PC.
+
+*La decisión.* Se le preguntó si la 582761 pasaba en el control al GI-33-5881 con 17/12.
+Escogió «Sí, al 5881 del 17-12». Quedó en OT-10. Con eso, el GI-33-5796 queda sin ninguna
+factura en el control de noviembre.
+
+*`CORREGIR_CONTROL_NOVIEMBRE.py`, versión 2026-12-18.1.* Reemplaza a
+`CORREGIR_583503_Y_577048.py` y hace todo en una sola pasada: 11 celdas en 5 filas suyas de
+la hoja INICIAL.
+
+| Factura | Fila | Celdas | Antes | Después |
+|---|---|---|---|---|
+| HUS0000583503 | 1719 | T y U | GI-33-5796-2026, 01/12/2026 | GI-33-5881-2026, 17/12/2026 |
+| HUS0000582761 | 1718 | T y U | GI-33-5796-2026, 01/12/2026 | GI-33-5881-2026, 17/12/2026 |
+| HUS0000577048 | 1287 | U | 30/11/2026 | 01/12/2026 |
+| HUS0000578311 | 1726 | T, U y V | vacías | GI-33-5882-2026, 17/12/2026, CORREO |
+| HUS0000585496 | 1724 | T, U y V | vacías | GI-33-5785-2026, 17/12/2026, CORREO |
+
+- Las dos últimas van en celdas vacías, con la constancia del correo (DS-21), y caben en su
+  orden «ACTUALIZA EL EXCEL CON ESTOS GI SOLO LOS DE YESID».
+- Si una celda no dice lo esperado (lo de «Antes», o vacía), no escribe nada y dice cuál.
+  Si ya dice lo nuevo, la deja.
+- La fecha que va en una celda vacía toma el formato de fecha de la columna, para que no se
+  vea como un número.
+- Mantiene lo demás de la versión anterior: el respaldo, el libro entero comparado celda por
+  celda y la relectura al final.
+- Si no ve el servidor, ahora dice qué hacer: entrar a Z: desde el Explorador y poner la
+  clave si la pide.
+- **Pruebas** sobre la réplica del control de las 10:32, 10 casos:
+  - el ensayo no cambia nada;
+  - `--aplicar` cambia exactamente esas 11 celdas en todo el libro, y LibreOffice lee las
+    cinco filas con sus fechas;
+  - la segunda corrida dice YA ESTABA;
+  - no toca nada si otra persona cambió el GI de la 583503 o escribió otro GI en la 578311;
+  - con el mismo GI ya escrito, completa lo que falta;
+  - agrega en su puesto la celda que no está en el XML;
+  - no toca nada con el control abierto o con la hoja protegida;
+  - sin red, sale con 2 y dice qué hacer.
+
+*`MIS_GI_PENDIENTES.py`, versión 2026-12-18.1.* Revisando su código para subir las carpetas
+5881, 5882 y 5785 salieron tres fallas. Ninguna había dañado nada todavía:
+- **La 5785 iba a quedar repetida.** El bot buscaba la carpeta del GI solo en el mes de sus
+  fechas. Las del 17-12 pesaban más, así que la habría creado otra vez en diciembre, aunque
+  ya está en noviembre desde las 10:32. Ahora busca el GI en noviembre y en diciembre, y si
+  ya tiene carpeta, la completa ahí.
+- **La 5882 y la 5785 no iban a subir.** El `<GI>.pdf` del servidor ya no es igual al del
+  PC, porque el motor lo rehízo, y el bot no reemplaza archivos distintos: decía «DISTINTA
+  EN EL SERVIDOR». Ahora, con `--completar <GI>`, si el PDF del servidor es idéntico a uno de
+  los `(anterior …)` que apartó el motor en el PC, en el servidor se aparta con ese mismo
+  nombre y sube el nuevo. No se borra nada. Primero copia el nuevo a un temporal: si algo
+  falla, el de antes vuelve a su nombre. Si el PDF del servidor no es ninguno de esos, sigue
+  sin tocarse.
+- **Los PDF `(anterior …)` se iban a subir**, entre ellos el del 5881 que nombraba la factura
+  de FOMAG. Ahora no se suben.
+
+Otros cambios:
+- Una carpeta no sube si trae una factura de sus filas que en el control no tiene ese GI, de
+  otro GI o sin GI resuelto. Antes solo miraba las de otro GI. Las facturas de otras
+  personas no cuentan: la 581265 va en la carpeta del 5785.
+- Para el mes manda la fecha que ya tiene el control.
+- El GI pedido con `--solo` que ninguna fila tiene sale «SIN FACTURAS EN EL CONTROL»; antes
+  no salía.
+- Con `--solo`, en pantalla sale el porqué de cada carpeta.
+- En lo que trae de la bitácora (CONOCIDO):
+  - la 582761 y la 583503 van con el GI-33-5881 (17-12, PLATAFORMA);
+  - la PPL va con 01/12 y PLATAFORMA;
+  - la 578311 va con el 5882 y la 585496 con el 5785, las dos con 17/12 y CORREO.
+
+**Pruebas del bot.**
+- Con el control ya corregido y las tres carpetas como quedaron el 17-12:
+  - la 5881 sale NUEVA en diciembre, con 5 archivos y sin los `(anterior …)`;
+  - la 5882 y la 5785 salen INCOMPLETA, y la 5785 en noviembre;
+  - con `--completar` quedan completas, cada PDF viejo apartado con su nombre, y en diciembre
+    no aparece ninguna 5785;
+  - la segunda corrida dice YA ESTA.
+- Con el control sin corregir, la 5881 sale SIN FACTURAS EN EL CONTROL y no sube.
+- Si alguien editó el PDF del servidor, sale DISTINTA y no lo toca.
+- Si el nombre del apartado ya existe, no aparta nada.
+- Si la red se cae en el último paso, el PDF de antes vuelve.
+- Los casos del 17-12 dan lo mismo que con la versión 5, salvo lo que cambió a propósito:
+  - 880 LISTO y 7 SIN GI;
+  - la PPL con 01/12;
+  - el 5796 ya no sale;
+  - en el PC de ensayo, la 5881 con la factura de FOMAG no sube.
+
+*Lo que no cuadra, para que lo sepa Yesid.* La HUS0000581265 de SANITAS está en el control a
+nombre de MARICELA ROJAS, con el GI-25-5864-2026 del 14-12 por correo. El 17-12 salió otra vez
+en el correo del GI-33-5785. No se tocó, porque no es de sus filas. Puede que SANITAS haya
+recibido dos respuestas para esa factura.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
@@ -511,28 +620,41 @@ MEDICO\RESPUESTA GLOSA INICIAL\GI-33-5881-2026`, junto al 5808. Se le dio el com
   808 sería reemplazar un archivo del servidor: lo decide Yesid.
 - ~~Que reemplace `MIS_GI_PENDIENTES.py` por la versión 2026-12-17.5~~: hecho (la corrida
   de las 11:15 ya es la 5).
-- Armar las carpetas de los GI-33-5781, 5782, 5794, 5795 y 5796, que no están en su PC.
-  Yesid escogió hacerlas (17-12), y la búsqueda ya se hizo (arriba).
+- Armar las carpetas de los GI-33-5781, 5782, 5794 y 5795, que no están en su PC. La del
+  5796 ya no va: desde el 18-12 no tiene factura. Yesid escogió hacerlas (17-12), y la
+  búsqueda ya se hizo (arriba).
   - Se arman con «Marcar radicada» de la Bandeja (G-58).
   - Se suben con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo …`.
   - PPL y POSITIVA tienen evidencia en su PC. A BOLÍVAR y SEGUROS DEL ESTADO les falta la
     constancia del envío.
-- **Urgente:** que Yesid diga si la HUS0000582761 (Dispensario, $ 8.832.193) se mandó al
-  SIMED. En su PC no hay ningún envío, y si no se mandó ya venció.
-- **Urgente:** las 9 sin GI ($ 99.935.755), que según el control vencían entre el 24-11 y
-  el 15-12. Su registro no tiene GI para ninguna.
+- ~~Que Yesid diga si la HUS0000582761 se mandó al SIMED~~: el robot la radicó el 17-12 a
+  las 2:57 p. m. con el GI-33-5881, y Yesid escogió «Sí, al 5881 del 17-12» (18-12).
+- **Urgente:** las que siguen sin GI. Eran 9; la 578311 y la 585496 ya salieron (17-12).
+  Quedan 7: SURA 574652, las dos parciales del Dispensario (574667 y 574679), CAPRESOCA
+  580908, MUTUAL SER 572027 y SALUD MIA 586304 y 586319. Su registro no tiene GI para
+  ninguna. De las de SALUD MIA, que vencían el 17-12, no hay constancia de envío: la última
+  nota (17-12, 4:45 p. m.) dice que faltaba la salida del PC.
 - ~~Que Yesid diga si la 583503 pasa al GI-33-5881 y la PPL al 01/12~~: «Sí, cambie las
-  dos» (17-12). Falta que corra `CORREGIR_583503_Y_577048.py`, primero el ensayo y
-  después `--aplicar`, y que pegue la pantalla.
-- Después, subir la carpeta del GI-33-5881 con `MIS_GI_PENDIENTES.py --aplicar
-  --sin-control --solo GI-33-5881-2026`.
+  dos» (17-12).
+- **En el PC, en este orden** (18-12):
+  1. entrar a Z: desde el Explorador, para que el PC vea el servidor;
+  2. `CORREGIR_CONTROL_NOVIEMBRE.py`, primero el ensayo y después `--aplicar`. Reemplaza a
+     `CORREGIR_583503_Y_577048.py`;
+  3. `tools\rearmar_el_pdf_del_gi.py --gi GI-33-5881-2026`, primero sin `--aplicar`. Debe
+     nombrar solo la 582761 y la 583503;
+  4. `MIS_GI_PENDIENTES.py` versión 2026-12-18.1 con `--sin-control --solo GI-33-5881-2026
+     GI-33-5882-2026 GI-33-5785-2026`. En el ensayo, la 5881 debe salir NUEVA y las otras
+     dos INCOMPLETA, la 5785 en noviembre. Después, lo mismo con `--aplicar` y
+     `--completar GI-33-5882-2026 GI-33-5785-2026`.
 - ~~La fecha de la PPL HUS0000577048~~: va a 01/12/2026 con la corrección de arriba.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Desde «Sí, cambie
   las dos» va solo en la 582761; la 583503 pasa al GI-33-5881.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
   carpeta ya van con el 5883.
-- Las 9 que siguen sin GI en el control (la lista está arriba).
+- La HUS0000581265 de SANITAS (de MARICELA ROJAS en el control, GI-25-5864 del 14-12) salió
+  otra vez el 17-12 en el correo del GI-33-5785. Que Yesid vea si SANITAS recibió dos
+  respuestas para esa factura.
 - La carpeta del GI-33-5678 sigue esperando el nombre y el cargo de quien firma (11-11).
 
 #### LO QUE SIGUE
@@ -556,3 +678,20 @@ MEDICO\RESPUESTA GLOSA INICIAL\GI-33-5881-2026`, junto al 5808. Se le dio el com
   `gigr_prueba2/`).
 - La versión 5 busca la carpeta de la entidad también con las palabras pegadas
   (`_es_de()` en `carpeta_de_la_entidad()`), solo para las claves de dos palabras.
+- 18-12: `docs/DECISIONES_DEL_AUDITOR.md`, en OT-10, «Sí, al 5881 del 17-12» para la
+  HUS0000582761, y la 578311 y la 585496 en celdas vacías, marcado como lo que aplicó Claude.
+- 18-12, entregables en el chat:
+  - `CORREGIR_CONTROL_NOVIEMBRE.py`, versión 2026-12-18.1. `CAMBIOS` admite la celda vacía
+    (`None`). `cambiar_celda` agrega la celda que no está en el XML y le da a la fecha el
+    estilo de fecha de la columna (`_estilo_de_fecha`).
+  - `MIS_GI_PENDIENTES.py`, versión 2026-12-18.1:
+    - `planear_carpetas` busca el GI en todos los meses;
+    - `CarpetaPC.anteriores`, `PlanCarpeta.apartar` y `_cambiar_el_pdf_del_gi`;
+    - `asignada` pasa a ser un conjunto por factura, y las ajenas se miden contra
+      `de_sus_filas`;
+    - el plan «SIN FACTURAS EN EL CONTROL» y el detalle en pantalla con `--solo`;
+    - en el mes manda la fecha del control;
+    - lo nuevo de CONOCIDO.
+  - Copia de trabajo y pruebas: `gigr_v6/` de la carpeta temporal:
+    - `probar_corregir.sh`, `probar_v6.sh` y `armar_ensayo_v6.py`;
+    - `regresion/`, con los casos del 17-12 corridos con la versión 5 y con la 6.

@@ -4320,6 +4320,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
       - el GI-33-5796-2026 queda solo en la HUS0000582761.
 
       Son celdas que ya estaban llenas: se cambian solo con esta orden suya (P-197).
+    - **La HUS0000582761 también pasa al GI-33-5881 (18-12, pregunta con opciones).** Se le
+      mostró que el robot la radicó en el SIMED el 17-12 a las 2:57 p. m. con el
+      GI-33-5881-2026, y que a las 11 a. m. seguía pendiente allá. Se le preguntó si pasarla
+      en el control al GI-33-5881 con 17/12, y escogió: «Sí, al 5881 del 17-12». → *Sin
+      preguntar:*
+      - la HUS0000582761 lleva el GI-33-5881-2026, con 17/12/2026 y PLATAFORMA;
+      - el GI-33-5796-2026 queda sin ninguna factura en el control de noviembre;
+      - la carpeta del GI-33-5881 sube con las dos del Dispensario.
+    - *Lo aplicó Claude con las constancias de otras sesiones (DS-21), sin preguntar, porque
+      cabe en su orden «ACTUALIZA EL EXCEL CON ESTOS GI SOLO LOS DE YESID»:* las dos que
+      salieron por correo desde el motor el 17-12 van en celdas que estaban vacías:
+      - la HUS0000578311 de FAMISANAR: GI-33-5882-2026, 17/12/2026, CORREO (14:01);
+      - la HUS0000585496 de SANITAS: GI-33-5785-2026, 17/12/2026, CORREO (4:32 p. m.), el GI
+        que él pidió: «que salga con ese mismo».
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
