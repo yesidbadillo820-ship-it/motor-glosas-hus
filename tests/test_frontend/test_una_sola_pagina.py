@@ -224,7 +224,8 @@ def test_el_menu_va_por_etapas():
     assert por_etapa == {
         "inicio": ["inicio", "mi-dia", "mi-desempeno"],
         "recibir": ["entrada", "importar-recepcion", "importacion-masiva", "buzon"],
-        "responder": ["bandeja", "mis-glosas", "vencimientos", "historial", "analizar"],
+        # «agente» desde el 17-12-2026 (G-80, Fase 5 del agente de IA): su pantalla.
+        "responder": ["bandeja", "mis-glosas", "vencimientos", "historial", "analizar", "agente"],
         "enviar": [
             "objeciones-dgh",
             # 20-11-2026 (PN-66): «Qué hacer», la primera de «Radicar respuestas».
@@ -328,13 +329,17 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
 
     Y el mismo día gestor, coordinación y administración ganan una (PN-66):
     «Qué hacer», la pestaña de tareas de «Radicar respuestas a glosas». Consulta
-    no, porque no radica."""
+    no, porque no radica.
+
+    Y el 17-12-2026 (G-80, Fase 5 del agente de IA) gestor, coordinación y
+    administración ganan otra: «Agente de IA», la pantalla para lanzar el agente y
+    aprobar lo que deja. Consulta no, porque no lanza ni aprueba nada."""
     renglones = list(_renglones().values())
     cuantas = {
         rol: sum(_ve(r, rol) for r in renglones)
         for rol in ("AUDITOR", "COORDINADOR", "SUPER_ADMIN", "VIEWER")
     }
-    assert cuantas == {"AUDITOR": 28, "COORDINADOR": 37, "SUPER_ADMIN": 39, "VIEWER": 26}, cuantas
+    assert cuantas == {"AUDITOR": 29, "COORDINADOR": 38, "SUPER_ADMIN": 40, "VIEWER": 26}, cuantas
     regla = V2_BASE[V2_BASE.index("function veLaHerramienta") :][:500]
     assert "return !!(h.gestor || h.todos);" in regla
     assert "if (h.sinConsulta && sesion.rol === 'VIEWER') return false;" in regla
@@ -342,6 +347,7 @@ def test_cada_quien_ve_las_mismas_pantallas_que_antes():
     # Enviar» (PN-64), antes de «Facturas nuevas», con «Qué hacer» (PN-66).
     assert [p for p, r in _renglones().items() if "sinConsulta: true" in r] == [
         "analizar",
+        "agente",
         "radicar-tareas",
         "salud-total",
         "radicar-facturas",
@@ -466,10 +472,12 @@ def test_con_pestanas_el_menu_es_mas_corto_para_cada_rol():
     # 20-11-2026: Salud Total pasa de las plegadas a «3 · Enviar» (PN-64), y el
     # gestor pierde «Subir Excel» e «Informes» (PN-63). «Qué hacer» (PN-66) no
     # suma una entrada: es la primera pestaña de una familia que ya estaba.
+    # 17-12-2026 (G-80): «Agente de IA» sí suma una, en «2 · Responder», para todos
+    # menos consulta.
     assert cabezas_por_rol == {
-        "AUDITOR": (15, 2),
-        "COORDINADOR": (18, 5),
-        "SUPER_ADMIN": (18, 7),
+        "AUDITOR": (16, 2),
+        "COORDINADOR": (19, 5),
+        "SUPER_ADMIN": (19, 7),
         # Sin «Radicar facturas nuevas» (RF-14), sin «Validadores» (PN-28) y,
         # desde el 12-11-2026, sin «Analizar glosa» (PN-33), ni «Auditoría»
         # (PN-34) ni «Papelera» (PN-35), que estaban entre las plegadas. Y

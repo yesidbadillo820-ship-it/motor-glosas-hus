@@ -153,6 +153,8 @@
   // dibujo listo para meter en un texto; los [data-icono] de la página se
   // llenan solos al arrancar.
   var TRAZOS = {
+    // 17-12-2026 (Fase 5 del agente de IA): «Agente de IA», un robot con su antena.
+    agente: '<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
     inicio: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     bandeja: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     analizar: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
@@ -1037,6 +1039,9 @@
     // 12-11-2026: no es para consulta. La pantalla le abría completa, con un
     // aviso rojo de permiso al entrar, y el motor le negaba el análisis.
     { id: 'analizar', g: 'responder', t: 'Analizar glosa', ico: 'analizar', todos: true, sinConsulta: true },
+    // 17-12-2026 (Fase 5 del agente de IA, G-80): lanzar el agente, ver lo que hizo y
+    // aprobar (static/v2/v2-agente.js). El gestor la usa con lo suyo; consulta no.
+    { id: 'agente', g: 'responder', t: 'Agente de IA', ico: 'agente', gestor: true, sinConsulta: true, propia: true, prueba: true },
     { id: 'objeciones-dgh', g: 'enviar', t: 'Objeciones DGH', ico: 'objeciones', todos: true },
     // Antes «Radicación ante entidades» y «Radicar en portales». Las dos llevan
     // a la entidad las RESPUESTAS a glosas, no facturas nuevas: el nombre lo dice.

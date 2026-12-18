@@ -59,8 +59,10 @@ def test_se_leen_todos_los_botones():
     # 12-11-2026 (PN-33): 40 con «Mi cuenta», que salió de «Usuarios».
     # 20-11-2026 (PN-66): 43 con «Qué hacer», la primera pestaña de «Radicar
     # respuestas a glosas», con su dibujo propio (`tareas`).
-    assert len(botones) == 43, len(botones)
+    # 17-12-2026 (Fase 5 del agente de IA, G-80): 44 con «Agente de IA», con su robot.
+    assert len(botones) == 44, len(botones)
     assert ("Radicar respuestas a glosas", "tareas") in botones
+    assert ("Agente de IA", "agente") in botones
     assert "Mi cuenta" in textos and "Usuarios" in textos
     assert "Normas" in textos and "Liquidador de tarifas" in textos
     assert 'data-icono="' not in HTML[HTML.index('<nav class="sn-lista"') :][:900], (

@@ -55,15 +55,7 @@ ACCIONES = ("liberar_borrador", "radicar")
 APROBADA, USADA, RECHAZADA = "aprobada", "usada", "rechazada"
 
 #: Lo que se aprueba: si cualquiera de estos campos cambia, la aprobación ya no sirve.
-CAMPOS_DEL_CONTENIDO = (
-    "id",
-    "factura",
-    "codigo_glosa",
-    "valor_objetado",
-    "dictamen",
-    "codigo_respuesta",
-    "valor_aceptado",
-)
+CAMPOS_DEL_CONTENIDO = huella.CAMPOS_DEL_CONTENIDO
 
 #: Los estados en que un trabajo espera a una persona.
 ESPERAN = frozenset({E.ESPERANDO_APROBACION.value, E.LISTO_PARA_RADICAR.value})
@@ -92,9 +84,8 @@ class TokenInvalido(PermissionError):
 
 
 def huella_del_contenido(glosa: Any) -> str:
-    """El SHA-256 de lo que se aprueba. Los números y lo vacío se comparan igual que en el
-    retrato del agente (`huella.huella`)."""
-    return huella.huella({c: getattr(glosa, c, None) for c in CAMPOS_DEL_CONTENIDO})
+    """El SHA-256 de lo que se aprueba (`huella.del_contenido`)."""
+    return huella.del_contenido(glosa)
 
 
 def _huella_del_token(token: str) -> str:

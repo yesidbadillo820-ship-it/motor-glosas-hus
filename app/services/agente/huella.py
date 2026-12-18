@@ -89,6 +89,26 @@ def huella(retrato: dict[str, Any]) -> str:
     return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
 
 
+#: Lo que se aprueba (Fase 4): el escrito y lo que lo identifica. Si cualquiera de estos
+#: campos cambia, una aprobación ya no sirve, y en las métricas (Fase 5) se sabe si la persona
+#: corrigió el borrador del agente antes de aprobarlo.
+CAMPOS_DEL_CONTENIDO = (
+    "id",
+    "factura",
+    "codigo_glosa",
+    "valor_objetado",
+    "dictamen",
+    "codigo_respuesta",
+    "valor_aceptado",
+)
+
+
+def del_contenido(glosa: Any) -> str:
+    """El SHA-256 del contenido que se aprueba, comparado como el retrato (números y vacíos
+    iguales aunque vengan escritos distinto)."""
+    return huella({c: getattr(glosa, c, None) for c in CAMPOS_DEL_CONTENIDO})
+
+
 def bloquear_y_comparar(db, glosa: GlosaRecord, retrato: dict[str, Any]) -> list[str]:
     """Los campos que alguien más guardó en la glosa después del retrato, con la fila ya
     tomada para escribir: entre esta comparación y el commit del agente nadie más puede

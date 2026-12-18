@@ -384,3 +384,39 @@ glosa (ya tiene escrito real). No edite la base a mano con el motor corriendo.
 | Correcciones necesarias y minutos | |
 | Tiempo manual de referencia (min) | |
 | Decisión: dejar o devolver | |
+
+---
+
+## 8. Sin consola: la pantalla «Agente de IA» (Fase 5, 17-12-2026)
+
+Desde la Fase 5 todo lo de arriba se hace en la página nueva, sin PowerShell. Está en
+el menú **2 · Responder → Agente de IA** (con la etiqueta «En prueba»). La ven el gestor
+(con sus glosas, la regla de «Las mías») y coordinación (todas). Consulta no la tiene.
+
+1. **Lanzar.** «Tomar la siguiente glosa» o «Preparar esta glosa» con el número de la
+   glosa. Tarda minutos: la pantalla dice cuánto lleva y se puede seguir en otra.
+2. **Abrir el trabajo.** En «Por aprobar» sale el trabajo. «Abrir» muestra el resumen,
+   lo que falta, lo que impide liberarlo (en rojo) y lo que hay que mirar (en ámbar), el
+   borrador completo, los pasos y la evidencia.
+3. **Si espera datos,** se contesta el cuestionario ahí mismo y el agente vuelve a
+   preparar la glosa.
+4. **Aprobar y liberar.** Aprueba exactamente el borrador que se ve. Si alguien lo cambió
+   mientras tanto, el motor pide volver a mirarlo. Si el verificador lo frena, aparece
+   «Aprobar igual» (G-79), y queda escrito que fue decisión de la persona.
+5. **Rechazar** pide el motivo y devuelve la glosa a revisión manual.
+6. **Preparar radicación** muestra la lista de chequeo y por dónde se radica la entidad.
+   No radica nada.
+7. **Radicar.** En el modo de siempre (asistido) la pantalla dice «El agente no la
+   radica» y los pasos de «Marcar radicada». Solo con `AGENTE_MODO=completo` y en las
+   entidades con robot que escribe la respuesta (FOMAG, SIMED, DUSAKAWI, GENESIS) pide el
+   GI del día y le pasa la glosa al robot, como el botón «🤖 Radicar» de la Bandeja.
+8. **Seguimiento** dice si la entidad ya la tiene radicada. Cuando sí, el trabajo se
+   cierra con el número y el comprobante.
+9. **Ver lo que cambió** compara el borrador del agente con el escrito de ahora (las
+   palabras quitadas y agregadas). Así se ve qué corrige la persona.
+
+Coordinación ve arriba las métricas de los últimos 30 días, sin datos de pacientes:
+trabajos, los que esperan a una persona, aprobados, corregidos antes de aprobar,
+rechazados, el tiempo por trabajo, por qué se detuvieron y los días de la recepción a la
+respuesta con el agente y a mano.
+

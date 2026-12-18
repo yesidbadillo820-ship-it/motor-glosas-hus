@@ -31,6 +31,9 @@ Se construye por fases (sección 22 del prompt). Este paquete crece con ellas:
   libera el borrador o se radica, siempre por los clics de siempre (la bandeja de
   borradores y el robot de «Marcar radicada»). Sin modo completo o sin robot, el agente
   contesta `no_disponible` y dice el paso a mano.
+- Fase 5: la pantalla y las métricas. La pantalla «Agente de IA» de la página nueva
+  (`static/v2/v2-agente.js`) lanza el agente, muestra lo que hizo y deja aprobar sin
+  consola; las métricas cuentan sin datos de pacientes y comparan con el trabajo a mano.
 
 Módulos:
 - `config`: el modo del agente y sus límites.
@@ -53,6 +56,7 @@ Módulos:
 - `faltantes`: contestar el cuestionario de un trabajo y volver a preparar (Fase 3).
 - `aprobacion`: ver, aprobar, liberar y rechazar, con el token de un solo uso (Fase 4).
 - `radicacion`: preparar la radicación, radicar con una aprobación y el seguimiento.
+- `metricas`: las métricas del agente, sin datos de pacientes (Fase 5).
 - `orquestador`: el caso de uso (tomar, revisar soportes, preparar, dejar en revisión).
 
 Reglas que no se negocian (sección 1 del prompt): el agente nunca envía correos y, solo,

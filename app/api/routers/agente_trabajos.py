@@ -23,20 +23,28 @@ La aprobación humana y la radicación (Fase 4, `app/services/agente/aprobacion.
 - `POST …/{trabajo_id}/seguimiento`: cómo va la radicación; cuando la entidad la tiene, el
   trabajo queda RADICADO.
 
+La pantalla del agente (Fase 5, `static/v2/v2-agente.js`):
+
+- `GET /agente/trabajos`: los trabajos más nuevos primero, de un grupo (por aprobar,
+  esperando datos, aprobados, corriendo, cerrados), sin el paciente.
+- `GET …/{trabajo_id}/diferencias`: lo que cambió entre el borrador del agente y el escrito
+  de ahora.
+- `GET /agente/trabajos/metricas`: las métricas sin datos de pacientes (coordinación).
+
 Ninguna llama a la IA ni corre por detrás. Todas las ve quien puede ver la glosa (su gestor y
 coordinación); la regla está en los servicios, la ruta solo recibe, valida y responde.
 """
 
-from typing import Literal
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_auditor_o_superior
+from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.services.agente import aprobacion, consulta, faltantes, radicacion
+from app.services.agente import aprobacion, consulta, faltantes, metricas, radicacion
 from app.services.rate_limit_ia import consumir_cupo_ia
 
 router = APIRouter(prefix="/agente/trabajos", tags=["agente-trabajos"])
@@ -60,6 +68,29 @@ def _o_error(funcion, *args, **kwargs):
         raise HTTPException(409, detalle) from None
 
 
+@router.get("", summary="Los trabajos del agente, los más nuevos primero")
+def listar(
+    grupo: Optional[str] = Query(
+        None, description="por_aprobar, esperando_datos, aprobados, corriendo o cerrados"
+    ),
+    limite: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    if grupo and grupo not in consulta.GRUPOS:
+        raise HTTPException(422, "Ese grupo de trabajos no existe.")
+    return consulta.listar(db, current_user, grupo=grupo, limite=limite)
+
+
+@router.get("/metricas", summary="Las métricas del agente, sin datos de pacientes")
+def ver_metricas(
+    dias: int = Query(30, ge=1, le=366),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    return metricas.resumen(db, dias=dias)
+
+
 @router.get("/{trabajo_id:int}", summary="Ver un trabajo del agente")
 def ver_trabajo(
     trabajo_id: int,
@@ -76,6 +107,18 @@ def evidencias(
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     return _o_error(consulta.evidencias_del_trabajo, db, current_user, trabajo_id)
+
+
+@router.get(
+    "/{trabajo_id:int}/diferencias",
+    summary="Lo que cambió entre el borrador del agente y el escrito de ahora",
+)
+def diferencias(
+    trabajo_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    return _o_error(consulta.diferencias, db, current_user, trabajo_id)
 
 
 class Respuesta(BaseModel):

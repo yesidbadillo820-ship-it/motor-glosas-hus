@@ -264,6 +264,39 @@ aprobación se pida sobre el último trabajo de la glosa.
 Pruebas: `tests/test_services/test_agente_fase4_aprobacion.py` y las rutas en
 `tests/test_api/test_agente_trabajos.py`.
 
+## Fase 5: la pantalla y las métricas (17-12-2026)
+
+- **La pantalla «Agente de IA»** (`static/v2/v2-agente.js`, menú «2 · Responder»): lanzar
+  el agente (la siguiente glosa o una por su número, por detrás y con su avance), la
+  lista de trabajos por grupo y la ventana de cada uno con el resumen, lo que falta, el
+  cuestionario, el borrador completo (como texto, nunca como HTML), el verificador de
+  ahora, los pasos, la evidencia y los botones de la persona: aprobar y liberar, aprobar
+  igual, rechazar, preparar la radicación, radicar y el seguimiento. Sin cuadros nativos
+  para pedir datos: el motivo y el GI se escriben en la misma ventana.
+- **La lista** (`GET /agente/trabajos`): una sola consulta, sin el paciente, y cada
+  gestor ve lo suyo («Las mías», PN-70).
+- **Las diferencias** (`GET /agente/trabajos/{id}/diferencias`): el borrador que dejó el
+  agente (su versión `AGENTE_BORRADOR`) contra el escrito de ahora, en palabras quitadas
+  y agregadas. Es la «revisión de diferencias para mejorar reglas y prompts» del prompt
+  maestro.
+- **Las métricas** (`GET /agente/trabajos/metricas`, coordinación): trabajos por estado y
+  por motivo, tiempos (mediana y percentil 90, del trabajo y de cada herramienta),
+  aprobaciones (con «Aprobar igual», rechazos y **corregidos antes de aprobar**: la huella
+  del escrito aprobado no es la del borrador que guardó el agente) y la comparación con el
+  trabajo a mano: los días de la recepción a la respuesta con el agente (la liberación
+  aprobada) y a mano (el paso a RESPONDIDA del registro de actividad). Solo cuentas,
+  medianas y códigos.
+- El trabajo guarda, sin texto, la huella del borrador que dejó, si quedó listo y cuántos
+  bloqueos tenía (`borrador_huella`, `borrador_listo`, `bloqueos`).
+
+Lo propuso Claude: la comparación con el trabajo a mano usa el registro de actividad
+(`WORKFLOW` → RESPONDIDA), que es la marca que hoy deja el cambio de estado a mano. Si
+otra forma de responder no deja esa marca, esa glosa no entra en la cuenta.
+
+Pruebas: `tests/test_services/test_agente_fase5_pantalla.py`, las rutas en
+`tests/test_api/test_agente_trabajos.py` y la pantalla en las pruebas del menú y de las
+rutas que llama.
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y

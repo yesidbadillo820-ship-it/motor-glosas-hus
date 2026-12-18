@@ -441,6 +441,10 @@ def _resumen(salida: dict[str, Any], paciente: Optional[str] = None) -> dict[str
         "avisos": len(salida.get("avisos") or []),
         "evidencias": len(resultado.get("evidencia") or []),
         "campos_cambiados": list(salida.get("campos_cambiados") or []),
+        # Para las métricas (Fase 5): sin texto, solo la huella y los conteos.
+        "borrador_huella": salida.get("borrador_huella"),
+        "borrador_listo": resultado.get("borrador_listo"),
+        "bloqueos": sum(1 for f in resultado.get("faltantes") or [] if f.get("bloquea")),
     }
 
 
@@ -869,6 +873,8 @@ async def _preparar(
         "soportes_en_el_indice": en_indice,
         "avisos": avisos,
         "mensaje": "La respuesta quedó lista para revisión humana en la bandeja de aprobación.",
+        # Fase 5: con ella se sabe si la persona corrigió el borrador antes de aprobarlo.
+        "borrador_huella": huella.del_contenido(g),
     }
     if veredicto["estado"] == "NO_LISTO":
         salida["mensaje"] += " El motor la calificó NO LISTO: revísela antes de liberarla."
