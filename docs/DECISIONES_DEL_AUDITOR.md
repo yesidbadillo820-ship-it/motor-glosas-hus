@@ -14779,6 +14779,16 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   gasto de IA (mandamientos 4 y 9). *(17-12-2026 · lo propuso Claude ·
   `bitacora/2026-12-17_1757_agente-de-ia-fase-3-verificador-y-cuestionario.md`)*
 
+- **P-341 · ¿Se prende el modo completo del agente de IA en el PC (`AGENTE_MODO=completo`)?**
+  Con él, y solo con una aprobación de radicar vigente (un token de un solo uso que vence en
+  10 minutos), el agente le pide el robot al PC por el mismo camino del botón «🤖 Radicar» de
+  «Marcar radicada» (FOMAG, SIMED, DUSAKAWI y GENESIS), con el GI del día que da la persona.
+  Es una acción hacia afuera: radica ante la entidad. *Mientras tanto:* el modo asistido, el
+  de siempre: el agente prepara, verifica y arma la lista de chequeo, y a «Radicar» contesta
+  «no disponible» con los pasos de «Marcar radicada». *Decide Yesid:* si se prende, desde
+  cuándo y para qué entidades. *(17-12-2026 · lo propuso Claude ·
+  `bitacora/2026-12-17_1817_agente-de-ia-fase-4-aprobacion-y-radicacion.md`)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
