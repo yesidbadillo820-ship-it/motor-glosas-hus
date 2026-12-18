@@ -517,18 +517,55 @@ Huella: empieza por `f87b4039aa10`. Trae 49 consultas. Probado:
 - **no probado:** una búsqueda de verdad, que necesita la clave de Yesid. La primera la hace
   él en su PC.
 
+**Las 9:03 y las 9:06 en el PC de Yesid, y la versión 2026-12-18.3: el buscador gratis
+(18-12).**
+- A las 9:03 seguía con la versión .1. Corrió «Investigar todo» desde un número de celular,
+  y solo salieron el país y el tipo de número, que se calculan en el PC. El número no se
+  anota.
+- A las 9:06 ya tenía la .2, con «Buscador en internet» sin conectar.
+- A las 9:10, en la página de planes de Brave, escribió: «no tengo los 5 usd». Brave pide
+  tarjeta aunque dé US$5 de crédito.
+- **Tavily** sí da 1.000 búsquedas gratis al mes, sin tarjeta. Se comprobó en su documentación
+  (créditos y búsqueda) el 18-12-2026.
+- **Lo que hace la .3:**
+  - la casilla del buscador acepta una clave de Tavily o una de Brave. La clave dice cuál
+    es: las de Tavily empiezan por «tvly-»;
+  - Tavily busca exacto (lo que va entre comillas), en Colombia y dando prioridad al
+    español;
+  - para un dominio, el sitio que se excluye va aparte, porque Tavily no entiende «-site:»;
+  - el registro y la ficha dicen a qué buscador fue cada consulta;
+  - los errores de Tavily se dicen en palabras: clave no válida, búsquedas del mes
+    acabadas, esperar un poco;
+  - lo que trae tampoco se guarda, porque sus condiciones no dicen que se pueda;
+  - el archivo de la clave ahora se llama `NO_COMPARTIR_clave_buscador.txt`. También sirve
+    la variable de entorno TAVILY_API_KEY.
+- **Aviso para Yesid:** las condiciones de Tavily (sección 6.5, 4-5-2026) le dejan guardar lo
+  que se le pregunta y usarlo para entrenar su IA. Nunca se le mandan datos de pacientes.
+
+Huella: empieza por `00cf80b0189b`. Probado:
+- 125 pruebas sin internet (5 nuevas);
+- 5 daños a propósito nuevos, más los 56 de antes: notados los 61. En la primera vuelta,
+  uno salió «no notado» («la clave queda en el registro»). No era una falla de la
+  herramienta, sino de la revisión: Python reusaba el programa ya compilado (.pyc) del daño
+  anterior, que cambió el archivo en el mismo segundo y lo dejó del mismo tamaño. Ahora las
+  revisiones de daños no usan .pyc. Con eso se volvieron a correr los 61, y se notaron todos;
+- en Chromium, conectar y quitar una clave de Tavily, y que la consulta diga que va a
+  api.tavily.com. Además, las pruebas de las versiones anteriores;
+- en vivo, contra Tavily, con una clave inventada: no la guardó, dijo «la clave no es
+  válida» y la clave no salió en ningún aviso;
+- **no probado:** una búsqueda de verdad, que necesita la clave de Yesid.
+
 #### PENDIENTE
 
-- **Yesid:** crear la clave de Brave:
-  1. registrarse en api-dashboard.search.brave.com y confirmar el correo;
-  2. en «Plans», escoger el plan «Search» y poner la tarjeta;
-  3. en «API Keys», «Add API Key», y copiarla;
-  4. ponerla en la herramienta, en el panel izquierdo, «Buscador en internet», «Conectar».
+- **Yesid:** crear la clave gratis de Tavily:
+  1. entrar a app.tavily.com y crear la cuenta gratis, sin tarjeta;
+  2. copiar la clave, que empieza por «tvly-»;
+  3. ponerla en la herramienta, en el panel izquierdo, «Buscador en internet», «Conectar».
 
-  La clave no se pega en el chat. Después, probar con su nombre (como Persona) y con su
-  correo, y mandar la pantalla. Si la red del hospital bloquea api.search.brave.com, el aviso
-  lo dice: hay que pedirle a Sistemas que la permita.
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión 2026-12-18.2 en
+  La clave no se pega en el chat. Después, probar con el teléfono, con su nombre (como
+  Persona) y con su correo, y mandar la pantalla. Si la red del hospital bloquea
+  api.tavily.com, el aviso lo dice: hay que pedirle a Sistemas que la permita.
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión 2026-12-18.3 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 - **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales». Sirven
@@ -555,8 +592,8 @@ Huella: empieza por `f87b4039aa10`. Trae 49 consultas. Probado:
   - los estados financieros de las empresas (Superintendencia de Sociedades, en
     datos.gov.co): es una base muy grande que se cortó desde el contenedor; hay que probar la
     consulta por NIT antes de agregarla;
-  - con la primera búsqueda de verdad en el buscador (Brave), revisar que lo que trae y lo
-    que tapa estén bien. Si Yesid quiere guardar lo que trae, eso pide otro plan de Brave,
+  - con la primera búsqueda de verdad en el buscador (Tavily o Brave), revisar que lo que
+    trae y lo que tapa estén bien. Si Yesid quiere guardar lo que trae, eso pide otro plan de Brave,
     con derecho a guardar los resultados. Lo decide él.
 - Si va a quedar para el área, pasarlo a un repositorio con sus pruebas. No es del Motor de
   Glosas; dónde vive lo decide Yesid.
@@ -564,7 +601,6 @@ Huella: empieza por `f87b4039aa10`. Trae 49 consultas. Probado:
 #### CHANGELOG
 
 - Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .10,
-  2026-12-18.1 y 2026-12-18.2), entregado por el chat, con sus 120 pruebas en el borrador del
-  chat.
+  2026-12-18.1 a .3), entregado por el chat, con sus 125 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-05 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).

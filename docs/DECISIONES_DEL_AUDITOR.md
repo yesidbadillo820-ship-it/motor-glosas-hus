@@ -11911,6 +11911,14 @@ está en `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-malte
       el cupo;
     - en lo que traen las páginas se tapan los correos, los teléfonos y los números de
       documento de quien no se buscó.
+  - **Cambió el mismo día: también Tavily, que es gratis.** En la página de planes de
+    Brave, Yesid escribió: «no tengo los 5 usd». → *Sin preguntar:* la herramienta acepta
+    también una clave de Tavily (1.000 búsquedas al mes, sin tarjeta; se crea en
+    app.tavily.com). La clave dice cuál buscador es, porque las de Tavily empiezan por
+    «tvly-». Lo que traiga Tavily tampoco se guarda: sus condiciones no dicen que se pueda.
+    *Lo propuso Claude:* Tavily, y el aviso de que sus condiciones (sección 6.5, 4-5-2026)
+    le dejan guardar lo que se le pregunta y usarlo para entrenar su IA. Por eso, nunca
+    datos de pacientes.
 
   *(18-12-2026 · chat de ese día · `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-maltego.md`)*
 
