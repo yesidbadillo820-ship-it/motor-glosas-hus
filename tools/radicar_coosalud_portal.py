@@ -305,6 +305,39 @@ RE_AVISOS = re.compile(r"tienen avisos en sus soportes|Puedes enviarlas as\w", r
 RE_BOTON_ENVIAR = re.compile(r"Enviar paquete|Radicar facturas", re.I)
 RE_AVISO_CELULAR = re.compile(r"mensajes? de texto|registra tu celular", re.I)
 RE_MAS_TARDE = re.compile(r"^\s*M[a\u00e1]s tarde\s*$", re.I)
+# La ventana del celular sale CADA VEZ que se entra o se sale de una pagina (Yesid,
+# 18-12-2026, foto de Mis facturas: "cada vez que sale o entra sale ese boton"). Este
+# guion va dentro de cada pagina del navegador del robot: apenas sale la ventana, le da
+# "Mas tarde" (el boton data-dialog-cancel). Nunca "Guardar" (data-dialog-confirm) ni la
+# casilla de autorizar: eso lo decide Yesid en "Mi perfil".
+JS_QUITAR_CELULAR = r"""
+(() => {
+  if (window.__husCelular) return;
+  window.__husCelular = true;
+  const AVISO = /mensajes? de texto|registra tu celular/i;
+  const MAS_TARDE = /^\s*m[a\u00e1]s tarde\s*$/i;
+  const vistos = new WeakMap();
+  const mirar = () => {
+    try {
+      const ventanas = document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog[open]');
+      for (const d of ventanas) {
+        if (!AVISO.test(d.textContent || "")) continue;
+        if (Date.now() - (vistos.get(d) || 0) < 2000) continue;
+        for (const b of d.querySelectorAll("button")) {
+          if (b.hasAttribute("data-dialog-confirm")) continue;
+          if (!MAS_TARDE.test(b.textContent || "")) continue;
+          vistos.set(d, Date.now());
+          b.click();
+          window.__husCelularVeces = (window.__husCelularVeces || 0) + 1;
+          break;
+        }
+      }
+    } catch (e) {}
+  };
+  new MutationObserver(mirar).observe(document, { childList: true, subtree: true });
+  setInterval(mirar, 1000);
+})();
+"""
 RE_LINEA_AVISO = re.compile(
     r"(?i)sin identificar|no cuenta como|no corresponde|no coincide|\bfalta|exigid|duplicad"
     r"|fuera de norma|revisa el nombre|no se reconoce|no se pudo leer|ilegible|\baviso"
@@ -4013,10 +4046,29 @@ def abrir_navegador(p, perfil: Path, args):
         if canal:
             kw["channel"] = canal
         try:
-            return p.chromium.launch_persistent_context(str(perfil), **kw)
+            ctx = p.chromium.launch_persistent_context(str(perfil), **kw)
         except Exception as e:  # el siguiente navegador
             error = e
+            continue
+        quitar_aviso_celular_siempre(ctx)
+        return ctx
     raise SystemExit(f"No pude abrir el navegador: {error}")
+
+
+def quitar_aviso_celular_siempre(ctx) -> bool:
+    """v10: pone en el navegador el guion que le da "Mas tarde" a la ventana del celular
+    cada vez que sale, en cualquier pagina (JS_QUITAR_CELULAR). Si no se puede, el robot
+    la sigue cerrando al abrir cada pagina (cerrar_aviso_celular)."""
+    try:
+        ctx.add_init_script(script=JS_QUITAR_CELULAR)
+    except Exception as e:  # adorno: queda cerrar_aviso_celular en cada pagina
+        log(f"  (no pude poner el vigilante de la ventana del celular: {compacto(str(e), 120)})")
+        return False
+    log(
+        '  La ventana del celular ("Recibe los avisos por mensaje de texto") sale en cada'
+        ' pagina: el robot le da "Mas tarde" cada vez, solo. No guarda el celular.'
+    )
+    return True
 
 
 def resumen_local(facturas: list[Factura], reg: Registro, args) -> dict[str, list[Factura]]:
