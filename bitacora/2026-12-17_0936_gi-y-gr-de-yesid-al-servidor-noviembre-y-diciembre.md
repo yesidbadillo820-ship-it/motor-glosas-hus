@@ -703,6 +703,22 @@ antes de que le llegara la versión .2 del bot:
 - La 582761 y la 583503 avisan que la copia del 09-12 decía 5796. El control dice 5881 y no se
   toca.
 
+**SALUD MIA, en el control y en el servidor (18-12, 11:53).** Yesid corrió
+`MIS_GI_PENDIENTES.py --aplicar --solo GI-33-5783-2026`, con la versión .2, y subió el ZIP:
+- en el control de noviembre escribió **6 celdas en 2 facturas**:
+  - fila 1727, HUS0000586304: GI-33-5783-2026, 17/12/2026, CORREO;
+  - fila 1728, HUS0000586319: GI-33-5783-2026, 17/12/2026, CORREO.
+
+  El respaldo del control de antes quedó en `Documentos\MIS GI PENDIENTES
+  18-12-2026\RESPALDO\11 NOVIEMBRE (antes) 18-12-2026 115348.xlsx`;
+- subió la carpeta **GI-33-5783-2026 completa**, 11 archivos, a `12. DICIEMBRE\FUNDACION SALUD
+  MIA\RESPUESTA GLOSA INICIAL`, y la volvió a leer: «YA ESTA COMPLETA EN EL SERVIDOR».
+
+**Cómo queda el control de noviembre:** 890 de sus 895 facturas tienen GI. Faltan las 5 de la
+tabla de arriba, de las que no hay rastro de respuesta. Todas las carpetas de sus GI que están
+en el PC ya están en el servidor; faltan solo las 4 que no están en el PC (5781, 5782, 5794 y
+5795).
+
 *De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
 las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
 uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
@@ -766,9 +782,8 @@ conexiones.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
   carpeta ya van con el 5883.
-- ~~Las 2 POR CONFIRMAR~~: son las de SALUD MIA, con el GI-33-5783 (arriba). Falta que Yesid
-  corra `MIS_GI_PENDIENTES.py --aplicar --solo GI-33-5783-2026`. Eso escribe sus dos filas
-  (6 celdas) y sube la carpeta completa, como él escogió.
+- ~~Las 2 POR CONFIRMAR~~: son las de SALUD MIA, con el GI-33-5783. Quedaron en el control
+  y en el servidor a las 11:53 (arriba).
 - **Las 5 sin GI ($ 26.816.754, vencidas):** que Yesid diga si alguna se contestó por fuera.
   Si no, quedan sin respuesta.
 - **Las 4 carpetas que faltan (5781, 5782, 5794 y 5795).** Se arman con «Ya las radiqué:
