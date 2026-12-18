@@ -65,14 +65,52 @@ SOAT como ejemplo de cómo debe quedar.
     `tools/generar_acta_conciliacion_dispensario.py`);
   - la 709 se usó en septiembre para verificar el armador del acta.
 
+**Resultado de la búsqueda en el PC (18-12, la corrió Yesid).** Revisó 158.406
+archivos y carpetas en Documents, 11.353 en Downloads y 17.812 en X: (X: sí
+existe en ese PC; no hizo falta Z:). Encontró 94. Los que sirven, por nombre y
+fecha (todavía sin abrirlos):
+- **Acta 709:** «ACTA SINAC N° 709 ESE HUS - DISPENSARIO MEDICO (2).xlsm» en
+  dos versiones, del 19/02/2026 (435 KB) y del 29/04/2026 (702 KB), dos copias
+  de cada una, y su PDF del 29/04/2026 (402 KB), dos copias.
+- **Acta 720:** «ACTA SINAC N°720  ESE HUS - DISPENSARIO MEDICO.xlsm» del
+  23/02/2026 (325 KB), tres copias. Su PDF no apareció.
+- **Acta del Dispensario de la 720:** «ACTA_AC_AC000639.pdf», del 25/02/2026
+  (89 KB) y otra del 23/07/2026 (62 KB).
+- **Nota crédito de la 720:** «NOTA Credito N° 244684 - HUS381744.pdf», del
+  25/02/2026. Con eso, las dos actas ya tuvieron nota crédito (la 709, la 311203).
+- **Avales de abogados:** «AVAL ABOGADOS GROW.pdf» (25/02/2026, 691 KB) y «AVAL
+  ABOGADOS.pdf» (26/02/2026, 430 KB). Falta ver de qué acta es cada uno.
+- **«ACTA_AC_AC000619.pdf»** (25/02/2026, 615 KB) y las carpetas «ACTA
+  DISPENSARIO 619» y «ACTA DISPENSARIO 639». Que la AC000619 sea el acta del
+  Dispensario de la 709 es una suposición por la fecha, sin comprobar.
+- **El aval del supervisor no apareció** con ningún nombre.
+
+Lo demás son otras actas del Dispensario (500, 865, 879, 910, 918…) y cortes de
+cartera. El acta 863 de FAMISANAR y «ACTA_SINAC_NUEVA (1).xlsx» salen con
+facturas del Dispensario adentro porque vienen de la plantilla vieja con hojas
+ocultas de otra mesa (lo que se arregló el 05-10-2026); no son de estas actas.
+
+**Yesid pidió el paquete completo y, «a últimas», PDF dañados: solo el nombre,
+que no se puedan abrir.** Los PDF dañados no se hicieron: un «AVAL
+ABOGADOS.pdf» que no abre hace creer a quien revise la carpeta que el aval
+existe y solo se dañó. Lo propuso Claude: lo que de verdad falte va en un PDF
+que sí abre y dice PENDIENTE, qué falta y qué se buscó. Se le dio un segundo
+bloque, también solo de lectura en el origen, que junta lo encontrado en
+`D:\USUARIO CARTERA\Documents\BUSQUEDA ACTAS 709 Y 720\ENCONTRADOS\`:
+- copia una sola vez cada archivo, aunque esté en varias carpetas (compara el
+  contenido);
+- hace el PDF de la 720 con Excel, desde la copia;
+- lista lo que hay al lado de cada archivo encontrado;
+- deja todo en «ENCONTRADOS 709 Y 720.zip», para subirlo al chat.
+
 #### PENDIENTE
-- Que Yesid corra la búsqueda y pase la salida. Si aparece el original, se usa
-  ese y se descartan los armados.
-- Si no aparece, falta llenar el periodo, el acta del Dispensario (para la 720,
-  ¿la AC000639?), la fecha de cada factura, la descripción de la glosa, el
-  abogado, el tipo de las 71 CL y las firmas.
-- Conseguir los dos avales y el acta firmada por el Dispensario, o pedirlos con
-  los textos que se dieron en el chat. Pedirlos es decisión de Yesid.
+- Que Yesid corra el bloque de juntar y suba «ENCONTRADOS 709 Y 720.zip». Con eso
+  se arma el paquete final de cada acta con los originales, y se descartan las
+  actas armadas el 18-12.
+- Ver cuál de las dos versiones del Excel de la 709 es la final, de qué acta es
+  cada aval de abogados y si la AC000619 es el acta del Dispensario de la 709.
+- El aval del supervisor: buscarlo en el correo (textos en el chat) o pedirlo.
+  Pedirlo es decisión de Yesid.
 - Que Yesid diga qué hacer con el 1291 y con los demás renglones de la relación
   que no cuadran: corregir la relación o dejarla así.
 - La plantilla del Motor rotula «VALOR A REFACTURAR» la casilla del ratificado
@@ -80,8 +118,9 @@ SOAT como ejemplo de cómo debe quedar.
   plantilla en un PR con su prueba.
 
 #### LO QUE SIGUE
-- Con la salida de la búsqueda, revisar lo que aparezca y armar la carpeta
-  completa de cada acta para el servidor.
+- Con el ZIP de lo encontrado, abrir cada archivo, comprobar los originales
+  contra la relación y entregar las dos carpetas completas, como el ejemplo del
+  acta 939, listas para el servidor.
 
 #### CHANGELOG
 - Sin cambios de código en el repositorio. Los scripts de esta entrega quedaron
@@ -90,5 +129,9 @@ SOAT como ejemplo de cómo debe quedar.
   - `revisar_textos.py` tiene las reglas R1 a R8;
   - `armar_actas.py` y `control_y_leeme.py` arman las actas, el control y el
     LEEME;
-  - `buscar_actas_709_720.ps1` es la búsqueda que se le dio a Yesid.
+  - `buscar_actas_709_720.ps1` es la búsqueda que se le dio a Yesid;
+  - `juntar_encontrados.ps1` junta lo encontrado y arma el ZIP para el chat.
+    Se probó con PowerShell 7 sobre un árbol armado a propósito: no copia los
+    temporales de Office (~$), copia una sola vez lo repetido y deja bien los
+    nombres con «°» y «º». La parte de Excel solo se puede probar en el PC.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MC-26, qué lleva la carpeta de un acta.
