@@ -6326,6 +6326,28 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *Repuesta el 11-12-2026, tal como se escribió (commit `192d3a97`): la fusión
   `101c11d6` del 30-11-2026 la había borrado, aunque la habilidad `oficios-sinac`
   y `docs/GUIA_USAR_CLAUDE.md` la seguían citando.*
+- **MC-26 · Lo que lleva la carpeta de un acta: lo del ZIP del acta 939.**
+  Yesid, 18-12-2026, cuando faltaban la 709 y la 720 del Dispensario en el
+  servidor: «con todo lo que lleva una acta en el zip le paso un ejemplo de como
+  deberia quedar, el zip solo es un ejemplo porque es otra entidad». El ZIP era
+  la carpeta del acta Nº 939 de SEGUROS DEL ESTADO SOAT. Traía cinco archivos:
+  1. el Excel del acta;
+  2. su PDF;
+  3. `AVAL ABOGADOS.pdf`: el correo en que el abogado da el visto bueno para
+     conciliar las facturas;
+  4. `AVAL SUPERVISOR.pdf`: el correo en que Cartera HUS da el visto bueno para
+     firmar el acta y enviarla a notas;
+  5. el acta que firmó la entidad.
+
+  → *Sin preguntar:* una carpeta de acta está completa cuando tiene esos cinco.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - si un acta no aparece ni en el servidor ni en el PC, se arma de nuevo con
+      la relación de actas, como en MC-25;
+    - lo que la relación no trae queda «[PENDIENTE]»;
+    - las firmas, los avales y el acta de la entidad no se fabrican: se buscan
+      o se piden.
+  *(18-12-2026 · chat de ese día ·
+  `bitacora/2026-12-18_0912_actas-709-y-720-del-dispensario-armadas-de-nuevo.md`)*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
