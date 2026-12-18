@@ -18,6 +18,19 @@ v8 (14-12-2026): ORGANIZAR ACUSES (opcion 6, y al final de cada vuelta del
 modo TODO) ya no copia el acuse a su ENV: lo pasa, y en DESCARGAS DE ACUSE solo
 quedan los que hay que revisar. Yesid: "organizar los [...] DESCARGAS DE ACUSE en
 sus respectivas carpetas como se habia acordado, dejandolos solo asi".
+v10 (18-12-2026): el portal cambio otra vez Cargar paquete. El boton "Enviar
+paquete" ahora se llama "Radicar facturas" ("tus facturas se cargan y se envian en
+un solo paso: los avisos de soportes no lo detienen"), y al abrir cada pagina sale
+la ventana "Recibe los avisos por mensaje de texto" (el celular y una casilla para
+autorizar los mensajes), que tapa la pagina: con ella el robot no veia la sede. El
+robot le da "Mas tarde" (nunca "Guardar": registrar el celular o autorizar es de
+Yesid) y reconoce los dos nombres del boton. Como el portal ya no para por los
+avisos de soportes, el robot no oprime "Radicar facturas" si "Revisa las facturas"
+muestra avisos (CO-38). Tambien: --reintentar-rechazadas vuelve a mandar la que el
+portal rechazo, solo si su carpeta cambio desde ese rechazo y pasa la revision por
+dentro (Yesid: "Adaptar el robot"); y el RIPS y el CUV se buscan tambien en
+RIPS\RIPS (asi estaban en LILIANA\ENV-237345-OKDGH). Yesid: "ahora al inicio me sale
+algo asi para que tambien adates el bot para que lo quite".
 v9 (15-12-2026): el portal puso en "Sede (codigo de habilitacion)" una lista con
 las dos sedes del HUS, sin ninguna escogida. Yesid: "COLOCARON AHORA UNA NUEVA
 OPCION ENTONCES MODIFICAR EL BOT PARA QUE SELECCIONE LA QUE DEBE Y RADIQUE". El
@@ -287,6 +300,11 @@ class ConAvisos(CambioPortal):
 # Ojo: Cargar paquete dice siempre "Los avisos de soportes no impiden enviar",
 # asi que "avisos de soportes" solo no sirve para saber si salio el recuadro.
 RE_AVISOS = re.compile(r"tienen avisos en sus soportes|Puedes enviarlas as\w", re.I)
+# v10 (18-12-2026): el boton de Cargar paquete se llama "Radicar facturas" (antes "Enviar
+# paquete"), y al abrir cada pagina sale la ventana del celular para los mensajes de texto.
+RE_BOTON_ENVIAR = re.compile(r"Enviar paquete|Radicar facturas", re.I)
+RE_AVISO_CELULAR = re.compile(r"mensajes? de texto|registra tu celular", re.I)
+RE_MAS_TARDE = re.compile(r"^\s*M[a\u00e1]s tarde\s*$", re.I)
 RE_LINEA_AVISO = re.compile(
     r"(?i)sin identificar|no cuenta como|no corresponde|no coincide|\bfalta|exigid|duplicad"
     r"|fuera de norma|revisa el nombre|no se reconoce|no se pudo leer|ilegible|\baviso"
@@ -296,6 +314,8 @@ RE_AYUDA_FIJA = re.compile(
     r"(?i)no impiden enviar|se habilita cuando|fuera de norma se guarda|exigidos en toda"
     r"|tienen avisos en sus soportes|puedes enviarlas|vuelve a las facturas|debe llevar"
     r"|nombrar los soportes|arrastra aqu|plazo de 22|avisos de soportes\s*$"
+    # v10: la ventana del celular ("Recibe los avisos por mensaje de texto") no es un aviso
+    r"|mensajes? de texto|avisos de pago|lo detienen"
 )
 RE_ERROR_ENVIO = re.compile(
     r"(?:Ocurri\w+ un error|Hubo un error|Error al (?:enviar|subir|cargar|crear)"
@@ -1111,7 +1131,7 @@ def buscar_rips_por_dentro(
     pistas: list[str] = []
     usados = {str(p) for p in ya.values() if p is not None}
     lugares: list[Path] = []
-    for lugar in (carpeta, env / "RIPS", env, env / "IMG"):
+    for lugar in (carpeta, env / "RIPS", env / "RIPS" / "RIPS", env, env / "IMG"):
         if lugar not in lugares:
             lugares.append(lugar)
     for lugar in lugares:
@@ -1150,9 +1170,11 @@ def buscar_rips_por_dentro(
 
 
 def buscar_rips(fac: str, carpeta: Path, env: Path):
-    """XML, JSON de RIPS y CUV de la factura: carpeta de la factura, RIPS del ENV, ENV."""
+    """XML, JSON de RIPS y CUV de la factura: carpeta de la factura, RIPS del ENV, ENV.
+
+    v10: tambien RIPS\\RIPS (asi estaban las de LILIANA\\ENV-237345-OKDGH, 18-12-2026)."""
     lugares: list[Path] = []
-    for lugar in (carpeta, env / "RIPS", env, env / "IMG"):
+    for lugar in (carpeta, env / "RIPS", env / "RIPS" / "RIPS", env, env / "IMG"):
         if lugar not in lugares:
             lugares.append(lugar)
     xml = rips = cuv = None
@@ -2123,6 +2145,20 @@ def _nombres_anotados(fila: dict) -> list[str] | None:
     return sorted(nombres) if len(nombres) == int(m.group(1)) else None
 
 
+def rechazada_sin_cambios(f: Factura, reg: Registro) -> bool:
+    """v10: la carpeta sigue igual que cuando el portal la rechazo (no se vuelve a mandar).
+
+    Con --reintentar-rechazadas una rechazada se manda otra vez solo si alguien cambio su
+    carpeta desde ese rechazo (Yesid, 18-12-2026: "Adaptar el robot"). Si el rechazo no lo
+    vio el robot (alguien la cargo a mano) no hay huella, y se intenta una vez: si el
+    portal la rechaza otra vez, queda la huella y no se repite mientras siga igual."""
+    anotada = reg.huellas.get(f.numero)
+    if anotada is None:
+        return False
+    actual = huella_paquete(f)
+    return bool(actual) and actual == anotada[1]
+
+
 def sin_cambios(f: Factura, reg: Registro) -> bool:
     """v7: la factura no se mando por un problema y su carpeta sigue igual que ese dia.
 
@@ -2645,6 +2681,10 @@ class Portal:
             self.capturas.mkdir(parents=True, exist_ok=True)
             ruta = self.capturas / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{nombre}.png"
             self.page.screenshot(path=str(ruta), full_page=True)
+            try:  # v10: la pagina al lado de la foto, para ver que cambio en el portal
+                ruta.with_suffix(".html").write_text(self.page.content(), encoding="utf-8")
+            except Exception:  # adorno: la foto ya quedo; la pagina es una ayuda
+                pass
             return str(ruta)
         except Exception:
             return ""
@@ -2681,6 +2721,7 @@ class Portal:
     def esperar_login(self, minutos: int = 20) -> None:
         if self.adentro():
             self.entro = True
+            self.cerrar_aviso_celular()
             return
         log("")
         if self.entro:
@@ -2703,6 +2744,7 @@ class Portal:
                 if self.adentro():
                     log(f"  [OK] Ya esta adentro del portal ({ahora()}).")
                     self.entro = True
+                    self.cerrar_aviso_celular()
                     return
             except Exception:  # adorno: la pagina esta cambiando; se vuelve a mirar en 2 segundos
                 pass
@@ -2725,12 +2767,14 @@ class Portal:
             if self.en_login():
                 self.esperar_login()
                 continue
+            self.cerrar_aviso_celular()  # v10: sale al abrir cada pagina
             if esperar is not None:
                 try:
                     self.page.get_by_text(esperar).first.wait_for(timeout=30000)
                 except Exception:
                     que = getattr(esperar, "pattern", esperar)
                     log(f"      (en 30 s no vi '{que}' en {ruta}; sigo)")
+                self.cerrar_aviso_celular()
             return
         raise CambioPortal(f"no pude abrir {ruta}")
 
@@ -2945,7 +2989,55 @@ class Portal:
 
     # -- Cargar paquete -----------------------------------------------------
     def _boton_enviar(self):
-        return primero(self.page.get_by_role("button", name=re.compile(r"Enviar paquete", re.I)))
+        """El boton que manda el paquete: "Radicar facturas" desde el 18-12-2026 (v10)."""
+        return primero(self.page.get_by_role("button", name=RE_BOTON_ENVIAR))
+
+    def _boton_nuevo(self) -> bool:
+        """True si el boton es el de "Radicar facturas", que manda aunque haya avisos.
+
+        Ante la duda (no lo encuentra, o no alcanza a leer su letrero) dice True: asi una
+        factura con avisos de soportes queda en REVISAR y no se manda (CO-38)."""
+        try:
+            b = self._boton_enviar()
+            if b is None:
+                return True
+            return bool(re.search(r"(?i)Radicar facturas", b.inner_text(timeout=3000)))
+        except Exception:
+            return True
+
+    def cerrar_aviso_celular(self) -> bool:
+        """v10: cierra con "Mas tarde" la ventana del celular para los mensajes de texto.
+
+        Desde el 18-12-2026 el portal la abre en cada pagina ("Recibe los avisos por
+        mensaje de texto": el celular y una casilla para autorizar). Dice "Puedes hacerlo
+        mas tarde: no te impide radicar", pero tapa la pagina, y con ella el robot no veia
+        la sede. Nunca se oprime "Guardar" ni se marca la casilla: eso lo decide Yesid en
+        "Mi perfil". Devuelve True si la cerro."""
+        try:
+            dialogo = self.page.get_by_role("dialog", name=RE_AVISO_CELULAR)
+            if dialogo.count() == 0 or not dialogo.first.is_visible():
+                return False
+            boton = dialogo.first.get_by_role("button", name=RE_MAS_TARDE)
+            if boton.count() == 0:
+                avisar_una_vez(
+                    "celular sin mas tarde",
+                    "  [!] El portal pide el celular para los mensajes de texto y no veo"
+                    ' "Mas tarde". No guardo nada: cierrela usted en la ventana.',
+                )
+                return False
+            boton.first.click(timeout=10000)
+            try:
+                dialogo.first.wait_for(state="hidden", timeout=5000)
+            except Exception:  # adorno: si sigue, la proxima mirada la cierra otra vez
+                pass
+            avisar_una_vez(
+                "celular",
+                '  El portal pidio el celular para avisos por mensaje de texto: le di "Mas'
+                ' tarde" (no se guardo nada; autorizarlo lo decide usted en Mi perfil).',
+            )
+            return True
+        except Exception:  # adorno: la pagina esta cambiando; la proxima mirada la cierra
+            return False
 
     def _limpiar_cargue(self) -> None:
         for _ in range(500):
@@ -2977,6 +3069,7 @@ class Portal:
         limite = time.time() + ESPERA_SEDE_S
         vistas: set[str] = set()
         while True:
+            self.cerrar_aviso_celular()  # v10: tapa la lista de sedes
             if self.sede_elegida() == sede:
                 return
             vistas |= self._elegir_sede(sede)
@@ -3175,6 +3268,7 @@ class Portal:
         while True:
             if "/cargar-paquete" not in self.page.url:
                 break  # alguien oprimio Enviar paquete, o la ventana se fue a otra pagina
+            self.cerrar_aviso_celular()
             t = self.texto()
             c = self._contadores(t)
             try:
@@ -3239,7 +3333,7 @@ class Portal:
             if not re.search(r"Factura\s+" + re.escape(f.numero) + r"(?![0-9])", t):
                 problemas.append(f"el portal no muestra la factura {f.numero}")
         if not habil:
-            problemas.append("el boton Enviar paquete no se habilito")
+            problemas.append("el boton Radicar facturas (antes Enviar paquete) no se habilito")
         otras = {norm(x) for x in RE_FACTURA_EN_CARGUE.findall(t)} - esperadas
         if otras:
             problemas.append(
@@ -3249,8 +3343,17 @@ class Portal:
         avisos = []
         if re.search(r"(?i)sin identificar", t):
             avisos.append("el portal marco un soporte sin identificar")
-        if re.search(r"(?i)falta un soporte", t):
+        if re.search(r"(?i)falta (?:un|el) soporte", t):
             avisos.append("el portal avisa que falta un soporte exigido")
+        if avisos and self._boton_nuevo():
+            # v10: desde el 18-12-2026 "Radicar facturas" manda aunque haya avisos ("los
+            # avisos de soportes no lo detienen"). Yesid, 10-12-2026: la factura con avisos
+            # no se manda asi, se corrige (CO-38). Por eso no se oprime el boton.
+            detalle = "; ".join(lineas_de_aviso(t)[:6]) or "; ".join(avisos)
+            problemas.append(
+                "Revisa las facturas muestra avisos de soportes, y Radicar facturas la mandaria"
+                f" asi: NO se mando (CO-38). Avisos: {detalle}"
+            )
         return problemas, avisos
 
     def _confirmar_si_pregunta(self) -> bool:
@@ -3302,9 +3405,10 @@ class Portal:
         return compacto(m.group(0), 240) if m else ""
 
     def enviar(self) -> str:
+        self.cerrar_aviso_celular()
         b = self._boton_enviar()
         if b is None:
-            raise CambioPortal("no encontre el boton Enviar paquete")
+            raise CambioPortal("no encontre el boton Radicar facturas (antes Enviar paquete)")
         # v9: nunca se manda con otra sede. Si el panel Envio muestra otra, no se envia.
         pedida = getattr(self, "sede_pedida", "")
         elegida = self.sede_elegida()
@@ -3632,7 +3736,15 @@ def procesar_paquete(
         no_esta = args.sin_revisar_portal or (mis is not None and mis.no_esta(f.numero))
         if not (no_esta and f.numero not in reg.enviadas):
             r = solo_acuse(portal, reg, f)
-            if r != "NO_ESTA":
+            if (
+                r == R_RECHAZADA
+                and getattr(args, "reintentar_rechazadas", False)
+                and not rechazada_sin_cambios(f, reg)
+            ):
+                # v10: el portal solo la tiene rechazada, y su carpeta cambio desde ese
+                # rechazo: se vuelve a mandar (pasa antes por la revision por dentro).
+                log(f"      {f.numero}: el portal la rechazo antes; la mando otra vez corregida.")
+            elif r != "NO_ESTA":
                 salida[f.numero] = r
                 continue
         # Por dentro: que el XML, el RIPS, el CUV y los PDF sean de esta factura (v5).
@@ -3816,6 +3928,7 @@ def leer_resultado(
             reg.anotar(
                 f, R_RECHAZADA, e, "", envio, detalle=tx or "el portal la rechazo", subidos=f.subir
             )
+            reg.anotar_huella(f, huella_paquete(f))  # v10: no se repite mientras siga igual
             salida[f.numero] = R_RECHAZADA
         else:
             reg.anotar(
@@ -3926,6 +4039,8 @@ def resumen_local(facturas: list[Factura], reg: Registro, args) -> dict[str, lis
             grupos["rechazadas"].append(f)
         elif not f.lista:
             grupos["revisar"].append(f)
+        elif previo == R_RECHAZADA and rechazada_sin_cambios(f, reg):
+            grupos["rechazadas"].append(f)  # v10: su carpeta sigue igual que en el rechazo
         elif not reintentar and sin_cambios(f, reg):
             grupos["sin_cambio"].append(f)  # v7: no se mando y su carpeta sigue igual
         else:
@@ -4703,7 +4818,12 @@ def preparar(
     )
     log(f"    - ya tienen su acuse (DESCARGAS o carpeta ENV):  {len(grupos['con_acuse'])}")
     log(f"    - enviadas antes, falta bajar el acuse:          {len(grupos['buscar_acuse'])}")
-    log(f"    - rechazadas antes por el portal (no se repiten): {len(grupos['rechazadas'])}")
+    if getattr(args, "reintentar_rechazadas", False):
+        log(
+            f"    - rechazadas y su carpeta sigue igual (no se repiten): {len(grupos['rechazadas'])}"
+        )
+    else:
+        log(f"    - rechazadas antes por el portal (no se repiten): {len(grupos['rechazadas'])}")
     log(f"    - para REVISAR (no se envian):                   {len(grupos['revisar'])}")
     if con_nota:
         log(f"        de esas, por la nota de su carpeta:          {con_nota}")
@@ -5365,7 +5485,11 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--enviar-sin-tipificar", action="store_true", help="subir tambien los PDF sin tipificar"
     )
-    ap.add_argument("--reintentar-rechazadas", action="store_true")
+    ap.add_argument(
+        "--reintentar-rechazadas",
+        action="store_true",
+        help="v10: volver a mandar la que el portal rechazo, si su carpeta cambio desde el rechazo",
+    )
     ap.add_argument(
         "--reintentar-revisar",
         action="store_true",
