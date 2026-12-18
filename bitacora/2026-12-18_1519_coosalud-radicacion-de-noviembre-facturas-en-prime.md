@@ -82,8 +82,42 @@ leer `\\prime`. Trae cuatro hojas:
 - «Completa» quiere decir una sola carpeta, en su ENV, con FEV, XML, RIPS y CUV. Esa regla la
   propuso Claude, y no mira los archivos por dentro.
 
+**El robot, listo para noviembre (18-12).** Yesid pidió «preparar el bot para que radique todas
+estas las que estan okay». No hizo falta cambiar el código. El robot de COOSALUD (v9) recibe la
+carpeta con `--carpeta` y la salida con `--salida`, y el modo TODO se las pasa a sus otras
+ventanas. Se le dio el comando, con la carpeta de noviembre y la salida
+`D:\USUARIO CARTERA\Documents\RADICACION COOSALUD NOVIEMBRE 18-12-2026`, para no mezclar el
+registro con el de diciembre. Con las funciones del robot se comprobó cómo lee noviembre:
+- **Las notas de las carpetas ENV.** Todas tienen nota:
+  - `OK-C-DGH`: KARIN y SOFIA, 1.933 carpetas;
+  - `OKDGH`: LILIANA, 977;
+  - `OKDGH / Nueva carpeta`: las 14 repetidas.
+
+  Ninguna dice que no va, así que el robot pregunta una vez al arrancar cuáles van (CO-37). Se le
+  dijo a Yesid que marque las dos primeras y no la de «Nueva carpeta». Qué quiere decir «OK-C»
+  sigue sin contestar (P-318).
+- **Las 3 FEV con el nombre mal escrito:** `corregir_nombre` las deja en
+  `FEV_900006037_HUSnnn.pdf` (CO-38), y quedan en `CORRECCIONES_EN_PRIME*.csv` (opción 8 para
+  deshacer).
+- **Lo demás queda en REVISAR, sin enviarse:**
+  - la copia de IMG de las 14 repetidas: «no tiene ningún PDF de soporte tipificado»;
+  - la HUS581247: «falta el XML»;
+  - la HUS581442: «falta el CUV».
+
+  Las 4 sin carpeta el robot no las ve.
+- **Los acuses** se bajan a `...\11. NOVIEMBRE 2026 - SOPORTES RADICACION\COOSALUD\DESCARGAS DE
+  ACUSE` y pasan a la carpeta de cada ENV (CO-43).
+- **El tiempo:** al ritmo de diciembre, unas 400 por hora con 4 ventanas, las cerca de 2.894
+  tardan unas 7 a 8 horas.
+
 #### PENDIENTE
 
+- **Yesid:** correr el robot sobre noviembre con el comando del chat (PowerShell, sesión normal,
+  sin administrador):
+  - en la pregunta de las notas, marcar OK-C-DGH y OKDGH;
+  - decir S después del piloto;
+  - entrar al portal en cada ventana;
+  - al final, subir `CORRIDA_COOSALUD.zip` de la salida de noviembre.
 - **El equipo:**
   - armar las carpetas de las 4 del ENV-238293;
   - dejar una sola carpeta para cada una de las 14 del ENV-238594;
