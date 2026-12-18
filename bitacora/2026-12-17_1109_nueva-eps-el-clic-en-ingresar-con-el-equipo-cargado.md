@@ -56,17 +56,18 @@ arreglo y el #1554):
 - Con el #1554 en su versión 9: VERDE. 41.308 pruebas pasaron, 95 se saltaron y ninguna
   falló (17-12-2026, de 17:20 a 17:49 UTC). Esta vez las 2 del aviso pasaron.
 
+**Fusionado.** Yesid fusionó el #1553 y el #1554 el 17-12-2026 a la 1:00 p. m. (hora de
+Colombia), junto con el #1552 y el #1555.
+
 #### PENDIENTE
 
-- Fusionar el PR de este arreglo (#1553) le corresponde a Yesid. No toca los mismos
-  archivos que el #1554: se pueden fusionar en cualquier orden.
 - Otros clics del robot pueden mostrar lo mismo con el equipo cargado. Por G-74 se arreglan
   cuando aparezcan y se reproduzcan, no antes.
 
 #### LO QUE SIGUE
 
 - La corrida de las 205 facturas con el ZIP de la versión 9, cuando Yesid la suba (frente
-  NE-21 y NE-22, en el PR #1554).
+  NE-21 y NE-22; el #1554 ya está en main).
 
 #### CHANGELOG
 

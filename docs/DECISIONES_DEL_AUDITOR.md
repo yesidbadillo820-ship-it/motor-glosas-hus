@@ -2714,6 +2714,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
     «Certificación de auditoría médica – glosa» en Excel, con el bot
     `tools/organizar_objeciones_policia.py`. La pantalla la reconoce por el membrete,
     porque su primer renglón no trae los encabezados.
+  - *17-12-2026:* entró la SECRETARÍA DE SALUD con su lote real (`SECRETRIA_CARGAR.xlsx`,
+    68 facturas, $332.890.021,20), con el bot `tools/organizar_objeciones_secretaria.py`.
+    Lo pidió Yesid: «en las observaciones viene la codificación de la glosa y el servicio
+    glosado para que homologues el servicio que le corresponde a cada valor / la glosa va
+    hacia la derecha se tiene que ingresar todos los códigos y al final la glosa me debe
+    sumar el vaor que indica el valor total glosado». → *Sin preguntar:* cada valor del
+    texto va en su renglón, con su código de glosa y su servicio del DGH, se usan todos los
+    códigos de los bloques y cada factura suma su VALOR TOTAL GLOSA.
+    - *Lo propuso Claude:* cómo se parte el texto, cómo se cuadra con la columna VALOR de
+      cada bloque y cómo se reparte un valor entre varios servicios. Está en el
+      encabezado del bot, y lo que no es exacto va a REVISAR.
+    - *Lo propuso Claude:* los centavos no van en CROVALOBJ. La HUS0000531087 trae $0,20,
+      DGH solo recibe pesos enteros, como en el ADRES, y el bot lo avisa. El primer
+      archivo del 17-12 los llevaba escondidos en un renglón (1.962.912,2), y se le
+      reenvió corregido.
+    - *Lo propuso Claude:* la pantalla también la recibe, como a la Policía después de que
+      Yesid pidió para ella «coloca todas estas configuraciones para que se pueda hacer
+      desde el motor de glosas». La reconoce por OBJ. GENERAL y OBJ. ESPECIFICA. Con ella,
+      la pantalla sabe leer 18 entidades.
 - **DGH-17 · El motor común del cruce no se cambia sin su visto bueno.** Los
   criterios de `tools/_cruce_dgh.py` los usan todas las entidades, así que no
   cambian sin Yesid. Las fallas comprobadas sí se arreglan, con su prueba. → *Sin
@@ -11775,7 +11794,7 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   revisa el RIPS consigo mismo. El CUV no trae el documento del paciente, así que ahí
   no hay nada que comparar. Lo que va en rojo y lo que va en amarillo está en P-332.
   Desde el 17-12-2026 se compara igual la fecha de nacimiento (lo propuso Claude:
-  P-338).
+  P-338). Esa fecha sola avisa y no retiene (NE-23).
 
   *(16-12-2026 · chat de ese día ·
   `bitacora/2026-12-16_1338_nueva-eps-version-4-tipo-y-numero-de-documento-y-el-piloto.md`)*
@@ -11882,6 +11901,28 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
 
   *(17-12-2026 · chat de ese día · `bitacora/2026-12-17_0925_nueva-eps-glosas-su-excel-con-las-8-columnas-de-la-hoja2.md`)*
 
+- **NE-23 · La fecha de nacimiento distinta y el documento parecido leído con OCR
+  avisan y no retienen; la lista de chequeo se nombra como tal** (eran P-338 y P-339).
+  Yesid, 17-12-2026, en la tarde. Al entregarle su Excel corregido de las 205 se le
+  preguntó «¿Deja fijas esas dos reglas, P-338 y P-339?». Contestó con el botón
+  «Dejar las reglas».
+  → *Sin preguntar:*
+  - la fecha de nacimiento que no es la del RIPS va siempre por mirar (amarillo). No
+    retiene la factura y dice cuánto difiere («1 día», «20 años»). Lo que distingue a
+    otro paciente es el tipo o el número de documento (NE-19, P-332);
+  - si el número difiere del RIPS en una o dos cifras y solo lo escriben hojas leídas
+    con OCR, va por mirar: «EL DOCUMENTO DEL PDF SE PARECE AL DEL RIPS», y no retiene.
+    Si está en la letra del PDF, sigue en rojo, con la nota. Con números de menos de 6
+    cifras no se mide;
+  - si solo la lista de chequeo del HUS (GFI-FAC-FO-04) escribe otro tipo de
+    documento, el hallazgo y la columna 3 lo dicen así: «LA LISTA DE CHEQUEO DEL HUS
+    (DENTRO DEL PDE) TRAE OTRO TIPO DE DOCUMENTO», en amarillo (NE-20);
+  - así lo hacen la revisión previa desde la versión «17-12-2026 (9)» y la opción 6
+    desde la «(4)». El detalle de cada regla sigue en P-338 y P-339.
+
+  *(17-12-2026 · chat de ese día ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -11917,6 +11958,10 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   - `docs/ENTREGA_MODULO_COOSALUD.md:83` y `:318`;
   - `docs/diagnostico_lote_v2_pendientes/README.md:49-50`;
   - varios README de `tools/`.
+- `tools/revision_previa_nueva_eps.py:1065`: dice que la fecha sola en amarillo es
+  propuesta de Claude «mientras Yesid decide». Ya decidió: NE-23. Se pone al día con
+  el próximo cambio de ese archivo, para no tocar el código del robot solo por un
+  comentario.
 
 ---
 
@@ -13775,6 +13820,8 @@ aquí y pasa a su frente.
   *(17-12-2026 · lo propuso Claude con la foto de HUS602250 ·
   `bitacora/2026-12-17_1135_nueva-eps-fecha-de-nacimiento.md`; la (9), con la corrida
   de las 205 · `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+  → *Resuelta el 17-12-2026 (NE-23). Yesid: «Dejar las reglas». Queda: la fecha sola va
+  en amarillo, no retiene y dice cuánto difiere del RIPS.*
 
 - **P-339 · NUEVA EPS: el documento que difiere en una o dos cifras, y la lista de
   chequeo dentro del PDE.** Salieron de la corrida de las 205 (17-12-2026).
@@ -13806,6 +13853,29 @@ aquí y pasa a su frente.
   - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
 
   *(17-12-2026 · lo propuso Claude con la corrida de las 205 ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+  → *Resuelta el 17-12-2026 (NE-23). Yesid: «Dejar las reglas». Queda como lo hace la
+  versión «17-12-2026 (9)».*
+
+- **P-340 · El informe que pide va primero, y se arma aquí si se puede.** Yesid,
+  17-12-2026, en la tarde: «lo puse hacer una sola mierda y lleva disque nueve versiones
+  de no se que donde esta mi excel con el informe que pedi hace como 5 horas y que puso
+  fue hacer otrs maricadas».
+  - Había pedido su Excel NUEVA EPS GLOSAS con las 8 columnas de la Hoja2 (NE-22). La
+    corrida de las 11:46 ya lo había sacado, pero 26 celdas de la columna 3 decían algo
+    que la (9) del robot dice distinto. Se le había pedido volver a correr el robot.
+  - *Lo propuso Claude:*
+    - si el informe se puede corregir con lo que él ya subió (el Excel de la corrida y su
+      DETALLE), se corrige aquí y se compara celda por celda con el original;
+    - se le entrega eso primero, sin pedirle que corra nada;
+    - los arreglos del robot van después, y se le avisan en una línea.
+  - Así se hizo ese día con `NUEVA EPS GLOSAS_VERIFICADO_17122026_CORREGIDO.xlsx`.
+  - Va en la misma línea de G-78 y G-79, del mismo día: lo que Claude puede hacer con lo
+    que ya tiene, lo hace, sin mandarlo a hacer a mano. Lo nuevo aquí es el orden: el
+    informe primero, el robot después.
+  - *Decide Yesid* si lo deja como regla.
+
+  *(17-12-2026 · lo propuso Claude con el reclamo de Yesid ·
   `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
 
 ### Motor de Glosas
