@@ -10293,6 +10293,37 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
       `13_HERRAMIENTAS_Y_SCRIPTS\evidencia_por_origen_20261217.py`. Lee la hoja TODAS del Excel de
       factura por factura. Falta pasarlo a `tools\MATRICES_AUDITORIA.cmd`, con su prueba.
   *(17-12-2026 · chat de ese día)*
+- **GC-14 · Lo que se puede subsanar, factura por factura, con el nombre del archivo (18-12-2026).**
+  - Sus palabras: «quiero qur me saques un excel completo donde con numero se diga que se puede
+    subsanar y que no y de donde podemos sacar esa informacion para subsanar con el nombre de su
+    archivo, ejemplo se evidencia que en el archivo xxxx esta la evidencia para refutar lo que dice
+    la resolucion de la acredencia respecto a la factura xxxx algo asi».
+  - → *Sin preguntar:* sale `SUBSANAR_FACTURA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`,
+    con una copia en `E:\NAS_COMPARTA\SOPORTES`. De cada glosada con la 8.1 dice:
+    - si se puede subsanar (preliminar) y por qué;
+    - la frase «se evidencia que el archivo … trae …», con el nombre del archivo;
+    - punto por punto, dónde está lo que la resolución dice que falta;
+    - la ruta de cada archivo, y qué hacer.
+
+    En la hoja RESUMEN van las cifras.
+  - *Lo aplicó Claude:*
+    - las respuestas son «SÍ», «SÍ, SI SE PUEDEN PRESENTAR AHORA» (con el archivo de la Clínica),
+      «EN PARTE», «POR REVISAR» y «NO SE ENCONTRÓ». Todas son preliminares: lo legal lo decide la
+      apoderada (mandamiento 9 y GC-06);
+    - cada factura va en la primera de 8 razones que le toque, de la más fuerte a la más débil:
+      1. soportes de la atención en la acreencia;
+      2. soportes en el recurso;
+      3. soportes en el NAS;
+      4. soportes en el archivo de la Clínica;
+      5. prueba de que Comparta recibió la factura;
+      6. un documento o archivo del NAS que la nombra;
+      7. solo la factura o papeles administrativos;
+      8. nada;
+    - no copia frases de las páginas (GC-03): solo nombres de archivo y páginas;
+    - el 18-12 lo sacó un programa dado por el chat, que quedó en
+      `13_HERRAMIENTAS_Y_SCRIPTS\subsanar_factura_por_factura_20261218.py`. Usa el cruce de
+      `matrices_de_la_auditoria.py`. Falta pasarlo a `tools\MATRICES_AUDITORIA.cmd`, con su prueba.
+  *(18-12-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
   - Yesid aprobó hacerlas después del informe: «Sí, después del informe».
   - Se arman con un solo comando, `tools\MATRICES_AUDITORIA.cmd`, que junta los Excel que ya

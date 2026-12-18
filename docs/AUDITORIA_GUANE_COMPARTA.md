@@ -2297,6 +2297,40 @@ es parte del motor todavía: falta pasarlo a `matrices_de_la_auditoria.py`, con 
   - 114 que no están;
   - 605 sin fecha: 601 traen «NO REPORTA» y 4 tienen la fecha mal escrita.
 
+### Lo que se puede subsanar, factura por factura (18-12, GC-14)
+
+Yesid pidió un Excel que diga, con cifras, qué se puede subsanar y qué no, y de dónde sacar con
+qué hacerlo, con el nombre del archivo: «se evidencia que en el archivo xxxx esta la evidencia para
+refutar lo que dice la resolucion de la acredencia respecto a la factura xxxx». Sale
+`SUBSANAR_FACTURA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`, con una copia en
+`E:\NAS_COMPARTA\SOPORTES`. Trae estas hojas:
+- **RESUMEN:**
+  - lo que dice la resolución;
+  - cuántas facturas y cuánta plata hay en cada respuesta;
+  - por qué, con la cuenta por grupo;
+  - en cuántas se encontró cada punto que la resolución dice que falta, y en qué origen;
+- **TODAS**, y una hoja por respuesta: SI, SI_CON_LA_CLINICA, EN_PARTE, POR_REVISAR y
+  NO_SE_ENCONTRO.
+
+En cada glosada dice:
+- si se puede subsanar (preliminar) y por qué;
+- lo que se evidencia, con el nombre del archivo y las páginas;
+- punto por punto (factura y detalle de cargos, historia, órdenes y resultados, autorización,
+  RIPS, afiliación y contrato), dónde se encontró;
+- la radicación de Comparta y el registro de la Clínica;
+- la ruta completa de cada archivo, con su carpeta de evidencia en E:;
+- qué hacer.
+
+Cada factura va en la primera de 8 razones que le toque, de la más fuerte a la más débil (GC-14).
+Todo es preliminar: lo legal lo decide la apoderada.
+
+Por ahora lo saca un programa dado por el chat, que quedó en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\subsanar_factura_por_factura_20261218.py`.
+Junta los Excel de las herramientas con el mismo cruce de `matrices_de_la_auditoria.py`, sin leer
+los orígenes. Se probó con el caso inventado de las pruebas de las matrices, también guardado como
+lo deja PowerShell (UTF-8 con BOM), y no sacó ningún nombre de paciente. Falta correrlo con los
+datos de verdad, y después pasarlo a la herramienta, con su prueba.
+
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
 Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».
