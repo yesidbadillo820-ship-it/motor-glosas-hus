@@ -111,6 +111,15 @@ Arreglado en este mismo PR: con sudo solo se instalan las bibliotecas del sistem
 navegador se baja como el usuario que corre las pruebas. Tiene su prueba, que falla con el
 script de antes. Es el mismo arreglo que lleva la rama de la Fase 7.
 
+Con el navegador arreglado corrieron en GitHub las pruebas completas, por primera vez
+desde septiembre: las tres primeras partes pasaron y en la cuarta cayó UNA sola prueba
+(13.342 pasaron). Era la prueba, no el motor. El CSV de adentro de un ZIP era, por
+descuido, idéntico byte por byte a otro CSV suelto, y la herramienta lee una sola vez lo
+idéntico. Cuál de los dos se leía dependía del orden en que el disco lista los archivos:
+aquí el del ZIP, en GitHub el suelto. Se le dio al del ZIP un contenido propio
+(`tests/test_tools/test_que_trae_el_origen_auditoria.py`), y ahora se lee siempre por
+partes, en cualquier disco.
+
 #### PENDIENTE
 
 - Medir en el PC, con el motor ya desplegado, cuánto tardan la campanita, Inicio y
@@ -139,6 +148,9 @@ script de antes. Es el mismo arreglo que lleva la rama de la Fase 7.
   `sudo ... install --with-deps chromium` lo dejaba en `/root/.cache`.
   `tests/test_tools/test_preparar_entorno_pruebas.py`: un node, un npm, un id y un sudo
   de mentiras y la clase `TestElNavegadorQuedaParaQuienCorreLasPruebas`.
+- `tests/test_tools/test_que_trae_el_origen_auditoria.py`
+  (`test_lo_muy_grande_de_adentro_de_un_zip_se_lee_por_partes`): el CSV de adentro del ZIP
+  ya no es idéntico al suelto; la prueba no depende del orden del disco.
 
 - `app/core/memoria_corta.py` (nuevo): `Guardado` (vencimiento, un solo cálculo a la vez,
   `servir_viejo`, `soltar` la conexión mientras espera) y oyentes que borran lo guardado al

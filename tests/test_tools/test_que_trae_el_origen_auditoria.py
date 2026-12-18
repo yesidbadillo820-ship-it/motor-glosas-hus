@@ -431,10 +431,19 @@ def test_la_que_abre_pero_le_falta_un_pedazo_se_dice_para_volver_a_bajarla(tmp_p
 
 def test_lo_muy_grande_de_adentro_de_un_zip_se_lee_por_partes(tmp_path, ocr, monkeypatch):
     """Lo de adentro de un ZIP que pasa del tope de la memoria no se carga entero: se lee por
-    partes. En el PC hay 15,8 GB de memoria y varios procesos leyendo a la vez."""
+    partes. En el PC hay 15,8 GB de memoria y varios procesos leyendo a la vez.
+
+    18-12-2026: el CSV de adentro lleva un contenido propio. Antes era idéntico, byte por
+    byte, a `relacion.csv` del NAS, y la herramienta lee una sola vez lo que es idéntico
+    (los agrupa por su huella). Cuál de los dos se leía dependía del orden en que el disco
+    listaba los archivos: aquí salía el del ZIP, y en el CI de GitHub el suelto, y la prueba
+    caía sin que nada estuviera mal (PR #1572, corrida 50355881085)."""
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("ANEXOS/relacion_grande.csv", "FACTURA;ESTADO\r\n150000;RECIBIDA\r\n")
+        z.writestr(
+            "ANEXOS/relacion_grande.csv",
+            "FACTURA;ESTADO\r\n150000;RECIBIDA EN EL ZIP DE ANEXOS\r\n",
+        )
     destino, tessdata, _nas = _con_el_nas(tmp_path, {"anexos.zip": b.getvalue()})
     assert _correr(destino, tessdata, "--demas") == 0
     monkeypatch.setattr(qo.rc, "TOPE_EN_MEMORIA", 10)
