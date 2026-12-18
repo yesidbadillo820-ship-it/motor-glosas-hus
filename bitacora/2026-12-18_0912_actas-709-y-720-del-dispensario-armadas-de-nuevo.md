@@ -103,10 +103,53 @@ bloque, también solo de lectura en el origen, que junta lo encontrado en
 - lista lo que hay al lado de cada archivo encontrado;
 - deja todo en «ENCONTRADOS 709 Y 720.zip», para subirlo al chat.
 
+**Resultado del bloque de juntar (18-12, lo corrió Yesid).** Copió 63 archivos
+distintos y dejó el ZIP de 16.108 KB. Sacó el PDF de la 720 con Excel, pero el
+aviso no dijo de qué hoja: el bloque pedía el nombre de la hoja después de
+cerrar el libro, y salió vacío. Se corrigió en el script del scratchpad; la
+hoja se ve al abrir el PDF. Lo copiado, por el número que le puso el bloque:
+- 709: los dos Excel (03, del 19/02, y 05, del 29/04) y el PDF (04);
+- 720: el Excel (59) y el PDF hecho hoy;
+- AC000619 (06), y dos AC000639 distintas (61, del 25/02, 89 KB; 02, del
+  23/07, 62 KB);
+- los avales de abogados (07 y 62), el acta de reunión 358 (60) y la nota
+  244684 de la 720 (63);
+- nuevo: «Poder Especial.PDF» (58), del 25/02/2026 10:03, cinco copias
+  iguales;
+- «VERDAD_REFERENCIA_ACTA720.xlsx» (01), del 22/07/2026;
+- 50 notas crédito del 25 y el 26/02/2026 (08 a 57), que estaban al lado, en la
+  carpeta del Dispensario.
+
+**Las 50 notas crédito de febrero, cruzadas con la relación:**
+- todas son de facturas de la 709: 44 facturas, y 6 con dos notas cada una
+  (HUS428425, 428523, 432884, 435485, 437582 y 440328);
+- de las 100 facturas de la 709, 50 tienen valor aceptado, y las 50 notas son
+  todas de esas;
+- sin nota de febrero en lo copiado: HUS412682, 416671, 420099, 422238, 433664
+  y 437218. La 416671, la 420099 y la 422238 tienen nota del lote V2 (301906,
+  311188 y 311199, `docs/CONTEXTO_DISPENSARIO_NOTAS.md` §7). La 433664 es el
+  renglón 1291. De la 412682 y la 437218 no salió ninguna nota;
+- el número del nombre del PDF es el interno del DGH, no el de la DIAN
+  (`tools/renombrar_y_organizar_notas.py`). La 244684 de la 720 también.
+- **Ojo:** 13 de esas 44 facturas volvieron a tener nota en junio, en el lote
+  V2 (notas 311xxx). De la HUS428425 está comprobado: la bitácora del 25-11
+  dice que sus notas de febrero, la 302004 y la 302005 de la DIAN, se
+  reversaron el 22-06-2026 con las notas débito 311200 y 311201, por falta de
+  CUV, y que la reemplazó la 311203. Que la 245105 y la 245106 del DGH sean esas
+  dos es probable, sin comprobar. De las otras 12 no consta si se reversaron.
+  Por eso los PDF de febrero no se dan por las notas vigentes.
+- Las notas crédito no van en la carpeta del acta: MC-26 son los cinco del
+  ejemplo. Quedan en la lista de control, con ese aviso (lo propuso Claude).
+
 #### PENDIENTE
-- Que Yesid corra el bloque de juntar y suba «ENCONTRADOS 709 Y 720.zip». Con eso
-  se arma el paquete final de cada acta con los originales, y se descartan las
-  actas armadas el 18-12.
+- Que Yesid suba «ENCONTRADOS 709 Y 720.zip» (16 MB) al chat. Con eso se arma el
+  paquete final de cada acta con los originales, y se descartan las actas
+  armadas el 18-12. Si el chat no lo recibe por el peso, se le dio un bloque que
+  arma uno sin las 50 notas de febrero.
+- Ver qué es el «Poder Especial.PDF» y cuál de las dos AC000639 es la que vale.
+- Las notas crédito de la 709: cuáles están vigentes, las de febrero o las del
+  lote V2, y si las 6 facturas con dos notas tienen una repetida. Es del frente
+  de notas crédito del Dispensario, no del acta.
 - Ver cuál de las dos versiones del Excel de la 709 es la final, de qué acta es
   cada aval de abogados y si la AC000619 es el acta del Dispensario de la 709.
 - El aval del supervisor: buscarlo en el correo (textos en el chat) o pedirlo.
@@ -134,4 +177,6 @@ bloque, también solo de lectura en el origen, que junta lo encontrado en
     Se probó con PowerShell 7 sobre un árbol armado a propósito: no copia los
     temporales de Office (~$), copia una sola vez lo repetido y deja bien los
     nombres con «°» y «º». La parte de Excel solo se puede probar en el PC.
+    En el PC sí sacó el PDF; el 18-12 se le corrigió el aviso, que pedía el
+    nombre de la hoja después de cerrar el libro.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MC-26, qué lleva la carpeta de un acta.
