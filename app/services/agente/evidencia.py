@@ -124,11 +124,13 @@ def de_la_glosa(registro: Registro, glosa: GlosaLeida, factura: FacturaLeida) ->
         )
 
 
-def de_los_soportes(registro: Registro, revision: dict) -> None:
+def de_los_soportes(registro: Registro, revision: dict) -> list[int]:
+    """Las pruebas de los documentos de la factura; devuelve sus posiciones (desde 1)."""
     from app.services.bandeja_glosas import nombre_del_tipo
 
+    posiciones: list[int] = []
     for tipo in revision.get("tipos") or []:
-        registro.agregar(
+        agregada = registro.agregar(
             tipo="soporte",
             fuente="El índice de soportes del motor (servidor de radicación)",
             referencia=f"tipo:{tipo}"[:200],
@@ -137,15 +139,19 @@ def de_los_soportes(registro: Registro, revision: dict) -> None:
             ),
             verificada=True,
         )
+        posiciones += _posicion(registro, agregada)
+    return posiciones
 
 
-def de_las_citas(registro: Registro, validacion: dict) -> None:
+def de_las_citas(registro: Registro, validacion: dict) -> list[int]:
+    """Las pruebas de lo que cita el escrito; devuelve sus posiciones (desde 1)."""
+    posiciones: list[int] = []
     for cita in validacion.get("citas") or []:
         documento = str(cita.get("documento") or "un soporte").strip() or "un soporte"
         pagina = cita.get("pagina") if isinstance(cita.get("pagina"), int) else None
         hallada = bool(cita.get("hallado"))
         donde = f", página {pagina}," if pagina else ""
-        registro.agregar(
+        agregada = registro.agregar(
             tipo="soporte",
             fuente=f"Cita del escrito: {documento}"[:200],
             referencia="cita_del_escrito",
@@ -158,3 +164,117 @@ def de_las_citas(registro: Registro, validacion: dict) -> None:
             )[:500],
             verificada=hallada,
         )
+        posiciones += _posicion(registro, agregada)
+    return posiciones
+
+
+def _posicion(registro: Registro, agregada: Optional[Evidencia]) -> list[int]:
+    """La posición (desde 1) de la prueba recién agregada, o nada si no entró."""
+    return [len(registro.items)] if agregada is not None else []
+
+
+def de_las_fuentes(
+    registro: Registro,
+    *,
+    oportunidad: Optional[dict] = None,
+    contrato: Optional[dict] = None,
+    tarifa: Optional[dict] = None,
+    normativa: Optional[dict] = None,
+    precedente: Optional[dict] = None,
+    soportes_ids: Optional[list[int]] = None,
+) -> dict[str, list[int]]:
+    """Las pruebas de la Fase 2 (plazo, contrato, tarifa, normas y precedentes), y en qué
+    posición quedó cada una, por criterio de la procedencia (`procedencia.evaluar`)."""
+    from datetime import date
+
+    ids: dict[str, list[int]] = {"soporte_documental": list(soportes_ids or [])}
+    o = oportunidad or {}
+    if o.get("estado") in ("extemporanea", "en_terminos"):
+        ids["oportunidad"] = _posicion(
+            registro,
+            registro.agregar(
+                tipo="calculo",
+                fuente="Las fechas de la glosa en el motor",
+                referencia="plazo_de_la_glosa",
+                afirmacion_que_sustenta=(
+                    f"Entre la radicación de la factura ({o.get('radicacion')}) y la recepción "
+                    f"de la glosa ({o.get('recepcion')}) hay {o.get('dias_habiles')} días "
+                    f"hábiles; el límite es {o.get('limite')}."
+                ),
+                verificada=True,
+            ),
+        )
+    c = contrato or {}
+    if c.get("estado") in ("vigente", "sin_contrato"):
+        hasta = c.get("hasta")
+        ids["contractual"] = _posicion(
+            registro,
+            registro.agregar(
+                tipo="contrato",
+                fuente="La malla de contratación del HUS",
+                referencia=f"contrato:{c.get('numero') or 'sin_numero'}"[:200],
+                afirmacion_que_sustenta=(
+                    f"Contrato {c.get('numero') or '(sin número)'} con {c.get('pagador')}, "
+                    f"vigente del {c.get('desde')} al {hasta or 'indeterminado'}; tarifa: "
+                    f"{c.get('tarifa') or 'sin dato'}."
+                    if c.get("estado") == "vigente"
+                    else f"La malla no tiene contrato con {c.get('pagador')} vigente el "
+                    f"{c.get('fecha')} ({c.get('fecha_de')})."
+                )[:500],
+                vigente_hasta=date.fromisoformat(hasta) if hasta else None,
+                verificada=True,
+            ),
+        )
+    t = tarifa or {}
+    if t.get("estado") == "encontrada":
+        ids["tarifa"] = _posicion(
+            registro,
+            registro.agregar(
+                tipo="tarifa",
+                fuente="Las tarifas del motor (pactadas u oficiales)",
+                referencia="tarifa_del_servicio",
+                afirmacion_que_sustenta=(
+                    f"Facturado {_pesos(t.get('valor_facturado') or 0)}; pactado "
+                    f"{_pesos(t.get('valor_pactado') or 0)}; el motor dice: "
+                    f"{t.get('titulo') or t.get('accion')}."
+                )[:500],
+                verificada=True,
+            ),
+        )
+    normas = []
+    for n in (normativa or {}).get("normas") or []:
+        if not n.get("sirve"):
+            continue
+        normas += _posicion(
+            registro,
+            registro.agregar(
+                tipo="norma",
+                fuente=str(n.get("norma"))[:200],
+                referencia=f"norma:{n.get('clave')}"[:200],
+                afirmacion_que_sustenta=(
+                    f"Regía en la fecha de referencia ({(normativa or {}).get('fecha')}); "
+                    f"estado en la biblioteca del motor: {n.get('estado')}."
+                ),
+                verificada=True,
+            ),
+        )
+    ids["norma"] = normas
+    p = precedente or {}
+    if int(p.get("total") or 0):
+        decisiones = ", ".join(
+            f"{n} {d.lower()}" for d, n in sorted((p.get("decisiones") or {}).items())
+        )
+        ids["precedentes"] = _posicion(
+            registro,
+            registro.agregar(
+                tipo="precedente",
+                fuente="Las glosas anteriores de la entidad en el motor",
+                referencia=f"familia:{p.get('familia')}",
+                afirmacion_que_sustenta=(
+                    f"La entidad decidió {p.get('total')} glosa(s) de la familia "
+                    f"{p.get('familia')}: {decisiones}."
+                )[:500],
+                verificada=True,
+            ),
+        )
+    return ids

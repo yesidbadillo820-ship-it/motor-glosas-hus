@@ -590,15 +590,8 @@ def test_el_flujo_completo_deja_pasos_evidencia_y_un_resultado_para_cartera(Sesi
     assert "TA0201" in resultado["resumen"] and "$ 120.000" in resultado["resumen"]
     assert resultado["verificacion"]["veredicto"] == "LISTO"
     assert resultado["siguiente_paso"].startswith("Revise el borrador")
-    assert [p["herramienta"] for p in resultado["pasos"]] == [
-        "leer_glosa",
-        "leer_factura",
-        "analizar_motivo_eps",
-        "revisar_soportes",
-        "redactar_dictamen",
-        "validar_dictamen",
-        "guardar_borrador",
-    ]
+    # Los pasos, en el orden del plan (Fase 2: con las fuentes y la revisión de citas).
+    assert [p["herramienta"] for p in resultado["pasos"]] == [h for h, _ in planificador.PASOS]
     tipos = [e["tipo"] for e in resultado["evidencia"]]
     assert tipos.count("hecho_glosa") == 1 and tipos.count("calculo") == 1
     assert "PEREZ" not in json.dumps(resultado, ensure_ascii=False)

@@ -34,17 +34,20 @@ from typing import Any, Optional
 from app.core.logging_utils import logger
 from app.models.db import AgenteTrabajoRecord, GlosaRecord, UsuarioRecord
 from app.services.agente import (
+    argumentos,
     config,
     evidencia,
+    fuentes,  # noqa: F401 — registra las herramientas de la Fase 2
     herramientas,
     huella,
     informe,
     planificador,
+    procedencia,
     repositorio,
 )
 from app.services.agente.ejecutor import Ejecutor
 from app.services.agente.estado import EstadoTrabajo
-from app.services.agente.modelos import GlosaLeida, Plan
+from app.services.agente.modelos import GlosaLeida, Plan, Procedencia
 from app.services.agente.privacidad import nombra_al_paciente, sin_rutas, tiene_ruta_o_archivo
 from app.services.auto_pilot_worker import ESTADO_CUARENTENA
 
@@ -383,7 +386,11 @@ def _con_la_nota_de_antes(nota: str, previa: Optional[str], tope: int = config.T
 
 
 def _nota_para_revision(
-    revision: dict, leidos: Any, veredicto: dict[str, Any], previa: Optional[str]
+    revision: dict,
+    leidos: Any,
+    veredicto: dict[str, Any],
+    previa: Optional[str],
+    inventadas: int = 0,
 ) -> str:
     nota = (
         "Agente de bandeja: respuesta preparada para revisión humana "
@@ -397,6 +404,8 @@ def _nota_para_revision(
         )
     elif veredicto["estado"] != "LISTO":
         nota += " El motor no alcanzó a calificarlo; revíselo antes de liberarlo."
+    if inventadas:
+        nota += f" OJO: el borrador cita {inventadas} artículo(s) que no existen."
     return _con_la_nota_de_antes(nota, previa)
 
 
@@ -419,6 +428,8 @@ def _resumen(salida: dict[str, Any], paciente: Optional[str] = None) -> dict[str
         "resumen": resultado.get("resumen", ""),
         "siguiente_paso": resultado.get("siguiente_paso", ""),
         "veredicto": resultado.get("veredicto"),
+        "procedencia": resultado.get("procedencia"),
+        "argumentos": len(resultado.get("argumentos") or []),
         "faltantes": faltantes,
         "faltantes_omitidos": omitidos,
         "soportes_total": soportes.get("total") if isinstance(soportes, dict) else None,
@@ -589,6 +600,9 @@ class _EnCurso:
     plan: Optional[Plan] = None
     revision: Optional[dict[str, Any]] = None
     verificacion: Optional[dict[str, Any]] = None
+    procedencia: Optional[Procedencia] = None
+    normativa: Optional[dict[str, Any]] = None
+    ids: dict[str, list[int]] = field(default_factory=dict)
 
     def pasar(self, nuevo: EstadoTrabajo) -> None:
         repositorio.pasar(self.trabajo, nuevo, self.transiciones)
@@ -606,6 +620,13 @@ def _terminar(
 ) -> dict[str, Any]:
     """Arma el resultado para Cartera (`informe.armar`), pasa a la sesión los pasos y la
     evidencia, cierra el trabajo y guarda todo en un solo commit."""
+    lista = argumentos.armar(
+        t.procedencia,
+        normativa=t.normativa,
+        ids=t.ids,
+        verificacion=t.verificacion,
+        familia=t.leida.familia if t.leida is not None else "",
+    )
     resultado = informe.armar(
         trabajo_id=t.trabajo.id,
         glosa_id=t.base["glosa_id"],
@@ -619,6 +640,9 @@ def _terminar(
         confianza=confianza,
         riesgo=riesgo,
         pasos=t.ejecutor.para_la_respuesta(),
+        procedencia=t.procedencia,
+        argumentos=lista,
+        citas_inventadas=(t.verificacion or {}).get("citas_que_no_existen"),
     )
     datos = resultado.model_dump(mode="json")
     datos["evidencia"] = t.registro.para_la_respuesta()
@@ -682,8 +706,36 @@ async def _preparar(
     t.pasar(EstadoTrabajo.RECOPILANDO)
     t.revision = await t.ejecutor.correr("revisar_soportes")
     pasos.append({"paso": _PASO_SOPORTES, **t.revision})
-    evidencia.de_los_soportes(t.registro, t.revision)
+    soportes_ids = evidencia.de_los_soportes(t.registro, t.revision)
     t.plan = planificador.con_los_soportes(t.plan, t.revision)
+
+    # Etapas 3 y 4 (Fase 2): plazo, contrato, tarifa, normas y precedentes, y la
+    # procedencia, sin IA. Van antes de decidir si hay IA: con el índice caído, el
+    # auditor igual sabe si la glosa llegó tarde o qué contrato regía.
+    oportunidad = await t.ejecutor.correr("revisar_oportunidad")
+    contrato = await t.ejecutor.correr("buscar_contrato")
+    tarifa = await t.ejecutor.correr("buscar_tarifa")
+    t.normativa = await t.ejecutor.correr("buscar_normativa", causales=list(t.leida.causales))
+    precedente = await t.ejecutor.correr("buscar_precedente")
+    t.ids = evidencia.de_las_fuentes(
+        t.registro,
+        oportunidad=oportunidad,
+        contrato=contrato,
+        tarifa=tarifa,
+        normativa=t.normativa,
+        precedente=precedente,
+        soportes_ids=soportes_ids,
+    )
+    t.procedencia = procedencia.evaluar(
+        t.leida,
+        t.plan,
+        oportunidad=oportunidad,
+        contrato=contrato,
+        tarifa=tarifa,
+        precedente=precedente,
+    )
+    for criterio in t.procedencia.criterios:
+        criterio.evidencia_ids = list(t.ids.get(criterio.criterio, []))
     if t.revision.get("estado") != "listo" or not t.revision.get("total"):
         return _sin_expediente(t)
 
@@ -704,7 +756,11 @@ async def _preparar(
     dictamen = g.dictamen
     escrito_real = not _sin_dictamen_real(dictamen)
     t.verificacion = await t.ejecutor.correr("validar_dictamen")
-    evidencia.de_las_citas(t.registro, t.verificacion)
+    t.ids.setdefault("soporte_documental", []).extend(
+        evidencia.de_las_citas(t.registro, t.verificacion)
+    )
+    inventadas = (await t.ejecutor.correr("verificar_citas")).get("no_existen") or []
+    t.verificacion["citas_que_no_existen"] = inventadas
     veredicto = {
         "estado": t.verificacion.get("veredicto") or "SIN_CALIFICAR",
         "motivos": int(t.verificacion.get("motivos") or 0),
@@ -736,7 +792,9 @@ async def _preparar(
 
     # Etapa 8: el guardado, con la única herramienta que escribe.
     t.pasar(EstadoTrabajo.VERIFICANDO)
-    nota = _nota_para_revision(t.revision, leidos, veredicto, retrato.get("nota_workflow"))
+    nota = _nota_para_revision(
+        t.revision, leidos, veredicto, retrato.get("nota_workflow"), inventadas=len(inventadas)
+    )
     t.ejecutor.permitir_escritura = True
     try:
         guardado = await t.ejecutor.correr(
@@ -747,7 +805,7 @@ async def _preparar(
     if not guardado.get("guardado"):
         return _cambio_durante_el_analisis(t, list(guardado.get("campos_cambiados") or []))
 
-    riesgo = _riesgo(veredicto)
+    riesgo = "alto" if inventadas else _riesgo(veredicto)
     repositorio.registrar_bitacora(
         db,
         g,
@@ -801,6 +859,10 @@ async def _preparar(
 def _datos_insuficientes(t: _EnCurso) -> dict[str, Any]:
     """Faltan datos mínimos de la glosa (Etapa 1): no se llama a la IA."""
     faltan = [f.descripcion for f in t.plan.faltantes if f.bloquea]
+    t.procedencia = Procedencia(
+        estado="DATOS_INSUFICIENTES",
+        motivo="A la glosa le faltan datos mínimos para examinarla: " + " ".join(faltan),
+    )
     repositorio.registrar_bitacora(
         t.db,
         t.glosa,

@@ -756,14 +756,15 @@ Lo de esta semana, con su fuente:
 - **Riesgo:** el hospital bloquea UDP, el túnel solo funciona con `--protocol http2`
 
 ### 19. Agente de IA de la bandeja (desde el 17-12-2026, G-80)
-- **Estado:** Fases 0 y 1 hechas y probadas en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
+- **Estado:** Fases 0, 1 y 2 hechas y probadas en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
 - **Entrada:** `app/services/agente/orquestador.py` (fachada: `app/services/agente_bandeja.py`; rutas: `POST /agente/bandeja/siguiente`, `POST /agente/bandeja/preparar/{id}`, `GET /agente/trabajos/{id}` y `GET /agente/trabajos/{id}/evidencias`)
 - **Responsable:** Yesid (dueño)
 - **Dependencias:** módulos 1 y 2 · índice de soportes · tabla `agente_trabajos`
 - **Plan:** `docs/PLAN_AGENTE_BANDEJA.md`; prueba en el PC: `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md`
 - [x] Fase 0 — el piloto endurecido: los once hallazgos de la auditoría del piloto (A1 a A11), el modo borrador del re-análisis, la tabla de trabajos (`tests/test_services/test_agente_fase0_auditoria.py`)
 - [x] Fase 1 — núcleo del agente: herramientas de lectura, planificador, ejecutor, evidencia, resultado para Cartera y consulta del trabajo (`tests/test_services/test_agente_fase1_nucleo.py`; falta la prueba con una glosa real en el PC)
-- [ ] Fases 2 a 5 del prompt maestro (`PROMPT_AGENTE_IA_MOTOR`, sección 22)
+- [x] Fase 2 — procedencia y argumentos: plazo (MG-30), contrato de la malla, tarifa, normas vigentes, precedentes y citas inventadas; nunca acepta (MG-25) (`tests/test_services/test_agente_fase2_procedencia.py`; falta la prueba con una glosa real en el PC)
+- [ ] Fases 3 a 5 del prompt maestro (`PROMPT_AGENTE_IA_MOTOR`, sección 22)
 - **Riesgo:** nunca envía, radica ni deja nada RESPONDIDA; si el servidor de soportes no contesta, no llama a la IA
 
 ---

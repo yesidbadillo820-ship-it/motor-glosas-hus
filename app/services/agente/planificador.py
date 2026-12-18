@@ -32,8 +32,14 @@ PASOS = (
     ("leer_factura", "Ver los servicios glosados y lo que el motor no tiene de la factura."),
     ("analizar_motivo_eps", "Separar lo que alega la entidad: motivo, normas y soportes."),
     ("revisar_soportes", "Ver si el índice de soportes está listo y qué tiene la factura."),
+    ("revisar_oportunidad", "Medir el plazo de la glosa (días hábiles desde la radicación)."),
+    ("buscar_contrato", "Ver qué contrato regía para esa entidad en esa fecha."),
+    ("buscar_tarifa", "En una glosa de tarifa, comparar lo facturado con lo pactado."),
+    ("buscar_normativa", "Las normas de la causal que regían ese día (no las derogadas)."),
+    ("buscar_precedente", "Qué decidió la entidad en glosas parecidas (solo de apoyo)."),
     ("redactar_dictamen", "Escribir el borrador con el análisis completo del motor."),
     ("validar_dictamen", "Calificar el borrador: veredicto, citas y lista de chequeo."),
+    ("verificar_citas", "Buscar en el borrador artículos que no existen."),
     ("guardar_borrador", "Dejar el borrador en la bandeja de aprobación, sin pisar a nadie."),
 )
 
