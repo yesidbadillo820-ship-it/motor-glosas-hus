@@ -65,8 +65,9 @@ del 18-12». Cada cambio se comprobó en el Word y en su vista en PDF.
 
 - **Yesid:** correr el comando que quita la copia de D: (en la guía) y pegar la última línea:
   LISTO, OJO o NO SE BORRO NADA.
-- **Yesid:** guardar el informe del 18-12 en `11_INFORMES_CONSOLIDADOS` en lugar del del 17-12,
-  y llenar `[nombre]` y `[destinatario]` en la portada.
+- **El informe del 18-12:** Yesid ya lo guardó en `11_INFORMES_CONSOLIDADOS` (el de 15 páginas,
+  del 18-12). Falta llenar `[nombre]` y `[destinatario]`, lo que sigue en la nota de lo que se
+  puede subsanar (18-12).
 
 #### LO QUE SIGUE
 

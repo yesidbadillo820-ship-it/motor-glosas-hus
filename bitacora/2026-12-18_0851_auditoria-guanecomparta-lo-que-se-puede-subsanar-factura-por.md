@@ -101,8 +101,8 @@ PDF. El detalle está en la guía, en «El mismo informe, con lo que se puede su
 
 #### PENDIENTE
 
-- **Yesid:** guardar el informe de 15 páginas en `11_INFORMES_CONSOLIDADOS`, en lugar del de 14,
-  y llenar `[nombre]` y `[destinatario]` en la portada.
+- **Yesid:** llenar `[nombre]` y `[destinatario]` en la portada del informe. El de 15 páginas ya
+  está guardado en `11_INFORMES_CONSOLIDADOS` (lo confirmó el 18-12: «Ya lo guardé»).
 - **De lo de ayer:** correr el comando que quita la copia de D: (en la guía) y pegar la última
   línea.
 
