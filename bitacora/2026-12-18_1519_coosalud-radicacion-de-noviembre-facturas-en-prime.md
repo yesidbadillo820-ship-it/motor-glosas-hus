@@ -110,8 +110,35 @@ registro con el de diciembre. Con las funciones del robot se comprobó cómo lee
 - **El tiempo:** al ritmo de diciembre, unas 400 por hora con 4 ventanas, las cerca de 2.894
   tardan unas 7 a 8 horas.
 
+**Las tres rechazadas de diciembre (18-12).** Yesid pegó tres páginas del portal y pidió «sumarle
+estas tres que estan rechazadas y verificar como corregirlas y sibirlas». Ninguna está en
+noviembre. Lo que dicen las páginas:
+- **HUS589650 ya está radicada**: intento 53591, RAD-53591_20261210_145122 (10-12, 14:51),
+  pendiente de auditoría. El rechazo, el intento 53629, un minuto después, fue el paquete de la
+  **HUS589652**, con sus archivos HUS589652.xml, HUS589652.json, CUV y PDF. El portal leyó en el XML
+  la HUS589650 y en el RIPS la HUS589652. Lo que hay que corregir es el XML de la HUS589652.
+- **HUS605003 no está radicada**: intento 431914 (14-12, 19:50). Se cargó con
+  `Rips_HUS605002.json`, que es el RIPS de la HUS605002. Hay que cargarla con su propio RIPS.
+  Claude supone que se cargó a mano: el robot busca el RIPS por el número del nombre o de adentro,
+  y no tomaría ese. No está comprobado.
+- **HUS606832, nada que corregir:** el intento 541425 (16-12) quiso responder la devolución
+  DEV-81983 de la HUS585908 con el paquete de la HUS606832. El portal pide la misma factura, o
+  refacturar. La HUS606832 ya está radicada: el 202175, del 11-12, y el 540332, del 16-12, están
+  pendientes de auditoría. El 540331, también del 16-12, fue devuelto, y su devolución se respondió
+  el 17-12. La devolución de la HUS585908 se respondió el 17-12 (747557, pendiente de auditoría).
+  Ojo: la HUS606832 tiene tres radicaciones.
+- **El robot hoy no vuelve a mandar lo que el portal rechazó.** `solo_acuse` da RECHAZADA y no
+  sigue, aunque se use `--reintentar-rechazadas`: esa opción solo cambia la lista local.
+- Se le dio `revisar_rechazadas.py`, que solo lee. Usa `buscar_facturas`, `armar_factura` y
+  `que_es_por_dentro` del robot, y dice de qué factura es por dentro cada XML, RIPS y CUV de esas
+  carpetas. También muestra los archivos que por dentro son de esas facturas y están en otra
+  carpeta. Se probó con carpetas inventadas: encontró el XML cambiado y el RIPS sin número en el
+  nombre.
+
 #### PENDIENTE
 
+- **Yesid:** correr `revisar_rechazadas.py` (comando del chat) y pegar lo que sale; decidir si
+  las corregidas se suben a mano o se adapta el robot para que vuelva a mandar las rechazadas.
 - **Yesid:** correr el robot sobre noviembre con el comando del chat (PowerShell, sesión normal,
   sin administrador):
   - en la pregunta de las notas, marcar OK-C-DGH y OKDGH;
