@@ -63,15 +63,18 @@ def _cerrar_los_que_se_cayeron(db, glosa_id: int) -> int:
     return cerrados
 
 
-def reclamar(db, glosa: GlosaRecord, usuario, *, modo: str) -> Optional[AgenteTrabajoRecord]:
+def reclamar(
+    db, glosa: GlosaRecord, usuario, *, modo: str, clave: Optional[str] = None
+) -> Optional[AgenteTrabajoRecord]:
     """El trabajo nuevo de la glosa, ya guardado y activo, o None si otro trabajo activo
-    la tiene reclamada. Guarda aquí, ANTES de tocar la glosa: la reclamación tiene que
-    verse desde los otros procesos."""
+    la tiene reclamada (o si esa persona ya usó esa clave). Guarda aquí, ANTES de tocar
+    la glosa: la reclamación tiene que verse desde los otros procesos."""
     _cerrar_los_que_se_cayeron(db, glosa.id)
     trabajo = AgenteTrabajoRecord(
         glosa_id=glosa.id,
         usuario_id=getattr(usuario, "id", None),
         usuario_email=(getattr(usuario, "email", None) or "")[:200] or None,
+        clave_idempotencia=clave or None,
         modo=modo,
         estado=EstadoTrabajo.RECIBIDO.value,
         activo=1,
@@ -85,6 +88,21 @@ def reclamar(db, glosa: GlosaRecord, usuario, *, modo: str) -> Optional[AgenteTr
         db.rollback()
         return None
     return trabajo
+
+
+def el_de_la_clave(db, usuario, clave: Optional[str]) -> Optional[AgenteTrabajoRecord]:
+    """El trabajo que esa persona ya pidió con esa clave (Fase 7, sección 18 del prompt
+    maestro), o None. La clave de otra persona no le devuelve nada a esta."""
+    if not clave:
+        return None
+    return (
+        db.query(AgenteTrabajoRecord)
+        .filter(
+            AgenteTrabajoRecord.usuario_id == getattr(usuario, "id", None),
+            AgenteTrabajoRecord.clave_idempotencia == clave,
+        )
+        .first()
+    )
 
 
 def pasar(trabajo: AgenteTrabajoRecord, nuevo: EstadoTrabajo, pasos: list[dict]) -> None:

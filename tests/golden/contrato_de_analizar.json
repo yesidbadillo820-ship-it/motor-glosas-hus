@@ -341,6 +341,14 @@
             "tipo": "Optional[bool]",
             "obligatorio": false,
             "por_defecto": false
+          },
+          "plan_del_agente": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null,
+            "limites": {
+              "max_length": 4000
+            }
           }
         },
         "campos_que_no_conoce": "ignore",

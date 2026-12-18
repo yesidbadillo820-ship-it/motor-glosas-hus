@@ -90,6 +90,13 @@ class GlosaInput(BaseModel):
     usar_pdf_nativo_soportes: Optional[bool] = Field(
         default=False, description="Lectura PDF avanzada de soportes (más caro, más preciso)"
     )
+    # 18-12-2026 (Fase 7 del agente): lo que el agente ya comprobó con las fuentes del
+    # motor, para el pedido a la IA. Solo lo llena el agente (`_reanalizar_impl`).
+    plan_del_agente: Optional[str] = Field(
+        default=None,
+        max_length=4000,
+        description="Plan de la defensa que comprobó el agente (solo lo usa el agente)",
+    )
 
     @field_validator("etapa")
     @classmethod

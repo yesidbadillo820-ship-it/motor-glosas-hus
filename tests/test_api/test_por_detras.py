@@ -13,6 +13,7 @@ conexión y se deshacen el uno al otro lo que guardan.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import shutil
@@ -509,6 +510,26 @@ class TestElRegistro:
         registro.puede_empezar("a@b")  # ya terminó el suyo
         registro.reiniciar_para_pruebas()
 
+    def test_la_clave_encuentra_el_mismo_pedido(self):
+        """18-12-2026 (Fase 7 del agente): el pedido con la misma clave, de la misma persona
+        y por la misma ruta, siga corriendo o ya haya terminado. Nada para otra persona,
+        otra ruta, otra clave o sin clave."""
+        registro.reiniciar_para_pruebas()
+        ruta = "/agente/bandeja/siguiente"
+        t = registro.nuevo("a@b", "POST", ruta, clave="clave-0001")
+        assert registro.el_de_la_clave("a@b", "POST", ruta, "clave-0001") is t
+        assert registro.el_de_la_clave("c@d", "POST", ruta, "clave-0001") is None
+        assert (
+            registro.el_de_la_clave("a@b", "POST", "/agente/glosas/1/analizar", "clave-0001")
+            is None
+        )
+        assert registro.el_de_la_clave("a@b", "POST", ruta, "clave-0002") is None
+        assert registro.el_de_la_clave("a@b", "POST", ruta, None) is None
+        registro.terminar(t.id, 200, [], b"{}")
+        assert registro.el_de_la_clave("a@b", "POST", ruta, "clave-0001") is t
+        assert registro.nuevo("a@b", "POST", ruta).clave is None
+        registro.reiniciar_para_pruebas()
+
 
 def test_la_capa_va_pegada_a_las_rutas():
     """Declarada primero: Starlette la deja como la más cercana a las rutas.
@@ -961,3 +982,98 @@ async function fetch(url, o){
         assert "No se pudo armar el archivo" in r["caja"]
         assert f"error {estado}" in r["caja"] and dice in r["caja"]
         assert "Unexpected token" not in r["caja"] and "JSON" not in r["caja"]
+
+
+class TestLaClaveDelAgente:
+    """18-12-2026 (Fase 7 del agente, sección 18 del prompt maestro): «repetir la misma
+    petición devuelve el mismo trabajo, no crea otro».
+
+    Las rutas del agente corren siempre por detrás, con un trabajo por persona. El pedido
+    repetido (la pantalla no alcanzó a recibir la respuesta y la persona volvió a oprimir)
+    recibía el 409 antes de llegar a la ruta, y la pantalla perdía la respuesta del primero.
+    Ahora, con la misma clave, se engancha a ese trabajo y baja su respuesta."""
+
+    RUTA = "/agente/bandeja/siguiente"
+    CLAVE = {"Idempotency-Key": "pedido-de-prueba-0001"}
+
+    @staticmethod
+    def _agente_lento(monkeypatch):
+        from app.services import agente_bandeja as svc
+
+        soltar = threading.Event()
+        pedidos = []
+
+        async def lento(db, usuario, *, alcance="mias", clave=None):
+            pedidos.append((usuario.email, clave))
+            await asyncio.to_thread(soltar.wait, 30)
+            return {
+                "estado": "lista_para_revision",
+                "mensaje": "Listo para revisar.",
+                "resultado": {"trabajo_id": 7},
+            }
+
+        monkeypatch.setattr(svc, "preparar_siguiente", lento)
+        return soltar, pedidos
+
+    def test_el_mismo_pedido_se_engancha_corra_o_haya_terminado(self, cliente, monkeypatch):
+        soltar, pedidos = self._agente_lento(monkeypatch)
+        try:
+            uno = cliente.post(self.RUTA, headers={**YESID, **self.CLAVE})
+            otra_vez = cliente.post(self.RUTA, headers={**YESID, **self.CLAVE})
+            assert uno.status_code == otra_vez.status_code == 202, otra_vez.text
+            tid = uno.json()["trabajo_id"]
+            assert otra_vez.json() == {"trabajo_id": tid, "estado": "en_curso"}
+            assert registro.en_curso() == 1
+            # Otro pedido de la misma persona sigue con el 409 de siempre: uno por persona.
+            otra_clave = {"Idempotency-Key": "pedido-de-prueba-0002"}
+            assert cliente.post(self.RUTA, headers={**YESID, **otra_clave}).status_code == 409
+            assert cliente.post(self.RUTA, headers=YESID).status_code == 409
+            # La misma clave en otra persona no se engancha al trabajo ajeno.
+            ajeno = cliente.post(self.RUTA, headers={**OTRO, **self.CLAVE})
+            assert ajeno.status_code == 202
+            assert ajeno.json()["trabajo_id"] != tid
+        finally:
+            soltar.set()
+        _esperar(cliente, tid)
+        _esperar(cliente, ajeno.json()["trabajo_id"], cabeceras=OTRO)
+        # Ya terminó: el mismo pedido todavía se engancha y baja la misma respuesta.
+        despues = cliente.post(self.RUTA, headers={**YESID, **self.CLAVE})
+        assert despues.status_code == 202
+        assert despues.json()["trabajo_id"] == tid
+        r = cliente.get(f"/por-detras/{tid}/respuesta", headers=YESID)
+        assert r.json()["resultado"] == {"trabajo_id": 7}
+        # El agente corrió una vez por persona, con la clave que mandó la pantalla.
+        assert sorted(pedidos) == [
+            ("aud@hus.gov.co", "pedido-de-prueba-0001"),
+            ("otro@hus.gov.co", "pedido-de-prueba-0001"),
+        ]
+
+    def test_dos_iguales_casi_a_la_vez_dan_un_solo_trabajo(self, cliente, monkeypatch):
+        """El otro ya había empezado cuando este miró: el cupo de uno por persona lo
+        frena, y entonces se engancha al otro en vez de contestar el 409."""
+        ya = registro.nuevo("aud@hus.gov.co", "POST", self.RUTA, clave="pedido-de-prueba-0001")
+        original = registro.el_de_la_clave
+        vistas = []
+
+        def la_primera_no_lo_ve(*args):
+            vistas.append(args)
+            return None if len(vistas) == 1 else original(*args)
+
+        monkeypatch.setattr(registro, "el_de_la_clave", la_primera_no_lo_ve)
+        r = cliente.post(self.RUTA, headers={**YESID, **self.CLAVE})
+        assert r.status_code == 202, r.text
+        assert r.json()["trabajo_id"] == ya.id
+        assert len(vistas) == 2
+        registro.terminar(ya.id, 200, [], b"{}")
+
+    def test_una_clave_que_no_sirve_no_se_usa(self):
+        from app.core.por_detras import _clave_de_idempotencia
+
+        def pedido(valor: bytes) -> dict:
+            return {"headers": [(b"idempotency-key", valor)]}
+
+        assert _clave_de_idempotencia(pedido(b"pedido-de-prueba-0001")) == "pedido-de-prueba-0001"
+        assert _clave_de_idempotencia(pedido(b"corta")) is None
+        assert _clave_de_idempotencia(pedido(b"con espacios 123")) is None
+        assert _clave_de_idempotencia(pedido(b"x" * 101)) is None
+        assert _clave_de_idempotencia({"headers": []}) is None
