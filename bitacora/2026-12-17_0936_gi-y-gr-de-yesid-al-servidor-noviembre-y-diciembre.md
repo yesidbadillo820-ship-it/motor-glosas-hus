@@ -719,6 +719,13 @@ tabla de arriba, de las que no hay rastro de respuesta. Todas las carpetas de su
 en el PC ya están en el servidor; faltan solo las 4 que no están en el PC (5781, 5782, 5794 y
 5795).
 
+**PPL y POSITIVA, primer intento (18-12, 12:07).** Yesid corrió `MIS_GI_PENDIENTES.py
+--aplicar --sin-control --solo GI-33-5782-2026 GI-33-5794-2026` y subió el ZIP. Las dos salieron
+«NO ESTA EN EL PC» y no se subió nada. En su PC no hay carpeta ni ZIP de esos GI, y el motor
+sigue con 22 radicadas con GI suyo, sin la 577048 ni la 573099. Falta el paso de la Bandeja:
+«Marcar radicada» con el GI y la evidencia, que es el que arma `Documentos\<GI>`. El control
+no cambió: 890 con GI y 5 sin GI.
+
 *De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
 las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
 uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
