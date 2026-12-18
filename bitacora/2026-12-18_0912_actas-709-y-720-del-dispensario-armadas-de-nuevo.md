@@ -131,8 +131,9 @@ hoja se ve al abrir el PDF. Lo copiado, por el número que le puso el bloque:
   renglón 1291. De la 412682 y la 437218 no salió ninguna nota;
 - el número del nombre del PDF es el interno del DGH, no el de la DIAN
   (`tools/renombrar_y_organizar_notas.py`). La 244684 de la 720 también.
-- **Ojo:** 13 de esas 44 facturas volvieron a tener nota en junio, en el lote
-  V2 (notas 311xxx). De la HUS428425 está comprobado: la bitácora del 25-11
+- **Ojo:** 13 de esas 44 facturas están en el lote V2 de junio: 12 con nota
+  nueva (311xxx) y la HUS440328, que allí figura sin número de nota. De la
+  HUS428425 está comprobado: la bitácora del 25-11
   dice que sus notas de febrero, la 302004 y la 302005 de la DIAN, se
   reversaron el 22-06-2026 con las notas débito 311200 y 311201, por falta de
   CUV, y que la reemplazó la 311203. Que la 245105 y la 245106 del DGH sean esas
