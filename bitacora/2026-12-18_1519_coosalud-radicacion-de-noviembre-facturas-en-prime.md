@@ -37,18 +37,53 @@ y pidió: «primero necesito identificar si todas esas facturas estan en
 - **Privacidad:** el Excel de Yesid y el programa quedaron en el espacio de trabajo de la sesión.
   No van al repositorio, porque trabajan con datos reales de un solo auditor (ítem 10).
 
+**La corrida en el PC (18-12, 15:22).** Yesid la corrió y subió lo que salió.
+- **No encontró el Excel.** En el PC se llama `Radicacion coosalud noviembre.xlsx`, con espacios,
+  y está en la misma carpeta COOSALUD, no en Descargas. Así que sacó solo el inventario de
+  `\\prime`: 3.844 carpetas, 31.028 archivos y 2.924 carpetas de factura, en 19 segundos y sin
+  errores.
+- **El cruce se hizo en la nube**, con ese inventario y el Excel que Yesid había subido. Se usó
+  el mismo programa, con un lector del inventario. Del inventario salen 3.842 carpetas: las 2 que
+  faltan están vacías. Las carpetas de factura son las mismas 2.924.
+- **Resultado:**
+  - **2.910 de las 2.914 tienen su carpeta**: KARIN 1.026, LILIANA 977 y SOFIA 907. Las 2.910 están
+    en la carpeta ENV de su consecutivo, y los 304 consecutivos tienen su carpeta ENV. Queda
+    comprobado que el número del ENV es el consecutivo de radicación de DGH.
+  - **4 no tienen carpeta** ($8.848.272): HUS579214, HUS579398, HUS580286 y HUS581331, las 4 del
+    consecutivo 238293. Su carpeta `SOFIA\ENV-238293-ok-c-dgh` solo trae `Thumbs.db` y
+    `Vco - Cuentas Médicas.pdf`, sin IMG ni RIPS.
+  - **14 están dos veces**, todas en `LILIANA\ENV-238594-OKDGH`. En `IMG\HUSnnn` solo está el XML,
+    y en `Nueva carpeta\HUSnnn` están los 7 archivos. Esa carpeta del ENV trae además un
+    `Acta Radicacion RAD-80_20241011_145952.pdf`, que es de 2024.
+  - **3 tienen la FEV con el nombre mal escrito:**
+    - `FEV _900006037_HUS573434.pdf`;
+    - `FEV900006037_HUS577751.pdf`;
+    - `FEV-900006037_HUS579475.pdf`.
+
+    El robot lo corrige (CO-38).
+  - **A la HUS581247 le falta el XML, y a la HUS581442 el CUV.**
+  - Ninguna tiene acuse en `\\prime`, y no hay carpetas de factura que no estén en el Excel.
+- **Lo que se entregó:** `FACTURAS_EN_PRIME_COOSALUD_NOVIEMBRE_20261218_152638.xlsx`, con la hoja
+  ARREGLAR al principio (las 23, con qué pasa y qué hacer). Las demás hojas son RESUMEN, TODAS,
+  NO_ESTAN, EN_DOS_O_MAS y SOLO_EN_PRIME.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): bajar
-  `cruce_prime_coosalud_noviembre.py` a Descargas, correr el comando del chat y pegar el
-  resumen. El comando busca el programa y el Excel en Descargas, Documentos y Escritorio.
+- **El equipo:**
+  - armar las carpetas de las 4 del ENV-238293;
+  - dejar una sola carpeta para cada una de las 14 del ENV-238594;
+  - conseguir el XML de la HUS581247 y el CUV de la HUS581442.
+- **Yesid:** decir qué sigue con las de noviembre.
 
 #### LO QUE SIGUE
 
-- Con el resumen de verdad: decir cuáles faltan y dónde buscarlas. Si faltan, mirar también las
-  carpetas de octubre y de diciembre, porque casi todas las facturas son de octubre.
-- Después, lo que Yesid pida para radicar las de noviembre con el robot de COOSALUD (CO-34 a
-  CO-45).
+- Si Yesid lo pide, buscar las 4 en las demás carpetas de `\\prime\RADICACION_2026`, por si
+  quedaron en otro mes.
+- Lo que Yesid pida para radicar las de noviembre con el robot de COOSALUD (CO-34 a CO-45). El
+  robot lee la carpeta de noviembre si se le da con `--carpeta`, porque su carpeta por defecto es
+  la de diciembre.
+- Si el programa se vuelve a correr, el Excel se le pasa desde la carpeta COOSALUD:
+  `Radicacion coosalud noviembre.xlsx`.
 
 #### CHANGELOG
 
