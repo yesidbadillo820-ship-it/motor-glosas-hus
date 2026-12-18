@@ -135,7 +135,12 @@ lectura mostró las fichas de cada factura en la base del PC:
   «de 40».
 - **Prueba 4, con la HUS0000580908 (CAPRESOCA):** el agente responde la entidad completa,
   ahora que la Fase 7 está en el PC.
-- **La HUS0000570942:** que Yesid diga si la subió a SIS el 01-12.
+- **La HUS0000570942 (SEGUROS DEL ESTADO):** Yesid, 18-12: «la 570942 sí la subí a SIS el
+  01-12». Su GI es el GI-33-5795-2026: el 09-12 dijo «5795 seguros»
+  (`bitacora/2026-12-09_0939_los-gi-de-yesid-en-el-control-de-noviembre.md`). Falta
+  marcarla en el motor con «Ya las radiqué: marcarlas con un GI» (pestaña «Por entidad» de
+  «Radicar respuestas a glosas»): ese GI, la fecha 01/12/2026 y la evidencia de SIS. Después,
+  `POR_VENCER.cmd --factura HUS0000570942` debe decir «YA ESTÁ RADICADA».
 - **Sigue sin arreglo la causa de fondo:** «Analizar glosa» de una factura de varios códigos
   hace una ficha aparte aunque la del libro ya esté en el motor. Con P-343 ya no deja la
   glosa corriendo. Las dos fichas sí se siguen sumando en las cuentas de plata hasta que
