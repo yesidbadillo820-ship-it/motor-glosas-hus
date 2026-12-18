@@ -831,9 +831,10 @@ conexiones.
     GI-33-5794-2026`, primero el ensayo.
   - ~~PPL~~: completa en el servidor (13:24).
   - **POSITIVA, por completar:**
-    1. abrir el `ESTADO DE GLOSA INICIAL HUS573099.pdf`; si muestra la respuesta del 01-12,
-       agregarlo con «Carpeta del GI» de la ficha (GI-33-5794-2026), que arma también el PDF
-       del GI;
+    1. ~~abrir el `ESTADO DE GLOSA INICIAL HUS573099.pdf`~~. Yesid lo miró, y a la pregunta
+       de si muestra la respuesta del 01-12 contestó «Sí, del 01-12» (18-12). Cuadra con el
+       control. Falta agregarlo con «Carpeta del GI» de la ficha (GI-33-5794-2026), que arma
+       también el PDF del GI;
     2. subir lo nuevo con `MIS_GI_PENDIENTES.py --aplicar --sin-control --solo
        GI-33-5794-2026 --completar GI-33-5794-2026`;
     3. si el estado del portal dice otra fecha, o no está, decide Yesid.
