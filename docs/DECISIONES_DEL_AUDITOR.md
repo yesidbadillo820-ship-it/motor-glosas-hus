@@ -11893,6 +11893,26 @@ está en `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-malte
       2009. Su respuesta fue el segundo mensaje citado arriba.
 
   *(17-12-2026 · chat de ese día · `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-maltego.md`)*
+- **IV-05 · Se conecta un buscador en internet de pago: Brave Search, con la clave de
+  Yesid.** Claude le explicó que lo único que agregaría mucho más para personas era buscar
+  en todo internet, y que eso solo se puede con un buscador de pago, como Brave, desde unos
+  US$5 al mes y con tarjeta. Yesid, 18-12-2026: «Conecte el buscador». → *Sin preguntar:* la
+  consulta «Lo que dice internet de este dato» está en la herramienta, y la clave la pone él
+  en el panel «Buscador en internet».
+  - *Lo exige Brave* (condiciones de la API, sección 3(b), versión del 1-9-2026): sus
+    resultados no se guardan. Se ven en el mapa con borde punteado, pero no van a la
+    investigación guardada ni al Excel.
+  - *Lo propuso Claude:*
+    - la clave queda solo en su PC, en el archivo `NO_COMPARTIR_clave_buscador_brave.txt`
+      de la carpeta de investigaciones o en la variable de entorno `BRAVE_SEARCH_API_KEY`.
+      Nunca va al chat, al repositorio ni al registro;
+    - antes de guardarla, la herramienta la prueba con una búsqueda;
+    - en «Investigar todo», el buscador corre solo en el punto de partida, para no gastar
+      el cupo;
+    - en lo que traen las páginas se tapan los correos, los teléfonos y los números de
+      documento de quien no se buscó.
+
+  *(18-12-2026 · chat de ese día · `bitacora/2026-12-17_1502_investigador-de-vinculos-en-la-linea-de-maltego.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

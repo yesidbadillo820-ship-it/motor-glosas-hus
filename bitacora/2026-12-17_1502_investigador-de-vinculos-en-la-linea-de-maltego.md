@@ -469,9 +469,66 @@ Huella: empieza por `47a6a0ee9ccb`. Probado:
 - en vivo, COOSALUD EPS completo (40 consultas, 15 puntos nuevos y ninguna alarma falsa), y
   www.coosalud.com y www.python.org contra el DNS real.
 
+**Versión 2026-12-18.2: el buscador en internet (18-12).** Claude le ofreció a Yesid buscar en
+todo internet con un buscador de pago, Brave, desde unos US$5 al mes y con tarjeta. Él
+contestó: «Conecte el buscador». Es la decisión IV-05 de `docs/DECISIONES_DEL_AUDITOR.md`.
+- **Lo que se revisó antes de conectarlo**, en la documentación y las condiciones de Brave:
+  - el plan «Search» cuesta US$5 por cada 1.000 búsquedas y trae US$5 de crédito gratis al
+    mes, unas 1.000 búsquedas. Pide tarjeta;
+  - las condiciones (sección 3(b), versión del 1-9-2026) no dejan guardar los resultados,
+    salvo lo que el programa necesita mientras corre;
+  - la clave se manda en la cabecera X-Subscription-Token;
+  - desde el contenedor, api.search.brave.com responde; con una clave inventada contesta
+    «SUBSCRIPTION_TOKEN_INVALID».
+- **Lo que hace:**
+  - la consulta «Lo que dice internet de este dato» busca, entre comillas para que sea exacto,
+    el nombre de una persona o una organización, un correo, un usuario, un teléfono, una
+    frase o un documento. Para un dominio, busca lo que otros sitios dicen de él. Trae hasta
+    20 páginas, de Colombia y en español;
+  - la clave se pone en el panel izquierdo, en «Buscador en internet». Antes de guardarla se
+    prueba con una búsqueda. Queda en `NO_COMPARTIR_clave_buscador_brave.txt`, en la carpeta
+    de investigaciones, o en la variable de entorno BRAVE_SEARCH_API_KEY. No vuelve a la
+    página ni va al registro, y se puede quitar;
+  - los resultados se ven en el mapa con borde punteado. No se guardan en la investigación
+    ni en el Excel, y al guardar se dice cuántos no fueron;
+  - si una página ya estaba en el mapa por otra consulta, no se le mezclan los datos del
+    buscador;
+  - en lo que dicen las páginas se tapan los correos, los teléfonos y los números de
+    documento, menos el dato que se buscó. La plata y las fechas se dejan;
+  - en «Investigar todo» corre solo en el punto de partida, para no gastar el cupo;
+  - los errores de Brave se dicen en palabras: clave no válida, falta de pago, plan, límite.
+- **Otro arreglo, por la pantalla de las 8:40.** Yesid volvió a correr «Investigar todo»
+  desde gmail.com, y todo salió de Google otra vez. Para un correo gratuito (gmail.com,
+  hotmail.com…), el botón y la pregunta ahora dicen que lo que salga es del servicio de
+  correo, no de la persona, y que para la persona se arranca desde el correo o desde su
+  nombre.
+
+Huella: empieza por `f87b4039aa10`. Trae 49 consultas. Probado:
+- 120 pruebas sin internet (14 nuevas);
+- 14 daños a propósito nuevos (9 los notan las pruebas y 5 la prueba en Chromium), más los 42
+  de antes: notados los 56;
+- en Chromium, en modo de prueba:
+  - conectar y quitar la clave, que no queda en la página, buscar y el borde punteado;
+  - que lo del buscador no se guarde ni en la investigación ni en el Excel, y que no se mezcle;
+  - que en la cadena corra una sola vez, y el aviso de gmail.com;
+  - además, las pruebas de las versiones anteriores;
+- en vivo, contra Brave, con una clave inventada: la herramienta no la guardó, dijo «la clave
+  no es válida» y la clave no salió en ningún aviso;
+- **no probado:** una búsqueda de verdad, que necesita la clave de Yesid. La primera la hace
+  él en su PC.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión 2026-12-18.1 en
+- **Yesid:** crear la clave de Brave:
+  1. registrarse en api-dashboard.search.brave.com y confirmar el correo;
+  2. en «Plans», escoger el plan «Search» y poner la tarjeta;
+  3. en «API Keys», «Add API Key», y copiarla;
+  4. ponerla en la herramienta, en el panel izquierdo, «Buscador en internet», «Conectar».
+
+  La clave no se pega en el chat. Después, probar con su nombre (como Persona) y con su
+  correo, y mandar la pantalla. Si la red del hospital bloquea api.search.brave.com, el aviso
+  lo dice: hay que pedirle a Sistemas que la permita.
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión 2026-12-18.2 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 - **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales». Sirven
@@ -498,14 +555,16 @@ Huella: empieza por `47a6a0ee9ccb`. Probado:
   - los estados financieros de las empresas (Superintendencia de Sociedades, en
     datos.gov.co): es una base muy grande que se cortó desde el contenedor; hay que probar la
     consulta por NIT antes de agregarla;
-  - una búsqueda en internet adentro del mapa solo es posible con un buscador de pago (Brave,
-    con tarjeta): eso lo decide Yesid.
+  - con la primera búsqueda de verdad en el buscador (Brave), revisar que lo que trae y lo
+    que tapa estén bien. Si Yesid quiere guardar lo que trae, eso pide otro plan de Brave,
+    con derecho a guardar los resultados. Lo decide él.
 - Si va a quedar para el área, pasarlo a un repositorio con sus pruebas. No es del Motor de
   Glosas; dónde vive lo decide Yesid.
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .10 y
-  2026-12-18.1), entregado por el chat, con sus 106 pruebas en el borrador del chat.
-- `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .10,
+  2026-12-18.1 y 2026-12-18.2), entregado por el chat, con sus 120 pruebas en el borrador del
+  chat.
+- `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-05 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
