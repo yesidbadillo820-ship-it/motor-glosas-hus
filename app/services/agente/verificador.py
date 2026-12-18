@@ -85,10 +85,17 @@ def verificar(
     advertencias: list[str] = []
 
     if v.get("veredicto") == "NO_LISTO":
-        bloqueos.append(
-            f"El motor calificó el borrador NO LISTO ({v.get('motivos', 0)} motivo(s)): "
-            "corrija lo que dice la ficha antes de liberarlo."
-        )
+        textos = [str(t) for t in (v.get("motivos_texto") or []) if t]
+        if textos:
+            bloqueos.append(
+                f"El motor calificó el borrador NO LISTO: {'; '.join(textos)}. Corríjalo en "
+                "«Corregir a mano»; si el escrito está bien así, use «Aprobar igual»."
+            )
+        else:
+            bloqueos.append(
+                f"El motor calificó el borrador NO LISTO ({v.get('motivos', 0)} motivo(s)): "
+                "corrija lo que dice la ficha antes de liberarlo."
+            )
     for cita in citas_inventadas or []:
         bloqueos.append(
             f"Cita el artículo {cita.get('articulo')} de {cita.get('norma')}, que no existe."
@@ -133,20 +140,32 @@ def verificar(
     return {"bloqueos": bloqueos, "advertencias": advertencias}
 
 
-def revisar_ahora(db, glosa, usuario) -> dict[str, list[str]]:
+def revisar_ahora(db, glosa, usuario, *, con_motivos: bool = False) -> dict[str, list[str]]:
     """El verificador sobre lo que la glosa tiene guardado ahora (Fase 4).
 
     Lo corre la aprobación: entre el trabajo y el clic la persona pudo corregir el escrito
     a mano, y se aprueba lo que hay, no lo que había. Usa las mismas lecturas del trabajo
     (la glosa, sus conceptos, la calificación del motor y las citas), sin IA y sin guardar
     nada. Lo aceptado que está guardado no frena: si cambió, lo cambió una persona."""
+    from app.services import veredicto_guardado
     from app.services.agente import fuentes, herramientas
 
     ctx = herramientas.Contexto(db=db, glosa=glosa, usuario=usuario)
+    validacion = herramientas.validar_dictamen(ctx)
+    if con_motivos and validacion.get("veredicto") == "NO_LISTO":
+        # 18-12-2026: la ventana dice cuál es el motivo, no solo cuántos. Solo en lo que
+        # se ve y no se guarda (la aprobación); el trabajo guarda la cuenta (A4).
+        validacion = {
+            **validacion,
+            "motivos_texto": herramientas._motivos_en_palabras(
+                (veredicto_guardado.leer(glosa) or {}).get("motivos"),
+                getattr(glosa, "paciente", None),
+            ),
+        }
     return verificar(
         borrador={"dictamen": glosa.dictamen, "valor_aceptado": glosa.valor_aceptado},
         glosa=herramientas.leer_glosa(ctx),
         factura=herramientas.leer_factura(ctx),
-        validacion=herramientas.validar_dictamen(ctx),
+        validacion=validacion,
         citas_inventadas=fuentes.verificar_citas(ctx).get("no_existen") or [],
     )

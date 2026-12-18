@@ -70,7 +70,7 @@ async def test_login_fallido_se_logea_warning(db, caplog):
 
     caplog.set_level(logging.WARNING, logger="motor_glosas")
     with pytest.raises(HTTPException) as exc:
-        await login_for_access_token(
+        login_for_access_token(
             request=_request_real(),
             form_data=_FakeForm("auditor@hus.com", "wrong-pass"),
             totp=None,
@@ -88,7 +88,7 @@ async def test_login_exitoso_se_logea_info(db, caplog):
     from app.api.routers.auth_router import login_for_access_token
 
     caplog.set_level(logging.INFO, logger="motor_glosas")
-    resp = await login_for_access_token(
+    resp = login_for_access_token(
         request=_request_real(),
         form_data=_FakeForm("auditor@hus.com", "Pass1234!"),
         totp=None,

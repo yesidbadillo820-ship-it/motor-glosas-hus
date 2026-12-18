@@ -388,7 +388,17 @@ def test_la_descarga_sin_confirmar_que_abre_completa_se_lee_como_un_excel(
         f"{chrome} › CUENTAS › renglón 2 › No. FACTURA (de facturas)"
         in (d["hojas de cálculo, textos o correos que la traen"])
     )
-    assert "ESTADO: AUDITADA" in d["qué dicen esos renglones (los 3 primeros)"]
+    # 18-12-2026: lo que dice su renglón se mira en la hoja que trae todos los renglones.
+    # «Los 3 primeros» de la hoja Glosadas son los de los primeros archivos en orden de
+    # nombre, como en el PC: ahí esta descarga va cuarta, después de 121101…, acuse.eml y
+    # relacion.csv, que también nombran la 150000. Antes esto pasaba aquí solo por el orden
+    # del disco, y en el CI de GitHub caía (PR #1572).
+    renglones = [
+        (f["archivo"], f["hoja"], f["renglón"], f["lo que dice el renglón"])
+        for f in hojas["En_las_hojas"]
+        if f["archivo"] == chrome and f["factura"] == "150000"
+    ]
+    assert renglones == [(chrome, "CUENTAS", 2, "No. FACTURA: 150000 | ESTADO: AUDITADA")]
     a = _glosada(hojas, "139632")
     assert "Sin confirmar" not in (a["otros archivos con su número en el nombre"] or "")
     fila = next(f for f in hojas["Descargas_sin_confirmar"] if f["archivo"] == chrome)
@@ -431,10 +441,19 @@ def test_la_que_abre_pero_le_falta_un_pedazo_se_dice_para_volver_a_bajarla(tmp_p
 
 def test_lo_muy_grande_de_adentro_de_un_zip_se_lee_por_partes(tmp_path, ocr, monkeypatch):
     """Lo de adentro de un ZIP que pasa del tope de la memoria no se carga entero: se lee por
-    partes. En el PC hay 15,8 GB de memoria y varios procesos leyendo a la vez."""
+    partes. En el PC hay 15,8 GB de memoria y varios procesos leyendo a la vez.
+
+    18-12-2026: el CSV de adentro lleva un contenido propio. Antes era idéntico, byte por
+    byte, a `relacion.csv` del NAS, y la herramienta lee una sola vez lo que es idéntico
+    (los agrupa por su huella). Cuál de los dos se leía dependía del orden en que el disco
+    listaba los archivos: aquí salía el del ZIP, y en el CI de GitHub el suelto, y la prueba
+    caía sin que nada estuviera mal (PR #1572, corrida 50355881085)."""
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("ANEXOS/relacion_grande.csv", "FACTURA;ESTADO\r\n150000;RECIBIDA\r\n")
+        z.writestr(
+            "ANEXOS/relacion_grande.csv",
+            "FACTURA;ESTADO\r\n150000;RECIBIDA EN EL ZIP DE ANEXOS\r\n",
+        )
     destino, tessdata, _nas = _con_el_nas(tmp_path, {"anexos.zip": b.getvalue()})
     assert _correr(destino, tessdata, "--demas") == 0
     monkeypatch.setattr(qo.rc, "TOPE_EN_MEMORIA", 10)

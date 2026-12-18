@@ -19,8 +19,15 @@ import unicodedata
 from collections import Counter
 
 
+# Un folio o una página escritos en el documento. 18-12-2026 (primer lote real del
+# agente, HUS0000568218): también con dos puntos, «N°», «Nº», «Nro.», «#» o «Fol.»
+# antes del número («Folio: 369», «FOLIO N° 362»), como los imprime una historia
+# clínica. Antes solo se reconocían «FOLIO 369» y «FOLIO NO. 369», mientras que
+# el escrito sí se revisaba con «N°»: el folio que la historia trae así salía
+# como inventado. El número va entero: de «126232» no se toma «1262».
 _PATRON_FOLIO = re.compile(
-    r"(?:folio|fl\.?|hoja|página|pagina|pág\.?|pag\.?)\s*(?:no?\.?|número|num\.?)?\s*(\d{1,4})",
+    r"(?:folio|fol\.|fl\.?|hoja|página|pagina|pág\.?|pag\.?)\s*"
+    r"(?:(?:n[oº°]?|nro|n[uú]m(?:ero)?)\.?\s*)?[:#]?\s*(\d{1,6})(?!\d)",
     re.IGNORECASE,
 )
 _PATRON_FECHA = re.compile(r"\b(\d{1,2})[/\-\.](\d{1,2})[/\-\.](\d{2,4})\b")
@@ -148,26 +155,45 @@ _PALABRA_FOLIO = r"(?:folios?|fls?\.|hojas?|p[áa]ginas?|p[áa]gs?\.|pags?\.)"
 # pantalla del auditor de avisos que no puede atender.
 _PATRON_FOLIO_CITADO = re.compile(
     r"\b" + _PALABRA_FOLIO + r"\s*(?:nros?\.?|n[oº°]s?\.?|n[uú]meros?|nums?\.?)?\s*"
-    r"(\d{1,4}(?:\s*(?:,|y|a|al|-|–|—|hasta)\s*\d{1,4})*)",
+    r"(\d+(?:\s*(?:,|y|a|al|-|–|—|hasta)\s*\d+)*)",
+    re.IGNORECASE,
+)
+
+# Una fecha o una hora no es un folio. 18-12-2026 (primer lote real del agente,
+# HUS0000571992): el prompt le pide a la IA el documento, la página y la fecha de
+# cada dato, y la IA escribe «(DQX_….PDF, PÁG. 1, 9/09/2026)». La lista de folios
+# seguía después de la coma y tomaba el 9 del día como el folio 9; como la página 9
+# no estaba en lo leído, el escrito salía con «FOLIO INVENTADO», el quality gate lo
+# hacía reescribir y quedaba NO LISTO por un folio que nunca citó. Antes de buscar
+# los folios, las fechas y las horas se cambian por una palabra.
+_FECHA_U_HORA = re.compile(
+    r"\b\d{1,2}/\d{1,2}/\d{2,4}\b"
+    r"|\b\d{1,2}[-.]\d{1,2}[-.]\d{4}\b"
+    r"|\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b"
+    r"|\b\d{1,2}:\d{2}(?::\d{2})?\b"
+    r"|\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto"
+    r"|septiembre|setiembre|octubre|noviembre|diciembre)\b",
     re.IGNORECASE,
 )
 
 
 def _numeros_de(bruto: str) -> list[int]:
-    """Los números escritos dentro de una lista/rango de folios."""
-    return [int(n) for n in re.findall(r"\d{1,4}", bruto or "") if 1 <= int(n) <= 9999]
+    """Los números escritos dentro de una lista/rango de folios, cada uno entero:
+    «FOLIO 126232» cita el 126232, no el 1262 (18-12-2026)."""
+    return [int(n) for n in re.findall(r"\d+", bruto or "") if int(n) >= 1]
 
 
 def folios_citados(texto: str) -> list[int]:
     """Folios que un texto AFIRMA, en orden y sin repetir.
 
     Se usa sobre el dictamen: es lo que el hospital le está diciendo a la EPS
-    que revise.
+    que revise. Las fechas y las horas no cuentan («PÁG. 1, 9/09/2026» cita la
+    página 1, no el folio 9).
     """
     if not texto:
         return []
     vistos: list[int] = []
-    for bruto in _PATRON_FOLIO_CITADO.findall(texto):
+    for bruto in _PATRON_FOLIO_CITADO.findall(_FECHA_U_HORA.sub(" (fecha) ", texto)):
         for n in _numeros_de(bruto):
             if n not in vistos:
                 vistos.append(n)
@@ -184,7 +210,7 @@ def folios_en_evidencia(texto: str) -> set[int]:
     """
     if not texto:
         return set()
-    return {int(m) for m in _PATRON_FOLIO.findall(texto) if 1 <= int(m) <= 9999}
+    return {int(m) for m in _PATRON_FOLIO.findall(texto) if int(m) >= 1}
 
 
 def folios_inventados(dictamen: str, evidencia: str) -> list[int]:

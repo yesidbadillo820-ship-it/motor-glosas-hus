@@ -352,6 +352,31 @@ mensaje; no ha llegado ninguno así); y un lote trae hasta 300 glosas.
 Pruebas: `tests/test_services/test_agente_fase6_lote_por_entidad.py` (contra el servidor de
 correo falso: nada sale del equipo).
 
+### El primer lote real (18-12-2026)
+
+Dispensario (DIRECCION DE SANIDAD EJERCITO), 13 glosas en 8 min 22 s: 4 LISTO, 8 con NO
+LISTO del motor y 1 frenada por el verificador del agente. Lo que se cambió con lo que se
+vio:
+
+- **La ventana de aprobación dice el motivo del NO LISTO en palabras**, no solo cuántos
+  (`verificador.revisar_ahora(..., con_motivos=True)`, sin rutas y sin el paciente). Lo que
+  guarda el trabajo sigue con la cuenta (A4): el texto de un motivo puede citar el escrito.
+  El envío del lote y la preparación de la radicación tampoco lo llevan.
+- **Las horas de las ventanas del agente salen con su zona**: la base del PC las devuelve
+  sin ella y la pantalla las mostraba cinco horas corridas.
+
+Los motivos de ese lote fueron frenos del motor (revisión de citas, quality gate, «responde
+a otra cosa», una cifra SOAT del «−X %» que escribió la IA, marcas sin llenar). La
+reparación automática que los atendería es la P-342, que decide Yesid por el gasto.
+
+De los cinco con el sello REFUTADO, tres eran una palabra mal escrita por la IA dentro de la
+cita del art. 4 de la Res. 2284 («DISPOSADAS» por «DISPUESTAS»), y el revisor hizo bien en
+frenarlos. Uno era un error del motor: en «PÁG. 1, 9/09/2026» el revisor de folios tomaba el
+9 de la fecha como el folio 9, y el quality gate pedía otra versión a la IA por eso. Ahora
+las fechas y las horas no son folios, el folio va con todas sus cifras y lo leído reconoce
+«Folio: 369» y «FOLIO N° 369» (`extractor_folios`,
+`tests/test_services/test_el_folio_no_es_la_fecha.py`).
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y

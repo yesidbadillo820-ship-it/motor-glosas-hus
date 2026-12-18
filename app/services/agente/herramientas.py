@@ -294,6 +294,29 @@ def _resumen_redaccion(r: dict) -> dict:
     }
 
 
+def _motivos_en_palabras(motivos, paciente) -> list[str]:
+    """Los motivos del NO LISTO para la ventana: cortos, sin rutas del servidor y sin el
+    nombre del paciente (si un motivo lo nombra, se dice que está en la ficha).
+
+    18-12-2026, primer lote real (Dispensario): la ventana decía «NO LISTO (1 motivo)» y
+    no cuál. Solo los usa la revisión en vivo (`verificador.revisar_ahora` con
+    `con_motivos`): el texto de un motivo puede citar el escrito, y no se guarda en el
+    trabajo (A4 de la Fase 0)."""
+    from app.services.agente.privacidad import nombra_al_paciente, sin_rutas
+
+    salida: list[str] = []
+    for m in list(motivos or []):
+        if len(salida) >= 5:
+            break
+        texto = sin_rutas(str(m or "")).strip()[:240]
+        if not texto:
+            continue
+        if nombra_al_paciente(texto, paciente):
+            texto = "Un motivo nombra al paciente: véalo en la ficha de la glosa."
+        salida.append(texto)
+    return salida
+
+
 def validar_dictamen(ctx: Contexto) -> dict:
     """La calificación del borrador que está en la fila: el veredicto del motor (LISTO o
     NO_LISTO, con sus frenos), el sello de la evidencia y la lista de chequeo previa a

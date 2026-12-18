@@ -123,3 +123,41 @@ def pagina(ruta: str, cabeceras: dict[str, str]) -> Response:
     """Una página de static/ con las huellas puestas (ver arriba)."""
     html = Path(ruta).read_text(encoding="utf-8")
     return Response(con_huellas(html), media_type="text/html; charset=utf-8", headers=cabeceras)
+
+
+# ── La página armada, en memoria (18-12-2026) ───────────────────────────────
+#
+# El 18-12-2026 la página principal («GET /») tardó hasta 63 s en el PC: la ruta corría
+# en uno de los hilos del motor, y los hilos estaban todos esperando conexiones a la
+# base. La página no necesita la base: se arma una vez (con sus huellas) y se guarda
+# unos segundos. Las rutas que la sirven son `async` y no usan hilo: contestan aunque
+# el motor esté ocupado, y la pantalla puede mostrar sus avisos de «cargando».
+#
+# Se vuelve a armar si cambia el archivo de la página o a los `PAGINA_SEGUNDOS`, para
+# que las huellas de sus .js y .css sigan al día después de un despliegue.
+PAGINA_SEGUNDOS = 30.0
+_paginas: dict[str, tuple[float, int, int, str]] = {}
+
+
+def html_en_memoria(ruta: str) -> str:
+    """El HTML de `ruta` con sus huellas, armado como mucho cada `PAGINA_SEGUNDOS`."""
+    import time
+
+    datos = Path(ruta).stat()
+    ahora = time.monotonic()
+    guardada = _paginas.get(ruta)
+    if (
+        guardada is not None
+        and guardada[1] == datos.st_mtime_ns
+        and guardada[2] == datos.st_size
+        and ahora - guardada[0] < PAGINA_SEGUNDOS
+    ):
+        return guardada[3]
+    html = con_huellas(Path(ruta).read_text(encoding="utf-8"))
+    _paginas[ruta] = (ahora, datos.st_mtime_ns, datos.st_size, html)
+    return html
+
+
+def pagina_en_memoria(ruta: str, cabeceras: dict[str, str]) -> Response:
+    """Como `pagina`, pero armada una vez y servida de memoria (ver arriba)."""
+    return Response(html_en_memoria(ruta), media_type="text/html; charset=utf-8", headers=cabeceras)

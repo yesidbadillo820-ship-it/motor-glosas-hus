@@ -28,6 +28,14 @@ los 90 s la página lleva minuto y medio sin atender a nadie, y lo que estuviera
 en curso ya se perdió. Ninguna petición puede ocupar el bucle tanto tiempo:
 lo largo (Excel, PDF, el índice de soportes) va en hilos aparte.
 
+Desde el 18-12-2026 también avisa de las trabadas CORTAS. Ese día la página no
+cargó a las 10:39 («no contestó en 30 segundos») y el vigía no dijo nada: solo habla
+a los 90 s. Ahora un mirador aparte (un hilo que no depende del bucle) mira cada
+medio segundo si el bucle sigue latiendo; si pasan `FRENADO_S` (5 s) sin latido,
+anota en el registro del servidor el renglón del motor donde está parado el bucle
+(«[VIGIA] El motor lleva 5 s sin atender…»), y cuando vuelve a latir, cuánto duró. No
+reinicia nada: solo deja dicho dónde fue.
+
 Solo corre en el servidor de verdad: no con DISABLE_SCHEDULERS (pruebas,
 arneses, batería) ni con VIGIA_DEL_BUCLE=0.
 """
@@ -39,6 +47,9 @@ import faulthandler
 import logging
 import os
 import sys
+import threading
+import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -47,8 +58,19 @@ logger = logging.getLogger("motor_glosas")
 LATIDO_S = 5.0
 TRABADO_S = 90.0
 ARCHIVO = Path(__file__).resolve().parents[2] / "data" / "bucle_trabado.log"
+#: Desde el 18-12-2026: cuánto puede pasar el bucle sin latir antes de que el mirador
+#: anote dónde está parado, y cada cuánto late el pulso que mira.
+FRENADO_S = 5.0
+PULSO_S = 0.5
 
-_estado: dict = {"archivo": None, "tarea": None}
+_estado: dict = {
+    "archivo": None,
+    "tarea": None,
+    "pulso": None,
+    "tarea_pulso": None,
+    "hilo_del_bucle": None,
+    "mirador": None,
+}
 
 
 def activo() -> bool:
@@ -132,11 +154,74 @@ async def _latir(archivo, trabado_s: float, latido_s: float) -> None:
         await asyncio.sleep(latido_s)
 
 
+async def _pulsar(pulso_s: float) -> None:
+    """El pulso que mira el mirador: la hora de la última vez que el bucle tuvo turno."""
+    _estado["hilo_del_bucle"] = threading.get_ident()
+    while True:
+        _estado["pulso"] = time.monotonic()
+        await asyncio.sleep(pulso_s)
+
+
+def _renglon_corto(ruta: str) -> str:
+    """De «C:\\motor-glosas\\repo\\app\\x\\y.py» a «app/x/y.py». Sin carpetas del PC."""
+    r = ruta.replace("\\", "/")
+    i = r.rfind("/app/")
+    return r[i + 1 :] if i >= 0 else r.rsplit("/", 1)[-1]
+
+
+def donde_esta(hilo: int | None, maximo: int = 6) -> str:
+    """Los renglones del motor (app/) donde está parado ese hilo, del más reciente al más
+    viejo. Si no hay ninguno del motor, los tres últimos que haya."""
+    marco = sys._current_frames().get(hilo) if hilo else None
+    if marco is None:
+        return "(no se pudo ver)"
+    pila = list(reversed(traceback.extract_stack(marco)))
+    propios = [f for f in pila if "/app/" in f.filename.replace("\\", "/")]
+    elegidos = propios[:maximo] or pila[:3]
+    return " ← ".join(f"{_renglon_corto(f.filename)}:{f.lineno} en {f.name}" for f in elegidos)
+
+
+class _Mirador(threading.Thread):
+    """Mira el pulso del bucle desde afuera. Si se atrasa `frenado_s`, anota dónde está
+    parado el bucle; cuando vuelve, cuánto duró. Una sola vez por trabada."""
+
+    def __init__(self, frenado_s: float, cada_s: float) -> None:
+        super().__init__(name="vigia_del_bucle_mirador", daemon=True)
+        self.frenado_s = frenado_s
+        self.cada_s = cada_s
+        self.parar = threading.Event()
+
+    def run(self) -> None:
+        frenado_desde = None
+        while not self.parar.wait(self.cada_s):
+            pulso = _estado.get("pulso")
+            if pulso is None:
+                continue
+            atraso = time.monotonic() - pulso
+            if atraso >= self.frenado_s:
+                if frenado_desde is None:
+                    frenado_desde = pulso
+                    logger.warning(
+                        "[VIGIA] El motor lleva %d s sin atender: el bucle está ocupado. "
+                        "Estaba en: %s",
+                        int(atraso),
+                        donde_esta(_estado.get("hilo_del_bucle")),
+                    )
+            elif frenado_desde is not None:
+                logger.warning(
+                    "[VIGIA] El motor volvió a atender después de %.0f s frenado",
+                    max(0.0, pulso - frenado_desde),
+                )
+                frenado_desde = None
+
+
 def arrancar(
     archivo: Path = ARCHIVO,
     trabado_s: float = TRABADO_S,
     latido_s: float = LATIDO_S,
     forzar: bool = False,
+    frenado_s: float = FRENADO_S,
+    pulso_s: float = PULSO_S,
 ) -> bool:
     """Se llama desde el arranque del motor, con el bucle ya corriendo."""
     if not (forzar or activo()):
@@ -147,9 +232,13 @@ def arrancar(
         archivar_volcados_viejos(archivo.parent)
         f = open(archivo, "a", encoding="utf-8")
         _estado["archivo"] = f
-        _estado["tarea"] = asyncio.get_running_loop().create_task(
-            _latir(f, trabado_s, latido_s), name="vigia_del_bucle"
-        )
+        bucle = asyncio.get_running_loop()
+        _estado["tarea"] = bucle.create_task(_latir(f, trabado_s, latido_s), name="vigia_del_bucle")
+        _estado["pulso"] = time.monotonic()
+        _estado["tarea_pulso"] = bucle.create_task(_pulsar(pulso_s), name="vigia_del_bucle_pulso")
+        mirador = _Mirador(frenado_s, min(pulso_s, 0.5))
+        mirador.start()
+        _estado["mirador"] = mirador
     except Exception as e:  # el vigía nunca impide que el motor arranque
         logger.warning("[VIGIA] No se pudo encender el vigía del bucle: %s", e)
         return False
@@ -167,9 +256,13 @@ def detener() -> None:
         faulthandler.cancel_dump_traceback_later()
     except Exception:
         pass  # adorno: apagar al cerrar el motor
-    tarea = _estado.get("tarea")
-    if tarea is not None:
-        tarea.cancel()
+    for nombre in ("tarea", "tarea_pulso"):
+        tarea = _estado.get(nombre)
+        if tarea is not None:
+            tarea.cancel()
+    mirador = _estado.get("mirador")
+    if mirador is not None:
+        mirador.parar.set()
     f = _estado.get("archivo")
     if f is not None:
         try:
@@ -177,4 +270,7 @@ def detener() -> None:
         except Exception:
             pass  # adorno: apagar al cerrar el motor
     _estado["tarea"] = None
+    _estado["tarea_pulso"] = None
+    _estado["mirador"] = None
+    _estado["pulso"] = None
     _estado["archivo"] = None

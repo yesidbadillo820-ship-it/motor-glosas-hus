@@ -6011,7 +6011,7 @@ async def _procesar_fila_en_background(
 
 
 @router.post("/importar-masiva/preview")
-async def preview_importar_masiva(
+def preview_importar_masiva(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
@@ -6148,7 +6148,7 @@ async def preview_importar_masiva(
 
 
 @router.post("/importar-masiva")
-async def importar_glosas_masiva(
+def importar_glosas_masiva(
     request: ImportacionMasivaRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
@@ -6543,7 +6543,7 @@ def descargar_plantilla_masiva():
 # 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
 # a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
 @limiter.limit("60/minute")
-async def retry_fila_lote(
+def retry_fila_lote(
     request: Request,
     lote_id: int,
     fila_payload: dict,

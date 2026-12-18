@@ -167,7 +167,7 @@ async def buscar(
 
 
 @router.post("/corpus")
-async def buscar_corpus(
+def buscar_corpus(
     data: BusquedaInput,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),

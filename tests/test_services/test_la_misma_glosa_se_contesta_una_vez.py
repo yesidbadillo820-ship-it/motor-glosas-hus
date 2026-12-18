@@ -316,31 +316,25 @@ class TestElServicio:
         origen = _analizar(
             db, c1, _escrito("DEL GRUPO"), texto=_texto_del_grupo([c1, c2]), valor=60000
         )
-        r = asyncio.run(
-            router.copiar_respuesta_al_grupo(
-                CopiaAlGrupoIn(glosa_id=origen.id, conceptos=[c2.id, c3.id]),
-                current_user=USUARIO,
-                db=db,
-            )
+        r = router.copiar_respuesta_al_grupo(
+            CopiaAlGrupoIn(glosa_id=origen.id, conceptos=[c2.id, c3.id]),
+            current_user=USUARIO,
+            db=db,
         )
         assert [x["concepto_id"] for x in r["copiados"]] == [c2.id]
         assert [x["concepto_id"] for x in r["saltados"]] == [c3.id]
 
     def test_sin_la_glosa_de_origen(self, db, libro):
         with pytest.raises(HTTPException) as e:
-            asyncio.run(
-                router.copiar_respuesta_al_grupo(
-                    CopiaAlGrupoIn(glosa_id=99999, conceptos=[1]), current_user=USUARIO, db=db
-                )
+            router.copiar_respuesta_al_grupo(
+                CopiaAlGrupoIn(glosa_id=99999, conceptos=[1]), current_user=USUARIO, db=db
             )
         assert e.value.status_code == 404
 
     def test_con_una_glosa_que_no_se_puede_copiar(self, db, libro):
         with pytest.raises(HTTPException) as e:
-            asyncio.run(
-                router.copiar_respuesta_al_grupo(
-                    CopiaAlGrupoIn(glosa_id=libro.id, conceptos=[1]), current_user=USUARIO, db=db
-                )
+            router.copiar_respuesta_al_grupo(
+                CopiaAlGrupoIn(glosa_id=libro.id, conceptos=[1]), current_user=USUARIO, db=db
             )
         assert e.value.status_code == 422
 

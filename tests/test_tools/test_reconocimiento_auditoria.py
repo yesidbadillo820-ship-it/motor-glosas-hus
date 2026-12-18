@@ -476,6 +476,56 @@ def test_los_origenes_en_otro_orden_no_se_mezclan(origenes, tmp_path, capsys):
     assert "mismo orden de --origen" in capsys.readouterr().out
 
 
+def test_el_inventario_sale_en_orden_de_nombre_en_cualquier_disco(tmp_path, monkeypatch):
+    """18-12-2026: cada disco entrega los archivos en su propio orden. NTFS, el del PC, los da
+    por nombre; el ext4 del CI de GitHub, en uno que cambia de máquina en máquina. De ese
+    orden dependían cuál de dos copias idénticas se lee y qué «3 primeros» renglones salen en
+    el informe, y dos pruebas caían solo en GitHub (PR #1572). El reconocimiento los guarda
+    siempre en orden de nombre, sin distinguir mayúsculas, como NTFS: aquí, con un disco que
+    los entrega al revés."""
+    o1, o2 = tmp_path / "origen1", tmp_path / "origen2"
+    o1.mkdir()
+    o2.mkdir()
+    for nombre in ("b.txt", "A.txt", "c.txt", "Ñandú.txt", "10.txt", "2.txt"):
+        (o1 / nombre).write_text("x", encoding="utf-8")
+    (o2 / "solo.txt").write_text("x", encoding="utf-8")
+    real = os.scandir
+
+    class AlReves:
+        """Un disco que entrega los archivos al revés del orden de nombre."""
+
+        def __init__(self, ruta):
+            with real(ruta) as it:
+                self._entradas = iter(sorted(it, key=lambda e: e.name, reverse=True))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            return next(self._entradas)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(rc.os, "scandir", AlReves)
+    destino = tmp_path / "AUDITORIA"
+    assert _correr(o1, o2, destino) == 0
+    con = _base(destino)
+    try:
+        guardados = [
+            n for (n,) in con.execute("SELECT nombre FROM archivos WHERE origen = 1 ORDER BY id")
+        ]
+    finally:
+        con.close()
+    assert guardados == ["10.txt", "2.txt", "A.txt", "b.txt", "c.txt", "Ñandú.txt"]
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  5 · Las piezas
 # ═══════════════════════════════════════════════════════════════════════

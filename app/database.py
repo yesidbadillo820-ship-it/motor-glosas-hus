@@ -8,6 +8,28 @@ from sqlalchemy.pool import QueuePool
 from app.core.config import get_settings
 
 
+#: Las conexiones a una base SQLite en archivo (la del PC de cartera). 18-12-2026: eran
+#: las 15 que SQLAlchemy da por defecto (5 + 10 de reserva) y el motor atiende hasta 40
+#: peticiones a la vez (los hilos de anyio). Cuando unas pocas consultas lentas se
+#: quedaban con las 15, las otras 25 hacían fila y a los 30 s fallaban con «QueuePool
+#: limit of size 5 overflow 10 reached», hasta la página de Inicio (registro del PC,
+#: 9:22 y 10:38 de ese día). Con WAL, SQLite deja leer a muchas conexiones a la vez;
+#: las escrituras siguen yendo de a una, como siempre.
+CONEXIONES_FIJAS = 20
+CONEXIONES_DE_RESERVA = 20
+
+
+def conexiones_para_sqlite() -> dict:
+    """El tamaño del pool para SQLite en archivo: 20 fijas + 20 de reserva = 40.
+    Se puede cambiar con MOTOR_CONEXIONES_BD (el total), sin tocar el código."""
+    total = CONEXIONES_FIJAS + CONEXIONES_DE_RESERVA
+    pedido = (os.getenv("MOTOR_CONEXIONES_BD") or "").strip()
+    if pedido.isdigit() and int(pedido) >= 2:
+        total = int(pedido)
+    fijas = max(1, total // 2)
+    return {"pool_size": fijas, "max_overflow": total - fijas, "pool_timeout": 30}
+
+
 def registrar_pragmas_sqlite(target_engine) -> None:
     """Registra los PRAGMAs de SQLite que hacen viable producción en el
     volumen Fly: WAL (lectores no bloquean al escritor), busy_timeout
@@ -75,7 +97,8 @@ else:
     #   • PRAGMA foreign_keys=ON   → integridad referencial (SQLite la apaga
     #                                por defecto)
     # Si la URL apunta a un archivo (sqlite:////data/x.db), crear el dir.
-    if db_url.startswith("sqlite:///") and ":memory:" not in db_url:
+    _en_archivo = db_url.startswith("sqlite:///") and ":memory:" not in db_url
+    if _en_archivo:
         _ruta = db_url.replace("sqlite:///", "", 1)
         _dir = os.path.dirname(_ruta)
         if _dir:
@@ -84,6 +107,10 @@ else:
     engine = create_engine(
         db_url,
         connect_args={"check_same_thread": False, "timeout": 30},
+        # 18-12-2026: tantas conexiones como peticiones atiende el motor a la vez
+        # (`conexiones_para_sqlite`). Una base en memoria usa otra clase de pool, que
+        # no acepta estos datos.
+        **(conexiones_para_sqlite() if _en_archivo else {}),
     )
     registrar_pragmas_sqlite(engine)
 

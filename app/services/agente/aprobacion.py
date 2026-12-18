@@ -39,6 +39,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
+from app.core.tz import a_utc
 from app.models.db import (
     AgenteAprobacionRecord,
     AgenteTrabajoRecord,
@@ -223,7 +224,7 @@ def _historial(db, trabajo_id: int) -> list[dict]:
             "accion": f.accion,
             "estado": f.estado,
             "por": f.aprobado_por,
-            "en": f.aprobado_en.isoformat() if f.aprobado_en else None,
+            "en": a_utc(f.aprobado_en).isoformat() if f.aprobado_en else None,
             "con_bloqueos": int(f.con_bloqueos or 0),
             "igual": bool(f.igual),
             "motivo_rechazo": f.motivo_rechazo,
@@ -238,7 +239,7 @@ def para_aprobar(db, usuario, trabajo_id: int) -> dict[str, Any]:
     verificador de ahora, lo que falta, qué se puede hacer y lo que ya se aprobó."""
     trabajo = consulta._trabajo_visible(db, usuario, trabajo_id)
     glosa = _glosa(db, trabajo)
-    revision = verificador.revisar_ahora(db, glosa, usuario)
+    revision = verificador.revisar_ahora(db, glosa, usuario, con_motivos=True)
     return {
         "trabajo_id": trabajo.id,
         "glosa_id": glosa.id,
@@ -330,7 +331,7 @@ def aprobar(
             "El escrito cambió desde que lo abrió: vuelva a cargarlo y revíselo antes de aprobar.",
             codigo="CAMBIO_EL_ESCRITO",
         )
-    revision = verificador.revisar_ahora(db, glosa, usuario)
+    revision = verificador.revisar_ahora(db, glosa, usuario, con_motivos=True)
     bloqueos = list(revision.get("bloqueos") or [])
     if bloqueos and not igual:
         raise NoSePuede(
@@ -374,7 +375,7 @@ def aprobar(
         "estado": "aprobada",
         "aprobacion_id": fila.id,
         "token": token,
-        "expira_en": fila.expira_en.isoformat(),
+        "expira_en": a_utc(fila.expira_en).isoformat(),
         "minutos": config.MINUTOS_DE_UNA_APROBACION,
         "huella": actual,
         "con_bloqueos": len(bloqueos),

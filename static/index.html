@@ -10540,7 +10540,24 @@ function manejarSesionExpirada(){
 // ─── Notificaciones personales (Ronda 26) ───────────────────────────────
 // Pollea /notificaciones/badge cada 60s. Solo pide el conteo total para
 // minimizar carga en BD. El drawer completo se carga on-demand al click.
+//
+// 18-12-2026: el 18-12 el registro del PC mostró cinco o seis de estas preguntas a la
+// vez, de 67 a 162 s cada una, con las conexiones a la base tomadas. Ahora no se vuelve
+// a preguntar mientras la anterior no conteste, ni cuando esta página no se está
+// viendo: dentro de la nueva, el marco queda escondido (display: none) cuando se está
+// en otra pantalla, y la pestaña puede estar en segundo plano.
+var _badgeNotifEnCurso = false;
+function _paginaALaVista(){
+  if(document.hidden) return false;
+  try{
+    var marco = window.frameElement;
+    if(marco && marco.getClientRects().length === 0) return false;
+  }catch(_){/* sin acceso al marco: se pregunta, como antes */}
+  return true;
+}
 async function refrescarBadgeNotif(){
+  if(_badgeNotifEnCurso || !_paginaALaVista()) return;
+  _badgeNotifEnCurso = true;
   try{
     var r = await fetch('/notificaciones/badge', {headers: authH()});
     if(r.status === 401){ manejarSesionExpirada(); return; }
@@ -10556,6 +10573,7 @@ async function refrescarBadgeNotif(){
       badge.style.display = 'none';
     }
   }catch(_){/* silencioso */}
+  finally{ _badgeNotifEnCurso = false; }
 }
 
 async function toggleDrawerNotif(){

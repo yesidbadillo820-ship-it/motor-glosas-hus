@@ -36,7 +36,7 @@ from io import BytesIO
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
-from app.core.estaticos import pagina
+from app.core.estaticos import pagina_en_memoria
 
 
 router = APIRouter(tags=["pwa"])
@@ -62,12 +62,12 @@ _EN_MARCO_DEL_MOTOR = {
 
 
 @router.get("/")
-def root():
+async def root():
     """La página principal. Desde el 29-10-2026 es la nueva (static/v2.html):
     Yesid, «EMPIEZA CON LA FUSION DE V2 A LA PAGINA PRINCIPAL» (PN-17). La de
     siempre sigue en /clasica, y la nueva lleva allá los enlaces viejos
     (/#analizar, /?tab=…, /?responder=…)."""
-    return pagina("static/v2.html", _NO_STORE_HEADERS)
+    return pagina_en_memoria("static/v2.html", _NO_STORE_HEADERS)
 
 
 @router.get("/manifest.webmanifest")
@@ -156,25 +156,25 @@ def _dentro_de_la_principal(request: Request) -> bool:
 
 
 @router.get("/importar-recepcion")
-def importar_recepcion_page(request: Request):
+async def importar_recepcion_page(request: Request):
     """La importación de la recepción. Desde el 30-10-2026 (PN-18) la página
     nueva la muestra dentro de ella (/#/importar-recepcion). Sola ya no se
     abre (PN-20): un marcador viejo lleva a la principal, a esa pantalla."""
     if not _dentro_de_la_principal(request):
         return RedirectResponse(url="/#/importar-recepcion", status_code=302)
-    return pagina("static/importar-recepcion.html", _EN_MARCO_DEL_MOTOR)
+    return pagina_en_memoria("static/importar-recepcion.html", _EN_MARCO_DEL_MOTOR)
 
 
 @router.get("/v2")
-def pagina_nueva():
+async def pagina_nueva():
     """La página nueva del motor (29-10-2026, docs/PLAN_NUEVO_ESQUEMA_PAGINA.md).
     Desde PN-17 es también la de /; esta dirección sigue sirviéndola para los
     marcadores que ya la tenían."""
-    return pagina("static/v2.html", _NO_STORE_HEADERS)
+    return pagina_en_memoria("static/v2.html", _NO_STORE_HEADERS)
 
 
 @router.get("/clasica")
-def pagina_de_siempre(request: Request):
+async def pagina_de_siempre(request: Request):
     """La página de siempre (static/index.html). Desde el 29-10-2026 (PN-17)
     / es la nueva, y esta sigue aquí con todas sus pantallas: el menú de la
     nueva la abre para lo que todavía no trae; desde el 30-10-2026 (PN-18), dentro
@@ -188,14 +188,14 @@ def pagina_de_siempre(request: Request):
     if not _dentro_de_la_principal(request):
         consulta = request.url.query
         return RedirectResponse(url="/" + ("?" + consulta if consulta else ""), status_code=302)
-    return pagina("static/index.html", _EN_MARCO_DEL_MOTOR)
+    return pagina_en_memoria("static/index.html", _EN_MARCO_DEL_MOTOR)
 
 
 @router.get("/preauditoria")
-def preauditoria_page():
+async def preauditoria_page():
     """Módulo de Pre-auditoría SINAC: oficios recibidos, semáforo de plazo,
     auditoría de facturas, oficios de devolución en PDF y estadísticas."""
-    return pagina("static/preauditoria.html", _NO_STORE_HEADERS)
+    return pagina_en_memoria("static/preauditoria.html", _NO_STORE_HEADERS)
 
 
 @router.get("/reset-sw.html")

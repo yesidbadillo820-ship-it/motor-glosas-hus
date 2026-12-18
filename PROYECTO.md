@@ -752,7 +752,8 @@ Lo de esta semana, con su fuente:
 - **Entrada:** `tools/servidor_motor_local.cmd`
 - **Responsable:** Yesid (dueño)
 - **Dependencias:** `tools/tunel_motor_local.cmd` · Cloudflare Tunnel · PC de cartera
-- **Próximo objetivo:** ninguno; mantener en línea
+- **Próximo objetivo:** medir en el PC, ya desplegado, que no se acaban las conexiones (la lectura de `[LENTITUD]` y `[CONEXIONES]` del 18-12-2026)
+- [x] 18-12-2026 — el motor no hace fila: 40 conexiones a la base (eran 15) y 100 puestos para atender (eran 40); la campanita y Pre-auditoría cuentan una vez y guardan; la página y la versión salen de memoria; 13 rutas pesadas dejan libre al despachador; el vigía anota toda trabada de 5 s o más con su renglón (`tests/test_core/test_el_motor_no_hace_fila.py`; falta medirlo en el PC)
 - **Riesgo:** el hospital bloquea UDP, el túnel solo funciona con `--protocol http2`
 
 ### 19. Agente de IA de la bandeja (desde el 17-12-2026, G-80)
@@ -767,7 +768,9 @@ Lo de esta semana, con su fuente:
 - [x] Fase 3 — verificador (bloqueos y advertencias, MG-25 en el guardado) y cuestionario de faltantes con `responder-faltantes` (`tests/test_services/test_agente_fase3_verificador.py`; sin reparaciones automáticas hasta que Yesid decida el gasto)
 - [x] Fase 4 — aprobación humana con token de un solo uso (10 min, atado a la huella del escrito), liberar y rechazar con los clics de siempre, preparar la radicación (lista de chequeo y PDF) y radicar solo en modo completo con el robot de «Marcar radicada»; si no, `no_disponible` con el paso a mano (`tests/test_services/test_agente_fase4_aprobacion.py`; falta la prueba con una glosa real en el PC)
 - [x] Fase 5 — la pantalla «Agente de IA» en la página nueva (lanzar, ver, contestar, aprobar, rechazar, preparar y radicar sin consola), la lista de trabajos de cada quien, las diferencias entre el borrador del agente y el escrito de ahora, y las métricas sin datos de pacientes con la comparación contra el trabajo a mano (`tests/test_services/test_agente_fase5_pantalla.py`; falta usarla con glosas reales en el PC)
-- [x] Fase 6 — responder una entidad completa (G-81): el gestor escoge la entidad y sube el Excel que mandó (SANITAS), el agente prepara por detrás las glosas sin escrito (dice antes lo que cuesta y sigue donde iba si se corta) y un clic con el GI envía el correo con el Excel lleno y un PDF por factura, deja radicado y baja el ZIP del GI; manda exactamente lo que el gestor vio; en la barra de las pantallas de siempre, el botón «Responder una entidad completa» en lugar del robot de «Lo urgente de hoy» (`tests/test_services/test_agente_fase6_lote_por_entidad.py`; falta usarla con un lote real en el PC)
+- [x] Fase 6 — responder una entidad completa (G-81): el gestor escoge la entidad y sube el Excel que mandó (SANITAS), el agente prepara por detrás las glosas sin escrito (dice antes lo que cuesta y sigue donde iba si se corta) y un clic con el GI envía el correo con el Excel lleno y un PDF por factura, deja radicado y baja el ZIP del GI; manda exactamente lo que el gestor vio; en la barra de las pantallas de siempre, el botón «Responder una entidad completa» en lugar del robot de «Lo urgente de hoy» (`tests/test_services/test_agente_fase6_lote_por_entidad.py`). Primer lote real el 18-12-2026: Dispensario, 13 glosas en 8 min 22 s; 4 LISTO, 8 NO LISTO por frenos del motor y 1 frenada por el agente
+- [x] Lo que salió en ese lote: la ventana de aprobación dice el motivo del NO LISTO en palabras (el trabajo guarda solo la cuenta, A4) y las horas salen con su zona (`tests/test_services/test_agente_lo_que_salio_en_el_primer_lote.py`)
+- [x] El revisor de folios ya no toma la fecha por folio («PÁG. 1, 9/09/2026» no cita el folio 9; era lo único que frenaba la HUS0000571992 y hacía reescribir a la IA), el folio va con todas sus cifras y lo leído reconoce «Folio: 369» y «FOLIO N° 369» (`tests/test_services/test_el_folio_no_es_la_fecha.py`; falta mirar el #5 en sus PDF)
 - **Riesgo:** solo, nunca envía, radica ni deja nada RESPONDIDA (el lote por entidad envía con el clic del gestor); si el servidor de soportes no contesta, no llama a la IA
 
 ---
