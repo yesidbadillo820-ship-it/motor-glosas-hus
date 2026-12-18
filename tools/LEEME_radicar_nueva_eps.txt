@@ -24,15 +24,16 @@ nada, revisa cada factura:
     TRAE OTRO TIPO DE DOCUMENTO». Si el PDF trae otro número que difiere
     del RIPS en una o dos cifras y solo lo escriben hojas leídas con OCR,
     sale en amarillo, «EL DOCUMENTO DEL PDF SE PARECE AL DEL RIPS»: es un
-    error de lectura. En la letra del PDF sigue en rojo (P-339);
+    error de lectura. En la letra del PDF sigue en rojo (P-339; Yesid lo
+    dejó fijo el 17-12-2026, NE-23);
   - que la fecha de nacimiento del paciente sea la misma en el RIPS y en
     cada PDF que la escribe (versión 8). Viene de la foto de HUS602250
     que mandó Yesid el 17-12-2026: con el mismo número, la autorización
     decía registro civil y otra fecha, y la factura decía cédula. Desde
     la versión 9, la fecha sola sale en amarillo, no frena la radicación y
     dice cuánto difiere del RIPS. En la corrida de las 205, casi todas
-    diferían en 1 a 4 días: digitación del PDE (P-338, lo propuso Claude,
-    mientras Yesid decide). La hoja SOPORTES del Excel dice la fecha que
+    diferían en 1 a 4 días: digitación del PDE (P-338; Yesid lo dejó fijo
+    el 17-12-2026, NE-23). La hoja SOPORTES del Excel dice la fecha que
     escribe cada PDF y la del RIPS;
   - la hoja escaneada donde la máquina no leyó el documento del
     paciente va al Excel, a la hoja MIRAR A OJO, con su imagen al lado

@@ -52,17 +52,47 @@ ninguna falló (17-12-2026, de 17:20 a 17:49 UTC, sobre main 1379dfae más el #1
 piso de 88,30 %. Las 2 pruebas del aviso de versión que dejaron ROJA la de la (8)
 pasaron esta vez.
 
+**Fusionado.** Yesid fusionó el #1553 y el #1554 el 17-12-2026 a la 1:00 p. m. (hora de
+Colombia). Los 14 archivos del ZIP de la (9) que él tiene son iguales a los que quedaron
+en main: se compararon uno por uno, sin contar los finales de línea.
+
+**El Excel corregido, sin volver a correr el robot (17-12-2026, en la tarde).** Yesid
+reclamó su Excel: «donde esta mi excel con el informe que pedi hace como 5 horas» (P-340).
+Se le entregó en el chat `NUEVA EPS GLOSAS_VERIFICADO_17122026_CORREGIDO.xlsx`. Es su
+Excel de la corrida de las 11:46, con la columna 3 puesta al día con las reglas de la (9).
+Los cambios salen de lo que ya decía el DETALLE de esa misma corrida (hojas HALLAZGOS y
+SOPORTES), sin volver a leer los PDF.
+
+- Cambiaron 26 celdas, todas de la columna 3: 11 por la fecha de nacimiento, 15 por la
+  lista de chequeo y la de HUS587009.
+- Salieron del rojo HUS574625, HUS582937, HUS590556 y HUS587009.
+- La columna 3 quedó en 51 no cuadra, 74 por mirar y 80 bien. Antes era 55, 70 y 80.
+- Se comparó celda por celda con el de las 11:46. Las otras columnas, los 205 renglones
+  y la Hoja2 quedaron iguales.
+- La hoja nueva CAMBIOS trae cada celda con lo que decía, lo que dice ahora y el renglón
+  del DETALLE de donde sale. La hoja LEEME lo explica arriba y dice que P-338 y P-339 los
+  decide Yesid.
+- **Yesid las dejó fijas.** Al entregarle el Excel se le preguntó «¿Deja fijas esas dos
+  reglas, P-338 y P-339?», y contestó «Dejar las reglas» (17-12-2026). Quedó en
+  DECISIONES como NE-23. El LEEME del Excel que ya tiene dice «decide Yesid», porque se
+  armó antes; no se le mandó otra versión por eso.
+- El script se usó una sola vez y no se guardó en el repositorio: trabaja sobre su Excel,
+  y la (9) ya aplica esas reglas al correr. Que una corrida de verdad de la (9) dé lo
+  mismo en esas celdas no se ha comprobado.
+
 #### PENDIENTE
 
-- Que Yesid vuelva a correr la opción 6 con el ZIP de la (9). Va rápido: lo leído queda
-  guardado.
-- Lo que decide Yesid: P-338 (la fecha: rojo o amarillo) y P-339 (el documento parecido
-  y la lista de chequeo), y si quiere mandar un PDE de los del régimen (HUS537765).
-- Fusionar el #1553 y el #1554 le corresponde a Yesid. No tocan los mismos archivos: se
-  pueden fusionar en cualquier orden.
-- El arreglo de fondo de la prueba del aviso de versión (14-12) sigue sin subir, porque
-  Yesid pidió dejarlo quieto. Mientras no suba, la batería puede volver a salir ROJA por
-  esa prueba.
+- Para tener el informe ya no hace falta volver a correr la opción 6: está el Excel
+  corregido. Correrla con el ZIP de la (9) sirve para comprobar que da lo mismo, y va
+  rápido porque lo leído queda guardado.
+- Si Yesid quiere mandar un PDE de los del régimen (HUS537765). P-338 y P-339 ya las
+  decidió (NE-23).
+- P-340, que propuso Claude con su reclamo: el informe que pide va primero y, si se
+  puede, se arma aquí. Lo decide Yesid.
+- El arreglo de fondo de la prueba del aviso de versión (14-12) ya se subió, en el #1556
+  (bitácora `2026-12-14_1806_aviso-de-version-nueva-la-prueba-que-fallaba-a-veces.md`).
+  Fusionarlo le corresponde a Yesid. Mientras no se fusione, la batería puede volver a
+  salir ROJA por esa prueba.
 
 #### LO QUE SIGUE
 
@@ -88,3 +118,9 @@ pasaron esta vez.
 - Pruebas con números y fechas inventados en `tests/test_tools/test_revision_previa_nueva_eps.py`
   y `tests/test_tools/test_verificar_glosas_nueva_eps.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-338 al día y P-339.
+- Después de la entrega del Excel corregido:
+  - `docs/DECISIONES_DEL_AUDITOR.md`: NE-23 (Yesid dejó fijas P-338 y P-339, que quedan
+    como resueltas), P-340 y, en la sección 6, el comentario de
+    `revision_previa_nueva_eps.py` que todavía dice «mientras Yesid decide»;
+  - `tools/LEEME_radicar_nueva_eps.txt`: dice NE-23. El LEEME del ZIP de la (9) que
+    tiene Yesid dice «mientras Yesid decide»; el robot es el mismo.
