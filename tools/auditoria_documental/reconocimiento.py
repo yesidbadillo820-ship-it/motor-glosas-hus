@@ -486,7 +486,12 @@ def inventariar_origen(con: sqlite3.Connection, numero: int, raiz: Path, avance:
         ya_lista = rel_carpeta in listas
         try:
             with os.scandir(ruta_carpeta) as it:
-                entradas = list(it)
+                # 18-12-2026: en orden de nombre, sin distinguir mayúsculas, como los entrega
+                # NTFS en el PC. Otros discos los entregan en otro orden (el ext4 del CI de
+                # GitHub, en uno que cambia de máquina en máquina), y de ese orden dependían
+                # cuál de dos copias idénticas se lee y qué «3 primeros» renglones salen en el
+                # informe. El mismo origen tiene que dar el mismo informe en cualquier equipo.
+                entradas = sorted(it, key=lambda e: (e.name.upper(), e.name))
         except OSError as e:
             con.execute(
                 "INSERT OR REPLACE INTO carpetas_con_error VALUES (?,?,?)",
