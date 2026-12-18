@@ -137,6 +137,20 @@ la falla va y viene según la carga del equipo. Yesid contestó «Subir arreglo 
   41.374 pruebas pasaron, 95 se saltaron y ninguna falló (17-12-2026, de 19:07 a 19:41
   UTC, 34 minutos). La cobertura de `glosa_service.py` quedó en 88,64 %, sobre su piso
   de 88,30 %. Esta vez el sistema no cerró ningún Chrome.
+- **Fusionado.** Yesid fusionó el PR el 18-12-2026 a las 8:41 a. m. (main `0fd4d6db`).
+  Antes de este habían entrado del #1558 al #1563: cinco el 17-12, entre las 2:26 y las
+  5:15 p. m., y el #1562 el 18-12 a las 8:40 a. m. La batería VERDE no los incluía.
+  Cuatro de ellos (#1558, #1561, #1562 y #1563) también cambiaron
+  `docs/DECISIONES_DEL_AUDITOR.md`, igual que este. Por eso, después de fusionar, se
+  revisó main:
+  - en DECISIONES no se pisaron: P-338, P-339, P-340, NE-23, G-78 y G-79 están una sola
+    vez, y pasó la prueba que vigila que el registro no repita números;
+  - de lo que entró después de la batería, lo único de la página es
+    `static/v2/v2-bandeja.js`, y no pregunta la versión por su cuenta;
+  - sobre `0fd4d6db` pasaron las 75 pruebas del aviso (3 minutos) y las 271 del
+    registro, la bitácora y NUEVA EPS (1 minuto).
+
+  La batería completa no se volvió a correr sobre ese main.
 
 #### PENDIENTE
 
@@ -144,7 +158,6 @@ la falla va y viene según la carga del equipo. Yesid contestó «Subir arreglo 
   página. Con eso se arregla la causa. El 17-12 falló con «la página esperaba: None»,
   pero en la caída por memoria, cuando la página ni siquiera cargaba: no cuenta como la
   falla de antes. Corrida sola, pasó.
-- Fusionar el PR de este arreglo le corresponde a Yesid.
 
 #### LO QUE SIGUE
 
