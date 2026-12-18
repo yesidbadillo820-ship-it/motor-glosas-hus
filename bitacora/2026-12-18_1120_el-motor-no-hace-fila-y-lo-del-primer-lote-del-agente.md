@@ -95,6 +95,22 @@ cada trabajo y las frases del escrito que lo frenaban. Se revisaron uno por uno:
   reconocía «N°». Ahora lo leído se reconoce también con dos puntos, «N°», «Nº», «Nro.»,
   «#» y «Fol.».
 
+**El CI de GitHub volvió a correr, y ahora sí manda (18-12, tarde).** Al abrir este PR,
+GitHub corrió el CI de verdad: ya no salió el aviso del cobro. Ruff y pip-audit pasaron,
+pero las cuatro partes de las pruebas cayeron antes de la primera prueba. El navegador de
+las pruebas se bajaba como administrador (`/root/.cache`), y las pruebas lo buscaban en la
+carpeta del usuario (`/home/runner/.cache`). Desde septiembre no se veía, porque el CI no
+corría.
+
+Ahora además la regla «Proteger motor-glosas» se cumple, y no deja fusionar con esas
+revisiones en rojo. Yesid lo vio en el PR («Merging is blocked due to failing merge
+requirements»). Las fusiones de la mañana (#1570, #1571) pasaron con todo en rojo por el
+cobro.
+
+Arreglado en este mismo PR: con sudo solo se instalan las bibliotecas del sistema, y el
+navegador se baja como el usuario que corre las pruebas. Tiene su prueba, que falla con el
+script de antes. Es el mismo arreglo que lleva la rama de la Fase 7.
+
 #### PENDIENTE
 
 - Medir en el PC, con el motor ya desplegado, cuánto tardan la campanita, Inicio y
@@ -117,6 +133,12 @@ cada trabajo y las frases del escrito que lo frenaban. Se revisaron uno por uno:
   agente comprobó.
 
 #### CHANGELOG
+
+- `scripts/preparar_entorno_pruebas.sh`: con sudo, `playwright install-deps chromium`; el
+  navegador, `playwright install chromium` como el usuario. Antes,
+  `sudo ... install --with-deps chromium` lo dejaba en `/root/.cache`.
+  `tests/test_tools/test_preparar_entorno_pruebas.py`: un node, un npm, un id y un sudo
+  de mentiras y la clase `TestElNavegadorQuedaParaQuienCorreLasPruebas`.
 
 - `app/core/memoria_corta.py` (nuevo): `Guardado` (vencimiento, un solo cálculo a la vez,
   `servir_viejo`, `soltar` la conexión mientras espera) y oyentes que borran lo guardado al

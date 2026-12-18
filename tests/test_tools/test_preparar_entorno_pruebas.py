@@ -81,6 +81,26 @@ esac
 exit 0
 """
 
+# 18-12-2026: el node de mentiras para la parte del navegador. El navegador todavía
+# no está bajado (la pregunta por su ruta falla), abre en cuanto se pide abrirlo, y
+# cada instalación queda anotada con quién la pidió: «con-sudo» si pasó por sudo.
+NODE_DE_MENTIRAS = """#!/bin/sh
+if [ "$1" = "-e" ]; then
+  case "$2" in
+    *executablePath*) exit 1 ;;
+    *) exit 0 ;;
+  esac
+fi
+shift
+echo "${QUIEN_DE_MENTIRAS:-sin-sudo} $*" >> "$NODE_REGISTRO"
+exit 0
+"""
+SUDO_DE_ADMINISTRADOR = """#!/bin/sh
+[ "$1" = "-n" ] && shift
+QUIEN_DE_MENTIRAS=con-sudo exec "$@"
+"""
+SUDO_SIN_PERMISO = "#!/bin/sh\nexit 1\n"
+
 
 def _guion(ruta: Path, texto: str) -> None:
     ruta.write_text(texto)
@@ -95,12 +115,16 @@ def _correr(
     completo: bool = False,
     github: bool = False,
     python_del_gate: bool = False,
+    navegador: str | None = None,
 ) -> tuple[subprocess.CompletedProcess, list[str]]:
     """Corre el script de verdad en una máquina de mentiras.
 
     `update` e `install` dicen cómo contesta apt-get («bien»/«falla» y
     «instala»/«falla»). Con `python_del_gate`, el script recibe PYTHON como se
-    lo pasa verificar.sh. Devuelve la corrida y lo que se le pidió a apt-get.
+    lo pasa verificar.sh. Con `navegador` («usuario», «root» o «sin_sudo»), la parte
+    del navegador corre con un node, un npm, un id y un sudo de mentiras, y lo que se
+    le pidió a node queda en node.log. Devuelve la corrida y lo que se le pidió a
+    apt-get.
     """
     programa = tmp_path / "libreoffice" / "program"
     programa.mkdir(parents=True)
@@ -115,6 +139,16 @@ def _correr(
     (bin_ / "soffice").symlink_to(programa / "soffice")
     _guion(bin_ / "apt-get", APT_DE_MENTIRAS)
     _guion(bin_ / "sudo", '#!/bin/sh\nexec "$@"\n')  # el runner no es root
+    if navegador is not None:
+        modulos = tmp_path / "modulos"
+        (modulos / "playwright").mkdir(parents=True)
+        _guion(bin_ / "npm", f'#!/bin/sh\n[ "$1" = root ] && echo "{modulos}"\nexit 0\n')
+        _guion(bin_ / "node", NODE_DE_MENTIRAS)
+        _guion(bin_ / "id", f"#!/bin/sh\necho {0 if navegador == 'root' else 1001}\n")
+        _guion(
+            bin_ / "sudo",
+            SUDO_SIN_PERMISO if navegador == "sin_sudo" else SUDO_DE_ADMINISTRADOR,
+        )
     # El script llama a `python` (o al que diga PYTHON): que sea el mismo que
     # corre estas pruebas, y que quede anotado cuál se usó.
     for nombre in ("python", "python-del-gate"):
@@ -141,6 +175,7 @@ def _correr(
         APT_SALIDA_403=SALIDA_DEL_403,
         LO_PROGRAMA=str(programa),
         PY_REGISTRO=str(tmp_path / "python.log"),
+        NODE_REGISTRO=str(tmp_path / "node.log"),
         PIP_NO_INDEX="1",
     )
     corrida = subprocess.run(
@@ -229,3 +264,49 @@ class TestElPythonQueManda:
         corrida, _ = _correr(tmp_path, update="bien", install="instala", python_del_gate=True)
         assert corrida.returncode == 0, _todo(corrida)
         assert self._usados(tmp_path) == {"python-del-gate"}
+
+
+class TestElNavegadorQuedaParaQuienCorreLasPruebas:
+    """18-12-2026, PR #1572 (corrida 50348107490): la primera corrida de verdad del CI,
+    después de meses sin minutos, se cayó en las cuatro partes antes de la primera
+    prueba. El runner no es root: el script bajaba el navegador con
+    `sudo ... install --with-deps chromium`, y quedaba en la carpeta del administrador
+    (/root/.cache/ms-playwright). Las pruebas, que corren como el usuario del runner, lo
+    buscaban en la suya: «Executable doesn't exist at /home/runner/.cache/…».
+
+    Ahora las bibliotecas del sistema se piden con sudo y el navegador se baja como el
+    usuario que corre las pruebas."""
+
+    def _pedidos(self, tmp_path) -> list[str]:
+        registro = tmp_path / "node.log"
+        return registro.read_text().splitlines() if registro.exists() else []
+
+    def test_las_bibliotecas_con_sudo_y_el_navegador_como_el_usuario(self, tmp_path):
+        corrida, _ = _correr(
+            tmp_path, update="bien", install="instala", completo=True, navegador="usuario"
+        )
+        assert corrida.returncode == 0, _todo(corrida)
+        assert self._pedidos(tmp_path) == [
+            "con-sudo install-deps chromium",
+            "sin-sudo install chromium",
+        ], _todo(corrida)
+        assert "Listo: el navegador abre." in corrida.stdout, _todo(corrida)
+
+    def test_como_administrador_no_hace_falta_sudo(self, tmp_path):
+        """En un contenedor que corre como root, las dos van derecho y quedan en la
+        carpeta de root, que es la de quien corre las pruebas."""
+        corrida, _ = _correr(
+            tmp_path, update="bien", install="instala", completo=True, navegador="root"
+        )
+        assert corrida.returncode == 0, _todo(corrida)
+        assert self._pedidos(tmp_path) == [
+            "sin-sudo install-deps chromium",
+            "sin-sudo install chromium",
+        ], _todo(corrida)
+
+    def test_sin_permiso_de_administrador_baja_solo_el_navegador(self, tmp_path):
+        corrida, _ = _correr(
+            tmp_path, update="bien", install="instala", completo=True, navegador="sin_sudo"
+        )
+        assert corrida.returncode == 0, _todo(corrida)
+        assert self._pedidos(tmp_path) == ["sin-sudo install chromium"], _todo(corrida)
