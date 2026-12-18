@@ -88,8 +88,21 @@ lo mismo que la corrida de las 08:59, en cada respuesta y peso por peso:
 
 Los 17 hallazgos dieron lo mismo que el 17-12. Los dos Excel quedaron en E: «igual, por su huella».
 
+**El informe, con lo que se puede subsanar (18-12).** Yesid escogió «Actualizar el informe». Se
+entregó `INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261218.docx`, con el mismo nombre y la misma fecha
+(GC-10). Quedó de 15 páginas y reemplaza al de 14 que se entregó antes ese día. Trae:
+- el punto 10 de lo esencial;
+- el apartado 5.11, con la tabla 11 y lo que no dice;
+- un renglón en «Cómo se hizo», otro en el plan y otro en «Lo que este informe no dice»;
+- los archivos de la corrida de las 09:54 en los anexos.
+
+Cada cifra nueva se comparó con el resumen de las 09:54, y cada cambio se revisó en la vista en
+PDF. El detalle está en la guía, en «El mismo informe, con lo que se puede subsanar».
+
 #### PENDIENTE
 
+- **Yesid:** guardar el informe de 15 páginas en `11_INFORMES_CONSOLIDADOS`, en lugar del de 14,
+  y llenar `[nombre]` y `[destinatario]` en la portada.
 - **De lo de ayer:** correr el comando que quita la copia de D: (en la guía) y pegar la última
   línea.
 
@@ -106,7 +119,8 @@ Los 17 hallazgos dieron lo mismo que el 17-12. Los dos Excel quedaron en E: «ig
 - `docs/AUDITORIA_GUANE_COMPARTA.md`:
   - la sección «Lo que se puede subsanar, factura por factura», con «En el motor, y fácil de leer»;
   - el comando de las matrices con `--copia-en`;
-  - «Con la herramienta, de verdad (18-12, 09:54)», después de fusionar el PR #1571.
+  - «Con la herramienta, de verdad (18-12, 09:54)», después de fusionar el PR #1571;
+  - «El mismo informe, con lo que se puede subsanar (18-12)» y la fila «6 a 11» del estado.
 - `tools/auditoria_documental/subsanar_factura_por_factura.py` (nuevo, versión 2026-12-18).
 - `tools/auditoria_documental/matrices_de_la_auditoria.py` (versión 2026-12-18):
   - `MATRICES["subsanar"]` y la opción `--copia-en`;

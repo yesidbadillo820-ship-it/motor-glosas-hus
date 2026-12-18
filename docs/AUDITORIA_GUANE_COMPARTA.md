@@ -43,7 +43,7 @@ antes de calificar, no de memoria.
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
 | Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`), **corrido a las 09:24, preliminar:** Comparta radicó 1.061 de las 1.741 glosadas ($268.215.412 de $325.304.839), y a esa hora el bloque 3 seguía sin leer las mismas 467 hojas. Abajo, en «El NAS de Comparta como origen 5». |
-| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 18-12 reúne todo hasta ese día y reemplaza a los anteriores.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 18-12 reúne todo hasta ese día y reemplaza a los anteriores; su versión de 15 páginas trae también lo que se puede subsanar.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -912,6 +912,21 @@ Cada número se buscó en sus fuentes antes de entregarlo. Detalle en
 - suma lo de H14 (en la sábana del recurso, lo glosado y lo reclamado difieren solo en
   $3.021.437), lo de H16 (las 61 aceptadas) y las 601 «NO REPORTA» de la hoja ESCANER, con sus
   fuentes en el anexo A.
+
+**El mismo informe, con lo que se puede subsanar (18-12).** Después de la corrida de las 09:54,
+Yesid volvió a pedir «Actualizar el informe». Se entregó con el mismo nombre y la misma fecha
+(GC-10), y quedó de 15 páginas. Reemplaza al de 14 que se entregó antes ese día, y trae esto:
+- el punto 10 de lo esencial, con las cifras de lo que se puede subsanar (GC-14 y GC-15);
+- el apartado 5.11, con las ocho razones, la tabla 11 (la de cada grupo pasa a ser la 12) y lo
+  que no dice;
+- un renglón en «Cómo se hizo», otro en el plan (revisar a mano una muestra de cada respuesta,
+  empezando por la que quedó POR REVISAR) y otro en «Lo que este informe no dice»;
+- en los anexos, los archivos de la corrida de las 09:54, que dan lo mismo que la del 17-12, y el
+  Excel de lo que se puede subsanar.
+
+Cada cifra nueva se comparó con el RESUMEN_PARA_EL_CHAT_MATRICES de las 09:54. Cada cambio se
+revisó en la vista en PDF, y en el anexo B se ensanchó la columna de los nombres para que no se
+partieran.
 
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
