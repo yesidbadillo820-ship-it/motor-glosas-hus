@@ -34,18 +34,50 @@ Después compara la huella SHA-256 de cada archivo en los dos lados y dice LISTO
 - la comparación de las huellas dio 3.019 archivos en D: y 3.019 en E:, ninguno distinto:
   LISTO.
 
+**Quitar la copia de D: (17-12).** Se le preguntó si dejaba las dos copias, y escogió «Quitar la
+copia de D». El comando está en la guía. Vuelve a comparar las huellas, y borra la carpeta de D:
+solo si la de E: es igual. El índice y los Excel se quedan en D:, porque las matrices leen el
+índice de allá. Quedó en GC-12. Yesid pidió primero el Excel por origen («rapdio solo el
+excel»), así que el comando de borrar se le dio después.
+
+**La evidencia por origen, en Excel (17-12, 17:44, GC-13).** Sobre las carpetas de los grupos,
+Yesid pidió: «separamela tambien por la evidencia encontrada en la ACREENCIA, EN EL NAS Y LO QUE
+ENVIO LA CLINICA», y enseguida «esto damelo en excel».
+- Por la prisa, se le dio por el chat un programa, que quedó en
+  `D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\evidencia_por_origen_20261217.py`.
+- El programa lee la hoja TODAS del Excel de factura por factura. Escribe
+  `EVIDENCIA_POR_ORIGEN_20261217_174401.xlsx`, con las hojas RESUMEN, ACREENCIA, NAS, CLINICA y
+  TODAS. La copia en E: quedó igual por su huella.
+- Se probó antes con el caso inventado de las pruebas de las matrices, también guardado como lo
+  deja PowerShell (UTF-8 con BOM).
+- Con los datos de verdad, todo cuadra con el informe. El detalle está en la guía, en «La
+  evidencia por origen, en Excel».
+- **Lo nuevo:** de las 605 glosadas sin fecha en la hoja ESCANER, 601 traen «NO REPORTA» y 4
+  tienen la fecha mal escrita.
+
 #### PENDIENTE
 
-- **Si quiere la evidencia solo en E::** darle el comando que quita la de D:, y corregir en el
-  informe del 17-12 la ruta del apartado 5.10 y del anexo B.
+- **Yesid:** correr el comando que quita la copia de D: (en la guía) y pegar la última línea:
+  LISTO, OJO o NO SE BORRO NADA.
+- **El informe del 17-12, cuando Yesid lo pida:**
+  - poner la ruta nueva de las carpetas en el punto 9 de lo esencial, en el apartado 5.10 y en
+    el anexo B;
+  - dar por hechas en el anexo B las matrices, el Excel de factura por factura y el Excel por
+    origen;
+  - quitar del plan el punto 9 (armar las matrices) y poner en su lugar mirar las 4 aceptadas
+    de más (H16);
+  - sumar lo de H14 (los $3.021.437 de la sábana del recurso) y lo de H16 (las 61 aceptadas).
 
 #### LO QUE SIGUE
 
 - Si las carpetas se vuelven a armar (por ejemplo, después de bajar otra vez la hoja del NAS que
   no se deja leer), copiar la nueva con el mismo comando, cambiando las fechas.
+- Pasar el programa del Excel por origen a `matrices_de_la_auditoria.py`, con su prueba, para que
+  salga con `tools\MATRICES_AUDITORIA.cmd` (lo propone Claude).
 
 #### CHANGELOG
 
-- `docs/DECISIONES_DEL_AUDITOR.md`: GC-12.
-- `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección «La copia de la evidencia en
-  `E:\NAS_COMPARTA\SOPORTES`», con el comando.
+- `docs/DECISIONES_DEL_AUDITOR.md`: GC-12 (con la copia de D: que se quita) y GC-13.
+- `docs/AUDITORIA_GUANE_COMPARTA.md`:
+  - la sección «La copia de la evidencia en `E:\NAS_COMPARTA\SOPORTES`», con los dos comandos;
+  - la sección «La evidencia por origen, en Excel».

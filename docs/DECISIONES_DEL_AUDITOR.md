@@ -10266,14 +10266,33 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - *Lo aplicó Claude:*
     - la carpeta se copia con su nombre y su fecha (`EVIDENCIA_POR_FACTURA_<fecha>`), para que
       la ruta que dan los Excel siga sirviendo, y no se pisa nada de lo que haya en E:;
-    - la copia de D: se queda mientras Yesid no diga otra cosa, porque el informe del 17-12 y
-      las matrices la citan, y GC-01 pone los resultados en D:. La opción que escogió decía
-      «y no en D:»: si quiere que se quite de allá, se le da el comando;
+    - la copia de D: se quita: se le preguntó si dejaba las dos y escogió «Quitar la copia de
+      D». El comando la borra solo si la de E: es igual, archivo por archivo, por la huella. El
+      índice y los Excel de factura por factura se quedan también en D:, porque las matrices
+      leen el índice de allá;
     - `E:\NAS_COMPARTA\SOPORTES` no es un origen y nunca se pasa como `--origen`, porque son
       copias de la acreencia, el recurso y el NAS, y casi todo viene de la acreencia. Cada
       archivo dice de dónde salió en su nombre y en la ficha de su carpeta.
   *(17-12-2026 · chat de ese día · el comando, en `docs/AUDITORIA_GUANE_COMPARTA.md`, «La copia
   de la evidencia en `E:\NAS_COMPARTA\SOPORTES`»)*
+- **GC-13 · La evidencia, separada también por origen y en Excel (17-12-2026).**
+  - Sus palabras, sobre las carpetas de los grupos A a D: «separamela tambien por la evidencia
+    encontrada en la ACREENCIA, EN EL NAS Y LO QUE ENVIO LA CLINICA», y enseguida «esto damelo
+    en excel».
+  - → *Sin preguntar:* además de los grupos A a D, lo que se encontró de cada glosada sale
+    separado por origen en `EVIDENCIA_POR_ORIGEN_<fecha>.xlsx`, con el formato de GC-11:
+    - la hoja RESUMEN, con una tabla por origen y la cuenta por grupo;
+    - las hojas ACREENCIA, NAS, CLINICA y TODAS.
+
+    Va en `10_INFORMES_POR_FACTURA`, con una copia en `E:\NAS_COMPARTA\SOPORTES` (GC-12).
+  - *Lo aplicó Claude:*
+    - «Lo que envió la Clínica» es su archivo de facturación, armado en 2026, y su hoja ESCANER;
+    - lo del NAS es la radicación de sus hojas de cálculo y sus documentos;
+    - las carpetas no se movieron, porque cada archivo ya dice en su nombre de qué origen salió;
+    - el 17-12 lo sacó un programa dado por el chat, que quedó en
+      `13_HERRAMIENTAS_Y_SCRIPTS\evidencia_por_origen_20261217.py`. Lee la hoja TODAS del Excel de
+      factura por factura. Falta pasarlo a `tools\MATRICES_AUDITORIA.cmd`, con su prueba.
+  *(17-12-2026 · chat de ese día)*
 - **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
   - Yesid aprobó hacerlas después del informe: «Sí, después del informe».
   - Se arman con un solo comando, `tools\MATRICES_AUDITORIA.cmd`, que junta los Excel que ya

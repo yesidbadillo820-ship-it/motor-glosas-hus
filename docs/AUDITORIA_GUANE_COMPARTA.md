@@ -2195,8 +2195,10 @@ traen, porque la dicen a partir de donde está el Excel.
 
 - **Cómo se copia:** con `robocopy`, sin `/MIR` ni `/MOV`, así que no borra nada ni en E: ni
   en D:. Después se compara la huella SHA-256 de cada archivo en los dos lados.
-- **La de D: se queda.** El informe del 17-12 y las matrices la citan, y GC-01 pone los
-  resultados en D:. Se quita solo si Yesid lo pide.
+- **La de D: se quita.** Lo pidió Yesid el 17-12: «Quitar la copia de D». El comando de abajo
+  vuelve a comparar las huellas y la borra solo si la de E: es igual. El índice y los Excel se
+  quedan también en D:, porque las matrices leen el índice de allá. Para abrir la carpeta de
+  una factura se usan los Excel de E:.
 - **No es un origen.** Son copias, y casi todo viene de la acreencia: 1.173 archivos, contra
   79 del NAS y 26 del recurso. Cada archivo dice de dónde salió en su nombre y en la ficha de
   su carpeta. Ni `E:\NAS_COMPARTA\SOPORTES` ni `E:\NAS_COMPARTA` entero se pasan nunca como
@@ -2229,6 +2231,59 @@ if (-not (Test-Path -LiteralPath "$origen\$carpeta")) { "No encuentro $origen\$c
   if ($distintos -eq 0 -and $a.Count -eq $b.Count) { "LISTO: la copia es igual al original, archivo por archivo (huella SHA-256)." } else { "OJO: la copia no es igual. Pegueme esto en el chat." }
 }
 ```
+
+**Quitar la copia de D:** (PowerShell, sesión normal, sin administrador). Vuelve a comparar las
+huellas, y borra la carpeta de D: solo si la de E: es igual:
+
+```
+cd C:\motor-glosas\repo
+$origen  = "D:\AUDITORIA_GUANE_COMPARTA_2026\10_INFORMES_POR_FACTURA"
+$destino = "E:\NAS_COMPARTA\SOPORTES"
+$carpeta = "EVIDENCIA_POR_FACTURA_20261217_155118"
+$huellas = { param($raiz) Get-ChildItem -LiteralPath $raiz -Recurse -File | ForEach-Object { $_.FullName.Substring($raiz.Length) + " " + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } }
+$a = @(& $huellas "$origen\$carpeta")
+$b = @(& $huellas "$destino\$carpeta")
+$distintos = -1
+$distintos = @(Compare-Object $a $b).Count
+"Archivos: en D: $($a.Count), en E: $($b.Count). Distintos: $distintos"
+if ($a.Count -gt 0 -and $a.Count -eq $b.Count -and $distintos -eq 0) {
+  Remove-Item -LiteralPath "$origen\$carpeta" -Recurse -Force
+  if (Test-Path -LiteralPath "$origen\$carpeta") { "OJO: no se pudo borrar todo. Pegueme esto en el chat." } else { "LISTO: se quito de D:. La evidencia queda solo en $destino\$carpeta" }
+} else { "NO SE BORRO NADA: la copia de E: no es igual. Pegueme esto en el chat." }
+```
+
+### La evidencia por origen, en Excel (17-12, GC-13)
+
+Yesid pidió separar la evidencia también por dónde se encontró: «separamela tambien por la
+evidencia encontrada en la ACREENCIA, EN EL NAS Y LO QUE ENVIO LA CLINICA», y «esto damelo en
+excel». Sale `EVIDENCIA_POR_ORIGEN_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`, con una copia en
+`E:\NAS_COMPARTA\SOPORTES`:
+- **RESUMEN:** una tabla por origen, con las facturas, la plata en juego, la cuenta por grupo y
+  los totales en fórmula;
+- **ACREENCIA:** lo que trae el PDF de cada glosada en la descarga de la acreencia;
+- **NAS:** la radicación en las hojas de Comparta y los documentos del NAS;
+- **CLINICA:** el archivo de facturación de la Clínica, armado en 2026, y su hoja ESCANER;
+- **TODAS:** cada glosada, con lo de los tres orígenes en columnas, una al lado de la otra.
+
+Por ahora lo saca un programa dado por el chat, que quedó en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\evidencia_por_origen_20261217.py`.
+Lee la hoja TODAS del Excel de factura por factura más nuevo, y reparte cada renglón de «lo que se
+evidenció» según cómo empieza. Se probó con el caso inventado de las pruebas de las matrices. No
+es parte del motor todavía: falta pasarlo a `matrices_de_la_auditoria.py`, con su prueba.
+
+**Con los datos de verdad (17-12, 17:44)** todo cuadra con el informe del 17-12:
+- en la acreencia: A, 397; B, 98; C, 639; y D, 607;
+- en las hojas de radicación del NAS: 1.062 radicadas, 599 solo con otra IPS y 80 solo sin NIT;
+- en los documentos del NAS:
+  - 9 con su PDF: 7 traen solo la factura y 2, solo papeles administrativos;
+  - 15 nombradas en un documento;
+  - 1.717 solo en hojas de cálculo o correos;
+- en el archivo de la Clínica: 176 con soportes, 56 con solo papeles administrativos, 1.377 con
+  solo la factura, 41 sin nada que se reconozca y 91 sin PDF;
+- en la hoja ESCANER:
+  - 1.022 con fecha (965 + 41 + 16);
+  - 114 que no están;
+  - 605 sin fecha: 601 traen «NO REPORTA» y 4 tienen la fecha mal escrita.
 
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
