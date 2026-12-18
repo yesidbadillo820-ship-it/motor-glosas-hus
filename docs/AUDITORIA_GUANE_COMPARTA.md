@@ -43,7 +43,7 @@ antes de calificar, no de memoria.
 | 4. El cruce | **Primera parte corrida en el PC el 19-11, a las 13:10:** `tools\RELACIONAR_AUDITORIA.cmd` dice qué PDF hay de cada factura y en qué origen. En la tarde se le sumó la carpeta de adentro de los ZIP, el año de la factura y la plata de la 8.1. **Segunda parte corrida en el PC el 20-11, a las 09:08:** `tools\BUSCAR_PENDIENTES_AUDITORIA.cmd` buscó las 609 pendientes por cualquier nombre y por el texto. En las partes de `SoportesDetalle` no hay nada de ellas; abajo, lo que mostró. **Otra vez a las 10:05**, con el texto nuevo de la lectura con `--todas`: una pendiente más con su número en otro documento. **Y a las 10:59**, con todo lo escaneado ya leído: 599 solo en listas y 10 con pista. La búsqueda en lo que hay en el PC quedó cerrada. |
 | 5. Qué trae cada página | **Lectura completa hecha el 19-11, a las 14:55** (6.062 páginas en 49 minutos), **segunda pasada de las ilegibles a las 15:54** y **versión 4 a las 16:48** (tipo de PDF por factura y las «casi en blanco», sin repetir el OCR): `tools\LEER_SOPORTES_AUDITORIA.cmd` lee cada página del PDF de las facturas con la 8.1 (con OCR en el PC) y dice qué es y en qué página está. Abajo, lo que mostraron. **Con `--todas` el 20-11, a las 09:55:** 1.617 páginas de los PDF de las facturas sin la 8.1, en 12 minutos. **Versión 2026-11-20:** el resumen cuenta aparte lo de cada corrida, trae las facturas sin la 8.1, y `--demas` lee los demás PDF escaneados. **Con `--demas` a las 10:52:** 62 PDF que no son de ninguna factura, 1.040 páginas en 12 minutos. Falta la revisión a mano. |
 | Origen 5: el NAS de Comparta | **16-12:** 6.515 archivos y 99 GB, copiados a D: para entrar como quinto origen. La herramienta que dice lo que trae, `tools\QUE_TRAE_EL_ORIGEN_AUDITORIA.cmd`, es de ese día. **El bloque 2 se corrió a las 12:22:** del NAS, 360 PDF nuevos y 29 pendientes con un archivo con su número. Los 301 `.crdownload` no estaban a medias: son Excel, y la versión 2026-12-16.2 de la herramienta los lee. **El bloque 3 dio un informe preliminar el 16-12 a las 16:01**, con 467 hojas por leer: el NAS no trae soportes de la atención de ninguna de las 1.344 por buscar. **El 17-12 se sumó el cruce con las hojas de radicación de Comparta** (`tools\RADICACION_DE_COMPARTA_AUDITORIA.cmd`), **corrido a las 09:24, preliminar:** Comparta radicó 1.061 de las 1.741 glosadas ($268.215.412 de $325.304.839), y a esa hora el bloque 3 seguía sin leer las mismas 467 hojas. Abajo, en «El NAS de Comparta como origen 5». |
-| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 17-12 reúne todo hasta ese día y reemplaza a los anteriores.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
+| 6 a 11 | **El informe ejecutivo preliminar (GC-05) se entregó el 19-11** (abajo). **El del 18-12 reúne todo hasta ese día y reemplaza a los anteriores.** **El 17-12 se sumaron las carpetas de evidencia por factura** (`tools\CARPETAS_DE_EVIDENCIA_AUDITORIA.cmd`, en `10_INFORMES_POR_FACTURA`, con la radicación de Comparta de cada una; abajo, en «Las carpetas de evidencia por factura»). **El 17-12 se sumaron las cinco matrices de GC-05 y el Excel de factura por factura** (`tools\MATRICES_AUDITORIA.cmd`; abajo, en «Las matrices de GC-05 y el Excel de factura por factura»). La revisión clínica, económica y jurídica a mano sigue la estrategia de abajo. |
 
 ## Lo que dice la resolución RCG2964-20220607 (leída el 19-11)
 
@@ -900,6 +900,18 @@ chat y no se guardaron ahí. Se armó con esta guía y las notas, y se entregó
 
 Cada número se buscó en sus fuentes antes de entregarlo. Detalle en
 `bitacora/2026-12-17_1621_auditoria-guane-comparta-el-informe-ejecutivo-del-17-12.md`.
+
+**El informe del 18-12.** Yesid pidió actualizarlo («Actualizar el informe»), y se entregó
+`INFORME_EJECUTIVO_AUDITORIA_COMPARTA_20261218.docx`, de 14 páginas, que reemplaza al del 17-12
+(GC-10). Cambia en esto:
+- las carpetas de evidencia están en `E:\NAS_COMPARTA\SOPORTES` (GC-12), en el punto 9 de lo
+  esencial, en el apartado 5.10 y en el anexo B;
+- el anexo B da por hechas las matrices, el Excel de factura por factura y el Excel por origen
+  (GC-13);
+- el plan ya no trae armar las matrices, y en su lugar trae mirar las 4 aceptadas de más (H16);
+- suma lo de H14 (en la sábana del recurso, lo glosado y lo reclamado difieren solo en
+  $3.021.437), lo de H16 (las 61 aceptadas) y las 601 «NO REPORTA» de la hoja ESCANER, con sus
+  fuentes en el anexo A.
 
 ## Lo que mostró la lectura con `--demas` y la búsqueda de las 10:59 (20-11)
 
@@ -2182,6 +2194,203 @@ la salida en el chat.
   - Las que no tienen PDF ni radicación de la Clínica solo tendrán su ficha. La ficha dice lo
     que se encontró y lo que no.
 
+### La copia de la evidencia en `E:\NAS_COMPARTA\SOPORTES` (17-12, GC-12)
+
+Yesid pidió: «LOS SOPORTES QUE QUEDEN EN "E:\NAS_COMPARTA\SOPORTES"». Se le preguntó qué quería
+decir, y escogió «Copiar ahí la evidencia» (GC-12). Se copian ahí tres cosas:
+- la carpeta `EVIDENCIA_POR_FACTURA_20261217_155118`, con su nombre y su fecha;
+- su índice, `INDICE_DE_EVIDENCIA_POR_FACTURA_20261217_155118.xlsx`;
+- el Excel de factura por factura, `EVIDENCIA_FACTURA_POR_FACTURA_20261217_171449.xlsx`.
+
+Los dos Excel quedan al lado de la carpeta. Así sigue sirviendo la ruta de cada carpeta que
+traen, porque la dicen a partir de donde está el Excel.
+
+- **Cómo se copia:** con `robocopy`, sin `/MIR` ni `/MOV`, así que no borra nada ni en E: ni
+  en D:. Después se compara la huella SHA-256 de cada archivo en los dos lados.
+- **La de D: se quita.** Lo pidió Yesid el 17-12: «Quitar la copia de D». El comando de abajo
+  vuelve a comparar las huellas y la borra solo si la de E: es igual. El índice y los Excel se
+  quedan también en D:, porque las matrices leen el índice de allá. Para abrir la carpeta de
+  una factura se usan los Excel de E:.
+- **No es un origen.** Son copias, y casi todo viene de la acreencia: 1.173 archivos, contra
+  79 del NAS y 26 del recurso. Cada archivo dice de dónde salió en su nombre y en la ficha de
+  su carpeta. Ni `E:\NAS_COMPARTA\SOPORTES` ni `E:\NAS_COMPARTA` entero se pasan nunca como
+  `--origen`: se contaría dos veces lo mismo, y como si fuera del NAS.
+- **Si las carpetas se vuelven a armar,** la nueva se copia con el mismo comando, cambiando la
+  fecha de la carpeta y la de los dos Excel.
+
+**Se corrió el 17-12 a las 17:28:** copió 1.746 carpetas y 3.019 archivos, 356 MB, sin
+errores. Las huellas de los 3.019 son iguales en D: y en E:.
+
+El comando va en PowerShell, sesión normal, sin administrador. Tarda uno o dos minutos y
+termina diciendo LISTO u OJO:
+
+```
+cd C:\motor-glosas\repo
+$origen   = "D:\AUDITORIA_GUANE_COMPARTA_2026\10_INFORMES_POR_FACTURA"
+$destino  = "E:\NAS_COMPARTA\SOPORTES"
+$carpeta  = "EVIDENCIA_POR_FACTURA_20261217_155118"
+$archivos = @("INDICE_DE_EVIDENCIA_POR_FACTURA_20261217_155118.xlsx", "EVIDENCIA_FACTURA_POR_FACTURA_20261217_171449.xlsx")
+if (-not (Test-Path -LiteralPath "$origen\$carpeta")) { "No encuentro $origen\$carpeta" } else {
+  "Libre en E: {0:N1} GB" -f ((Get-PSDrive E).Free / 1GB)
+  robocopy "$origen\$carpeta" "$destino\$carpeta" /E /COPY:DAT /DCOPY:T /R:1 /W:1 /NP /NFL /NDL /XJ
+  robocopy $origen $destino $archivos /COPY:DAT /R:1 /W:1 /NP /NFL /NDL
+  $huellas = { param($raiz) Get-ChildItem -LiteralPath $raiz -Recurse -File | ForEach-Object { $_.FullName.Substring($raiz.Length) + " " + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } }
+  $a = @(& $huellas "$origen\$carpeta")
+  $b = @(& $huellas "$destino\$carpeta")
+  $distintos = @(Compare-Object $a $b).Count
+  foreach ($f in $archivos) { if ((Get-FileHash -LiteralPath "$origen\$f").Hash -ne (Get-FileHash -LiteralPath "$destino\$f").Hash) { $distintos++ } }
+  "Archivos de la carpeta: en D: $($a.Count), en E: $($b.Count). Distintos: $distintos"
+  if ($distintos -eq 0 -and $a.Count -eq $b.Count) { "LISTO: la copia es igual al original, archivo por archivo (huella SHA-256)." } else { "OJO: la copia no es igual. Pegueme esto en el chat." }
+}
+```
+
+**Quitar la copia de D:** (PowerShell, sesión normal, sin administrador). Vuelve a comparar las
+huellas, y borra la carpeta de D: solo si la de E: es igual:
+
+```
+cd C:\motor-glosas\repo
+$origen  = "D:\AUDITORIA_GUANE_COMPARTA_2026\10_INFORMES_POR_FACTURA"
+$destino = "E:\NAS_COMPARTA\SOPORTES"
+$carpeta = "EVIDENCIA_POR_FACTURA_20261217_155118"
+$huellas = { param($raiz) Get-ChildItem -LiteralPath $raiz -Recurse -File | ForEach-Object { $_.FullName.Substring($raiz.Length) + " " + (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } }
+$a = @(& $huellas "$origen\$carpeta")
+$b = @(& $huellas "$destino\$carpeta")
+$distintos = -1
+$distintos = @(Compare-Object $a $b).Count
+"Archivos: en D: $($a.Count), en E: $($b.Count). Distintos: $distintos"
+if ($a.Count -gt 0 -and $a.Count -eq $b.Count -and $distintos -eq 0) {
+  Remove-Item -LiteralPath "$origen\$carpeta" -Recurse -Force
+  if (Test-Path -LiteralPath "$origen\$carpeta") { "OJO: no se pudo borrar todo. Pegueme esto en el chat." } else { "LISTO: se quito de D:. La evidencia queda solo en $destino\$carpeta" }
+} else { "NO SE BORRO NADA: la copia de E: no es igual. Pegueme esto en el chat." }
+```
+
+### La evidencia por origen, en Excel (17-12, GC-13)
+
+Yesid pidió separar la evidencia también por dónde se encontró: «separamela tambien por la
+evidencia encontrada en la ACREENCIA, EN EL NAS Y LO QUE ENVIO LA CLINICA», y «esto damelo en
+excel». Sale `EVIDENCIA_POR_ORIGEN_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`, con una copia en
+`E:\NAS_COMPARTA\SOPORTES`:
+- **RESUMEN:** una tabla por origen, con las facturas, la plata en juego, la cuenta por grupo y
+  los totales en fórmula;
+- **ACREENCIA:** lo que trae el PDF de cada glosada en la descarga de la acreencia;
+- **NAS:** la radicación en las hojas de Comparta y los documentos del NAS;
+- **CLINICA:** el archivo de facturación de la Clínica, armado en 2026, y su hoja ESCANER;
+- **TODAS:** cada glosada, con lo de los tres orígenes en columnas, una al lado de la otra.
+
+Por ahora lo saca un programa dado por el chat, que quedó en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\evidencia_por_origen_20261217.py`.
+Lee la hoja TODAS del Excel de factura por factura más nuevo, y reparte cada renglón de «lo que se
+evidenció» según cómo empieza. Se probó con el caso inventado de las pruebas de las matrices. No
+es parte del motor todavía: falta pasarlo a `matrices_de_la_auditoria.py`, con su prueba.
+
+**Con los datos de verdad (17-12, 17:44)** todo cuadra con el informe del 17-12:
+- en la acreencia: A, 397; B, 98; C, 639; y D, 607;
+- en las hojas de radicación del NAS: 1.062 radicadas, 599 solo con otra IPS y 80 solo sin NIT;
+- en los documentos del NAS:
+  - 9 con su PDF: 7 traen solo la factura y 2, solo papeles administrativos;
+  - 15 nombradas en un documento;
+  - 1.717 solo en hojas de cálculo o correos;
+- en el archivo de la Clínica: 176 con soportes, 56 con solo papeles administrativos, 1.377 con
+  solo la factura, 41 sin nada que se reconozca y 91 sin PDF;
+- en la hoja ESCANER:
+  - 1.022 con fecha (965 + 41 + 16);
+  - 114 que no están;
+  - 605 sin fecha: 601 traen «NO REPORTA» y 4 tienen la fecha mal escrita.
+
+### Lo que se puede subsanar, factura por factura (18-12, GC-14)
+
+Yesid pidió un Excel que diga, con cifras, qué se puede subsanar y qué no, y de dónde sacar con
+qué hacerlo, con el nombre del archivo: «se evidencia que en el archivo xxxx esta la evidencia para
+refutar lo que dice la resolucion de la acredencia respecto a la factura xxxx». Sale
+`SUBSANAR_FACTURA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`, con una copia en
+`E:\NAS_COMPARTA\SOPORTES`. Trae estas hojas:
+- **RESUMEN:**
+  - lo que dice la resolución;
+  - cuántas facturas y cuánta plata hay en cada respuesta;
+  - por qué, con la cuenta por grupo;
+  - en cuántas se encontró cada punto que la resolución dice que falta, y en qué origen;
+- **TODAS**, y una hoja por respuesta: SI, SI_CON_LA_CLINICA, EN_PARTE, POR_REVISAR y
+  NO_SE_ENCONTRO.
+
+En cada glosada dice:
+- si se puede subsanar (preliminar) y por qué;
+- lo que se evidencia, con el nombre del archivo y las páginas;
+- punto por punto (factura y detalle de cargos, historia, órdenes y resultados, autorización,
+  RIPS, afiliación y contrato), dónde se encontró;
+- la radicación de Comparta y el registro de la Clínica;
+- la ruta completa de cada archivo, con su carpeta de evidencia en E:;
+- qué hacer.
+
+Cada factura va en la primera de 8 razones que le toque, de la más fuerte a la más débil (GC-14).
+Todo es preliminar: lo legal lo decide la apoderada.
+
+Por ahora lo saca un programa dado por el chat, que quedó en
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\subsanar_factura_por_factura_20261218.py`.
+Junta los Excel de las herramientas con el mismo cruce de `matrices_de_la_auditoria.py`, sin leer
+los orígenes. Se probó con el caso inventado de las pruebas de las matrices, también guardado como
+lo deja PowerShell (UTF-8 con BOM), y no sacó ningún nombre de paciente. Falta correrlo con los
+datos de verdad, y después pasarlo a la herramienta, con su prueba.
+
+**Todas las reclamadas (18-12).** Yesid pidió «todas las facturas no solo las que hablan de la
+glosa 18.1» (la 8.1), y el Excel trae las 4.395. En las 2.654 que no tienen la 8.1 la resolución
+no habla de soportes. Salen con su motivo:
+- **YA RECONOCIDA EN EL RECURSO:** Comparta la aceptó en el recurso. Falta ver si ya se pagó.
+- **DEPENDE DE LOS PAGOS:** Comparta la da por pagada, o le queda un saldo menor que lo
+  reclamado. Se controvierte con la cartera de la Clínica, no con soportes.
+- **POR REVISAR SU GLOSA:** sin aceptación y sin diferencia de pagos que lo explique.
+
+Cada una lleva lo que dicen las dos sábanas, su PDF, su radicación y sus archivos. El RESUMEN
+trae una tabla para las de la 8.1 y otra para las demás: con lo reclamado, lo aceptado y lo no
+aceptado. El programa es
+`D:\AUDITORIA_GUANE_COMPARTA_2026\13_HERRAMIENTAS_Y_SCRIPTS\subsanar_todas_las_facturas_20261218.py`, y
+reemplaza al de solo las glosadas. Se probó con el caso inventado, que trae dos de cada clase.
+
+**En el motor, y fácil de leer (18-12, GC-15).** Yesid pidió que fuera «mas intuitivo mas facil de
+leer entender» y después «Meterlo al motor». Desde la versión 2026-12-18 de las matrices, el Excel
+lo saca `tools\MATRICES_AUDITORIA.cmd`, con `tools/auditoria_documental/subsanar_factura_por_factura.py`,
+y ya no hacen falta los programas dados por el chat. Trae:
+- **la hoja INICIO:** las cifras grandes y un semáforo de colores por respuesta, con el total en
+  fórmulas y un enlace a la hoja de cada una;
+- **la hoja 0_TODAS, y una hoja por respuesta,** ordenadas de la de más plata a la de menos;
+- **por factura, en una fila, lo esencial primero:**
+  - la respuesta con su color;
+  - el porqué, en una línea;
+  - la prueba, con el nombre del archivo y lo que trae;
+- **por cada punto de la resolución, una marca:** ✓ se encontró, ✗ no, — no aplica. La letra dice
+  dónde: A el PDF de la acreencia, C el archivo de la Clínica, N el NAS de Comparta, R el recurso;
+- **«Abrir carpeta»:** un enlace a la carpeta de evidencia;
+- **el detalle largo y las rutas completas,** al final de la fila;
+- **PUNTO_POR_PUNTO, POR_GRUPO_Y_AÑO, DONDE_ESTA_LA_PLATA, COMO_LEER y FUENTES,** esta última con
+  el archivo y la huella de cada fuente.
+
+Con `--copia-en "E:\NAS_COMPARTA\SOPORTES"` deja también allá este Excel y el de factura por
+factura, comprobados por su huella, y los enlaces de «Abrir carpeta» apuntan a esa carpeta (GC-12).
+Si E: no está conectado, lo dice en el resumen y sigue.
+
+Las cifras salen en el RESUMEN_PARA_EL_CHAT_MATRICES. Con los datos de verdad del 18-12
+(corrida de las 08:59) cuadraban con el informe:
+- **con la 8.1 (en juego):**
+  - SÍ, 397 ($27.008.491);
+  - SÍ con el archivo de la Clínica, 127 ($20.509.607);
+  - EN PARTE, 1.141;
+  - POR REVISAR, 1;
+  - NO SE ENCONTRÓ, 75;
+- **sin la 8.1:**
+  - YA RECONOCIDA, 61 ($7.701.420 aceptados);
+  - DEPENDE DE LOS PAGOS, 2.593.
+
+**Cómo se probó:**
+- Se sumaron 19 pruebas a `tests/test_tools/test_matrices_de_la_auditoria.py`:
+  - la razón de cada factura, con un caso por cada una de las 11;
+  - lo que trae cada PDF y el nombre de su archivo;
+  - con el caso inventado, las cuatro reclamadas con su razón, su archivo, sus marcas y su orden;
+  - la portada con su semáforo y sus fórmulas;
+  - los enlaces, con copia y sin copia;
+  - la copia comprobada por su huella, y qué pasa si no se puede copiar.
+- Se le hicieron 13 daños a propósito, y las pruebas los notaron todos.
+- Las pruebas encontraron un error en el Excel que se entregó por el chat: dos columnas se llamaban
+  «Factura», la del número y la de la marca. Se arregló llamando a la segunda «Factura y detalle».
+
 ### Las matrices de GC-05 y el Excel de factura por factura (17-12)
 
 Yesid aprobó hacer las matrices de GC-05 después del informe: «Sí, después del informe».
@@ -2253,7 +2462,30 @@ aplicaron 18 y quedaron 2 vivos:
 - que el índice saliera del piloto más viejo;
 - que siguiera sin el cruce por factura.
 
-Se reforzaron sus dos pruebas. **No probado:** con los Excel de verdad.
+Se reforzaron sus dos pruebas.
+
+**Con los Excel de verdad (17-12, 17:14).** Yesid la corrió en el PC después de fusionar el PR
+#1563, y salieron las seis. Tomó las mismas fuentes que cita el informe del 17-12, salvo la
+radicación: la de las 15:31 y no la de las 15:23, que da las mismas cifras. Todo cuadra con el
+informe:
+- 4.395 reclamadas por $585.828.601, y 1.741 glosadas con $325.304.839 en juego;
+- 1.062 radicadas por Comparta ($269.790.148), 80 solo sin NIT y 599 solo con el NIT de otra IPS;
+- 965 con la misma fecha del registro de la Clínica y 41 con otra;
+- 663 sin radicación de la Clínica y sin fecha en su registro (679 menos 16);
+- el grupo A, 397 ($27.008.491), y 395 en que Comparta dijo «nada» y el PDF trae algo (318 + 77);
+- 332 con sello ($100.099.639), 127 con soportes solo en el archivo de la Clínica ($20.509.607)
+  y 9 con su PDF en el NAS ($107.449.431, las 2 + 7 de la tabla 9);
+- $252.822.342 reclamados de más frente al saldo ($22.448.560 de las glosadas y $230.373.782 de
+  las que no tienen la 8.1), $17.465.091 de retenciones y $7.701.420 aceptados;
+- ninguna de las que no tienen la 8.1 queda sin radicación.
+
+Dos cosas que el informe no decía:
+- **H14 no explica los $75.373.036.** En la sábana del recurso, lo glosado y lo reclamado se
+  diferencian en 3.311 facturas, pero sumadas solo en $3.021.437. Los $75.373.036 son de la
+  RCG2964, donde lo glosado es el título menos los pagos ($661.201.637). Sigue siendo la
+  pregunta 9 para la apoderada.
+- **H16 da 61 facturas aceptadas en el recurso** ($7.701.420), y el informe nombra 57, las del 27
+  al 31-07-2021. Las otras 4 están en la hoja Facturas_por_hallazgo de la matriz de hallazgos.
 
 **Cómo se corre en el PC** (PowerShell, sesión normal, sin administrador), después de las
 demás herramientas:
@@ -2261,8 +2493,12 @@ demás herramientas:
 ```
 cd C:\motor-glosas\repo
 .\tools\autodeploy_motor_local.cmd YA
-.\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026"
+.\tools\MATRICES_AUDITORIA.cmd --destino "D:\AUDITORIA_GUANE_COMPARTA_2026" --copia-en "E:\NAS_COMPARTA\SOPORTES"
 ```
+
+Desde el 18-12 saca también `SUBSANAR_FACTURA_POR_FACTURA_<fecha>.xlsx`, lo que se puede subsanar
+de las 4.395 reclamadas (arriba, en «Lo que se puede subsanar, factura por factura»). Con
+`--copia-en`, los dos Excel de factura por factura quedan también en E:, con las carpetas.
 
 ## Qué sale del PC y qué no (GC-03)
 

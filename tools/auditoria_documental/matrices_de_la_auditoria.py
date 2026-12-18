@@ -18,6 +18,15 @@ Además saca `EVIDENCIA_FACTURA_POR_FACTURA` (en `10_INFORMES_POR_FACTURA`), que
 Excel de SIIFA que le sacó otro chat: la hoja RESUMEN con los totales y lo que quiere decir cada
 uno, y una hoja por grupo con cada glosada, en palabras, lo que se encontró de ella.
 
+Y, desde el 18-12-2026, `SUBSANAR_FACTURA_POR_FACTURA` (en `10_INFORMES_POR_FACTURA`): de las
+4.395 reclamadas, qué se puede subsanar y en qué archivo está la evidencia, con su nombre (GC-14),
+con portada, semáforo y una fila corta por factura (GC-15). Lo arma
+`subsanar_factura_por_factura.py`.
+
+Con `--copia-en "E:\\NAS_COMPARTA\\SOPORTES"` deja también una copia de los dos Excel de factura
+por factura donde están las carpetas de evidencia (GC-12), comprobada por su huella, y los enlaces
+de «Abrir carpeta» apuntan allá.
+
 No vuelve a leer los orígenes: junta, factura por factura, los Excel que dejaron las otras
 herramientas (el cruce por factura, las glosadas, la radicación de Comparta, los sellos, el NAS
 y el índice de las carpetas de evidencia). Tarda un par de minutos y no escribe nada en ellos
@@ -36,7 +45,7 @@ cargado. La clase de cada página sale de sus palabras: es preliminar.
 
 Uso (PowerShell, sesión normal, sin administrador):
     cd C:\\motor-glosas\\repo
-    .\\tools\\MATRICES_AUDITORIA.cmd --destino "D:\\AUDITORIA_GUANE_COMPARTA_2026"
+    .\\tools\\MATRICES_AUDITORIA.cmd --destino "D:\\AUDITORIA_GUANE_COMPARTA_2026" --copia-en "E:\\NAS_COMPARTA\\SOPORTES"
 """
 
 from __future__ import annotations
@@ -64,7 +73,7 @@ import radicacion_comparta as rd  # noqa: E402
 import relacionar as rl  # noqa: E402
 import sellos_radicacion as ss  # noqa: E402
 
-VERSION = "2026-12-17"
+VERSION = "2026-12-18"
 
 CRUCE = "08_CRUCE_DEMANDA_FACTURAS_SOPORTES"
 POR_FACTURA = "10_INFORMES_POR_FACTURA"
@@ -143,6 +152,7 @@ MATRICES = {
     "pruebas": ("07_AUDITORIA_JURIDICA", "MATRIZ_DEMANDA_Y_PRUEBAS"),
     "hallazgos": ("09_HALLAZGOS_E_INCONSISTENCIAS", "MATRIZ_HALLAZGOS"),
     "evidencia": (POR_FACTURA, "EVIDENCIA_FACTURA_POR_FACTURA"),
+    "subsanar": (POR_FACTURA, "SUBSANAR_FACTURA_POR_FACTURA"),
 }
 
 LO_QUE_NO_DICEN = [
@@ -1402,7 +1412,11 @@ def excel_factura_por_factura(ruta: Path, facturas: list[dict], fuentes: dict[st
 
 
 def armar_resumen(
-    facturas: list[dict], fuentes: dict[str, dict], lista: list[dict], salidas: dict[str, Path]
+    facturas: list[dict],
+    fuentes: dict[str, dict],
+    lista: list[dict],
+    salidas: dict[str, Path],
+    extra: list[str] | None = None,
 ) -> str:
     glosadas = [x for x in facturas if x["con_81"]]
     L = [
@@ -1439,6 +1453,8 @@ def armar_resumen(
             f"  {h['id']:<5}{h['en']:<22}{rc._miles(len(h['facturas'])):>9}  {_plata(h['suma']):>16}"
         )
         L.append(f"       {h['que']}")
+    if extra:
+        L += [""] + extra
     if faltan:
         L += [
             "",
@@ -1452,6 +1468,26 @@ def armar_resumen(
 # ═══════════════════════════════════════════════════════════════════════
 #  El programa
 # ═══════════════════════════════════════════════════════════════════════
+
+
+def copiar_y_comprobar(origen: Path, carpeta: Path) -> str:
+    """Copia un Excel a la carpeta de las carpetas de evidencia (GC-12), sin pisar nada, y
+    compara las huellas. Devuelve el renglón del resumen."""
+    import shutil
+
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        destino = rc._sin_pisar(carpeta / origen.name)
+        shutil.copy2(origen, destino)
+    except OSError as e:
+        return (
+            f"  OJO: no se pudo copiar {origen.name} a {carpeta} ({e}). El disco ¿está conectado?"
+        )
+    iguales = (
+        hashlib.sha256(origen.read_bytes()).hexdigest()
+        == hashlib.sha256(destino.read_bytes()).hexdigest()
+    )
+    return f"  {destino.name}: " + ("igual, por su huella" if iguales else "OJO: NO ES IGUAL")
 
 
 def _expediente(con: sqlite3.Connection | None) -> tuple[list, list]:
@@ -1481,6 +1517,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     ap.add_argument("--destino", required=True, help="la carpeta de resultados de la auditoría")
+    ap.add_argument(
+        "--copia-en",
+        help=(
+            "la carpeta de las carpetas de evidencia (GC-12), por ejemplo E:\\NAS_COMPARTA\\SOPORTES:"
+            " ahí van también los dos Excel de factura por factura, y allá apuntan sus enlaces"
+        ),
+    )
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(errors="replace")  # type: ignore[attr-defined]
@@ -1681,7 +1724,23 @@ def main(argv: list[str] | None = None) -> int:
         destino / POR_FACTURA / f"{MATRICES['evidencia'][1]}_{marca}.xlsx", facturas, fuentes
     )
     avance.decir(f"  {MATRICES['evidencia'][1]}: listo")
-    resumen = armar_resumen(facturas, fuentes, lista, salidas)
+    import subsanar_factura_por_factura as sb
+
+    copia_en = Path(a.copia_en).expanduser() if a.copia_en else None
+    salidas["subsanar"], extra = sb.escribir(
+        destino / POR_FACTURA / f"{MATRICES['subsanar'][1]}_{marca}.xlsx",
+        facturas,
+        sys.modules[__name__],
+        etiquetas,
+        hoja_fuentes,
+        copia_en or destino / POR_FACTURA,
+    )
+    avance.decir(f"  {MATRICES['subsanar'][1]}: listo")
+    if copia_en is not None:
+        extra += ["", f"LA COPIA EN {copia_en} (GC-12)"]
+        for clave in ("evidencia", "subsanar"):
+            extra.append(copiar_y_comprobar(salidas[clave], copia_en))
+    resumen = armar_resumen(facturas, fuentes, lista, salidas, extra)
     control = destino / "00_CONTROL_Y_BITACORA"
     control.mkdir(parents=True, exist_ok=True)
     r = rc._sin_pisar(control / f"RESUMEN_PARA_EL_CHAT_MATRICES_{marca}.txt")
@@ -1690,6 +1749,7 @@ def main(argv: list[str] | None = None) -> int:
     herramientas = destino / "13_HERRAMIENTAS_Y_SCRIPTS"
     herramientas.mkdir(parents=True, exist_ok=True)
     generados.append(rc.copiar_este_programa(herramientas, Path(__file__), VERSION))
+    generados.append(rc.copiar_este_programa(herramientas, Path(sb.__file__), sb.VERSION))
     rc.anotar_en_la_bitacora(
         control, resumen, generados, etapa=f"Matrices de la auditoría (versión {VERSION})"
     )
