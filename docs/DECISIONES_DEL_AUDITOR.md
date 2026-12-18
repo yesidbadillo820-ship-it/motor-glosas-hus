@@ -6345,7 +6345,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       la relación de actas, como en MC-25;
     - lo que la relación no trae queda «[PENDIENTE]»;
     - las firmas, los avales y el acta de la entidad no se fabrican: se buscan
-      o se piden.
+      o se piden;
+    - lo que falta va en un PDF que sí abre y dice PENDIENTE: qué falta, dónde
+      se buscó y cómo pedirlo. Lleva el membrete de SINAC y su nombre es el del
+      papel más « - PENDIENTE» («AVAL ABOGADOS - PENDIENTE.pdf»). Yesid había
+      pedido PDF dañados, «solo el nombre pero que no se puedan abrir», y no se
+      hicieron: un aval que no abre hace creer que el aval existe;
+    - las notas crédito del acta van en su carpeta, en la subcarpeta NOTAS
+      CREDITO, y el poder especial va al lado. Yesid pidió el 18-12
+      «colocamelos en una carpeta por acta y organizamelo bien y mete los que
+      me hagan falta».
   *(18-12-2026 · chat de ese día ·
   `bitacora/2026-12-18_0912_actas-709-y-720-del-dispensario-armadas-de-nuevo.md`)*
 

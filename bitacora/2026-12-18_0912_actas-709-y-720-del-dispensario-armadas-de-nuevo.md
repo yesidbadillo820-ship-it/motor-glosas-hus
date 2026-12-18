@@ -136,35 +136,109 @@ hoja se ve al abrir el PDF. Lo copiado, por el número que le puso el bloque:
   HUS428425 está comprobado: la bitácora del 25-11
   dice que sus notas de febrero, la 302004 y la 302005 de la DIAN, se
   reversaron el 22-06-2026 con las notas débito 311200 y 311201, por falta de
-  CUV, y que la reemplazó la 311203. Que la 245105 y la 245106 del DGH sean esas
-  dos es probable, sin comprobar. De las otras 12 no consta si se reversaron.
-  Por eso los PDF de febrero no se dan por las notas vigentes.
-- Las notas crédito no van en la carpeta del acta: MC-26 son los cinco del
-  ejemplo. Quedan en la lista de control, con ese aviso (lo propuso Claude).
+  CUV, y que la reemplazó la 311203. Leídos los PDF, queda comprobado que la
+  245105 y la 245106 del DGH son esas dos. De las otras 12 no consta si se
+  reversaron. Por eso los PDF de febrero no se dan por las notas vigentes.
+- Primero se propuso dejar las notas fuera de la carpeta del acta (MC-26 son los
+  cinco del ejemplo). Después Yesid pidió «colocamelos en una carpeta por acta»,
+  y van dentro, en la subcarpeta NOTAS CREDITO, con el aviso en el control.
+
+**El paquete final con los originales (18-12).** Yesid subió el ZIP completo
+(16 MB), el ZIP sin notas y la lista de la búsqueda, y pidió: «colocamelos en una
+carpeta por acta y organizamelo bien y mete los que me hagan falta». Se le
+entregó «ACTAS 709 Y 720 DISPENSARIO MEDICO - ORIGINALES.zip» (70 archivos,
+16.543 KB). Reemplaza la carpeta armada el 18-12 con la relación, que se
+descarta.
+- **Cada archivo tiene los mismos bytes que el del PC**: el SHA256 de cada copia
+  es el que dejó la búsqueda en «00 LISTA DE LO ENCONTRADO.csv». El ZIP sin notas
+  trae los mismos 16 archivos que el completo.
+- **Acta 709**:
+  - el Excel del 29/04/2026, que es la versión final: el PDF es de ese Excel
+    (mismos textos), y los dos firman Leidy Zulay González Contreras y Yesid
+    Pérez Badillo;
+  - la AC000619, el poder especial y las 50 notas;
+  - tres PDF que dicen PENDIENTE, con el membrete de SINAC (habilidad
+    oficios-sinac): el aval de abogados, el aval del supervisor y el acta del
+    Dispensario de las 5 facturas que no trae la AC000619. Cada uno dice qué
+    falta, dónde se buscó y los asuntos para buscarlo en el correo de glosas.
+    Su Word va aparte, en «WORD DE LOS PAPELES PENDIENTES».
+  - El Excel del 19/02/2026 trae los mismos valores; solo cambia el texto de la
+    conciliación en 252 renglones. Estaba en dos carpetas de COMPENSAR y no va.
+- **Acta 720, completa**:
+  - el Excel del 23/02/2026 y el PDF que sacó Excel el 18-12;
+  - los dos avales y la AC000639 del 25/02/2026;
+  - el acta de reunión 358, el poder y la nota 244684.
+  - La otra AC000639, del 23/07/2026, tiene el mismo texto y no va.
+- **Los avales tenían los nombres cruzados, y los dos son de la 720.**
+  - «AVAL ABOGADOS.pdf» estaba en la carpeta de la 709 (ACTA DISPENSARIO 619),
+    pero es de la HUS0000381744. Se pidió a LEYES Y NEGOCIOS el 20/02/2026 y
+    contestó GROW SOLUCIONES SAS el 26/02/2026.
+  - «AVAL ABOGADOS GROW.pdf» no es de abogados: es el visto bueno del
+    supervisor para la 720 («Solicitud Vo Bo Acta No 720 DISPENSARIO»). Contestó
+    «ok» Fabio Sahid Ramírez Chinchilla, de Cartera HUS, el 21/02/2026. En la
+    carpeta va como «AVAL SUPERVISOR.pdf».
+- **La AC000619 es el acta del Dispensario de la 709, pero trae 95 de las 100
+  facturas.**
+  - Es del 10/02/2026, de Auditool, con glosa ratificada de $291.545.243,
+    aceptado de $62.241.180 y $229.304.063 a pagar.
+  - Las 95 facturas tienen los mismos valores que la 709.
+  - Faltan la HUS380363, la 402399, la 432292, la 437218 y la 437559. Suman glosa
+    de $2.957.447, aceptado de $2.259.545 y levantado de $697.902: justo la
+    diferencia.
+- **El cuadre de las notas.**
+  - Las 50 notas de la 709 suman $57.655.477.
+  - Seis facturas no tienen ninguna nota en lo encontrado: la HUS412682, la
+    416671, la 420099, la 422238, la 433664 y la 437218. Suman $6.048.088.
+  - A la HUS417459 le faltan $797.160: su nota 245064 (DIAN 301961) es de
+    $1.931.651, y el acta le acepta $2.728.811. Tiene nota en el lote V2, la
+    311186, sin PDF.
+  - Las tres cifras dan los $64.500.725.
+  - $797.160 es también lo aceptado en la HUS437218, que no tiene nota. Puede ser
+    coincidencia; no se comprobó.
+  - De las notas, 31 nombran el acta 709 (del 16 al 26/02/2026) y 19 nombran
+    un trámite de objeción (de noviembre y diciembre de 2025).
+- **En la 720, el aval de abogados (26/02) llegó después de la nota crédito
+  (23/02).**
+- **Lo demás que no cuadra** está en la hoja NO CUADRA del control:
+  - En el Excel de la 709, la celda R1 de la hoja ACTA trae un texto del acta
+    710 de la Secretaría de Salud de Santander.
+  - En ese mismo Excel, la Hoja1 trae 2.181 renglones de Seguros del Estado SOAT.
+    Ni esto ni lo de la R1 sale en el PDF, y no se tocó.
+  - En las dos actas AC, la firma del ESM que recibe está en blanco.
+  - El visto bueno de la 720 y el poder también están en la carpeta del acta
+    N° 806 de Sanidad Naval.
+- **El texto de la conciliación del Excel de la 709 no se puede revisar renglón
+  por renglón.** En las 42 facturas con varios renglones, el texto es el mismo
+  en todos. Por ejemplo, la HUS433664 dice en sus 10 renglones «IPS ACEPTA GLOSA
+  POR $108.024», y el renglón del CL0101 ($3.058.255) va como levantado: es el
+  1291 de la relación.
+- **Fuera de este encargo, en el ejemplo del acta 939 de Seguros del Estado,
+  las facturas del aval de abogados no son las del acta.**
+  - El aval nombra la HUS500995, la 507083, la 509590, la 517713 y la 520654.
+  - El acta trae la HUS507083, la 509590, la 520654, la 570943 y la 573363.
+  - Solo coinciden tres.
 
 #### PENDIENTE
-- Que Yesid suba «ENCONTRADOS 709 Y 720.zip» (16 MB) al chat. Con eso se arma el
-  paquete final de cada acta con los originales, y se descartan las actas
-  armadas el 18-12. Si el chat no lo recibe por el peso, se le dio un bloque que
-  arma uno sin las 50 notas de febrero.
-- Ver qué es el «Poder Especial.PDF» y cuál de las dos AC000639 es la que vale.
-- Las notas crédito de la 709: cuáles están vigentes, las de febrero o las del
-  lote V2, y si las 6 facturas con dos notas tienen una repetida. Es del frente
-  de notas crédito del Dispensario, no del acta.
-- Ver cuál de las dos versiones del Excel de la 709 es la final, de qué acta es
-  cada aval de abogados y si la AC000619 es el acta del Dispensario de la 709.
-- El aval del supervisor: buscarlo en el correo (textos en el chat) o pedirlo.
-  Pedirlo es decisión de Yesid.
+- Que Yesid revise el control y copie las dos carpetas a la carpeta de actas
+  del servidor.
+- Los papeles que faltan de la 709: los dos avales y el acta del Dispensario de
+  las 5 facturas. Hay que buscarlos en el correo de glosas, con los asuntos que
+  traen los PDF. Pedirlos es decisión de Yesid; si se piden ahora, salen con
+  fecha de diciembre.
+- Las notas crédito de la 709 (es del frente de notas crédito del Dispensario):
+  - cuáles están vigentes, las de febrero o las del lote V2 (13 facturas);
+  - la HUS417459, a la que le faltan $797.160;
+  - la HUS412682, la 433664 y la 437218, que no tienen nota.
 - Que Yesid diga qué hacer con el 1291 y con los demás renglones de la relación
   que no cuadran: corregir la relación o dejarla así.
 - La plantilla del Motor rotula «VALOR A REFACTURAR» la casilla del ratificado
   (S9), y el acta 939 ya dice «VALOR RATIFICADO». Si Yesid quiere, se cambia la
   plantilla en un PR con su prueba.
+- El acta 939: revisar el aval de abogados contra las facturas del acta.
 
 #### LO QUE SIGUE
-- Con el ZIP de lo encontrado, abrir cada archivo, comprobar los originales
-  contra la relación y entregar las dos carpetas completas, como el ejemplo del
-  acta 939, listas para el servidor.
+- Con la respuesta del correo, cambiar cada PDF PENDIENTE de la 709 por el papel
+  de verdad, con su nombre sin « - PENDIENTE».
 
 #### CHANGELOG
 - Sin cambios de código en el repositorio. Los scripts de esta entrega quedaron
@@ -180,4 +254,14 @@ hoja se ve al abrir el PDF. Lo copiado, por el número que le puso el bloque:
     nombres con «°» y «º». La parte de Excel solo se puede probar en el PC.
     En el PC sí sacó el PDF; el 18-12 se le corrigió el aviso, que pedía el
     nombre de la hoja después de cerrar el libro.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MC-26, qué lleva la carpeta de un acta.
+  - `armar_paquete_final.py` arma las dos carpetas con los originales.
+    Comprueba el SHA256 de cada copia contra la lista de la búsqueda y lee las
+    AC del texto del PDF. Si no cuadra algo de lo de arriba, se detiene. Deja el
+    control (8 hojas), el LEEME y el ZIP. Los tres PDF PENDIENTE salen de
+    `armar_oficio.py --pdf`. El contenedor no tiene la letra Bookman Old Style,
+    así que salen con una parecida; el LEEME lo dice.
+  - La fecha de las notas se lee ahora con `\d{1,2}/\d{1,2}/\d{4}`: con dos
+    dígitos fijos se perdían 10, que tienen el día de un solo dígito.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MC-26, qué lleva la carpeta de un acta. El
+  18-12 se le agregó, como propuesta de Claude, lo que se hizo con lo que falta
+  y con las notas.
