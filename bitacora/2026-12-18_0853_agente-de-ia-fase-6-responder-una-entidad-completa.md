@@ -50,7 +50,12 @@ página no se sale de lado y la tabla se desliza dentro de su recuadro.
   escritos preparados y se radican en «Radicar respuestas»: el lote todavía no maneja su
   robot.
 - Siguen las decisiones de Yesid de las fases anteriores: reparaciones automáticas
-  (P-340) y modo completo (P-341).
+  (P-342) y modo completo (P-341).
+
+El 18-12 motor-glosas ya tenía su propia P-340 («El informe que pide va primero», #1556),
+y la pregunta de las reparaciones del agente, anotada después en la rama de la Fase 3, se
+llamaba igual. Pasó a P-342 en esa rama y subió por merge a las fases 4, 5 y 6. Las
+bitácoras de las fases 3 a 5 la siguen nombrando P-340.
 
 #### LO QUE SIGUE
 
