@@ -413,9 +413,65 @@ Huella: empieza por `1acf0fdb7298`. Probado:
     puntos)»;
   - la ficha de gmail.com, con «50 o más» y el error del archivo explicado.
 
+**El 18-12 (8:02) en el PC de Yesid, y la versión 2026-12-18.1.** Seguía con la .9 y con el
+mismo mapa de su correo. Escribió: «el problema es que no me esta encontrando nada de valor nada
+wue me sirva».
+- **Por qué no salía nada de valor.** El mapa era casi todo de Google: lo que dejó correr
+  «Investigar todo» desde gmail.com y desde una IP de Google. Lo único suyo era un perfil de
+  Docker Hub y una filtración. El detalle es dato personal de él y no se anota. La herramienta no
+  falló: de un correo personal, en fuentes públicas y legales, eso es lo que hay. Lo que no se
+  puede hacer (ubicación, fotos, cuentas privadas) ya está en la IV-04.
+- **Dónde sí trae valor: empresas por su NIT y personas con un papel público, por su nombre.**
+  Se probó en vivo con COOSALUD EPS (NIT 900226715):
+  - matrícula ACTIVA en la Cámara de Comercio de Cartagena;
+  - proveedor activo en el SECOP II, con 4 contratos con el Estado por $2,8 mil millones;
+  - su representante legal, que en el SECOP II también figura en otra empresa: una
+    cooperativa que lleva el nombre COOSALUD. La herramienta la encontró sola;
+  - ni la EPS ni su representante tienen multas en el SECOP I, ni coincidencias en la Lista
+    Clinton o en la de la ONU, y el representante no está en la lista PEP;
+  - su dominio, coosalud.com, registrado en 2001, con SPF y DMARC.
+
+  Los procesos judiciales (Rama Judicial) no respondieron desde el contenedor, que no sale por
+  el puerto 448. En el PC están por probar.
+- **Lo que cambió en la 2026-12-18.1:**
+  - **«Lo que dijo cada fuente».** El resumen de «Investigar todo» dice, punto por punto, lo que
+    respondió cada consulta, y también lo que NO encontró («no tiene multas», «no está en la
+    lista PEP»), que en una revisión también cuenta. Si una consulta no deja nota, muestra los
+    datos que puso en la ficha y los puntos que trajo, con su nombre. El punto de partida va
+    abierto; los demás, cerrados.
+  - **Cuando un correo o un usuario dan poco**, sugiere buscar a la persona por su nombre
+    completo, como «Persona». Así se buscan contratos, empresas, procesos, listas, multas y
+    noticias.
+  - **La búsqueda ya no investiga las entidades públicas** que aparecen como vínculo (le
+    contrató, la multó o tuvo un cargo ahí). Con COOSALUD, 40 de las 80 consultas se iban en el
+    Departamento de Santander, el INS, el INVIAS y ENTerritorio. Ahora fueron 40 consultas en
+    total, todas sobre COOSALUD, su representante, su dominio y la otra empresa.
+  - **Una alarma falsa sobre una empresa real.** La herramienta revisó el correo de
+    www.coosalud.com, que es el nombre de su página y no maneja correo. Por eso avisó «⚠ no tiene
+    SPF, no tiene DMARC: es más fácil suplantar sus correos». Pero coosalud.com sí tiene SPF,
+    DMARC en cuarentena y servidor de correo. Ahora el correo, los servidores de nombres, el
+    registro, los certificados y las filtraciones del sitio se revisan en el dominio
+    (coosalud.com), y la ficha dice dónde se revisó. El DMARC de un subdominio que no tiene uno
+    propio es el de su dominio, como dice la norma del DMARC (RFC 7489).
+- **Lo único que agregaría mucho más para personas** es buscar en todo internet: páginas y PDF
+  públicos que la nombren. Eso solo existe pagando un buscador (Brave, desde unos US$5 al mes y
+  con tarjeta). Lo decide Yesid.
+
+Huella: empieza por `47a6a0ee9ccb`. Probado:
+- 106 pruebas sin internet (12 nuevas);
+- 8 daños a propósito nuevos (4 los notan las pruebas y 4 la prueba en Chromium), más los 34 de
+  antes: notados los 42;
+- en Chromium, en modo de prueba:
+  - el resumen nuevo, desde un correo, desde un correo sin resultados y desde una
+    organización;
+  - que una entidad pública no se sigue;
+  - las pruebas de la .10, la de servicios grandes y la de la cadena;
+- en vivo, COOSALUD EPS completo (40 consultas, 15 puntos nuevos y ninguna alarma falsa), y
+  www.coosalud.com y www.python.org contra el DNS real.
+
 #### PENDIENTE
 
-- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión .10 en
+- **Yesid** (PowerShell, sesión normal, sin administrador): guardar la versión 2026-12-18.1 en
   Descargas, encima de la anterior, y correrla. Antes se cierra la ventana negra de la que
   esté abierta. Abre el navegador; la ventana negra queda abierta mientras se usa.
 - **Yesid:** probar en el PC las dos que faltan: «Noticias» y «Procesos judiciales». Sirven
@@ -449,7 +505,7 @@ Huella: empieza por `1acf0fdb7298`. Probado:
 
 #### CHANGELOG
 
-- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .10),
-  entregado por el chat, con sus 94 pruebas en el borrador del chat.
+- Fuera del repositorio: `INVESTIGADOR_DE_VINCULOS.py` (versiones 2026-12-17.1 a .10 y
+  2026-12-18.1), entregado por el chat, con sus 106 pruebas en el borrador del chat.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.21, decisiones IV-01 a IV-04 (la IV-03 cambió
   con la .5; lo de antes quedó en «Ya no se hace»).
