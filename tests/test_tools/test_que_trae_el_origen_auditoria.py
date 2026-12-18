@@ -388,7 +388,17 @@ def test_la_descarga_sin_confirmar_que_abre_completa_se_lee_como_un_excel(
         f"{chrome} › CUENTAS › renglón 2 › No. FACTURA (de facturas)"
         in (d["hojas de cálculo, textos o correos que la traen"])
     )
-    assert "ESTADO: AUDITADA" in d["qué dicen esos renglones (los 3 primeros)"]
+    # 18-12-2026: lo que dice su renglón se mira en la hoja que trae todos los renglones.
+    # «Los 3 primeros» de la hoja Glosadas son los de los primeros archivos en orden de
+    # nombre, como en el PC: ahí esta descarga va cuarta, después de 121101…, acuse.eml y
+    # relacion.csv, que también nombran la 150000. Antes esto pasaba aquí solo por el orden
+    # del disco, y en el CI de GitHub caía (PR #1572).
+    renglones = [
+        (f["archivo"], f["hoja"], f["renglón"], f["lo que dice el renglón"])
+        for f in hojas["En_las_hojas"]
+        if f["archivo"] == chrome and f["factura"] == "150000"
+    ]
+    assert renglones == [(chrome, "CUENTAS", 2, "No. FACTURA: 150000 | ESTADO: AUDITADA")]
     a = _glosada(hojas, "139632")
     assert "Sin confirmar" not in (a["otros archivos con su número en el nombre"] or "")
     fila = next(f for f in hojas["Descargas_sin_confirmar"] if f["archivo"] == chrome)

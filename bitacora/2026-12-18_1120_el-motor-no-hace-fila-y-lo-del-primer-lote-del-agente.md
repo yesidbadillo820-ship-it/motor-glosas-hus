@@ -120,6 +120,16 @@ aquí el del ZIP, en GitHub el suelto. Se le dio al del ZIP un contenido propio
 (`tests/test_tools/test_que_trae_el_origen_auditoria.py`), y ahora se lee siempre por
 partes, en cualquier disco.
 
+En la segunda corrida cayó otra prueba de la misma herramienta, y eso mostró la causa de
+fondo. El reconocimiento de la auditoría guardaba los archivos en el orden en que el disco
+los entrega. NTFS, el del PC, los da por nombre; el ext4 del CI de GitHub, en uno que
+cambia de máquina en máquina. De ese orden dependían cuál de dos copias idénticas se lee y
+qué «3 primeros» renglones salen en el informe. Ahora el reconocimiento los ordena por
+nombre, sin distinguir mayúsculas, como NTFS: en el PC no cambia nada, y el mismo origen da
+el mismo informe en cualquier equipo. Con un disco de mentira que entrega todo al revés
+pasan las 643 pruebas de las herramientas de auditoría; antes del arreglo, con ese disco,
+caía una.
+
 #### PENDIENTE
 
 - Medir en el PC, con el motor ya desplegado, cuánto tardan la campanita, Inicio y
@@ -151,6 +161,12 @@ partes, en cualquier disco.
 - `tests/test_tools/test_que_trae_el_origen_auditoria.py`
   (`test_lo_muy_grande_de_adentro_de_un_zip_se_lee_por_partes`): el CSV de adentro del ZIP
   ya no es idéntico al suelto; la prueba no depende del orden del disco.
+- `tools/auditoria_documental/reconocimiento.py` (`inventariar_origen`): las entradas de
+  cada carpeta, en orden de nombre sin distinguir mayúsculas (como NTFS).
+  `tests/test_tools/test_reconocimiento_auditoria.py`: prueba con un disco que entrega los
+  archivos al revés. `test_la_descarga_sin_confirmar_que_abre_completa_se_lee_como_un_excel`
+  mira lo que dice el renglón en la hoja `En_las_hojas` (todos los renglones), no en «los 3
+  primeros» de `Glosadas`.
 
 - `app/core/memoria_corta.py` (nuevo): `Guardado` (vencimiento, un solo cálculo a la vez,
   `servir_viejo`, `soltar` la conexión mientras espera) y oyentes que borran lo guardado al
