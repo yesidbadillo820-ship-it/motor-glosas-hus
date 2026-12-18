@@ -605,6 +605,50 @@ nombre de MARICELA ROJAS, con el GI-25-5864-2026 del 14-12 por correo. El 17-12 
 en el correo del GI-33-5785. No se tocó, porque no es de sus filas. Puede que SANITAS haya
 recibido dos respuestas para esa factura.
 
+**La corrección del control, en el PC (18-12, 11:07).** Yesid corrió
+`CORREGIR_CONTROL_NOVIEMBRE.py`, primero el ensayo y después con `--aplicar`. Entró por
+\\Prime y dijo «LISTO: 11 celda(s) cambiadas y nada mas; se volvio a leer el control».
+Las 11 celdas son las de la tabla de arriba, y el respaldo del control de antes quedó en
+`Documentos\MIS GI PENDIENTES 18-12-2026\RESPALDO\11 NOVIEMBRE (antes de corregir) 18-12-2026
+110726.xlsx`.
+
+**Un error del bot que no se había visto: leía otra base del motor.** En la misma pantalla,
+`COMPARAR_LA_BASE.cmd` mostró que la base del motor es `data\motorglosas.db`.
+`MIS_GI_PENDIENTES.py` leía `glosas.db`, en la raíz del repositorio:
+- esa base es vieja y está vacía; según `tools/contar_glosas_por_familia.py`, en el PC hay
+  un `glosas.db` de 0 bytes;
+- por eso la corrida del 17-12 a las 10:32 dijo «0 glosas con un consecutivo suyo (-33-)»;
+- lo radicado con «Marcar radicada» nunca contó como evidencia, y el bot siguió sin avisar.
+
+Lo que se escribió esa mañana salió de las otras fuentes: la bitácora, la copia del 09-12,
+los pantallazos y las carpetas.
+
+Lo que cambia en la versión 2026-12-18.2:
+- lee `data\motorglosas.db`; si no está, `glosas.db` solo si no está vacía. Dice en pantalla
+  cuál leyó, y con `--base` se le puede dar otra;
+- lo que el motor radicó antes de la FECHA NOTIFICACION OBJECIÓN de esa fila no cuenta, porque
+  es de otra glosa. Es la misma regla que ya tenían las carpetas y el registro. Así, la 572027
+  de MUTUAL no toma el GI-33-5679 del 06-11, que es de octubre.
+
+Las pruebas pasaron igual que antes:
+- en el PC de ensayo, la base viva en `data\motorglosas.db` y un `glosas.db` vacío en la raíz;
+- leyó 10 glosas con GI suyo;
+- la 572027 siguió SIN GI;
+- los casos del 17-12 dieron lo mismo.
+
+En el PC, al correr el bot, la sección «2. La base del motor» debe decir
+`C:\motor-glosas\repo\data\motorglosas.db`, con más de 0 glosas.
+
+*De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
+las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
+uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
+- `/notificaciones/badge`, hasta 162 s;
+- `/preauditoria/consolidado`, 129 s;
+- `/preauditoria/fuentes/resumen`, 65 s.
+
+`COMPARAR_LA_BASE.cmd` dio «IGUAL AL MODELO». No se trabajó aquí: es del chat que vigila las
+conexiones.
+
 #### PENDIENTE
 
 - ~~Que Yesid corra el ensayo y suba el ZIP~~: hecho a las 09:56 (arriba).
@@ -637,15 +681,19 @@ recibido dos respuestas para esa factura.
 - ~~Que Yesid diga si la 583503 pasa al GI-33-5881 y la PPL al 01/12~~: «Sí, cambie las
   dos» (17-12).
 - **En el PC, en este orden** (18-12):
-  1. entrar a Z: desde el Explorador, para que el PC vea el servidor;
-  2. `CORREGIR_CONTROL_NOVIEMBRE.py`, primero el ensayo y después `--aplicar`. Reemplaza a
-     `CORREGIR_583503_Y_577048.py`;
+  1. ~~entrar a Z: desde el Explorador, para que el PC vea el servidor~~: el 18-12 entró
+     por \\Prime;
+  2. ~~`CORREGIR_CONTROL_NOVIEMBRE.py`, primero el ensayo y después `--aplicar`~~: hecho a
+     las 11:07, LISTO, 11 celdas (arriba);
   3. `tools\rearmar_el_pdf_del_gi.py --gi GI-33-5881-2026`, primero sin `--aplicar`. Debe
      nombrar solo la 582761 y la 583503;
-  4. `MIS_GI_PENDIENTES.py` versión 2026-12-18.1 con `--sin-control --solo GI-33-5881-2026
+  4. `MIS_GI_PENDIENTES.py` versión 2026-12-18.2 (no la .1, que lee la base vacía) con
+     `--sin-control --solo GI-33-5881-2026
      GI-33-5882-2026 GI-33-5785-2026`. En el ensayo, la 5881 debe salir NUEVA y las otras
      dos INCOMPLETA, la 5785 en noviembre. Después, lo mismo con `--aplicar` y
-     `--completar GI-33-5882-2026 GI-33-5785-2026`.
+     `--completar GI-33-5882-2026 GI-33-5785-2026`. Si en la sección 4 las SIN GI son menos
+     de 7, el motor trae un GI para alguna: mirarlo antes de cualquier corrida sin
+     `--sin-control`.
 - ~~La fecha de la PPL HUS0000577048~~: va a 01/12/2026 con la corrección de arriba.
 - ~~Que diga qué pasó con el GI-33-5796-2026~~: «El 5796 sí se usó» (17-12). Desde «Sí, cambie
   las dos» va solo en la 582761; la 583503 pasa al GI-33-5881.
@@ -684,7 +732,9 @@ recibido dos respuestas para esa factura.
   - `CORREGIR_CONTROL_NOVIEMBRE.py`, versión 2026-12-18.1. `CAMBIOS` admite la celda vacía
     (`None`). `cambiar_celda` agrega la celda que no está en el XML y le da a la fecha el
     estilo de fecha de la columna (`_estilo_de_fecha`).
-  - `MIS_GI_PENDIENTES.py`, versión 2026-12-18.1:
+  - `MIS_GI_PENDIENTES.py`, versiones 2026-12-18.1 y .2. La .2 trae `base_del_motor()`,
+    `--base`, y en `decidir` el filtro de lo radicado en el motor antes de la glosa
+    (`motor_f`). La .1 trae:
     - `planear_carpetas` busca el GI en todos los meses;
     - `CarpetaPC.anteriores`, `PlanCarpeta.apartar` y `_cambiar_el_pdf_del_gi`;
     - `asignada` pasa a ser un conjunto por factura, y las ajenas se miden contra
