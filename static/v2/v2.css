@@ -1736,3 +1736,18 @@ body.v2-con-marco #v2-reportar { display: none; }
 .ag-cambios { margin: 6px 0 0 18px; padding: 0; }
 .ag-quitado { text-decoration: line-through; color: var(--st-rojo); }
 .ag-agregado { color: var(--st-verde); font-weight: 600; }
+/* Fase 6 (18-12-2026, G-81): responder una entidad completa. */
+.ag-lote h2 { margin: 0 0 4px; font-size: calc(1.05rem * var(--letra, 1)); }
+.ag-lote-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 12px; align-items: end; margin: 8px 0; }
+.ag-lote-campos label { grid-row: 1; font-weight: 600; font-size: calc(.9rem * var(--letra, 1)); }
+.ag-lote-campos select, .ag-lote-campos input[type="file"] { grid-row: 2; min-height: 34px; min-width: 0; }
+.ag-lote-campos button { grid-row: 2; min-height: 36px; }
+.ag-lote-envio label { display: block; margin: 6px 0; }
+.ag-lote-envio .ag-pregunta { max-width: 280px; }
+.ag-lote .v2-tabla { width: 100%; }
+@media (max-width: 720px) {
+  .ag-lote-campos { grid-template-columns: minmax(0, 1fr); }
+  .ag-lote-campos label, .ag-lote-campos select, .ag-lote-campos input[type="file"], .ag-lote-campos button { grid-row: auto; }
+  .ag-lote .v2-panel { overflow-x: auto; }
+  .ag-lote .v2-tabla { min-width: 640px; }
+}

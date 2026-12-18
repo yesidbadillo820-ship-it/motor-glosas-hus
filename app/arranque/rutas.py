@@ -244,9 +244,12 @@ def incluir_rutas(app: FastAPI) -> None:
     from app.api.routers.lotes import router as lotes_router, agente_router as agente_lotes_router
     from app.api.routers.agente_bandeja import router as agente_bandeja_router
     from app.api.routers.agente_trabajos import router as agente_trabajos_router
+    from app.api.routers.agente_lotes_por_entidad import router as agente_por_entidad_router
 
     app.include_router(lotes_router)
     app.include_router(agente_bandeja_router)
     # 17-12-2026, Fase 1 del agente de IA: ver un trabajo, sus pasos y su evidencia.
     app.include_router(agente_trabajos_router)
+    # 18-12-2026, Fase 6 del agente (G-81): responder una entidad completa.
+    app.include_router(agente_por_entidad_router)
     app.include_router(agente_lotes_router)

@@ -1186,13 +1186,20 @@ def enviar_el_paquete(
     contexto_ssl: Optional[ssl.SSLContext] = None,
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
+    excel: Optional[bytes] = None,
+    aunque_no_listo: bool = False,
 ) -> ResultadoDelEnvio:
     """PN-87: UN correo con las facturas del mismo GI y un PDF por factura, como el del
     06-11 (GI-33-5678-2026). Todas tienen que ser de la misma entidad y pasar los mismos
     frenos del envío de una. Si una no pasa, no sale nada y se dice cuál y por qué.
 
     Las facturas van en el orden en que llegan: el de la pantalla, para que el texto
-    del correo sea el mismo que vio el gestor."""
+    del correo sea el mismo que vio el gestor.
+
+    18-12-2026 (Fase 6 del agente, G-81): el lote de una entidad sale por aquí, con el
+    Excel que mandó la entidad (SANITAS: se llena con la Bandeja al enviar, como en
+    «Marcar radicada») y, si el gestor lo decidió, con las NO LISTO (`aunque_no_listo`,
+    G-79)."""
     unicas = list({g.id: g for g in glosas}.values())
     if not unicas:
         raise NoSeEnvia("No hay facturas que enviar.", motivo="SIN_FACTURAS")
@@ -1213,6 +1220,8 @@ def enviar_el_paquete(
         contexto_ssl=contexto_ssl,
         para=para,
         confirmo_direcciones=confirmo_direcciones,
+        excel=excel,
+        aunque_no_listo=aunque_no_listo,
     )
 
 

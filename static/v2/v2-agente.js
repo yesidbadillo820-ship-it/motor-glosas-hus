@@ -101,6 +101,17 @@
         '<button type="button" class="btn-primary" id="ag-siguiente">' + V2.icono('agente') + 'Tomar la siguiente glosa</button>' +
           '<button type="button" class="btn-secondary" id="ag-actualizar">' + V2.icono('regenerar') + 'Actualizar</button>'
       ) +
+      // 18-12-2026 (Fase 6, G-81): responder una entidad completa, sin ir factura por factura.
+      '<section class="v2-panel ag-lote" aria-labelledby="ag-lote-titulo">' +
+      '<h2 id="ag-lote-titulo">Responder una entidad completa</h2>' +
+      '<p class="ag-pista">Escoja la entidad y, si la entidad mandó su Excel (SANITAS), súbalo. El agente prepara todas ' +
+      'sus glosas con los soportes y usted las envía con un clic: el correo con el Excel lleno, un PDF por factura, ' +
+      'la radicación y el ZIP del GI.</p>' +
+      '<div class="ag-lote-campos">' +
+      '<label for="ag-lote-entidad">Entidad</label><select id="ag-lote-entidad" class="input"><option value="">Cargando las entidades…</option></select>' +
+      '<label for="ag-lote-excel">El Excel que mandó la entidad (solo si lo pide)</label><input id="ag-lote-excel" type="file" accept=".xlsx">' +
+      '<button type="button" class="btn-primary" id="ag-lote-armar">Armar el lote</button>' +
+      '</div><div id="ag-lote" aria-live="polite"></div></section>' +
       '<div class="v2-panel ag-lanzar"><label for="ag-glosa">Preparar una glosa por su número</label>' +
       '<input id="ag-glosa" class="input" inputmode="numeric" placeholder="Número de la glosa (id)">' +
       '<button type="button" class="btn-secondary" id="ag-preparar">Preparar esta glosa</button>' +
@@ -129,6 +140,10 @@
         cargar(cont);
       };
     });
+    cont.querySelector('#ag-lote-armar').onclick = function () {
+      armarLote(cont, this);
+    };
+    cargarEntidades(cont);
     cargar(cont);
     if (V2.esCoordinacion()) cargarMetricas(cont);
   }
@@ -143,7 +158,7 @@
       .then(function (r) {
         boton.disabled = false;
         avance.textContent = '';
-        V2.aviso((r && r.mensaje) || 'El agente terminó.', r && r.estado === 'lista_para_revision' ? 'exito' : 'info', 9000);
+        V2.aviso((r && r.mensaje) || 'El agente terminó.', r && r.estado === 'lista_para_revision' ? 'ok' : 'info', 9000);
         cargar(cont);
         var tid = r && r.resultado && r.resultado.trabajo_id;
         if (tid) abrir(cont, tid);
@@ -173,7 +188,7 @@
         }
         caja.innerHTML =
           '<div class="v2-panel"><table class="v2-tabla v2-tabla-densa"><thead><tr>' +
-          '<th>#</th><th>Factura</th><th>Entidad</th><th>Causal</th><th class="num">Objetado</th>' +
+          '<th>#</th><th>Factura</th><th>Entidad</th><th>Causal</th><th class="v2-num">Objetado</th>' +
           '<th>Estado</th><th>Riesgo</th><th>Cuándo</th><th></th></tr></thead><tbody>' +
           d.trabajos.map(fila).join('') +
           '</tbody></table></div>';
@@ -194,7 +209,7 @@
     var motivo = t.error_codigo ? MOTIVOS[t.error_codigo] || t.error_codigo : '';
     return (
       '<tr><td>' + t.trabajo_id + '</td><td>' + esc(t.factura || '—') + '</td><td>' + esc(t.entidad || '—') +
-      '</td><td>' + esc(t.codigo_glosa || '—') + '</td><td class="num">' + V2.cop(t.valor_objetado) + '</td><td>' +
+      '</td><td>' + esc(t.codigo_glosa || '—') + '</td><td class="v2-num">' + V2.cop(t.valor_objetado) + '</td><td>' +
       etiquetaDelEstado(t.estado) +
       (t.bloqueos ? ' ' + V2.etiqueta(t.bloqueos + ' por corregir', 'rojo') : '') +
       (motivo ? '<div class="ag-motivo">' + esc(motivo) + '</div>' : '') +
@@ -323,7 +338,7 @@
         : V2.vacio('La glosa no tiene escrito.', 'Si espera datos, conteste el cuestionario y el agente vuelve a prepararlo.')) +
       '<details><summary>Los pasos (' + t.pasos.length + ')</summary><table class="v2-tabla v2-tabla-densa"><tbody>' +
       t.pasos.map(function (p) {
-        return '<tr><td>' + p.orden + '</td><td>' + esc(p.herramienta) + '</td><td>' + esc(p.estado) + '</td><td class="num">' +
+        return '<tr><td>' + p.orden + '</td><td>' + esc(p.herramienta) + '</td><td>' + esc(p.estado) + '</td><td class="v2-num">' +
           (p.duracion_ms === null ? '—' : V2.num(p.duracion_ms) + ' ms') + '</td><td>' + esc(p.error_mensaje || '') + '</td></tr>';
       }).join('') +
       '</tbody></table></details>' +
@@ -410,7 +425,7 @@
       }
     )
       .then(function (r) {
-        V2.aviso('Contestado. ' + ((r.nuevo && r.nuevo.mensaje) || ''), 'exito', 9000);
+        V2.aviso('Contestado. ' + ((r.nuevo && r.nuevo.mensaje) || ''), 'ok', 9000);
         v.cerrar();
         cargar(cont);
         var nuevo = r.nuevo && r.nuevo.resultado && r.nuevo.resultado.trabajo_id;
@@ -488,7 +503,7 @@
       })
         .then(hecho)
         .then(function (r) {
-          V2.aviso(r.mensaje || 'Liberado.', 'exito', 9000);
+          V2.aviso(r.mensaje || 'Liberado.', 'ok', 9000);
           v.cerrar();
           cargar(cont);
         })
@@ -506,7 +521,7 @@
           b.disabled = true;
           api('/agente/trabajos/' + id + '/rechazar', { method: 'POST', body: { motivo: motivo } })
             .then(function (r) {
-              V2.aviso(r.mensaje, 'exito', 9000);
+              V2.aviso(r.mensaje, 'ok', 9000);
               v.cerrar();
               cargar(cont);
             })
@@ -600,6 +615,200 @@
         .catch(fallo);
     } else {
       boton.disabled = false;
+    }
+  }
+
+  // ── Responder una entidad completa (Fase 6, G-81) ──────────────────────
+  // Todo sale de /agente/lotes-por-entidad (app/api/routers/agente_lotes_por_entidad.py).
+  // Armar no gasta IA; «Preparar» corre por detrás y dice cuánto lleva; «Enviar» es UN clic
+  // del gestor y manda exactamente lo que vio (la huella de cada escrito del tablero).
+  var LOTE_ESTADOS = {
+    LISTO: ['verde', 'Lista'],
+    NO_LISTO: ['rojo', 'NO LISTO'],
+    SIN_CALIFICAR: ['ambar', 'Sin calificar'],
+    SIN_ESCRITO: ['gris', 'Sin escrito'],
+    RADICADA: ['azul', 'Ya radicada'],
+  };
+
+  // Dólares con coma decimal, como el resto de cifras de la página: «US$ 0,42».
+  function usd(v) {
+    var n = Number(v);
+    return 'US$ ' + (isFinite(n) ? n.toFixed(2).replace('.', ',') : '—');
+  }
+  function hayCifra(v) {
+    return v !== null && v !== undefined && v !== '';
+  }
+
+  function cargarEntidades(cont) {
+    var sel = cont.querySelector('#ag-lote-entidad');
+    api('/agente/lotes-por-entidad/entidades')
+      .then(function (d) {
+        var lista = (d && d.entidades) || [];
+        sel.innerHTML =
+          '<option value="">Escoja la entidad</option>' +
+          lista
+            .map(function (e) {
+              var cuantas = e.pide_excel ? 'con el Excel que mandó' : V2.num(e.abiertas) + ' abiertas';
+              return '<option value="' + esc(e.entidad) + '">' + esc(e.entidad) + ' (' + cuantas + ')</option>';
+            })
+            .join('');
+      })
+      .catch(function () {
+        sel.innerHTML = '<option value="">No se pudieron cargar las entidades</option>';
+      });
+  }
+
+  function armarLote(cont, boton) {
+    var entidad = cont.querySelector('#ag-lote-entidad').value;
+    if (!entidad) return V2.aviso('Escoja la entidad.', 'aviso');
+    var forma = new FormData();
+    forma.append('entidad', entidad);
+    var archivo = cont.querySelector('#ag-lote-excel').files[0];
+    if (archivo) forma.append('excel', archivo, archivo.name);
+    boton.disabled = true;
+    var caja = cont.querySelector('#ag-lote');
+    caja.innerHTML = V2.cargando('Armando el lote de ' + entidad + '…');
+    api('/agente/lotes-por-entidad', { method: 'POST', body: forma })
+      .then(function (tab) {
+        pintarLote(cont, tab);
+      })
+      .catch(function (e) {
+        caja.innerHTML = '<div class="ag-caja ag-rojo">' + esc(e.message) + '</div>';
+      })
+      .then(function () {
+        boton.disabled = false;
+      });
+  }
+
+  function lasQueVan(tab, incluirNoListo) {
+    var van = incluirNoListo ? ['LISTO', 'NO_LISTO', 'SIN_CALIFICAR'] : ['LISTO'];
+    return tab.glosas.filter(function (f) {
+      return van.indexOf(f.estado) > -1;
+    });
+  }
+
+  function pintarLote(cont, tab) {
+    var caja = cont.querySelector('#ag-lote');
+    var c = tab.cuentas || {};
+    var abierto = tab.estado !== 'ENVIADO' && tab.estado !== 'CANCELADO';
+    var costo = tab.costo || {};
+    var html =
+      '<div class="ag-cabeza"><b>Lote #' + tab.lote_id + ' · ' + esc(tab.entidad) + '</b> ' + V2.etiqueta(tab.estado, abierto ? 'azul' : 'gris') +
+      (tab.excel ? ' <span class="ag-pista">Con su Excel: ' + esc(tab.excel) + '</span>' : '') + '</div>' +
+      '<p class="ag-resumen">' + V2.num(tab.total) + ' glosa(s): ' + V2.num(c.LISTO || 0) + ' lista(s) por ' + V2.cop(tab.valor_listas) +
+      ', ' + V2.num(c.NO_LISTO || 0) + ' NO LISTO, ' + V2.num((c.SIN_ESCRITO || 0) + (c.SIN_CALIFICAR || 0)) + ' sin escrito o sin calificar y ' +
+      V2.num(c.RADICADA || 0) + ' ya radicada(s).</p>';
+    if (tab.faltan_en_la_bandeja && tab.faltan_en_la_bandeja.length) {
+      html += '<div class="ag-caja ag-ambar"><b>Del Excel no están en su Bandeja:</b> ' + esc(tab.faltan_en_la_bandeja.join(', ')) +
+        '. Impórtelas (o son de otro gestor): el Excel de la entidad sale con todas sus facturas, o no sale.</div>';
+    }
+    if (tab.resultado) html += '<div class="ag-caja ag-verde">' + esc(tab.resultado) + '</div>';
+    var botones = [];
+    if (abierto && tab.estado !== 'PREPARANDO' && tab.por_preparar > 0) {
+      botones.push('<button type="button" class="btn-primary" data-agl-accion="preparar">Preparar con el agente (' + V2.num(tab.por_preparar) + ')</button>');
+    }
+    if (tab.estado === 'PREPARANDO') botones.push('<button type="button" class="btn-secondary" data-agl-accion="detener">Detener</button>');
+    botones.push('<button type="button" class="btn-ghost" data-agl-accion="actualizar">Actualizar</button>');
+    if (abierto) botones.push('<button type="button" class="btn-ghost" data-agl-accion="cancelar">Cancelar el lote</button>');
+    if (tab.por_preparar > 0 && abierto) {
+      html += '<p class="ag-pista" title="' + esc(costo.como_se_mide || '') + '">Pasan por la IA ' + V2.num(tab.por_preparar) + ' glosa(s)' +
+        (hayCifra(costo.estimado_usd) ? ': más o menos ' + usd(costo.estimado_usd) : ': todavía no hay con qué calcular lo que cuesta') +
+        (costo.tope_mes_usd ? '. Este mes van ' + usd(costo.gastado_mes_usd) + ' de ' + usd(costo.tope_mes_usd) : '') +
+        '. Las que ya tienen escrito no gastan IA.</p>';
+    }
+    html += '<div class="ag-botones">' + botones.join('') + '</div><div id="ag-lote-avance" class="ag-avance" role="status"></div>';
+    html += '<div class="v2-panel"><table class="v2-tabla v2-tabla-densa"><thead><tr><th>Factura</th><th>Causal</th><th class="v2-num">Objetado</th><th>Estado</th><th>Por qué</th><th></th></tr></thead><tbody>' +
+      tab.glosas
+        .map(function (f) {
+          var e = LOTE_ESTADOS[f.estado] || ['gris', f.estado];
+          return '<tr><td>' + esc(f.factura || '—') + '</td><td>' + esc(f.codigo_glosa || '—') + '</td><td class="v2-num">' + V2.cop(f.valor_objetado) +
+            '</td><td>' + V2.etiqueta(e[1], e[0]) + (f.borrador_sin_liberar ? ' ' + V2.etiqueta('Borrador del agente', 'azul') : '') +
+            '</td><td class="ag-motivo">' + esc(f.motivo || '') + '</td><td><a href="#/bandeja?glosa=' + f.glosa_id + '">Abrir</a></td></tr>';
+        })
+        .join('') +
+      '</tbody></table></div>';
+    if (abierto && tab.por_correo) {
+      var co = tab.correo || {};
+      html += '<div class="ag-caja ag-azul ag-lote-envio"><b>Enviar a ' + esc(co.entidad || tab.entidad) + '</b>' +
+        '<div class="ag-pista">Va a: ' + esc((co.para || []).join('; ')) + (co.excel ? ' · con su Excel lleno (' + esc(co.excel) + ')' : '') + '</div>' +
+        '<label class="ag-pregunta">El GI del día<input class="input" id="ag-lote-gi" maxlength="40" placeholder="GI-33-____-2026"></label>' +
+        '<label><input type="checkbox" id="ag-lote-igual"> Incluir las NO LISTO y las sin calificar: usted decide enviarlas así («Enviar igual»)</label>' +
+        '<div class="ag-botones"><button type="button" class="btn-secondary" data-agl-accion="prueba">Enviar una prueba al buzón</button>' +
+        '<button type="button" class="btn-primary" data-agl-accion="enviar">Enviar a ' + esc(co.entidad || tab.entidad) + '</button></div></div>';
+    } else if (abierto) {
+      html += '<div class="ag-caja ag-ambar">' + esc(tab.entidad) + ' no se contesta por correo: con los escritos listos, radíquela por su canal en «Radicar respuestas».</div>';
+    }
+    caja.innerHTML = html;
+    caja.querySelectorAll('[data-agl-accion]').forEach(function (b) {
+      b.onclick = function () {
+        accionDelLote(cont, tab, b.getAttribute('data-agl-accion'), b);
+      };
+    });
+  }
+
+  function accionDelLote(cont, tab, que, boton) {
+    var base = '/agente/lotes-por-entidad/' + tab.lote_id;
+    var otraVez = function (r) {
+      pintarLote(cont, r);
+    };
+    var fallo = function (e) {
+      boton.disabled = false;
+      V2.aviso(e.message, 'error', 12000);
+    };
+    if (que === 'actualizar') return api(base).then(otraVez).catch(fallo);
+    if (que === 'detener') return api(base + '/detener', { method: 'POST', body: {} }).then(otraVez).catch(fallo);
+    if (que === 'cancelar') {
+      if (!window.confirm('¿Cancela el lote? No se toca ninguna glosa; el Excel guardado se borra.')) return;
+      return api(base + '/cancelar', { method: 'POST', body: {} }).then(otraVez).catch(fallo);
+    }
+    if (que === 'preparar') {
+      var costo = tab.costo || {};
+      var pregunta = 'El agente va a analizar ' + tab.por_preparar + ' glosa(s) con la IA' +
+        (hayCifra(costo.estimado_usd) ? ' (más o menos ' + usd(costo.estimado_usd) + ')' : '') +
+        '. Corre por detrás y puede tardar. ¿Empieza?';
+      if (!window.confirm(pregunta)) return;
+      boton.disabled = true;
+      var avance = cont.querySelector('#ag-lote-avance');
+      var vueltas = 0;
+      return esperarDetras(api(base + '/preparar', { method: 'POST', body: {} }), function (s) {
+        avance.textContent = 'El agente está preparando el lote… lleva ' + s + ' s. Puede seguir en otra pantalla.';
+        vueltas += 1;
+        if (vueltas % 4 === 0) {
+          api(base).then(function (r) {
+            avance.textContent = 'Preparadas ' + V2.num(r.preparadas) + ' de ' + V2.num(r.total) + '… lleva ' + s + ' s.';
+          }).catch(function () {});
+        }
+      })
+        .then(function (r) {
+          V2.aviso('El agente terminó el lote: revise el tablero antes de enviar.', 'ok', 9000);
+          otraVez(r);
+        })
+        .catch(fallo);
+    }
+    if (que === 'prueba' || que === 'enviar') {
+      var gi = (cont.querySelector('#ag-lote-gi').value || '').trim();
+      if (gi.length < 5) return V2.aviso('Escriba el GI del día.', 'aviso');
+      var igual = cont.querySelector('#ag-lote-igual').checked;
+      var van = lasQueVan(tab, igual);
+      if (!van.length) return V2.aviso('No hay facturas para enviar en este lote.', 'aviso');
+      var prueba = que === 'prueba';
+      if (!prueba) {
+        var valor = van.reduce(function (s, f) { return s + (f.valor_objetado || 0); }, 0);
+        if (!window.confirm('Se envían ' + van.length + ' factura(s) por ' + V2.cop(valor) + ' a ' + tab.entidad + ' con el ' + gi +
+          (igual ? ', incluidas las NO LISTO (decisión suya)' : '') + '. Quedan radicadas. ¿Envía?')) return;
+      }
+      var vistas = {};
+      van.forEach(function (f) { vistas[String(f.glosa_id)] = f.huella; });
+      boton.disabled = true;
+      return api(base + '/enviar', { method: 'POST', body: { gi: gi, vistas: vistas, incluir_no_listo: igual, prueba: prueba }, blob: true })
+        .then(function (r) {
+          V2.bajar(r.blob, r.nombre || (prueba ? 'constancia-prueba.pdf' : gi + '.zip'));
+          V2.aviso(prueba
+            ? 'Prueba enviada al buzón del hospital. No se radicó nada.'
+            : 'Enviado a ' + tab.entidad + ': ' + van.length + ' factura(s) con el ' + gi + '. Se descargó el ZIP del GI.', 'ok', 14000);
+          return api(base).then(otraVez);
+        })
+        .catch(fallo);
     }
   }
 

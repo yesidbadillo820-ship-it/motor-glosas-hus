@@ -424,3 +424,38 @@ trabajos, los que esperan a una persona, aprobados, corregidos antes de aprobar,
 rechazados, el tiempo por trabajo, por qué se detuvieron y los días de la recepción a la
 respuesta con el agente y a mano.
 
+
+## 9. Responder una entidad completa (Fase 6, 18-12-2026)
+
+Para no ir factura por factura (lo pidió Yesid el 18-12-2026, G-81). Está arriba en la
+misma pantalla **Agente de IA**, en el recuadro «Responder una entidad completa». La usan
+el gestor (con sus facturas) y coordinación.
+
+1. **Escoger la entidad.** La lista trae las entidades con glosas abiertas, con cuántas
+   tiene cada una, y SANITAS siempre («con el Excel que mandó»).
+2. **Subir el Excel de la entidad, si lo pide.** Hoy solo SANITAS: el `900006037.xlsx` que
+   mandó. Si falta, el motor lo dice y no arma el lote. Si la entidad no usa Excel, no se
+   sube nada.
+3. **Armar el lote.** No gasta IA ni cambia ninguna glosa. Sale el tablero: cada factura
+   con su estado (lista, NO LISTO con el motivo, sin escrito, sin calificar, ya radicada)
+   y, en ámbar, las facturas del Excel que no están en su Bandeja. Con una sola que
+   falte, el Excel no sale, porque la entidad recibe su Excel con todas las facturas:
+   primero se importa (o se pide a quien la tiene asignada).
+4. **Preparar con el agente.** Antes de empezar dice cuántas glosas pasan por la IA y
+   cuánto cuesta más o menos en dólares, y cómo va el mes. Corre por detrás y dice
+   cuántas lleva; se puede seguir en otra pantalla. «Detener» lo para entre una glosa y
+   la siguiente, y la próxima vez sigue donde iba. Las que ya tienen escrito no gastan IA.
+5. **Revisar el tablero.** «Abrir» lleva a la glosa en la Bandeja para corregir lo que
+   esté NO LISTO. «Actualizar» vuelve a leer el tablero.
+6. **Enviar una prueba al buzón** (recomendado la primera vez): manda el correo completo
+   al buzón del hospital y baja la constancia. No libera ni radica nada.
+7. **Enviar a la entidad.** Se escribe el GI del día y se oprime una vez. La pantalla
+   pregunta con cuántas facturas, cuánto y qué GI. Sale el correo con el Excel lleno y un
+   PDF por factura, las facturas quedan radicadas con ese GI y baja el ZIP del GI. Las
+   NO LISTO y las sin calificar solo van si se marca «Incluir las NO LISTO» («Enviar
+   igual», G-79).
+
+Si algo cambió desde que se armó el tablero (otro escrito, una glosa que se radicó o
+quedó lista), el motor no envía nada y pide «Actualizar» para ver el tablero de ahora.
+Si la entidad no contesta por correo, el lote deja los escritos listos y la pantalla
+dice que se radique por su canal en «Radicar respuestas».
