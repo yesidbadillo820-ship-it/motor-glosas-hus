@@ -639,6 +639,31 @@ Las pruebas pasaron igual que antes:
 En el PC, al correr el bot, la sección «2. La base del motor» debe decir
 `C:\motor-glosas\repo\data\motorglosas.db`, con más de 0 glosas.
 
+**Las tres carpetas, en el servidor (18-12, de 11:14 a 11:21).** Yesid corrió lo que seguía,
+antes de que le llegara la versión .2 del bot:
+- `tools\rearmar_el_pdf_del_gi.py --gi GI-33-5881-2026`:
+  - la carátula nombra 2 facturas, la 582761 y la 583503;
+  - SOPORTES tiene 4 archivos, el pantallazo y el PDF de cada una;
+  - con `--aplicar` quedó `GI-33-5881-2026.pdf` de 77 hojas, y el de antes se apartó como
+    `GI-33-5881-2026 (anterior 20261218 111429).pdf`.
+- `MIS_GI_PENDIENTES.py` 2026-12-18.1, primero el ensayo y después con `--aplicar --sin-control
+  --solo GI-33-5881-2026 GI-33-5882-2026 GI-33-5785-2026 --completar GI-33-5882-2026
+  GI-33-5785-2026`. Salió como en las pruebas:
+  - la **5785** se completó donde estaba, en `11. NOVIEMBRE\SANITAS\RESPUESTA GLOSA INICIAL`:
+    6 archivos, y el PDF viejo apartado como «GI-33-5785-2026 (anterior 20261217 163225).pdf»;
+  - la **5881** quedó nueva en `12. DICIEMBRE\DISPENSARIO MEDICO\RESPUESTA GLOSA INICIAL`, con
+    5 archivos y sin los `(anterior …)`;
+  - la **5882** se completó en `12. DICIEMBRE\FAMISANAR\RESPUESTA GLOSA INICIAL`: 4 archivos, y
+    el PDF viejo apartado como «GI-33-5882-2026 (anterior 20261217 140143).pdf»;
+  - en las tres dijo «YA ESTA COMPLETA EN EL SERVIDOR … se volvio a leer cada archivo».
+
+  Esa versión leía la base vacía («0 glosas»). Para estas tres no cambió nada, porque el bot
+  las decide con el control, que ya estaba corregido.
+- La sección 4 dijo 888 YA ESTA LLENA, 5 SIN GI y **2 POR CONFIRMAR**. POR CONFIRMAR quiere decir
+  que el GI sale solo de una carpeta del PC, sin la constancia. Ayer, a las 10:32, eran 9 SIN
+  GI y ninguna POR CONFIRMAR: dos de las 7 que quedan aparecen ahora en una carpeta. Falta ver
+  cuáles, con el plan de la versión .2, que además lee el motor.
+
 *De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
 las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
 uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
@@ -685,9 +710,11 @@ conexiones.
      por \\Prime;
   2. ~~`CORREGIR_CONTROL_NOVIEMBRE.py`, primero el ensayo y después `--aplicar`~~: hecho a
      las 11:07, LISTO, 11 celdas (arriba);
-  3. `tools\rearmar_el_pdf_del_gi.py --gi GI-33-5881-2026`, primero sin `--aplicar`. Debe
-     nombrar solo la 582761 y la 583503;
-  4. `MIS_GI_PENDIENTES.py` versión 2026-12-18.2 (no la .1, que lee la base vacía) con
+  3. ~~`tools\rearmar_el_pdf_del_gi.py --gi GI-33-5881-2026`~~: hecho a las 11:14, 2
+     facturas y 77 hojas (arriba);
+  4. ~~subir las carpetas 5881, 5882 y 5785~~: hecho a las 11:21, las tres completas y
+     revisadas (arriba). Lo que sigue de este paso quedó como referencia:
+     `MIS_GI_PENDIENTES.py` versión 2026-12-18.2 (no la .1, que lee la base vacía) con
      `--sin-control --solo GI-33-5881-2026
      GI-33-5882-2026 GI-33-5785-2026`. En el ensayo, la 5881 debe salir NUEVA y las otras
      dos INCOMPLETA, la 5785 en noviembre. Después, lo mismo con `--aplicar` y
@@ -700,6 +727,20 @@ conexiones.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
   carpeta ya van con el 5883.
+- **Las 2 POR CONFIRMAR de la corrida de las 11:21.** Correr el ensayo completo con la
+  versión 2026-12-18.2, sin `--solo` (`MIS_GI_PENDIENTES.py` a secas), y subir al chat
+  `PARA SUBIR AL CHAT.zip`, que trae el plan sin pacientes. Así se ve cuáles son, con qué
+  GI y qué dice el motor de las 7.
+- **Las 4 carpetas que faltan (5781, 5782, 5794 y 5795).** Se arman con «Ya las radiqué:
+  marcarlas con un GI», en «Radicar por entidad» (guía 3.x), porque no envía nada. Va una
+  factura por vez, con el GI y la fecha del control y la evidencia:
+  - PPL 577048: GI-33-5782, 01/12. Evidencia: el PDF y un ZIP con los CSV de SIAIS, porque
+    no admite CSV;
+  - POSITIVA 573099: GI-33-5794, 01/12. Evidencia: el `ESTADO DE GLOSA INICIAL` y el Excel
+    de respuestas;
+  - BOLÍVAR y SEGUROS DEL ESTADO no tienen constancia del envío: lo decide Yesid.
+
+  Si la ventana no las deja pasar (NO LISTO o sin respuesta), se mira con lo que diga.
 - La HUS0000581265 de SANITAS (de MARICELA ROJAS en el control, GI-25-5864 del 14-12) salió
   otra vez el 17-12 en el correo del GI-33-5785. Que Yesid vea si SANITAS recibió dos
   respuestas para esa factura.
