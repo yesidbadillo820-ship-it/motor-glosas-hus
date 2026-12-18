@@ -276,7 +276,17 @@ def _de_las_glosas(
     nombres: dict[tuple, str] = {}
     salida: list[Envio] = []
     sin_fecha_fuera = 0
+    # 18-12-2026 (HUS0000576726): la ficha que quedó radicada junto con otra de la misma
+    # glosa (`fichas_de_la_misma_glosa`) es el mismo envío. Si la otra sale en la lista, no
+    # se repite; si no, sale con el canal y el GI de la radicación de la otra.
+    from app.services.fichas_de_la_misma_glosa import con_cual
+
+    listadas = {g.id for g in glosas}
     for g in glosas:
+        junto = con_cual(g.radicado_observacion)
+        if junto is not None and junto[0] in listadas:
+            continue
+        observacion_del_envio = junto[1] if junto is not None else g.radicado_observacion
         robot = robots.get(g.id)
         fecha = _fecha_en_bogota(g.radicado_en or (robot.radicado_en if robot else None))
         if not _en_rango(fecha, desde, hasta):
@@ -286,8 +296,8 @@ def _de_las_glosas(
         llave = (g.eps, g.tercero_nombre, g.eps_codigo)
         if llave not in nombres:
             nombres[llave] = _entidad(g)
-        canal, familia = canal_de(g.radicado_observacion, robot)
-        gi = gi_del_texto(g.numero_radicado, g.radicado_observacion)
+        canal, familia = canal_de(observacion_del_envio, robot)
+        gi = gi_del_texto(g.numero_radicado, observacion_del_envio)
         numero = (g.numero_radicado or "").strip()
         if robot is not None and (robot.radicado_numero or "").strip():
             radicado = robot.radicado_numero.strip()

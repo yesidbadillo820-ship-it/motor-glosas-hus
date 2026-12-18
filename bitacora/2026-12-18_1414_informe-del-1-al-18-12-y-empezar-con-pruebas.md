@@ -59,21 +59,77 @@ la práctica lo propuso Claude en el informe:
 y no en cada renglón, y en ese caso el robot y el MASIVO ponen el escrito de la factura en
 todos los renglones (`respuesta_del_concepto.escritos_de_los_renglones`).
 
+**Prueba 2, segunda parte (18-12).** `POR_VENCER.cmd --factura` con las 4 y las 2 de ayer:
+- **La HUS0000578311 y la HUS0000582761 sí quedaron radicadas desde el motor el 17-12**:
+  la 578311 por correo con el GI-33-5882-2026, y la 582761 por el robot del SIMED con el
+  GI-33-5881-2026 (radicado SIMED-582761). La duda de ayer quedó cerrada.
+- **La HUS0000576726 tiene el envío del 02-12 en el control de envíos** (GI-33-5803-2026,
+  evidencia en el disco) **y una glosa que sigue contra el reloj**. Es una falla del motor.
+- **La HUS0000572027 tiene dos glosas contra el reloj**: una de Karen Ortiz (venció el 03-11,
+  sin escrito) y la de Yesid (venció el 16-12, LISTO).
+- La HUS0000570942 no tiene ningún envío en el motor, y la HUS0000580908 sigue sin escrito.
+
+**Prueba 3: la primera falla real, encontrada y arreglada (P-343).** Un comando de solo
+lectura mostró las fichas de cada factura en la base del PC:
+- **HUS0000576726: 8 fichas.**
+  - La 12028 es la del libro de Cartera. Entró a la 1:20 p. m. del 02-12, con el
+    consecutivo 198691, 6 conceptos y la recepción del 12-11. Sigue RESPONDIDA y LISTO.
+  - La 12030 la hizo «Analizar glosa» a la 1:22 p. m., con la factura entera: los mismos
+    $ 87.100, la misma recepción y sin consecutivo. De ella salió el correo de las 2:30 p. m.,
+    y solo ella quedó RADICADA_EN_EPS.
+  - Las 12038 a 12043 son las copias ocultas de «Analizar todos», una por concepto.
+  - La glosa trae tres códigos (CO0601, CO0701 y TA0801), y «Analizar glosa» solo
+    reutiliza una ficha cuando hay uno (`analizar.fila_que_se_puede_reutilizar`). Por eso
+    salió aparte. El correo cerró solo la ficha desde la que salió.
+- **HUS0000572027: no es la misma falla.**
+  - La 6330 es la inicial: consecutivo 196125, recibida el 09-10, de Karen Ortiz,
+    RESPONDIDA y sin escrito.
+  - La 10120 es la ratificada: consecutivo 199035, recibida el 24-11, LISTO con el texto
+    fijo.
+  - Son dos vueltas de la misma factura. La ratificada llegó con otro consecutivo, y la
+    importación hizo una ficha nueva. Lo que falta radicar es la ratificada. Si la inicial
+    debe dejar de correr es una decisión de Yesid (P-344, sección 7).
+
+**El arreglo.**
+- Cuando una ficha queda radicada, las otras fichas de la misma glosa quedan radicadas con
+  ella (`app/services/fichas_de_la_misma_glosa.py`). Son las de la misma factura, la misma
+  recepción y el mismo valor, cuando una de las dos es la ficha suelta de «Analizar glosa».
+- Llevan el mismo número, la fecha, quién la radicó, una observación que empieza con
+  «Radicada junto con la glosa N» y su renglón en la auditoría.
+- La inicial y la ratificada nunca se juntan, ni dos glosas del libro. Si la ficha suelta se
+  parece a dos glosas del libro, no se cierra ninguna. Lo que ya estaba así se corrige solo
+  al arrancar el motor.
+- El control de envíos muestra el envío una sola vez. No cambia escritos, plata ni
+  veredictos.
+
+**Cómo se probó.**
+- 26 pruebas con la forma real de las dos facturas: sus números, fechas, valores y los 6
+  conceptos con sus copias, sin datos del paciente.
+- Sin el arreglo fallan 8, las que deben fallar; con el arreglo pasan las 26.
+- Pasan las 1.276 pruebas que ya había de radicar, el control de envíos, POR_VENCER y el
+  arranque.
+
 #### PENDIENTE
 
+- **Volver a probar con el mismo caso (G-82)**, después de fusionar y desplegar, en sesión
+  normal: `.\tools\POR_VENCER.cmd --factura HUS0000576726`. Debe decir «YA ESTÁ RADICADA»
+  una sola vez, con el GI-33-5803-2026, y no «SIGUE CONTRA EL RELOJ». El arranque la corrige
+  sola. En el registro del motor sale un renglón `[RADICACION] N ficha(s) en juego cuya misma
+  glosa ya se había radicado…` con cuántas fueron.
+- **HUS0000572027 (MUTUAL SER):** radicar la ratificada (10120) en Zona Ser y en DGH. La
+  inicial de Karen espera P-344.
 - **Prueba 1 (19-12):** la medición de `[CONEXIONES]`, `QueuePool` y `[VIGIA]` después de 2 o
   3 horas de trabajo. No debe salir ningún «QueuePool», y si sale «[CONEXIONES]» debe decir
   «de 40».
-- **El paso siguiente de la prueba 2,** de solo lectura:
-  `.\tools\POR_VENCER.cmd --factura HUS0000576726 HUS0000570942 HUS0000572027 HUS0000580908 HUS0000578311 HUS0000582761`.
-  Dice cuáles tiene el motor como radicadas en el control de envíos. Con eso se cierra
-  también si la HUS0000578311 y la HUS0000582761 se radicaron por fuera.
-- **Prueba 3, con la HUS0000576726:** si el envío del 02-12 está en el control de envíos y la
-  glosa sigue contra el reloj, es una falla del motor y se arregla con su prueba en esta rama.
-- **Prueba 4, con la HUS0000580908 (CAPRESOCA):** el agente responde la entidad completa
-  cuando la Fase 7 esté en el PC.
+- **Prueba 4, con la HUS0000580908 (CAPRESOCA):** el agente responde la entidad completa,
+  ahora que la Fase 7 está en el PC.
 - **La HUS0000570942:** que Yesid diga si la subió a SIS el 01-12.
-- Las decisiones P-341 y P-342 del agente.
+- **Sigue sin arreglo la causa de fondo:** «Analizar glosa» de una factura de varios códigos
+  hace una ficha aparte aunque la del libro ya esté en el motor. Con P-343 ya no deja la
+  glosa corriendo. Las dos fichas sí se siguen sumando en las cuentas de plata hasta que
+  una se oculte. Eso toca el contrato congelado de «Analizar» (Fase 1.2), y va aparte, con
+  su prueba.
+- Las decisiones P-341, P-342, P-343 y P-344.
 
 #### LO QUE SIGUE
 
@@ -83,6 +139,22 @@ todos los renglones (`respuesta_del_concepto.escritos_de_los_renglones`).
 
 #### CHANGELOG
 
-- `docs/DECISIONES_DEL_AUDITOR.md`: G-82 (sección 1), con la frase de Yesid del 18-12 y lo
-  que propuso Claude marcado como tal.
-- Sin cambios de código. La nota viaja con el siguiente cambio de código de esta rama.
+- `docs/DECISIONES_DEL_AUDITOR.md`:
+  - G-82 (sección 1), con la frase de Yesid del 18-12 y lo que propuso Claude marcado como
+    tal;
+  - P-343 y P-344 en la sección 7.
+- `app/services/fichas_de_la_misma_glosa.py` (nuevo). Qué fichas son la misma glosa
+  (`son_la_misma`), cuáles se cierran (`_las_que_cierra`, sin adivinar), y:
+  - `cerrar_las_de_la_misma_glosa`, para las radicaciones de ahora;
+  - `corregir_las_que_ya_salieron`, para el arranque: cruza primero, sin los escritos, las
+    facturas con una ficha radicada y una en juego;
+  - `con_cual`, que lee la observación.
+- `app/services/radicacion_eps.py`: `dejar_radicada` y `confirmar_radicada` llaman a
+  `_con_sus_fichas`, aparte y después de radicar. Si falla, la glosa sigue radicada y se dice
+  en el registro.
+- `app/arranque/ciclo.py`: el arranque corre `corregir_las_que_ya_salieron`, después de
+  `corregir_las_marcadas_a_mano`.
+- `app/services/control_de_envios.py`: la ficha radicada junto con otra no se repite. Si la
+  otra no sale en la lista, lleva su canal y su GI.
+- `tests/test_services/test_fichas_de_la_misma_glosa.py`: 26 pruebas.
+- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` y `docs/POR_VENCER.md`: lo nuevo, con el caso real.

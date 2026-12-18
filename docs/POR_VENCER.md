@@ -176,6 +176,10 @@ HUS0000… · YA ESTÁ RADICADA
   no marca la glosa, así que la factura puede salir a la vez como enviada y contra el
   reloj. En ese caso el informe lo avisa con «OJO»: si es la misma respuesta, falta
   «Marcar radicada» en la Bandeja.
+- **Una factura con dos fichas de la misma glosa** (la del libro de Cartera y la de
+  «Analizar glosa»): desde el 18-12-2026, cuando una se radica, la otra queda radicada con
+  ella, y la factura sale una sola vez como radicada (P-343). Antes salía a la vez radicada
+  y contra el reloj, con el «OJO»: así salió la HUS0000576726 el 18-12.
 - **No filtra por gestor:** cada renglón dice de quién es la factura.
 - Lo radicado por fuera del motor que nadie marcó no aparece como radicado: el motor no
   lo sabe.

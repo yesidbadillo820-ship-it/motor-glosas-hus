@@ -292,6 +292,18 @@ def _arranque_clausulas_y_cierre_de_semillas(
         logger.warning(f"[RADICACION] no se corrigieron las marcadas a mano: {_e_rad}")
         db.rollback()
 
+    # ── Las fichas de una glosa que ya salió por otra ficha (18-12-2026) ──
+    # HUS0000576726: el correo salió desde la ficha de «Analizar glosa» y la del libro
+    # siguió contra el reloj. Una sola vez cada una, con su renglón en la auditoría
+    # (`fichas_de_la_misma_glosa`).
+    try:
+        from app.services.fichas_de_la_misma_glosa import corregir_las_que_ya_salieron
+
+        corregir_las_que_ya_salieron(db)
+    except Exception as _e_fichas:  # noqa: BLE001 — no impide arrancar
+        logger.warning(f"[RADICACION] no se cerraron las fichas de la misma glosa: {_e_fichas}")
+        db.rollback()
+
     db.commit()
     logger.info("Base de datos inicializada correctamente")
     if _semillas_que_fallaron:

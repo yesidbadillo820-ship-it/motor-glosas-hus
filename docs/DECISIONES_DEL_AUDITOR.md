@@ -15007,6 +15007,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   cuándo y para qué entidades. *(17-12-2026 · lo propuso Claude ·
   `bitacora/2026-12-17_1817_agente-de-ia-fase-4-aprobacion-y-radicacion.md`)*
 
+- **P-343 · Cuando una ficha de una glosa se radica, las otras fichas de la misma glosa
+  quedan radicadas con ella.** Salió de la primera prueba con un caso real (G-82). La
+  HUS0000576726 de FAMISANAR tenía dos fichas: la del libro (12028) y la de «Analizar glosa»
+  (12030). El correo del 02-12 salió desde la 12030 (GI-33-5803-2026) y la 12028 siguió
+  contra el reloj 16 días. *Ya aplicado (G-75):* cuando una ficha queda radicada (correo,
+  robot, «Marcar radicada», Salud Total, radicar por entidad), las otras de la misma factura,
+  la misma recepción y el mismo valor, si una de ellas es la suelta de «Analizar glosa»,
+  quedan radicadas con ella. Lleva el mismo número, una observación que dice con cuál salió y
+  su renglón en la auditoría. La inicial y la ratificada de una factura nunca se juntan. Las
+  que ya estaban así se corrigen solas al arrancar el motor. *Decide Yesid:* si lo deja así o
+  prefiere otra cosa. No cambia escritos ni plata. *(18-12-2026 · lo propuso Claude ·
+  `bitacora/2026-12-18_1414_informe-del-1-al-18-12-y-empezar-con-pruebas.md`)*
+
+- **P-344 · ¿La glosa inicial deja de correr cuando la entidad ya ratificó esa factura?** La
+  HUS0000572027 de MUTUAL SER tiene dos glosas en el motor: la inicial (6330, de Karen Ortiz,
+  consecutivo 196125, recibida el 09-10) y la ratificada (10120, consecutivo 199035, recibida
+  el 24-11). La inicial sigue contra el reloj desde el 03-11, aunque la entidad ya ratificó.
+  Una ratificación supone que la entidad recibió la respuesta inicial. La ratificada llegó con
+  otro consecutivo, y por eso la importación hizo una ficha nueva en vez de pasar la inicial a
+  RATIFICADA, como hace con el mismo consecutivo. *Mientras tanto:* no se cambia nada; la
+  inicial sigue saliendo en la lista de Karen y en Inicio. *Decide Yesid:* si la inicial de
+  una factura ya ratificada deja de correr, y con qué estado queda. *(18-12-2026 · lo propuso
+  Claude · `bitacora/2026-12-18_1414_informe-del-1-al-18-12-y-empezar-con-pruebas.md`)*
+
 ### Mesa de conciliación
 
 - **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
