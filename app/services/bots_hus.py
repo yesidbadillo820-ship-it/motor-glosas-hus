@@ -43,7 +43,7 @@ TIPOS_CAMPO = ("texto", "numero", "carpeta", "archivo", "casilla", "opcion", "fe
 # misma constante VERSION de tools/agente_bots_hus.py (una prueba lo exige):
 # un agente con otra versión —o sin ninguna— se abrió antes de la última
 # actualización y la pantalla pide cerrarlo y abrirlo de nuevo.
-VERSION_AGENTE = "2026-10-07.3"
+VERSION_AGENTE = "2026-12-17.1"
 
 
 @dataclass(frozen=True)
@@ -244,6 +244,9 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             "las mismas objeciones, no la radica: queda para una persona. PRIMERO el "
             "ensayo, después el PILOTO de 1 factura."
         ),
+        # 17-12-2026, HUS0000582761: 96 objeciones, cada una con su PDF y, si la grilla no
+        # deja ver el servicio, una vuelta antes para leerlo. En 60 minutos no cabía.
+        limite_minutos=180,
     ),
     _b(
         # 09-12-2026 (G-63): «no, la idea es que se radique todo desde el motor como ya se

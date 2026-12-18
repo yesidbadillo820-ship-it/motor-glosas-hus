@@ -1867,7 +1867,10 @@ async def refinar_dictamen_endpoint(
     # veredicto del de antes.
     from app.services import escrito_cambiado as _ec
 
-    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    # Lo escribió la IA: el aviso de la entidad sin identificar no se vuelve a mirar.
+    revision = _ec.revisar(
+        glosa, nuevo_html, dictamen_anterior=glosa.dictamen, de_una_persona=False
+    )
     nuevo_html = revision.dictamen
 
     gemelos = 0
@@ -4651,6 +4654,10 @@ class EnviarCorreoInput(BaseModel):
     # PN-92 (30-11-2026): el Excel que mandó la entidad (SANITAS), en base64, si su
     # plantilla lo pide. El motor lo llena otra vez con la Bandeja y lo pega al correo.
     excel_b64: Optional[str] = Field(default=None, max_length=28_000_000)
+    # G-79 (17-12-2026, HUS0000578311 de FAMISANAR): el escrito quedó NO LISTO y Yesid
+    # decidió mandarlo así: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR». Con
+    # esto el motor lo envía igual y deja anotado que lo decidió el gestor.
+    aunque_no_listo: bool = False
 
 
 @router.post("/{glosa_id}/enviar-correo")
@@ -4707,6 +4714,7 @@ def enviar_correo_de_la_respuesta(
             para=data.para,
             confirmo_direcciones=data.confirmo_direcciones,
             excel=excel,
+            aunque_no_listo=data.aunque_no_listo,
         )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
@@ -4723,6 +4731,9 @@ class RadicarConElRobotInput(BaseModel):
 
     consecutivo: Optional[str] = Field(default=None, max_length=40)
     ensayo: bool = False
+    # G-79 (17-12-2026): el gestor decide radicarla aunque el escrito esté NO LISTO.
+    # Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR».
+    aunque_no_listo: bool = False
 
 
 def _glosa_de_quien_la_tiene(db: Session, glosa_id: int, usuario: UsuarioRecord):
@@ -4753,7 +4764,14 @@ def radicar_con_el_robot(
 
     glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
     try:
-        return rv.pedir_al_robot(db, glosa, current_user, data.consecutivo, ensayo=data.ensayo)
+        return rv.pedir_al_robot(
+            db,
+            glosa,
+            current_user,
+            data.consecutivo,
+            ensayo=data.ensayo,
+            aunque_no_listo=data.aunque_no_listo,
+        )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
     except rv.NoSePuede as e:
@@ -8003,6 +8021,7 @@ def _reanalizar_guardar_el_escrito(
     texto_para_ia,
     valor_anterior,
     glosa_input=_NO_EXISTE,
+    modo_borrador: bool,
 ) -> dict:
     """Re-analizar, 2 de 2: la plata con la misma regla de /analizar, el escrito nuevo en la
     misma fila (sin crear otra), el veredicto con su huella, la versión y la auditoría.
@@ -8010,6 +8029,16 @@ def _reanalizar_guardar_el_escrito(
     Fase 2b de la auditoría (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 7: ninguna función
     de más de 300 renglones). Movido tal cual desde `_reanalizar_impl`, con sus comentarios y en
     el mismo orden.
+
+    `modo_borrador` (17-12-2026, Fase 0 del agente de IA, hallazgo A1 de la auditoría del
+    piloto): el escrito, la plata, el código y el veredicto quedan en la fila SIN guardar, el
+    estado no cambia (no pasa a RESPONDIDA) y no se guardan la versión ni la auditoría. El
+    agente confirma todo en una sola transacción, o lo deshace entero. Sin el modo, todo
+    sigue como antes.
+
+    `modo_borrador` es obligatorio (sin valor por defecto), como piden las funciones
+    partidas (`tests/test_services/test_las_funciones_partidas_con_llamadas_escritas.py`): lo
+    pasa siempre `_reanalizar_impl`, que sí lo trae en False.
 
     Devuelve, con los mismos nombres, lo que `_reanalizar_impl` lee después.
     """
@@ -8065,7 +8094,10 @@ def _reanalizar_guardar_el_escrito(
         _codigo_nuevo = _cod.group(0) if _cod else plata["cod_resp_acept"]
         cambiar_lo_que_no_es_el_papel(
             glosa,
-            estado=_estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
+            # En borrador la glosa no queda RESPONDIDA: la libera una persona.
+            estado=glosa.estado
+            if modo_borrador
+            else _estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
             codigo=_codigo_nuevo,
         )
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
@@ -8078,6 +8110,10 @@ def _reanalizar_guardar_el_escrito(
     from app.services import veredicto_guardado
 
     veredicto_guardado.guardar(glosa, resultado, plata["dictamen_final"])
+    if modo_borrador:
+        # El agente guarda el borrador, la versión y su auditoría en una sola transacción.
+        _lo_que_queda = locals()
+        return {n: _lo_que_queda.get(n, _NO_EXISTE) for n in _SALIDAS_DE_REANALIZAR_2}
     db.commit()
     db.refresh(glosa)
 
@@ -8266,6 +8302,7 @@ async def _reanalizar_impl(
     current_user: UsuarioRecord,
     al_esperar_el_indice=None,
     al_leer_los_soportes=None,
+    modo_borrador: bool = False,
 ) -> dict:
     """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
 
@@ -8273,6 +8310,9 @@ async def _reanalizar_impl(
     servidor de soportes (recién arrancado puede tardar minutos), para que
     quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
     los soportes de la factura, que con los folios tarda 1 o 2 minutos.
+
+    `modo_borrador` (17-12-2026, agente de IA): el escrito queda en la fila sin guardar y
+    sin RESPONDIDA; lo guarda quien llama, de una vez (`_reanalizar_guardar_el_escrito`).
     """
     # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
     # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
@@ -8432,6 +8472,7 @@ async def _reanalizar_impl(
         texto_para_ia=texto_para_ia,
         valor_anterior=valor_anterior,
         glosa_input=locals().get("glosa_input", _NO_EXISTE),
+        modo_borrador=modo_borrador,
     )
     if _reanalizar_2["plata"] is not _NO_EXISTE:
         plata = _reanalizar_2["plata"]

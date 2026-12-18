@@ -52,7 +52,8 @@ import re
 import socket
 import sys
 import time
-from dataclasses import dataclass
+import unicodedata
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -178,6 +179,18 @@ class ObjecionDelSimed:
     num: int
     objetado: Optional[int]  # «Vl Glosa Inicial»; None si no se pudo leer
     contestada: bool
+    #: Lo que dice su renglón de la grilla, todas las columnas, y si hizo falta, su
+    #: ventana. 17-12-2026, HUS0000582761: de ahí sale el servicio de la objeción.
+    texto: str = field(default="", compare=False)
+
+
+def _texto_de(elemento) -> str:
+    """El texto que se ve en un renglón de la grilla, en una sola línea."""
+    try:
+        return re.sub(r"\s+", " ", elemento.inner_text(timeout=2000) or "").strip()
+    except Exception:
+        # adorno: si falla, no pasa nada (sin el texto no se sabe el servicio y no se adivina)
+        return ""
 
 
 def leer_objeciones(page) -> list[ObjecionDelSimed]:
@@ -202,6 +215,7 @@ def leer_objeciones(page) -> list[ObjecionDelSimed]:
                 num=int(texto),
                 objetado=pesos(objetado_de_fila(fila)),
                 contestada=_fila_contestada(fila),
+                texto=_texto_de(fila),
             )
         if not _siguiente_pagina_grilla(page):
             break
@@ -328,6 +342,240 @@ def _en_su_lugar(
     return list(zip(ordenadas, escritos))
 
 
+# ─── Por el servicio ────────────────────────────────────────────────────
+#
+# 17-12-2026, HUS0000582761 (trabajo de las 11:4x): el SIMED mostró 96 objeciones y el
+# motor tenía los 36 renglones del DGH. La plata cuadra por servicio y no por renglón: la
+# terapia respiratoria (939403) son 47 objeciones de $ 8.549 en el SIMED ($ 401.803) y
+# 12 renglones en el DGH (11 de $ 35.951 y 1 de $ 6.342). Ninguna suma de objeciones da
+# $ 35.951, así que por la plata no se puede repartir, y tres terapias valen $ 8.549
+# cada objeción. Lo que dice de qué servicio es cada objeción es el servicio mismo, que
+# el SIMED muestra en su renglón o en su ventana. El 11-11 (HUS0000568589) ya había
+# pasado lo mismo con dos hemocultivos: «cada objeción del SIMED lleva el texto de la
+# del DGH de donde sale su valor».
+
+
+def _sin_tildes(texto: Any) -> str:
+    t = unicodedata.normalize("NFKD", str(texto or ""))
+    return "".join(c for c in t if not unicodedata.combining(c)).upper()
+
+
+def _codigo_base(codigo: Any) -> str:
+    """«890444H» y «890444» son el mismo servicio: el HUS le pone una H a sus códigos
+    propios. Sin puntos ni espacios, en mayúsculas."""
+    c = re.sub(r"[^A-Z0-9]", "", _sin_tildes(codigo))
+    if len(c) >= 6 and c.endswith("H") and any(ch.isdigit() for ch in c[:-1]):
+        c = c[:-1]
+    return c
+
+
+def _codigos_en(texto: str) -> set[str]:
+    """Las palabras de un texto que pueden ser un código de servicio: letras y números,
+    con algún dígito y de 5 caracteres o más («939403», «890444H», «110A01»). Solo se
+    comparan con los códigos del motor, así que una cifra suelta no estorba."""
+    salida: set[str] = set()
+    for palabra in re.findall(r"[A-Z0-9]+(?:[.\-][A-Z0-9]+)*", _sin_tildes(texto)):
+        limpia = re.sub(r"[.\-]", "", palabra)
+        if len(limpia) >= 5 and any(ch.isdigit() for ch in limpia):
+            salida.add(_codigo_base(limpia))
+    return salida
+
+
+def _palabras(texto: Any) -> str:
+    return " ".join(re.findall(r"[A-Z0-9]+", _sin_tildes(texto)))
+
+
+#: Un nombre de servicio más corto no se busca en lo que muestra el SIMED («IONOGRAMA»
+#: sí; «CONSULTA» no alcanza a decir cuál).
+LETRAS_DEL_NOMBRE = 9
+
+
+@dataclass
+class _Servicio:
+    """Los renglones del motor que llevan el mismo escrito, con sus códigos y nombres."""
+
+    escritos: list[Escrito]
+    codigos: set[str]
+    nombres: set[str]
+    #: Los códigos de glosa de sus renglones («CL0101», «TA0101»).
+    glosas: set[str] = field(default_factory=set)
+
+    @property
+    def total(self) -> int:
+        return sum(e.objetado or 0 for e in self.escritos)
+
+    def nombre(self) -> str:
+        r = self.escritos[0].renglon
+        return str(r.get("servicio") or r.get("descripcion") or _que_renglon(r)).strip()
+
+
+def _servicios(escritos: list[Escrito]) -> list[_Servicio]:
+    """Los renglones del motor juntados por escrito, en el orden del motor."""
+    por_escrito: dict[str, _Servicio] = {}
+    for e in escritos:
+        s = por_escrito.setdefault(e.detalle, _Servicio([], set(), set()))
+        s.escritos.append(e)
+        glosa = _codigo_base(e.renglon.get("codigo_glosa") or "")
+        if re.fullmatch(r"[A-Z]{2}\d{4}", glosa):
+            s.glosas.add(glosa)
+        codigo = _codigo_base(e.renglon.get("servicio") or "")
+        if len(codigo) >= 5:
+            s.codigos.add(codigo)
+        nombre = _palabras(e.renglon.get("descripcion") or "")
+        if len(nombre) >= LETRAS_DEL_NOMBRE:
+            s.nombres.add(nombre)
+    return list(por_escrito.values())
+
+
+def _glosas_en(texto: str) -> set[str]:
+    """Los códigos de glosa de un texto, juntos o separados: «CL0101», «CL01 01»."""
+    return {
+        f"{a}{b}{c}"
+        for a, b, c in re.findall(r"\b([A-Z]{2})\s?(\d{2})\s?(\d{2})\b", _sin_tildes(texto))
+    }
+
+
+def _de_que_servicio(objecion: ObjecionDelSimed, servicios: list[_Servicio]) -> list[int]:
+    """Los servicios del motor que nombra lo que el SIMED muestra de la objeción.
+
+    - Por el código del servicio; si ningún código está, por el nombre completo.
+    - Si el mismo servicio tiene dos glosas con escritos distintos (la HUS0000582761: la
+      UCI 110A01 con una CL0101 y una TA0101), por el código de la glosa, y si no se ve,
+      por el renglón del motor que vale lo mismo que la objeción. Que la plata de cada
+      servicio cuadre al peso lo mira después `_por_servicio`."""
+    codigos = _codigos_en(objecion.texto)
+    cuales = [i for i, s in enumerate(servicios) if s.codigos & codigos]
+    if not cuales:
+        palabras = f" {_palabras(objecion.texto)} "
+        cuales = [
+            i for i, s in enumerate(servicios) if any(f" {n} " in palabras for n in s.nombres)
+        ]
+    if len(cuales) > 1:
+        glosas = _glosas_en(objecion.texto)
+        con_su_glosa = [i for i in cuales if servicios[i].glosas & glosas]
+        if con_su_glosa:
+            cuales = con_su_glosa
+    if len(cuales) > 1 and objecion.objetado is not None:
+        del_mismo_valor = [
+            i for i in cuales if any(e.objetado == objecion.objetado for e in servicios[i].escritos)
+        ]
+        if len(del_mismo_valor) == 1:
+            cuales = del_mismo_valor
+    return cuales
+
+
+#: Cuántas objeciones sin servicio se reparten por la plata que les falta a los servicios.
+#: Con más, no se adivina.
+MAXIMO_SIN_SERVICIO = 6
+
+
+def _por_lo_que_falta(
+    objeciones: list[ObjecionDelSimed],
+    servicios: list[_Servicio],
+    de: dict[int, int],
+    sueltas: list[int],
+) -> Optional[dict[int, int]]:
+    """Las objeciones que no dejaron ver su servicio, cada una con el servicio al que le
+    falta justo su plata. Solo si hay una sola manera de repartirlas y cada servicio queda
+    al peso; si no, None.
+
+    17-12-2026, HUS0000582761 (trabajo de las 13:10): el robot leyó las 96 ventanas y 95
+    dijeron su servicio, con la plata de cada uno al peso. La #1 ($ 1.369.390) no lo dijo,
+    y era justo lo que le faltaba a la CL0101 de la UCI ($ 1.369.390)."""
+    if not sueltas or len(sueltas) > MAXIMO_SIN_SERVICIO:
+        return None
+    falta: dict[int, int] = {}
+    for i, s in enumerate(servicios):
+        puesto = sum(objeciones[j].objetado or 0 for j, k in de.items() if k == i)
+        if puesto > s.total:
+            return None  # a este servicio ya le sobra plata: algo no cuadra
+        if puesto < s.total:
+            falta[i] = s.total - puesto
+    maneras: list[dict[int, int]] = []
+
+    def repartir(n: int, asignado: dict[int, int]) -> None:
+        if len(maneras) > 1:
+            return
+        if n == len(sueltas):
+            if all(v == 0 for v in falta.values()):
+                maneras.append(dict(asignado))
+            return
+        j = sueltas[n]
+        valor = objeciones[j].objetado or 0
+        for i in list(falta):
+            if 0 < valor <= falta[i]:
+                falta[i] -= valor
+                asignado[j] = i
+                repartir(n + 1, asignado)
+                falta[i] += valor
+                del asignado[j]
+
+    repartir(0, {})
+    return maneras[0] if len(maneras) == 1 else None
+
+
+def _por_servicio(
+    objeciones: list[ObjecionDelSimed], escritos: list[Escrito]
+) -> tuple[Optional[list[tuple[ObjecionDelSimed, Escrito]]], str]:
+    """Cada objeción con el escrito de su servicio, y por qué no si no se puede.
+
+    Solo se empareja si no queda duda:
+    - cada objeción nombra un solo servicio del motor (su código o su nombre completo);
+    - en cada servicio, lo que suman sus objeciones en el SIMED es lo que suman sus
+      renglones en el motor, al peso.
+    Si no, (None, el motivo)."""
+    if any(o.objetado is None for o in objeciones) or any(e.objetado is None for e in escritos):
+        return None, ""
+    servicios = _servicios(escritos)
+    if not any(s.codigos or s.nombres for s in servicios):
+        return None, "El motor no tiene el servicio de sus renglones."
+    if not any(o.texto for o in objeciones):
+        return None, "El robot no pudo leer lo que dice cada objeción en el SIMED."
+    de: dict[int, int] = {}
+    sin_servicio: list[int] = []
+    for j, o in enumerate(objeciones):
+        cuales = _de_que_servicio(o, servicios)
+        if len(cuales) == 1:
+            de[j] = cuales[0]
+        elif not cuales:
+            sin_servicio.append(o.num)
+        else:
+            nombres = ", ".join(servicios[i].nombre() for i in cuales)
+            return None, f"La objeción #{o.num} nombra varios servicios del motor ({nombres})."
+    if len(sin_servicio) == len(objeciones):
+        return None, "El SIMED no deja ver de qué servicio es cada objeción."
+    if sin_servicio:
+        sueltas = [j for j, o in enumerate(objeciones) if o.num in sin_servicio]
+        por_lo_que_falta = _por_lo_que_falta(objeciones, servicios, de, sueltas)
+        if por_lo_que_falta is None:
+            muestra = ", #".join(map(str, sin_servicio[:8]))
+            return None, (
+                f"De {len(sin_servicio)} objeción(es) no se ve el servicio (#{muestra}"
+                + ("…" if len(sin_servicio) > 8 else "")
+                + "), y la plata que les falta a los servicios no dice de cuál es."
+            )
+        de.update(por_lo_que_falta)
+        logger.info(
+            "  De "
+            + ", ".join(
+                f"la #{objeciones[j].num} ({_plata(objeciones[j].objetado)})"
+                for j in sorted(por_lo_que_falta, key=lambda j: objeciones[j].num)
+            )
+            + " no se vio el servicio: es la plata que le faltaba, al peso, a "
+            + ", ".join(sorted({servicios[i].nombre() for i in por_lo_que_falta.values()}))
+            + "."
+        )
+    for i, s in enumerate(servicios):
+        simed = sum(objeciones[j].objetado or 0 for j, k in de.items() if k == i)
+        if simed != s.total:
+            return None, (
+                f"En el servicio {s.nombre()} el SIMED suma {_plata(simed)} y el motor "
+                f"{_plata(s.total)}."
+            )
+    orden = sorted(de, key=lambda j: objeciones[j].num)
+    return [(objeciones[j], servicios[de[j]].escritos[0]) for j in orden], ""
+
+
 def emparejar(
     objeciones: list[ObjecionDelSimed], escritos: list[Escrito]
 ) -> list[tuple[ObjecionDelSimed, Escrito]]:
@@ -344,6 +592,16 @@ def emparejar(
     en su lugar, no se adivina."""
     if not objeciones:
         raise RequierePersona("La grilla del SIMED no muestra objeciones para esta factura.")
+    # 17-12-2026, HUS0000582761: lo primero es el servicio que el SIMED muestra de cada
+    # objeción. Si nombra uno solo del motor y la plata de cada servicio cuadra al peso,
+    # no hay que adivinar nada (`_por_servicio`).
+    por_servicio, por_que_no = _por_servicio(objeciones, escritos)
+    if por_servicio is not None:
+        logger.info(
+            f"  Cada una de las {len(objeciones)} objeción(es) del SIMED va con el escrito de "
+            "su servicio, y la plata de cada servicio cuadra al peso con el motor."
+        )
+        return por_servicio
     # 17-12-2026: las que el SIMED ya tiene contestadas también se emparejan. Al
     # abrirlas, el robot mira que tengan el escrito del motor (`_abrir_la_contestada`):
     # si tienen otro, no escribe encima.
@@ -354,7 +612,8 @@ def emparejar(
         raise RequierePersona(
             f"El SIMED muestra {len(objeciones)} objeción(es) y el motor tiene "
             f"{len(escritos)} renglón(es) para esta factura: no se sabe qué va en cada una. "
-            "Puede ser que el Dispensario juntara objeciones, o que la factura tenga otra "
+            + (f"Por el servicio tampoco: {por_que_no} " if por_que_no else "")
+            + "Puede ser que el Dispensario juntara objeciones, o que la factura tenga otra "
             "glosa en el motor. " + _lado_a_lado(objeciones, escritos)
         )
     for o in objeciones:
@@ -583,6 +842,143 @@ def es_la_del_motor(texto: str, aceptado: Optional[int], escrito: Escrito) -> bo
     )
 
 
+# ─── Lo que dice la ventana de cada objeción ────────────────────────────
+#
+# 17-12-2026, HUS0000582761: si la grilla no deja ver el servicio de cada objeción y
+# por la plata no se puede repartir, el robot abre la ventana de cada una SIN escribir
+# nada, lee lo que dice de la glosa y la cierra sin «Confirmar» (como hace con las ya
+# contestadas, `_abrir_la_contestada`). Lo leído no incluye lo que hay en los campos
+# para escribir: solo los rótulos y los datos de la glosa.
+
+#: El texto de la ventana, sin lo escrito en los campos de respuesta (ni scripts).
+_SOLO_LO_QUE_SE_LEE = """el => {
+  const doc = el.ownerDocument;
+  const salida = [];
+  const w = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const p = n.parentElement;
+    if (p && p.closest('textarea,script,style,select,noscript')) continue;
+    const t = (n.nodeValue || '').trim();
+    if (t) salida.push(t);
+  }
+  el.querySelectorAll('input').forEach(i => {
+    if ((i.readOnly || i.disabled) && i.type !== 'hidden' && (i.value || '').trim())
+      salida.push(i.value.trim());
+  });
+  return salida.join(' ');
+}"""
+
+
+#: Cuántas veces se lee la ventana hasta que deja de crecer, y cada cuánto (segundos).
+LECTURAS_DE_LA_VENTANA = 4
+PAUSA_ENTRE_LECTURAS = 0.7
+
+
+def _leer_la_ventana(ctx) -> str:
+    try:
+        texto = ctx.locator("body").first.evaluate(_SOLO_LO_QUE_SE_LEE, timeout=4000)
+    except Exception as e:  # noqa: BLE001 — sin el texto no se sabe el servicio
+        logger.warning(f"    (no se pudo leer la ventana: {type(e).__name__})")
+        return ""
+    return re.sub(r"\s+", " ", str(texto or "")).strip()
+
+
+def lo_que_dice_la_ventana(ctx) -> str:
+    """Lo que la ventana abierta de una objeción dice de la glosa, en una sola línea.
+
+    17-12-2026, HUS0000582761: de las 96 ventanas, la primera no dijo su servicio. La
+    ventana abre antes de terminar de cargar lo que muestra: se lee otra vez, hasta que
+    deja de crecer."""
+    texto = _leer_la_ventana(ctx)
+    for _ in range(LECTURAS_DE_LA_VENTANA - 1):
+        time.sleep(PAUSA_ENTRE_LECTURAS)
+        otra = _leer_la_ventana(ctx)
+        if texto and len(otra) <= len(texto):
+            break  # ya no crece: terminó de cargar
+        if len(otra) > len(texto):
+            texto = otra
+    return texto
+
+
+def con_lo_que_dice_cada_ventana(
+    page, objeciones: list[ObjecionDelSimed]
+) -> list[ObjecionDelSimed]:
+    """Las mismas objeciones, cada una con lo que dice su ventana. No escribe nada."""
+    from responder_glosas_simed import _cerrar_popup_forzado, abrir_modal_objecion
+
+    logger.info(
+        f"  La grilla no deja ver el servicio de cada objeción: el robot abre las "
+        f"{len(objeciones)} ventanas para leerlo, sin escribir nada."
+    )
+    salida: list[ObjecionDelSimed] = []
+    for n, o in enumerate(objeciones, start=1):
+        dice = ""
+        try:
+            ctx = abrir_modal_objecion(page, o.num, True, objetado=o.objetado)
+            dice = lo_que_dice_la_ventana(ctx)
+        except Exception as e:  # noqa: BLE001 — la que no se lee queda sin servicio
+            logger.warning(f"    No se pudo leer la ventana de la objeción #{o.num}: {e}")
+        finally:
+            with contextlib.suppress(Exception):
+                _cerrar_popup_forzado(page)  # sin «Confirmar»: no se guarda nada
+        salida.append(replace(o, texto=f"{o.texto} {dice}".strip()))
+        if n % 10 == 0 or n == len(objeciones):
+            logger.info(f"    leídas {n} de {len(objeciones)}")
+    return salida
+
+
+def guardar_lo_leido(evidencias: Path, corta: str, objeciones: list[ObjecionDelSimed]) -> Path:
+    """Lo que el robot leyó de cada objeción, en un archivo de la carpeta de evidencias,
+    para ver por qué no se pudo emparejar."""
+    ruta = evidencias / f"SIMED_{corta}_lo_que_dice_cada_objecion.txt"
+    renglones = [
+        f"#{o.num}\t{_plata(o.objetado)}\t{'contestada' if o.contestada else 'pendiente'}\t"
+        f"{o.texto or '(no se leyó nada)'}"
+        for o in objeciones
+    ]
+    with contextlib.suppress(OSError):
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text("\n".join(renglones), encoding="utf-8")
+    return ruta
+
+
+def _con_lo_leido(motivo: Exception, ruta: Path) -> str:
+    """El motivo con el archivo de lo leído antes de las dos listas, que son largas: la
+    ventana de «Marcar radicada» muestra el principio del motivo."""
+    dice = str(motivo)
+    archivo = f"Lo que el robot leyó de cada objeción quedó en {ruta}."
+    if " En el SIMED: " in dice:
+        antes, despues = dice.split(" En el SIMED: ", 1)
+        return f"{antes} {archivo} En el SIMED: {despues}"
+    return f"{dice} {archivo}"
+
+
+def emparejar_en_el_simed(
+    page, corta: str, evidencias: Path, objeciones: list[ObjecionDelSimed], escritos
+) -> list[tuple[ObjecionDelSimed, Escrito]]:
+    """`emparejar`, y si la grilla no basta, con lo que dice la ventana de cada objeción.
+
+    Si aun así no se sabe qué va en cada una, lo leído queda en un archivo de la carpeta
+    de evidencias y el motivo lo dice."""
+    try:
+        return emparejar(objeciones, escritos)
+    except RequierePersona as primero:
+        servicios = _servicios(escritos)
+        hay_servicio = any(s.codigos or s.nombres for s in servicios)
+        # Si la grilla ya dejó ver el servicio de todas, abrir las ventanas no agrega nada.
+        ya_se_ven = all(_de_que_servicio(o, servicios) for o in objeciones)
+        if len(objeciones) == len(escritos) or not hay_servicio or ya_se_ven:
+            ruta = guardar_lo_leido(evidencias, corta, objeciones)
+            raise RequierePersona(_con_lo_leido(primero, ruta)) from primero
+    objeciones = con_lo_que_dice_cada_ventana(page, objeciones)
+    try:
+        return emparejar(objeciones, escritos)
+    except RequierePersona as e:
+        ruta = guardar_lo_leido(evidencias, corta, objeciones)
+        raise RequierePersona(_con_lo_leido(e, ruta)) from e
+
+
 # ─── Radicar una glosa (desde la cola) ──────────────────────────────────
 
 
@@ -738,7 +1134,7 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
         cola.cerrar()
 
     _abrir_la_factura(page, corta)
-    pares = emparejar(leer_objeciones(page), escritos)
+    pares = emparejar_en_el_simed(page, corta, evidencias, leer_objeciones(page), escritos)
     logger.info(f"  {len(pares)} objeción(es) del SIMED, todas con su respuesta en el motor.")
     ya = [o.num for o, _ in pares if o.contestada]
     if ya:
@@ -808,7 +1204,7 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path] = None) -> 
     _abrir_la_factura(page, corta)
     objeciones = leer_objeciones(page)
     antes = {o.num for o in objeciones if o.contestada}
-    pares = emparejar(objeciones, escritos)
+    pares = emparejar_en_el_simed(page, corta, evidencias, objeciones, escritos)
     lo_que_va = [
         f"ENSAYO del robot de SIMED · factura {factura}",
         "Esto es lo que el robot escribiría en el SIMED, con aceptado 0 y el PDF radicable. "
@@ -816,9 +1212,12 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path] = None) -> 
         "",
     ]
     for objecion, escrito in pares:
+        servicio = str(escrito.renglon.get("servicio") or "").strip()
         lo_que_va += [
             f"── Objeción #{objecion.num} ({_plata(objecion.objetado)}) ← renglón "
-            f"{_que_renglon(escrito.renglon)} · {len(escrito.detalle)} letras"
+            f"{_que_renglon(escrito.renglon)}"
+            + (f" · servicio {servicio}" if servicio else "")
+            + f" · {len(escrito.detalle)} letras"
             + (" · ya contestada en el SIMED con este escrito" if objecion.contestada else ""),
             escrito.detalle,
             "",

@@ -192,7 +192,8 @@ def cliente(monkeypatch):
     servicio = MagicMock()
     banner: list[float] = []
 
-    def _banner(db, resultado, eps, tabla, contexto, val_obj, val_ac, req_id):
+    # 17-12-2026: el recuadro recibe también la fecha del servicio (con nombre).
+    def _banner(db, resultado, eps, tabla, contexto, val_obj, val_ac, req_id, **_fecha):
         banner.append(val_obj)
 
     monkeypatch.setattr(an, "_agregar_banner_tarifa_post", _banner)

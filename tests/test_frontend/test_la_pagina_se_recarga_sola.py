@@ -1507,6 +1507,9 @@ ESC.importar_recepcion = async (nav) => {
   s.espero = !(await recargaQueNoLlega(page, 5000)) && n.n === n0;
   imp.procesando = false;
   s.recargo_al_terminar = await recargaQueNoLlega(page, 20000);
+  // 14-12-2026: falló una vez con el equipo muy cargado, sin decir por qué. Si
+  // vuelve a pasar, la prueba dice qué estaba esperando la página.
+  if (!s.recargo_al_terminar) s.decision_final = await decision(page);
   await ctx.close();
   return s;
 };
@@ -1552,7 +1555,16 @@ ESC.archivo_soltado = async (nav) => {
 // prueba empezaba a esperarla después de medir, y con el equipo muy cargado
 // las medidas tardaron tanto que la recarga podía llegar antes y perderse.
 // También «esperó» se mide con el reloj: la recarga tiene que llegar después
-// del tope, contado desde ese clic, que es el último toque.
+// del tope, contado desde el último toque.
+//
+// 14-12-2026: la rueda se movía una sola vez, antes de que llegara la versión
+// nueva, y el tope corría mientras la página la preguntaba, la confirmaba y
+// actualizaba el service worker, y mientras la prueba medía y tomaba la foto.
+// Con el equipo cargado (la verificación del PR #1526, con cuatro tandas a la
+// vez) eso pasó de 15 s: la página recargó y el clic en «minimizar» se quedó
+// sin botón («element was detached»). Ahora la persona mueve la rueda cada 2 s
+// mientras espera el aviso, y otra vez antes de medir y antes de cada clic: el
+// tope solo corre al final, cuando de verdad nadie toca nada.
 const INACTIVO_DICTAMEN = 15000;
 ESC.dictamen_en_pantalla = async (nav, ancho, alto, leyendo) => {
   const { ctx, estado } = await contexto(nav, { inactivo: INACTIVO_DICTAMEN }, { width: ancho || 390, height: alto || 780 });
@@ -1575,10 +1587,16 @@ ESC.dictamen_en_pantalla = async (nav, ancho, alto, leyendo) => {
   for (let i = 0; i < 240; i++) { if (await page.evaluate(() => typeof lastResult !== 'undefined' && !!lastResult)) break; await espera(500); }
   s.glosa_id = await page.evaluate(() => lastResult && lastResult.glosa_id);
   if (leyendo) await espera(leyendo);
-  await page.mouse.wheel(0, 1);
+  let ultimoToque = 0;
+  const toque = async () => { ultimoToque = Date.now(); await page.mouse.wheel(0, 1); };
+  await toque();
   const n0 = n.n;
   estado.version = V.b;
-  await page.waitForSelector('#sds-version-aviso', { timeout: 20000 });
+  for (const tope = Date.now() + 30000; !(await page.locator('#sds-version-aviso').count()); ) {
+    if (Date.now() > tope) throw new Error('no salió el aviso de la versión nueva en 30 s');
+    await espera(250);
+    if (Date.now() - ultimoToque >= 2000) await toque();
+  }
   const tapados = () => page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight);
     document.querySelectorAll('*').forEach((el) => { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 5) el.scrollTop = el.scrollHeight; });
@@ -1598,19 +1616,21 @@ ESC.dictamen_en_pantalla = async (nav, ancho, alto, leyendo) => {
     });
     return { alto: Math.round(r.height), ancho: Math.round(r.width), tapados: out };
   });
+  await toque();
   await espera(600);
   s.abierto = await tapados();
   await foto(page, 'dictamen_aviso_' + (ancho || 390) + '.png');
-  const antesDelClic = Date.now();
   const recarga = page.waitForEvent('load', { timeout: 120000 }).then(() => Date.now(), (e) => e);
+  await toque();
   await page.click('#sds-version-minimizar');
   await espera(400);
+  await toque();
   s.minimizado = await tapados();
   await foto(page, 'dictamen_minimizado_' + (ancho || 390) + '.png');
   s.recargar_visible = await page.isVisible('#sds-version-recargar');
   const horaDeLaRecarga = await recarga;
   if (horaDeLaRecarga instanceof Error) throw horaDeLaRecarga;
-  s.espero = horaDeLaRecarga - antesDelClic >= INACTIVO_DICTAMEN;
+  s.espero = horaDeLaRecarga - ultimoToque >= INACTIVO_DICTAMEN;
   await page.waitForSelector('#app.show', { timeout: 120000 });
   await espera(1500);
   s.recargo = n.n === n0 + 1;
@@ -1704,7 +1724,9 @@ def test_en_el_navegador_importar_recepcion_espera(trabajo_en_el_navegador):
     assert c["decision"]["corriendo"] is True
     assert "la importación que se está procesando" in c["decision"]["por"]
     assert c["espero"], "recargó con la importación procesándose"
-    assert c["recargo_al_terminar"], "terminó la importación y no recargó"
+    assert c["recargo_al_terminar"], (
+        f"terminó la importación y no recargó; la página esperaba: {c.get('decision_final')}"
+    )
 
 
 def test_en_el_navegador_un_archivo_soltado_cuenta(trabajo_en_el_navegador):

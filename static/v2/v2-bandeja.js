@@ -1953,6 +1953,12 @@
 
   function lineaDeLaFactura(x) {
     var cabeza = '<b>' + esc(x.factura) + '</b> · ' + V2.num(x.registros) + ' registro(s) · ' + V2.cop(x.valor);
+    // 17-12-2026 (HUS0000581265, PN-99): la factura que ya trae todas sus respuestas en el
+    // archivo (la contestada en DGH) va como vino: no lleva nada de la Bandeja.
+    if (x.incluida && x.registros && x.ya_traian_respuesta >= x.registros) {
+      return cabeza + ' — ✅ va en el archivo como vino: sus ' + V2.num(x.registros) +
+        ' registro(s) ya traen su respuesta y no se tocan.';
+    }
     if (x.incluida) {
       return cabeza + ' — ✅ va en el archivo: ' + V2.num(x.de_la_bandeja) + ' con la respuesta de la Bandeja' +
         (x.en_cero_con_plantilla ? ', ' + V2.num(x.en_cero_con_plantilla) + ' en $ 0 con la respuesta de siempre de Salud Total' : '') +
@@ -2193,6 +2199,11 @@
   // (app/services/robot_desde_la_ventana.py). Radicarla a mano sigue igual.
   function pasosDelRobot(robot, f) {
     var entidad = (f.caso && f.caso.entidad) || robot.portal;
+    // G-79 (17-12-2026, HUS0000582761): el escrito NO LISTO también se radica con el
+    // robot si el gestor lo decide. Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS
+    // VOY A ENVIAR». El aviso nace a la vista si el motor la dejó NO LISTO, y se abre
+    // solo si el motor la frena por la calidad del escrito al pedirla (motivo NO_LISTO).
+    var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
     return (
       '<p><b>' + esc(entidad) + ' se contesta en ' + esc(robot.nombre) + '.</b> Escriba el GI: el robot la radica desde aquí, toma el pantallazo, ' +
       'la deja radicada y arma la carpeta del GI. O radíquela usted y deje aquí el número y la evidencia.</p>' +
@@ -2210,6 +2221,11 @@
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-robot="ensayo">🧪 Ensayo sin guardar</button>' +
       '<button type="button" class="btn-primary" data-robot="radicar"' + (robot.falta ? ' disabled title="Primero márquela respondida"' : '') + '>🤖 Radicar en ' + esc(robot.nombre) + '</button>' +
+      '</div>' +
+      '<div class="fx-aviso-motivo" data-robot="igual"' + (noListo ? '' : ' hidden') + '>' +
+      '<p>El escrito está NO LISTO PARA RADICAR. Si usted decide radicarlo así, oprima «Radicar igual en ' + esc(robot.nombre) +
+      '»: el robot lo radica, queda radicada con el GI y anotado que fue decisión suya.</p>' +
+      '<button type="button" class="btn-primary" data-robot="radicar-igual"' + (robot.falta ? ' disabled title="Primero márquela respondida"' : '') + '>🤖 Radicar igual en ' + esc(robot.nombre) + '</button>' +
       '</div>' +
       '<p class="v2-tenue">El ensayo llena el formulario y sale sin guardar, con el pantallazo: si es la primera vez, hágalo antes. ' +
       'Corre en el PC del HUS que tenga abierto el agente de bots (AGENTE_BOTS.cmd).' + (robot.persona ? ' ' + esc(robot.persona) : '') + '</p>' +
@@ -2322,7 +2338,10 @@
 
   function prenderElRobot(form, robot, f, v, cont) {
     var estado = form.querySelector('[data-robot="estado"]');
-    var botones = Array.prototype.slice.call(form.querySelectorAll('[data-robot="ensayo"], [data-robot="radicar"]'));
+    var botones = Array.prototype.slice.call(
+      form.querySelectorAll('[data-robot="ensayo"], [data-robot="radicar"], [data-robot="radicar-igual"]')
+    );
+    var igual = form.querySelector('[data-robot="igual"]');
     var err = form.querySelector('.v2-error[role="alert"]');
     var reloj = null;
     var radicadaAlAbrir = !!(robot.como_va && robot.como_va.radicada);
@@ -2340,7 +2359,7 @@
     // «Radicar» se queda apagado mientras falte marcarla respondida.
     var soltar = function () {
       botones.forEach(function (b) {
-        b.disabled = b.getAttribute('data-robot') === 'radicar' && !!form.querySelector('[data-robot="falta"]');
+        b.disabled = b.getAttribute('data-robot') !== 'ensayo' && !!form.querySelector('[data-robot="falta"]');
       });
     };
     var marcar = form.querySelector('[data-robot="respondida"]');
@@ -2357,8 +2376,9 @@
           .then(function () {
             var caja = form.querySelector('[data-robot="falta"]');
             if (caja) caja.remove();
-            var rad = form.querySelector('[data-robot="radicar"]');
-            if (rad) rad.removeAttribute('title');
+            form.querySelectorAll('[data-robot="radicar"], [data-robot="radicar-igual"]').forEach(function (rad) {
+              rad.removeAttribute('title');
+            });
             soltar();
             V2.aviso('Quedó respondida. Ya puede oprimir «Radicar en ' + robot.nombre + '».', 'ok', 9000);
           })
@@ -2399,6 +2419,7 @@
       b.onclick = function () {
         err.classList.add('oculto');
         var ensayo = b.getAttribute('data-robot') === 'ensayo';
+        var aunqueNoListo = b.getAttribute('data-robot') === 'radicar-igual';
         var gi = form.gi.value.trim().toUpperCase();
         if (!ensayo && !gi) {
           err.textContent = 'Escriba el GI: queda como número de la radicación y nombra la carpeta. El motor no lo inventa.';
@@ -2411,11 +2432,16 @@
             ' como lo haría de verdad, toma el pantallazo y sale sin guardar nada. ¿Seguir?'
           : 'El robot va a contestar en ' + robot.nombre + ' la factura ' + (f.caso.factura || '') + ' con el escrito del motor, subir el PDF y guardar.' +
             (robot.persona ? '\n\n' + robot.persona : '') + '\n\nCuando el portal confirme, queda radicada con el ' + gi + ' y se arma la carpeta del GI. ¿Seguir?';
+        if (aunqueNoListo) {
+          pregunta = 'El escrito está NO LISTO PARA RADICAR. Usted decide radicarlo así: queda anotado que fue decisión suya.\n\n' + pregunta;
+        }
         if (!window.confirm(pregunta)) return;
         botones.forEach(function (x) {
           x.disabled = true;
         });
-        api('/glosas/' + f.id + '/radicar-con-el-robot', { method: 'POST', body: { consecutivo: gi || null, ensayo: ensayo } })
+        var cuerpo = { consecutivo: gi || null, ensayo: ensayo };
+        if (aunqueNoListo) cuerpo.aunque_no_listo = true;
+        api('/glosas/' + f.id + '/radicar-con-el-robot', { method: 'POST', body: cuerpo })
           .then(function (d) {
             pintar(d.como_va);
             V2.aviso(ensayo ? 'Ensayo pedido al robot. La ventana dice cómo va.' : 'Pedido al robot. La ventana dice cómo va; puede cerrarla: el robot sigue.', 'ok', 9000);
@@ -2425,6 +2451,9 @@
             soltar();
             err.textContent = (ex && ex.message) || String(ex);
             err.classList.remove('oculto');
+            // G-79: lo frenó la calidad del escrito. El gestor puede decidir radicarla igual.
+            var det = ex && ex.datos && ex.datos.detail;
+            if (igual && det && det.motivo === 'NO_LISTO') igual.hidden = false;
           });
       };
     });
@@ -2615,9 +2644,17 @@
       (real
         ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador || sinRevisar ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
         : '') +
+      // G-79 (17-12-2026, HUS0000578311): con el escrito NO LISTO, el gestor decide si sale
+      // igual. Yesid: «SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR».
+      (real && noListo && !borrador && !sinRevisar
+        ? '<button type="button" class="btn-primary" data-enviar="real" data-aunque-no-listo="1">Enviar igual a ' + esc(cr.entidad) + '</button>'
+        : '') +
       '</div>' +
       (sinRevisar && real ? '<p class="fx-aviso-motivo">Las direcciones de ' + esc(cr.entidad) + ' salen de la ficha de Cartera, y Cartera todavía no las ha revisado: no se manda nada como está (P-264). La prueba al buzón sí se puede. Cuando Cartera las confirme, pasan a la plantilla del correo y ahí sí sale.</p>' : '') +
-      (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
+      (noListo && real && !borrador && !sinRevisar
+        ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR. Si usted decide enviarlo así, oprima «Enviar igual a ' + esc(cr.entidad) + '»: el motor lo envía, lo deja radicado con el GI y anota que fue decisión suya.</p>'
+        : '') +
+      (noListo && real && (borrador || sinRevisar) ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
       (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
       (real
         ? '<p class="v2-tenue">Con el envío, la glosa queda radicada con el GI y se arma la carpeta del GI con la constancia, el correo tal cual salió y el PDF. No hace falta el paso 3.</p>'
@@ -2631,6 +2668,7 @@
     Array.prototype.forEach.call(form.querySelectorAll('[data-enviar]'), function (b) {
       b.onclick = function () {
         var prueba = b.getAttribute('data-enviar') === 'prueba';
+        var aunqueNoListo = !prueba && b.getAttribute('data-aunque-no-listo') === '1';
         var err = form.querySelector('.v2-error[role="alert"]');
         err.classList.add('oculto');
         var gi = form.gi.value.trim().toUpperCase();
@@ -2656,19 +2694,27 @@
         if (
           !prueba &&
           !window.confirm(
-            'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
+            (aunqueNoListo
+              ? 'El escrito está NO LISTO PARA RADICAR. Usted decide enviarlo así: queda anotado que fue decisión suya.\n\n'
+              : '') +
+              'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
               ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' +
+              // 17-12-2026 (HUS0000585496): el Excel de SANITAS puede traer varias facturas.
+              (cr.excel
+                ? '\n\nSi ' + cr.excel + ' trae otras facturas de ' + cr.entidad + ' que están en la Bandeja, van en este mismo correo, ' +
+                  'cada una con su PDF, y quedan radicadas con el mismo GI.'
+                : '') +
               '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
           return;
         }
-        enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, false, b, para);
+        enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, false, b, para, aunqueNoListo);
       };
     });
   }
 
-  function enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para) {
+  function enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para, aunqueNoListo) {
     var err = form.querySelector('.v2-error[role="alert"]');
     var botones = Array.prototype.slice.call(form.querySelectorAll('[data-enviar], [type="submit"]'));
     var estaban = botones.map(function (x) {
@@ -2687,6 +2733,8 @@
         // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
         var cuerpo = { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' };
         if (excel) cuerpo.excel_b64 = excel;
+        // G-79: el gestor decidió enviarlo aunque el escrito esté NO LISTO.
+        if (aunqueNoListo) cuerpo.aunque_no_listo = true;
         return api('/glosas/' + f.id + '/enviar-correo', { method: 'POST', body: cuerpo, blob: true });
       })
       .then(function (r) {
@@ -2713,7 +2761,19 @@
         var d = ex && ex.datos && ex.datos.detail;
         var motivo = d && typeof d === 'object' ? d.motivo : '';
         if (!prueba && !reenviar && (motivo === 'YA_ENVIADO' || motivo === 'YA_RADICADA') && window.confirm(ex.message + '\n\n¿Enviarlo otra vez?')) {
-          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton, para);
+          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton, para, aunqueNoListo);
+        }
+        // G-79 (17-12-2026): lo frenó un escrito NO LISTO, de esta factura o de otra del
+        // mismo Excel. El gestor puede decidir enviarlo igual, aquí mismo.
+        if (
+          !prueba &&
+          !aunqueNoListo &&
+          motivo === 'NO_LISTO' &&
+          window.confirm(
+            ex.message + '\n\nSi usted decide enviarlo así, el motor lo envía, lo deja radicado con el GI y anota que fue decisión suya. ¿Enviarlo igual?'
+          )
+        ) {
+          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para, true);
         }
         err.textContent = (ex && ex.message) || String(ex);
         err.classList.remove('oculto');

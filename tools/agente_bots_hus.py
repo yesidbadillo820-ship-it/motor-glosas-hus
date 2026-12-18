@@ -44,7 +44,7 @@ from datetime import datetime
 from pathlib import Path
 
 # La misma que `VERSION_AGENTE` de app/services/bots_hus.py (hay prueba).
-VERSION = "2026-10-07.3"
+VERSION = "2026-12-17.1"
 
 RAIZ = Path(__file__).resolve().parent.parent
 SEGUNDOS_ENTRE_CONSULTAS = 10
@@ -52,6 +52,11 @@ LIMITE_SEGUNDOS_BOT = 60 * 60  # si el servidor no dice otro tope
 SEGUNDOS_ENTRE_AVANCES = 15  # cada cuánto se reporta lo que va diciendo el bot
 SEGUNDOS_LATIDO_OCUPADO = 30  # mientras sube un lote de Excel, «sigo vivo»
 MOTOR_LOCAL = "http://127.0.0.1:8080"  # el motor de producción en su propio PC
+# 17-12-2026 (HUS0000582761, 14:13): el agente arrancó mientras el motor se reiniciaba
+# (autodespliegue YA), no lo vio en este PC y se quedó con la dirección de internet.
+# Cuando falló la red («getaddrinfo failed») perdió el motor, que seguía aquí mismo.
+# Si nadie le dio una dirección, cada tanto vuelve a mirar si el motor está en este PC.
+SEGUNDOS_ENTRE_VISTAS_AL_MOTOR_LOCAL = 120
 
 # Lo mismo que hizo el agente de lotes (tools/agente_lotes.py, UA_AGENTE):
 # con un nombre de navegador, Cloudflare deja pasar la consulta.
@@ -142,6 +147,26 @@ def _motor_en_este_pc(url: str = MOTOR_LOCAL) -> bool:
             return r.status == 200 and json.loads(r.read() or b"{}").get("status") == "ok"
     except Exception:
         return False
+
+
+def motor_al_que_hablar(
+    url: str, puede_pasar_al_local: bool, *, fallo: bool, toca_mirar: bool
+) -> tuple[str, str]:
+    """La dirección del motor para la siguiente consulta, y qué se cambió ('' si nada).
+
+    Si nadie le dio una dirección al agente (`puede_pasar_al_local`) y está hablándole
+    al motor por internet, vuelve a mirar si el motor contesta en este mismo PC: cuando
+    la última consulta falló, o cada `SEGUNDOS_ENTRE_VISTAS_AL_MOTOR_LOCAL`. Si contesta,
+    se queda con él: no depende de la red ni de Cloudflare. Una dirección dada (la orden
+    o MOTOR_GLOSAS_URL) no se cambia nunca."""
+    if not puede_pasar_al_local or url == MOTOR_LOCAL or not (fallo or toca_mirar):
+        return url, ""
+    if not _motor_en_este_pc():
+        return url, ""
+    return MOTOR_LOCAL, (
+        f"El motor contesta en este mismo PC: sigo con {MOTOR_LOCAL} en vez de {url} "
+        "(así no dependo de la red ni de internet)."
+    )
 
 
 def _llamar(url: str, token: str, ruta: str, cuerpo: dict | None) -> tuple[int, dict]:
@@ -533,6 +558,8 @@ def main(argv=None) -> int:
 
     url = args.url or os.environ.get("MOTOR_GLOSAS_URL", "")
     origen_url = "la orden o MOTOR_GLOSAS_URL"
+    # Sin dirección dada, el motor de este PC manda siempre que conteste.
+    puede_pasar_al_local = not url
     if not url and _motor_en_este_pc():
         url, origen_url = MOTOR_LOCAL, "el motor corre en este mismo PC"
     if not url:
@@ -564,7 +591,17 @@ def main(argv=None) -> int:
     llave = ""
     ultimo_estado = None
     ultimo_aviso = 0.0
+    ultima_vista_local = time.monotonic()
     while True:
+        toca_mirar = time.monotonic() - ultima_vista_local > SEGUNDOS_ENTRE_VISTAS_AL_MOTOR_LOCAL
+        if toca_mirar or ultimo_estado == 0:
+            url, cambio = motor_al_que_hablar(
+                url, puede_pasar_al_local, fallo=ultimo_estado == 0, toca_mirar=toca_mirar
+            )
+            ultima_vista_local = time.monotonic()
+            if cambio:
+                print(f"[{_hora()}] ✓ {cambio}")
+                ultimo_estado = None
         if not llave:
             origen, llave, rechazadas = _elegir_llave(
                 url, _llaves_candidatas(args.token, _config_guardada())

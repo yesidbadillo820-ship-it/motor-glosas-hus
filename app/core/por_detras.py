@@ -64,8 +64,12 @@ RUTAS_PESADAS = {
 # puede pasar de los 100 s del túnel de Cloudflare y la respuesta no puede
 # depender de que la conexión aguante. La pantalla consulta `/por-detras/{id}`
 # y baja el resultado por `/por-detras/{id}/respuesta`.
+# 17-12-2026 (Fase 3 del agente): también contestar los faltantes de un trabajo, que
+# vuelve a preparar la glosa con la IA.
 RUTAS_SIEMPRE_POR_DETRAS = {
-    "POST": re.compile(r"^/agente/bandeja/(?:siguiente|preparar/\d+)$"),
+    "POST": re.compile(
+        r"^/agente/(?:bandeja/(?:siguiente|preparar/\d+)|trabajos/\d+/responder-faltantes)$"
+    ),
 }
 # Más que esto no se guarda en memoria: pasa derecho como antes.
 MAX_CUERPO = 250 * 1024 * 1024

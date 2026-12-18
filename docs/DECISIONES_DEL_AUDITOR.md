@@ -1603,6 +1603,88 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(17-12-2026 · rama `opencode/simed-uno-a-uno-en-su-orden` ·
   `tools/README_radicar_glosas_fomag.md`, sección 3)*
 
+- **G-77 · Un PR se manda solo cuando está al 100 % para fusionarlo, nunca antes.** Yesid,
+  17-12-2026: «vamos hacer una cosa y dejalo como regla solo enviame un PR cuando ya este
+  al 100% para fusionarlo nunca antes de eso».
+  → *Sin preguntar:* mientras no esté al 100 %, el trabajo va subido en su rama, sin PR y
+  sin avisarle. Qué es «al 100 %» (lo propuso Claude):
+  - la batería completa (`bash scripts/verificar.sh`) dio VERDE sobre el último commit con
+    código, y lo que va después es solo documentación;
+  - adentro van las pruebas, la documentación, la bitácora y el registro;
+  - la rama está al día con `motor-glosas` y GitHub la deja fusionar sin conflictos;
+  - la descripción del PR ya trae el resultado de la batería y lo que hay que hacer en el
+    PC después de fusionar.
+
+  El mismo día, sobre el CI de GitHub: «todos los pr van a salir rojo cuando sea de billing
+  porque eso se agoto hace rato gracias a que tu me haces un pr por solo tocar un boton
+  entonces no me da lo free que da githud». Por eso, y según `.github/workflows/ci.yml`
+  (lo leyó Claude):
+  - cada subida a un PR abierto corre el CI completo, y otra vez al fusionarse;
+  - una rama sin PR no gasta minutos, ni un cambio de solo `.md` o `docs/`;
+  - ya abierto, al PR no se le sube nada más, salvo un arreglo que pida la batería.
+
+  El CI de GitHub no cuenta para el 100 %: sale rojo por facturación, no por el código
+  (`CLAUDE.md`, «El quality gate es la máquina local»).
+
+  *(17-12-2026 · chat del PR #1551 · `CLAUDE.md`, «Reglas del repo»; `AGENTS.md`, paso 5;
+  `.opencode/commands/cerrar.md`, paso 7)*
+
+- **G-78 · Nada de recuadros con preguntas y botones: el problema se resuelve.** Yesid,
+  17-12-2026, sobre el recuadro que Claude dejó al final de un mensaje («¿Me sube el
+  archivo SIMED_582761_lo_que_dice_cada_objecion.txt para revisarlo?», con los botones «Ya
+  lo subo» y «Sigo con las otras»): «deje de enviarme estas mierdas solucione este maldito
+  problema que lo llevo desde hace meses y a a fecha se sigue cayendo cuando mas putos PR
+  necesitamos sacar para que sirva».
+  → *Sin preguntar:* Claude no deja recuadros de preguntas con botones al cerrar sus
+  mensajes. Lo que puede averiguar o arreglar con lo que ya tiene, lo hace sin pedirle
+  archivos (lo propuso Claude). Si de verdad falta algo que solo está en el PC, lo dice en
+  una frase dentro del mensaje.
+
+  *(17-12-2026 · chat de la HUS0000582761 · rama `opencode/simed-la-objecion-sin-servicio`)*
+
+- **G-79 · El motor envía aunque el escrito esté NO LISTO, si el gestor lo decide.** Yesid,
+  17-12-2026, con la HUS0000578311 de FAMISANAR ($ 47.875.403, vencía ese día; los 129
+  conceptos contestados, pero «Enviar a FAMISANAR» apagado por NO LISTO): «PARA YA MISMO
+  NECESITO QUE ME DEJE LISTA ESA PARA RADICARLA NO VOY A ESPERAR 5 HORAS HASTA QUE RECORRA
+  ESAS 882 SI ESTAN MAL QUE ESTE MAL ESA MERDA ASI LAS VOY A ENVIAR». Cuando Claude le dijo
+  que la mandara él, copiando el correo: «QUE HP LE DIJE DE LOS PUTOS CAMINOS FACILES», y
+  «SI QUISIERA HACER LAS COSAS YO SOLO PARA QUE MIERDA PAGARIA 200 DOLARES MENSUALES PARA
+  QUE UNA PUTA IA [...] ME DIGA QUE LO HAGA MANUAL».
+  → *Sin preguntar:* con el escrito NO LISTO, la ventana de «Marcar radicada» trae «Enviar
+  igual a <entidad>». El motor envía, la deja radicada con el GI y anota en la radicación y
+  en la auditoría que salió NO LISTO por decisión del gestor (lo propuso Claude). Lo demás
+  sigue frenando: el borrador del piloto sin liberar, las direcciones sin confirmar (P-264)
+  y lo ya radicado o enviado. Lo que el motor puede hacer, Claude no lo manda a hacer a
+  mano.
+
+  *(17-12-2026 · chat de la HUS0000578311 · rama `opencode/simed-y-famisanar-enviar-igual` ·
+  `app/services/envio_de_la_respuesta.py`, `static/v2/v2-bandeja.js`)*
+
+  El mismo día, la HUS0000582761 del Dispensario: el ensayo del SIMED casó las 96
+  objeciones, y «Radicar en SIMED (Dispensario)» se frenó con «El motor la dejó NO LISTO:
+  Concepto 1 (CL0101): No se sabe a qué entidad se le responde». La regla de G-79 se
+  aplicó también al robot del portal (lo propuso Claude). La ventana trae «🤖 Radicar
+  igual en <portal>». La decisión viaja con el trabajo del robot, y la radicación y la
+  auditoría la anotan con el motivo que la frenaba. Se saltan solo los frenos de calidad
+  del escrito. Siguen el estado, el piloto automático y que cada renglón lleve su texto y
+  su código.
+  *(rama `opencode/simed-radicar-igual` · `app/services/radicacion_eps.py`,
+  `app/services/robot_desde_la_ventana.py`)*
+
+- **G-80 · El agente de IA se construye por fases seguidas, sin esperar fusiones, hasta el
+  23-12.** Yesid, 17-12-2026, al subir `PROMPT_AGENTE_IA_MOTOR.docx` (el prompt maestro del
+  agente) y `Auditoria_Piloto_Agente_Bandeja_2026-12-17.docx` (la auditoría del piloto del
+  PR #1547): «AHORA VAMOS A TRABAJAR EN ESTO SIN PARA SIN QUE ME DIGA FUSIONE ESTE PR PARA
+  AVANZAR NADA DE ESO TENEMOS HASTA EL 23 PARA DEJAR TODO ESTO AL DIA».
+  → *Sin preguntar:* las fases del prompt maestro (de la 0 a la 5) van una tras otra, hasta
+  el 23-12-2026. Claude no le pide fusionar un PR para seguir con la siguiente fase. Cada
+  fase va en su propia rama, encima de la anterior, para que ninguna espere la fusión de
+  otra (lo propuso Claude; es lo que pide el prompt en su sección 22: una rama y un PR por
+  fase). El PR de cada fase sale cuando su batería da VERDE (G-77).
+
+  *(17-12-2026 · chat de la Fase 0 del agente · rama
+  `opencode/agente-fase-0-endurecer-el-piloto`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
@@ -2609,6 +2691,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
     «Certificación de auditoría médica – glosa» en Excel, con el bot
     `tools/organizar_objeciones_policia.py`. La pantalla la reconoce por el membrete,
     porque su primer renglón no trae los encabezados.
+  - *17-12-2026:* entró la SECRETARÍA DE SALUD con su lote real (`SECRETRIA_CARGAR.xlsx`,
+    68 facturas, $332.890.021,20), con el bot `tools/organizar_objeciones_secretaria.py`.
+    Lo pidió Yesid: «en las observaciones viene la codificación de la glosa y el servicio
+    glosado para que homologues el servicio que le corresponde a cada valor / la glosa va
+    hacia la derecha se tiene que ingresar todos los códigos y al final la glosa me debe
+    sumar el vaor que indica el valor total glosado». → *Sin preguntar:* cada valor del
+    texto va en su renglón, con su código de glosa y su servicio del DGH, se usan todos los
+    códigos de los bloques y cada factura suma su VALOR TOTAL GLOSA.
+    - *Lo propuso Claude:* cómo se parte el texto, cómo se cuadra con la columna VALOR de
+      cada bloque y cómo se reparte un valor entre varios servicios. Está en el
+      encabezado del bot, y lo que no es exacto va a REVISAR.
+    - *Lo propuso Claude:* los centavos no van en CROVALOBJ. La HUS0000531087 trae $0,20,
+      DGH solo recibe pesos enteros, como en el ADRES, y el bot lo avisa. El primer
+      archivo del 17-12 los llevaba escondidos en un renglón (1.962.912,2), y se le
+      reenvió corregido.
+    - *Lo propuso Claude:* la pantalla también la recibe, como a la Policía después de que
+      Yesid pidió para ella «coloca todas estas configuraciones para que se pueda hacer
+      desde el motor de glosas». La reconoce por OBJ. GENERAL y OBJ. ESPECIFICA. Con ella,
+      la pantalla sabe leer 18 entidades.
 - **DGH-17 · El motor común del cruce no se cambia sin su visto bueno.** Los
   criterios de `tools/_cruce_dgh.py` los usan todas las entidades, así que no
   cambian sin Yesid. Las fallas comprobadas sí se arreglan, con su prueba. → *Sin
@@ -9497,6 +9598,41 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `tests/test_services/test_el_correo_de_asmet.py` ·
   `bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 
+- **PN-99 · SANITAS: la factura del Excel que se contestó en DGH lleva la respuesta de
+  DGH.** El 900006037.xlsx del 17-12-2026 traía 39 renglones de la HUS585496 (contestada
+  en el motor) y 17 de la HUS581265, contestada en Dinámica Gerencial (trámite 198582,
+  confirmado el 04-12-2026). Yesid mandó el reporte de ese trámite (CRRPTRAMITEOBJECION,
+  `HUS0000581265.xlsx`) y dijo, el 17-12-2026: «esta es la respuesta que debe llevar esa
+  factura».
+  - → *Sin preguntar:* los renglones de esa factura en el Excel de SANITAS llevan lo de
+    DGH: ACEPTA lo aceptado en DGH, NO_ACEPTA lo glosado del renglón menos eso, y
+    OBSERVACIONES_RESPUESTA_GLOSA el texto de la respuesta en DGH.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - lo llena el motor, no el gestor: `tools/llenar_excel_sanitas_con_dgh.py` cruza cada
+      renglón con su concepto del trámite por el servicio y, si no alcanza, por el código
+      y el valor. No adivina entre respuestas distintas ni reparte lo aceptado: si un
+      renglón no tiene una respuesta segura, no guarda nada y dice cuál;
+    - si la plata o el código no cuadran, se llena igual y queda la nota. En la HUS581265,
+      la radiografía de húmero: SANITAS glosó $ 127.100 y DGH tiene $ 127.700, y NO_ACEPTA
+      lleva los $ 127.100 de SANITAS. La toracostomía: SANITAS la glosó con SO2103 y DGH
+      la registró con SO0801;
+    - la factura del Excel que está en la Bandeja sale en el correo con su PDF y queda
+      radicada con el mismo GI, aunque el Excel ya traiga contestados sus renglones (esos no
+      se tocan). La que no está en la Bandeja solo va si el Excel trae todas sus respuestas:
+      va en el Excel, sin PDF. Así salieron la HUS0000581265 y la HUS0000585496 el
+      17-12-2026 a las 4:32 p. m. (GI-33-5785-2026, «Enviar igual»);
+    - si el código de un renglón del Excel no está en la Bandeja (SO2103 en SANITAS,
+      SO0801 en DGH y en el motor), el motor lo cruza por el mismo servicio y el mismo
+      valor, solo si hay uno, y lo dice en «Revisar qué va». Si hay dos iguales, no escoge;
+    - la observación que SANITAS escribe con las palabras pegadas
+      («seobjetatacdetorax…») la lee el freno «Responde a otra cosa» por las palabras del
+      escrito que están dentro de ella: con tres basta (dos si es corta). Antes ningún
+      escrito podía pasar.
+  *(17-12-2026 · chat de ese día · `app/services/sanitas_con_la_respuesta_de_dgh.py` ·
+  `tools/llenar_excel_sanitas_con_dgh.py` ·
+  `tests/test_services/test_sanitas_con_la_respuesta_de_dgh.py` ·
+  `bitacora/2026-12-17_1548_sanitas-la-factura-contestada-en-dgh-va-en-el-mismo-excel.md`)*
+
 ### Ya no se hace (cambiado después)
 
 - FAMISANAR, 23-11-2026 (unas horas): juntar los lotes del 11 y del 18-NOV en
@@ -10172,6 +10308,31 @@ sus palabras. Guía del proyecto: `docs/AUDITORIA_GUANE_COMPARTA.md`.
   - *Lo propone Claude, sin confirmar:* que los informes siguientes de esta auditoría
     salgan igual, con la fecha del día en el nombre.
   *(10-12-2026 · chat de ese día)*
+- **GC-11 · El Excel de factura por factura, con el formato del de SIIFA (17-12-2026).**
+  - Sus palabras, al subir `ESTADO_SIIFA_GLOSAS_Y_DEVOLUCIONES_ISABU_17DIC.xlsx`, que le había
+    sacado otro chat: «tambien quiero un excel con la factura por factura de lo que se
+    evidencio de cada una como este excel».
+  - → *Sin preguntar:* lo que se evidenció de cada glosada sale también en un Excel con el
+    formato de ese, `EVIDENCIA_FACTURA_POR_FACTURA_<fecha>.xlsx` en `10_INFORMES_POR_FACTURA`:
+    - la hoja RESUMEN, con un cuadro por tema: cada fila dice qué es, qué quiere decir y en
+      qué hoja está el detalle, con las facturas, la plata y el total en fórmulas;
+    - una hoja por grupo, con el título arriba, una nota debajo y una fila por factura (N.º,
+      factura, plata…), los títulos en azul oscuro, fijos y con filtro;
+    - lo que se evidenció de cada factura, en palabras, en una columna ancha.
+  - *Lo aplicó Claude:* sale con el mismo comando de las matrices de GC-05
+    (`tools\MATRICES_AUDITORIA.cmd`), con una hoja TODAS además de las de cada grupo.
+  - *Lo propone Claude, sin confirmar:* que los demás Excel de factura por factura de esta
+    auditoría salgan igual.
+  *(17-12-2026 · chat de ese día · `tools/auditoria_documental/matrices_de_la_auditoria.py`)*
+- **Cómo quedó aplicado el 17-12 (lo propuso Claude): las matrices de GC-05.**
+  - Yesid aprobó hacerlas después del informe: «Sí, después del informe».
+  - Se arman con un solo comando, `tools\MATRICES_AUDITORIA.cmd`, que junta los Excel que ya
+    dejaron las demás herramientas, sin volver a leer los orígenes. Cada matriz va en su
+    carpeta de GC-01 y dice en su hoja Léame de dónde sale cada columna.
+  - Cada factura lleva un identificador interno (F-0001…) además de su número (GC-03), y
+    las matrices no copian frases de las páginas.
+  - El detalle está en `docs/AUDITORIA_GUANE_COMPARTA.md`, en «Las matrices de GC-05 y el
+    Excel de factura por factura».
 - **Cómo quedó aplicado el 16-12 (lo propuso Claude): el NAS de Comparta es el origen 5.**
   - Yesid lo pidió así: «aca tengo una carpeta y dentro de ella informacion que nos ayude a
     verificar lo que sea un docuemnto lo que sea que nos ayude como prueba para lo que
@@ -11609,6 +11770,8 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   número que cada PDF escribe junto al documento del paciente con los del RIPS. También
   revisa el RIPS consigo mismo. El CUV no trae el documento del paciente, así que ahí
   no hay nada que comparar. Lo que va en rojo y lo que va en amarillo está en P-332.
+  Desde el 17-12-2026 se compara igual la fecha de nacimiento (lo propuso Claude:
+  P-338). Esa fecha sola avisa y no retiene (NE-23).
 
   *(16-12-2026 · chat de ese día ·
   `bitacora/2026-12-16_1338_nueva-eps-version-4-tipo-y-numero-de-documento-y-el-piloto.md`)*
@@ -11715,6 +11878,28 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
 
   *(17-12-2026 · chat de ese día · `bitacora/2026-12-17_0925_nueva-eps-glosas-su-excel-con-las-8-columnas-de-la-hoja2.md`)*
 
+- **NE-23 · La fecha de nacimiento distinta y el documento parecido leído con OCR
+  avisan y no retienen; la lista de chequeo se nombra como tal** (eran P-338 y P-339).
+  Yesid, 17-12-2026, en la tarde. Al entregarle su Excel corregido de las 205 se le
+  preguntó «¿Deja fijas esas dos reglas, P-338 y P-339?». Contestó con el botón
+  «Dejar las reglas».
+  → *Sin preguntar:*
+  - la fecha de nacimiento que no es la del RIPS va siempre por mirar (amarillo). No
+    retiene la factura y dice cuánto difiere («1 día», «20 años»). Lo que distingue a
+    otro paciente es el tipo o el número de documento (NE-19, P-332);
+  - si el número difiere del RIPS en una o dos cifras y solo lo escriben hojas leídas
+    con OCR, va por mirar: «EL DOCUMENTO DEL PDF SE PARECE AL DEL RIPS», y no retiene.
+    Si está en la letra del PDF, sigue en rojo, con la nota. Con números de menos de 6
+    cifras no se mide;
+  - si solo la lista de chequeo del HUS (GFI-FAC-FO-04) escribe otro tipo de
+    documento, el hallazgo y la columna 3 lo dicen así: «LA LISTA DE CHEQUEO DEL HUS
+    (DENTRO DEL PDE) TRAE OTRO TIPO DE DOCUMENTO», en amarillo (NE-20);
+  - así lo hacen la revisión previa desde la versión «17-12-2026 (9)» y la opción 6
+    desde la «(4)». El detalle de cada regla sigue en P-338 y P-339.
+
+  *(17-12-2026 · chat de ese día ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -11750,6 +11935,10 @@ Ese mismo día Yesid aprobó las tres propuestas de la sección 7 (P-327, P-328 
   - `docs/ENTREGA_MODULO_COOSALUD.md:83` y `:318`;
   - `docs/diagnostico_lote_v2_pendientes/README.md:49-50`;
   - varios README de `tools/`.
+- `tools/revision_previa_nueva_eps.py:1065`: dice que la fecha sola en amarillo es
+  propuesta de Claude «mientras Yesid decide». Ya decidió: NE-23. Se pone al día con
+  el próximo cambio de ese archivo, para no tocar el código del robot solo por un
+  comentario.
 
 ---
 
@@ -13565,6 +13754,107 @@ aquí y pasa a su frente.
 
   *(17-12-2026 · lo propuso Claude al armar la copia de su Excel)*
 
+- **P-338 · NUEVA EPS: la fecha de nacimiento del paciente, la misma en el RIPS y en
+  cada PDF.** Yesid mandó el 17-12-2026 la foto del PDE y de la factura del DGH de
+  HUS602250: «toca estar muy pendientes porque por ejemplo en la foto que le envio mira
+  y dime que esta mal». Los dos traían el mismo número de documento, pero el PDE decía RC
+  y otra fecha de nacimiento, y la factura decía cédula. La columna 3 de la verificación
+  («…y sean del paciente») solo miraba el número, y habría dicho «SÍ».
+  - *Lo propuso Claude:*
+    - la revisión previa (versión «17-12-2026 (8)») compara la fecha de nacimiento que
+      escribe cada PDF con la del RIPS (`fechaNacimiento`). Solo cuenta la fecha que va
+      con su rótulo («Fecha Nacimiento:», «Fecha Nac», «F. Nac.»). Una fecha suelta no
+      cuenta, porque puede ser la del ingreso o la de la autorización;
+    - el rojo y el amarillo son los del tipo de documento (P-332). Va en rojo, y la
+      factura se retiene, si la otra fecha está en la letra del PDF. Va en amarillo si
+      esa hoja se leyó con OCR, si el PDF trae también la fecha del RIPS o si es la lista
+      de chequeo del HUS (NE-20);
+    - si el RIPS no trae la fecha, no se compara;
+    - la hoja SOPORTES trae dos columnas más: la fecha que escribe cada PDF y la del RIPS;
+    - en la verificación de las 205 (opción 6, versión «17-12-2026 (3)»), la columna 3
+      mira el número, el tipo y la fecha del PDE contra los del JSON. Si el PDE trae
+      otro tipo u otra fecha, dice NO o POR MIRAR, con lo que trae cada uno. Si la que
+      no cuadra es la factura y no el PDE, la columna 3 queda bien y la factura sale en
+      «LO QUE NO ES DE LA HOJA2».
+  - La máquina no sabe cuál de los dos papeles está mal: eso lo dicen la historia
+    clínica o la copia del documento. Solo avisa que no cuadran.
+  - Probado con el envío real ENV-241772 (HUS605398): la autorización, la factura, la
+    epicrisis y la historia escriben la misma fecha que el RIPS, y no salió ninguna
+    alarma falsa.
+  - Con la corrida de las 205 (17-12-2026), 11 facturas dijeron «EL PDE TRAE OTRA FECHA
+    DE NACIMIENTO» en la columna 3.
+    - En casi todas, el PDE difería del RIPS en 1 a 4 días, con el mismo año y el mismo
+      mes. La factura, la epicrisis y la historia decían la del RIPS: es digitación del
+      PDE, no otro paciente.
+    - Tres facturas decían NO solo por eso: HUS574625, HUS582937 y HUS590556.
+    - *Lo propuso Claude,* desde la versión «17-12-2026 (9)» (opción 6: «(4)»): la fecha
+      sola va siempre en amarillo, no retiene, y dice cuánto difiere del RIPS («1 día»,
+      «20 años»). Lo que distingue a otro paciente es el tipo o el número de documento,
+      y esos siguen con sus reglas (P-332, P-339).
+  - *Decide Yesid* si la fecha distinta retiene la factura (rojo) o solo avisa
+    (amarillo). *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
+
+  *(17-12-2026 · lo propuso Claude con la foto de HUS602250 ·
+  `bitacora/2026-12-17_1135_nueva-eps-fecha-de-nacimiento.md`; la (9), con la corrida
+  de las 205 · `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+  → *Resuelta el 17-12-2026 (NE-23). Yesid: «Dejar las reglas». Queda: la fecha sola va
+  en amarillo, no retiene y dice cuánto difiere del RIPS.*
+
+- **P-339 · NUEVA EPS: el documento que difiere en una o dos cifras, y la lista de
+  chequeo dentro del PDE.** Salieron de la corrida de las 205 (17-12-2026).
+  - En HUS587009, la columna 3 decía «NO: EL PDE ES DE OTRO PACIENTE». Pero el PDE es
+    escaneado, y el número que leyó el OCR difiere del RIPS en una sola cifra. La CRC y
+    la FEV traen el número del paciente.
+  - En HUS587170 pasó lo mismo con la historia escaneada, con dos cifras. Ese rojo no
+    sale en las 8 columnas, pero retenía la factura para radicar.
+  - En 15 de los 16 PDE con «otro tipo de documento», el otro tipo lo escribe la lista de
+    chequeo del HUS (GFI-FAC-FO-04) que va dentro del PDF del PDE. Las hojas de la
+    autorización traen el tipo del RIPS.
+  - *Lo propuso Claude,* desde la versión «17-12-2026 (9)» (opción 6: «(4)»):
+    - si el PDF trae otro número que difiere del RIPS en una o dos cifras, y solo lo
+      escriben hojas leídas con OCR, va en amarillo, «EL DOCUMENTO DEL PDF SE PARECE AL
+      DEL RIPS», y no retiene. La columna 3 dice «EL DOCUMENTO DEL PDE SE PARECE AL DEL
+      RIPS», con los dos números;
+    - si está en la letra del PDF, sigue en rojo, «parece de otro paciente», con la nota
+      «difieren solo en una cifra». Puede ser digitación, pero también un hermano: los
+      gemelos pueden tener números seguidos;
+    - con números de menos de 6 cifras no se mide: cualquier par se parece;
+    - si solo la lista de chequeo del HUS escribe el otro tipo, el hallazgo se llama
+      «LA LISTA DE CHEQUEO DEL HUS TRAE OTRO TIPO DE DOCUMENTO», en amarillo (NE-20). La
+      columna 3 dice «LA LISTA DE CHEQUEO DEL HUS (DENTRO DEL PDE) TRAE OTRO TIPO DE
+      DOCUMENTO».
+  - El cruce de autorizaciones también compara el documento del PDE con el del RIPS
+    («EL PDE ES DE OTRO PACIENTE»), y ese no tiene la tolerancia de una o dos cifras. En
+    HUS587009 no fue él quien lo dijo. Si algún día lo dice con un número parecido, la
+    regla es la misma.
+  - *Decide Yesid.* *Mientras tanto:* así lo hace la versión «17-12-2026 (9)».
+
+  *(17-12-2026 · lo propuso Claude con la corrida de las 205 ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+  → *Resuelta el 17-12-2026 (NE-23). Yesid: «Dejar las reglas». Queda como lo hace la
+  versión «17-12-2026 (9)».*
+
+- **P-340 · El informe que pide va primero, y se arma aquí si se puede.** Yesid,
+  17-12-2026, en la tarde: «lo puse hacer una sola mierda y lleva disque nueve versiones
+  de no se que donde esta mi excel con el informe que pedi hace como 5 horas y que puso
+  fue hacer otrs maricadas».
+  - Había pedido su Excel NUEVA EPS GLOSAS con las 8 columnas de la Hoja2 (NE-22). La
+    corrida de las 11:46 ya lo había sacado, pero 26 celdas de la columna 3 decían algo
+    que la (9) del robot dice distinto. Se le había pedido volver a correr el robot.
+  - *Lo propuso Claude:*
+    - si el informe se puede corregir con lo que él ya subió (el Excel de la corrida y su
+      DETALLE), se corrige aquí y se compara celda por celda con el original;
+    - se le entrega eso primero, sin pedirle que corra nada;
+    - los arreglos del robot van después, y se le avisan en una línea.
+  - Así se hizo ese día con `NUEVA EPS GLOSAS_VERIFICADO_17122026_CORREGIDO.xlsx`.
+  - Va en la misma línea de G-78 y G-79, del mismo día: lo que Claude puede hacer con lo
+    que ya tiene, lo hace, sin mandarlo a hacer a mano. Lo nuevo aquí es el orden: el
+    informe primero, el robot después.
+  - *Decide Yesid* si lo deja como regla.
+
+  *(17-12-2026 · lo propuso Claude con el reclamo de Yesid ·
+  `bitacora/2026-12-17_1207_nueva-eps-lo-que-salio-de-la-corrida-de-las-205.md`)*
+
 ### Motor de Glosas
 
 Salieron de la batería 9c39ebc3 (13-10-2026); el detalle está en
@@ -14547,6 +14837,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     commits 535e753c y ff0ff140 todavía la nombran P-306.
   → *09-12-2026 (G-73). Yesid: «F: nada que decidir hoy». Se corre en el PC la lectura
   con --tope 45000 (solo lee).*
+
+- **P-342 · ¿El agente de IA repara solo un borrador con bloqueos (otra llamada a la IA)?**
+  El verificador de la Fase 3 del agente separa lo que impide liberar el borrador (la
+  calificación NO LISTO, un artículo que no existe, el valor objetado mal dicho, plata
+  aceptada) de lo que solo hay que mirar. El prompt maestro (sección 12) pide «reparaciones
+  acotadas»: volver a llamar a la IA con los bloqueos para que los corrija. Cada reparación es
+  otra llamada a la IA por glosa. *Mientras tanto:* no hay reparaciones automáticas; el
+  borrador queda en la bandeja de aprobación con «NO LIBERAR TODAVÍA» y la persona lo corrige
+  con «Corregir a mano». *Decide Yesid:* si se reparan solas y con cuántos intentos, porque es
+  gasto de IA (mandamientos 4 y 9). *(17-12-2026 · lo propuso Claude ·
+  `bitacora/2026-12-17_1757_agente-de-ia-fase-3-verificador-y-cuestionario.md`)*
+  - *18-12-2026:* se anotó primero como P-340, el mismo número de «El informe que pide va
+    primero», que llegó antes a motor-glosas. Pasó a P-342 sin cambiarle el texto (P-341 ya
+    era la del modo completo del agente). La bitácora de la Fase 3 todavía la nombra P-340.
+
+- **P-341 · ¿Se prende el modo completo del agente de IA en el PC (`AGENTE_MODO=completo`)?**
+  Con él, y solo con una aprobación de radicar vigente (un token de un solo uso que vence en
+  10 minutos), el agente le pide el robot al PC por el mismo camino del botón «🤖 Radicar» de
+  «Marcar radicada» (FOMAG, SIMED, DUSAKAWI y GENESIS), con el GI del día que da la persona.
+  Es una acción hacia afuera: radica ante la entidad. *Mientras tanto:* el modo asistido, el
+  de siempre: el agente prepara, verifica y arma la lista de chequeo, y a «Radicar» contesta
+  «no disponible» con los pasos de «Marcar radicada». *Decide Yesid:* si se prende, desde
+  cuándo y para qué entidades. *(17-12-2026 · lo propuso Claude ·
+  `bitacora/2026-12-17_1817_agente-de-ia-fase-4-aprobacion-y-radicacion.md`)*
 
 ### Mesa de conciliación
 

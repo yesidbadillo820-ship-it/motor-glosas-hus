@@ -126,6 +126,29 @@ def _vacia(celda) -> bool:
     return celda.value is None or str(celda.value).strip() == ""
 
 
+def facturas_del_excel(contenido: bytes) -> list[str]:
+    """Los números de las facturas que trae el Excel de SANITAS («585496»), sin repetir y
+    en el orden en que salen. Levanta `ExcelMalo` si no es el Excel de SANITAS.
+
+    17-12-2026 (HUS0000585496): el 900006037.xlsx de ese día trae 56 renglones de dos
+    facturas, 39 de la HUS585496 y 17 de la HUS581265. Las dos van en el mismo correo
+    (`envio_de_la_respuesta.enviar_la_respuesta`)."""
+    from openpyxl import load_workbook
+
+    try:
+        wb = load_workbook(io.BytesIO(contenido))
+    except Exception as e:  # noqa: BLE001 — lo que no se abre se dice, no se tumba
+        raise ExcelMalo(f"Ese archivo no se pudo abrir como Excel ({type(e).__name__}).") from e
+    ws = _la_hoja(wb)
+    col = _columnas(ws)["factura"]
+    vistos: dict[str, None] = {}
+    for (valor,) in ws.iter_rows(min_row=2, min_col=col, max_col=col, values_only=True):
+        numero = base.numero_de_factura(str(valor or "").strip())
+        if numero:
+            vistos.setdefault(numero, None)
+    return list(vistos)
+
+
 def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True) -> dict:
     """Llena el Excel de SANITAS con lo contestado en la Bandeja.
 
@@ -213,7 +236,10 @@ def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True
                 db.rollback()
                 del_libro = []
             for r in por_responder:
-                base.responder(r, del_libro, texto="entero", plantilla=False)
+                # 17-12-2026 (HUS0000581265): el renglón que en el libro quedó con otro
+                # código (SO2103 en el Excel, SO0801 en DGH) se busca por el servicio y el
+                # valor, y se avisa (`base._el_del_mismo_servicio_y_valor`).
+                base.responder(r, del_libro, texto="entero", plantilla=False, por_el_servicio=True)
             # PN-92: con todo contestado, el escrito todavía tiene que poder salir.
             # Lo que falta renglón por renglón se dice primero, porque es más preciso.
             sin_problemas = not any(
@@ -236,7 +262,11 @@ def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True
                 "de_la_bandeja": sum(1 for r in por_responder if r.origen == base.DE_LA_BANDEJA),
                 "ya_traian_respuesta": sum(1 for _, _, ya in items if ya),
                 "aceptado": sum(r.aceptado for r in por_responder),
-                "completa": libro is not None and not ajena and not problemas,
+                # 17-12-2026 (HUS0000581265): la factura que ya trae todos sus renglones
+                # respondidos (por ejemplo, con lo de DGH) está completa aunque no esté en
+                # la Bandeja: va tal como vino. La que tiene algo por responder y no está
+                # en la Bandeja, o es de otro gestor, ya tiene sus problemas arriba.
+                "completa": not problemas,
                 "problemas": [
                     {
                         "numreg": r.fila.get("NUMREG") or "",
@@ -270,6 +300,11 @@ def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True
             f"{sin_factura} renglón(es) con valor y sin número de factura no se tocaron "
             "(por ejemplo, un renglón de totales)."
         )
+    # Lo que el gestor tiene que ver aunque el renglón tenga respuesta: el código que no es
+    # el mismo en el Excel y en la Bandeja.
+    for fila, r, ya in renglones:
+        if r.nota and not ya:
+            avisos.append(f"{str(fila[col['factura'] - 1].value or '').strip()}: {r.nota}.")
     excel: Optional[bytes] = None
     if completo:
         salida = io.BytesIO()

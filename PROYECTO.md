@@ -755,6 +755,20 @@ Lo de esta semana, con su fuente:
 - **Próximo objetivo:** ninguno; mantener en línea
 - **Riesgo:** el hospital bloquea UDP, el túnel solo funciona con `--protocol http2`
 
+### 19. Agente de IA de la bandeja (desde el 17-12-2026, G-80)
+- **Estado:** Fases 0 a 3 hechas y probadas en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
+- **Entrada:** `app/services/agente/orquestador.py` (fachada: `app/services/agente_bandeja.py`; rutas: `POST /agente/bandeja/siguiente`, `POST /agente/bandeja/preparar/{id}`, `GET /agente/trabajos/{id}`, `GET /agente/trabajos/{id}/evidencias` y, desde la Fase 4, `…/aprobacion`, `…/aprobar`, `…/liberar`, `…/rechazar`, `…/preparar-radicacion`, `…/radicar` y `…/seguimiento`; desde la Fase 5, la pantalla `static/v2/v2-agente.js`, `GET /agente/trabajos`, `…/diferencias` y `…/metricas`)
+- **Responsable:** Yesid (dueño)
+- **Dependencias:** módulos 1 y 2 · índice de soportes · tablas `agente_trabajos`, `agente_pasos`, `agente_evidencias` y `agente_aprobaciones`
+- **Plan:** `docs/PLAN_AGENTE_BANDEJA.md`; prueba en el PC: `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md`
+- [x] Fase 0 — el piloto endurecido: los once hallazgos de la auditoría del piloto (A1 a A11), el modo borrador del re-análisis, la tabla de trabajos (`tests/test_services/test_agente_fase0_auditoria.py`)
+- [x] Fase 1 — núcleo del agente: herramientas de lectura, planificador, ejecutor, evidencia, resultado para Cartera y consulta del trabajo (`tests/test_services/test_agente_fase1_nucleo.py`; falta la prueba con una glosa real en el PC)
+- [x] Fase 2 — procedencia y argumentos: plazo (MG-30), contrato de la malla, tarifa, normas vigentes, precedentes y citas inventadas; nunca acepta (MG-25) (`tests/test_services/test_agente_fase2_procedencia.py`; falta la prueba con una glosa real en el PC)
+- [x] Fase 3 — verificador (bloqueos y advertencias, MG-25 en el guardado) y cuestionario de faltantes con `responder-faltantes` (`tests/test_services/test_agente_fase3_verificador.py`; sin reparaciones automáticas hasta que Yesid decida el gasto)
+- [x] Fase 4 — aprobación humana con token de un solo uso (10 min, atado a la huella del escrito), liberar y rechazar con los clics de siempre, preparar la radicación (lista de chequeo y PDF) y radicar solo en modo completo con el robot de «Marcar radicada»; si no, `no_disponible` con el paso a mano (`tests/test_services/test_agente_fase4_aprobacion.py`; falta la prueba con una glosa real en el PC)
+- [x] Fase 5 — la pantalla «Agente de IA» en la página nueva (lanzar, ver, contestar, aprobar, rechazar, preparar y radicar sin consola), la lista de trabajos de cada quien, las diferencias entre el borrador del agente y el escrito de ahora, y las métricas sin datos de pacientes con la comparación contra el trabajo a mano (`tests/test_services/test_agente_fase5_pantalla.py`; falta usarla con glosas reales en el PC)
+- **Riesgo:** nunca envía, radica ni deja nada RESPONDIDA; si el servidor de soportes no contesta, no llama a la IA
+
 ---
 
 ## OBJETIVO ACTUAL DEL PROYECTO (13-08-2026, sin revisar)

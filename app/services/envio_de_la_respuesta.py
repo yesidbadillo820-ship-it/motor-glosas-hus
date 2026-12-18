@@ -375,13 +375,18 @@ def armar_el_correo_del_paquete(
     glosado: float,
     aceptado: float,
     ahora: Optional[datetime] = None,
+    otros: Optional[list[tuple[str, bytes, str]]] = None,
 ) -> Correo:
     """El correo de varias facturas con el mismo GI (PN-87), como el del 06-11
     (GI-33-5678-2026): las facturas en el texto, las cifras sumadas y un PDF por factura
     con el número de la factura por nombre (P-160). `piezas` son (factura, PDF).
 
     Si una factura viene dos veces (dos glosas suyas), el texto la nombra una vez y su
-    segundo PDF va como «HUS… (2).pdf»."""
+    segundo PDF va como «HUS… (2).pdf».
+
+    `otros` (17-12-2026): lo que va pegado además de los PDF, como en el correo de una
+    factura. Es el Excel de SANITAS lleno con todas las facturas del correo. Con varias
+    facturas, cada PDF lleva el número de su factura: dos no pueden llamarse como el GI."""
     adjuntos: list[tuple[str, bytes]] = []
     cuantas: dict[str, int] = {}
     for factura, pdf in piezas:
@@ -399,6 +404,7 @@ def armar_el_correo_del_paquete(
         ahora=ahora,
         glosado=glosado,
         aceptado=aceptado,
+        otros=otros,
         cuantas=len(cuantas),
     )
 
@@ -940,9 +946,14 @@ def enviar_la_respuesta(
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
     excel: Optional[bytes] = None,
+    aunque_no_listo: bool = False,
 ) -> ResultadoDelEnvio:
     """Envía la respuesta de la glosa a su entidad (o la prueba al mismo buzón), guarda
     la evidencia y, si es de verdad, la deja radicada con el GI y arma su carpeta.
+
+    `aunque_no_listo` (G-79, 17-12-2026): el gestor decidió enviarla aunque el escrito
+    esté NO LISTO PARA RADICAR. Salta solo ese freno; lo demás sigue igual, y la
+    radicación y la auditoría dicen que se envió así por decisión suya.
 
     `para`: las direcciones que el gestor dejó marcadas (`a_quienes`); sin ellas, todas.
     `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha. Desde
@@ -951,11 +962,14 @@ def enviar_la_respuesta(
     `excel`: el Excel que mandó la entidad, si su plantilla lo pide (SANITAS, PN-92):
     el motor lo llena con lo de la Bandeja y lo pega al correo.
 
+    17-12-2026 (HUS0000585496): si el Excel de la entidad trae otras facturas que están en
+    la Bandeja, salen todas en el mismo correo, con el mismo GI (`_con_las_otras_del_excel`).
+
     Levanta `NoSeEnvia` (y sus hijas) con el mensaje para el gestor, y
     `carpeta_del_gi.DatoMalo` si el GI no tiene la forma de un GI."""
     return _enviar(
         db,
-        [glosa],
+        _con_las_otras_del_excel(db, glosa, excel, usuario),
         usuario,
         consecutivo,
         prueba=prueba,
@@ -965,6 +979,7 @@ def enviar_la_respuesta(
         para=para,
         confirmo_direcciones=confirmo_direcciones,
         excel=excel,
+        aunque_no_listo=aunque_no_listo,
     )
 
 
@@ -1012,6 +1027,7 @@ def _el_excel_de_la_entidad(
     usuario: Any,
     *,
     prueba: bool,
+    aunque_no_listo: bool = False,
 ) -> list[tuple[str, bytes, str]]:
     """Lo que va pegado al correo además del PDF: el Excel de la entidad, lleno.
 
@@ -1021,18 +1037,16 @@ def _el_excel_de_la_entidad(
     en el momento de enviar, con lo que dice la Bandeja ahora
     (`sanitas_desde_la_bandeja`). No sale a medias: sin el Excel, con otra factura, con
     facturas de más o con un renglón sin respuesta segura, no sale nada y se dice por
-    qué. En la prueba al buzón el escrito NO LISTO no frena, como en el resto del envío."""
+    qué. En la prueba al buzón el escrito NO LISTO no frena, como en el resto del envío.
+
+    17-12-2026 (HUS0000585496): las facturas del correo son las del Excel, una o varias
+    (`_con_las_otras_del_excel`). Y con `aunque_no_listo` (G-79), el escrito NO LISTO
+    tampoco frena el Excel: el gestor decidió enviarlo así. Un renglón sin respuesta sí
+    frena, porque lo que no se contesta la entidad lo da por aceptado."""
     nombre = str(cr.get("excel") or "")
     if not nombre:
         return []
     entidad = cr.get("entidad") or "la entidad"
-    if len(glosas) > 1:
-        raise NoSeEnvia(
-            f"{entidad} recibe la respuesta con su Excel lleno ({nombre}), y el motor todavía "
-            "no lo pega en un correo de varias facturas: envíe cada una desde su «Marcar "
-            "radicada», o el correo usted, con el Excel. No salió nada.",
-            motivo="SIN_EXCEL",
-        )
     if not excel:
         raise NoSeEnvia(
             f"{entidad} recibe la respuesta con su Excel lleno: suba el que mandó ({nombre}) "
@@ -1044,36 +1058,92 @@ def _el_excel_de_la_entidad(
     from app.services import sanitas_desde_la_bandeja as sn
 
     try:
-        salida = sn.armar(db, excel, usuario=usuario, frenar=not prueba)
+        salida = sn.armar(db, excel, usuario=usuario, frenar=not (prueba or aunque_no_listo))
     except sn.ExcelMalo as e:
         raise NoSeEnvia(f"{e} No salió nada.", motivo="EXCEL_MALO") from e
-    glosa = glosas[0]
-    factura = getattr(glosa, "factura", "") or ""
-    numero = st.numero_de_factura(factura)
-    if numero not in {f["numero"] for f in salida["facturas"]}:
+    en_el_excel = {f["numero"] for f in salida["facturas"]}
+    del_correo = {st.numero_de_factura(getattr(g, "factura", "") or ""): g for g in glosas}
+    fuera = [g.factura or f"glosa {g.id}" for n, g in del_correo.items() if n not in en_el_excel]
+    if fuera:
         raise NoSeEnvia(
-            f"Ese Excel no trae la factura {factura}: revise que sea el que mandó {entidad} "
+            f"Ese Excel no trae {las_facturas(fuera)}: revise que sea el que mandó {entidad} "
             "para esta factura. No salió nada.",
             motivo="EXCEL_DE_OTRA_FACTURA",
         )
-    otras = sorted(f["factura"] for f in salida["facturas"] if f["numero"] != numero)
+    # La factura del Excel que ya trae todas sus respuestas (la HUS581265, con lo de DGH)
+    # va en el Excel como vino: no tiene que ir en el correo ni estar en la Bandeja.
+    otras = sorted(
+        f["factura"]
+        for f in salida["facturas"]
+        if f["numero"] not in del_correo and f["ya_traian_respuesta"] < f["registros"]
+    )
     if otras:
         raise NoSeEnvia(
-            f"Ese Excel trae también {las_facturas(otras)}, y este correo lleva solo la "
-            f"{factura}: el motor todavía no lo envía con varias facturas. Bájelo lleno y "
-            "envíe el correo usted. No salió nada.",
+            f"Ese Excel trae también {las_facturas(otras)}, que no va(n) en este correo: "
+            "importe y conteste esa(s) factura(s) en la Bandeja y vuelva a enviar; las del "
+            "mismo Excel salen juntas, con el mismo GI. No salió nada.",
             motivo="EXCEL_CON_OTRAS",
         )
     if salida["excel"] is None:
-        la = salida["facturas"][0]
+        la = next(
+            (f for f in salida["facturas"] if f.get("cuantos_problemas")), salida["facturas"][0]
+        )
         primero = (la.get("problemas") or [{}])[0].get("motivo") or ""
         raise NoSeEnvia(
-            f"El Excel no se llenó: {la.get('cuantos_problemas') or 'hay'} renglón(es) sin una "
-            "respuesta segura" + (f" ({primero})" if primero else "") + ". Arréglelo en la "
-            "Bandeja y vuelva a enviar. No salió nada.",
+            f"El Excel no se llenó: la {la.get('factura')} tiene "
+            f"{la.get('cuantos_problemas') or 'algún'} renglón(es) sin una respuesta segura"
+            + (f" ({primero})" if primero else "")
+            + ". Arréglelo en la Bandeja y vuelva a enviar. No salió nada.",
             motivo="EXCEL_A_MEDIAS",
         )
     return [(nombre, salida["excel"], TIPO_XLSX)]
+
+
+def _con_las_otras_del_excel(db: Session, glosa: Any, excel: Optional[bytes], usuario: Any) -> list:
+    """Las facturas que salen en el correo: la de la ventana y las demás del Excel de la
+    entidad, si su plantilla lo pide (SANITAS).
+
+    17-12-2026 (HUS0000585496). El 900006037.xlsx de SANITAS trae dos facturas, la
+    HUS585496 y la HUS581265, y el motor no lo mandaba: «Bájelo lleno y envíe el correo
+    usted». Yesid no acepta el camino a mano. Ahora las facturas del mismo Excel van en
+    UN correo, con el mismo GI, un PDF por factura y el Excel lleno de todas, como el
+    paquete de PN-87. Cada una pasa sus propios frenos (`_enviar`). La que no está en la
+    Bandeja, o es de otro gestor, no se agrega: `_el_excel_de_la_entidad` dice cuál falta.
+
+    La que está en la Bandeja se agrega aunque sus renglones ya vengan contestados en el
+    Excel: sale con su PDF y queda radicada con el mismo GI, y sus renglones van como
+    vinieron. Así salieron el 17-12-2026 la HUS0000581265 y la HUS0000585496 (GI-33-5785-
+    2026). La que NO está en la Bandeja solo puede ir si el Excel ya trae todas sus
+    respuestas (la contestada en DGH, `sanitas_con_la_respuesta_de_dgh`): va en el Excel,
+    sin PDF."""
+    if not excel:
+        return [glosa]
+    from app.services import asignacion_de_facturas
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import sanitas_desde_la_bandeja as sn
+    from app.services.bandeja_glosas import correo_de_la_glosa
+
+    cr = correo_de_la_glosa(glosa, con_el_motor=False) or {}
+    if not cr.get("excel"):
+        return [glosa]
+    try:
+        numeros = sn.facturas_del_excel(excel)
+    except sn.ExcelMalo:
+        return [glosa]  # `_el_excel_de_la_entidad` dice por qué no sirve
+    propio = st.numero_de_factura(getattr(glosa, "factura", "") or "")
+    if propio not in numeros:
+        return [glosa]
+    glosas = [glosa]
+    for numero in numeros:
+        if numero == propio:
+            continue
+        libro = st.glosa_del_libro(db, numero, sn.es_de_sanitas)
+        if libro is None or libro.id == glosa.id:
+            continue
+        if usuario is not None and not asignacion_de_facturas.es_suya(usuario, libro):
+            continue
+        glosas.append(libro)
+    return glosas
 
 
 def a_quienes(cr: dict, elegidas: Optional[list[str]]) -> list[str]:
@@ -1173,10 +1243,13 @@ def _el_buzon_listo(buzon: Optional[Buzon], prueba: bool) -> Buzon:
 
 
 def _lo_que_la_frena(
-    db: Session, glosa: Any, entidad: str, reenviar: bool
+    db: Session, glosa: Any, entidad: str, reenviar: bool, aunque_no_listo: bool = False
 ) -> Optional[tuple[str, str, str]]:
     """Por qué esta glosa no sale a la entidad: (motivo, el mensaje de cuando es una
-    sola, lo corto para la lista del paquete). None si sale."""
+    sola, lo corto para la lista del paquete). None si sale.
+
+    Con `aunque_no_listo` (G-79) no frena el escrito NO LISTO: lo decidió el gestor. El
+    borrador sin liberar, lo ya radicado y lo ya enviado siguen frenando."""
     from app.services import veredicto_guardado
     from app.services.auto_pilot_worker import ESTADO_CUARENTENA
     from app.services.radicacion_eps import esta_radicada_ante_la_entidad
@@ -1188,11 +1261,12 @@ def _lo_que_la_frena(
             "libérelo primero («Liberar»). Sin ese clic no sale a la entidad.",
             "es un borrador del piloto automático sin liberar",
         )
-    if veredicto_guardado.leer(glosa).get("estado") == veredicto_guardado.NO_LISTO:
+    no_listo = veredicto_guardado.leer(glosa).get("estado") == veredicto_guardado.NO_LISTO
+    if no_listo and not aunque_no_listo:
         return (
             "NO_LISTO",
             "El escrito está NO LISTO PARA RADICAR: arréglelo antes de enviarlo a la "
-            "entidad. La prueba al buzón sí se puede.",
+            "entidad, o envíelo igual si usted así lo decide. La prueba al buzón sí se puede.",
             "el escrito está NO LISTO PARA RADICAR",
         )
     # 27-11-2026 (FOMAG HUS0000580849): el LISTO guardado puede ser de los frenos de otro
@@ -1200,7 +1274,7 @@ def _lo_que_la_frena(
     # (`frenos_de_hoy`), y si no pasa queda NO LISTO en la Bandeja, con el motivo.
     from app.services.frenos_de_hoy import motivo_para_no_enviar
 
-    hoy = motivo_para_no_enviar(db, glosa)
+    hoy = None if aunque_no_listo else motivo_para_no_enviar(db, glosa)
     if hoy:
         return (
             "NO_LISTO",
@@ -1328,6 +1402,7 @@ def _enviar_el_correo_y_su_constancia(
             prueba=prueba,
             glosado=sum(v.objetado for v in valores),
             aceptado=sum(v.aceptado for v in valores),
+            otros=otros,
         )
     facturas = [g.factura or "" for g in glosas]
     nombradas = las_facturas(facturas)
@@ -1419,6 +1494,7 @@ def _enviar(
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
     excel: Optional[bytes] = None,
+    aunque_no_listo: bool = False,
 ) -> ResultadoDelEnvio:
     """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
     (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
@@ -1473,15 +1549,28 @@ def _enviar(
     b = _el_buzon_listo(buzon, prueba)
     gi = cg.consecutivo_valido(consecutivo)
 
+    # G-79: lo que frenaba cada escrito cuando el gestor decidió enviarlo igual.
+    sin_listo: dict[int, str] = {}
+    if not prueba and aunque_no_listo:
+        for g in glosas:
+            frena = lo_que_frena_el_escrito(db, g)
+            if frena:
+                sin_listo[g.id] = frena
     if not prueba:
-        frenos = [(g, f) for g in glosas if (f := _lo_que_la_frena(db, g, entidad, reenviar))]
+        frenos = [
+            (g, f)
+            for g in glosas
+            if (f := _lo_que_la_frena(db, g, entidad, reenviar, aunque_no_listo))
+        ]
         if frenos and una:
             motivo, mensaje, _ = frenos[0][1]
             raise NoSeEnvia(mensaje, motivo=motivo)
         if frenos:
             raise _el_freno_del_paquete(frenos)
     # PN-92: el Excel de la entidad que lo pide (SANITAS), lleno ahora con la Bandeja.
-    otros = _el_excel_de_la_entidad(db, cr, glosas, excel, usuario, prueba=prueba)
+    otros = _el_excel_de_la_entidad(
+        db, cr, glosas, excel, usuario, prueba=prueba, aunque_no_listo=aunque_no_listo
+    )
 
     elaborado = usuario.nombre or usuario.email or ""
     piezas: list[tuple[str, bytes]] = []
@@ -1549,6 +1638,26 @@ def _enviar(
     error: Optional[Exception] = None
     for g in glosas:
         try:
+            if g.id in sin_listo:
+                quien = usuario.nombre or usuario.email or "el gestor"
+                dejar_radicada(
+                    db,
+                    g,
+                    usuario,
+                    gi,
+                    f"{observacion}. Se envió con el escrito NO LISTO PARA RADICAR por "
+                    f"decisión de {quien} (G-79): {sin_listo[g.id]}",
+                )
+                _anotar_en_auditoria(
+                    db,
+                    usuario,
+                    g,
+                    "ENVIADA_NO_LISTA_POR_DECISION_DEL_GESTOR",
+                    correo.message_id or "",
+                    f"Enviada a {entidad} con el GI {gi} aunque el escrito estaba NO LISTO, "
+                    f"por decisión de {quien}: {sin_listo[g.id]}",
+                )
+                continue
             dejar_radicada(db, g, usuario, gi, observacion)
         except Exception as e:  # noqa: BLE001 — el correo salió; se dice qué falta
             logger.exception(f"Glosa {g.id}: el correo salió pero no quedó radicada")

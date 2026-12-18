@@ -26222,12 +26222,16 @@ function renderEvidenciaTarifa(ev){
              + ' a ' + (f.vigencia_hasta ? fmtFechaCorta(f.vigencia_hasta) : '—');
   }
 
+  // 17-12-2026 (HUS0000583503): la del catálogo oficial es de referencia, no pactada
+  // (MG-06). Sale cuando el anexo no tiene el código o el contrato no regía el día del
+  // servicio; antes la caja la llamaba «Tarifa pactada» y «Pactado en el contrato».
+  var deReferencia = !!ev.es_referencia;
   // El renglón del contrato: lo que el auditor va a mirar primero.
   var ficha = [
-    ['Código en el contrato', escHtml(f.codigo_cups || f.codigo_ips || '—')],
+    [deReferencia ? 'Código' : 'Código en el contrato', escHtml(f.codigo_cups || f.codigo_ips || '—')],
     ['Servicio', escHtml(f.descripcion || '—')],
-    ['Tarifa pactada', '<b style="color:#047857">' + comoSePacto + '</b>'],
-    ['Contrato', escHtml(f.contrato_numero || '—')],
+    [deReferencia ? 'Tarifa de referencia (no pactada)' : 'Tarifa pactada', '<b style="color:#047857">' + comoSePacto + '</b>'],
+    [deReferencia ? 'Sale de' : 'Contrato', escHtml(f.contrato_numero || '—')],
   ];
   if(vigencia) ficha.push(['Vigencia', escHtml(vigencia)]);
   if(f.modalidad) ficha.push(['Modalidad', escHtml(f.modalidad)]);
@@ -26244,7 +26248,7 @@ function renderEvidenciaTarifa(ev){
   var _NO = '<span style="color:#b45309;font-weight:600">no se pudo leer</span>';
   var cifras = [
     ['Facturado por el HUS', c.facturado, '#0f172a'],
-    ['Pactado en el contrato', c.pactado, '#047857'],
+    [deReferencia ? 'De referencia (no pactado)' : 'Pactado en el contrato', c.pactado, '#047857'],
     ['Objetado por la entidad', c.objetado, '#b91c1c'],
   ];
   if(c.reconocido) cifras.push(['Reconocido por la entidad', c.reconocido, '#0369a1']);
@@ -26284,13 +26288,21 @@ function renderEvidenciaTarifa(ev){
       + 'background:' + (sobra ? '#fef3c7' : '#ecfdf5') + ';border:1px solid '
       + (sobra ? '#d97706' : '#10b981') + ';font-size:.85rem;color:'
       + (sobra ? '#92400e' : '#065f46') + '">'
-      + (sobra
+      + (deReferencia
+          // Con la tarifa de referencia no hay pactado: se dice la cuenta y no se concluye
+          // nada (qué se defiende con la tarifa propia del hospital lo decide el auditor).
+          ? (d === 0
+              ? '<b>Lo facturado coincide con la tarifa de referencia.</b> '
+              : '<b>Se facturó ' + fmtCOP(Math.abs(d)) + (sobra ? ' por encima' : ' por debajo')
+                + ' de la tarifa de referencia.</b> ')
+            + 'No es una tarifa pactada: qué se defiende lo decide usted.'
+          : (sobra
           ? '<b>Se facturó ' + fmtCOP(Math.abs(d)) + ' por encima de lo pactado.</b> '
             + 'Ese excedente es lo que la entidad puede sostener; el resto no.'
           : (d === 0
               ? '<b>Lo facturado coincide exactamente con lo pactado.</b> La objeción no tiene sustento tarifario.'
               : '<b>Se facturó ' + fmtCOP(Math.abs(d)) + ' por DEBAJO de lo pactado.</b> '
-                + 'Revise: el hospital pudo estar cobrando de menos.'))
+                + 'Revise: el hospital pudo estar cobrando de menos.')))
       + '</div>';
   } else {
     difHtml = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#fffbeb;'
@@ -26310,6 +26322,14 @@ function renderEvidenciaTarifa(ev){
       + '. ' + escHtml(ev.homologacion.norma || '') + '</div>';
   }
 
+  // El contrato que no regía el día del servicio: por qué la tarifa es de referencia.
+  var apartadoHtml = '';
+  if(ev.contrato_apartado){
+    apartadoHtml = '<div style="margin-top:.5rem;padding:.5rem .75rem;background:#eff6ff;'
+      + 'border-left:3px solid #3b82f6;border-radius:6px;font-size:.8rem;color:#1e3a8a">'
+      + escHtml(ev.contrato_apartado) + '</div>';
+  }
+
   return (
     '<div class="card-premium" style="margin-top:1rem;padding:1rem 1.3rem;border:2px solid #10b981;'
     + 'background:linear-gradient(135deg,#f0fdf4,#ecfdf5)">'
@@ -26318,15 +26338,18 @@ function renderEvidenciaTarifa(ev){
     + '<div>'
     + '<div style="font-weight:800;color:#047857;letter-spacing:.04em;font-size:.78rem;text-transform:uppercase">'
     + 'Lo que usted va a auditar</div>'
-    + '<div style="font-size:.8rem;color:#065f46">El renglón del contrato que cargó el hospital, contra lo facturado.</div>'
+    + '<div style="font-size:.8rem;color:#065f46">' + (deReferencia
+        ? 'La tarifa de referencia del catálogo oficial, contra lo facturado. No es una tarifa pactada.'
+        : 'El renglón del contrato que cargó el hospital, contra lo facturado.') + '</div>'
     + '</div></div>'
     + '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem">' + cifrasHtml + '</div>'
     + asumidoHtml
     + difHtml
     + homolog
+    + apartadoHtml
     + '<details style="margin-top:.7rem;border-top:1px dashed #a7f3d0;padding-top:.6rem">'
     + '<summary style="cursor:pointer;font-size:.8rem;color:#047857;font-weight:700;outline:none">'
-    + 'Ver el renglón exacto del contrato</summary>'
+    + (deReferencia ? 'Ver el renglón del catálogo oficial' : 'Ver el renglón exacto del contrato') + '</summary>'
     + '<table style="width:100%;font-size:.82rem;border-collapse:collapse;margin-top:.5rem;'
     + 'background:#fff;border-radius:6px;overflow:hidden">' + fichaHtml + '</table>'
     + '</details>'
