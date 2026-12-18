@@ -81,6 +81,32 @@ def test_el_valor_objetado_mal_dicho_bloquea():
     assert _verificar("<p>Glosado por valor de $ 70.000.</p>")["bloqueos"] == []
 
 
+@pytest.mark.parametrize("escrito", ["$1.234.567", "$ 1.234.568", "$ 1.234.567,89"])
+def test_con_centavos_vale_la_cifra_truncada_o_redondeada(escrito):
+    """18-12-2026: una glosa de $ 1.234.567,89. El motor la escribe truncada
+    (`dictamen_directo`) o redondeada (`copy_calido`): ninguna de las dos es un valor
+    inventado, y no frena ni avisa."""
+    glosa = _glosa(valor_objetado=1234567.89)
+    r = verificador.verificar(
+        borrador={"dictamen": f"<p>El valor objetado de {escrito} no procede.</p>"},
+        glosa=glosa,
+        factura=FacturaLeida(
+            conceptos=[ConceptoLeido(valor_objetado=1234567.89)],
+            total_objetado_conceptos=1234567.89,
+        ),
+        validacion={"veredicto": "LISTO", "citas": [{"hallado": True}]},
+    )
+    assert r == {"bloqueos": [], "advertencias": []}
+    # Lo que no es ni lo uno ni lo otro sigue frenando.
+    otra = verificador.verificar(
+        borrador={"dictamen": "<p>El valor objetado de $ 1.234.000 no procede.</p>"},
+        glosa=glosa,
+        factura=None,
+        validacion={"veredicto": "LISTO", "citas": [{"hallado": True}]},
+    )
+    assert otra["bloqueos"] and "$ 1.234.000" in otra["bloqueos"][0]
+
+
 def test_lo_que_solo_advierte():
     r = _verificar("<p>Se pagó $ 999.999. Paciente con C.C. 1.098.765.432, celular 3001234567.</p>")
     assert r["bloqueos"] == []
