@@ -296,11 +296,18 @@ def _resumen_redaccion(r: dict) -> dict:
 
 def _motivos_en_palabras(motivos, paciente) -> list[str]:
     """Los motivos del NO LISTO para la ventana: cortos, sin rutas del servidor y sin el
-    nombre del paciente (si un motivo lo nombra, se dice que está en la ficha)."""
+    nombre del paciente (si un motivo lo nombra, se dice que está en la ficha).
+
+    18-12-2026, primer lote real (Dispensario): la ventana decía «NO LISTO (1 motivo)» y
+    no cuál. Solo los usa la revisión en vivo (`verificador.revisar_ahora` con
+    `con_motivos`): el texto de un motivo puede citar el escrito, y no se guarda en el
+    trabajo (A4 de la Fase 0)."""
     from app.services.agente.privacidad import nombra_al_paciente, sin_rutas
 
     salida: list[str] = []
-    for m in list(motivos or [])[:5]:
+    for m in list(motivos or []):
+        if len(salida) >= 5:
+            break
         texto = sin_rutas(str(m or "")).strip()[:240]
         if not texto:
             continue
@@ -335,9 +342,6 @@ def validar_dictamen(ctx: Contexto) -> dict:
     return {
         "veredicto": str(leido.get("estado") or veredicto_guardado.SIN_CALIFICAR),
         "motivos": len(leido.get("motivos") or []),
-        # 18-12-2026, primer lote real (Dispensario): la ventana decía «NO LISTO (1
-        # motivo)» y no cuál. Los motivos van en palabras, sin rutas y sin el paciente.
-        "motivos_texto": _motivos_en_palabras(leido.get("motivos"), getattr(g, "paciente", None)),
         "faltan": [str(f)[:200] for f in (leido.get("faltan") or [])][:10],
         "sello": (sello or {}).get("estado") if isinstance(sello, dict) else None,
         "puntaje": lista.get("score"),

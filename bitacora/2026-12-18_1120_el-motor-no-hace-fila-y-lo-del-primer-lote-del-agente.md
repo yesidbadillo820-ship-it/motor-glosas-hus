@@ -1,0 +1,117 @@
+### El motor no hace fila, y lo que salió en el primer lote real del agente (18-12)
+
+Yesid, el 18-12 a las 10:39, con la página de Inicio caída («El motor no contestó en 30
+segundos» en todas las tarjetas): «tengo muy lento el motor y ese es uno de los
+problemas mas grandes a la fecha como podriamos que vaya mas rapido?».
+
+**Lo que se midió en el PC antes de tocar nada** (comandos de solo lectura, que Yesid
+corrió):
+
+- El PC está sano: 6,4 GB de memoria libres de 15,8 y el procesador al 13 %. El motor ni
+  siquiera está entre los diez programas que más memoria usan.
+- A la base no le falta ningún índice (`COMPARAR_LA_BASE.cmd`: «IGUAL AL MODELO»). La base
+  pesa 1,1 GB (`data\motorglosas.db`).
+- El registro del motor (`data\servidor.log`) dijo qué pasó: el motor tenía **15
+  conexiones a la base** y atendía hasta **40 cosas a la vez**. A las 9:06, doce de las 15
+  conexiones las tenía Pre-auditoría (estadísticas, pendientes de facturación y resumen de
+  fuentes, varias copias de cada una). A las 9:21 y a las 10:38 las tenía la campanita de
+  notificaciones: cinco o seis a la vez, de 67 a 162 s cada una, más dos «consolidado» de
+  Pre-auditoría de 129 s. Con las 15 tomadas, todo lo demás hizo fila: la página misma
+  tardó 63 s, la pregunta de la versión 70 s (51 veces ese día) y, a los 30 s de espera, el
+  motor devolvió error en todo («QueuePool limit of size 5 overflow 10 reached», de 9:22 a
+  9:23 y de 10:38 a 10:39).
+- La causa de fondo: lo que cada pantalla abierta pregunta sola, cada 30 o 60 segundos (la
+  campanita, la versión), se volvía a preguntar aunque la anterior no hubiera contestado,
+  y cada pregunta recorría la base completa. La campanita, aunque solo muestra un número,
+  calculaba todas las notificaciones de la persona.
+- El lote de SANITAS del Dispensario de las 10:03 tardó 8 min 22 s, por detrás, y terminó a
+  las 10:11: no fue la causa de las trabadas de las 9:22 ni de las 10:38.
+
+**Lo que cambia** (rama `opencode/motor-mas-rapido`):
+
+1. **40 conexiones a la base y 100 puestos para atender.** Las conexiones son ahora las
+   mismas 40 que el motor atiende a la vez, y hay 60 puestos más para lo que no necesita la
+   base (la página, sus archivos, la versión). Se pueden cambiar sin tocar el código
+   (`MOTOR_CONEXIONES_BD`, `MOTOR_PUESTOS`).
+2. **La campanita cuenta como mucho una vez por minuto por persona.** Si otra pantalla de la
+   misma persona pregunta mientras se cuenta, se lleva el número anterior sin esperar. En la
+   página de siempre, la campanita ya no se vuelve a preguntar si la anterior no ha
+   contestado, ni cuando esa página no se está viendo (dentro de la nueva queda escondida
+   cuando se está en otra pantalla).
+3. **Pre-auditoría cuenta una vez y guarda.** El resumen de las fuentes queda guardado hasta
+   el próximo cargue de una fuente; los pendientes de facturación, las estadísticas y el
+   consolidado, hasta el próximo cambio confirmado en Pre-auditoría (o, a lo sumo, uno o dos
+   minutos). Si varias pantallas piden lo mismo a la vez, se cuenta una sola vez.
+4. **La página y la versión contestan sin hacer fila**: se arman una vez y salen de memoria.
+5. **13 rutas pesadas dejan de ocupar al despachador del motor** mientras trabajan (la
+   importación masiva y su vista previa, la vista previa de «Analizar glosa», el desglose
+   del puntaje, el ingreso y el cambio de clave, la búsqueda en el corpus, el validador del
+   ADRES, entre otras). Una prueba impide que vuelva a aparecer una así sin su porqué.
+   «Rehacer» y «retomar» la IA de la recepción se quedan como estaban: lanzan su trabajo
+   desde el despachador.
+6. **El vigía anota toda trabada de 5 segundos o más** con el renglón del motor donde se
+   quedó, y cuánto duró. Antes solo hablaba a los 90 s, así que las trabadas de 30 a 90 s,
+   las que la gente ve, no dejaban rastro.
+
+**El primer lote real del agente** (Dispensario, 13 glosas, 8 min 22 s): 4 salieron LISTO,
+8 con NO LISTO del motor y 1 frenada por el verificador del agente. Yesid: «aca que sigue
+con esas que salen 1 por corregir». Dos cosas de la ventana del agente no ayudaban:
+
+- **Decía «NO LISTO (1 motivo)» y no cuál.** Ahora la ventana de aprobación dice el motivo en
+  palabras (sin rutas del servidor y sin el nombre del paciente). Lo que guarda el trabajo
+  sigue llevando solo la cuenta, como manda la regla A4 de la Fase 0: el texto de un motivo
+  puede citar el escrito.
+- **La columna «Cuándo» estaba cinco horas corrida** («03:11 p. m.» para un trabajo de las
+  10:11 a. m.): la base del PC devuelve la hora sin zona. Ahora sale con su zona, como ya se
+  arregló en el veredicto el 01-12.
+
+Los motivos de los 8 NO LISTO (salida del PC): hallazgos graves en la revisión de citas (5),
+el quality gate no aprobó ninguna versión (3), «responde a otra cosa» (2), una cifra SOAT
+del «−X %» que escribió la IA sin salir de la glosa (2), marcas del prompt sin llenar (2),
+un dato que el motor no pudo confirmar (2), un código que no está en la glosa (1) y la fecha
+del servicio que falta (1). Son frenos del motor que evitan mandar un escrito malo; a
+Yesid se le dejó qué hacer con cada trabajo.
+
+#### PENDIENTE
+
+- Medir en el PC, con el motor ya desplegado, cuánto tardan la campanita, Inicio y
+  Pre-auditoría (la misma lectura de `[LENTITUD]` y `[CONEXIONES]` de este día) y confirmar
+  que ya no se acaban las conexiones.
+- P-342 (reparaciones automáticas del agente): ahora hay evidencia real, 8 de 13 frenadas en
+  el primer lote. La decide Yesid, porque cada intento es otra llamada a la IA.
+- Saber de qué son los «hallazgos graves en la revisión de citas» del lote: el escrito de la
+  #13 que pegó Yesid, pasado por el revisor del motor en la nube, no da ninguno grave; el
+  grave sale de lo que el motor leyó en los PDF del PC. Se le dio a Yesid un comando de solo
+  lectura que trae el detalle (`veredicto_sello`).
+
+#### LO QUE SIGUE
+
+- La batería de esta rama y su PR cuando salga VERDE (G-77).
+- Con la salida del sello: si el revisor de citas se equivoca con los escritos en
+  mayúsculas del Dispensario, arreglarlo de raíz.
+- La Fase 7 del agente: el tono configurable, la clave de idempotencia, la ruta
+  `/agente/glosas/{id}/analizar`, los tokens por paso y que el redactor reciba lo que el
+  agente comprobó.
+
+#### CHANGELOG
+
+- `app/core/memoria_corta.py` (nuevo): `Guardado` (vencimiento, un solo cálculo a la vez,
+  `servir_viejo`, `soltar` la conexión mientras espera) y oyentes que borran lo guardado al
+  confirmarse un cambio en las tablas que vigila.
+- `app/core/puestos.py` (nuevo) y `app/arranque/ciclo.py`: 100 hilos de anyio al arrancar.
+- `app/database.py`: pool de SQLite en archivo 20 + 20 (`conexiones_para_sqlite`).
+- `app/core/estaticos.py` y `app/api/routers/pwa.py`: las páginas, `async` y de memoria.
+- `app/api/routers/sistema.py`: `/sistema/version` `async` y leída como mucho cada 30 s
+  (`info_version` sigue igual).
+- `app/api/routers/notificaciones.py`: la campanita guardada 60 s por persona.
+- `app/api/routers/preauditoria.py`: resumen de fuentes, pendientes de facturación,
+  consolidado y estadísticas guardados.
+- `static/index.html`: la campanita no se amontona y se pausa si no se ve.
+- `app/services/vigia_del_bucle.py`: el mirador de las trabadas de 5 s.
+- 13 rutas de `async def` a `def` (analizar, auth_router, busqueda_semantica, glosas,
+  validador_adres); cinco pruebas que las esperaban con `await` se ajustaron.
+- Agente: `verificador.revisar_ahora(con_motivos=...)`, `herramientas._motivos_en_palabras`,
+  horas con zona en `consulta`, `lote_por_entidad` y `aprobacion`.
+- Pruebas: `tests/test_core/test_el_motor_no_hace_fila.py` y
+  `tests/test_services/test_agente_lo_que_salio_en_el_primer_lote.py`; `tests/conftest.py`
+  borra lo guardado entre una prueba y otra.

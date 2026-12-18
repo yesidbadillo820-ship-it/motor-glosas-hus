@@ -253,11 +253,8 @@ def test_sin_la_fecha_citar_lo_que_dice_la_propia_glosa_no_es_afirmar_la_tarifa(
     "texto", ["se glosa la consulta por valor de $50.000,00.", "$50.000,00, revisar"]
 )
 def test_la_vista_previa_lee_la_cifra_con_el_punto_de_la_frase(texto):
-    import asyncio
 
     from app.api.routers.analizar import preview_glosa
 
-    r = asyncio.run(
-        preview_glosa(request=None, payload={"texto": texto, "eps": ""}, current_user=None, db=None)
-    )
+    r = preview_glosa(request=None, payload={"texto": texto, "eps": ""}, current_user=None, db=None)
     assert r["valor_objetado"] == 50000

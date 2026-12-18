@@ -15,7 +15,6 @@ diferencia (lo propuso Claude).
 
 from __future__ import annotations
 
-import asyncio
 
 import pytest
 
@@ -69,13 +68,11 @@ def test_el_texto_que_queda_conserva_lo_demas():
 def test_la_vista_previa_dice_lo_mismo_que_guarda_el_motor():
     from app.api.routers.analizar import preview_glosa
 
-    r = asyncio.run(
-        preview_glosa(
-            request=None,
-            payload={"texto": GL_6763, "eps": "ASMET SALUD"},
-            current_user=None,
-            db=None,
-        )
+    r = preview_glosa(
+        request=None,
+        payload={"texto": GL_6763, "eps": "ASMET SALUD"},
+        current_user=None,
+        db=None,
     )
     assert r["valor_objetado"] == 0
     assert r["cifras_de_la_entidad"]["cobrado"] == 50000

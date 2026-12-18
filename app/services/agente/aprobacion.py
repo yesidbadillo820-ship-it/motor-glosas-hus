@@ -239,7 +239,7 @@ def para_aprobar(db, usuario, trabajo_id: int) -> dict[str, Any]:
     verificador de ahora, lo que falta, qué se puede hacer y lo que ya se aprobó."""
     trabajo = consulta._trabajo_visible(db, usuario, trabajo_id)
     glosa = _glosa(db, trabajo)
-    revision = verificador.revisar_ahora(db, glosa, usuario)
+    revision = verificador.revisar_ahora(db, glosa, usuario, con_motivos=True)
     return {
         "trabajo_id": trabajo.id,
         "glosa_id": glosa.id,
@@ -331,7 +331,7 @@ def aprobar(
             "El escrito cambió desde que lo abrió: vuelva a cargarlo y revíselo antes de aprobar.",
             codigo="CAMBIO_EL_ESCRITO",
         )
-    revision = verificador.revisar_ahora(db, glosa, usuario)
+    revision = verificador.revisar_ahora(db, glosa, usuario, con_motivos=True)
     bloqueos = list(revision.get("bloqueos") or [])
     if bloqueos and not igual:
         raise NoSePuede(
