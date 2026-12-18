@@ -82,6 +82,7 @@ _QUE_PASO = {
     "VERSION_CREAR": "Se guardó el escrito",
     "VERSION_REFINAR": "Se refinó el escrito con IA",
     "VERSION_REANALIZAR": "Se volvió a analizar",
+    "VERSION_AGENTE_BORRADOR": "El agente de bandeja dejó un borrador para revisión humana",
     "VERSION_RESTAURAR": "Se volvió a una versión anterior del escrito",
 }
 

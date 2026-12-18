@@ -20,6 +20,7 @@ from app.models.db import (
     UsuarioRecord,
 )
 from app.services import agente_bandeja as agente
+from app.services.agente import orquestador
 from app.services.auto_pilot_worker import ESTADO_CUARENTENA
 
 RESPUESTA = "<p>" + "ESE HUS NO ACEPTA LA GLOSA Y SUSTENTA SU RESPUESTA. " * 8 + "</p>"
@@ -89,33 +90,36 @@ def _leer(Session, gid):
         s.close()
 
 
-def _soportes_falsos(construyendo=False):
+def _revision(estado="listo", total=2):
+    """Lo que devuelve `revisar_soportes`: el estado del índice y los conteos (17-12-2026,
+    hallazgo A3: el agente solo sigue a la IA con el índice `listo` y algún soporte)."""
     return {
-        "soportes": [
-            {
-                "nombre": "historia.pdf",
-                "tipo": "historia_clinica",
-                "exigido": True,
-                "citado": False,
-            },
-            {"nombre": "rips.pdf", "tipo": "rips", "exigido": False, "citado": True},
-        ],
+        "estado": estado,
+        "total": total,
+        "exigidos": 1,
+        "citados": 1,
         "exige": ["la historia clínica"],
-        "construyendo": construyendo,
+        "tipos": ["historia_clinica", "rips"],
+        "construyendo": estado == "construyendo",
         "motivo": None,
         "sin_servidor": None,
     }
 
 
 def _reanalizar_falso(dictamen=RESPUESTA):
-    async def _impl(glosa_id, _peticion, db, _usuario):
+    """El re-análisis en modo borrador: escribe en la fila y NO guarda (17-12-2026, A1).
+    Escribe RESPONDIDA y BORRADOR a propósito: el agente tiene que dejar el estado de antes
+    y la bandeja de aprobación aunque el análisis los cambie."""
+
+    async def _impl(glosa_id, _peticion, db, _usuario, **kwargs):
+        assert kwargs.get("modo_borrador") is True, "el agente debe pedir el modo borrador"
         g = db.get(GlosaRecord, glosa_id)
         g.dictamen = dictamen
         g.modelo_ia = "modelo-de-prueba"
         g.confianza_score = 91.0
+        g.codigo_respuesta = "RE9901"
         g.estado = "RESPONDIDA"
         g.workflow_state = "BORRADOR"
-        db.commit()
         return {
             "glosa_id": glosa_id,
             "soportes_leidos": 2,
@@ -145,17 +149,7 @@ def test_toma_la_siguiente_abierta_y_sin_escrito(Session, usuario):
 
 def test_prepara_y_deja_en_aprobacion_humana(Session, usuario, monkeypatch):
     gid = _crear_glosa(Session)
-    monkeypatch.setattr(
-        agente,
-        "revisar_soportes",
-        lambda _db, _g: {
-            **_soportes_falsos(),
-            "soportes": _soportes_falsos()["soportes"],
-            "exigidos": 1,
-            "citados": 1,
-            "tipos": ["historia_clinica", "rips"],
-        },
-    )
+    monkeypatch.setattr(orquestador, "revisar_soportes", lambda _db, _g: _revision())
     import app.api.routers.glosas as glosas_router
 
     monkeypatch.setattr(glosas_router, "_reanalizar_impl", _reanalizar_falso())
@@ -210,14 +204,7 @@ def test_prepara_y_deja_en_aprobacion_humana(Session, usuario, monkeypatch):
 def test_no_avanza_si_el_indice_de_soportes_se_esta_armando(Session, usuario, monkeypatch):
     gid = _crear_glosa(Session)
     monkeypatch.setattr(
-        agente,
-        "revisar_soportes",
-        lambda _db, _g: {
-            **_soportes_falsos(construyendo=True),
-            "exigidos": 1,
-            "citados": 1,
-            "tipos": ["historia_clinica", "rips"],
-        },
+        orquestador, "revisar_soportes", lambda _db, _g: _revision(estado="construyendo")
     )
 
     async def _no_debe_llamar(*_a, **_k):  # pragma: no cover - no debe llegar
@@ -245,16 +232,7 @@ def test_no_avanza_si_el_indice_de_soportes_se_esta_armando(Session, usuario, mo
 
 def test_sin_escrito_real_no_queda_en_aprobacion_humana(Session, usuario, monkeypatch):
     gid = _crear_glosa(Session)
-    monkeypatch.setattr(
-        agente,
-        "revisar_soportes",
-        lambda _db, _g: {
-            **_soportes_falsos(),
-            "exigidos": 1,
-            "citados": 1,
-            "tipos": ["historia_clinica", "rips"],
-        },
-    )
+    monkeypatch.setattr(orquestador, "revisar_soportes", lambda _db, _g: _revision())
     import app.api.routers.glosas as glosas_router
 
     monkeypatch.setattr(
@@ -273,8 +251,13 @@ def test_sin_escrito_real_no_queda_en_aprobacion_humana(Session, usuario, monkey
 
     assert res["estado"] == "sin_respuesta"
     g = _leer(Session, gid)
-    assert g.workflow_state != ESTADO_CUARENTENA
+    assert g.workflow_state == "RADICADA"
     assert g.estado == "RADICADA"
+    # A1 (17-12-2026): nada del intento queda en la fila; antes quedaban el letrero, el
+    # código RE9901 y el flujo en BORRADOR, y la glosa no se volvía a tomar nunca.
+    assert g.dictamen is None
+    assert g.codigo_respuesta is None
+    assert g.modelo_ia is None
     s = Session()
     try:
         b = s.query(AutoPilotBitacoraRecord).filter(AutoPilotBitacoraRecord.glosa_id == gid).first()

@@ -85,6 +85,51 @@ El piloto no reemplaza nada de eso: lo orquesta de forma controlada.
 - El reporte de la respuesta dice cuántos soportes había, cuántos se leyeron y
   qué avisos dio el motor.
 
+## Fase 0: el piloto endurecido (17-12-2026)
+
+La auditoría del piloto (17-12-2026, `Auditoria_Piloto_Agente_Bandeja_2026-12-17`)
+encontró once fallas, de la A1 a la A11. El prompt maestro del agente
+(`PROMPT_AGENTE_IA_MOTOR`, sección 22) pide cerrarlas antes de usar el piloto
+con más glosas. Lo que cambió:
+
+- **El piloto vive en `app/services/agente/`.** `agente_bandeja.py` queda como
+  fachada, con los mismos nombres. El caso de uso está en `orquestador.py`; el
+  retrato de la glosa, en `huella.py`; la tabla de trabajos y la bitácora, en
+  `repositorio.py`; los estados del trabajo, en `estado.py`.
+- **A1. Modo borrador del re-análisis.** `_reanalizar_impl(...,
+  modo_borrador=True)` deja el escrito en la fila sin guardar, sin RESPONDIDA,
+  sin versión y sin auditoría. El agente guarda todo en un solo commit o
+  descarta todo. Si el motor no deja un escrito real, o si algo falla, la
+  glosa queda exactamente como estaba.
+- **A2. Nadie se pisa.** Antes de guardar, el agente toma la fila para
+  escribir y la compara con el retrato que tomó al empezar. Si una persona la
+  cambió mientras corría la IA, no guarda nada (`cambio_durante_el_analisis`).
+- **A3. Sin expediente no hay IA.** `soportes_de` dice en qué está el índice
+  (`estado_indice`). Si no está `listo`, o la factura no tiene soportes, el
+  agente no llama a la IA.
+- **A4. La calificación a la vista.** Un borrador `NO_LISTO` queda para
+  revisión, pero la nota, la bitácora (riesgo alto) y la respuesta lo dicen.
+- **A5.** El código de respuesta ya no cuenta como «decisión de la entidad».
+- **A6.** El servicio carga la glosa por su id y mira de quién es.
+- **A7.** Los registros dicen el tipo de error, no su texto, porque el texto
+  puede traer rutas o nombres de archivo.
+- **A8.** La bitácora guarda siempre un JSON válido.
+- **A9.** El flujo se compara sin mayúsculas ni espacios.
+- **A10. Un trabajo por glosa, también entre procesos.** La tabla
+  `agente_trabajos` tiene un índice único parcial: una sola fila activa por
+  glosa. `/siguiente` pasa a la siguiente glosa si otra ya está tomada. Un
+  trabajo caído se cierra solo a los 45 minutos.
+- **A11.** Se quitó el parámetro que sobraba en las rutas; lo del cupo de IA
+  quedó explicado en el módulo de rutas.
+- **Sin gastar IA dos veces seguidas en la misma glosa** (lo propuso Claude).
+  Como ahora la glosa queda intacta cuando el motor no escribe, `/siguiente` la
+  volvería a tomar de primera. Una glosa que terminó sin escrito real o sin
+  soportes espera 24 horas (`HORAS_DE_ESPERA`) antes de volver a salir en
+  `/siguiente`; pedida por su número, no espera.
+
+Las pruebas están en `tests/test_services/test_agente_fase0_auditoria.py`, una
+o más por hallazgo.
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y

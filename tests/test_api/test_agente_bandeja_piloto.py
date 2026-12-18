@@ -148,6 +148,26 @@ def entorno(tmp_path, monkeypatch):
             )
 
     monkeypatch.setattr(glosas_mod, "GlosaService", _MockService)
+    # 17-12-2026 (A3): el agente solo llama a la IA con el índice de soportes listo y con
+    # algún soporte de la factura. Aquí no hay servidor de soportes: el índice se da por
+    # listo, con dos, para probar la ruta por detrás con el análisis real del motor.
+    from app.services.agente import orquestador
+
+    monkeypatch.setattr(
+        orquestador,
+        "revisar_soportes",
+        lambda _db, _g: {
+            "estado": "listo",
+            "total": 2,
+            "exigidos": 1,
+            "citados": 0,
+            "exige": [],
+            "tipos": ["historia_clinica", "rips"],
+            "construyendo": False,
+            "motivo": None,
+            "sin_servidor": None,
+        },
+    )
 
     def _db():
         d = Sesion()
