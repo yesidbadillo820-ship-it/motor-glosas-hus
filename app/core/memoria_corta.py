@@ -120,7 +120,7 @@ class Guardado:
                 try:
                     soltar()
                 except Exception:  # noqa: BLE001 — soltar la conexión es un favor, no una condición
-                    pass
+                    pass  # adorno: si no se suelta, la pregunta espera con su conexión, como antes
             if not evento.wait(self.espera_maxima_s):
                 # Se demoró demasiado: esta pregunta cuenta por su lado, sin guardar.
                 return calcular()
