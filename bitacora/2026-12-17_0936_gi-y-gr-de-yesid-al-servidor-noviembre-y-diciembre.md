@@ -674,6 +674,35 @@ antes de que le llegara la versión .2 del bot:
   reemplazar la .1. Se le dio un comando que busca la .2 en Descargas, la deja con el nombre
   de siempre y corre el ensayo.
 
+**El ensayo con la versión .2 (18-12, 11:43).** Yesid bajó otra vez la .2 y subió al chat
+`PARA SUBIR AL CHAT.zip`, que trae el plan y el registro de la corrida.
+- El bot leyó `C:\motor-glosas\repo\data\motorglosas.db`: **22 glosas con un GI suyo**. La
+  base vacía de antes daba 0.
+- **Las 2 POR CONFIRMAR eran las de SALUD MIA**, la HUS0000586304 ($ 3.397.900) y la
+  HUS0000586319 ($ 2.853.000). El motor las tiene radicadas el 17-12 por correo con el
+  GI-33-5783-2026, y con eso salen LISTO: GI-33-5783-2026, 17/12/2026, CORREO.
+- Ese GI es el mismo de la HUS0000577180, a nombre de Karen, que salió el 01-12. La carpeta
+  `Documentos\GI-33-5783-2026` trae las tres facturas, 11 archivos. El plan la sube NUEVA a
+  `12. DICIEMBRE\FUNDACION SALUD MIA\RESPUESTA GLOSA INICIAL`.
+- El 17-12 Yesid había dicho de esa carpeta «No la suba», cuando solo tenía la de Karen. Se le
+  volvió a preguntar y escogió **«Súbala completa»**. Quedó en OT-10.
+- **Quedan 5 sin GI**, y de ninguna hay rastro de respuesta: no están en el motor, no tienen
+  carpeta en el PC y no aparecen en su registro. Suman $ 26.816.754, y según el control todas
+  ya vencieron:
+
+  | Factura | Entidad | Valor | Venció |
+  |---|---|---|---|
+  | HUS0000574667 | Dispensario | $ 13.103.741 | 24-11 |
+  | HUS0000574679 | Dispensario | $ 6.043.672 | 25-11 |
+  | HUS0000574652 | SURA | $ 263.500 | 27-11 |
+  | HUS0000572027 | MUTUAL SER | $ 3.986.934 | 03-12 |
+  | HUS0000580908 | CAPRESOCA | $ 3.418.907 | 11-12 |
+
+  La carpeta del GI-33-5679 de la 572027 es del 06-11, de antes de su glosa (24-11), y no
+  cuenta.
+- La 582761 y la 583503 avisan que la copia del 09-12 decía 5796. El control dice 5881 y no se
+  toca.
+
 *De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
 las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
 uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
@@ -737,10 +766,11 @@ conexiones.
 - La corrección del GI de la HUS0000585876 en el motor (5881 → 5883), con
   `tools/corregir_el_gi.py`, si el motor todavía la tiene con el 5881. El control y la
   carpeta ya van con el 5883.
-- **Las 2 POR CONFIRMAR de la corrida de las 11:21.** Correr el ensayo completo con la
-  versión 2026-12-18.2, sin `--solo` (`MIS_GI_PENDIENTES.py` a secas), y subir al chat
-  `PARA SUBIR AL CHAT.zip`, que trae el plan sin pacientes. Así se ve cuáles son, con qué
-  GI y qué dice el motor de las 7.
+- ~~Las 2 POR CONFIRMAR~~: son las de SALUD MIA, con el GI-33-5783 (arriba). Falta que Yesid
+  corra `MIS_GI_PENDIENTES.py --aplicar --solo GI-33-5783-2026`. Eso escribe sus dos filas
+  (6 celdas) y sube la carpeta completa, como él escogió.
+- **Las 5 sin GI ($ 26.816.754, vencidas):** que Yesid diga si alguna se contestó por fuera.
+  Si no, quedan sin respuesta.
 - **Las 4 carpetas que faltan (5781, 5782, 5794 y 5795).** Se arman con «Ya las radiqué:
   marcarlas con un GI», en la pestaña «Por entidad» de «Radicar respuestas a glosas» (menú 3 · Enviar; guía 4.13), porque no envía nada. Va una
   factura por vez, con el GI y la fecha del control y la evidencia:

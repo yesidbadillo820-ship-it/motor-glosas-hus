@@ -4334,6 +4334,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
       - la HUS0000578311 de FAMISANAR: GI-33-5882-2026, 17/12/2026, CORREO (14:01);
       - la HUS0000585496 de SANITAS: GI-33-5785-2026, 17/12/2026, CORREO (4:32 p. m.), el GI
         que él pidió: «que salga con ese mismo».
+    - **La carpeta del GI-33-5783 sí se sube (18-12, pregunta con opciones).** El motor tiene las
+      dos de SALUD MIA (HUS0000586304 y HUS0000586319) radicadas el 17-12 por correo con el
+      GI-33-5783-2026. Es el mismo GI de la HUS0000577180, que está a nombre de Karen y salió el
+      01-12. La carpeta de su PC trae las tres facturas. El 17-12 él había dicho de esa carpeta
+      «No la suba», cuando solo tenía la de Karen. Se le preguntó si subirla completa y escogió:
+      «Súbala completa». → *Sin preguntar:*
+      - la carpeta va completa, con las tres facturas, a `12. DICIEMBRE\FUNDACION SALUD
+        MIA\RESPUESTA GLOSA INICIAL\GI-33-5783-2026`;
+      - en el control se llenan solo sus dos filas, con GI-33-5783-2026, 17/12/2026 y CORREO.
+        Son celdas vacías, y la constancia es lo que registró el motor (DS-21);
+      - la fila de la 577180 es de Karen y no se toca.
 
     *(`bitacora/2026-12-17_0936_gi-y-gr-de-yesid-al-servidor-noviembre-y-diciembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
