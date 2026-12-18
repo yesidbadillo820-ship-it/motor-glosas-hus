@@ -9771,6 +9771,8 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     usuarios ni claves». Desde la fase 3 el motor quita esos renglones de todo
     lo que muestra de la ficha en pantalla. La ficha no cambia: los usuarios se
     quedan ahí, como dice RF-02.
+  - *18-12-2026 (lo encontró Claude, no lo decidió Yesid):* el repositorio ya no
+    está en privada: GitHub lo muestra público. Ver P-343.
 - **RF-03 · Dónde deja Facturación los soportes antes de radicar.** Sobre P-166,
   Yesid, 04-11-2026: «Antes de radicar, Facturación deja los soportes clínicos
   (HEV, EPI, PDX) en esta ruta».
@@ -12143,6 +12145,23 @@ aquí y pasa a su frente.
   26-11 y del 27-11 la nombran todavía P-260.
   → *Resuelta el 09-12-2026 (G-73). Yesid: «B: confirmo todas». Queda: Todo lo del oro
   sin membrete.*
+- **P-343 · El repositorio `motor-glosas-hus` está público: ¿se queda así?** RF-02 dejó
+  los usuarios de portal en la ficha (`tools/suite_cartera_hus/config/entidades.json`)
+  porque Yesid dijo el 04-11-2026 «EN GIT YA TENGO LA REPO EN PRIVADA». El 18-12-2026
+  GitHub contestó que el repositorio es público y que la cuenta dueña lo hizo público.
+  Por el lugar de ese evento en el registro, lo más probable es que haya sido ese mismo
+  día, hacia las 11 a. m. Es deducción: el evento trae la fecha 07-04-2026, que no
+  cuadra. Así, cualquiera puede leer los 53 usuarios de portal de la ficha. En la ficha
+  de ese día no se encontraron contraseñas; el historial completo no se revisó.
+  *Ojo si se vuelve privado:* el autodespliegue del PC
+  (`tools/autodeploy_motor_local.cmd`) baja el código sin poder preguntar clave. Si ese
+  PC no tiene guardado el acceso a GitHub, se queda con la versión vieja y solo lo
+  anota en su registro. Además, la batería de GitHub vuelve a gastar los minutos
+  gratis del mes, que según G-77 ya se acabaron. *Mientras tanto:* nada cambia y RF-02
+  sigue como está. *Decide Yesid:* si el repositorio sigue público o vuelve a privado,
+  y si se cambian los usuarios o las claves de los portales. *(18-12-2026 · lo
+  encontró Claude ·
+  `bitacora/2026-12-18_1425_el-repositorio-es-publico-y-el-pedido-del-juego-five-kingdom.md`)*
 
 ### COOSALUD
 
