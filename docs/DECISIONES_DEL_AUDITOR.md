@@ -14768,7 +14768,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   → *09-12-2026 (G-73). Yesid: «F: nada que decidir hoy». Se corre en el PC la lectura
   con --tope 45000 (solo lee).*
 
-- **P-340 · ¿El agente de IA repara solo un borrador con bloqueos (otra llamada a la IA)?**
+- **P-342 · ¿El agente de IA repara solo un borrador con bloqueos (otra llamada a la IA)?**
   El verificador de la Fase 3 del agente separa lo que impide liberar el borrador (la
   calificación NO LISTO, un artículo que no existe, el valor objetado mal dicho, plata
   aceptada) de lo que solo hay que mirar. El prompt maestro (sección 12) pide «reparaciones
@@ -14778,6 +14778,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   con «Corregir a mano». *Decide Yesid:* si se reparan solas y con cuántos intentos, porque es
   gasto de IA (mandamientos 4 y 9). *(17-12-2026 · lo propuso Claude ·
   `bitacora/2026-12-17_1757_agente-de-ia-fase-3-verificador-y-cuestionario.md`)*
+  - *18-12-2026:* se anotó primero como P-340, el mismo número de «El informe que pide va
+    primero», que llegó antes a motor-glosas. Pasó a P-342 sin cambiarle el texto (P-341 ya
+    era la del modo completo del agente). La bitácora de la Fase 3 todavía la nombra P-340.
 
 - **P-341 · ¿Se prende el modo completo del agente de IA en el PC (`AGENTE_MODO=completo`)?**
   Con él, y solo con una aprobación de radicar vigente (un token de un solo uso que vence en
