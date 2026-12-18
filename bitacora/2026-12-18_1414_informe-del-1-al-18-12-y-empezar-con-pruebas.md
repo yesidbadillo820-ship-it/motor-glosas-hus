@@ -109,13 +109,25 @@ lectura mostró las fichas de cada factura en la base del PC:
 - Pasan las 1.276 pruebas que ya había de radicar, el control de envíos, POR_VENCER y el
   arranque.
 
+**Prueba 3, vuelta a probar en el PC con el mismo caso: pasó (18-12).**
+- Yesid fusionó el #1574 a las 3:37 p. m. y lo instaló con `autodeploy_motor_local.cmd YA`.
+  El registro del autodespliegue dice «codigo nuevo detectado: 774aac3 — aplicando…» a las
+  3:38:05 y «deploy aplicado» a las 3:38:16. `/sistema/version` dio el commit 774aac3, con el
+  proceso arrancado a las 3:38:20.
+- Al arrancar, `data\servidor.log` anotó a las 3:38:24 p. m.: «[RADICACION] 1 ficha(s) en
+  juego cuya misma glosa ya se había radicado en otra ficha quedan radicadas con ella:
+  [12028]». En toda la base había **una sola** ficha así, y fue la de la HUS0000576726.
+- El primer POR_VENCER salió igual que antes: corrió segundos antes de que el motor
+  terminara de arrancar. El segundo dijo «YA ESTÁ RADICADA» una sola vez, el 02/12, con el
+  GI-33-5803-2026, por «Correo, desde el motor», con la evidencia en el disco y sin el «OJO».
+- Las 8 revisiones del CI de GitHub sobre el commit de la fusión (774aac3) salieron en verde.
+- **De paso, una falla de un comando mío.** El primero que di para ver el registro del motor
+  buscaba en `servidor.log` y `servidor.alterno.log` a la vez. Con `-Last 12`, las líneas
+  viejas del alterno (04-09) taparon las de hoy. Para mirar el registro del motor se busca
+  solo en `data\servidor.log`.
+
 #### PENDIENTE
 
-- **Volver a probar con el mismo caso (G-82)**, después de fusionar y desplegar, en sesión
-  normal: `.\tools\POR_VENCER.cmd --factura HUS0000576726`. Debe decir «YA ESTÁ RADICADA»
-  una sola vez, con el GI-33-5803-2026, y no «SIGUE CONTRA EL RELOJ». El arranque la corrige
-  sola. En el registro del motor sale un renglón `[RADICACION] N ficha(s) en juego cuya misma
-  glosa ya se había radicado…` con cuántas fueron.
 - **HUS0000572027 (MUTUAL SER):** radicar la ratificada (10120) en Zona Ser y en DGH. La
   inicial de Karen espera P-344.
 - **Prueba 1 (19-12):** la medición de `[CONEXIONES]`, `QueuePool` y `[VIGIA]` después de 2 o
