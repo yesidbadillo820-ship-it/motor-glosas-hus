@@ -1,0 +1,78 @@
+﻿ROBOT CORREO HUS: ¿LAS FACTURAS TIENEN NOTIFICACIÓN DE GLOSA O DEVOLUCIÓN EN EL CORREO?
+=======================================================================================
+Armado el 18-12-2026 para la lista FACTURAS_PARA_BUSCAR_ROBOT.xlsx (10.535 facturas, de la
+HUS317237 a la HUS586054). Sirve igual para cualquier otra lista de facturas.
+
+QUÉ HACE
+- Corre dentro de la cuenta glosasydevoluciones@hus.gov.co, en una Hoja de Google. No instala
+  nada en el PC y no pide contraseñas.
+- SOLO LEE: no borra, no mueve, no marca como leído y no envía nada.
+- Busca cada factura igual que usted en la caja de búsqueda de Gmail, en tres formas:
+  HUS329323, HUS0000329323 y "HUS 329323". No cuenta los correos que envió el mismo buzón
+  (las respuestas del hospital).
+- Escribe al lado de cada factura: si tiene correo (SÍ o NO), cuántos, si el correo dice glosa o
+  devolución, la fecha del más reciente, quién lo mandó, el asunto, dónde aparece la factura,
+  los adjuntos, los otros correos y un enlace que abre esa misma búsqueda en Gmail.
+- Trabaja por vueltas de unos 4 minutos. La siguiente arranca sola al minuto, hasta terminar, y
+  sigue donde iba. Se puede cerrar la pestaña. El avance se ve en la hoja AVANCE.
+- Tiempo calculado: entre 30 y 60 minutos para 10.535 facturas. No gasta plata ni tokens: usa
+  el cupo diario de Google de la misma cuenta.
+
+ARCHIVOS
+- 1_CODIGO_ROBOT_CORREO.txt ........ el código (se pega en Apps Script, en Código.gs).
+- 2_MANIFIESTO_appsscript.json.txt .. los permisos (se pega en appsscript.json). Sin este
+                                       archivo el robot no puede leer el correo.
+
+PASOS
+1. En Chrome, con la cuenta glosasydevoluciones@hus.gov.co, abra sheets.new (hoja nueva).
+2. Abra su Excel de facturas, copie la columna A completa (desde el título FACTURA) y péguela en
+   la celda A1 de la hoja nueva.
+3. Menú Extensiones > Apps Script. Borre lo que trae Código.gs y pegue el archivo 1.
+4. Engranaje de la izquierda (Configuración del proyecto) > marque «Mostrar el archivo de
+   manifiesto "appsscript.json" en el editor». Vuelva al editor (icono < >), abra
+   appsscript.json, borre lo que trae y pegue el archivo 2.
+5. Guarde (Ctrl+S). Arriba, en la lista de funciones, escoja «piloto» y dé Ejecutar.
+   Google pide permiso: escoja la cuenta glosasydevoluciones y dé Permitir. Si sale «Google no
+   ha verificado esta aplicación»: Configuración avanzada > Ir a … (no seguro). Es su propio
+   robot, dentro de su cuenta.
+6. Vuelva a la hoja: las 10 primeras facturas ya tienen resultado. Compare 1 o 2 con la
+   búsqueda a mano en Gmail (la columna ABRIR EN GMAIL la abre).
+7. Si cuadra: en Apps Script escoja «buscarTodas» y dé Ejecutar (o recargue la hoja y use el
+   menú Robot correo > 2. Buscar todas). Ya puede cerrar la pestaña.
+8. Cuando la hoja AVANCE diga TERMINADO: Archivo > Descargar > Microsoft Excel (.xlsx).
+
+CÓMO LEER EL RESULTADO
+- ¿TIENE CORREO?: SÍ, NO, ERROR (Gmail no respondió tres veces seguidas) o NO ES UNA FACTURA.
+- CORREOS: cuántos correos nombran la factura («más de 50» si son más).
+- TIPO (SEGÚN EL CORREO): lo dice el correo, no el robot. Mira primero el nombre del adjunto
+  que trae la factura (por ejemplo «DEVOLUCION HUS329323.pdf»), después el texto alrededor
+  de la factura y por último el asunto.
+  «GLOSA Y DEVOLUCIÓN (el correo no dice cuál)»: el correo habla de las dos y no se puede
+  saber cuál le toca a esa factura; hay que abrirlo.
+  «GLOSA / DEVOLUCIÓN»: entre sus correos hay de las dos clases.
+- DÓNDE APARECE LA FACTURA: asunto, texto del correo, adjunto: <nombre>, o «Gmail la halló por
+  dentro» (casi siempre dentro de un PDF o un Excel adjunto).
+- OTROS CORREOS: fecha y asunto del 2.º y el 3.er correo más recientes, y cuántos más hay.
+- REVISADA: cuándo la revisó el robot. INTENTOS: veces que Gmail no respondió.
+
+LÍMITES
+- Si la factura solo está dentro de un PDF escaneado (una imagen), Gmail no la ve: sale NO.
+- De cada factura abre los 3 correos más recientes; los demás solo los cuenta.
+- No cuenta lo que está en la papelera ni en spam.
+
+SI ALGO SALE MAL
+- «DETENIDO: la hoja entró con «…»»: la hoja se abrió con otra cuenta. Ábrala con
+  glosasydevoluciones@hus.gov.co.
+- «Esta aplicación está bloqueada»: el administrador de Google del HUS no deja usar Apps Script
+  con el correo. Hay que pedirle a Sistemas que lo permita para esta cuenta.
+- «DETENIDO después de 5 fallos»: copie el mensaje de la hoja AVANCE y mándeselo a Claude.
+- Para seguir donde quedó: menú Robot correo > 2. Buscar todas. No repite lo ya revisado.
+- Para pararlo: menú Robot correo > Detener.
+
+CÓMO SE PROBÓ
+- 10 pruebas sintéticas en verde (prueba.js, con Node): simulan Gmail y la hoja. Comprueban la
+  clasificación, el reintento cuando Gmail está ocupado, el ERROR al tercer intento, el freno
+  por cuenta equivocada, que el piloto no sigue solo, que corta antes de los 6 minutos de
+  Google y retoma, el cambio al servicio de Gmail si la API no está activa, el botón Detener y
+  que nunca pasa del límite de Gmail.
+- Falta la prueba real: el piloto de 10 facturas en la cuenta del HUS (paso 5).
