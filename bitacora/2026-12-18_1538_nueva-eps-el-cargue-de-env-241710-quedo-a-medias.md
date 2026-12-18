@@ -50,17 +50,31 @@ Con el equipo cargado puede volver a pasarse. Es lo de G-74: se arregla si se re
 caso a la vista. *Lo propuso Claude:* que el plazo de los soportes crezca con el número de
 archivos.
 
+**Quedó radicado (18-12-2026, de 3:41 a 3:44 p. m.).** Yesid corrió en PowerShell el robot
+versión «17-12-2026 (9)», desde `C:\ROBOT NUEVA EPS RADICACION`, con `py -3
+radicar_nueva_eps.py --modo piloto --carpeta "D:\USUARIO CARTERA\Documents\ENV-241710"`.
+- La revisión previa dio 17 LISTAS y 1 RETENIDA. HUS600053 ya salió LISTA, por NE-20.
+- **Lote 750972, retomado.** Esta vez la carpeta entera entró en 3 segundos: «El portal revisó
+  los 74 soportes: todos correctos». Las 15 facturas salieron «Válido», y el lote quedó
+  **CERRADO a las 3:42 p. m.** El certificado quedó en `CERTIFICADOS\750972\`.
+- **Piloto de hoy: HUS600053.** El portal validó su RIPS sin error, y Yesid contestó S a
+  «Guardar» y a «Cerrar». Quedó el **lote 759227, CERRADO a las 3:44 p. m.**, con sus 5
+  soportes correctos. El certificado quedó en `CERTIFICADOS\759227\`.
+- El aviso «Execution context was destroyed» volvió a salir al cerrar. No es un error: el robot
+  siguió solo, como en el piloto del 16-12.
+- **ENV-241710 queda con 17 de 18 radicadas**, en los lotes 750099, 750972 y 759227. Falta solo
+  HUS600046, que sigue RETENIDA.
+- El plazo de los 30 segundos no se volvió a pasar, así que no se tocó (G-74).
+
 #### PENDIENTE
 
-- Yesid: correr la opción 2 de `RADICAR_NUEVA_EPS.cmd` con ENV-241710, con la versión (9) y
-  los Excel del robot cerrados. Después, volver a correr `REVISAR_CARGUE_NUEVA_EPS.py` y pegar
-  la pantalla. Debe decir los lotes 750099 y 750972 cerrados, más el del piloto.
-- Si se vuelve a caer al subir los soportes: pegar el registro y arreglar el plazo (G-74).
-- HUS600046: corregir la autorización del PDE, o decidir.
+- HUS600046 sigue RETENIDA: la autorización del RIPS (326948645) no es la que trae el PDE
+  (320943845). Cuando se corrija en la carpeta del envío, se corre la opción 1 y después la 3.
+  El piloto de hoy ya está cerrado, y si el masivo se corre otro día, pide antes un piloto.
 
 #### LO QUE SIGUE
 
-- Con el lote 750972 cerrado, mirar su certificado: 15 facturas.
+- Los envíos que siguen, con el mismo camino: la opción 1, después la 2 y luego la 3.
 
 #### CHANGELOG
 
