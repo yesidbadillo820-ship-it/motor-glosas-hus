@@ -72,6 +72,29 @@ un dato que el motor no pudo confirmar (2), un código que no está en la glosa 
 del servicio que falta (1). Son frenos del motor que evitan mandar un escrito malo; a
 Yesid se le dejó qué hacer con cada trabajo.
 
+**Los cinco REFUTADO del sello.** Yesid corrió dos comandos de solo lectura: el sello de
+cada trabajo y las frases del escrito que lo frenaban. Se revisaron uno por uno:
+
+- **Tres son errores de la IA dentro de una cita.** El art. 4 de la Res. 2284 termina en
+  «DISPUESTAS», y los escritos decían «DISPOSADAS» (#1), «DISPOSTAS» (#7) y «DISPOSITAS»
+  (#11). En la cita de la Res. 1995, el #11 se saltó «LAS CONDICIONES DE SALUD DEL
+  PACIENTE,» sin poner «…». El revisor hizo bien en frenarlos: se probó que acepta esas
+  mismas citas copiadas tal cual, incluso con «[…]».
+- **Uno es error del motor.** El escrito de la HUS0000571992 decía «(DQX_….PDF, PÁG. 1,
+  9/09/2026)», como lo pide el prompt (documento, página y fecha), y el revisor de folios
+  tomó el 9 de la fecha como el folio 9. Era lo único que lo frenaba. **Se arregló: las
+  fechas y las horas ya no cuentan como folios.** Ese mismo error hacía que el quality gate
+  le pidiera otra versión a la IA una y otra vez, porque todas traían la fecha: gasto de IA
+  y tiempo de más en cualquier glosa que se defienda con la historia clínica.
+- El #7 inventó folios: «FOLIO 9» y «FOLIO 126232». El revisor decía «1262» porque cortaba
+  el número en cuatro cifras; ahora va entero.
+- El #5 cita «PÁG. 3, FOLIO 369» y «PÁG. 1, FOLIO 362». **No está comprobado contra el
+  PDF.** Lo más probable es que sean los folios que imprime la historia del hospital y que
+  el revisor no los reconociera por cómo vienen escritos («Folio: 369», «FOLIO N° 362»). En
+  lo leído solo se reconocían «FOLIO 369» y «FOLIO NO. 369», aunque en el escrito sí se
+  reconocía «N°». Ahora lo leído se reconoce también con dos puntos, «N°», «Nº», «Nro.»,
+  «#» y «Fol.».
+
 #### PENDIENTE
 
 - Medir en el PC, con el motor ya desplegado, cuánto tardan la campanita, Inicio y
@@ -79,16 +102,16 @@ Yesid se le dejó qué hacer con cada trabajo.
   que ya no se acaban las conexiones.
 - P-342 (reparaciones automáticas del agente): ahora hay evidencia real, 8 de 13 frenadas en
   el primer lote. La decide Yesid, porque cada intento es otra llamada a la IA.
-- Saber de qué son los «hallazgos graves en la revisión de citas» del lote: el escrito de la
-  #13 que pegó Yesid, pasado por el revisor del motor en la nube, no da ninguno grave; el
-  grave sale de lo que el motor leyó en los PDF del PC. Se le dio a Yesid un comando de solo
-  lectura que trae el detalle (`veredicto_sello`).
+- El #5 (HUS0000568218): mirar en los dos PDF cómo viene escrito el folio 369 y el 362. Si
+  con este arreglo el revisor todavía no lo reconoce, traer el renglón del PDF.
+- Tres de los cinco REFUTADO fueron una palabra mal escrita por la IA dentro de una cita.
+  Cambiar la cita por el texto de la norma sería una red nueva sobre el escrito, y la regla
+  de las redes no deja agregarla sin retirar otra: queda para cuando la Fase 1 deje un solo
+  generador. Mientras tanto, el revisor la frena y se corrige a mano.
 
 #### LO QUE SIGUE
 
 - La batería de esta rama y su PR cuando salga VERDE (G-77).
-- Con la salida del sello: si el revisor de citas se equivoca con los escritos en
-  mayúsculas del Dispensario, arreglarlo de raíz.
 - La Fase 7 del agente: el tono configurable, la clave de idempotencia, la ruta
   `/agente/glosas/{id}/analizar`, los tokens por paso y que el redactor reciba lo que el
   agente comprobó.
@@ -112,6 +135,11 @@ Yesid se le dejó qué hacer con cada trabajo.
   validador_adres); cinco pruebas que las esperaban con `await` se ajustaron.
 - Agente: `verificador.revisar_ahora(con_motivos=...)`, `herramientas._motivos_en_palabras`,
   horas con zona en `consulta`, `lote_por_entidad` y `aprobacion`.
+- `app/services/extractor_folios.py`: las fechas y las horas no son folios
+  (`_FECHA_U_HORA`, antes de `folios_citados`); el número del folio va entero (`\d+`, no
+  cuatro cifras); lo leído (`_PATRON_FOLIO`) reconoce «Folio:», «N°», «Nº», «Nro.», «#» y
+  «Fol.». Sirve igual a la revisión de citas, al quality gate (`validador_dictamen`) y al
+  sello. Prueba: `tests/test_services/test_el_folio_no_es_la_fecha.py`.
 - Pruebas: `tests/test_core/test_el_motor_no_hace_fila.py` y
   `tests/test_services/test_agente_lo_que_salio_en_el_primer_lote.py`; `tests/conftest.py`
   borra lo guardado entre una prueba y otra.

@@ -369,6 +369,14 @@ Los motivos de ese lote fueron frenos del motor (revisión de citas, quality gat
 a otra cosa», una cifra SOAT del «−X %» que escribió la IA, marcas sin llenar). La
 reparación automática que los atendería es la P-342, que decide Yesid por el gasto.
 
+De los cinco con el sello REFUTADO, tres eran una palabra mal escrita por la IA dentro de la
+cita del art. 4 de la Res. 2284 («DISPOSADAS» por «DISPUESTAS»), y el revisor hizo bien en
+frenarlos. Uno era un error del motor: en «PÁG. 1, 9/09/2026» el revisor de folios tomaba el
+9 de la fecha como el folio 9, y el quality gate pedía otra versión a la IA por eso. Ahora
+las fechas y las horas no son folios, el folio va con todas sus cifras y lo leído reconoce
+«Folio: 369» y «FOLIO N° 369» (`extractor_folios`,
+`tests/test_services/test_el_folio_no_es_la_fecha.py`).
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y
