@@ -1706,3 +1706,33 @@ body.v2-con-marco #v2-reportar { display: none; }
 .rt-campo input { min-height: 36px; font-size: calc(1rem * var(--letra, 1)); }
 .rt-cuales { margin-top: 8px; font-size: calc(.95rem * var(--letra, 1)); }
 .rt-cuales summary { cursor: pointer; color: var(--text2); }
+
+/* ── «Agente de IA» (17-12-2026, Fase 5 del agente; static/v2/v2-agente.js) ── */
+.ag-lanzar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; }
+.ag-lanzar label { font-size: calc(.95rem * var(--letra, 1)); color: var(--text2); }
+.ag-lanzar input { max-width: 220px; min-height: 36px; }
+.ag-avance { font-size: calc(.95rem * var(--letra, 1)); color: var(--text2); }
+.ag-tarjetas { margin-bottom: 12px; }
+.ag-comparacion { padding: 10px 14px; margin-bottom: 12px; font-size: calc(.95rem * var(--letra, 1)); }
+.ag-grupos { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 10px; }
+.ag-grupo-boton { min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text2); font-size: calc(.95rem * var(--letra, 1)); cursor: pointer; }
+.ag-grupo-boton[aria-pressed="true"] { background: var(--st-azul-boton); border-color: var(--st-azul-boton); color: #fff; font-weight: 600; }
+.ag-motivo, .ag-pista { font-size: calc(.88rem * var(--letra, 1)); color: var(--text2); margin-top: 4px; }
+.ag-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ag-resumen { font-size: calc(1rem * var(--letra, 1)); line-height: 1.5; margin: 6px 0; max-width: 90ch; }
+.ag-caja { border-radius: var(--r); padding: 10px 12px; margin: 8px 0; font-size: calc(.95rem * var(--letra, 1)); border: 1px solid var(--border); }
+.ag-caja ul { margin: 6px 0 0 18px; padding: 0; }
+.ag-rojo { background: var(--st-rojo-fondo); border-color: var(--st-rojo-borde); }
+.ag-ambar { background: var(--st-ambar-fondo); border-color: var(--st-ambar-borde); }
+.ag-verde { background: var(--st-verde-fondo); border-color: var(--st-verde-borde); }
+.ag-gris { background: var(--st-gris-fondo); border-color: var(--st-gris-borde); }
+.ag-azul { background: var(--bg-subtle); }
+.ag-botones { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.ag-botones button { min-height: 36px; }
+.ag-escrito { white-space: pre-wrap; font-family: inherit; font-size: calc(.95rem * var(--letra, 1)); line-height: 1.5; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--r); padding: 12px; max-height: 420px; overflow: auto; }
+.ag-pregunta { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.ag-pregunta .input { min-height: 34px; }
+.ag-evidencia { margin: 6px 0 0 18px; padding: 0; font-size: calc(.92rem * var(--letra, 1)); }
+.ag-cambios { margin: 6px 0 0 18px; padding: 0; }
+.ag-quitado { text-decoration: line-through; color: var(--st-rojo); }
+.ag-agregado { color: var(--st-verde); font-weight: 600; }

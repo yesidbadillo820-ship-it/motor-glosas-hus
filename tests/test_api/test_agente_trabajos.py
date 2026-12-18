@@ -249,3 +249,37 @@ def test_lo_que_no_se_puede_se_dice_en_espanol_con_su_codigo(entorno):
         headers=_token(GESTORA),
     )
     assert r.status_code == 422
+
+
+# ─── Fase 5: la lista, las diferencias y las métricas ────────────────────────────
+
+
+def test_la_gestora_ve_la_lista_de_sus_trabajos_sin_el_paciente(entorno):
+    r = entorno.cliente.get("/agente/trabajos?grupo=por_aprobar", headers=_token(GESTORA))
+    assert r.status_code == 200, r.text
+    (fila,) = r.json()["trabajos"]
+    assert fila["trabajo_id"] == entorno.trabajo_id and fila["factura"] == "HUS000123456"
+    assert "PEREZ" not in r.text
+    assert entorno.cliente.get("/agente/trabajos", headers=_token(OTRA)).json()["total"] == 0
+    r = entorno.cliente.get("/agente/trabajos?grupo=inventado", headers=_token(GESTORA))
+    assert r.status_code == 422
+
+
+def test_las_metricas_son_de_coordinacion(entorno):
+    r = entorno.cliente.get("/agente/trabajos/metricas?dias=30", headers=_token(COORDINACION))
+    assert r.status_code == 200, r.text
+    assert r.json()["trabajos"]["total"] >= 1
+    assert "PEREZ" not in r.text
+    for quien in (GESTORA, VISOR):
+        assert (
+            entorno.cliente.get("/agente/trabajos/metricas", headers=_token(quien)).status_code
+            == 403
+        )
+
+
+def test_las_diferencias_de_un_trabajo(entorno):
+    base = f"/agente/trabajos/{entorno.trabajo_id}/diferencias"
+    r = entorno.cliente.get(base, headers=_token(GESTORA))
+    assert r.status_code == 200, r.text
+    assert r.json()["hay_borrador"] is False
+    assert entorno.cliente.get(base, headers=_token(OTRA)).status_code == 403
