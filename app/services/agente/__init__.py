@@ -34,6 +34,11 @@ Se construye por fases (sección 22 del prompt). Este paquete crece con ellas:
 - Fase 5: la pantalla y las métricas. La pantalla «Agente de IA» de la página nueva
   (`static/v2/v2-agente.js`) lanza el agente, muestra lo que hizo y deja aprobar sin
   consola; las métricas cuentan sin datos de pacientes y comparan con el trabajo a mano.
+- Fase 6 (18-12-2026, G-81): responder una entidad completa. El gestor escoge la entidad
+  y, si la entidad contesta con su Excel (SANITAS), sube el que mandó; el agente prepara
+  por detrás todas las glosas sin escrito, y un solo clic del gestor con el GI envía el
+  correo de la entidad con su Excel lleno y un PDF por factura, deja radicado y baja el
+  ZIP del GI (`lote_por_entidad`).
 
 Módulos:
 - `config`: el modo del agente y sus límites.
@@ -58,12 +63,14 @@ Módulos:
 - `radicacion`: preparar la radicación, radicar con una aprobación y el seguimiento.
 - `metricas`: las métricas del agente, sin datos de pacientes (Fase 5).
 - `orquestador`: el caso de uso (tomar, revisar soportes, preparar, dejar en revisión).
+- `lote_por_entidad`: el lote de una entidad completa: armar, preparar, enviar (Fase 6).
 
-Reglas que no se negocian (sección 1 del prompt): el agente nunca envía correos y, solo,
-nunca radica ni deja una glosa RESPONDIDA ni ENVIADA: eso lo hace una persona con su
-aprobación, por los clics de siempre (Fase 4); no inventa datos; ante una duda se
-detiene y dice qué falta; y no guarda datos de pacientes en la bitácora, los registros ni
-las respuestas.
+Reglas que no se negocian (sección 1 del prompt): el agente, solo, nunca envía correos ni
+radica ni deja una glosa RESPONDIDA ni ENVIADA: eso lo hace una persona con su
+aprobación, por los clics de siempre (Fase 4; en la Fase 6, el clic «Enviar a la
+entidad» del gestor, que manda exactamente lo que vio); no inventa datos; ante una duda
+se detiene y dice qué falta; y no guarda datos de pacientes en la bitácora, los registros
+ni las respuestas.
 
 Reglas de importación: este paquete puede importar los servicios del motor; ningún
 servicio existente lo importa, salvo `agente_bandeja.py`, que es su fachada.

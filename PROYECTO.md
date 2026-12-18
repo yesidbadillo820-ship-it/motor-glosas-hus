@@ -756,10 +756,10 @@ Lo de esta semana, con su fuente:
 - **Riesgo:** el hospital bloquea UDP, el túnel solo funciona con `--protocol http2`
 
 ### 19. Agente de IA de la bandeja (desde el 17-12-2026, G-80)
-- **Estado:** Fases 0 a 3 hechas y probadas en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
-- **Entrada:** `app/services/agente/orquestador.py` (fachada: `app/services/agente_bandeja.py`; rutas: `POST /agente/bandeja/siguiente`, `POST /agente/bandeja/preparar/{id}`, `GET /agente/trabajos/{id}`, `GET /agente/trabajos/{id}/evidencias` y, desde la Fase 4, `…/aprobacion`, `…/aprobar`, `…/liberar`, `…/rechazar`, `…/preparar-radicacion`, `…/radicar` y `…/seguimiento`; desde la Fase 5, la pantalla `static/v2/v2-agente.js`, `GET /agente/trabajos`, `…/diferencias` y `…/metricas`)
+- **Estado:** Fases 0 a 6 hechas y probadas en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
+- **Entrada:** `app/services/agente/orquestador.py` (fachada: `app/services/agente_bandeja.py`; rutas: `POST /agente/bandeja/siguiente`, `POST /agente/bandeja/preparar/{id}`, `GET /agente/trabajos/{id}`, `GET /agente/trabajos/{id}/evidencias` y, desde la Fase 4, `…/aprobacion`, `…/aprobar`, `…/liberar`, `…/rechazar`, `…/preparar-radicacion`, `…/radicar` y `…/seguimiento`; desde la Fase 5, la pantalla `static/v2/v2-agente.js`, `GET /agente/trabajos`, `…/diferencias` y `…/metricas`; desde la Fase 6, `/agente/lotes-por-entidad`: armar, `…/entidades`, el tablero, `…/preparar`, `…/detener`, `…/cancelar` y `…/enviar`)
 - **Responsable:** Yesid (dueño)
-- **Dependencias:** módulos 1 y 2 · índice de soportes · tablas `agente_trabajos`, `agente_pasos`, `agente_evidencias` y `agente_aprobaciones`
+- **Dependencias:** módulos 1 y 2 · índice de soportes · tablas `agente_trabajos`, `agente_pasos`, `agente_evidencias`, `agente_aprobaciones` y `agente_lotes_por_entidad`
 - **Plan:** `docs/PLAN_AGENTE_BANDEJA.md`; prueba en el PC: `docs/GUIA_PRUEBA_PILOTO_AGENTE_BANDEJA.md`
 - [x] Fase 0 — el piloto endurecido: los once hallazgos de la auditoría del piloto (A1 a A11), el modo borrador del re-análisis, la tabla de trabajos (`tests/test_services/test_agente_fase0_auditoria.py`)
 - [x] Fase 1 — núcleo del agente: herramientas de lectura, planificador, ejecutor, evidencia, resultado para Cartera y consulta del trabajo (`tests/test_services/test_agente_fase1_nucleo.py`; falta la prueba con una glosa real en el PC)
@@ -767,7 +767,8 @@ Lo de esta semana, con su fuente:
 - [x] Fase 3 — verificador (bloqueos y advertencias, MG-25 en el guardado) y cuestionario de faltantes con `responder-faltantes` (`tests/test_services/test_agente_fase3_verificador.py`; sin reparaciones automáticas hasta que Yesid decida el gasto)
 - [x] Fase 4 — aprobación humana con token de un solo uso (10 min, atado a la huella del escrito), liberar y rechazar con los clics de siempre, preparar la radicación (lista de chequeo y PDF) y radicar solo en modo completo con el robot de «Marcar radicada»; si no, `no_disponible` con el paso a mano (`tests/test_services/test_agente_fase4_aprobacion.py`; falta la prueba con una glosa real en el PC)
 - [x] Fase 5 — la pantalla «Agente de IA» en la página nueva (lanzar, ver, contestar, aprobar, rechazar, preparar y radicar sin consola), la lista de trabajos de cada quien, las diferencias entre el borrador del agente y el escrito de ahora, y las métricas sin datos de pacientes con la comparación contra el trabajo a mano (`tests/test_services/test_agente_fase5_pantalla.py`; falta usarla con glosas reales en el PC)
-- **Riesgo:** nunca envía, radica ni deja nada RESPONDIDA; si el servidor de soportes no contesta, no llama a la IA
+- [x] Fase 6 — responder una entidad completa (G-81): el gestor escoge la entidad y sube el Excel que mandó (SANITAS), el agente prepara por detrás las glosas sin escrito (dice antes lo que cuesta y sigue donde iba si se corta) y un clic con el GI envía el correo con el Excel lleno y un PDF por factura, deja radicado y baja el ZIP del GI; manda exactamente lo que el gestor vio; en la barra de las pantallas de siempre, el botón «Responder una entidad completa» en lugar del robot de «Lo urgente de hoy» (`tests/test_services/test_agente_fase6_lote_por_entidad.py`; falta usarla con un lote real en el PC)
+- **Riesgo:** solo, nunca envía, radica ni deja nada RESPONDIDA (el lote por entidad envía con el clic del gestor); si el servidor de soportes no contesta, no llama a la IA
 
 ---
 

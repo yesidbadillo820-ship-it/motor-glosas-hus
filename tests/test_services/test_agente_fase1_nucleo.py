@@ -645,7 +645,12 @@ def test_el_agente_no_toca_nada_externo():
     Desde la Fase 4, la radicación con una aprobación humana vive en un solo módulo,
     `radicacion.py`, el único que nombra el libro de radicación y el robot de la ventana;
     `test_agente_fase4_aprobacion` comprueba que el robot solo se pide después de gastar
-    una aprobación. El correo sigue fuera del agente."""
+    una aprobación.
+
+    Desde la Fase 6 (18-12-2026, G-81), el correo de la entidad sale de un solo módulo,
+    `lote_por_entidad.py`, y solo con el clic del gestor (`enviar`);
+    `test_agente_fase6_lote_por_entidad` comprueba que armar y preparar el lote no envían
+    nada. Ningún otro módulo del agente nombra el correo."""
     raiz = Path(__file__).resolve().parents[2] / "app" / "services" / "agente"
     prohibido = (
         "envio_de_la_respuesta",
@@ -656,11 +661,14 @@ def test_el_agente_no_toca_nada_externo():
         "radicar_facturas",
         "playwright",
     )
-    solo_en_radicacion = {"radicacion_eps", "robot_desde_la_ventana"}
+    permitido = {
+        "radicacion.py": {"radicacion_eps", "robot_desde_la_ventana"},
+        "lote_por_entidad.py": {"envio_de_la_respuesta", "radicacion_eps"},
+    }
     for archivo in raiz.glob("*.py"):
         texto = archivo.read_text(encoding="utf-8")
         for nombre in prohibido:
-            if archivo.name == "radicacion.py" and nombre in solo_en_radicacion:
+            if nombre in permitido.get(archivo.name, set()):
                 continue
             assert nombre not in texto, f"{archivo.name} nombra {nombre}"
 

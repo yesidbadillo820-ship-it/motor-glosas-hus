@@ -297,6 +297,61 @@ Pruebas: `tests/test_services/test_agente_fase5_pantalla.py`, las rutas en
 `tests/test_api/test_agente_trabajos.py` y la pantalla en las pruebas del menú y de las
 rutas que llama.
 
+## Fase 6: responder una entidad completa (18-12-2026, G-81)
+
+Lo pidió Yesid el 18-12-2026: «que entre el gestor pueda seleccionar digamos sanitas
+[...] el gestor sube el excel que envia sanitas el motor empieza su proceso [...] ARMA EL
+EXCEL PARA ENVIAR A SANITAS - CREA EL CORREO Y LO ENVIA - SACA EL ZIP CON LA EVIDENCIA
+[...] asi de esta manera el gestor no tendria que estar haciendolo uno a uno las
+facturas». Vive en `app/services/agente/lote_por_entidad.py`, las rutas en
+`app/api/routers/agente_lotes_por_entidad.py` (`/agente/lotes-por-entidad`) y la sección
+«Responder una entidad completa» de la pantalla «Agente de IA». Ese mismo día Yesid pidió que
+el robot de «Lo urgente de hoy» saliera de la barra de las pantallas de siempre y que en su
+lugar quedara el botón «Responder una entidad completa» (`static/index.html`); el cajón de
+«Lo urgente de hoy» sigue con la tecla A y en el buscador de acciones (Ctrl K).
+
+1. **Armar** (sin IA, sin tocar ninguna glosa). El gestor escoge la entidad. Si la entidad
+   contesta con su Excel (hoy SANITAS, `900006037.xlsx`), sube el que mandó: el lote trae
+   las facturas de ese Excel, buscadas como las busca el correo de SANITAS
+   (`glosa_del_libro`), y dice cuáles no están en su Bandeja. Sin Excel, el lote son las
+   glosas abiertas de la entidad que son del gestor, las mismas de «Radicar respuestas».
+   SANITAS siempre está en la lista, aunque sus glosas del libro no cuenten como
+   abiertas: quedan RESPONDIDA al importarse y responden por sus conceptos.
+2. **El tablero**: cada glosa con su estado (lista, NO LISTO con su motivo, sin escrito,
+   sin calificar, ya radicada), cuántas pasan por la IA y **cuánto cuesta más o menos**,
+   antes de gastar nada (mandamiento 4): el promedio de lo que costó cada glosa con Claude
+   en los últimos 30 días, y cómo va el mes contra el tope.
+3. **Preparar** (por detrás, `RUTAS_SIEMPRE_POR_DETRAS`): el agente de las fases 1 a 3
+   prepara, una detrás de otra, las glosas que no tienen escrito. Lo que ya tiene escrito
+   no gasta IA. Lo hecho queda anotado después de cada glosa: si el motor se reinicia o
+   el gestor oprime «Detener», el lote sigue donde iba la próxima vez (mandamiento 6). Dos
+   clics no lo preparan dos veces. Si el gestor se va a otra pantalla, al volver a «Agente
+   de IA» le aparece su último lote sin enviar, y la lista de los últimos lotes abre los
+   demás.
+4. **Enviar a la entidad** (un clic del gestor, con el GI). Antes de tocar nada revisa que
+   cada escrito sea el que el gestor vio en el tablero (su huella), que nada haya cambiado
+   de estado desde entonces, que todo sea del gestor y que el verificador no frene un
+   borrador del agente. Si algo falla, no sale nada. Después libera los borradores del
+   agente con la aprobación de la Fase 4 (el clic es la aprobación) y envía por el camino
+   de siempre (`enviar_el_paquete`): un correo por cada 30 facturas, el Excel de la
+   entidad lleno, un PDF por factura, la carpeta del GI y la radicación. Baja el ZIP del
+   GI. «Enviar una prueba al buzón» manda lo mismo al buzón del hospital y no libera ni
+   radica nada.
+
+Lo propuso Claude (bajo G-75), y se lo dijo a Yesid el 18-12: el envío es **un clic del
+gestor** para todo el lote, nunca solo; y las NO LISTO y las sin calificar solo van si el
+gestor marca «Incluir las NO LISTO» («Enviar igual», G-79). Si Yesid quiere que salga sin
+ese clic, se cambia aquí.
+
+Límites de hoy, dichos en la pantalla o en el mensaje: solo SANITAS recibe su Excel; las
+entidades que no contestan por correo (portal, robot, físico) quedan con los escritos
+preparados y se radican en «Radicar respuestas»; con Excel, el lote sale entero o no sale,
+y si el Excel trae más de 30 facturas no cabe en un correo y no sale nada (lo dice el
+mensaje; no ha llegado ninguno así); y un lote trae hasta 300 glosas.
+
+Pruebas: `tests/test_services/test_agente_fase6_lote_por_entidad.py` (contra el servidor de
+correo falso: nada sale del equipo).
+
 ## Siguientes pasos, después del piloto
 
 1. Probar el piloto con una glosa real en el PC de cartera y medir tiempos y

@@ -2098,6 +2098,41 @@ class AgenteAprobacionRecord(Base):
     resultado = Column(String(500))
 
 
+class AgenteLotePorEntidadRecord(Base):
+    """Un lote del agente: las glosas de una entidad que se responden de una vez
+    (18-12-2026, Fase 6 del agente, G-81).
+
+    Lo crea `app/services/agente/lote_por_entidad.py`: el gestor escoge la entidad y, si la entidad
+    contesta con su Excel (SANITAS), lo sube; el agente prepara las glosas una detrás de
+    otra y anota cada una en `avance_json`, así que si el motor se reinicia el lote sigue
+    donde iba; el envío es UN clic del gestor con el GI.
+
+    `estado`: ARMADO, PREPARANDO, PREPARADO, ENVIADO, CANCELADO. El Excel de la entidad
+    se guarda solo hasta el envío (después queda en la carpeta del GI) y se borra al
+    enviar o cancelar. Sin datos de pacientes en el avance.
+    """
+
+    __tablename__ = "agente_lotes_por_entidad"
+    __table_args__ = (Index("ix_agente_lotes_por_entidad_creado_por", "creado_por"),)
+
+    id = Column(Integer, primary_key=True)
+    entidad = Column(String(200), nullable=False)
+    creado_por = Column(String(200), nullable=False)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+    actualizado_en = Column(DateTime(timezone=True))
+    estado = Column(String(20), nullable=False, server_default="ARMADO")
+    # Las glosas del lote, en orden: JSON [id, ...].
+    glosa_ids_json = Column(Text, nullable=False, server_default="[]")
+    # Lo que pasó con cada una al prepararla: JSON {"id": {"estado": ..., "trabajo_id": ...}}.
+    avance_json = Column(Text, nullable=False, server_default="{}")
+    excel_nombre = Column(String(200))
+    # El Excel que mandó la entidad, tal como se subió (se lee solo al enviar).
+    excel = deferred(Column(LargeBinary))
+    gi = Column(String(40))
+    enviado_en = Column(DateTime(timezone=True))
+    resultado = Column(String(1000))
+
+
 # ══════════════════════════════════════════════════════════════════════════
 #  V3 · PILAR 1 — LIBRO DE RADICACIÓN EN LOS PORTALES DE LAS EPS
 #  (arquitectura aprobada: docs/ARQUITECTURA_V3_PILAR1_RPA.md)

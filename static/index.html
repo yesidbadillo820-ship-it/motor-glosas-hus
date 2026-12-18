@@ -719,20 +719,14 @@ header::after{
 .hdr-btn{background:none;border:none;cursor:pointer;color:rgba(255,255,255,.5);padding:5px;border-radius:6px;font-size:13px;transition:all .2s}
 .hdr-btn:hover{color:#fff;background:rgba(255,255,255,.1)}
 
-/* 🤖 R372 pulse en el bell del asistente cuando hay urgentes */
-@keyframes asistentePulse{
-  0%   { box-shadow: 0 0 0 0 rgba(239,68,68,.55); }
-  70%  { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
-  100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
-}
-#hdr-asistente-btn.has-urgent{
-  animation: asistentePulse 1.7s infinite;
-}
-#hdr-asistente-btn.has-urgent::after{
-  content:'';position:absolute;inset:-2px;border-radius:50%;
-  border:2px solid rgba(239,68,68,.5);pointer-events:none;
-}
-#hdr-asistente-btn:hover{ background:rgba(255,255,255,.18) !important; }
+/* 18-12-2026 (G-81): «Responder una entidad completa», donde estaba el robot de «Lo
+   urgente de hoy» (R372). Afuera es redondo como sus vecinos; dentro de la página
+   nueva lleva su nombre. */
+#hdr-lote-entidad-btn{position:relative;background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;margin-right:.5rem;align-items:center;justify-content:center;gap:.4rem;font:inherit}
+#hdr-lote-entidad-btn:hover{ background:rgba(255,255,255,.18) !important; }
+#hdr-lote-entidad-btn .hdr-lote-texto{display:none}
+html.embebida #hdr-lote-entidad-btn{width:auto;border-radius:999px;padding:0 .85rem;font-size:.8rem;font-weight:600;white-space:nowrap}
+html.embebida #hdr-lote-entidad-btn .hdr-lote-texto{display:inline}
 #fb-fab:hover{ filter:brightness(1.08); }
 
 /* ─── NAV TABS (fallback horizontal, ahora deprecado) ─── */
@@ -1017,7 +1011,6 @@ body.dark tbody tr:hover{background-color:rgba(125,211,252,.08)}
 }
 @media (prefers-reduced-motion: reduce){
   .panel.active{animation:none}
-  #hdr-asistente-btn.has-urgent{animation:none}
   tbody tr{transition:none}
   .toast-wrap > div{animation:none}
   .btn:active,.btn-sm:active,.btn-primary:active,.btn-secondary:active{
@@ -3598,10 +3591,14 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <span style="font-size:17px;">🔔</span>
         <span id="hdr-notif-badge" style="display:none;position:absolute;top:2px;right:2px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:9px;font-weight:700;line-height:1.1;min-width:13px;text-align:center;">0</span>
       </button>
-      <!-- 🤖 R372: bell del Asistente Proactivo -->
-      <button id="hdr-asistente-btn" onclick="abrirAsistenteDrawer()" title="Lo urgente de hoy: glosas vencidas, por vencer y sin dictamen" aria-label="Lo urgente de hoy" style="position:relative;background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;margin-right:.5rem;display:none;align-items:center;justify-content:center;">
-        <span style="font-size:17px;">🤖</span>
-        <span id="hdr-asistente-badge" style="display:none;position:absolute;top:2px;right:2px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:9px;font-weight:700;line-height:1.1;min-width:13px;text-align:center;">0</span>
+      <!-- 18-12-2026 (G-81). Yesid: «quisiera que se quitara ese boton y mejor quede ese de
+           responder una entidad completa». Aquí estaba el robot de «Lo urgente de hoy»
+           (R372); ese cajón sigue con la tecla A y en el buscador de acciones (Ctrl K).
+           Este lleva a «Agente de IA» de la página nueva, donde está «Responder una
+           entidad completa» (static/v2/v2-agente.js). Consulta no lo tiene. -->
+      <button id="hdr-lote-entidad-btn" type="button" onclick="irAResponderEntidad()" title="Responder una entidad completa: escoja la entidad, suba su Excel y el agente prepara todas sus glosas" aria-label="Responder una entidad completa" style="display:none">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+        <span class="hdr-lote-texto">Responder una entidad completa</span>
       </button>
       <!-- 06-10-2026 (plan de estética, etapa 5; aprobado por Yesid): estos cuatro
            botones flotaban abajo a la derecha y tapaban parte del resultado (el
@@ -9772,6 +9769,7 @@ async function initApp(){
     if(_fb) _fb.style.display = 'flex';
     var _asist = document.getElementById('asist-fab');
     if(_asist) _asist.style.display = 'flex';
+    mostrarBotonLoteEntidad();
     if(typeof refrescarBadgeTareas === 'function') refrescarBadgeTareas();
   } catch(e){}
   // Restaurar estado colapsado del sidebar
@@ -16512,6 +16510,8 @@ var CP_ACCIONES = [
   {seccion:"Acciones", icono:"📥", titulo:"Importar recepción", hint:"Excel recepción", soloCoordinacion:true, accion:function(){EMBEBIDA.ir('/importar-recepcion')}},
   {seccion:"Acciones", icono:"📤", titulo:"Importación masiva", hint:"Excel masivo", noGestor:true, accion:function(){EMBEBIDA.ir('/importar-masiva')}},
   {seccion:"Acciones", icono:"🧾", titulo:"Pre-auditoría", hint:"Consolidado de facturas", accion:function(){EMBEBIDA.ir('/preauditoria')}},
+  {seccion:"Acciones", icono:"🗂️", titulo:"Responder una entidad completa", hint:"Agente de IA: la entidad, su Excel y un clic", noConsulta:true, accion:function(){cerrarCommandPalette();irAResponderEntidad()}},
+  {seccion:"Acciones", icono:"🤖", titulo:"Lo urgente de hoy", hint:"Glosas vencidas, por vencer y sin dictamen (tecla A)", accion:function(){cerrarCommandPalette();abrirAsistenteDrawer()}},
   {seccion:"Acciones", icono:"🌓", titulo:"Alternar modo oscuro", hint:"Light ↔ Dark", accion:function(){cerrarCommandPalette();toggleDark()}},
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
   {seccion:"Acciones", icono:"🧭", titulo:"Recorrido guiado", hint:"Un minuto por las funciones principales", accion:function(){cerrarCommandPalette();iniciarOnboarding()}},
@@ -16547,6 +16547,8 @@ function filtrarCommandPalette(q){
     if(a.soloCoordinacion && !esDeCoordinacion()) return false;
     // 20-11-2026 (PN-63): lo que ya no es del gestor tampoco se le ofrece aquí.
     if(a.noGestor && (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'AUDITOR') return false;
+    // 18-12-2026 (G-81): lo que consulta no tiene en la página nueva («Agente de IA»).
+    if(a.noConsulta && (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'VIEWER') return false;
     if(!q) return true;
     return (a.titulo.toLowerCase().indexOf(q)>=0)
         || (a.hint && a.hint.toLowerCase().indexOf(q)>=0)
@@ -17185,6 +17187,7 @@ function pintarAsistenteDrawer(acciones){
 }
 
 function actualizarBadgeAsistente(n){
+  // 18-12-2026 (G-81): el robot salió de la barra por orden de Yesid; sin él, no hace nada.
   var b = document.getElementById('hdr-asistente-btn');
   var bd = document.getElementById('hdr-asistente-badge');
   if(!b || !bd) return;
@@ -17200,6 +17203,20 @@ function actualizarBadgeAsistente(n){
     bd.style.display = 'none';
     b.classList.remove('has-urgent');
   }
+}
+
+// 18-12-2026 (G-81): «Responder una entidad completa» está en «Agente de IA» de la página
+// nueva. Adentro, la nueva cambia de pantalla (static/v2/v2-embebidas.js, «abrir»); sola,
+// esta página abre la nueva ahí mismo.
+function irAResponderEntidad(){
+  if(window.EMBEBIDA && EMBEBIDA.ir) EMBEBIDA.ir('/#/agente');
+  else location.href = '/#/agente';
+}
+function mostrarBotonLoteEntidad(){
+  var b = document.getElementById('hdr-lote-entidad-btn');
+  if(!b) return;
+  var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
+  b.style.display = rol === 'VIEWER' ? 'none' : 'inline-flex';
 }
 
 function abrirAsistenteDrawer(){

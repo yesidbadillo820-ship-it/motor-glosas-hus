@@ -546,7 +546,8 @@ def test_adentro_no_se_pierden_las_herramientas_de_la_barra():
     escondido = css[: css.index("{display:none!important}")]
     for herramienta in (
         "hdr-notif-btn",
-        "hdr-asistente-btn",
+        # 18-12-2026 (G-81): donde estaba el robot de «Lo urgente de hoy».
+        "hdr-lote-entidad-btn",
         "asist-fab",
         "td-fab",
         "fb-fab",

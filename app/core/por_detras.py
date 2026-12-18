@@ -66,9 +66,12 @@ RUTAS_PESADAS = {
 # y baja el resultado por `/por-detras/{id}/respuesta`.
 # 17-12-2026 (Fase 3 del agente): también contestar los faltantes de un trabajo, que
 # vuelve a preparar la glosa con la IA.
+# 18-12-2026 (Fase 6, G-81): y preparar el lote de una entidad, que pasa sus glosas por el
+# agente una detrás de otra (puede tardar mucho más).
 RUTAS_SIEMPRE_POR_DETRAS = {
     "POST": re.compile(
-        r"^/agente/(?:bandeja/(?:siguiente|preparar/\d+)|trabajos/\d+/responder-faltantes)$"
+        r"^/agente/(?:bandeja/(?:siguiente|preparar/\d+)|trabajos/\d+/responder-faltantes"
+        r"|lotes-por-entidad/\d+/preparar)$"
     ),
 }
 # Más que esto no se guarda en memoria: pasa derecho como antes.

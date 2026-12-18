@@ -1685,6 +1685,35 @@ decida (mandamiento 9 de `CLAUDE.md`).
   *(17-12-2026 · chat de la Fase 0 del agente · rama
   `opencode/agente-fase-0-endurecer-el-piloto`)*
 
+- **G-81 · El gestor responde una entidad completa de una vez, no factura por factura.**
+  Yesid, 18-12-2026: «que entre el gestor pueda seleccionar digamos sanitas, el motor
+  previamente ya tiene la ruta con todos los soportes y el excel con todas las glosas que
+  yo coloco, entonces el gestor sube el excel que envia sanitas el motor empieza su
+  proceso, ANALIZA - REVISA SOPORTES - ARGUMENTA CON BASES JURIDICAS, ADMINISTRATIVAS Y
+  ASISTENCIALES UNA BUENA RESPUESTA - ARMA EL EXCEL PARA ENVIAR A SANITAS - CREA EL CORREO
+  Y LO ENVIA - SACA EL ZIP CON LA EVIDENCIA Y TODO COMO SE ESTA HACIENDO, asi de esta
+  manera el gestor no tendria que estar haciendolo uno a uno las facturas como nos paso
+  ayer con salud mia o las demas que se revisan una a una».
+  → *Sin preguntar:* en la pantalla «Agente de IA» está «Responder una entidad completa»
+  (Fase 6 del agente, `app/services/agente/lote_por_entidad.py`): se escoge la entidad, se
+  sube el Excel que mandó (SANITAS), el agente prepara todas las glosas sin escrito con
+  los soportes y un clic con el GI envía el correo con el Excel lleno y un PDF por
+  factura, deja radicado y baja el ZIP del GI. Antes de gastar IA dice cuánto cuesta más o
+  menos.
+  Lo propuso Claude, y se lo dijo a Yesid el 18-12 («Si usted quiere que salga sin ese
+  clic, me lo dice»): (1) el envío es un clic del gestor para todo el lote, nunca solo,
+  y manda exactamente lo que el gestor vio en el tablero; (2) las NO LISTO y las sin
+  calificar solo van si el gestor marca «Incluir las NO LISTO» («Enviar igual», G-79).
+  - *Ese mismo día, con la captura de «Mis glosas»:* «quisiera que se quitara ese boton y
+    mejor quede ese de responder una entidad completa». → El robot de «Lo urgente de hoy»
+    (con «99+») sale de la barra de arriba de las pantallas de siempre, y en su lugar va
+    el botón «Responder una entidad completa», que abre «Agente de IA». Consulta no lo ve.
+    Lo propuso Claude, para no perder lo que se usa (PN-04): «Lo urgente de hoy» se sigue
+    abriendo con la tecla A y desde el buscador de acciones (Ctrl K).
+
+  *(18-12-2026 · chat de las fases del agente · rama
+  `opencode/agente-fase-6-lote-por-entidad`)*
+
 ### Ya no se hace (cambiado después)
 
 - «PARA MAÑANA» en la bitácora: desde el 17-09 se llama «LO QUE SIGUE».
