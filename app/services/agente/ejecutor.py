@@ -99,7 +99,7 @@ class Ejecutor:
         intentos = 1 + (herramienta.reintentos if herramienta.efecto == "lectura" else 0)
         for intento in range(1, intentos + 1):
             inicio = time.monotonic()
-            # Fase 7: los tokens de Claude que gasta el paso (sección 3.13). Solo el del
+            # Fase 7: los tokens de la IA que gasta el paso (sección 3.13). Solo el del
             # borrador llama a la IA; los demás quedan sin cuenta, como antes.
             with contar_tokens() as cuenta:
                 try:

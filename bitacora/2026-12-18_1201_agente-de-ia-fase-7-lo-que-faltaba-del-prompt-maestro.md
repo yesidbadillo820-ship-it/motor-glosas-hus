@@ -21,9 +21,9 @@ Las cinco quedaron hechas en la rama `opencode/agente-fase-7`, encima de la de v
    17). Hace lo mismo que «preparar», por detrás y con los mismos permisos. La pantalla
    usa la nueva, y las de siempre siguen.
 4. **Los tokens de cada paso** (sección 3.13). El paso que escribe el borrador guarda los
-   tokens de Claude que gastó. Los cuenta el mismo punto que ya anota cada llamada a
-   Claude en `ai_calls`. Groq todavía no deja su cuenta ahí: un paso que solo usó Groq
-   queda sin dato, no en cero, porque cero diría que no gastó nada.
+   tokens de la IA que gastó, de Claude y de Groq, que es la principal del motor. Los
+   suman los dos puntos por donde pasa cada llamada. Un paso que no llamó a la IA queda
+   sin dato, no en cero, porque cero diría que llamó y no gastó nada.
 5. **El redactor recibe lo que el agente comprobó** (sección 11). Antes de redactar, el
    agente arma sus argumentos con lo que leyó: plazo, contrato, tarifa, soportes, normas
    vigentes y precedentes. Se los pasa al análisis del motor, del más fuerte al más
@@ -31,7 +31,7 @@ Las cinco quedaron hechas en la rama `opencode/agente-fase-7`, encima de la de v
    2.500 letras, y solo cuando pide el agente: el análisis de siempre no cambia (lo prueba
    el análisis completo con la IA de mentira, con y sin plan).
 
-Las pruebas son 35 (`tests/test_services/test_agente_fase7.py`). Con las de las fases 0
+Las pruebas son 36 (`tests/test_services/test_agente_fase7.py`). Con las de las fases 0
 a 6, la del esquema de la base y las de la velocidad: 261 de 261. El contrato congelado de
 «analizar» se volvió a grabar: el único cambio es el campo nuevo `plan_del_agente` del
 `GlosaInput`, que solo llena el agente.
@@ -41,8 +41,8 @@ a 6, la del esquema de la base y las de la velocidad: 261 de 261. El contrato co
 - La batería completa de esta rama y su PR, cuando el de velocidad esté listo (G-77).
 - P-342 (reparaciones automáticas del agente) y P-341 (`AGENTE_MODO=completo`): las decide
   Yesid. El primer lote real (Dispensario, 18-12) dejó 8 de 13 frenadas por el motor.
-- Que Groq también deje su cuenta en `ai_calls`, para que los tokens de cada paso salgan
-  completos cuando escribe Groq.
+- Que Groq también deje su fila en `ai_calls` (hoy solo Claude, porque es la que cuesta
+  plata y tiene tope del mes). Los tokens de cada paso del agente ya cuentan los dos.
 
 #### LO QUE SIGUE
 
@@ -58,8 +58,9 @@ a 6, la del esquema de la base y las de la velocidad: 261 de 261. El contrato co
   `AGENTE_TONO`. `herramientas.redactar_dictamen(ctx, plan="")` usa los dos y pasa el plan
   al re-análisis; `_resumen_redaccion` anota el tono.
 - `app/core/cuenta_de_tokens.py` (nuevo): la cuenta de tokens de un trabajo (`ContextVar`).
-  `gasto_de_claude.anotar` suma ahí cada llamada que contesta; `ejecutor.Ejecutor.correr`
-  abre una cuenta por paso y guarda `tokens_entrada` y `tokens_salida`.
+  Suman ahí `gasto_de_claude.anotar` (Claude) y `GlosaService._llamar_groq_con_retry`
+  (Groq, con el `usage` de su respuesta); `ejecutor.Ejecutor.correr` abre una cuenta por
+  paso y guarda `tokens_entrada` y `tokens_salida`.
 - Idempotencia: `agente_trabajos.clave_idempotencia` + índice único parcial
   `ux_agente_trabajos_clave` (persona y clave) en el modelo y en la migración
   `alembic/versions/agente_clave_18122026_clave_de_idempotencia.py`;

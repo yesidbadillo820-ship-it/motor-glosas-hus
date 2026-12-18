@@ -399,9 +399,9 @@ faltaban cinco cosas. Ya están:
    `POST /agente/bandeja/preparar/{glosa_id}`, por detrás y con los mismos permisos. La
    pantalla usa la nueva; las dos de siempre siguen.
 4. **Los tokens de cada paso** (sección 3.13). El paso que escribe el borrador guarda los
-   tokens de Claude que gastó: los suma el mismo punto que anota cada llamada en `ai_calls`
-   (`app/core/cuenta_de_tokens.py`). Groq todavía no deja su cuenta ahí: un paso que solo usó
-   Groq queda sin dato, no en cero.
+   tokens de la IA que gastó, de Claude y de Groq (`app/core/cuenta_de_tokens.py`). Los suman
+   los dos puntos por donde pasa cada llamada: el de Claude, que además la anota en
+   `ai_calls`, y el de Groq. Un paso que no llamó a la IA queda sin dato, no en cero.
 5. **El redactor recibe lo que el agente comprobó** (sección 11). Antes de redactar, el
    agente arma sus argumentos con lo que leyó (plazo, contrato, tarifa, soportes, normas
    vigentes, precedentes) y se los pasa al análisis, del más fuerte al más débil, para que

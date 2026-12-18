@@ -10,7 +10,7 @@ Yesid preguntó «de lo que le había pedido ya está todo hecho?» y faltaban c
 2. La clave de idempotencia (sección 18): «repetir la misma petición devuelve el mismo
    trabajo, no crea otro». Cabecera `Idempotency-Key`; la pantalla la manda.
 3. La ruta `POST /agente/glosas/{glosa_id}/analizar` (sección 17), por detrás.
-4. Los tokens de cada paso (sección 3.13): los de Claude, que ya se anotan en `ai_calls`.
+4. Los tokens de cada paso (sección 3.13): los de Claude y los de Groq.
 5. El redactor no recibía lo que el agente comprobó (sección 11): ahora lo recibe, del
    argumento más fuerte al más débil, y el análisis de siempre no cambia.
 """
@@ -296,6 +296,38 @@ class TestLosTokens:
         with cuenta_de_tokens.contar_tokens() as cuenta:
             gasto_de_claude.anotar({"model": "claude-de-prueba"}, respuesta, 10)
         assert cuenta_de_tokens.de_la_cuenta(cuenta) == (1500, 400)
+
+    def test_lo_que_gasta_groq_tambien_entra(self, monkeypatch):
+        """Groq es la IA principal del motor: sin esto, el paso quedaba sin dato."""
+        import app.services.glosa_service as gs
+
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        monkeypatch.setattr(gs, "_buscar_cache_ia_db", lambda clave: None)
+        monkeypatch.setattr(gs, "_guardar_cache_ia_db", lambda *a, **k: None)
+        svc = gs.GlosaService(groq_api_key="gsk_test", anthropic_api_key=None, primary_ai="groq")
+
+        class _Completions:
+            async def create(self, **kwargs):
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            message=SimpleNamespace(
+                                content="<argumento>NO SE ACEPTA LA GLOSA.</argumento>"
+                            ),
+                            finish_reason="stop",
+                        )
+                    ],
+                    usage=SimpleNamespace(prompt_tokens=900, completion_tokens=150),
+                )
+
+        svc.groq = SimpleNamespace(chat=SimpleNamespace(completions=_Completions()))
+
+        async def _correr():
+            with cuenta_de_tokens.contar_tokens() as cuenta:
+                await svc._llamar_groq_con_retry("sys", "user")
+            return cuenta
+
+        assert cuenta_de_tokens.de_la_cuenta(asyncio.run(_correr())) == (900, 150)
 
     def test_el_paso_del_borrador_guarda_sus_tokens(self, Sesion, monkeypatch):
         gid = _crear_glosa(Sesion)

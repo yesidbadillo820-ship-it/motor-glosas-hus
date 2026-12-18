@@ -477,5 +477,5 @@ dice que se radique por su canal en «Radicar respuestas».
 - **Si la pantalla se queda sin respuesta** y se vuelve a oprimir «Tomar la siguiente
   glosa» o «Preparar esta glosa», el motor devuelve el mismo trabajo, no toma otra glosa ni
   gasta otra vez la IA. Dice «Ese pedido ya se hizo» o «Ese pedido ya está corriendo».
-- En cada trabajo, el paso que escribe el borrador dice cuántos tokens de Claude gastó.
-  Los de Groq todavía no se cuentan.
+- En cada trabajo, el paso que escribe el borrador dice cuántos tokens de la IA gastó
+  (Claude y Groq).
