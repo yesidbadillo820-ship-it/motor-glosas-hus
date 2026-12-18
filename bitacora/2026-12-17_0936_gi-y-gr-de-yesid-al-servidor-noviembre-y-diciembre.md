@@ -664,6 +664,16 @@ antes de que le llegara la versión .2 del bot:
   GI y ninguna POR CONFIRMAR: dos de las 7 que quedan aparecen ahora en una carpeta. Falta ver
   cuáles, con el plan de la versión .2, que además lee el motor.
 
+**El ensayo completo de las 11:32 (18-12), todavía con la versión .1.**
+- Todas las carpetas de sus GI que están en el PC ya están en el servidor. Las únicas que
+  faltan son las 4 que no están en el PC: 5781 (noviembre), 5782, 5794 y 5795 (diciembre).
+- Las 5664, 5665, GR 2275 y GR 2276 siguen «YA ESTA, CON OTRA VERSION», como el 17-12, y no
+  se tocan.
+- Siguen las 2 POR CONFIRMAR, y el plan de la versión .2 todavía no se ha corrido. Lo más
+  probable es que el navegador haya guardado la .2 como `MIS_GI_PENDIENTES (1).py`, sin
+  reemplazar la .1. Se le dio un comando que busca la .2 en Descargas, la deja con el nombre
+  de siempre y corre el ensayo.
+
 *De paso, en la misma pantalla (es de otro frente).* El registro del motor muestra que hoy, a
 las 9:22 y a las 10:38, se quedó sin conexiones a la base: tenía las 15 ocupadas, y durante
 uno o dos minutos devolvió error 500 en muchas pantallas. Las que más las retenían:
