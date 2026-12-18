@@ -43,6 +43,12 @@ MAX_BYTES_GUARDADOS = 400 * 1024 * 1024
 EN_CURSO = "en_curso"
 LISTO = "listo"
 
+# La clave de idempotencia que se acepta (18-12-2026, Fase 7 del agente; sección 18 del
+# prompt maestro): letras, números, guion y guion bajo, de 8 a 100 (un UUID sirve). La
+# misma regla la usan la cabecera `Idempotency-Key` de las rutas del agente
+# (`app/api/routers/agente_bandeja.py`) y la capa que las corre por detrás.
+PATRON_DE_LA_CLAVE = r"^[A-Za-z0-9_-]{8,100}$"
+
 
 @dataclass
 class Trabajo:
@@ -56,6 +62,8 @@ class Trabajo:
     status: int = 0
     cabeceras: list[tuple[bytes, bytes]] = field(default_factory=list)
     cuerpo: bytes = b""
+    # La clave de idempotencia con que se pidió, si trajo una (Fase 7 del agente).
+    clave: Optional[str] = None
 
     def segundos(self) -> int:
         return int((self.fin or time.monotonic()) - self.inicio)
@@ -124,6 +132,25 @@ def el_mismo_en_curso(dueno: str, metodo: str, ruta: str) -> Optional[Trabajo]:
         )
 
 
+def el_de_la_clave(dueno: str, metodo: str, ruta: str, clave: Optional[str]) -> Optional[Trabajo]:
+    """El trabajo que esa persona ya pidió con la misma clave de idempotencia, por el
+    mismo método y la misma ruta: el que sigue corriendo o el que ya terminó y todavía
+    guarda su respuesta. None si no trae clave o si no hay ninguno (18-12-2026, Fase 7
+    del agente: «repetir la misma petición devuelve el mismo trabajo, no crea otro»)."""
+    if not clave:
+        return None
+    with _cerrojo:
+        _limpiar(time.monotonic())
+        return next(
+            (
+                t
+                for t in _trabajos.values()
+                if t.clave == clave and t.dueno == dueno and t.metodo == metodo and t.ruta == ruta
+            ),
+            None,
+        )
+
+
 def puede_empezar(dueno: str) -> None:
     """Revisa el cupo antes de recibir el archivo; lanza `Ocupado` si no hay."""
     with _cerrojo:
@@ -131,13 +158,16 @@ def puede_empezar(dueno: str) -> None:
         _revisar_cupo(dueno)
 
 
-def nuevo(dueno: str, metodo: str, ruta: str) -> Trabajo:
-    """Anota un trabajo que empieza; lanza `Ocupado` si no hay cupo."""
+def nuevo(dueno: str, metodo: str, ruta: str, clave: Optional[str] = None) -> Trabajo:
+    """Anota un trabajo que empieza; lanza `Ocupado` si no hay cupo. `clave` es la de
+    idempotencia del pedido, si trajo una (`el_de_la_clave`)."""
     with _cerrojo:
         _limpiar(time.monotonic())
         _revisar_cupo(dueno)
         # Con guiones: así «Diagnóstico» agrupa /por-detras/{id} en una sola fila.
-        trabajo = Trabajo(id=str(uuid.uuid4()), dueno=dueno, metodo=metodo, ruta=ruta)
+        trabajo = Trabajo(
+            id=str(uuid.uuid4()), dueno=dueno, metodo=metodo, ruta=ruta, clave=clave or None
+        )
         _trabajos[trabajo.id] = trabajo
         return trabajo
 

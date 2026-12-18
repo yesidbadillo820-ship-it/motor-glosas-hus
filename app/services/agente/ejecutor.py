@@ -25,6 +25,7 @@ import json
 import time
 from typing import Any, Optional
 
+from app.core.cuenta_de_tokens import contar_tokens, de_la_cuenta
 from app.services.agente import config, herramientas
 from app.services.agente.privacidad import sin_rutas
 
@@ -98,17 +99,26 @@ class Ejecutor:
         intentos = 1 + (herramienta.reintentos if herramienta.efecto == "lectura" else 0)
         for intento in range(1, intentos + 1):
             inicio = time.monotonic()
-            try:
-                resultado = await self._llamar(herramienta, argumentos)
-            except asyncio.TimeoutError as exc:
-                self._anotar(nombre, herramienta, argumentos, "tiempo", inicio, error=exc)
-                raise
-            except Exception as exc:  # noqa: BLE001 — se anota y se reintenta o se lanza
-                self._anotar(nombre, herramienta, argumentos, "error", inicio, error=exc)
-                if intento < intentos and len(self.pasos) < self.tope:
-                    continue
-                raise
-            self._anotar(nombre, herramienta, argumentos, "ok", inicio, resultado=resultado)
+            # Fase 7: los tokens de la IA que gasta el paso (sección 3.13). Solo el del
+            # borrador llama a la IA; los demás quedan sin cuenta, como antes.
+            with contar_tokens() as cuenta:
+                try:
+                    resultado = await self._llamar(herramienta, argumentos)
+                except asyncio.TimeoutError as exc:
+                    self._anotar(
+                        nombre, herramienta, argumentos, "tiempo", inicio, error=exc, cuenta=cuenta
+                    )
+                    raise
+                except Exception as exc:  # noqa: BLE001 — se anota y se reintenta o se lanza
+                    self._anotar(
+                        nombre, herramienta, argumentos, "error", inicio, error=exc, cuenta=cuenta
+                    )
+                    if intento < intentos and len(self.pasos) < self.tope:
+                        continue
+                    raise
+            self._anotar(
+                nombre, herramienta, argumentos, "ok", inicio, resultado=resultado, cuenta=cuenta
+            )
             return resultado
         raise AssertionError("inalcanzable")  # pragma: no cover
 
@@ -130,7 +140,9 @@ class Ejecutor:
         *,
         resultado: Any = None,
         error: Optional[BaseException] = None,
+        cuenta: Optional[dict] = None,
     ) -> None:
+        tokens_entrada, tokens_salida = de_la_cuenta(cuenta or {})
         resumir_args = (
             herramienta.resumir_argumentos if herramienta else herramientas._argumentos_sin_texto
         )
@@ -149,8 +161,8 @@ class Ejecutor:
                 "resultado_resumen": resumen,
                 "estado": estado,
                 "duracion_ms": int((time.monotonic() - inicio) * 1000) if inicio else 0,
-                "tokens_entrada": None,
-                "tokens_salida": None,
+                "tokens_entrada": tokens_entrada,
+                "tokens_salida": tokens_salida,
                 "error_codigo": type(error).__name__[:60] if error is not None else None,
                 "error_mensaje": _mensaje(error) if error is not None else None,
             }

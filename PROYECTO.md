@@ -757,7 +757,7 @@ Lo de esta semana, con su fuente:
 - **Riesgo:** el hospital bloquea UDP, el túnel solo funciona con `--protocol http2`
 
 ### 19. Agente de IA de la bandeja (desde el 17-12-2026, G-80)
-- **Estado:** Fases 0 a 6 hechas y probadas en el contenedor (falta la prueba real en el PC) · **Prioridad:** Alta
+- **Estado:** Fases 0 a 7 hechas y probadas en el contenedor (la 6 ya corrió un lote real en el PC) · **Prioridad:** Alta
 - **Entrada:** `app/services/agente/orquestador.py` (fachada: `app/services/agente_bandeja.py`; rutas: `POST /agente/bandeja/siguiente`, `POST /agente/bandeja/preparar/{id}`, `GET /agente/trabajos/{id}`, `GET /agente/trabajos/{id}/evidencias` y, desde la Fase 4, `…/aprobacion`, `…/aprobar`, `…/liberar`, `…/rechazar`, `…/preparar-radicacion`, `…/radicar` y `…/seguimiento`; desde la Fase 5, la pantalla `static/v2/v2-agente.js`, `GET /agente/trabajos`, `…/diferencias` y `…/metricas`; desde la Fase 6, `/agente/lotes-por-entidad`: armar, `…/entidades`, el tablero, `…/preparar`, `…/detener`, `…/cancelar` y `…/enviar`)
 - **Responsable:** Yesid (dueño)
 - **Dependencias:** módulos 1 y 2 · índice de soportes · tablas `agente_trabajos`, `agente_pasos`, `agente_evidencias`, `agente_aprobaciones` y `agente_lotes_por_entidad`
@@ -771,6 +771,7 @@ Lo de esta semana, con su fuente:
 - [x] Fase 6 — responder una entidad completa (G-81): el gestor escoge la entidad y sube el Excel que mandó (SANITAS), el agente prepara por detrás las glosas sin escrito (dice antes lo que cuesta y sigue donde iba si se corta) y un clic con el GI envía el correo con el Excel lleno y un PDF por factura, deja radicado y baja el ZIP del GI; manda exactamente lo que el gestor vio; en la barra de las pantallas de siempre, el botón «Responder una entidad completa» en lugar del robot de «Lo urgente de hoy» (`tests/test_services/test_agente_fase6_lote_por_entidad.py`). Primer lote real el 18-12-2026: Dispensario, 13 glosas en 8 min 22 s; 4 LISTO, 8 NO LISTO por frenos del motor y 1 frenada por el agente
 - [x] Lo que salió en ese lote: la ventana de aprobación dice el motivo del NO LISTO en palabras (el trabajo guarda solo la cuenta, A4) y las horas salen con su zona (`tests/test_services/test_agente_lo_que_salio_en_el_primer_lote.py`)
 - [x] El revisor de folios ya no toma la fecha por folio («PÁG. 1, 9/09/2026» no cita el folio 9; era lo único que frenaba la HUS0000571992 y hacía reescribir a la IA), el folio va con todas sus cifras y lo leído reconoce «Folio: 369» y «FOLIO N° 369» (`tests/test_services/test_el_folio_no_es_la_fecha.py`; falta mirar el #5 en sus PDF)
+- [x] Fase 7 — lo que faltaba del prompt maestro: el tono se configura (`AGENTE_TONO`; el agente siempre defiende, MG-25), la clave de idempotencia (`Idempotency-Key`: el mismo pedido devuelve el mismo trabajo), `POST /agente/glosas/{id}/analizar`, los tokens de la IA de cada paso (Claude y Groq) y el redactor recibe lo que el agente comprobó, del argumento más fuerte al más débil (`tests/test_services/test_agente_fase7.py`)
 - **Riesgo:** solo, nunca envía, radica ni deja nada RESPONDIDA (el lote por entidad envía con el clic del gestor); si el servidor de soportes no contesta, no llama a la IA
 
 ---

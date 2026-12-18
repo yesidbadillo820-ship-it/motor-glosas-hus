@@ -8303,6 +8303,7 @@ async def _reanalizar_impl(
     al_esperar_el_indice=None,
     al_leer_los_soportes=None,
     modo_borrador: bool = False,
+    plan_del_agente: Optional[str] = None,
 ) -> dict:
     """Rehace el escrito de una glosa guardada y lo deja en la misma fila.
 
@@ -8313,6 +8314,10 @@ async def _reanalizar_impl(
 
     `modo_borrador` (17-12-2026, agente de IA): el escrito queda en la fila sin guardar y
     sin RESPONDIDA; lo guarda quien llama, de una vez (`_reanalizar_guardar_el_escrito`).
+
+    `plan_del_agente` (18-12-2026, Fase 7 del agente): lo que el agente ya comprobó, que
+    va al pedido a la IA (`GlosaInput.plan_del_agente`). Solo lo pasa el agente: no es
+    parte de la petición HTTP.
     """
     # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
     # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
@@ -8358,6 +8363,7 @@ async def _reanalizar_impl(
             tono=data.tono or "conciliador",
             modo_respuesta=modo_pedido,
             valor_aceptado_parcial=parcial_pedida,
+            plan_del_agente=plan_del_agente,
         )
     except ValueError as e:
         # Fechas guardadas que no cuadran (la recepción antes de la
@@ -8375,6 +8381,7 @@ async def _reanalizar_impl(
                 tono=data.tono or "conciliador",
                 modo_respuesta=modo_pedido,
                 valor_aceptado_parcial=parcial_pedida,
+                plan_del_agente=plan_del_agente,
             )
         except Exception as e2:
             raise _no_se_puede_reanalizar(glosa.id, e2) from e2

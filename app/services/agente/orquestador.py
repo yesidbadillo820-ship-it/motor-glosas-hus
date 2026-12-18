@@ -508,9 +508,44 @@ for _h in (
 # ─── El caso de uso ──────────────────────────────────────────────────────────────
 
 
-async def preparar_glosa(db, glosa: Any, usuario: UsuarioRecord) -> dict[str, Any]:
+def _lo_ya_pedido(db, usuario: UsuarioRecord, clave: Optional[str]) -> Optional[dict[str, Any]]:
+    """Fase 7 (sección 18 del prompt maestro): si esa persona ya hizo este pedido, con la
+    misma clave de idempotencia, contesta con ese trabajo y no empieza otro. Así una
+    pantalla que no alcanzó a recibir la respuesta puede volver a pedir sin que el agente
+    tome otra glosa ni gaste otra vez la IA."""
+    trabajo = repositorio.el_de_la_clave(db, usuario, clave)
+    if trabajo is None:
+        return None
+    sigue = bool(trabajo.activo)
+    return {
+        "glosa_id": trabajo.glosa_id,
+        "pasos": [],
+        "estado": "en_curso" if sigue else "repetida",
+        "repetida": True,
+        "mensaje": (
+            "Ese pedido ya está corriendo: le muestro el mismo trabajo, sin empezar otro."
+            if sigue
+            else "Ese pedido ya se hizo: le muestro el mismo trabajo, sin empezar otro."
+        ),
+        "resultado": {"trabajo_id": trabajo.id},
+    }
+
+
+async def preparar_glosa(
+    db, glosa: Any, usuario: UsuarioRecord, *, clave: Optional[str] = None
+) -> dict[str, Any]:
     """Toma una glosa (el objeto o su id), revisa sus soportes y deja el escrito para
-    revisión humana. Nunca envía ni radica."""
+    revisión humana. Nunca envía ni radica. Con `clave` (la de idempotencia de la
+    pantalla), el mismo pedido repetido devuelve el mismo trabajo."""
+    repetido = _lo_ya_pedido(db, usuario, clave)
+    if repetido is not None:
+        return repetido
+    return await _preparar_glosa(db, glosa, usuario, clave=clave)
+
+
+async def _preparar_glosa(
+    db, glosa: Any, usuario: UsuarioRecord, *, clave: Optional[str] = None
+) -> dict[str, Any]:
     g = _cargar(db, glosa)
     if g is None:
         glosa_id = glosa if isinstance(glosa, int) else getattr(glosa, "id", None)
@@ -548,8 +583,13 @@ async def preparar_glosa(db, glosa: Any, usuario: UsuarioRecord) -> dict[str, An
     if not _reclamar_glosa(gid):
         return {**base, "estado": "en_curso", "mensaje": _MENSAJE_EN_CURSO}
     try:
-        trabajo = repositorio.reclamar(db, g, usuario, modo=config.modo())
+        trabajo = repositorio.reclamar(db, g, usuario, modo=config.modo(), clave=clave)
         if trabajo is None:
+            # Con clave, puede ser el mismo pedido, que llegó dos veces casi a la vez: el
+            # otro ya guardó su trabajo con esa clave y el índice único frenó este.
+            repetido = _lo_ya_pedido(db, usuario, clave)
+            if repetido is not None:
+                return repetido
             return {**base, "estado": "en_curso", "mensaje": _MENSAJE_EN_CURSO}
         trabajo_id = trabajo.id
         try:
@@ -760,8 +800,19 @@ async def _preparar(
     t.pasar(EstadoTrabajo.ANALIZANDO)
     t.ejecutor.volcar(db)
     db.commit()
+    # Fase 7 (sección 11 del prompt maestro): el redactor recibe lo que el agente ya
+    # comprobó, del argumento más fuerte al más débil, para que el escrito no lo
+    # contradiga. Antes de la redacción todavía no hay citas que contar.
+    plan = argumentos.para_el_redactor(
+        argumentos.armar(
+            t.procedencia,
+            normativa=t.normativa,
+            ids=t.ids,
+            familia=t.leida.familia if t.leida is not None else "",
+        )
+    )
     try:
-        resultado = await t.ejecutor.correr("redactar_dictamen")
+        resultado = await t.ejecutor.correr("redactar_dictamen", plan=plan)
     except Exception as exc:  # noqa: BLE001 — se registra y se le dice al auditor
         db.rollback()
         return _fallo_del_analisis(t, exc)
@@ -1080,10 +1131,15 @@ def _despues_de_guardar(db, glosa_id, dictamen, actor, usuario, revision, leidos
 
 
 async def preparar_siguiente(
-    db, usuario: UsuarioRecord, *, alcance: str = "mias"
+    db, usuario: UsuarioRecord, *, alcance: str = "mias", clave: Optional[str] = None
 ) -> dict[str, Any]:
     """Prepara la siguiente glosa abierta de la bandeja. Si otro trabajo ya tiene una, o
-    cambió desde que se escogió, pasa a la siguiente (A10)."""
+    cambió desde que se escogió, pasa a la siguiente (A10). Con `clave`, el mismo pedido
+    repetido devuelve el mismo trabajo en vez de tomar otra glosa (Fase 7). La clave va
+    en el trabajo que se crea: las glosas que se saltan no crean ninguno."""
+    repetido = _lo_ya_pedido(db, usuario, clave)
+    if repetido is not None:
+        return repetido
     ids = [g.id for g in candidatas(db, usuario, alcance=alcance)]
     if not ids:
         return {
@@ -1093,8 +1149,8 @@ async def preparar_siguiente(
         }
     ultima: Optional[dict[str, Any]] = None
     for glosa_id in ids:
-        ultima = await preparar_glosa(db, glosa_id, usuario)
-        if ultima.get("estado") not in _NO_SE_PREPARA:
+        ultima = await _preparar_glosa(db, glosa_id, usuario, clave=clave)
+        if ultima.get("repetida") or ultima.get("estado") not in _NO_SE_PREPARA:
             return ultima
     return {
         "estado": "en_curso" if (ultima or {}).get("estado") == "en_curso" else "sin_glosas",

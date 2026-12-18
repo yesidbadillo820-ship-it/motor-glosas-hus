@@ -127,12 +127,14 @@
       cargar(cont);
     };
     cont.querySelector('#ag-siguiente').onclick = function () {
-      lanzar(cont, this, api('/agente/bandeja/siguiente', { method: 'POST', body: {} }));
+      var accion = 'siguiente';
+      lanzar(cont, this, api('/agente/bandeja/siguiente', pedido(accion)), accion);
     };
     cont.querySelector('#ag-preparar').onclick = function () {
       var id = parseInt(cont.querySelector('#ag-glosa').value, 10);
       if (!(id > 0)) return V2.aviso('Escriba el número de la glosa (solo cifras).', 'aviso');
-      lanzar(cont, this, api('/agente/bandeja/preparar/' + id, { method: 'POST', body: {} }));
+      var accion = 'preparar-' + id;
+      lanzar(cont, this, api('/agente/glosas/' + id + '/analizar', pedido(accion)), accion);
     };
     cont.querySelectorAll('[data-ag-grupo]').forEach(function (b) {
       b.onclick = function () {
@@ -149,7 +151,21 @@
     if (V2.esCoordinacion()) cargarMetricas(cont);
   }
 
-  function lanzar(cont, boton, promesa) {
+  // 18-12-2026 (Fase 7, sección 18 del prompt maestro): cada pedido al agente lleva su
+  // clave de idempotencia. Si el motor no alcanzó a contestar y la persona vuelve a pedir,
+  // va la misma clave y el motor devuelve el mismo trabajo: no toma otra glosa ni gasta
+  // otra vez la IA. La clave se cambia cuando el motor contesta.
+  var claves = {};
+  function claveNueva() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'p' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+  function pedido(accion) {
+    if (!claves[accion]) claves[accion] = claveNueva();
+    return { method: 'POST', body: {}, cabeceras: { 'Idempotency-Key': claves[accion] } };
+  }
+
+  function lanzar(cont, boton, promesa, accion) {
     var avance = cont.querySelector('#ag-avance');
     boton.disabled = true;
     avance.textContent = 'El agente está trabajando…';
@@ -157,6 +173,7 @@
       avance.textContent = 'El agente está trabajando… lleva ' + s + ' s. Puede seguir en otra pantalla.';
     })
       .then(function (r) {
+        if (accion) delete claves[accion];
         boton.disabled = false;
         avance.textContent = '';
         V2.aviso((r && r.mensaje) || 'El agente terminó.', r && r.estado === 'lista_para_revision' ? 'ok' : 'info', 9000);
@@ -165,6 +182,9 @@
         if (tid) abrir(cont, tid);
       })
       .catch(function (e) {
+        // Si el motor contestó (con un error), el pedido terminó: el próximo es otro. Si no
+        // contestó (sin red), se guarda la clave para volver a pedir lo mismo.
+        if (accion && e && e.estado) delete claves[accion];
         boton.disabled = false;
         avance.textContent = '';
         V2.aviso(e.message, 'error');

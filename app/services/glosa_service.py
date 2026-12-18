@@ -1,4 +1,5 @@
 from app.core.config import espera_maxima
+from app.core.cuenta_de_tokens import sumar as _sumar_tokens
 from app.services.modelos_anthropic import temperatura_si_aplica, texto_de_la_respuesta
 from app.services.anthropic_endpoint import postear_async, ruta_de_claude
 import os
@@ -24850,6 +24851,13 @@ class GlosaService:
         except Exception as _e:
             logger.debug(f"Calibración no inyectada: {_e}")
 
+        # 18-12-2026 (Fase 7 del agente, sección 11 del prompt maestro): lo que el agente
+        # ya comprobó, del argumento más fuerte al más débil. Solo cuando pide el agente;
+        # el análisis de siempre no cambia.
+        _plan_del_agente = str(getattr(data, "plan_del_agente", None) or "").strip()
+        if _plan_del_agente:
+            user_prompt = user_prompt + "\n\n" + _plan_del_agente
+
         # ═══════════════════════════════════════════════════════════
         #  R-CEREBRO #5: Ruteo dinámico Haiku/Sonnet/Opus + auto-
         #  escalación a Claude para CASOS COMPLEJOS (ronda 16).
@@ -34214,6 +34222,15 @@ class GlosaService:
                     choice = resp.choices[0]
                     content = choice.message.content
                     finish_reason = getattr(choice, "finish_reason", None)
+                    # 18-12-2026 (Fase 7 del agente): lo que gastó esta llamada va a la
+                    # cuenta del trabajo que la pidió, si hay una abierta. Aunque venga
+                    # vacía: los tokens ya se gastaron.
+                    _uso_groq = getattr(resp, "usage", None)
+                    if _uso_groq is not None:
+                        _sumar_tokens(
+                            getattr(_uso_groq, "prompt_tokens", 0) or 0,
+                            getattr(_uso_groq, "completion_tokens", 0) or 0,
+                        )
                     if not content:
                         if es_gpt_oss and finish_reason == "length" and not retry_length_usado:
                             # Fix #9: el razonamiento consumió TODO el

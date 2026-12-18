@@ -51,11 +51,36 @@ HORAS_DE_ESPERA = 24
 MINUTOS_DE_UNA_APROBACION = 10
 
 
+#: Los tonos del escrito: los tres del motor, los mismos de la pantalla «Analizar glosa»
+#: (conciliador para la etapa inicial, neutral técnico-jurídico, firme para la
+#: ratificación). En una ratificación el motor ya escribe firme, sea cual sea el tono.
+#: Sección 11 del prompt maestro: el tono «debe ser configurable si el sistema ya tiene
+#: preferencias de tono; no fijes “conciliador/defender” en el código del agente».
+TONOS = ("conciliador", "neutral", "firme")
+
+#: El agente siempre defiende: MG-25, «NADA SE ACEPTA A MENOS QUE YO LE DE AL MOTOR QUE
+#: SE ACEPTA». Por eso esto no se configura: aceptar es decisión de una persona.
+MODO_RESPUESTA = "defender"
+
+
 def modo() -> str:
     """El modo del agente: el de `AGENTE_MODO` si es uno de los tres, si no el de
     siempre (`asistido`)."""
     valor = (os.getenv("AGENTE_MODO") or "").strip().lower()
     return valor if valor in MODOS else MODO_POR_DEFECTO
+
+
+def tono() -> str:
+    """El tono del escrito del agente: el de `AGENTE_TONO` si es uno de los tres; si no,
+    el mismo con que el motor re-analiza cuando nadie escoge otro (el de
+    `ReanalizarRequest`), para que el agente escriba como la pantalla de siempre."""
+    valor = (os.getenv("AGENTE_TONO") or "").strip().lower()
+    if valor in TONOS:
+        return valor
+    from app.api.routers.glosas import ReanalizarRequest
+
+    por_defecto = str(ReanalizarRequest.model_fields["tono"].default or "").strip().lower()
+    return por_defecto if por_defecto in TONOS else TONOS[0]
 
 
 def vence_un_trabajo() -> timedelta:
