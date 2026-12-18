@@ -2007,9 +2007,10 @@ class AgenteTrabajoRecord(Base):
     aprobado_en = Column(DateTime(timezone=True))
     aprobacion_token_hash = Column(String(64))
     aprobacion_payload_hash = Column(String(64))
-    # Fase 7 (18-12-2026), al final porque la migración la agrega al final: la clave con que la pantalla pidió el trabajo (cabecera
+    # Fase 7 (18-12-2026): la clave con que la pantalla pidió el trabajo (cabecera
     # `Idempotency-Key`). Repetir el mismo pedido con la misma clave devuelve este
-    # trabajo, no crea otro (sección 18 del prompt maestro).
+    # trabajo, no crea otro (sección 18 del prompt maestro). Va de última porque la
+    # migración la agrega al final de la tabla.
     clave_idempotencia = Column(String(100))
 
 

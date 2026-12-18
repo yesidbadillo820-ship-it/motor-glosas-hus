@@ -441,6 +441,41 @@ class TestLaClave:
         tercero = _siguiente("siguiente-de-prueba-2")
         assert {primero["glosa_id"], tercero["glosa_id"]} == {a, b}
 
+    def test_dos_pedidos_iguales_a_la_vez_dan_un_solo_trabajo(self, Sesion, monkeypatch):
+        """El mismo pedido llegó dos veces casi a la vez: el otro ya guardó su trabajo con
+        esa clave y el índice único frena este. Contesta con ese trabajo, no con «ya hay un
+        trabajo preparando esta glosa», y «siguiente» no sigue con la próxima glosa."""
+        a = _crear_glosa(Sesion, factura="HUS000000555")
+        b = _crear_glosa(Sesion, factura="HUS000000666")
+        _con_soportes(monkeypatch)
+        llamadas = _analisis(monkeypatch)
+        usuario = _usuario(Sesion)
+        clave = "a-la-vez-0001"
+        s = Sesion()
+        try:
+            primero = repositorio.reclamar(
+                s, s.get(GlosaRecord, a), usuario, modo="asistido", clave=clave
+            )
+            primero_id = primero.id
+            # Sin la mirada del principio (el otro aún no había guardado su trabajo).
+            una = asyncio.run(orquestador._preparar_glosa(s, b, usuario, clave=clave))
+            original = orquestador._lo_ya_pedido
+            vistas = []
+
+            def la_primera_no_lo_ve(*args):
+                vistas.append(args)
+                return None if len(vistas) == 1 else original(*args)
+
+            monkeypatch.setattr(orquestador, "_lo_ya_pedido", la_primera_no_lo_ve)
+            siguiente = asyncio.run(orquestador.preparar_siguiente(s, usuario, clave=clave))
+            assert s.query(AgenteTrabajoRecord).count() == 1
+        finally:
+            s.close()
+        for r in (una, siguiente):
+            assert r["repetida"] is True
+            assert r["resultado"]["trabajo_id"] == primero_id
+        assert llamadas == [], "no gasta la IA"
+
     def test_la_base_no_deja_repetir_la_clave_de_una_persona(self, Sesion):
         a = _crear_glosa(Sesion, factura="HUS000000333")
         b = _crear_glosa(Sesion, factura="HUS000000444")

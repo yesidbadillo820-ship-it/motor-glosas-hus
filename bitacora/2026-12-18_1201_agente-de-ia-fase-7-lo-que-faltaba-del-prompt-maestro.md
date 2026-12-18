@@ -17,6 +17,15 @@ Las cinco quedaron hechas en la rama `opencode/agente-fase-7`, encima de la de v
    y la guarda hasta que el motor contesta. Un pedido repetido devuelve el mismo trabajo:
    «Ese pedido ya se hizo» o «Ese pedido ya está corriendo». La clave es de cada persona:
    la de otra no le devuelve nada.
+   - En la revisión de la rama, antes de la batería, salió un hueco. Las rutas del agente
+     corren «por detrás» con un trabajo por persona, y el pedido repetido mientras el
+     primero seguía corriendo recibía «Usted ya tiene un trabajo pesado corriendo» antes
+     de llegar a mirar la clave. La pantalla perdía la respuesta del primero.
+   - Ahora la capa de «por detrás» también mira la clave. Con la misma clave, el pedido se
+     engancha a ese trabajo, siga corriendo o ya haya terminado, y la pantalla baja su
+     respuesta.
+   - Lo mismo cuando dos pedidos iguales llegan casi a la vez: queda un solo trabajo, y el
+     segundo recibe el del primero, no el 409 ni «no hay glosas».
 3. **`POST /agente/glosas/{glosa_id}/analizar`**, el nombre que pide el prompt (sección
    17). Hace lo mismo que «preparar», por detrás y con los mismos permisos. La pantalla
    usa la nueva, y las de siempre siguen.
@@ -31,8 +40,9 @@ Las cinco quedaron hechas en la rama `opencode/agente-fase-7`, encima de la de v
    2.500 letras, y solo cuando pide el agente: el análisis de siempre no cambia (lo prueba
    el análisis completo con la IA de mentira, con y sin plan).
 
-Las pruebas son 36 (`tests/test_services/test_agente_fase7.py`). Con las de las fases 0
-a 6, la del esquema de la base y las de la velocidad: 261 de 261. El contrato congelado de
+Las pruebas son 37 en `tests/test_services/test_agente_fase7.py` y 4 en
+`tests/test_api/test_por_detras.py` (el pedido repetido mientras corre). Con las de las
+fases 0 a 6, las de «por detrás», la del esquema de la base y las de calidad: 789 de 789. El contrato congelado de
 «analizar» se volvió a grabar: el único cambio es el campo nuevo `plan_del_agente` del
 `GlosaInput`, que solo llena el agente.
 
@@ -67,6 +77,13 @@ a 6, la del esquema de la base y las de la velocidad: 261 de 261. El contrato co
   `repositorio.reclamar(..., clave=)` y `repositorio.el_de_la_clave`;
   `orquestador._lo_ya_pedido`, `preparar_glosa(..., clave=)` y
   `preparar_siguiente(..., clave=)`.
+- La capa de «por detrás»: `app/services/por_detras.py` guarda la clave en cada trabajo
+  (`Trabajo.clave`, `nuevo(..., clave=)`) y la busca (`el_de_la_clave`, también los ya
+  terminados); `app/core/por_detras.py` engancha el pedido repetido a ese trabajo antes del
+  cupo de uno por persona, y también cuando el cupo lo frena (`_sin_cupo`). La regla de la
+  clave es una sola, `PATRON_DE_LA_CLAVE`, para la capa y para la cabecera de la ruta.
+  `orquestador._preparar_glosa` contesta con el trabajo de la clave cuando el índice único
+  frena el segundo, y `preparar_siguiente` ya no sigue con la próxima glosa.
 - `app/api/routers/agente_bandeja.py`: cabecera `Idempotency-Key` en las dos rutas y
   `router_glosas` con `POST /agente/glosas/{glosa_id}/analizar` (la misma función que
   «preparar»); incluida en `app/arranque/rutas.py` y en `RUTAS_SIEMPRE_POR_DETRAS`.

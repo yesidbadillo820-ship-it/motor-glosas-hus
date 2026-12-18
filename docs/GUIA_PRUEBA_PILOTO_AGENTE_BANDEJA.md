@@ -476,6 +476,8 @@ dice que se radique por su canal en «Radicar respuestas».
   motor ya escribe firme. El agente siempre defiende: aceptar es de una persona (MG-25).
 - **Si la pantalla se queda sin respuesta** y se vuelve a oprimir «Tomar la siguiente
   glosa» o «Preparar esta glosa», el motor devuelve el mismo trabajo, no toma otra glosa ni
-  gasta otra vez la IA. Dice «Ese pedido ya se hizo» o «Ese pedido ya está corriendo».
+  gasta otra vez la IA. Si el primero sigue corriendo, la pantalla lo espera y muestra su
+  resultado. Si ya terminó hace rato, o el motor se reinició, dice «Ese pedido ya se hizo»
+  y abre ese trabajo.
 - En cada trabajo, el paso que escribe el borrador dice cuántos tokens de la IA gastó
   (Claude y Groq).

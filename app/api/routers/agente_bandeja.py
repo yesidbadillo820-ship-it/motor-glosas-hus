@@ -32,20 +32,16 @@ from app.database import get_db
 from app.models.db import GlosaRecord, UsuarioRecord
 from app.services import agente_bandeja as svc
 from app.services import bandeja_glosas
+from app.services.por_detras import PATRON_DE_LA_CLAVE
 from app.services.rate_limit_ia import consumir_cupo_ia
 
 router = APIRouter(prefix="/agente/bandeja", tags=["agente-bandeja"])
 #: Fase 7: la ruta con el nombre del prompt maestro. Se incluye junto con `router`.
 router_glosas = APIRouter(prefix="/agente/glosas", tags=["agente-bandeja"])
 
-#: La clave de idempotencia de la pantalla: letras, números, guiones (un UUID sirve).
-_CLAVE = Header(
-    default=None,
-    alias="Idempotency-Key",
-    min_length=8,
-    max_length=100,
-    pattern=r"^[A-Za-z0-9_-]+$",
-)
+#: La clave de idempotencia de la pantalla: letras, números, guiones, de 8 a 100 (un UUID
+#: sirve). La misma regla la usa la capa que corre estas rutas por detrás.
+_CLAVE = Header(default=None, alias="Idempotency-Key", pattern=PATRON_DE_LA_CLAVE)
 
 
 @router.post("/siguiente", summary="Preparar la siguiente glosa de la bandeja")

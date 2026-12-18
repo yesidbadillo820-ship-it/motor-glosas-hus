@@ -393,6 +393,10 @@ faltaban cinco cosas. Ya están:
    - La pantalla «Agente de IA» guarda la clave hasta que el motor contesta. Si no alcanzó a
      contestar y la persona vuelve a pedir, va la misma clave.
    - La clave es de cada persona: la de otra no le devuelve nada.
+   - Si el primer pedido sigue corriendo, la capa de «por detrás» engancha el repetido a ese
+     trabajo, antes del cupo de uno por persona; si ya terminó, también, mientras guarde su
+     respuesta (15 minutos). Después de eso, o si el motor se reinició, contesta la ruta:
+     «Ese pedido ya se hizo».
    - Va en `agente_trabajos.clave_idempotencia`, con su índice único
      (`ux_agente_trabajos_clave`) y su migración (`agente_clave_18122026`).
 3. **`POST /agente/glosas/{glosa_id}/analizar`** (sección 17). Hace lo mismo que
@@ -408,7 +412,8 @@ faltaban cinco cosas. Ya están:
    el escrito no los contradiga (`argumentos.para_el_redactor`, hasta 2.500 letras). Van al
    final del pedido a la IA y solo cuando pide el agente: el análisis de siempre no cambia.
 
-Pruebas: `tests/test_services/test_agente_fase7.py`.
+Pruebas: `tests/test_services/test_agente_fase7.py` y la clase `TestLaClaveDelAgente` de
+`tests/test_api/test_por_detras.py`.
 
 ## Siguientes pasos, después del piloto
 

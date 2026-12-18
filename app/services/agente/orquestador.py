@@ -585,6 +585,11 @@ async def _preparar_glosa(
     try:
         trabajo = repositorio.reclamar(db, g, usuario, modo=config.modo(), clave=clave)
         if trabajo is None:
+            # Con clave, puede ser el mismo pedido, que llegó dos veces casi a la vez: el
+            # otro ya guardó su trabajo con esa clave y el índice único frenó este.
+            repetido = _lo_ya_pedido(db, usuario, clave)
+            if repetido is not None:
+                return repetido
             return {**base, "estado": "en_curso", "mensaje": _MENSAJE_EN_CURSO}
         trabajo_id = trabajo.id
         try:
@@ -1145,7 +1150,7 @@ async def preparar_siguiente(
     ultima: Optional[dict[str, Any]] = None
     for glosa_id in ids:
         ultima = await _preparar_glosa(db, glosa_id, usuario, clave=clave)
-        if ultima.get("estado") not in _NO_SE_PREPARA:
+        if ultima.get("repetida") or ultima.get("estado") not in _NO_SE_PREPARA:
             return ultima
     return {
         "estado": "en_curso" if (ultima or {}).get("estado") == "en_curso" else "sin_glosas",

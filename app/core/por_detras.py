@@ -19,6 +19,11 @@ pruebas, los bots y cualquier pantalla vieja siguen funcionando igual. La
 excepción son las rutas de `RUTAS_SIEMPRE_POR_DETRAS` (el agente de bandeja),
 que corren por detrás aunque la pantalla no mande la cabecera.
 
+En esas rutas, un pedido que trae la cabecera `Idempotency-Key` con la misma clave
+de uno que esa persona ya hizo se engancha a ese trabajo, siga corriendo o ya haya
+terminado: la pantalla recibe su respuesta y no «ya tiene un trabajo corriendo»
+(18-12-2026, Fase 7 del agente).
+
 Esta capa va de ÚLTIMA en la cadena (la más cercana a las rutas). Así la
 petición original pasa por las de siempre —cronómetro, compresión, cabeceras
 de seguridad— y el trabajo de atrás va directo a la ruta, sin comprimir: la
@@ -90,6 +95,16 @@ def _cabecera(scope: dict, nombre: bytes) -> Optional[bytes]:
         if clave.lower() == nombre:
             return valor
     return None
+
+
+_CLAVE_VALIDA = re.compile(registro.PATRON_DE_LA_CLAVE)
+
+
+def _clave_de_idempotencia(scope: dict) -> Optional[str]:
+    """La clave de la cabecera `Idempotency-Key`, si es válida; si no, None (y la ruta
+    contesta su 422 a la que no sirve)."""
+    crudo = (_cabecera(scope, b"idempotency-key") or b"").decode("latin-1").strip()
+    return crudo if _CLAVE_VALIDA.match(crudo) else None
 
 
 def _datos_del_token(scope: dict) -> Optional[dict]:
@@ -283,21 +298,25 @@ class PorDetras:
         # página o recargó): se engancha a esa en vez de contestar «ya tiene un
         # trabajo corriendo» o de repetirla desde cero. Solo las descargas: un
         # envío puede traer otro archivo (revisión del 23-10).
+        # 18-12-2026 (Fase 7 del agente, sección 18 del prompt maestro): el mismo pedido,
+        # repetido con la misma clave de idempotencia, se engancha al trabajo que ya pidió,
+        # siga corriendo o ya haya terminado. Antes recibía el 409 de uno por persona y la
+        # pantalla perdía la respuesta del primero. Con «en_curso», la pantalla pregunta
+        # por ese trabajo y baja su respuesta, como siempre.
+        clave = _clave_de_idempotencia(scope) if es_siempre else None
+        mismo = None
         if metodo == "GET":
             mismo = registro.el_mismo_en_curso(dueno, metodo, scope["path"])
-            if mismo is not None:
-                for m in _json(
-                    202,
-                    {"trabajo_id": mismo.id, "estado": registro.EN_CURSO},
-                    [(b"x-trabajo-id", mismo.id.encode())],
-                ):
-                    await send(m)
-                return
+        elif clave:
+            mismo = registro.el_de_la_clave(dueno, metodo, scope["path"], clave)
+        if mismo is not None:
+            await self._enganchar(send, mismo)
+            return
         # Antes de recibir el archivo: si no hay cupo, no se guarda nada.
         try:
             registro.puede_empezar(dueno)
         except registro.Ocupado as e:
-            await self._contestar(send, e.status, str(e))
+            await self._sin_cupo(send, e, dueno, metodo, scope["path"], clave)
             return
 
         cuerpo = bytearray()
@@ -314,9 +333,9 @@ class PorDetras:
                 break
 
         try:
-            trabajo = registro.nuevo(dueno, metodo, scope["path"])
+            trabajo = registro.nuevo(dueno, metodo, scope["path"], clave=clave)
         except registro.Ocupado as e:
-            await self._contestar(send, e.status, str(e))
+            await self._sin_cupo(send, e, dueno, metodo, scope["path"], clave)
             return
 
         copia = dict(scope)
@@ -339,6 +358,35 @@ class PorDetras:
             [(b"x-trabajo-id", trabajo.id.encode())],
         ):
             await send(m)
+
+    @staticmethod
+    async def _enganchar(send: Any, trabajo: registro.Trabajo) -> None:
+        """Contesta con un trabajo que ya existe: la pantalla pregunta por él y baja su
+        respuesta, como si lo hubiera empezado ahora."""
+        for m in _json(
+            202,
+            {"trabajo_id": trabajo.id, "estado": registro.EN_CURSO},
+            [(b"x-trabajo-id", trabajo.id.encode())],
+        ):
+            await send(m)
+
+    async def _sin_cupo(
+        self,
+        send: Any,
+        e: registro.Ocupado,
+        dueno: str,
+        metodo: str,
+        ruta: str,
+        clave: Optional[str],
+    ) -> None:
+        """No hay cupo. Si es el mismo pedido, que llegó dos veces casi a la vez y el otro
+        ya empezó su trabajo, se engancha a ese (Fase 7 del agente); si no, contesta el 409
+        o el 503 de siempre."""
+        mismo = registro.el_de_la_clave(dueno, metodo, ruta, clave)
+        if mismo is not None:
+            await self._enganchar(send, mismo)
+            return
+        await self._contestar(send, e.status, str(e))
 
     @staticmethod
     async def _contestar(send: Any, status: int, detalle: str) -> None:
