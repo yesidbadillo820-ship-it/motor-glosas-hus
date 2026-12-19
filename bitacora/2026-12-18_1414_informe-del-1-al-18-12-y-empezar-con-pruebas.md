@@ -147,6 +147,16 @@ lectura mostró las fichas de cada factura en la base del PC:
   una se oculte. Eso toca el contrato congelado de «Analizar» (Fase 1.2), y va aparte, con
   su prueba.
 - Las decisiones P-341, P-342, P-343 y P-344.
+- **El repositorio está público.** `gh api repos/yesidbadillo820-ship-it/motor-glosas-hus` dio
+  `visibility=public` el 18-12 a las 7:20 p. m. Otro chat lo había visto a las 2:35 p. m. y lo
+  anotó como «P-343» en su rama `claude/eager-turing-28bgth` (commit `aaf5bbe8f`), sin
+  fusionar. Si sigue público lo decide Yesid. **Choque de números:** en motor-glosas, P-343
+  ya es lo de las fichas de la misma glosa (#1574, fusionado a las 3:37 p. m.). Cuando esa
+  rama se fusione, su punto pasa al número libre siguiente (P-345), como la P-340 que pasó a
+  P-342 el 18-12.
+- **Informe de la tarde del 18-12** (pedido a las 7:19 p. m.): entregado en Word con el
+  membrete, 6 páginas, hora por hora. Las horas salen del registro de la conversación, de
+  los commits y de los PR.
 
 #### LO QUE SIGUE
 
