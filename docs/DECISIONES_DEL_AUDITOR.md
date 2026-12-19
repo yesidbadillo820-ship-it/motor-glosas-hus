@@ -2466,6 +2466,31 @@ Portal `ctamedicas.coosalud.com`, para radicar facturas. **No es el portal de gl
 
   *(16-12-2026 · chat; `bitacora/2026-12-16_0900_coosalud-usuario-y-observacion-…`)*
 
+- **CO-46 · El robot quita la ventana del celular del portal, corrige lo tipificable y vuelve a
+  mandar las rechazadas corregidas.** Yesid, 18-12-2026:
+  - el portal empezó a abrir en cada página la ventana «Recibe los avisos por mensaje de texto»:
+    «ahora al inicio me sale algo asi para que tambien adates el bot para que lo quite», y luego
+    «cada vez que sale o entra sale ese boton»;
+  - con los errores de la corrida de noviembre: «CORRIGE LOS QUE SE PUEDEN TIPIFICAR Y LOS QUE
+    SEAN POR AUSENCIA DE SOPORTES O MAL ESTRUTURADOS DENTRO DE LOS MISMO DEJARLOS PARA QUE LOS
+    GESTORES LO CORRIJAN», y «lo tipificado que lo arregle el bot»;
+  - para las rechazadas: «Adaptar el robot».
+
+  → *Sin preguntar:*
+    - el robot quita esa ventana cada vez que sale (v10);
+    - lo que falta o no corresponde a la factura va al Excel de las gestoras;
+    - un error de nombre que se puede tipificar lo corrige el robot;
+    - el robot vuelve a mandar las rechazadas que se corrigieron.
+  - *Lo propuso Claude (que Yesid lo confirme):*
+    - la ventana se quita con «Más tarde». Nunca se oprime «Guardar» ni se marca la casilla de
+      autorizar los mensajes: registrar el celular lo decide Yesid en «Mi perfil»;
+    - el número de factura mal escrito en el nombre de un PDF se corrige solo si por dentro se
+      confirma que es de esa factura, o si el número no puede ser real. Si no, sigue en REVISAR;
+    - una rechazada se vuelve a mandar solo si su carpeta cambió desde el rechazo
+      (`--reintentar-rechazadas`).
+
+  *(18-12-2026 · chat; `bitacora/2026-12-18_1519_coosalud-radicacion-de-noviembre-…`)*
+
 ### Ya no se hace (cambiado después)
 
 - Copiar el acuse a su ENV y dejar el de `DESCARGAS DE ACUSE` (lo propuso Claude en CO-35,

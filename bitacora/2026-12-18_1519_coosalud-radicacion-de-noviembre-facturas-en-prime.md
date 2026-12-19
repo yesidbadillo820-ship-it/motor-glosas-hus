@@ -135,32 +135,98 @@ noviembre. Lo que dicen las páginas:
   carpeta. Se probó con carpetas inventadas: encontró el XML cambiado y el RIPS sin número en el
   nombre.
 
+**El portal cambió y el robot pasó a la versión 10 (18-12, de 16:49 a 17:21).** El primer piloto
+se quedó quieto: dejó la HUS572179 en REVISAR («el boton Enviar paquete no se habilito») y la
+HUS572539 en ERROR («no veo la sede»), y no se envió nada. En esa corrida quedaron 64 en REVISAR y
+1 en ERROR. El diagnóstico (`diagnostico_cargar_paquete.py`, que no radica nada; Yesid subió
+`DIAGNOSTICO_PORTAL_20261218_170141`) mostró dos cambios:
+- el botón «Enviar paquete» ahora se llama **«Radicar facturas»**, y manda aunque haya avisos de
+  soportes («los avisos de soportes no lo detienen»);
+- en cada página sale la ventana **«Recibe los avisos por mensaje de texto»**, con el celular y una
+  casilla para autorizar. Tapa la página, y con ella el robot no veía la sede. Yesid: «ahora al
+  inicio me sale algo asi para que tambien adates el bot para que lo quite», y luego «cada vez que
+  sale o entra sale ese boton».
+
+Lo que hace la versión 10 (commits 882683f1 y 155e4e81, en la rama, sin PR):
+- oprime «Radicar facturas» (o «Enviar paquete», si el portal vuelve atrás);
+- le da «Más tarde» a la ventana del celular cada vez que sale. Un guion dentro del navegador del
+  robot la quita apenas aparece, en cualquier página. Nunca oprime «Guardar» ni marca la casilla;
+- si «Revisa las facturas» muestra avisos de soportes, no oprime «Radicar facturas»: la factura
+  queda en REVISAR (CO-38);
+- lee el RIPS también en `RIPS\RIPS` (las 14 del LILIANA\ENV-237345);
+- con `--reintentar-rechazadas`, vuelve a mandar una rechazada solo si su carpeta cambió desde el
+  rechazo (Yesid: «Adaptar el robot»).
+
+Se probó contra la página real del diagnóstico: lee 1 factura para enviar, 0 pendientes y ningún
+aviso. También con una copia de la ventana del celular: la quita al abrir la página, a los
+3 segundos y al cambiar de pantalla, y nunca oprime «Guardar». Pasaron las 197 pruebas del robot.
+**Falta la batería completa.**
+
+A Yesid se le mandaron `radicar_coosalud_portal.py` y `lista_revisar_coosalud.py`, para correrlos
+desde `D:\USUARIO CARTERA\Documents\RADICACION COOSALUD NOVIEMBRE 18-12-2026\ROBOT_V10`, fuera del
+repositorio, con `--modo todo --reintentar-revisar`. La opción `--reintentar-revisar` hace falta
+porque las 64 de REVISAR de la primera corrida se frenaron por el cambio del portal, no por sus
+carpetas.
+
+**Los errores de la primera corrida (ERRORES.csv, 63 renglones).** Yesid: «CORRIGE LOS QUE SE
+PUEDEN TIPIFICAR Y LOS QUE SEAN POR AUSENCIA DE SOPORTES O MAL ESTRUTURADOS DENTRO DE LOS MISMO
+DEJARLOS PARA QUE LOS GESTORES LO CORRIJAN», y luego «lo tipificado que lo arregle el bot». Se
+entregó `PARA_LAS_GESTORAS_COOSALUD_NOVIEMBRE_18122026.xlsx`:
+- **34 facturas para las gestoras**, por $ 291.697.888 (KARIN 3, LILIANA 21 y SOFIA 10). Son los
+  63 renglones más las 4 sin carpeta, que el robot no ve;
+- **33 sin ellas:** 14 con el RIPS en `RIPS\RIPS`, que la versión 10 ya lee, y 19 con el nombre de
+  un PDF mal escrito: 15 con el número de la factura mal escrito y 4 con el prefijo dañado. Esas
+  19 las corrige la próxima versión del robot.
+
+**El informe de la tarde.** Yesid pidió un informe con la hora y el trabajo de la tarde. Se le
+entregó `INFORME_ACTIVIDADES_TARDE_18122026.docx`, con el membrete de SINAC: de 15:12 a 17:21.
+Las horas salen del registro del chat y de los commits.
+
 #### PENDIENTE
 
-- **Yesid:** correr `revisar_rechazadas.py` (comando del chat) y pegar lo que sale; decidir si
-  las corregidas se suben a mano o se adapta el robot para que vuelva a mandar las rechazadas.
-- **Yesid:** correr el robot sobre noviembre con el comando del chat (PowerShell, sesión normal,
-  sin administrador):
-  - en la pregunta de las notas, marcar OK-C-DGH y OKDGH;
-  - decir S después del piloto;
+- **Yesid:** correr el robot versión 10 sobre noviembre con el comando del chat (PowerShell,
+  sesión normal, sin administrador):
+  - en la pregunta de las notas, marcar OK-C-DGH y OKDGH, no la de «Nueva carpeta»;
+  - decir S después del piloto solo si esa factura quedó radicada;
   - entrar al portal en cada ventana;
+  - mandar la foto de lo que sale después de oprimir «Radicar facturas», que todavía no se ha
+    visto (el paso 3, «Envía y valida»);
   - al final, subir `CORRIDA_COOSALUD.zip` de la salida de noviembre.
-- **El equipo:**
-  - armar las carpetas de las 4 del ENV-238293;
-  - dejar una sola carpeta para cada una de las 14 del ENV-238594;
-  - conseguir el XML de la HUS581247 y el CUV de la HUS581442.
-- **Yesid:** decir qué sigue con las de noviembre.
+- **Yesid:** correr `revisar_rechazadas.py` (comando del chat) y pegar lo que sale. Con eso se
+  corrige el XML de la HUS589652 y el RIPS de la HUS605003, y el robot las vuelve a mandar con
+  `--reintentar-rechazadas`.
+- **Las gestoras:** arreglar sus 34 facturas, con el Excel `PARA_LAS_GESTORAS_…`. Ahí están:
+  - las 4 del ENV-238293, que no tienen carpeta;
+  - las 14 del ENV-238594, que deben quedar con una sola carpeta;
+  - el XML de la HUS581247 y el CUV de la HUS581442.
+- **Yesid:** llenar el nombre y el cargo de quien firma en el informe de la tarde.
 
 #### LO QUE SIGUE
 
+- **El PR de la versión 10 (G-77):**
+  - que el robot corrija los nombres de PDF mal escritos (las 19);
+  - la réplica del portal con la ventana del celular y el botón «Radicar facturas», y sus pruebas;
+  - la batería completa en VERDE.
+
+  Regla para el número mal escrito (*lo propuso Claude, sin confirmar*): se renombra solo si por
+  dentro se confirma que es de esa factura, o si el número no puede ser real (otra cantidad de
+  dígitos). Si no se confirma, sigue en REVISAR.
 - Si Yesid lo pide, buscar las 4 en las demás carpetas de `\\prime\RADICACION_2026`, por si
   quedaron en otro mes.
-- Lo que Yesid pida para radicar las de noviembre con el robot de COOSALUD (CO-34 a CO-45). El
-  robot lee la carpeta de noviembre si se le da con `--carpeta`, porque su carpeta por defecto es
-  la de diciembre.
-- Si el programa se vuelve a correr, el Excel se le pasa desde la carpeta COOSALUD:
+- Si el programa del cruce se vuelve a correr, el Excel se le pasa desde la carpeta COOSALUD:
   `Radicacion coosalud noviembre.xlsx`.
 
 #### CHANGELOG
 
-- Sin cambios de código en el repositorio: solo esta nota.
+- `tools/radicar_coosalud_portal.py`, versión 10 (882683f1 y 155e4e81):
+  - `RE_BOTON_ENVIAR` («Enviar paquete» o «Radicar facturas»), `_boton_nuevo` y la revisión de
+    avisos antes de oprimirlo (CO-38);
+  - `RE_AVISO_CELULAR`, `RE_MAS_TARDE`, `cerrar_aviso_celular`, y `JS_QUITAR_CELULAR` con
+    `quitar_aviso_celular_siempre` (`add_init_script` en `abrir_navegador`);
+  - `RE_AYUDA_FIJA` sin los renglones de la ventana del celular;
+  - `captura` guarda también el `.html`;
+  - `RIPS\RIPS` en `buscar_rips` y `buscar_rips_por_dentro`;
+  - `rechazada_sin_cambios` y `--reintentar-rechazadas`.
+
+  Las pruebas nuevas van con el PR.
+- `docs/DECISIONES_DEL_AUDITOR.md`: CO-46.
